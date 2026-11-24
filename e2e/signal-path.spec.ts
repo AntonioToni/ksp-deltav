@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { openSignalSimulation } from './helpers/signalGeometry'
+import { expectMetricBesideHeading } from './helpers/envelopeHeading'
 
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })
 const chart = (page: Page) => dialog(page).getByTestId('signal-path-envelope-chart')
@@ -31,6 +32,7 @@ test('configures a relay route, compares the direct link, and inspects route-con
   await planner.getByRole('button', { name: 'Add relay', exact: true }).click()
   await expect(relay(page, 0).getByRole('combobox', { name: 'Relay 1 body' })).toHaveText('Duna')
   await expect(planner.getByTestId('signal-direction')).toHaveText('Dres → Duna → Kerbin')
+  await expect(planner.getByText('Relay-chain hops', { exact: true })).toBeVisible()
   await expect(planner.getByRole('button', { name: 'Reverse route', exact: true })).toBeDisabled()
   await expect(chart(page)).toHaveAttribute('data-scope', '-1')
   await expect(chart(page)).toHaveAttribute('data-path-mode', 'best')
@@ -256,5 +258,13 @@ for (const viewport of [{ width: 2560, height: 1440 }, { width: 1920, height: 10
     await expect(table.getByRole('row')).toHaveCount(2)
     expect(await content.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
     await expect(planner.getByRole('button', { name: 'Close', exact: true })).toBeInViewport()
+    await expect(planner.getByRole('group', { name: 'Route envelope metric' })).toHaveCount(0)
+    await select(page, 'Radio setup', 'Kerbalism + CommNet')
+    await expectMetricBesideHeading(planner, 'Route envelope metric', viewport.width >= 1366)
+    await planner.getByRole('button', { name: 'Efficiency', exact: true }).click()
+    await planner.getByRole('button', { name: /^Inspect Dres →/ }).click()
+    await expectMetricBesideHeading(planner, 'Route envelope metric', viewport.width >= 1366)
+    await expect(chart(page)).toHaveAttribute('data-metric', 'efficiency')
+    expect(await content.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
   })
 }

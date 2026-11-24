@@ -133,7 +133,7 @@ export default function SignalEnvelope({ envelope, maximumRangeM, exponent, scie
       <Stack direction="row" sx={{ flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: .75 }}>
         <SignalSection number={3}>Orbital signal envelope</SignalSection>
         {exponent !== undefined && <ToggleButtonGroup value={activeMetric} exclusive size="small" aria-label="Envelope metric" onChange={(_, value: Metric | null) => { if (value) setMetric(value) }}
-          sx={{ '& .MuiToggleButton-root': { minHeight: 32, px: 1, textTransform: 'none', fontSize: 12 } }}>
+          sx={{ ml: 'auto', flexShrink: 0, '& .MuiToggleButton-root': { minHeight: 32, px: 1, textTransform: 'none', fontSize: 12 } }}>
           <ToggleButton value="signal">Signal</ToggleButton>
           <ToggleButton value="efficiency">Efficiency</ToggleButton>
           <ToggleButton value="science" disabled={evaluated.best.science === null}>Science</ToggleButton>

@@ -132,24 +132,24 @@ export default function SignalPathEnvelope({ envelope, radio, mode, alignment, o
     <SignalPathComparison total={envelope.total} chosen={chosen} alignment={alignment} best={best}
       kerbalism={!!radio.kerbalism} centerKnown={envelope.centerKnown} />
     <Box sx={signalPanel}>
-      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: .5, flexWrap: 'wrap' }}>
+      <Stack direction="row" sx={{ flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: .75 }}>
         <SignalSection number={3}>Orbital signal envelope</SignalSection>
-        {scope >= 0 && <Button size="small" onClick={() => onScope(-1)} sx={{ px: .5, minHeight: 32, textTransform: 'none' }}>Back to overall</Button>}
-      </Stack>
-      {scope >= 0 && <Typography component="h5" data-testid="signal-hop-heading" sx={{ fontSize: 14, fontWeight: 600, mt: .5 }}>
-        {radio.hops[scope]!.name}
-      </Typography>}
-      <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: .25 }}>
-        {scope >= 0 ? 'This hop uses the overall connection’s alignment.' : 'Alignment is receiver minus transmitter projected longitude.'}
-      </Typography>
-      <Stack direction="row" sx={{ alignItems: 'center', gap: .75, flexWrap: 'wrap', my: .5 }}>
         {radio.kerbalism && <ToggleButtonGroup value={metric} size="small" exclusive aria-label="Route envelope metric" onChange={(_, value: PathMetric | null) => { if (value) setMetric(value) }}
-          sx={{ '& button': { minHeight: 34, px: .9, textTransform: 'none', fontSize: 12 } }}>
+          sx={{ ml: 'auto', flexShrink: 0, '& .MuiToggleButton-root': { minHeight: 32, px: 1, textTransform: 'none', fontSize: 12 } }}>
           <ToggleButton value="signal">Signal</ToggleButton>
           <ToggleButton value="efficiency" disabled={!scoped.efficiency}>Efficiency</ToggleButton>
           <ToggleButton value="science" disabled={!scoped.science}>Science</ToggleButton>
         </ToggleButtonGroup>}
       </Stack>
+      {scope >= 0 && <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: .75, flexWrap: 'wrap', mt: .5 }}>
+        <Typography component="h5" data-testid="signal-hop-heading" sx={{ fontSize: 14, fontWeight: 600 }}>
+          {radio.hops[scope]!.name}
+        </Typography>
+        <Button size="small" onClick={() => onScope(-1)} sx={{ px: .5, minHeight: 32, textTransform: 'none' }}>Back to overall</Button>
+      </Stack>}
+      <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: .5 }}>
+        {scope >= 0 ? 'This hop uses the overall connection’s alignment.' : 'Alignment is receiver minus transmitter projected longitude.'}
+      </Typography>
       <Box component="svg" viewBox={`0 0 ${grid.width} ${grid.height}`} role="img" aria-label={`${label[metric]} envelope · ${scope >= 0 ? radio.hops[scope]!.name : best ? 'Best available path' : 'Forced relay path'}`} aria-describedby={`${gradient}-description`}
         data-testid="signal-path-envelope-chart" data-metric={metric} data-scope={scope} data-path-mode={mode}
         onPointerDown={event => {

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { openSignalSimulation } from './helpers/signalGeometry'
+import { expectMetricBesideHeading } from './helpers/envelopeHeading'
 
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })
 const chart = (page: Page) => dialog(page).getByTestId('orbital-envelope-chart')
@@ -115,6 +116,7 @@ for (const viewport of [{ width: 1920, height: 980 }, { width: 2560, height: 134
       await chart(page).scrollIntoViewIfNeeded()
       await expect(chart(page)).toBeInViewport()
     }
+    await expectMetricBesideHeading(dialog(page), 'Envelope metric', viewport.width >= 1920)
     await expect(dialog(page).getByRole('button', { name: 'Close', exact: true })).toBeInViewport()
   })
 }

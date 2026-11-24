@@ -596,7 +596,7 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
           {bestPathMode && pathEnvelope?.status === 'success' && <PathFindings results={pathEnvelope.total} compact />}
           {summaryRow('Receiver type', (receivingEndpoint === 'a' ? aDraft : bDraft).selection.startsWith('dsn:') ? 'Ground station' : 'Relay spacecraft')}
           {hasRelays ? <>
-            {summaryRow('Configured relay hops', relays.length + 1)}
+            {summaryRow('Relay-chain hops', relays.length + 1)}
             {radio.kerbalism && fullRate?.status === 'success' && summaryRow('Full-strength sender rate', formatScienceRateBitsPerSecond(fullRate.fullStrengthBitsPerSecond))}
             <PathHopRanges bounds={pathEnvelope?.status === 'success' ? pathEnvelope.slices[alignment]!.hops : undefined}
               hopNames={pathRadio?.status === 'success' ? pathRadio.hops.map(hop => hop.name) : []}
