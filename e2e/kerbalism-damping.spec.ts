@@ -1,3 +1,4 @@
+import { customNetworkField, openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
 import { preferAdvancedRelayMode } from './helpers/relayMode'
 import { chooseSignalAntennaOption, openSignalSimulation, selectCircularSignalReference } from './helpers/signalGeometry'
 import { readFile } from 'node:fs/promises'
@@ -178,10 +179,10 @@ test('calculates local neighbor and sample-station strengths and masks blocked l
   await expect(metric(page, 'relay-station-signal')).toHaveText('49.11%')
   await expect(metric(page, 'relay-station-transmission-efficiency')).toHaveText('1.4%')
   await expect(metric(page, 'relay-neighbor-signal')).toHaveAttribute('aria-description', /^Raw CommNet signal strength/)
-  await expect(metric(page, 'relay-neighbor-transmission-efficiency').locator('..')).toHaveAttribute('title', /transmission efficiency is S\^k.*without changing raw CommNet signal strength/)
+  await expect(metric(page, 'relay-neighbor-transmission-efficiency')).toHaveAccessibleDescription(/transmission efficiency is S\^k.*without changing raw CommNet signal strength/)
   const network = planner(page).getByRole('img', { name: 'Kerbin equatorial relay diagram', exact: true })
-  await expect(network.locator('[data-relay-link="neighbor"] title').first()).toContainText('Signal strength 52.25% (raw CommNet). Transmission efficiency 2.04% (Kerbalism science-rate factor).')
-  await expect(network.locator('[data-relay-station-link] title').filter({ hasText: 'Signal strength 49.11%' })).toContainText('Transmission efficiency 1.4%')
+  await expect(network.locator('[data-relay-link="neighbor"]').first()).toHaveAttribute('aria-description', /Signal strength 52\.25% \(raw CommNet\)\. Transmission efficiency 2\.04% \(Kerbalism science-rate factor\)\./)
+  await expect(network.locator('[data-relay-station-link][aria-description*="Signal strength 49.11%"]')).toHaveAttribute('aria-description', /Transmission efficiency 1.4%/)
   await expect(metric(page, 'relay-ring-status')).toContainText('Available')
   await expect(metric(page, 'relay-coverage')).toHaveText('100%')
   await planner(page).getByRole('button', { name: 'Rotate relays', exact: true }).click()
@@ -200,8 +201,9 @@ test('does not confuse a working relay ring with a reachable sample surface craf
   await openPlanner(page)
   await choose(page, 'Radio setup', kerbalism)
   await customExponent(page, '6')
-  await choose(page, 'Surface antenna', 'Custom power')
-  await field(page, 'Surface power').fill('1')
+  const custom = await openCustomNetworkAntenna(page, 'Surface')
+  await customNetworkField(custom, 'Surface power').fill('1')
+  await saveCustomNetworkAntenna(custom)
   await expect(metric(page, 'relay-ring-status')).toContainText('Available')
   await expect(metric(page, 'relay-neighbor-signal')).toHaveText('52.25%')
   await expect(metric(page, 'relay-neighbor-transmission-efficiency')).toHaveText('2.04%')

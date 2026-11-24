@@ -188,7 +188,11 @@ to use the draft. Source data and exported JSON keep those links without a cost.
 
 Open **Relays** in the header (the satellite icon on phones) to plan a local
 CommNet constellation. Choose a body, orbit altitude, relay count, and antennas,
-then inspect **Network**, **Deployment**, and **Body data**. Start in **Basic**
+then inspect **Network**, **Deployment**, and **Body data**. In Network, use
+**Constellation setup** for both antenna loadouts. The antenna lists include
+**Antenna array…** and **Custom antenna…** in both modes. The overview separates
+equatorial coverage from neighbor connectivity. **Rotate relays** in **Relay
+geometry** updates the sample surface link. Start in **Basic**
 or choose **Advanced** for body edits and detailed settings. Switching views
 keeps your configuration; **View settings** reveals active Advanced settings
 while in Basic. Your browser can remember the view preference, while relay and

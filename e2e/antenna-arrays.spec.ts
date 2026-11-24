@@ -1,3 +1,4 @@
+import { customNetworkField, openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
 import { exactPower } from './helpers/antennaArray'
 import { preferAdvancedRelayMode } from './helpers/relayMode'
 import { expect, test, type Locator, type Page } from '@playwright/test'
@@ -220,8 +221,9 @@ test('keeps preset and custom effective craft power separate from a saved array'
   await apply(dialog)
   await choose(page, 'Relay antenna', 'HG-5')
   await expect(metric(page, 'relay-dsn-range')).toHaveText('1.1 Gm')
-  await choose(page, 'Relay antenna', 'Custom power')
-  await planner(page).getByRole('spinbutton', { name: 'Relay power', exact: true }).fill('4000000')
+  const custom = await openCustomNetworkAntenna(page, 'Relay')
+  await customNetworkField(custom, 'Relay power').fill('4000000')
+  await saveCustomNetworkAntenna(custom)
   await expect(metric(page, 'relay-dsn-range')).toHaveText('1 Gm')
   dialog = await openArray(page)
   await expect(count(dialog)).toHaveValue('4')

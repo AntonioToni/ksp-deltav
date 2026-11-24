@@ -1,3 +1,4 @@
+import { customNetworkField, openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
 import { exactPower } from './helpers/antennaArray'
 import { preferAdvancedRelayMode } from './helpers/relayMode'
 import { chooseSignalAntennaOption, openSignalSimulation, selectCircularSignalReference } from './helpers/signalGeometry'
@@ -157,14 +158,21 @@ test('shares radio selection between tabs and applies RSS and conditional DSN po
 
 test('preserves final custom powers and saved stock array counts across Kerbalism profiles', async ({ page }) => {
   await openPlanner(page)
-  for (const label of ['Relay antenna', 'Surface antenna', 'DSN level']) await choose(page, label, 'Custom power')
-  await field(page, 'Relay power').fill('100000000')
-  await field(page, 'Surface power').fill('10000000')
+  await choose(page, 'DSN level', 'Custom power')
+  for (const [role, power] of [['Relay', '100000000'], ['Surface', '10000000']] as const) {
+    const editor = await openCustomNetworkAntenna(page, role)
+    await customNetworkField(editor, `${role} power`).fill(power)
+    await saveCustomNetworkAntenna(editor)
+  }
   await field(page, 'DSN power').fill('250000000000')
   for (const { name } of profiles) {
     await choose(page, 'Radio setup', name)
-    await expect(field(page, 'Relay power')).toHaveValue('100000000')
-    await expect(field(page, 'Surface power')).toHaveValue('10000000')
+    for (const [role, power] of [['Relay', '100000000'], ['Surface', '10000000']] as const) {
+      const editor = await openCustomNetworkAntenna(page, role)
+      await expect(customNetworkField(editor, `${role} power`)).toHaveValue(power)
+      await editor.getByRole('button', { name: 'Cancel', exact: true }).click()
+      await expect(editor).toBeHidden()
+    }
     await expect(field(page, 'DSN power')).toHaveValue('250000000000')
     await expect(metric(page, 'relay-dsn-range')).toHaveText('5 Gm')
   }

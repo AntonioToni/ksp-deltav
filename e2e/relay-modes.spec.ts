@@ -112,12 +112,12 @@ test('uses clear antenna and relay-link labels in both modes without flagging de
     for (const mode of ['Advanced', 'Basic'] as const) {
       await setMode(page, mode)
       await expect(combo(page, 'Surface antenna')).toHaveText('Communotron 16')
-      await expect(planner(page).getByText('Relay-to-relay signal', { exact: true })).toBeVisible()
+      await expect(planner(page).getByText('Relay-to-relay link', { exact: true })).toBeVisible()
       await expect(metric(page, 'relay-neighbor-signal')).toHaveText(signal!)
       if (kerbalism) {
         await expect(metric(page, 'relay-neighbor-signal')).toHaveText('52.25%')
         await expect(metric(page, 'relay-neighbor-transmission-efficiency')).toHaveText('2.02%')
-        await expect(planner(page).getByText('Relay-to-relay science rate', { exact: true })).toBeVisible()
+        await expect(planner(page).getByRole('heading', { name: 'Relay-to-relay link' }).locator('..').getByText('Science rate', { exact: true })).toBeVisible()
         await expect(metric(page, 'relay-neighbor-rate')).toHaveText(rate!)
       } else {
         await expect(metric(page, 'relay-neighbor-rate')).toHaveCount(0)
@@ -188,7 +188,7 @@ test('remembers the selected mode after reopening, reloading, and changing plane
   await expect(modeButton(page, 'Basic')).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('keeps a saved relay array and its results active when Basic hides its editor', async ({ page }) => {
+test('keeps a saved relay array and its results active while Basic keeps its editor accessible', async ({ page }) => {
   await openPlanner(page)
   await setMode(page, 'Advanced')
   await field(page, 'Orbit altitude').fill('900')
@@ -205,10 +205,11 @@ test('keeps a saved relay array and its results active when Basic hides its edit
   await expect(metric(page, 'relay-neighbor-distance')).toHaveText(distance!)
   await expect(metric(page, 'relay-neighbor-signal')).toHaveText(signal!)
   await expect(metric(page, 'relay-dsn-range')).toHaveCount(0)
-  await button(page, 'View settings').click()
-  await expect(modeButton(page, 'Advanced')).toHaveAttribute('aria-pressed', 'true')
+  await expect(button(page, 'View settings')).toHaveCount(0)
   await choose(page, 'Relay antenna', 'Antenna array…')
   await expect(editor.getByRole('spinbutton', { name: 'Antenna count 1', exact: true })).toHaveValue('4')
+  await editor.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(modeButton(page, 'Basic')).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('retains exact customized body values and exposes active range and occlusion settings', async ({ page }) => {

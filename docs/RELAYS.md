@@ -17,7 +17,7 @@ resets these inputs; reloading the page resets them too.
 ## Basic and Advanced views
 
 On first use, the workspace opens in **Basic** mode. Choose **Advanced** for
-body edits, antenna arrays, custom powers, local DSN settings, manual signal
+body edits, local DSN settings, manual signal
 geometry, and radio calibration controls. The mode applies across Network,
 Deployment, Body data, and Signals. Your browser remembers this view preference when storage is
 available; it does not save the calculation inputs across a reload.
@@ -42,10 +42,14 @@ view never restores defaults or changes a calculation by itself.
    **Body field guide** explains these fields and their units.
 2. Under **Network**, choose the **Orbit altitude** above the surface and
    a **Relay count** from 2 to 12. Choose your **Radio setup**, a relay antenna,
-   and a surface-client antenna. Advanced adds antenna arrays, custom powers,
-   and the DSN level.
-3. Inspect equatorial coverage, neighboring links, their signal strength, the
-   strongest link from the sample point on the equator, and orbital period.
+   and a surface-client antenna in **Constellation setup**. In either mode, use
+   **Antenna array…** or **Custom antenna…** at the bottom of either antenna
+   list. Advanced adds the DSN and radio settings below the overview.
+3. Check **Network overview** for equatorial coverage, neighbor connectivity,
+   neighbor distance, and orbital period. **Link performance** shows raw signal
+   and applicable science metrics for the two directions. **Relay geometry**
+   shows the strongest surface link at the selected rotation. A usable surface
+   link under 5% raw signal is marked **Weak**.
    Advanced also shows **Maximum relay-to-DSN range**. DSN means KSP's
    ground-station network; that range does not check an actual connection home.
    **Rotate relays** moves the satellites around their orbit so you can inspect
@@ -53,8 +57,10 @@ view never restores defaults or changes a calculation by itself.
    Signal strength is raw CommNet strength with every profile. Kerbalism profiles
    separately show **Transmission efficiency** and estimated science rates
    for those individual links. See
-   [Kerbalism science rates](#kerbalism-science-rates).
-4. In Advanced, **Body data → Occlusion** chooses how much of the body blocks
+   [Kerbalism science rates](#kerbalism-science-rates). Open **Assumptions &
+   limitations** for model details and source links.
+4. In Advanced, **Radio and DSN settings** on Network and **Body data** share
+   **Occlusion** and **Range multiplier**. **Occlusion** chooses how much of the body blocks
    signals. **Full radius** uses its full size; the other option uses the radio
    setup's Normal game settings. **Range multiplier** scales maximum antenna
    link distances: 1 keeps them unchanged, and 2 doubles them.
@@ -79,7 +85,8 @@ Only relay-capable stock antennas are offered for the forwarding satellites:
 surface client. Its array editor also accepts relay-capable antennas, which can
 be used as antennas on that surface craft.
 
-In Advanced, each antenna or DSN list also offers **Custom power**. Enter the
+Either antenna list offers **Custom antenna…** in Basic and Advanced. The
+Advanced DSN list offers **Custom power**. Enter the
 single craft's or station's final CommNet power rating in meters, not watts.
 This is KSP's range rating, rather than electrical consumption or the actual link
 distance. For a craft with multiple antennas, this value is already the combined craft power; the planner
@@ -93,13 +100,13 @@ and coverage calculations remain available.
 
 ## Antenna arrays
 
-In Advanced, choose **Antenna array…** in the **Relay antenna** or
+In either mode, choose **Antenna array…** in the **Relay antenna** or
 **Surface antenna** list to open the matching array editor. Add models from the
 selected radio catalog, set their counts, and inspect their powers before
 choosing **Apply**.
 **Cancel** or Escape
 discards the draft. Reopen the same array option to edit it, or choose a single
-antenna preset or **Custom power** to use that mode instead.
+antenna preset or **Custom antenna…** to use that mode instead.
 
 An array contains **1–100 antennas per craft**, with one count per selected
 model. Relay arrays can use the four relay-capable models; surface-client arrays
