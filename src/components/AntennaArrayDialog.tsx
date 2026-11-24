@@ -16,6 +16,7 @@ interface AntennaArrayDialogProps {
   radioLabel?: string
   title?: string
   description?: string
+  requireRelay?: boolean
   onApply: (entries: AntennaArrayEntry[]) => void
   onClose: () => void
 }
@@ -41,12 +42,13 @@ function validCount(text: string): boolean {
   return text.trim() !== '' && Number.isInteger(count) && count >= 1 && count <= 100
 }
 
-function ArrayContent({ role, entries, antennas: catalog = vesselAntennas, radioLabel, title: customTitle, description, onApply, onClose, headingId, descriptionId }: Omit<AntennaArrayDialogProps, 'open'> & { headingId: string; descriptionId: string }) {
+function ArrayContent({ role, entries, antennas: catalog = vesselAntennas, radioLabel, title: customTitle, description, requireRelay, onApply, onClose, headingId, descriptionId }: Omit<AntennaArrayDialogProps, 'open'> & { headingId: string; descriptionId: string }) {
   const antennas = role === 'relay' ? catalog.filter(antenna => antenna.relay) : catalog
   const [draft, setDraft] = useState<DraftEntry[]>(() => entries.map((entry, index) => ({ key: index, antennaId: entry.antennaId, count: String(entry.count) })))
   const nextKey = useRef(entries.length)
   const parsed = draft.map(entry => ({ antennaId: entry.antennaId, count: entry.count.trim() === '' ? NaN : Number(entry.count) }))
   const result = calculateAntennaArray(parsed, role, catalog)
+  const missingRelay = requireRelay && !parsed.some(entry => catalog.some(antenna => antenna.id === entry.antennaId && antenna.relay))
   const available = antennas.filter(antenna => !draft.some(entry => entry.antennaId === antenna.id))
   const enteredCount = draft.reduce((sum, entry) => sum + (validCount(entry.count) ? Number(entry.count) : 0), 0)
   const atLimit = available.length === 0 || enteredCount >= 100
@@ -110,21 +112,21 @@ function ArrayContent({ role, entries, antennas: catalog = vesselAntennas, radio
         </Box>
         <Typography sx={{ flexShrink: 0, fontSize: 11, color: 'text.secondary', whiteSpace: 'nowrap' }}><Box component="output" data-testid="antenna-array-count">{result.status === 'success' ? result.totalCount : '—'}</Box> antennas</Typography>
       </Stack>
-      {result.status === 'invalid' ? <Typography role="status" sx={{ mt: .5, fontSize: 11, lineHeight: 1.35, color: 'secondary.main', overflowWrap: 'anywhere' }}>{result.errors[0]}</Typography>
+      {(result.status === 'invalid' || missingRelay) ? <Typography role="status" sx={{ mt: .5, fontSize: 11, lineHeight: 1.35, color: 'secondary.main', overflowWrap: 'anywhere' }}>{result.status === 'invalid' ? result.errors[0] : 'Include at least one relay antenna to receive and forward this link.'}</Typography>
         : <Typography sx={{ mt: .5, fontSize: 10.5, lineHeight: 1.35, color: 'text.secondary' }}>Power is KSP's range rating, not electrical power or an actual link distance. Antennas combine according to the rules shown above; non-combining parts keep their own rating.</Typography>}
     </Box>
     <DialogActions sx={{ px: 1.5, py: .75, gap: .5 }}>
       <Button size="small" onClick={onClose} sx={{ minHeight: 36, px: 1.25, fontSize: 12 }}>Cancel</Button>
-      <Button size="small" variant="contained" disabled={result.status !== 'success'} onClick={() => { if (result.status === 'success') onApply(parsed) }} sx={{ minHeight: 36, minWidth: 64, px: 1.5, fontSize: 12 }}>Apply</Button>
+      <Button size="small" variant="contained" disabled={result.status !== 'success' || missingRelay} onClick={() => { if (result.status === 'success' && !missingRelay) onApply(parsed) }} sx={{ minHeight: 36, minWidth: 64, px: 1.5, fontSize: 12 }}>Apply</Button>
     </DialogActions>
   </>
 }
 
-export default function AntennaArrayDialog({ open, role, entries, antennas = vesselAntennas, radioLabel, title, description, onApply, onClose }: AntennaArrayDialogProps) {
+export default function AntennaArrayDialog({ open, role, entries, antennas = vesselAntennas, radioLabel, title, description, requireRelay, onApply, onClose }: AntennaArrayDialogProps) {
   const id = useId().replace(/:/g, '')
   const headingId = `${id}-antenna-array-heading`
   const descriptionId = `${id}-antenna-array-description`
   return <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" aria-labelledby={headingId} aria-describedby={descriptionId} sx={{ '& .MuiDialog-paper': { m: 1, width: 'calc(100% - 16px)', maxHeight: 'calc(100dvh - 16px)' } }}>
-    <ArrayContent key={`${role}:${open}`} role={role} entries={entries} antennas={antennas} radioLabel={radioLabel} title={title} description={description} onApply={onApply} onClose={onClose} headingId={headingId} descriptionId={descriptionId} />
+    <ArrayContent key={`${role}:${open}`} role={role} entries={entries} antennas={antennas} radioLabel={radioLabel} title={title} description={description} requireRelay={requireRelay} onApply={onApply} onClose={onClose} headingId={headingId} descriptionId={descriptionId} />
   </Dialog>
 }

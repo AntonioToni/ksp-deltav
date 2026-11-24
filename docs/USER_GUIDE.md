@@ -56,7 +56,7 @@ Detailed feature descriptions, instructions, and modeling caveats for
 - **Basic and Advanced CommNet views**: start with everyday relay and signal
   controls, then reveal body edits, antenna arrays, and detailed radio settings.
   Switching views keeps the active setup and uses the same calculations.
-- **Interplanetary signal planning** for one link at a time, using verified
+- **Interplanetary signal planning** for direct links and manual relay paths, using verified
   elliptical and inclined orbits by default. Compare the estimated orbital signal
   envelope or simulate a specific alignment or game date in Advanced.
   Planet and moon presets cover Stock, OPM, RSS, and default Kcalbeloh combinations.
@@ -66,8 +66,8 @@ Detailed feature descriptions, instructions, and modeling caveats for
 - **Probes Before Crew radio profiles** for PBC 3.3.2, with its individual
   antenna powers and optional Kerbalism support. Set the DSN modifier separately
   to match your save; PBC's recommended 0.35× is optional.
-- **Kerbalism science-rate estimates** for individual local and interplanetary
-  links. See how antenna choices and Kerbalism's transmission efficiency affect
+- **Kerbalism science-rate estimates** for local links, interplanetary links and
+  manually configured relay paths. See how antenna choices and Kerbalism's transmission efficiency affect
   science transmission, with editable antenna speed and minimum science rate.
 - **A responsive map** with keyboard and touch selection, a deep-blue starfield,
   comfortable sizing on large screens, and no page or map scrolling.
@@ -226,7 +226,7 @@ pinned sources, antenna table, and compatibility limits.
 
 With a Kerbalism preset, **Relay-to-relay science rate** and **Surface-to-relay science rate**
 estimate the selected local hops. Signals shows the sending endpoint's rate
-toward the chosen receiver. In Advanced, open **Science rate settings** and set **Antenna
+for a direct link and the slowest transmission rate on a configured relay path. In Advanced, open **Science rate settings** and set **Antenna
 speed** to your game setting; the default is **1.5× (Normal)**.
 **Minimum science rate** defaults to **1 bit/s**;
 set it to zero to remove that minimum. The field keeps Kerbalism's configuration
@@ -256,6 +256,14 @@ science throughput below 1 B/s in the worst checked configuration. Scrub
 **Explore orbital alignment** to inspect the distance and signal ranges. With
 Kerbalism you can also plot transmission efficiency and science rate. Yellow
 marks possible blockage by the shared parent.
+
+For an interplanetary relay path, use **Add relay** between transmitter and
+receiver. Pick a body and relay-capable loadout for each intermediate craft.
+Move or remove relays using the controls on each row. **Route overview** lists
+the hops in order. Select a hop there or under **Graph scope** to inspect its
+range at the same route alignment. Expand **Direct connection** to compare
+the same endpoint positions with and without relays. The DSN stays at the
+receiving end of the path.
 
 Choose **Advanced → Simulate specific orbital positions** for the fixed-body
 phase sweep or an in-game date and UT. The simulation remains separate from the
@@ -358,20 +366,15 @@ figures and atmospheric surface allowances remain separate. See the
 [outer-system](DATA.md#rss-outer-system-reference-model) reference models
 for choices and calculation assumptions.
 
-**Relay coverage is equatorial.** A visible surface receiver and a working local
-ring do not establish a connection back to the homeworld's Deep Space Network
-(DSN). **Signals checks one link** using source-backed three-dimensional orbital
-geometry, a selected phase configuration or in-game date, and known intervening
-bodies. Closest/farthest estimates describe only the displayed sweep or time
-window. They do not include spacecraft altitude, local horizons, unknown
-occluders, or complete routes through relays to the DSN. The radio presets use
-stock CommNet rules with explicit Stock, RSS, PBC, and Kerbalism configurations.
-Communotron 8 cannot forward relay
-traffic. Signals checks the receiving endpoint's relay capability for one hop;
-it does not establish a complete connection to mission control.
-Kerbalism estimates science rates for the selected hops; complete-path
-throughput and ElectricCharge availability, antenna deployment, breakage,
-plasma, and storms are not modeled. RealAntennas and
+**Relay coverage is equatorial.** A working local ring estimates local
+coverage. Use Signals to check a direct link or configure a path back to the
+homeworld's Deep Space Network (DSN). Signals uses source-backed 3D orbits
+where available. Its orbital envelope estimates potential performance before
+blockage. Advanced checks modeled obstructions at selected positions or dates.
+Spacecraft altitude, local horizons, unknown occluders, power consumption,
+antenna deployment, breakage, plasma and storms are outside these estimates.
+Radio presets use stock CommNet rules with Stock, RSS, PBC, and Kerbalism
+configurations. Communotron 8 can send but cannot relay. RealAntennas and
 RemoteTech use different models and are not simulated; custom powers do not
 reproduce those models. The
 [validation record](VALIDATION.md) describes the

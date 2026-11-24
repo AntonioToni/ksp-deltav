@@ -516,6 +516,17 @@ ElectricCharge, and storms are not calculated.
 See the
 [pinned Kerbalism source notes](RELAYS.md#kerbalism-radio-configuration).
 
+`signalPath.ts` resolves sender and receiver roles with the existing antenna
+and rate engines, then combines hop signal and takes the slowest science rate.
+`orbitalPathEnvelope.ts` caches integer-longitude positions by body identity,
+evaluates all hops and the direct baseline from each joint draw, and retains
+only the plotted bounds and their limiting-hop witnesses. The scheduled
+iterator yields to the browser and cancels when route inputs are replaced.
+Chart scope, metric and alignment changes reuse the calculated bounds.
+The dated simulator shares the existing orbital evaluator's position table
+and segment blocker checks across the path. Its fixed window is independent
+of the single-link simulator's adaptive synodic sweep.
+
 `signalStrength.ts` supplies the stock cubic strength curve,
 `kerbalismDampedStrength`, and `calibrateKerbalismDamping`. The two calculation
 inputs accept an optional `dampingExponent`, defaulting to 1 for existing Stock

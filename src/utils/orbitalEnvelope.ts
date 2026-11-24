@@ -31,14 +31,14 @@ export type OrbitalEnvelope = { status: 'unavailable'; reason: string } | {
 
 /** Invert the projection onto the source XY plane. In node-relative axes a
  * radial direction is (cos u, cos i sin u, sin i sin u), u = ω + ν. */
-function positionAtLongitude(orbit: Shape, longitude: number): Vector3 {
+export function positionAtLongitude(orbit: Shape, longitude: number): Vector3 {
   const inclinationCosine = Math.cos(orbit.inclinationDeg * radians)
   const fromNode = (longitude - orbit.longitudeAscendingNodeDeg) * radians
   const argumentOfLatitude = Math.atan2(Math.sin(fromNode) / inclinationCosine, Math.cos(fromNode)) / radians
   return orbitalPositionAtTrueAnomaly(orbit, argumentOfLatitude - orbit.argumentOfPeriapsisDeg)
 }
 
-function shapeOf(body: OrbitalBody, circular: boolean): Shape | null {
+export function envelopeOrbitShape(body: OrbitalBody, circular: boolean): Shape | null {
   const orbit = body.orbit
   const axis = orbit?.semiMajorAxisM
   if (axis === undefined || !Number.isFinite(axis) || axis <= 0 || axis > 1e16) return null
@@ -76,7 +76,7 @@ function* buildOrbitalEnvelope(bodies: readonly OrbitalBody[], aId: string, bId:
     return unavailable('The envelope needs two bodies with the same orbital parent. Use Advanced simulation for other pairs.')
   }
   if (center.id === 'kcalbeloh:simesystem') return unavailable('The binary uses linked phases. Use Advanced simulation for this pair.')
-  const orbitA = shapeOf(a, circular), orbitB = shapeOf(b, circular)
+  const orbitA = envelopeOrbitShape(a, circular), orbitB = envelopeOrbitShape(b, circular)
   if (!orbitA || !orbitB) return unavailable('Orbital shape data is incomplete. Supply the missing elements or choose circular reference orbits in Advanced.')
   if ([orbitA, orbitB].some(orbit => orbit.eccentricity > .95 || Math.abs(Math.cos(orbit.inclinationDeg * radians)) < .1)) {
     return unavailable('Very elongated or nearly polar orbits are outside the supported envelope sampling range. Use Advanced simulation.')
@@ -182,7 +182,10 @@ export function sampleOrbitalEnvelope(...parameters: Parameters<typeof buildOrbi
 /** Yield between alignments so expensive configurations do not block input.
  * The caller cancels pending work when a different geometry is selected. */
 export function scheduleOrbitalEnvelope(parameters: Parameters<typeof buildOrbitalEnvelope>, onResult: (result: OrbitalEnvelope) => void): () => void {
-  const work = buildOrbitalEnvelope(...parameters)
+  return scheduleOrbitalSampling(buildOrbitalEnvelope(...parameters), onResult)
+}
+
+export function scheduleOrbitalSampling<T>(work: Generator<void, T>, onResult: (result: T) => void): () => void {
   let timer = setTimeout(batch, 0)
   function batch() {
     const until = performance.now() + 8
