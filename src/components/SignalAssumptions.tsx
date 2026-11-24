@@ -22,9 +22,9 @@ export default function SignalAssumptions({ hasRelays, kerbalism, alignment, not
     ['Kerbalism', sources.filter(source => source.id.startsWith('commnet-kerbalism-'))],
     ['Real Solar System radio settings', sources.filter(source => source.id.startsWith('commnet-rss-'))],
   ] as const
-  return <Box component="details" sx={{ ...signalPanel, mt: 1, py: .75, fontSize: 13, color: 'text.secondary', '& summary': { cursor: 'pointer', py: .5, color: 'primary.light' } }}>
+  return <Box component="details" sx={{ ...signalPanel, mt: 1, py: 0, fontSize: 13, color: 'text.secondary', '& summary': { cursor: 'pointer', py: .625, color: 'primary.light' } }}>
     <Box component="summary">Signal assumptions and sources</Box>
-    <Stack spacing={1.5} sx={{ pt: 1, '& p': { fontSize: 13, lineHeight: 1.45 } }}>
+    <Stack spacing={1.5} sx={{ pt: 1, pb: 1, '& p': { fontSize: 13, lineHeight: 1.45 } }}>
       <Topic title="Orbital geometry and sampling">
         <Typography>Actual orbits use pinned Keplerian elements, including eccentricity, inclination, orientation, and phase. The envelope varies sibling orbits independently and uses the same body positions for every hop and the direct link.</Typography>
         <Typography>Alignment is {alignment}. It is a signed difference in the source XY plane, wrapped to 0–360°. The projected directions agree at 0° and 360° and oppose each other at 180°. Swapping the two positions negates the angle modulo 360°.</Typography>
