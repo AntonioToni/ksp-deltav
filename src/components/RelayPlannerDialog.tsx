@@ -476,8 +476,8 @@ function RelayContent({ pack, initialBodyId, onClose }: Omit<RelayPlannerDialogP
         </Stack>}
         <RelayNetworkAssumptions profile={radioProfile.description} bodySource={source} radioSources={radioProfile.sources} kerbalism={radioProfile.kerbalism} />
       </Stack>}
-      <Box sx={{ display: tab === 'signals' || tab === 'network' || !body ? 'none' : 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 1.5, alignItems: 'start', '@media (min-width: 600px)': { gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)' } }}>
-        <Box role={tab === 'signals' || tab === 'network' ? undefined : 'tabpanel'} id={tab === 'signals' || tab === 'network' ? undefined : `relay-${tab}-panel`} aria-labelledby={tab === 'signals' || tab === 'network' ? undefined : `relay-${tab}-tab`} sx={{ minWidth: 0, containerType: 'inline-size' }}>
+      {body && (tab === 'deployment' || tab === 'body') && <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 1.5, alignItems: 'start', '@media (min-width: 600px)': { gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)' } }}>
+        <Box role="tabpanel" id={`relay-${tab}-panel`} aria-labelledby={`relay-${tab}-tab`} sx={{ minWidth: 0, containerType: 'inline-size' }}>
           {tab === 'deployment' && <Stack spacing={1}>
             <Typography component="h3" sx={{ fontSize: 14, fontWeight: 500 }}>Carrier deployment</Typography>
             {!advanced && deploymentSettingsActive && <AdvancedSettingsNotice onOpen={() => openAdvanced(bodyOverrides ? 'body' : 'deployment')} />}
@@ -566,7 +566,7 @@ function RelayContent({ pack, initialBodyId, onClose }: Omit<RelayPlannerDialogP
           {tab !== 'deployment' && success && body && !body.hasSurface && <Typography sx={{ mt: .5, fontSize: 12, color: 'text.secondary', lineHeight: 1.45 }}>{advanced ? 'This body has no landable surface, so only relay links and the DSN distance limit are shown.' : 'This body has no landable surface, so only relay links are shown.'}</Typography>}
           {tab !== 'deployment' && success?.warnings.map((warning, index) => <Typography key={index} sx={{ mt: .5, fontSize: 12, lineHeight: 1.45, color: 'secondary.main' }}>{warning}</Typography>)}
         </Box>
-      </Box>
+      </Box>}
     </DialogContent>
     <DialogActions sx={{ px: 1.5, py: .5, justifyContent: 'space-between', borderTop: '1px solid', borderColor: 'divider' }}>
       <Link href="https://github.com/AntonioToni/ksp-deltav/blob/main/docs/RELAYS.md" target="_blank" rel="noreferrer" sx={{ fontSize: 13 }}>Relay guide</Link>
