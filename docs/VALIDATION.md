@@ -539,6 +539,33 @@ The official [RSS formatter](https://github.com/KSP-RO/RSSTimeFormatter/blob/50b
 starts at **1951-01-01** and formats epoch plus UT seconds, preserving Gregorian
 leap years and 24-hour days. RSS's B1950 orbital reference remains separate.
 
+#### Orbital envelope validation
+
+The undated envelope is separate from the selected-position engine. A 360 × 360
+grid sweeps both projected longitudes, with bounded local refinement around
+sampled extrema. Coplanar circles use one representative per alignment because
+rotation leaves the distance and shared-parent clearance unchanged. Tests check
+the circular law of cosines, the periodic seam, alignment reversal, an eccentric
+and inclined fixture against
+an independent 1,440 × 1,440 eccentric-anomaly grid, and sampled obstruction.
+They also exercise the supported Stock, OPM, RSS and Kcalbeloh catalogs, missing
+geometry, linked binary orbits and sibling moons. The dense-reference fixture
+agrees within 0.001 m for global distance estimates and 0.025 m for its
+70-degree slice, whose independent samples fall within 0.05° of that alignment.
+These tolerances apply to the tested fixture.
+
+Signal, efficiency and science rate continue to use the existing radio
+functions. Exact maximum range gives zero signal; the positive-rate floor
+never creates science on a zero-signal link. The new tests check a tiny
+positive rate both with and without the floor. Blockage is shown separately
+from the potential performance boundaries. The dated engine and pinned orbital
+and antenna inputs below are unchanged.
+
+An independent Stock Moho check at UT 0 uses RA-100 (100 Gm) to DSN level 3
+(250 Gm) at range multiplier 1. Propagation from the pinned source epoch gives
+14.479264311 Gm separation, 158.113883008 Gm maximum range, and 97.6377996%
+raw signal. This is a source-data regression fixture.
+
 #### Dres comparison
 
 The reported PBC + Kerbalism configuration uses two HG-55 antennas rated at

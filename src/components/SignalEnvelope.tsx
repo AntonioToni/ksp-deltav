@@ -1,0 +1,201 @@
+import { useId, useMemo, useState } from 'react'
+import { Alert, Box, Slider, Stack, ToggleButton, ToggleButtonGroup, Typography, useMediaQuery } from '@mui/material'
+import { envelopeBlockage, envelopeRange, type OrbitalEnvelope } from '../utils/orbitalEnvelope'
+import { envelopePerformance, type EnvelopeScienceSettings } from '../utils/signalEnvelopePerformance'
+import { signalPanel } from './signalPanel'
+import { formatScienceRateBitsPerSecond } from '../utils/formatScienceRate'
+
+const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 })
+const percent = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
+const axisNumber = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 2 })
+function rateAxis(bits: number) {
+  if (bits >= 8e9) return { divisor: 8e9, unit: 'GB/s' }
+  if (bits >= 8e6) return { divisor: 8e6, unit: 'MB/s' }
+  if (bits >= 8e3) return { divisor: 8e3, unit: 'kB/s' }
+  if (bits >= 8) return { divisor: 8, unit: 'B/s' }
+  return { divisor: 1, unit: 'bit/s' }
+}
+const compactAxisNumber = (value: number) => value !== 0 && (value < .01 || value >= 1000) ? value.toExponential(1) : axisNumber.format(value)
+function spanText(lower: string, upper: string) {
+  if (lower === upper) return lower
+  const unit = upper.slice(upper.lastIndexOf(' '))
+  return `${unit.startsWith(' ') && lower.endsWith(unit) ? lower.slice(0, -unit.length) : lower} – ${upper}`
+}
+const signalStrengthText = (value: number) => value > 0 && value < .0001 ? '<0.01%' : `${percent.format(value * 100)}%`
+function signalDistanceText(value: number) {
+  const [scale, unit] = value >= 1e12 ? [1e12, 'Tm'] : value >= 1e9 ? [1e9, 'Gm']
+    : value >= 1e6 ? [1e6, 'Mm'] : value >= 1000 ? [1000, 'km'] : [1, 'm']
+  return `${number.format(value / scale)} ${unit}`
+}
+
+
+export function SignalSection({ number, children }: { number: number; children: React.ReactNode }) {
+  return <Stack component="h4" direction="row" sx={{ m: 0, gap: .75, alignItems: 'center', fontSize: 14, fontWeight: 600 }}>
+    <Box component="span" aria-hidden="true" sx={{ bgcolor: '#73c8fa22', color: 'primary.light', borderRadius: .75, minWidth: 23, py: .25, textAlign: 'center', fontSize: 12 }}>{number}</Box>
+    {children}
+  </Stack>
+}
+
+type Metric = 'signal' | 'efficiency' | 'science'
+const metricLabel = { signal: 'Signal', efficiency: 'Efficiency', science: 'Science' }
+const statuses = {
+  full: ['Full orbital range', 'All sampled and refined separations have positive signal before blockage.', 'success'],
+  partial: ['Partial orbital range', 'Some modeled separations reach or exceed antenna range.', 'warning'],
+  insufficient: ['Insufficient orbital range', 'No sampled or refined separation has positive signal.', 'error'],
+} as const
+const standardGrid = { left: 55, right: 636, top: 12, bottom: 164 }
+const shortGrid = { ...standardGrid, bottom: 130 }
+const x = (alignment: number) => standardGrid.left + (standardGrid.right - standardGrid.left) * alignment / 360
+const svgWidth = 650
+const formatMetric = (metric: Metric, value: number) => metric === 'science' ? formatScienceRateBitsPerSecond(value) : signalStrengthText(value)
+
+interface Props {
+  envelope: Extract<OrbitalEnvelope, { status: 'success' }>
+  maximumRangeM: number
+  exponent?: number
+  science?: EnvelopeScienceSettings
+  scienceUnavailable?: string
+  occlusionFactor: number
+  alignment: number
+  onAlignmentChange: (angle: number) => void
+}
+
+export default function SignalEnvelope({ envelope, maximumRangeM, exponent, science, scienceUnavailable, occlusionFactor, alignment, onAlignmentChange }: Props) {
+  const [metric, setMetric] = useState<Metric>('signal')
+  const gradient = useId()
+  const compactDesktop = useMediaQuery('(min-width: 850px) and (max-height: 1000px)')
+  const grid = compactDesktop ? shortGrid : standardGrid
+  const evaluated = useMemo(() => {
+    const evaluate = (distanceM: number) => envelopePerformance(distanceM, maximumRangeM, exponent, science)
+    return {
+      best: evaluate(envelope.closest.distanceM),
+      worst: evaluate(envelope.farthest.distanceM),
+      samples: envelope.slices.map(slice => ({ min: evaluate(slice.farthest.distanceM), max: evaluate(slice.closest.distanceM) })),
+    }
+  }, [envelope, maximumRangeM, exponent, science])
+  const activeMetric = (metric === 'efficiency' && exponent === undefined || metric === 'science' && evaluated.best.science === null) ? 'signal' : metric
+  const status = envelopeRange(envelope.closest.distanceM, envelope.farthest.distanceM, maximumRangeM)
+  const [title, description, severity] = statuses[status]
+  const poorSignal = evaluated.worst.signal < .05
+  const poorScience = evaluated.worst.science !== null && evaluated.worst.science < 8
+  const plot = useMemo(() => {
+    const chartMaximum = activeMetric === 'science' ? evaluated.best.science || 1 : 1
+    const y = (value: number) => grid.bottom - (grid.bottom - grid.top) * Math.min(1, value / chartMaximum)
+    const line = (side: 'min' | 'max', reverse = false) => (reverse ? evaluated.samples.toReversed() : evaluated.samples)
+      .map((sample, index) => `${x(reverse ? 360 - index : index)} ${y(sample[side][activeMetric] ?? 0)}`).join(' L ')
+    return { maximum: chartMaximum, y, lower: line('min'), upper: line('max'), returnPath: line('min', true) }
+  }, [evaluated, activeMetric, grid])
+  const bands = useMemo(() => {
+    const intervals: { start: number; end: number }[] = []
+    for (const [angle, slice] of envelope.slices.entries()) {
+      const blockage = envelopeBlockage(envelope, slice, occlusionFactor)
+      if (blockage === 'unknown' || blockage === 'undetected') continue
+      const previous = intervals.at(-1)
+      if (previous && angle === previous.end + 1) previous.end = angle
+      else intervals.push({ start: angle, end: angle })
+    }
+    return intervals
+  }, [envelope, occlusionFactor])
+  const sample = evaluated.samples[alignment]!
+  const slice = envelope.slices[alignment]!
+  const blockage = envelopeBlockage(envelope, slice, occlusionFactor)
+  const axis = rateAxis(plot.maximum)
+  const range = (key: Metric) => spanText(formatMetric(key, sample.min[key] ?? 0), formatMetric(key, sample.max[key] ?? 0))
+  return <Stack spacing={compactDesktop ? 1 : 1.25} sx={{ minWidth: 0 }}>
+    <Alert severity={severity} role="status" data-testid="signal-envelope-suitability" sx={{ py: 0, alignItems: 'center' }}>
+      <Typography sx={{ fontSize: 14, fontWeight: 700 }}>{title}</Typography>
+      <Typography sx={{ fontSize: 12 }}>{description}</Typography>
+    </Alert>
+    {status !== 'insufficient' && (poorSignal || poorScience) && <Alert severity="warning" sx={{ py: 0, alignItems: 'center', fontSize: 12 }}>
+      <strong>Poor worst-case performance.</strong> {poorSignal ? 'Signal below 5%.' : ''} {poorScience ? 'Science rate below 1 B/s.' : ''}
+    </Alert>}
+    <Stack direction="row" sx={{ gap: .5, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
+      <SignalSection number={2}>Expected link performance</SignalSection>
+      <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Before occlusion</Typography>
+    </Stack>
+    <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1 }}>
+      {(['worst', 'best'] as const).map(key => {
+        const data = evaluated[key]
+        return <Box key={key} sx={{ ...signalPanel, borderTop: '2px solid', borderTopColor: key === 'best' ? '#92d5c6' : 'divider' }}>
+          <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{key === 'best' ? 'Best case · closest' : 'Worst case · farthest'}</Typography>
+          <Typography component="output" data-testid={`envelope-${key}-signal`} sx={{ display: 'block', fontWeight: 700, color: key === 'best' ? '#a0dfd1' : 'text.primary', fontSize: { xs: 24, sm: 29 }, lineHeight: 1.25 }}>{signalStrengthText(data.signal)}</Typography>
+          {data.science !== null && <Typography component="output" data-testid={`envelope-${key}-science`} sx={{ display: 'block', fontSize: 14, color: 'primary.light', fontWeight: 600, overflowWrap: 'anywhere' }}>{formatScienceRateBitsPerSecond(data.science)}</Typography>}
+          <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: .5 }}>
+            {signalDistanceText(envelope[key === 'best' ? 'closest' : 'farthest'].distanceM)}
+            {data.efficiency !== null && ` · ${signalStrengthText(data.efficiency)} efficiency`}
+          </Typography>
+        </Box>
+      })}
+    </Box>
+    {scienceUnavailable && <Typography sx={{ fontSize: 12, color: 'warning.light' }}>Science rate unavailable. {scienceUnavailable}</Typography>}
+    <Box sx={signalPanel}>
+      <Stack direction="row" sx={{ flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: .75 }}>
+        <SignalSection number={3}>Orbital signal envelope</SignalSection>
+        {exponent !== undefined && <ToggleButtonGroup value={activeMetric} exclusive size="small" aria-label="Envelope metric" onChange={(_, value: Metric | null) => { if (value) setMetric(value) }}
+          sx={{ '& .MuiToggleButton-root': { minHeight: 32, px: 1, textTransform: 'none', fontSize: 12 } }}>
+          <ToggleButton value="signal">Signal</ToggleButton>
+          <ToggleButton value="efficiency">Efficiency</ToggleButton>
+          <ToggleButton value="science" disabled={evaluated.best.science === null}>Science</ToggleButton>
+        </ToggleButtonGroup>}
+      </Stack>
+      <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: .5 }}>
+        {envelope.geometry === 'circular' ? 'Circular reference orbits' : 'Estimated range across orbital configurations'} · before blockage
+      </Typography>
+      <Box component="svg" role="img" aria-label={`${metricLabel[activeMetric]} envelope before obstruction, from 0 to 360 degrees`}
+        viewBox={`0 0 ${svgWidth} ${grid.bottom + 41}`} data-testid="orbital-envelope-chart" data-metric={activeMetric}
+        onPointerDown={event => {
+          const bounds = event.currentTarget.getBoundingClientRect()
+          const position = (event.clientX - bounds.left) * svgWidth / bounds.width
+          onAlignmentChange(Math.round(Math.max(0, Math.min(360, (position - grid.left) * 360 / (grid.right - grid.left)))))
+        }}
+        sx={{ width: '100%', display: 'block', mt: .75, cursor: 'crosshair', fontSize: { xs: 21, sm: 13 }, touchAction: 'pan-y' }}>
+        <title>Distance-based potential at each signed orbital alignment. Use the alignment slider to explore the ranges by keyboard.</title>
+        <defs><linearGradient id={gradient} x2="0" y2="1"><stop stopColor="#92d5c6" stopOpacity=".32" /><stop offset="100%" stopColor="#92d5c6" stopOpacity=".1" /></linearGradient></defs>
+        {[0, .25, .5, .75, 1].map(fraction => {
+          const at = plot.y(fraction * plot.maximum)
+          return <g key={fraction}><line x1={grid.left} x2={grid.right} y1={at} y2={at} stroke="#304259" />
+            <text x={grid.left - 5} y={at + 4} textAnchor="end" fill="#a8bad0">{activeMetric === 'science' ? compactAxisNumber(fraction * (plot.maximum / axis.divisor)) : `${fraction * 100}%`}</text></g>
+        })}
+        {[0, 90, 180, 270, 360].map(angle => <g key={angle}>
+          <line x1={x(angle)} x2={x(angle)} y1={grid.top} y2={grid.bottom} stroke="#304259" strokeDasharray="3 5" />
+          <text x={x(angle)} y={grid.bottom + 15} textAnchor={angle === 360 ? 'end' : angle === 0 ? 'start' : 'middle'} fill="#a8bad0">{angle}°</text>
+          {angle % 180 === 0 && <text x={x(angle)} y={grid.bottom + 34} textAnchor={angle === 360 ? 'end' : angle === 0 ? 'start' : 'middle'} fill="#a8bad0">{angle === 180 ? 'Opposite sides' : 'Same side'}</text>}
+        </g>)}
+        {bands.map(band => <rect key={band.start} x={x(Math.max(0, band.start - .5))} y={grid.top}
+          width={x(Math.min(360, band.end + .5)) - x(Math.max(0, band.start - .5))} height={grid.bottom - grid.top} fill="#e7bd7b" fillOpacity=".23" data-envelope-occlusion="possible" />)}
+        <path d={`M ${plot.upper} L ${plot.returnPath} Z`} fill={`url(#${gradient})`} />
+        <path d={`M ${plot.upper} M ${plot.lower}`} fill="none" stroke="#92d5c6" strokeWidth={1.5} />
+        <line x1={x(alignment)} x2={x(alignment)} y1={grid.top} y2={grid.bottom} stroke="#a8bad0" strokeDasharray="4 4" />
+        {[sample.min, sample.max].map((value, index) => <circle key={index} cx={x(alignment)} cy={plot.y(value[activeMetric] ?? 0)} r={3} fill="#a0dfd1" />)}
+      </Box>
+      <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1, fontSize: 12, color: 'text.secondary' }}>
+        {activeMetric === 'science' && <span>Science rate ({axis.unit})</span>}
+        <span><Box component="span" sx={{ color: '#92d5c6' }}>▰</Box> Potential {metricLabel[activeMetric].toLowerCase()}</span>
+        {envelope.centerRadiusM !== null && <span><Box component="span" sx={{ color: '#e7bd7b' }}>▰</Box> Possible blockage by {envelope.centerName}</span>}
+      </Stack>
+      <Stack direction="row" sx={{ mt: 1, pt: .75, borderTop: '1px solid', borderColor: 'divider', alignItems: 'center', justifyContent: 'space-between', fontSize: 13 }}>
+        <Box component="label" htmlFor="envelope-alignment" sx={{ fontWeight: 600 }}>Explore orbital alignment</Box>
+        <Box component="output" sx={{ color: 'primary.light' }}>{alignment}°</Box>
+      </Stack>
+      <Slider id="envelope-alignment" data-testid="envelope-alignment-control" aria-label="Explore orbital alignment" min={0} max={360} step={1} value={alignment}
+        onChange={(_, value) => { if (typeof value === 'number') onAlignmentChange(value) }} getAriaValueText={value => `${value} degrees of projected orbital alignment`}
+        sx={{ display: 'block', width: 'calc(100% - 16px)', mx: '8px' }} />
+      <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${exponent === undefined ? 2 : 4}, minmax(0, 1fr))`, gap: .75,
+        ...(exponent !== undefined ? { gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' } } : {}) }}>
+        {[
+          ['Signal range', range('signal'), 'signal'],
+          ...(exponent === undefined ? [] : [['Efficiency range', range('efficiency'), 'efficiency']]),
+          ...(sample.min.science === null ? [] : [['Science rate range', range('science'), 'science']]),
+          ['Separation range', spanText(signalDistanceText(slice.closest.distanceM), signalDistanceText(slice.farthest.distanceM)), 'distance'],
+        ].map(([label, value, key]) => <Box key={key} sx={{ p: .75, bgcolor: '#73c8fa0b', borderRadius: .75, overflowWrap: 'anywhere' }}>
+          <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{label}</Typography>
+          <Typography component="output" data-testid={`envelope-alignment-${key}`} sx={{ fontSize: 13, fontWeight: 600 }}>{value}</Typography>
+        </Box>)}
+      </Box>
+      <Typography sx={{ mt: .75, fontSize: 12, color: 'text.secondary' }} data-testid="envelope-alignment-blockage">
+        {blockage === 'possible' ? 'Some sampled positions at this alignment are blocked.' : blockage === 'all-sampled' ? 'All checked positions at this alignment are blocked.' : blockage === 'unknown' ? 'Shared parent radius is unknown. Blockage could not be checked.' : 'No shared-parent blockage detected at this alignment.'}
+      </Typography>
+    </Box>
+    <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Sampled alignments have no time or probability axis. Yellow marks possible blockage. A clear band does not establish visibility.</Typography>
+  </Stack>
+}

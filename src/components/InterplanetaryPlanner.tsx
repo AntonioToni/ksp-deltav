@@ -1,6 +1,6 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
-  Alert, Box, Button, IconButton, InputAdornment, Link, ListSubheader, MenuItem,
+  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, InputAdornment, Link, ListSubheader, MenuItem,
   Stack, TextField, Tooltip, Typography,
 } from '@mui/material'
 import SwapHorizRounded from '@mui/icons-material/SwapHorizRounded'
@@ -26,6 +26,10 @@ import SignalPositionControls from './SignalPositionControls'
 import OrbitalElementsEditor from './OrbitalElementsEditor'
 import ScienceRateField from './ScienceRateField'
 import UnavailableAntennaAlert from './UnavailableAntennaAlert'
+import SignalEnvelope, { SignalSection } from './SignalEnvelope'
+import { signalPanel } from './signalPanel'
+import { scheduleOrbitalEnvelope, type OrbitalEnvelope } from '../utils/orbitalEnvelope'
+import { MAX_KERBALISM_RATE_BITS_PER_SECOND } from '../utils/kerbalismBitrate'
 import DsnModifierControls, { DsnModifierWarning } from './DsnModifierControls'
 
 interface InterplanetaryPlannerProps {
@@ -105,6 +109,9 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
   const [bId, setBId] = useState(firstB?.id ?? '')
   const [manual, setManual] = useState({ a: '', b: '', center: '', initialized: false })
   const [manualDistance, setManualDistance] = useState('')
+  const [alignment, setAlignment] = useState(0)
+  const [simulate, setSimulate] = useState(false)
+  const [customEdit, setCustomEdit] = useState<{ endpoint: 'a' | 'b'; power: string; rate: string } | null>(null)
   const [phase, setPhase] = useState(90)
   const [positionMode, setPositionMode] = useState<OrbitalPositionMode>('phase')
   const [ut, setUT] = useState('0')
@@ -161,9 +168,20 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
   const sweepUT = effectivePositionMode === 'date' ? numeric(windowUT) : numeric(ut)
   const sweepInput = useMemo<OrbitalSignalInput>(() => ({ ...baseInput, positionMode: effectivePositionMode, phaseDeg: 0, utS: sweepUT }), [baseInput, effectivePositionMode, sweepUT])
   // A drag or extrema navigation changes the selected marker, not the sweep.
-  const sweepResult = useMemo(() => manualLink ? null : sampleOrbitalSignals(sweepInput), [sweepInput, manualLink])
-  const calculated = calculateOrbitalSignal(input)
-  const sweep = sweepResult?.status === 'success' && calculated.status === 'success' ? { ...sweepResult, current: calculated } : null
+  const showSimulation = advanced && simulate && !manualLink
+  const sweepResult = useMemo(() => showSimulation ? sampleOrbitalSignals(sweepInput) : null, [sweepInput, showSimulation])
+  const calculated = showSimulation || manualLink ? calculateOrbitalSignal(input) : null
+  const radioCheck = calculateOrbitalSignal({ ...input, geometry: 'manual-distance', distanceM: 0 })
+  const circularEnvelope = geometry === 'reference' || geometry === 'manual'
+  const envelopeInputs = useMemo(() => manualLink ? null : [bodies, selectedAId, selectedBId, circularEnvelope] as const,
+    [bodies, selectedAId, selectedBId, circularEnvelope, manualLink])
+  const [envelopeResult, setEnvelopeResult] = useState<{ inputs: typeof envelopeInputs; value: OrbitalEnvelope } | null>(null)
+  useEffect(() => {
+    if (!envelopeInputs) return
+    return scheduleOrbitalEnvelope([...envelopeInputs], value => setEnvelopeResult({ inputs: envelopeInputs, value }))
+  }, [envelopeInputs])
+  const envelope = envelopeResult?.inputs === envelopeInputs ? envelopeResult?.value ?? null : null
+  const sweep = sweepResult?.status === 'success' && calculated?.status === 'success' ? { ...sweepResult, current: calculated } : null
   const manualErrors = geometry === 'manual' ? [
     ...([[manual.a, 'Orbit radius A', 1e7], [manual.b, 'Orbit radius B', 1e7], [manual.center, 'Central body radius', 1e9]] as const)
       .filter(([value, , maximum]) => !Number.isFinite(numeric(value)) || numeric(value) <= 0 || numeric(value) > maximum)
@@ -171,22 +189,23 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
     ...(numeric(manual.a) * 1e9 <= numeric(manual.center) * 1000 || numeric(manual.b) * 1e9 <= numeric(manual.center) * 1000
       ? ['Each orbit radius must be larger than the central body’s radius.'] : []),
   ] : []
-  const geometryErrors = reference ? overridden.errors : manualErrors
+  const geometryErrors = geometry === 'actual' ? overridden.errors : manualErrors
   const calendarErrors = effectivePositionMode === 'date' && ut.trim() !== '' && Number.isFinite(Number(ut)) && !utToGameDate(Number(ut), catalog.calendar)
     ? ['This universal time is outside the supported calendar years (1–9,999). Enter a valid in-game date or UT.'] : []
-  const result: OrbitalSignalResult = geometryErrors.length || calendarErrors.length ? { status: 'invalid', errors: [...geometryErrors, ...calendarErrors] } : calculated
-  const success = result.status === 'success' ? result : null
+  const result: OrbitalSignalResult | null = geometryErrors.length || showSimulation && calendarErrors.length ? { status: 'invalid', errors: [...geometryErrors, ...calendarErrors] } : calculated
+  const success = result?.status === 'success' ? result : null
   const center = catalog.bodies.find(body => body.id === success?.centerId)
   const senderDraft = receivingEndpoint === 'a' ? bDraft : aDraft
   const senderBaseRate = radio.kerbalism ? resolveKerbalismBaseRate(senderDraft, radio.vesselAntennas, numeric(senderDraft.customRate)) : null
-  const scienceRate = success && senderBaseRate?.status === 'success' ? calculateKerbalismBitrate({
-    baseRateBitsPerSecond: senderBaseRate.baseRateBitsPerSecond,
-    rawStrength: success.signalStrength,
-    dampingExponent,
-    antennaSpeed,
-    minimumBitsPerSecond,
+  const baseRateBitsPerSecond = senderBaseRate?.status === 'success' ? Number(senderBaseRate.baseRateBitsPerSecond) : null
+  const scienceSettings = useMemo(() => baseRateBitsPerSecond === null ? undefined : {
+    baseRateBitsPerSecond, dampingExponent, antennaSpeed, minimumBitsPerSecond,
+  }, [baseRateBitsPerSecond, dampingExponent, antennaSpeed, minimumBitsPerSecond])
+  const scienceRate = success && scienceSettings ? calculateKerbalismBitrate({
+    ...scienceSettings, rawStrength: success.signalStrength,
     linkAvailable: success.linkStatus === 'available' || success.linkStatus === 'marginal',
   }) : null
+  const fullRate = scienceSettings ? calculateKerbalismBitrate({ ...scienceSettings, rawStrength: 1, linkAvailable: true }) : null
   const rate = scienceRate?.status === 'success' ? scienceRate : null
   const ratePlaceholder = senderBaseRate?.status === 'dsn' ? 'Not applicable'
     : senderBaseRate?.status === 'needs-rate' ? 'Enter sender rate'
@@ -214,11 +233,9 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
   const advancedSettingsActive = geometry !== 'actual' || Object.keys(orbitalDrafts).length > 0 || numeric(referenceAngle) !== 0
     || effectivePositionMode === 'phase' && numeric(ut) !== 0 || numeric(rangeMultiplier) !== 1 || numeric(occlusionFactor) !== 1
     || radio.pbc === true && numeric(dsnModifier) !== 1 && [aDraft.selection, bDraft.selection].some(selection => selection.startsWith('dsn:'))
-    || [aDraft.selection, bDraft.selection].some(selection => selection === 'custom' || selection === 'array')
     || radio.kerbalism === true && advancedRadioSettingsActive
 
   function editArray(endpoint: 'a' | 'b') {
-    if (!advanced) onOpenAdvanced()
     setEditingArray(endpoint)
   }
 
@@ -227,7 +244,12 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
       const parent = catalog.bodies.find(body => body.id === orbitA?.parentBodyId)
       setManual({ a: orbitA?.orbit?.semiMajorAxisM ? String(orbitA.orbit.semiMajorAxisM / 1e9) : '', b: orbitB?.orbit?.semiMajorAxisM ? String(orbitB.orbit.semiMajorAxisM / 1e9) : '', center: parent?.radiusM ? String(parent.radiusM / 1000) : '', initialized: true })
     }
-    if (next === 'manual-distance' && manualDistance === '' && success) setManualDistance(String(success.distanceM / 1e9))
+    if (next === 'manual-distance' && manualDistance === '') {
+      const priorPosition = success ?? calculateOrbitalSignal(input)
+      const initialDistance = priorPosition.status === 'success' ? priorPosition.distanceM
+        : envelope?.status === 'success' ? envelope.slices[alignment]?.closest.distanceM : undefined
+      if (initialDistance !== undefined) setManualDistance(String(initialDistance / 1e9))
+    }
     if (next === 'reference' && orbitB?.parentBodyId !== orbitA?.parentBodyId) {
       const sibling = candidates.find(body => body.id !== orbitA?.id && body.parentBodyId === orbitA?.parentBodyId)
       if (sibling) setBId(sibling.id)
@@ -261,6 +283,7 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
     setManual(previous => ({ ...previous, a: previous.b, b: previous.a }))
     if (geometry === 'actual') setReferenceAngle(String(normalizeDegrees(numeric(referenceAngle) + phase)))
     setPhase(value => (360 - value) % 360)
+    setAlignment(value => (360 - value) % 360)
   }
 
   function endpointFields(endpoint: 'a' | 'b') {
@@ -277,23 +300,20 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
     const antennaLabel = `${names[endpoint]} antenna${names.a === names.b ? ` (${label})` : ''}`
     return <Stack data-signal-endpoint-config={endpoint} spacing={1.25} sx={{ minWidth: 0 }}>
       <TextField data-signal-antenna={endpoint} select fullWidth size="small" label={antennaLabel} value={draft.selection} error={unavailable || unavailableArray || resolved.status === 'needs-relay'}
-        onChange={event => { if (event.target.value !== 'array') setDraft(endpoint, { selection: event.target.value }) }} sx={fieldStyles}
+        onChange={event => { if (!['array', 'custom'].includes(event.target.value)) setDraft(endpoint, { selection: event.target.value }) }} sx={fieldStyles}
         helperText={<Box component="span" data-testid={`signal-power-${endpoint}`}>{unavailable ? 'Unavailable in this setup' : unavailableArray ? 'Edit array or restore its radio setup' : resolved.status === 'needs-relay' ? 'Relay receiver required' : Number.isFinite(value) && value > 0 ? `Effective power ${distance(value)}` : 'Enter effective power'}</Box>}
         slotProps={{ select: { renderValue: () => unavailable ? `${unavailableName} (unavailable)` : draft.selection === 'array' ? `Array (${array?.status === 'success' ? array.totalCount : '—'})`
-          : draft.selection === 'custom' ? 'Custom power' : draft.selection.startsWith('dsn:') ? dsnLevels.find(level => level.id === draft.selection.slice(4))?.name
+          : draft.selection === 'custom' ? 'Custom antenna' : draft.selection.startsWith('dsn:') ? dsnLevels.find(level => level.id === draft.selection.slice(4))?.name
             : radio.vesselAntennas.find(antenna => antenna.id === draft.selection)?.name } }}>
         {unavailable && <MenuItem value={draft.selection} disabled sx={{ fontSize: 12 }}>{unavailableName} (unavailable)</MenuItem>}
         {radio.vesselAntennas.map(antenna => <MenuItem key={antenna.id} value={antenna.id} sx={{ fontSize: 12 }}>{antenna.name}</MenuItem>)}
         {allowDsn(endpoint) && <ListSubheader sx={{ fontSize: 12, lineHeight: '24px' }}>DSN station power</ListSubheader>}
         {allowDsn(endpoint) && dsnLevels.map(level => <MenuItem key={level.id} value={`dsn:${level.id}`} sx={{ fontSize: 12 }}>{level.name}</MenuItem>)}
-        {(advanced || draft.selection === 'array') && <MenuItem value="array" disabled={!advanced} onClick={advanced ? () => editArray(endpoint) : undefined} sx={{ fontSize: 12 }}>{advanced ? 'Antenna array…' : 'Custom array (Advanced)'}</MenuItem>}
-        {(advanced || draft.selection === 'custom') && <MenuItem value="custom" disabled={!advanced} sx={{ fontSize: 12 }}>{advanced ? 'Custom power' : 'Custom power (Advanced)'}</MenuItem>}
+        <MenuItem value="array" onClick={() => editArray(endpoint)} sx={{ fontSize: 13 }}>Antenna array…</MenuItem>
+        <MenuItem value="custom" onClick={() => setCustomEdit({ endpoint, power: draft.customPower || (Number.isFinite(value) ? String(value) : ''), rate: draft.customRate })} sx={{ fontSize: 13 }}>Custom antenna…</MenuItem>
       </TextField>
       {isReceiver && resolved.status === 'success' && resolved.ignoredDirectCount > 0 && <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>{resolved.ignoredDirectCount} direct antenna{resolved.ignoredDirectCount === 1 ? '' : 's'} retained for sending; only relay antennas help receive this link.</Typography>}
       {isReceiver && draft.selection === 'custom' && <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>This custom value assumes the receiving craft has a working relay antenna.</Typography>}
-      {advanced && draft.selection === 'custom' && <NumberField label={`Power ${label}`} value={draft.customPower} onChange={value => setDraft(endpoint, { customPower: value })} min={Number.MIN_VALUE} max={1e18} unit="m" />}
-      {advanced && radio.kerbalism && draft.selection === 'custom' && <ScienceRateField label={`Full-strength rate ${label}`} valueBitsPerSecond={draft.customRate} onChangeBitsPerSecond={value => setDraft(endpoint, { customRate: value })}
-        helperText="Science rate at full signal, before the Antenna speed multiplier. Needed only when this craft sends science." />}
     </Stack>
   }
 
@@ -333,134 +353,198 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
     phase={phase} onPhaseChange={setPhase} ut={ut} onUTChange={changeTime} onNavigateUT={setUT}
     calendar={catalog.calendar} advanced={advanced} referenceAngle={referenceAngle} onReferenceAngleChange={setReferenceAngle}
     sweep={sweep} nameA={names.a} circular={geometry === 'reference' || geometry === 'manual'} manualOrbits={geometry === 'manual'} />
-  const swapControl = <Tooltip title={reference ? 'Swap planets and endpoint antennas' : 'Swap orbit radii and endpoint antennas'}>
-    <IconButton aria-label="Swap signal endpoints" size="small" onClick={swap} sx={{ p: .25 }}><SwapHorizRounded sx={{ fontSize: 19 }} /></IconButton>
+  const swapControl = <Tooltip title="Swap bodies and antennas between endpoint slots, keeping the link direction and DSN">
+    <Button aria-label="Swap signal endpoints" size="small" onClick={swap} startIcon={<SwapHorizRounded />} sx={{ textTransform: 'none', minHeight: 32 }}>Swap endpoints</Button>
   </Tooltip>
 
+  function bodyField(endpoint: 'a' | 'b') {
+    const label = endpoint.toUpperCase()
+    const primary = endpoint === 'a'
+    const options = primary ? candidates : bOptions
+    return <TextField select fullWidth size="small" label={`Planet ${label}`} value={(primary ? orbitA : orbitB)?.id ?? ''} onChange={event => changePlanet(endpoint, event.target.value)} sx={fieldStyles}>
+      {primary ? catalog.bodies.filter(parent => options.some(body => body.parentBodyId === parent.id)).flatMap(parent => [
+        <ListSubheader key={parent.id} sx={{ fontSize: 12, lineHeight: '24px' }}>{parent.name}</ListSubheader>,
+        ...options.filter(body => body.parentBodyId === parent.id).map(body => <MenuItem key={body.id} value={body.id} sx={{ fontSize: 13 }}>{body.name}</MenuItem>),
+      ]) : options.map(body => <MenuItem key={body.id} value={body.id} sx={{ fontSize: 13 }}>{body.name}</MenuItem>)}
+    </TextField>
+  }
+
+  const endpointGrid = { display: 'grid', gridTemplateColumns: reference ? 'minmax(0, 1fr) minmax(0, 1fr)' : 'minmax(0, 1fr)', gap: 1 } as const
+  const maximumRangeM = radioCheck.status === 'success' ? radioCheck.maximumRangeM : null
+  const validOcclusion = Number.isFinite(numericOcclusion) && numericOcclusion > 0 && numericOcclusion <= 1
+  const planningError = geometryErrors[0] ?? (!manualLink && !validOcclusion ? 'Occlusion factor must be greater than 0 and no more than 1.' : undefined)
+    ?? (radioCheck.status === 'invalid' ? radioCheck.errors[0] : undefined)
+  const canEditPlanningError = !advanced && !!planningError
+  const customRateText = customEdit?.rate.trim() ?? ''
+  const customValid = customEdit !== null && numeric(customEdit.power) > 0 && numeric(customEdit.power) <= 1e18
+    && (customRateText === '' || numeric(customRateText) >= 0 && numeric(customRateText) <= MAX_KERBALISM_RATE_BITS_PER_SECOND)
+  const summaryRow = (label: string, value: ReactNode) => <Stack direction="row" sx={{ justifyContent: 'space-between', gap: 1, alignItems: 'baseline', fontSize: 13, color: 'text.secondary' }}>
+    <span>{label}</span><Box component="span" sx={{ textAlign: 'right', color: 'text.primary', fontWeight: 600, overflowWrap: 'anywhere' }}>{value}</Box>
+  </Stack>
+
+  const specificPerformance = success ? <>
+    <Typography role="status" data-testid="signal-link-status" sx={{ fontSize: 12, fontWeight: 500, color: colors[success.linkStatus] }}>{status}</Typography>
+    <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: .75 }}>
+      <Metric label="Separation at selected positions" value={distance(success.distanceM)} testId="signal-distance" />
+      <Metric label="Signal strength" value={strength(success.signalStrength)} testId="signal-strength" color={colors[success.linkStatus]} description={manualLink ? 'Distance-based CommNet strength; body blocking cannot be determined from distance alone.' : 'Raw CommNet signal strength for the selected 3D positions, including blocking by bodies with known positions. Kerbalism damping does not change this value.'}
+        secondary={radio.kerbalism ? { label: 'Transmission efficiency', value: strength(success.dampedStrength), testId: 'signal-transmission-efficiency' } : undefined} />
+    </Box>
+    {radio.kerbalism && <>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: .75 }}>
+        <Metric label={`Science rate · ${scienceDirection}`} value={rate ? formatScienceRateBitsPerSecond(rate.rateBitsPerSecond) : ratePlaceholder} testId="signal-science-rate" description="Science transmitted per second on this hop, after Antenna speed, transmission efficiency, and any configured minimum. Displayed in decimal bytes per second." />
+      </Box>
+      {rate?.floorApplied && <Typography data-testid="signal-rate-floor" sx={{ fontSize: 12, color: 'secondary.main', lineHeight: 1.4 }}>The calculated rate is below your minimum; using {formatScienceRateBitsPerSecond(minimumBitsPerSecond)}. Disconnected links stay at zero.</Typography>}
+      <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>
+        {senderBaseRate?.status === 'dsn' ? 'A DSN receives science; choose a vessel as the sender to estimate a science rate.'
+          : senderBaseRate?.status === 'success' && senderBaseRate.externalCount === 0 ? 'Internal antennas do not transmit science. Select an external antenna for a science rate.'
+            : "Estimated science rate for this link. A relay's next link can be slower; complete paths home aren't calculated."}
+      </Typography>
+    </>}
+  </> : <Alert severity="info" sx={{ fontSize: 12, '& .MuiAlert-message': { minWidth: 0 } }}>
+    <Typography sx={{ fontSize: 12, lineHeight: 1.45 }}>{result?.status === 'invalid' ? result.errors[0] : 'Enter two orbital radii and antenna powers.'}</Typography>
+    {effectivePositionMode === 'date' && <Button size="small" onClick={() => setPositionMode('phase')} sx={{ mt: .5, minHeight: 32, px: 1, fontSize: 12 }}>Use Relative phase</Button>}
+    {!advanced && <Button size="small" onClick={onOpenAdvanced} sx={{ mt: .5, minHeight: 32, px: 1, fontSize: 12 }}>Edit in Advanced mode</Button>}
+  </Alert>
+
   return <Box data-testid="interplanetary-planner" data-signal-geometry={geometry} data-signal-position-mode={effectivePositionMode} sx={{ minWidth: 0 }}>
-    <Typography component="h3" sx={{ m: 0, fontSize: 15, fontWeight: 500 }}>Interplanetary signals</Typography>
-    <Typography sx={{ mt: .25, mb: 1.5, fontSize: 12, lineHeight: 1.45, color: 'text.secondary' }}>Choose planet positions or an in-game date to estimate one direct radio link. Actual orbits use the source eccentricity, inclination, and orbital timing where available.</Typography>
-    <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 1.5, '@media (min-width: 760px)': { gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.05fr)' } }}>
-      <Stack spacing={1.5} sx={{ minWidth: 0 }}>
+    <Typography component="h3" sx={{ m: 0, fontSize: 17, fontWeight: 650 }}>Interplanetary signals</Typography>
+    <Typography sx={{ mt: .25, mb: 1.5, fontSize: 13, color: 'text.secondary' }}>Plan one communication link across the selected system.</Typography>
+    <Box sx={{ display: 'grid', gap: 1.5, alignItems: 'start', gridTemplateColumns: 'minmax(0, 1fr)', '@media (min-width: 850px)': { gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.8fr)' } }}>
+      <Stack spacing={1.25} sx={{ minWidth: 0 }}>
+        <Stack spacing={1.25} sx={signalPanel}>
+          <SignalSection number={1}>Link configuration</SignalSection>
+          <TextField select fullWidth size="small" label="Radio setup" value={radioId} onChange={event => onRadioChange(event.target.value as RadioProfileId)} sx={fieldStyles}>
+            {radioProfileOptions.map(option => <MenuItem key={option.id} value={option.id} sx={{ fontSize: 13 }}>{option.name}</MenuItem>)}
+          </TextField>
+          {!dsnSettingsValid && <DsnModifierWarning onEdit={!advanced ? onOpenAdvanced : undefined} />}
+          {([receivingEndpoint === 'a' ? 'b' : 'a', receivingEndpoint] as const).map((endpoint, index) => <Stack key={endpoint} spacing={.75}>
+            {index > 0 && <Stack direction="row" sx={{ alignItems: 'center', gap: .75, '&::before, &::after': { content: '""', height: '1px', bgcolor: 'divider', flex: 1 } }}>{swapControl}</Stack>}
+            <Typography sx={{ fontSize: 13, fontWeight: 600 }}>
+              <Box component="span" sx={{ pr: .75, color: endpoint === receivingEndpoint ? 'primary.light' : 'secondary.light' }}>●</Box>
+              {endpoint === receivingEndpoint ? 'Receiving at' : 'Transmitting from'} · {endpoint.toUpperCase()}
+            </Typography>
+            <Box sx={endpointGrid}>{reference && bodyField(endpoint)}{endpointFields(endpoint)}</Box>
+          </Stack>)}
+          <TextField select fullWidth size="small" label="Signal receiver" value={receivingEndpoint} onChange={event => setReceivingEndpoint(event.target.value as 'a' | 'b')} sx={fieldStyles}>
+            <MenuItem value="a" sx={{ fontSize: 13 }}>A · {names.a}</MenuItem>
+            <MenuItem value="b" sx={{ fontSize: 13 }}>B · {names.b}</MenuItem>
+          </TextField>
+          <Stack spacing={.5} sx={{ pt: 1, borderTop: '1px solid', borderColor: 'divider' }}>
+            {summaryRow('Maximum antenna range', maximumRangeM === null ? '—' : <output data-testid="signal-range">{distance(maximumRangeM)}</output>)}
+            {radio.kerbalism && maximumRangeM !== null && summaryRow('Full-strength sender rate', <output data-testid="signal-full-strength-rate">{fullRate?.status === 'success' ? formatScienceRateBitsPerSecond(fullRate.fullStrengthBitsPerSecond) : ratePlaceholder}</output>)}
+          </Stack>
+        </Stack>
+        <Stack spacing={.65} sx={signalPanel}>
+          <Typography component="h4" sx={{ fontSize: 14, fontWeight: 600 }}>Link overview</Typography>
+          <Typography data-testid="signal-direction" sx={{ fontSize: 14, fontWeight: 600, overflowWrap: 'anywhere' }}>{directionSummary}</Typography>
+          {summaryRow('Receiver type', (receivingEndpoint === 'a' ? aDraft : bDraft).selection.startsWith('dsn:') ? 'Ground station' : 'Relay spacecraft')}
+          <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Evaluate each hop separately when planning a relay network.</Typography>
+        </Stack>
         {!advanced && advancedSettingsActive && <AdvancedSettingsNotice onOpen={onOpenAdvanced}
           message={!reference && manualRequired ? 'Reference orbits are unavailable for this pair. Enter orbital data or an exact link distance in Advanced mode.' : undefined} />}
-        <Box sx={{ pt: .5, display: 'grid', gridTemplateColumns: advanced ? 'minmax(0, 1fr) minmax(0, 1fr)' : 'minmax(0, 1fr)', gap: 1 }}>
-          {advanced && <TextField select fullWidth size="small" label="Signal geometry" value={geometry} onChange={event => changeGeometry(event.target.value as typeof geometry)} sx={fieldStyles}
-            slotProps={{ select: { renderValue: () => ({ actual: 'Actual orbits', reference: 'Circular reference orbits', manual: 'Manual orbits', 'manual-distance': 'Manual link distance' })[geometry] } }}>
-            <MenuItem value="actual" disabled={candidates.length < 2} sx={{ fontSize: 12 }}>Actual orbits</MenuItem><MenuItem value="reference" disabled={candidates.length < 2} sx={{ fontSize: 12 }}>Circular reference orbits</MenuItem><MenuItem value="manual-distance" sx={{ fontSize: 12 }}>Manual link distance</MenuItem><MenuItem value="manual" sx={{ fontSize: 12 }}>Manual orbits</MenuItem>
-          </TextField>}
-          <TextField select fullWidth size="small" label="Radio setup" value={radioId} onChange={event => onRadioChange(event.target.value as RadioProfileId)} sx={fieldStyles}>
-            {radioProfileOptions.map(option => <MenuItem key={option.id} value={option.id} sx={{ fontSize: 12 }}>{option.name}</MenuItem>)}
-          </TextField>
-        </Box>
-        <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>{radioId === 'stock' ? 'Uses stock antenna and ground-station power ratings.' : radio.description}</Typography>
-        {!dsnSettingsValid && <DsnModifierWarning onEdit={!advanced ? onOpenAdvanced : undefined} />}
-        {advanced && radio.pbc && <DsnModifierControls value={dsnModifier} onChange={onDsnModifierChange} />}
-        {advanced && radio.kerbalism && dampingControls}
-        {advanced && radio.kerbalism && rateControls}
-        {reference ? <>
-          <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 28px minmax(0, 1fr)', gap: .5, alignItems: 'center' }}>
-            <TextField select fullWidth size="small" label="Planet A" value={orbitA?.id ?? ''} onChange={event => changePlanet('a', event.target.value)} sx={fieldStyles}>
-              {catalog.bodies.filter(primary => candidates.some(body => body.parentBodyId === primary.id)).flatMap(primary => [<ListSubheader key={primary.id} sx={{ fontSize: 12, lineHeight: '24px' }}>{primary.name}</ListSubheader>, ...candidates.filter(body => body.parentBodyId === primary.id).map(body => <MenuItem key={body.id} value={body.id} sx={{ fontSize: 12 }}>{body.name}</MenuItem>)])}
-            </TextField>
-            {swapControl}
-            <TextField select fullWidth size="small" label="Planet B" value={orbitB?.id ?? ''} onChange={event => changePlanet('b', event.target.value)} sx={fieldStyles}>
-              {bOptions.map(orbit => <MenuItem key={orbit.id} value={orbit.id} sx={{ fontSize: 12 }}>{orbit.name}</MenuItem>)}
-            </TextField>
-          </Box>
-          <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>{orbitA?.parentBodyId === orbitB?.parentBodyId ? `Both bodies orbit ${catalog.bodies.find(body => body.id === orbitA?.parentBodyId)?.name ?? 'the same parent'}.` : 'Body positions include their separate parent orbits.'} Semi-major axes: {orbitA?.orbit?.semiMajorAxisM ? distance(orbitA.orbit.semiMajorAxisM) : 'unknown'} / {orbitB?.orbit?.semiMajorAxisM ? distance(orbitB.orbit.semiMajorAxisM) : 'unknown'}.</Typography>
-        </> : manualLink ? <>
-          {advanced ? <NumberField label="Link distance" value={manualDistance} onChange={setManualDistance} min={0} max={1e7} unit="Gm" helperText="Exact spacecraft separation. Distance alone cannot determine body blocking or orbital positions." /> : <Typography sx={{ fontSize: 13 }}>Manual link distance: {Number.isFinite(input.distanceM) ? distance(input.distanceM!) : 'Not supplied'}</Typography>}
-        </> : advanced ? <>
-          <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 28px minmax(0, 1fr)', gap: .5, alignItems: 'center' }}>
-            <NumberField label="Orbit radius A" value={manual.a} onChange={value => setManual(previous => ({ ...previous, a: value, initialized: true }))} unit="Gm" min={Number.MIN_VALUE} />
-            {swapControl}
-            <NumberField label="Orbit radius B" value={manual.b} onChange={value => setManual(previous => ({ ...previous, b: value, initialized: true }))} unit="Gm" min={Number.MIN_VALUE} />
-          </Box>
-          <NumberField label="Central radius" value={manual.center} onChange={value => setManual(previous => ({ ...previous, center: value, initialized: true }))} unit="km" min={Number.MIN_VALUE} />
-          <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>Enter both orbit radii from the same center, not as altitudes above a surface. Central radius is the radius of the body at that center. Separate star systems and wormholes aren't modeled.</Typography>
-        </> : <Box data-testid="signal-manual-summary" sx={{ minWidth: 0 }}>
-          <Typography sx={{ fontSize: 13, fontWeight: 500, lineHeight: 1.4 }}>Manual orbit geometry is active</Typography>
-          <Typography sx={{ mt: .375, fontSize: 12, color: 'text.secondary', lineHeight: 1.45 }}>
-            Orbit radii: {Number.isFinite(numeric(manual.a)) ? distance(numeric(manual.a) * 1e9) : 'Not supplied'} / {Number.isFinite(numeric(manual.b)) ? distance(numeric(manual.b) * 1e9) : 'Not supplied'}. Central body radius: {Number.isFinite(numeric(manual.center)) ? distance(numeric(manual.center) * 1000) : 'Not supplied'}.
-          </Typography>
+        {!advanced && geometry === 'manual' && <Box data-testid="signal-manual-summary" sx={signalPanel}>
+          <Typography sx={{ fontSize: 13, fontWeight: 600 }}>Manual orbit geometry is active</Typography>
+          <Typography sx={{ mt: .5, fontSize: 12, color: 'text.secondary' }}>Orbit radii: {Number.isFinite(numeric(manual.a)) ? distance(numeric(manual.a) * 1e9) : 'Not supplied'} / {Number.isFinite(numeric(manual.b)) ? distance(numeric(manual.b) * 1e9) : 'Not supplied'}. Central body radius: {Number.isFinite(numeric(manual.center)) ? distance(numeric(manual.center) * 1000) : 'Not supplied'}.</Typography>
         </Box>}
-        <TextField select fullWidth size="small" label="Signal receiver" value={receivingEndpoint} onChange={event => setReceivingEndpoint(event.target.value as 'a' | 'b')} sx={fieldStyles}>
-          <MenuItem value="a" sx={{ fontSize: 12 }}>A · {names.a}</MenuItem><MenuItem value="b" sx={{ fontSize: 12 }}>B · {names.b}</MenuItem>
-        </TextField>
-        <Box>
-          <Typography data-testid="signal-direction" sx={{ fontSize: 13, fontWeight: 500, lineHeight: 1.4, overflowWrap: 'anywhere' }}>{directionSummary}</Typography>
-          <Typography sx={{ mt: .375, fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>The receiving spacecraft needs a relay antenna. Only relay antennas in its array count; a DSN ground station can receive directly.</Typography>
-        </Box>
-        <Box sx={{ pt: .25, display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1 }}>{endpointFields('a')}{endpointFields('b')}</Box>
-        {advanced && geometry === 'actual' && <OrbitalElementsEditor bodies={overridden.bodies} bodyAId={aId} bodyBId={bId} drafts={orbitalDrafts} selection={orbitalEditorSelection} onSelectionChange={setOrbitalEditorSelection}
-          onChange={(id, key, value) => setOrbitalDrafts(previous => ({ ...previous, [id]: { ...previous[id], [key]: value } }))}
-          onRestore={id => setOrbitalDrafts(previous => { if (!id) return {}; const next = { ...previous }; delete next[id]; return next })} />}
-        {advanced && <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1 }}>
-          <NumberField label="Range multiplier" value={rangeMultiplier} onChange={onRangeMultiplierChange} min={Number.MIN_VALUE} max={100} />
-          {!manualLink && <NumberField label="Occlusion factor" value={occlusionFactor} onChange={setOcclusionFactor} min={Number.MIN_VALUE} max={1} />}
-        </Box>}
-        {advanced && <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>Range multiplier scales maximum link distance; 2 doubles it.{!manualLink && ' Occlusion factor scales blocking radii: 1 is full size, 0.9 is 90%.'}</Typography>}
-        {(aDraft.selection.startsWith('dsn:') || bDraft.selection.startsWith('dsn:')) && <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>DSN is KSP's ground-station network. The selected Tracking Station level sets its receiving power.</Typography>}
-        {advanced && (aDraft.selection === 'custom' || bDraft.selection === 'custom') && <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>Custom power uses KSP's antenna rating in metres, not watts. It is used as entered; Radio setup does not rescale it.</Typography>}
       </Stack>
       <Stack spacing={1} sx={{ minWidth: 0 }}>
         {firstMissing ? <UnavailableAntennaAlert
           names={[...new Set(missingEndpoints.flatMap(endpoint => endpoint.names))]}
           restoreLabel={restoreRadio.name} onRestore={() => onRadioChange(restoreRadio.id)}
-          replaceLabel={firstMissing.draft.selection === 'array' ? advanced ? 'Edit antenna array' : 'Edit in Advanced mode' : 'Use RA-100'}
+          replaceLabel={firstMissing.draft.selection === 'array' ? 'Edit antenna array' : 'Use RA-100'}
           onReplace={() => { if (firstMissing.draft.selection === 'array') editArray(firstMissing.endpoint); else setDraft(firstMissing.endpoint, { selection: 'ra-100' }) }}
         /> : receiverNeedsRelay ? <Alert severity="warning" data-testid="signal-receiver-warning" sx={{ fontSize: 12, '& .MuiAlert-message': { minWidth: 0 } }}>
           <Typography sx={{ fontSize: 12, lineHeight: 1.45 }}>Choose a relay antenna or a DSN level for signal receiver {receivingEndpoint.toUpperCase()}.</Typography>
           <Button size="small" onClick={() => setDraft(receivingEndpoint, { selection: 'ra-100' })} sx={{ mt: .5, minHeight: 32, px: 1, fontSize: 12 }}>Use RA-100</Button>
-          {!advanced && (receivingEndpoint === 'a' ? aDraft : bDraft).selection === 'array' && <Button size="small" onClick={() => editArray(receivingEndpoint)} sx={{ mt: .5, minHeight: 32, px: 1, fontSize: 12 }}>Edit in Advanced mode</Button>}
-        </Alert> : success ? <>
-          <Typography role="status" data-testid="signal-link-status" sx={{ fontSize: 12, fontWeight: 500, color: colors[success.linkStatus] }}>{status}</Typography>
-          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: .75 }}>
-            <Metric label="Separation at selected positions" value={distance(success.distanceM)} testId="signal-distance" />
-            <Metric label="Signal strength" value={strength(success.signalStrength)} testId="signal-strength" color={colors[success.linkStatus]} description={manualLink ? 'Distance-based CommNet strength; body blocking cannot be determined from distance alone.' : 'Raw CommNet signal strength for the selected 3D positions, including blocking by bodies with known positions. Kerbalism damping does not change this value.'}
-              secondary={radio.kerbalism ? { label: 'Transmission efficiency', value: strength(success.dampedStrength), testId: 'signal-transmission-efficiency' } : undefined} />
-          </Box>
-          {radio.kerbalism && <>
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: .75 }}>
-              <Metric label={`Science rate · ${scienceDirection}`} value={rate ? formatScienceRateBitsPerSecond(rate.rateBitsPerSecond) : ratePlaceholder} testId="signal-science-rate" description="Science transmitted per second on this hop, after Antenna speed, transmission efficiency, and any configured minimum. Displayed in decimal bytes per second." />
-              <Metric label="Full-strength sender rate" value={rate ? formatScienceRateBitsPerSecond(rate.fullStrengthBitsPerSecond) : ratePlaceholder} testId="signal-full-strength-rate" description="Sender rate after Antenna speed, before transmission efficiency reduces it. Displayed in decimal bytes per second." />
-            </Box>
-            {rate?.floorApplied && <Typography data-testid="signal-rate-floor" sx={{ fontSize: 12, color: 'secondary.main', lineHeight: 1.4 }}>The calculated rate is below your minimum; using {formatScienceRateBitsPerSecond(minimumBitsPerSecond)}. Disconnected links stay at zero.</Typography>}
-            <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>
-              {senderBaseRate?.status === 'dsn' ? 'A DSN receives science; choose a vessel as the sender to estimate a science rate.'
-                : senderBaseRate?.status === 'success' && senderBaseRate.externalCount === 0 ? 'Internal antennas do not transmit science. Select an external antenna for a science rate.'
-                  : "Estimated science rate for this link. A relay's next link can be slower; complete paths home aren't calculated."}
-            </Typography>
-          </>}
-          <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Maximum antenna range <Box component="output" data-testid="signal-range" sx={{ color: 'text.primary', fontVariantNumeric: 'tabular-nums' }}>{distance(success.maximumRangeM)}</Box></Typography>
-        </> : <Alert severity="info" sx={{ fontSize: 12, '& .MuiAlert-message': { minWidth: 0 } }}>
-          <Typography sx={{ fontSize: 12, lineHeight: 1.45 }}>{result.status === 'invalid' ? result.errors[0] : 'Enter two orbital radii and antenna powers.'}</Typography>
-          {effectivePositionMode === 'date' && <Button size="small" onClick={() => setPositionMode('phase')} sx={{ mt: .5, minHeight: 32, px: 1, fontSize: 12 }}>Use Relative phase</Button>}
-          {!advanced && <Button size="small" onClick={onOpenAdvanced} sx={{ mt: .5, minHeight: 32, px: 1, fontSize: 12 }}>Edit in Advanced mode</Button>}
-        </Alert>}
-        {success && success.fallbackReasons.length > 0 && <Alert severity="info" data-testid="signal-geometry-notice" sx={{ fontSize: 12, '& .MuiAlert-message': { minWidth: 0 } }}>Circular approximation: {success.fallbackReasons.join(' ')}</Alert>}
-        {success && sweepResult?.status === 'invalid' && <Alert severity="info" data-testid="signal-sweep-notice" sx={{ fontSize: 12, '& .MuiAlert-message': { minWidth: 0 } }}>Graph unavailable: {sweepResult.errors[0]} The selected-position result above is still calculated.</Alert>}
-        {reference && [...new Set([...(orbitA?.limitations ?? []), ...(orbitB?.limitations ?? [])])].map(note => <Typography key={note} sx={{ fontSize: 12, lineHeight: 1.4, color: 'text.secondary' }}>{note}</Typography>)}
-        {phaseControl}
-        {success && sweep && !manualLink && <OrbitalSignalDiagram input={input} sweep={sweep} kerbalism={radio.kerbalism} receivingEndpoint={receivingEndpoint} nameA={names.a} nameB={names.b} centerName={names.center} colorA={orbitA?.color ?? '#73c8fa'} colorB={orbitB?.color ?? '#e7bd7b'} centerColor={center?.color} onPhaseChange={setPhase} onTimeChange={value => setUT(String(value))} formatTime={formatGameTime} calendarDayS={catalog.calendar === 'kerbin' ? 21600 : 86400} />}
+          {!advanced && (receivingEndpoint === 'a' ? aDraft : bDraft).selection === 'array' && <Button size="small" onClick={() => editArray(receivingEndpoint)} sx={{ mt: .5, minHeight: 32, px: 1, fontSize: 12 }}>Edit antenna array</Button>}
+        </Alert> : planningError ? <Alert severity="info" sx={{ fontSize: 13 }}>{planningError}
+          {canEditPlanningError && <Button onClick={onOpenAdvanced} size="small">Edit in Advanced mode</Button>}
+        </Alert> : envelope?.status === 'success' && maximumRangeM !== null ? <SignalEnvelope envelope={envelope} maximumRangeM={maximumRangeM}
+          exponent={radio.kerbalism ? dampingExponent : undefined} science={fullRate?.status === 'success' ? scienceSettings : undefined}
+          scienceUnavailable={radio.kerbalism && fullRate?.status !== 'success' ? ratePlaceholder : undefined}
+          occlusionFactor={numericOcclusion} alignment={alignment} onAlignmentChange={setAlignment} />
+          : envelope?.status === 'unavailable' ? <Box sx={signalPanel}>
+            <SignalSection number={3}>Orbital signal envelope</SignalSection>
+            <Typography sx={{ mt: 1, fontSize: 13 }}>{envelope.reason}</Typography>
+            {!advanced && <Button size="small" onClick={onOpenAdvanced}>Open Advanced</Button>}
+          </Box> : !manualLink ? <Box sx={signalPanel} role="status">
+            <SignalSection number={3}>Orbital signal envelope</SignalSection>
+            <Typography sx={{ mt: 1, fontSize: 13, color: 'text.secondary' }}>Calculating orbital configurations…</Typography>
+          </Box> : null}
+        {manualLink && maximumRangeM !== null && <><SignalSection number={2}>Expected link performance</SignalSection><Typography sx={{ fontSize: 13 }}>Manual link distance: {Number.isFinite(input.distanceM) ? distance(input.distanceM!) : 'Not supplied'}</Typography></>}
+        {manualLink && !firstMissing && !receiverNeedsRelay && <>{specificPerformance}
+          <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Distance alone does not establish a clear path. Body blocking and orbital positions are unknown.</Typography>
+        </>}
       </Stack>
     </Box>
-    {success && sweep && !manualLink && <Box sx={{ mt: .5 }}>
-      <Typography sx={{ mb: .5, fontSize: 12, color: 'text.secondary' }}>Closest and farthest positions · potential before blockage</Typography>
-      <Typography data-testid="signal-extrema-scope" sx={{ mb: .75, fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>{sweep.scopeLabel} These are estimates within this sweep or time window, not all possible alignments.</Typography>
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: .75 }}>
-        <Metric label={`Closest position · ${distance(sweep.closest.distanceM)}`} value={strength(sweep.closest.rangeStrength)} testId="signal-best"
-          secondary={radio.kerbalism ? { label: 'Transmission efficiency', value: strength(sweep.closest.dampedRangeStrength), testId: 'signal-best-transmission-efficiency' } : undefined}
-          rateText={radio.kerbalism ? potentialRate(sweep.closest) : undefined} rateTestId="signal-best-rate" availabilityText={availability(sweep.closest)} description="Distance-based signal potential before body blocking within the displayed sweep. The availability line includes blocking." />
-        <Metric label={`Farthest position · ${distance(sweep.farthest.distanceM)}`} value={strength(sweep.farthest.rangeStrength)} testId="signal-worst"
-          secondary={radio.kerbalism ? { label: 'Transmission efficiency', value: strength(sweep.farthest.dampedRangeStrength), testId: 'signal-worst-transmission-efficiency' } : undefined}
-          rateText={radio.kerbalism ? potentialRate(sweep.farthest) : undefined} rateTestId="signal-worst-rate" availabilityText={availability(sweep.farthest)} description="Distance-based signal potential before body blocking within the displayed sweep. The availability line includes blocking." />
+    {advanced && <Stack spacing={1} sx={{ mt: 2 }}>
+      <SignalSection number={4}>Advanced configuration &amp; simulation</SignalSection>
+      <Box sx={{ display: 'grid', alignItems: 'start', gap: 1, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) minmax(0, 1.1fr)' } }}>
+        <Stack spacing={1} sx={{ minWidth: 0 }}>
+          <Box component="details" open sx={signalPanel}>
+            <Box component="summary" sx={{ cursor: 'pointer', color: 'primary.light', fontSize: 13 }}>Radio and signal settings</Box>
+            <Stack spacing={1} sx={{ mt: 1.5 }}>
+              <TextField select fullWidth size="small" label="Signal geometry" value={geometry} onChange={event => changeGeometry(event.target.value as typeof geometry)} sx={fieldStyles}>
+                <MenuItem value="actual" disabled={candidates.length < 2}>Actual orbits</MenuItem>
+                <MenuItem value="reference" disabled={candidates.length < 2}>Circular reference orbits</MenuItem>
+                <MenuItem value="manual-distance">Manual link distance</MenuItem>
+                <MenuItem value="manual">Manual orbits</MenuItem>
+              </TextField>
+              <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{radioId === 'stock' ? 'Uses stock antenna and ground-station power ratings.' : radio.description}</Typography>
+              {radio.pbc && <DsnModifierControls value={dsnModifier} onChange={onDsnModifierChange} />}
+              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1 }}>
+                <NumberField label="Range multiplier" value={rangeMultiplier} onChange={onRangeMultiplierChange} min={Number.MIN_VALUE} max={100} />
+                {!manualLink && <NumberField label="Occlusion factor" value={occlusionFactor} onChange={setOcclusionFactor} min={Number.MIN_VALUE} max={1} />}
+              </Box>
+              {manualLink && <NumberField label="Link distance" value={manualDistance} onChange={setManualDistance} min={0} max={1e7} unit="Gm" helperText="Exact spacecraft separation. Distance alone cannot determine body blocking or orbital positions." />}
+              {geometry === 'manual' && <>
+                <NumberField label="Orbit radius A" value={manual.a} onChange={value => setManual(previous => ({ ...previous, a: value, initialized: true }))} unit="Gm" min={Number.MIN_VALUE} />
+                <NumberField label="Orbit radius B" value={manual.b} onChange={value => setManual(previous => ({ ...previous, b: value, initialized: true }))} unit="Gm" min={Number.MIN_VALUE} />
+                <NumberField label="Central radius" value={manual.center} onChange={value => setManual(previous => ({ ...previous, center: value, initialized: true }))} unit="km" min={Number.MIN_VALUE} />
+                <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Enter both orbit radii from the same center, not as altitudes above a surface.</Typography>
+              </>}
+              {([['a', aDraft], ['b', bDraft]] as const).map(([endpoint, draft]) => draft.selection === 'custom' && <Stack key={endpoint} spacing={.75}>
+                <NumberField label={`Power ${endpoint.toUpperCase()}`} value={draft.customPower} onChange={value => setDraft(endpoint, { customPower: value })} min={Number.MIN_VALUE} max={1e18} unit="m" />
+                {radio.kerbalism && <ScienceRateField label={`Full-strength rate ${endpoint.toUpperCase()}`} valueBitsPerSecond={draft.customRate} onChangeBitsPerSecond={value => setDraft(endpoint, { customRate: value })} />}
+              </Stack>)}
+            </Stack>
+          </Box>
+          {radio.kerbalism && dampingControls}
+          {radio.kerbalism && rateControls}
+          {geometry === 'actual' && <OrbitalElementsEditor bodies={overridden.bodies} bodyAId={aId} bodyBId={bId} drafts={orbitalDrafts} selection={orbitalEditorSelection} onSelectionChange={setOrbitalEditorSelection}
+            onChange={(id, key, value) => setOrbitalDrafts(previous => ({ ...previous, [id]: { ...previous[id], [key]: value } }))}
+            onRestore={id => setOrbitalDrafts(previous => { if (!id) return {}; const next = { ...previous }; delete next[id]; return next })} />}
+        </Stack>
+        {!manualLink && <Box component="details" data-testid="signal-simulation" open={simulate} onToggle={event => setSimulate(event.currentTarget.open)} sx={signalPanel}>
+          <Box component="summary" sx={{ cursor: 'pointer', color: 'primary.light', fontSize: 13 }}>Simulate specific orbital positions</Box>
+          {showSimulation && <Stack spacing={1} sx={{ mt: 1, minWidth: 0 }}>
+            <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>This position check is independent of the planning envelope.</Typography>
+            {!firstMissing && !receiverNeedsRelay && specificPerformance}
+            {success && success.fallbackReasons.length > 0 && <Alert severity="info" data-testid="signal-geometry-notice" sx={{ fontSize: 12, '& .MuiAlert-message': { minWidth: 0 } }}>Circular approximation: {success.fallbackReasons.join(' ')}</Alert>}
+            {success && sweepResult?.status === 'invalid' && <Alert severity="info" data-testid="signal-sweep-notice" sx={{ fontSize: 12, '& .MuiAlert-message': { minWidth: 0 } }}>Graph unavailable: {sweepResult.errors[0]} The selected-position result above is still calculated.</Alert>}
+            {reference && [...new Set([...(orbitA?.limitations ?? []), ...(orbitB?.limitations ?? [])])].map(note => <Typography key={note} sx={{ fontSize: 12, lineHeight: 1.4, color: 'text.secondary' }}>{note}</Typography>)}
+            {phaseControl}
+            {success && sweep && !manualLink && <OrbitalSignalDiagram input={input} sweep={sweep} kerbalism={radio.kerbalism} receivingEndpoint={receivingEndpoint} nameA={names.a} nameB={names.b} centerName={names.center} colorA={orbitA?.color ?? '#73c8fa'} colorB={orbitB?.color ?? '#e7bd7b'} centerColor={center?.color} onPhaseChange={setPhase} onTimeChange={value => setUT(String(value))} formatTime={formatGameTime} calendarDayS={catalog.calendar === 'kerbin' ? 21600 : 86400} />}
+            {success && sweep && !manualLink && <Box sx={{ mt: .5 }}>
+              <Typography sx={{ mb: .5, fontSize: 12, color: 'text.secondary' }}>Closest and farthest positions · potential before blockage</Typography>
+              <Typography data-testid="signal-extrema-scope" sx={{ mb: .75, fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>{sweep.scopeLabel} These are estimates within this sweep or time window, not all possible alignments.</Typography>
+              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: .75 }}>
+                <Metric label={`Closest position · ${distance(sweep.closest.distanceM)}`} value={strength(sweep.closest.rangeStrength)} testId="signal-best"
+                  secondary={radio.kerbalism ? { label: 'Transmission efficiency', value: strength(sweep.closest.dampedRangeStrength), testId: 'signal-best-transmission-efficiency' } : undefined}
+                  rateText={radio.kerbalism ? potentialRate(sweep.closest) : undefined} rateTestId="signal-best-rate" availabilityText={availability(sweep.closest)} description="Distance-based signal potential before body blocking within the displayed sweep. The availability line includes blocking." />
+                <Metric label={`Farthest position · ${distance(sweep.farthest.distanceM)}`} value={strength(sweep.farthest.rangeStrength)} testId="signal-worst"
+                  secondary={radio.kerbalism ? { label: 'Transmission efficiency', value: strength(sweep.farthest.dampedRangeStrength), testId: 'signal-worst-transmission-efficiency' } : undefined}
+                  rateText={radio.kerbalism ? potentialRate(sweep.farthest) : undefined} rateTestId="signal-worst-rate" availabilityText={availability(sweep.farthest)} description="Distance-based signal potential before body blocking within the displayed sweep. The availability line includes blocking." />
+              </Box>
+            </Box>}
+          </Stack>}
+        </Box>}
       </Box>
-    </Box>}
-    <Typography sx={{ mt: 1, fontSize: 12, color: 'text.secondary', lineHeight: 1.45 }}>{manualLink ? 'Distance alone does not establish a clear path. Body blocking and orbital positions are unknown.' : 'Estimates one direct link between body centres. Spacecraft altitude, surface horizons, terrain, and a complete path home are not modeled.'}{!manualLink && success?.geometryUsed === 'circular' ? ' Circular geometry checks blocking by the shared central body only.' : !manualLink && success?.uncheckedBodyIds.length ? ' Some bodies have unknown positions or radii, so their blocking is not checked.' : ''}</Typography>
+    </Stack>}
+
     <Box component="details" sx={{ mt: 1, fontSize: 12, color: 'text.secondary', '& summary': { cursor: 'pointer', minHeight: 32, color: 'primary.main' } }}>
       <Box component="summary">Signal assumptions and sources</Box>
+      <Typography sx={{ mt: .5, fontSize: 12, lineHeight: 1.45 }}>The envelope sweeps independent positions around a shared parent. Alignment is the signed B-minus-A longitude of the projected radius vectors in the source XY plane. Distances and shared-parent blocking checks use the 3D positions. Estimated extrema are sampled and refined. Other blocking bodies and local horizons require separate checks. Poor performance means below 5% signal or 1 B/s of science data.</Typography>
       <Typography sx={{ mt: .5, fontSize: 12, lineHeight: 1.45 }}>Actual orbits use Keplerian ellipses with eccentricity, inclination, ascending node, periapsis direction, mean anomaly, epoch, and period from pinned source data. Positions are 3D and are translated through the parent hierarchy to a common frame. In Relative phase, A stays at its reference true anomaly (0° at periapsis by default); B’s true anomaly equals that reference plus the slider angle, each measured from its own periapsis. Ancestor positions are held at the reference UT. This sweep is a selected configuration, not an in-game date or a complete range of all alignments.</Typography>
       <Typography sx={{ mt: .5, fontSize: 12, lineHeight: 1.45 }}>In-game date advances both orbits from their source epochs using Kepler’s equation. The graph covers its labeled synodic or fallback time interval; Closest and Farthest refer only to that window. Clicking the graph or navigating extrema keeps that window fixed; entering a new date starts a new window. Kerbin uses 426 six-hour days; RSS uses the Gregorian calendar from 1951-01-01 TAI. Match UT directly if your installation changes the calendar. Circular reference orbits deliberately omit eccentricity and inclination. Missing orbital shape data causes an explicit circular fallback; missing dated phase or epoch data does not produce an invented dated position. Manual orbits retains the older coplanar radius model; Manual link distance evaluates only the entered distance, without blockage or orbit claims.</Typography>
       <Typography sx={{ mt: .5, fontSize: 12, lineHeight: 1.45 }}>Stock CommNet: maximum range = √(sender power × receiving relay/DSN power) × Range multiplier. Power values are KSP antenna ratings in metres, not watts. Signal strength follows the existing CommNet curve and becomes zero when a known intervening body blocks the 3D segment. Actual orbits checks all bodies with known positions and radii; Circular reference and Manual orbits preserve the shared-central-body-only blocking model. Endpoint bodies themselves are excluded because these estimates use their centres; local horizon checks require actual craft or ground-station positions. Bodies with missing positions or radii are not checked. Antennas on separate craft never combine. The sender uses its full antenna loadout; only relay antennas count on a receiving craft. Custom receiving power assumes relay hardware. RealAntennas and RemoteTech use different rules and remain unsupported.</Typography>
@@ -468,6 +552,24 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
       {radio.kerbalism && <Typography sx={{ mt: .5, fontSize: 12, lineHeight: 1.45 }}>Kerbalism transmission efficiency is S^k, where S is raw CommNet signal strength and k is the damping exponent. It scales science rate without changing signal strength or maximum antenna range. Science rate = the sender's geometric-mean external antenna rate × Antenna speed × S^k. The base rate uses all active external antenna rates, counted by quantity; it does not add them. Full-strength sender rate includes Antenna speed before signal loss. Selected antennas are assumed powered, enabled, deployed and working. Internal antennas send no science. A positive calculated rate uses your minimum science-rate setting when needed; blocked, out-of-range or zero rates stay at zero. Each extra relay can lower the final rate. Those extra links, power availability, failures, plasma blackouts and storms are not checked.</Typography>}
       <Stack spacing={.5} sx={{ mt: .75 }}>{sources.map(source => <Link key={source.id} href={source.url} target="_blank" rel="noreferrer" sx={{ fontSize: 12, lineHeight: 1.4, overflowWrap: 'anywhere' }}>{source.title}</Link>)}</Stack>
     </Box>
+    {customEdit && <Dialog open fullWidth maxWidth="xs" aria-labelledby="custom-signal-antenna-title" onClose={() => setCustomEdit(null)}>
+      <DialogTitle id="custom-signal-antenna-title">Custom antenna · {names[customEdit.endpoint]}</DialogTitle>
+      <DialogContent>
+        <Stack spacing={1.5} sx={{ pt: 1 }}>
+          <NumberField label="Effective antenna power" value={customEdit.power} onChange={power => setCustomEdit({ ...customEdit, power })} min={Number.MIN_VALUE} max={1e18} unit="m"
+            helperText={customEdit.endpoint === receivingEndpoint ? 'Enter the combined relay-capable antenna rating. The receiver must be able to relay.' : 'Enter the final combined antenna rating in metres.'} />
+          {radio.kerbalism && <ScienceRateField label="Full-strength science rate" valueBitsPerSecond={customEdit.rate} onChangeBitsPerSecond={rate => setCustomEdit({ ...customEdit, rate })}
+            helperText="Optional. Enter the rate before Antenna speed and damping." />}
+        </Stack>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={() => setCustomEdit(null)}>Cancel</Button>
+        <Button variant="contained" disabled={!customValid} onClick={() => {
+          setDraft(customEdit.endpoint, { selection: 'custom', customPower: customEdit.power, customRate: customEdit.rate })
+          setCustomEdit(null)
+        }}>Apply</Button>
+      </DialogActions>
+    </Dialog>}
     {editingArray && <AntennaArrayDialog open role="client" title={`Endpoint ${editingArray.toUpperCase()} antenna array`} description={editingArray === receivingEndpoint ? 'Antennas fitted to the receiving craft. Only relay antennas help receive this link. Direct antennas stay in the loadout for sending; the combined power shown here is the sending rating.' : 'Antennas fitted to one sending craft. Direct and relay antennas may work together. Antennas on separate craft do not combine.'}
       entries={editingDraft.array ?? [{ antennaId: radio.vesselAntennas.some(antenna => antenna.id === editingDraft.selection) ? editingDraft.selection : 'ra-100', count: 1 }]}
       antennas={radio.vesselAntennas} radioLabel={radio.name} onClose={() => setEditingArray(null)} onApply={entries => { setDraft(editingArray, { selection: 'array', array: entries }); setEditingArray(null) }} />}

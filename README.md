@@ -24,9 +24,8 @@ Supports **Stock**, **Outer Planets Mod (OPM)**, **Real Solar System (RSS)**,
   wormhole configurations, and importable custom planet packs.
 - **Relay constellations:** estimate equatorial coverage, antenna reach, local
   signal strength, and resonant deployment burns.
-- **Interplanetary signals:** compare a single communication link using
-  source-backed three-dimensional orbital geometry where available, or
-  explore simplified reference and manual configurations.
+- **Interplanetary signals:** compare the estimated orbital signal envelope for a
+  direct link, or simulate a specific position or in-game date in Advanced.
 - **Radio setups:** Stock CommNet, RSS configurations, Probes Before Crew
   (PBC), and optional Kerbalism signal-efficiency and science-rate estimates.
   Configure antenna arrays or custom powers to match your installation.

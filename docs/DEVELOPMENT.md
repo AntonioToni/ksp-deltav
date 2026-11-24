@@ -623,6 +623,15 @@ the hierarchy; parent orbital orientation is not applied to a child's axes a
 second time. A common-ancestor frame can avoid requiring an unrelated missing
 orbit above both endpoints.
 
+The Basic planner uses `orbitalEnvelope.ts` to sample sibling orbit positions in
+the shared source XY frame and retain the two signed-alignment distance extrema.
+The geometry cache depends on the chosen bodies and orbital elements only.
+`signalEnvelopePerformance.ts` evaluates radio settings against those
+separations. The sampler yields between bounded batches and cancels obsolete
+work when the geometry changes. Alignment scrubbing and graph metric changes
+reuse the completed geometry. The extrema retain alignment and orientation
+witnesses so the underlying simultaneous pair is identifiable.
+
 `orbitalSignals.ts` evaluates the selected configuration and produces sweep
 samples and closest/farthest positions. Its radio calculations reuse
 `commNetSignalStrength` and `kerbalismDampedStrength`; antenna/array power,

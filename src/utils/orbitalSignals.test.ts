@@ -284,3 +284,17 @@ describe('Dres PBC/Kerbalism reference link', () => {
     expect(result.signalStrength).toBeCloseTo(.8716, 3)
   })
 })
+
+it('matches an independent Stock Moho position at the source epoch with RA-100 and DSN level 3', () => {
+  const radio = getRadioProfile('stock')
+  const bodies = getSignalOrbitalCatalog(stockPack).bodies
+  const result = success({ ...base, bodies, positionMode: 'date', utS: 0, bodyAId: 'stock:moho', bodyBId: 'stock:kerbin',
+    powerA: radio.vesselAntennas.find(antenna => antenna.id === 'ra-100')!.power,
+    powerB: getEffectiveDsnLevels(radio)[2]!.power })
+  // Reference: fixed-point eccentric anomaly from the pinned epoch, Cartesian
+  // ellipse rotated to the source reference frame, then the stock range curve.
+  expect(result.distanceM).toBeCloseTo(14_479_264_311.329393, 2)
+  expect(result.maximumRangeM).toBeCloseTo(158_113_883_008.41895, 2)
+  expect(result.signalStrength).toBeCloseTo(.9763779963295133, 12)
+  expect(result.linkStatus).toBe('available')
+})

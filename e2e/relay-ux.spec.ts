@@ -1,5 +1,5 @@
 import { preferAdvancedRelayMode } from './helpers/relayMode'
-import { selectCircularSignalReference } from './helpers/signalGeometry'
+import { chooseSignalAntennaOption, openSignalSimulation, selectCircularSignalReference } from './helpers/signalGeometry'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { findRelayBodyPreset } from '../src/data/commnet'
 import { stockPack } from '../src/data/stock'
@@ -29,11 +29,15 @@ test.afterEach(() => expect(errors, 'Relay refinements must not produce browser 
 
 async function section(page: Page, name: 'Network' | 'Deployment' | 'Body data' | 'Signals') {
   await planner(page).getByRole('tab', { name, exact: true }).click()
-  if (name === 'Signals') await selectCircularSignalReference(page)
+  if (name === 'Signals') {
+    await selectCircularSignalReference(page)
+    await openSignalSimulation(page)
+  }
 }
 
 async function choose(page: Page, name: string, option: string) {
   await combo(page, name).click()
+  if (/^Antenna [AB]$/.test(name)) return chooseSignalAntennaOption(page, option)
   await page.getByRole('option', { name: option, exact: true }).click()
 }
 

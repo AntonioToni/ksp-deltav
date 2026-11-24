@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { preferAdvancedRelayMode } from './helpers/relayMode'
-import { selectCircularSignalReference } from './helpers/signalGeometry'
+import { chooseSignalAntennaOption, exploreSignalAlignment, openSignalSimulation, selectCircularSignalReference } from './helpers/signalGeometry'
 
 const pbc = 'Probes Before Crew + CommNet'
 const pbcKerbalism = 'Probes Before Crew + Kerbalism'
@@ -38,12 +38,16 @@ async function closePlanner(page: Page) {
 
 async function choose(page: Page, label: string, option: string) {
   await combo(page, label).click()
+  if (/^Antenna [AB]$/.test(label)) return chooseSignalAntennaOption(page, option)
   await page.getByRole('option', { name: option, exact: true }).click()
 }
 
 async function section(page: Page, name: 'Network' | 'Deployment' | 'Body data' | 'Signals') {
   await planner(page).getByRole('tab', { name, exact: true }).click()
-  if (name === 'Signals') await selectCircularSignalReference(page)
+  if (name === 'Signals') {
+    await selectCircularSignalReference(page)
+    await openSignalSimulation(page)
+  }
 }
 
 async function setMode(page: Page, mode: 'Basic' | 'Advanced') {
@@ -230,7 +234,7 @@ test('shares the optional DSN modifier between tabs and recalibrates Kerbalism u
 test('keeps invalid hidden DSN settings actionable and restores default calculations without a stale notice', async ({ page }) => {
   await openPlanner(page)
   await choose(page, 'Radio setup', pbcKerbalism)
-  for (const [tab, invalid, resultId] of [['Network', '0', 'relay-coverage'], ['Signals', '', 'signal-strength']] as const) {
+  for (const [tab, invalid, resultId] of [['Network', '0', 'relay-coverage'], ['Signals', '', 'envelope-worst-signal']] as const) {
     await section(page, tab)
     // This workflow checks the absence of custom settings, so retain the new
     // default geometry rather than the circular scalar fixtures used above.
@@ -303,10 +307,11 @@ test('keeps PBC controls, saved advanced settings, diagrams, and arrays usable a
   await field(page, 'DSN modifier').scrollIntoViewIfNeeded()
   await expect(field(page, 'DSN modifier')).toBeInViewport()
   await setMode(page, 'Basic')
-  await expect(metric(page, 'signal-transmission-efficiency')).toHaveText('87.92%')
-  await metric(page, 'signals-strength-chart').scrollIntoViewIfNeeded()
-  await expect(metric(page, 'signals-strength-chart')).toBeInViewport()
-  await expect(metric(page, 'signals-strength-chart').locator('[data-signal-curve]')).toHaveCount(2)
+  await exploreSignalAlignment(page, 90)
+  await expect(metric(page, 'envelope-alignment-efficiency')).toHaveText('87.92%')
+  await metric(page, 'orbital-envelope-chart').scrollIntoViewIfNeeded()
+  await expect(metric(page, 'orbital-envelope-chart')).toBeInViewport()
+  await expect(planner(page).getByRole('button', { name: 'Efficiency', exact: true })).toBeVisible()
   await expect(planner(page).getByRole('button', { name: 'Close', exact: true })).toBeInViewport()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375)
   await setMode(page, 'Advanced')

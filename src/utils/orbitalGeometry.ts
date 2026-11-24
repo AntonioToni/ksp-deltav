@@ -67,7 +67,7 @@ function rotatePerifocal(orbit: Pick<OrbitalElements, 'inclinationDeg' | 'longit
   }
 }
 
-export function orbitalPositionAtTrueAnomaly(orbit: OrbitalElements, trueAnomalyDeg: number): Vector3 {
+export function orbitalPositionAtTrueAnomaly(orbit: Pick<OrbitalElements, 'semiMajorAxisM' | 'eccentricity' | 'inclinationDeg' | 'longitudeAscendingNodeDeg' | 'argumentOfPeriapsisDeg'>, trueAnomalyDeg: number): Vector3 {
   const degrees = normalizeDegrees(trueAnomalyDeg)
   const angle = degrees * radians
   const cosine = degrees === 90 || degrees === 270 ? 0 : degrees === 180 ? -1 : degrees === 0 ? 1 : Math.cos(angle)

@@ -1,3 +1,4 @@
+import { openSignalSimulation } from './helpers/signalGeometry'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 
@@ -35,9 +36,11 @@ async function choose(page: Page, label: string, option: string) {
 
 async function complexity(page: Page, mode: 'Basic' | 'Advanced') {
   await modeGroup(page).getByRole('button', { name: mode, exact: true }).click()
+  if (mode === 'Advanced') await openSignalSimulation(page)
 }
 
 async function positionMode(page: Page, mode: 'Relative phase' | 'In-game date') {
+  await complexity(page, 'Advanced')
   await positions(page).getByRole('button', { name: mode, exact: true }).click()
 }
 
@@ -77,10 +80,11 @@ test('defaults Basic Signals to actual 3D orbits and keeps the phase configurati
   await expect(modeGroup(page).getByRole('button', { name: 'Basic', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(signals(page)).toHaveAttribute('data-signal-geometry', 'actual')
   await expect(signals(page)).toHaveAttribute('data-signal-position-mode', 'phase')
-  await expect(positions(page).getByRole('button', { name: 'Relative phase', exact: true })).toHaveAttribute('aria-pressed', 'true')
-  await expect(positions(page).getByRole('button', { name: 'In-game date', exact: true })).toBeEnabled()
+  await expect(positions(page)).toHaveCount(0)
+  await expect(metric(page, 'orbital-envelope-chart')).toBeVisible()
   await expect(combo(page, 'Signal geometry')).toHaveCount(0)
   await choose(page, 'Planet B', 'Dres')
+  await complexity(page, 'Advanced')
   // At the default 90° sweep Dres happens to cross its reference plane
   // (argument of periapsis 90°). Move off that node before inspecting z.
   await phase(page).focus()
@@ -99,9 +103,9 @@ test('defaults Basic Signals to actual 3D orbits and keeps the phase configurati
   const original = await metric(page, 'signal-distance').textContent()
   await field(page, 'Planet A reference angle').fill('35')
   await expect(metric(page, 'signal-distance')).not.toHaveText(original!)
-  const adjusted = await metric(page, 'signal-distance').textContent()
   await complexity(page, 'Basic')
-  await expect(metric(page, 'signal-distance')).toHaveText(adjusted!)
+  await expect(metric(page, 'signal-distance')).toHaveCount(0)
+  await expect(metric(page, 'orbital-envelope-chart')).toBeVisible()
   await expect(planner(page).getByRole('button', { name: 'View settings', exact: true })).toBeVisible()
   // The hidden reference UT also changes ancestor/occluder positions in phase
   // exploration, even after the reference-angle override is restored.
@@ -172,6 +176,7 @@ test('naturally matches Year 8 Day 214 near Dres periapsis using the pinned orbi
 test('navigates the calculated phase and date extrema without presenting them as global orbital limits', async ({ page }) => {
   await openSignals(page)
   await choose(page, 'Planet B', 'Dres')
+  await complexity(page, 'Advanced')
   await planner(page).getByRole('button', { name: 'Closest', exact: true }).click()
   const closestAngle = Number(await phase(page).getAttribute('aria-valuenow'))
   expect(Math.abs(closestAngle)).toBeGreaterThan(.1)
@@ -221,6 +226,7 @@ test('resolves moons around different parents into common three-dimensional coor
 test('preserves the selected three-dimensional configuration when swapping Actual endpoints', async ({ page }) => {
   await openSignals(page)
   await choose(page, 'Planet B', 'Dres')
+  await complexity(page, 'Advanced')
   await phase(page).focus()
   await phase(page).press('ArrowRight')
   const orbit = metric(page, 'signals-orbit-diagram')
@@ -256,9 +262,9 @@ test('preserves Advanced orbital edits in Basic and restores the pinned data wit
   const original = await metric(page, 'signal-distance').textContent()
   await field(page, 'Eccentricity').fill('0.2')
   await expect(metric(page, 'signal-distance')).not.toHaveText(original!)
-  const customized = await metric(page, 'signal-distance').textContent()
+  const customized = await metric(page, 'envelope-worst-signal').textContent()
   await complexity(page, 'Basic')
-  await expect(metric(page, 'signal-distance')).toHaveText(customized!)
+  await expect(metric(page, 'envelope-worst-signal')).toHaveText(customized!)
   await planner(page).getByRole('button', { name: 'View settings', exact: true }).click()
   await openDetails(page, 'Orbital elements and overrides')
   await expect(field(page, 'Eccentricity')).toHaveValue('0.2')
