@@ -67,6 +67,35 @@ comment distinguishes a failed latest build from an older retained preview.
 Publication can be retried after a Pages failure even if snapshot contents have
 not changed.
 
+### Pages artifact readiness and retries
+
+The uploader can finalize a consolidated artifact before the Actions Results
+service lists it. The publisher waits for the exact ID from the upload step
+under the current run and attempt's artifact name. The check uses the same
+runner-scoped Results lookup as the pinned `deploy-pages` action. Repository
+REST artifact metadata can become available at a different time.
+
+The first lookup runs immediately. A missing result, timeout, network error, or
+transient HTTP response can trigger up to five retries after 1, 2, 4, 8, and 15
+seconds. Each request has a five-second limit. Duplicate names, mismatched
+identities, and permission errors fail the job. The gate retries only reads.
+The workflow uploads once and invokes Pages once per attempt. New attempts use
+a fresh name so retained artifacts from failed attempts cannot be mistaken
+for the current upload.
+
+The publisher keeps its PR synchronization trigger. It can refresh status while
+a preview build is running and recover an earlier failed publication, even
+when the staged files are unchanged. Comparing the staged snapshot alone
+would skip valid retries because it is written before Pages confirms success.
+
+After merging a publisher change, check a main build and a trusted PR preview
+build. In both publisher logs, confirm that the readiness step sees the uploaded
+ID and that the deploy step succeeds. Check the live production and preview
+assets and the bot's published commit. Review the readiness lookup whenever
+upgrading `deploy-pages`. A successful lookup only confirms that the artifact
+was visible at that moment. Pages service failures and CDN propagation can
+still affect publication.
+
 ## Preview application behavior
 
 Production keeps its current header, paths, preferences, and canonical URL.
