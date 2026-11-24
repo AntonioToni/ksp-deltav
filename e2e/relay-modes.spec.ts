@@ -473,7 +473,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 375, height: 812 }
           if (name === 'Network') {
             await expect(combo(page, 'Surface antenna')).toHaveText('Communotron 16')
             const antennaText = await combo(page, 'Surface antenna').evaluate(element => {
-              const value = element.querySelector('span[title]')
+              const value = element.querySelector('span[aria-description]')
               if (!value) throw new Error('Surface antenna must display its selected name')
               const text = document.createRange()
               text.selectNodeContents(value)

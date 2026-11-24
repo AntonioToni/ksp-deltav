@@ -413,7 +413,7 @@ function RelayContent({ pack, initialBodyId, onClose }: Omit<RelayPlannerDialogP
                   {Array.from({ length: 11 }, (_, index) => index + 2).map(count => <MenuItem key={count} value={count} sx={{ fontSize: 13 }}>{count} relays</MenuItem>)}
                 </TextField>
               </Box>
-              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: .75 }}>
+              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 145px), 1fr))', gap: .75 }}>
                 {antennaField('Relay antenna', relayId, setRelayId, relayAntennas, 'relay')}
                 {antennaField('Surface antenna', clientId, setClientId, clientAntennas, 'client')}
               </Box>
@@ -463,7 +463,7 @@ function RelayContent({ pack, initialBodyId, onClose }: Omit<RelayPlannerDialogP
                   {antennaField('DSN level', dsnId, setDsnId, dsnLevels)}
                   {radioProfile.pbc && <DsnModifierControls value={dsnModifier} onChange={setDsnModifier} />}
                   {dsnId === 'custom' && <NumericField label="DSN power" value={dsnCustomPower} onChange={setDsnCustomPower} unit="m" min={Number.MIN_VALUE}
-                    helperText="Enter the final ground-station power in metres." />}
+                    helperText="Enter the final power in metres. The radio setup does not multiply custom values again." />}
                   <NumericField label="Range multiplier" value={rangeMultiplier} min={Number.MIN_VALUE} onChange={setRangeMultiplier} />
                   <TextField select fullWidth size="small" label="Occlusion" value={occlusion} onChange={event => setOcclusion(event.target.value as typeof occlusion)} sx={fieldStyles}>
                     <MenuItem value="full" sx={{ fontSize: 13 }}>Full radius</MenuItem><MenuItem value="normal" sx={{ fontSize: 13 }}>{radioProfile.normalOcclusionLabel}</MenuItem>
@@ -577,7 +577,7 @@ function RelayContent({ pack, initialBodyId, onClose }: Omit<RelayPlannerDialogP
       <DialogContent>
         <Stack spacing={1.65} sx={{ pt: .85 }}>
           <NumericField label={`${customRoleName} power`} value={customEdit.power} onChange={power => setCustomEdit({ ...customEdit, power })}
-            unit="m" min={Number.MIN_VALUE} max={1e18} helperText={customPowerValid ? 'Enter the final combined antenna rating in metres.' : 'Enter a power greater than 0 and up to 10¹⁸ m.'} />
+            unit="m" min={Number.MIN_VALUE} max={1e18} helperText={customPowerValid ? 'Enter the final combined rating in metres. The radio setup does not multiply custom values again.' : 'Enter a power greater than 0 and up to 10¹⁸ m.'} />
           {radioProfile.kerbalism && <ScienceRateField label={`${customRoleName} full-strength rate`}
             valueBitsPerSecond={customEdit.rate} onChangeBitsPerSecond={rate => setCustomEdit({ ...customEdit, rate })}
             helperText="Before Antenna speed and damping. Leave blank if the rate is unknown." />}
