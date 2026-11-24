@@ -156,41 +156,67 @@ ratings and derived ranges, not signal-strength percentages.
 ## Interplanetary signals
 
 Open **Relays → Signals** to compare one direct communication link between
-spacecraft near two selected planets or moons. **Actual orbits** is the default:
-where verified elements are available, the planner uses eccentric, inclined
-Keplerian orbits and three-dimensional positions. It does not read a save file
-or calculate a complete relay path back to mission control.
+craft near planets or moons. Basic shows the estimated worst and best signal,
+separation, and (with Kerbalism) efficiency and science rate before blockage.
 
-1. Choose **Planet A**, **Planet B**, and their antennas. The selectors retain
-   the bodies' names, such as **Kerbin antenna**. Moons and bodies with different
-   parents can be compared when their connecting hierarchy has known orbital
-   data. Wormholes do not carry radio signals between systems.
-2. Choose **Signal receiver**. B receives by default; the other endpoint sends.
-   A receiving spacecraft needs a relay-capable antenna. Only relay antennas
-   contribute to a mixed receiver array, while direct and relay antennas can
-   contribute to the sending craft's power. A DSN preset can represent the
-   homeworld's ground stations and selects that endpoint as receiver.
-3. Use **Relative phase** for a quick exploration, or select **In-game date** to
-   propagate both bodies to a game time. These controls are available in Basic
-   and Advanced. Switching modes keeps the selected hardware and radio settings.
-4. Read **Separation at selected positions**, **Signal strength**, maximum range,
-   and link status. Signal strength is always raw CommNet strength. With
-   Kerbalism, the signal card separately shows **Transmission efficiency**, and
-   the science card estimates the selected sender's transmission rate.
-5. Use **Closest** and **Farthest** to navigate to the closest and farthest
-   positions found in the displayed sweep or time interval. On eccentric or
-   inclined orbits, these need not occur at 0° and 180°.
-6. In Advanced, inspect **Signal geometry**, adjust the reference position or
-   orbital elements, or enter a **Manual link distance** for an exact
-   distance-based comparison with an in-game measurement.
+1. In **Link configuration**, choose both bodies and antennas. **Antenna array…**
+   and **Custom antenna…** open their editors in either planner mode. Choose the
+   **Signal receiver** to set the direction. A receiving vessel needs a
+   relay-capable antenna. A DSN preset selects the homeworld as receiver.
+2. Check **Expected link performance**. Full orbital range means every checked
+   separation has positive distance-based signal. Partial means at least one
+   checked separation has zero signal and at least one has positive signal.
+   Insufficient means none have positive signal. The exact maximum range yields
+   zero signal. A separate warning flags a worst case below **5% raw signal** or
+   **1 B/s of science data**. These are planning thresholds, not radio settings.
+3. In **Orbital signal envelope**, move **Explore orbital alignment** or click
+   the graph to see the ranges for a selected alignment. Kerbalism profiles add
+   **Efficiency** and **Science** views. The rate uses the configured minimum
+   only when the existing Kerbalism model yields a positive rate.
+4. For a specific position or date, open **Advanced → Simulate specific orbital
+   positions**. This independent simulation still shows actual modeled blocking
+   and extrema within its own sweep or time window. Use **Manual link distance**
+   for an exact separation without an orbital graph or an obstruction claim.
 
-Radio setup, damping, antenna speed, minimum science rate, range multiplier,
-and the PBC DSN modifier retain their existing shared behavior with Network.
-Arrays combine antennas fitted to one craft, never between endpoints. Final
-custom powers are used as entered. Unavailable parts remain selected with an
-action to restore a compatible radio profile or edit their loadout. Basic keeps
-Advanced settings active and offers **View settings** when they affect the
-result; switching views does not reset them.
+### How the orbital signal envelope works
+
+**Actual orbits** uses the pinned orbital shapes and orientation angles. The
+alignment is the signed longitude difference `atan2(B.y, B.x) − atan2(A.y, A.x)`,
+wrapped to 0–360°. Positions are measured from the common parent and projected
+onto the source orbital reference XY plane (for example the RSS Earth-equatorial
+B1950 frame). At 0° and 360° the projected directions coincide. At 180° they
+oppose each other. Inclined bodies can still be displaced in 3D. Swapping A and
+B negates the alignment modulo 360°.
+
+At each integer alignment, the planner evaluates both varying bodies over 360
+common projected orientations and refines local distance and clearance extrema.
+It refines promising extrema again between plotted alignments to estimate the
+overall closest and farthest separations. Plotted boundaries connect sampled
+alignments. The estimates are not certified bounds, timing, duration, or
+probability. The sampled assumptions allow independent phases, so a specific
+save or resonance may never visit all of those configurations.
+
+Yellow marks sampled alignments where the shared parent can obstruct the 3D
+segment. It does not reduce the before-blockage performance values. A band can
+contain both clear and blocked configurations. Absence of yellow establishes
+neither visibility nor a complete path home. Other bodies, local horizons and
+spacecraft altitude are outside the envelope blockage check. The Advanced
+simulation checks supported bodies at its modeled positions.
+
+Sibling planets or moons can share an alignment frame. Non-sibling bodies,
+the linked Simetra/Simeht binary phases, eccentricities above 0.95, and nearly
+polar orbits (absolute cosine of inclination below 0.1) have no envelope.
+These limits keep the projection well defined and sampling bounded. Missing
+shape data shows an unavailable message. **Circular reference orbits** uses
+known radii with an explicit circular model. **Manual orbits** can model a
+user-defined shared center. Date simulation can use hierarchical paths even
+when there is no envelope.
+
+Radio setup, damping, antenna speed, minimum rate, range multiplier, and PBC
+DSN modifier retain their existing shared behavior with Network. Arrays combine
+hardware on one craft. Only relay-capable parts contribute to receiving power.
+Basic applies Advanced radio and orbital overrides and provides **View
+settings** when custom settings are active.
 
 ### Relative phase: a selected configuration
 

@@ -1,5 +1,5 @@
 import { preferAdvancedRelayMode } from './helpers/relayMode'
-import { selectCircularSignalReference } from './helpers/signalGeometry'
+import { chooseSignalAntennaOption, openSignalSimulation, selectCircularSignalReference } from './helpers/signalGeometry'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
@@ -40,11 +40,15 @@ async function openSignals(page: Page) {
 
 async function section(page: Page, name: 'Network' | 'Deployment' | 'Body data' | 'Signals') {
   await planner(page).getByRole('tab', { name, exact: true }).click()
-  if (name === 'Signals') await selectCircularSignalReference(page)
+  if (name === 'Signals') {
+    await selectCircularSignalReference(page)
+    await openSignalSimulation(page)
+  }
 }
 
 async function choose(page: Page, label: string, option: string) {
   await combo(page, label).click()
+  if (/^Antenna [AB]$/.test(label)) return chooseSignalAntennaOption(page, option)
   await page.getByRole('option', { name: option, exact: true }).and(selectableOptions(page)).click()
 }
 
@@ -415,7 +419,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }
       await expect(metric(page, 'signal-distance')).toBeInViewport({ ratio: .99999 })
       await expect(metric(page, 'signal-strength')).toBeInViewport({ ratio: .99999 })
       // MUI clips the native range input; verify the rendered rail/thumb control.
-      await expect(signal(page).locator('.MuiSlider-root')).toBeInViewport({ ratio: .99999 })
+      await expect(metric(page, 'signal-simulation').locator('.MuiSlider-root')).toBeInViewport({ ratio: .99999 })
       await page.screenshot({ path: `/tmp/signals-phase-feedback-${testInfo.project.name}-320.png`, animations: 'disabled' })
     }
     await pageFits(page)

@@ -1,5 +1,5 @@
 import { preferAdvancedRelayMode } from './helpers/relayMode'
-import { selectCircularSignalReference } from './helpers/signalGeometry'
+import { chooseSignalAntennaOption, openSignalSimulation, selectCircularSignalReference } from './helpers/signalGeometry'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 const kerbalism = 'Kerbalism + CommNet'
@@ -34,12 +34,16 @@ async function openPlanner(page: Page) {
 
 async function choose(page: Page, label: string, option: string) {
   await combo(page, label).click()
+  if (/^Antenna [AB]$/.test(label)) return chooseSignalAntennaOption(page, option)
   await page.getByRole('option', { name: option, exact: true }).click()
 }
 
 async function section(page: Page, name: 'Network' | 'Signals') {
   await planner(page).getByRole('tab', { name, exact: true }).click()
-  if (name === 'Signals') await selectCircularSignalReference(page)
+  if (name === 'Signals') {
+    await selectCircularSignalReference(page)
+    await openSignalSimulation(page)
+  }
 }
 
 async function openRates(page: Page) {
@@ -164,12 +168,12 @@ test('uses only the sending vessel rate and keeps its rate attached when swappin
   const modes = planner(page).getByRole('group', { name: 'Relay planner mode', exact: true })
   await modes.getByRole('button', { name: 'Basic', exact: true }).click()
   await expect(field(page, 'Full-strength rate A')).toHaveCount(0)
-  await expect(metric(page, 'signal-strength')).toHaveText('50%')
-  await expect(metric(page, 'signal-transmission-efficiency')).toHaveText('1.56%')
-  await expect(scienceRate(page)).toHaveText('281.25 B/s')
+  await expect(metric(page, 'envelope-alignment-signal')).toHaveText('50%')
+  await expect(metric(page, 'envelope-alignment-efficiency')).toHaveText('1.56%')
+  await expect(metric(page, 'envelope-alignment-science')).toHaveText('281.25 B/s')
   await planner(page).getByRole('button', { name: 'Close', exact: true }).click()
   await openPlanner(page)
-  await expect(scienceRate(page)).toHaveText('281.25 B/s')
+  await expect(metric(page, 'envelope-alignment-science')).toHaveText('281.25 B/s')
   await modes.getByRole('button', { name: 'Advanced', exact: true }).click()
   await expect(field(page, 'Full-strength rate A')).toHaveValue('18000')
   await expect(field(page, 'Full-strength rate B')).toHaveValue('4500')
@@ -226,7 +230,7 @@ test('preserves fractional byte input and labels tiny positive signals accuratel
   await field(page, 'Minimum science rate').fill('0')
   const modes = planner(page).getByRole('group', { name: 'Relay planner mode', exact: true })
   await modes.getByRole('button', { name: 'Basic', exact: true }).click()
-  await expect(scienceRate(page)).toHaveText('0.0192 B/s')
+  await expect(metric(page, 'envelope-alignment-science')).toHaveText('0.0192 B/s')
   await modes.getByRole('button', { name: 'Advanced', exact: true }).click()
   await expect(field(page, 'Full-strength rate A')).toHaveValue('1.23')
   await planner(page).getByRole('button', { name: 'Swap signal endpoints', exact: true }).click()

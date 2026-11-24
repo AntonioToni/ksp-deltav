@@ -57,8 +57,8 @@ Detailed feature descriptions, instructions, and modeling caveats for
   controls, then reveal body edits, antenna arrays, and detailed radio settings.
   Switching views keeps the active setup and uses the same calculations.
 - **Interplanetary signal planning** for one link at a time, using verified
-  elliptical and inclined orbits by default. Explore a relative-phase sweep or
-  enter an in-game date to compare distance, signal strength, and body blocking.
+  elliptical and inclined orbits by default. Compare the estimated orbital signal
+  envelope or simulate a specific alignment or game date in Advanced.
   Planet and moon presets cover Stock, OPM, RSS, and default Kcalbeloh combinations.
   Advanced retains circular references and offers exact manual link distances.
 - **Mixed antenna arrays** with separate relay, surface-client, and interplanetary
@@ -244,28 +244,24 @@ satellite separately; antennas on different satellites do not combine. Arrays
 use the selected radio setup's powers. Custom powers are final effective values
 and are never scaled automatically.
 
-For planet-to-planet or moon links, open **Relays → Signals**. Choose the bodies,
-antenna loadouts, and **Signal receiver**. A receiving vessel needs a relay
-antenna; only relay-capable parts contribute to its receiving array power. A DSN
-preset can represent the homeworld receiver. Actual orbital geometry is the
-default wherever verified elements are available.
+Open **Relays → Signals** and choose two bodies, their antennas, and which
+endpoint receives. The **Antenna array…** and **Custom antenna…** choices work
+in Basic. A receiving vessel needs a relay-capable antenna. You can choose a
+DSN preset at the homeworld.
 
-Use **Relative phase** to explore a selected configuration without a date: A
-starts at periapsis, while B moves along its own eccentric, inclined orbit.
-The slider compares their true anomalies, not a dated alignment or a transfer
-window. **In-game date** instead advances both bodies from their source epochs.
-The Kerbin calendar uses 6-hour days and 426-day years; RSS uses Gregorian dates,
-24-hour days, and a 1951 start. Advanced also accepts universal game time.
+Read the **Full**, **Partial**, or **Insufficient orbital range** indicator
+alongside the worst and best performance estimates. These describe potential
+signal before obstruction. A weak-link warning calls out signal below 5% or
+science throughput below 1 B/s in the worst checked configuration. Scrub
+**Explore orbital alignment** to inspect the distance and signal ranges. With
+Kerbalism you can also plot transmission efficiency and science rate. Yellow
+marks possible blockage by the shared parent.
 
-**Closest** and **Farthest** navigate to extrema of the selected sweep or time
-window. The summary cards distinguish signal/rate potential before blocking
-from actual link availability. They are not bounds across every possible
-planetary configuration. Advanced **Signal geometry** also offers **Circular
-reference orbits**, retained **Manual orbits**, and **Manual link distance** for
-an exact separation without inventing orbital positions or blockage. Missing
-orbital facts produce an explicit fallback or correction message. See the
-[signal guide](RELAYS.md#interplanetary-signals) for sources, calendar
-conventions, and known limitations.
+Choose **Advanced → Simulate specific orbital positions** for the fixed-body
+phase sweep or an in-game date and UT. The simulation remains separate from the
+envelope. Advanced also offers circular reference geometry, orbital overrides
+and exact manual distance. The [signal guide](RELAYS.md#interplanetary-signals)
+explains the supported orbital pairs, alignment definition and model limits.
 
 
 ## About the estimates
