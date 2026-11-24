@@ -181,12 +181,14 @@ separation, and (with Kerbalism) efficiency and science rate before blockage.
 ### How the orbital signal envelope works
 
 **Actual orbits** uses the pinned orbital shapes and orientation angles. The
-alignment is the signed longitude difference `atan2(B.y, B.x) − atan2(A.y, A.x)`,
-wrapped to 0–360°. Positions are measured from the common parent and projected
-onto the source orbital reference XY plane (for example the RSS Earth-equatorial
-B1950 frame). At 0° and 360° the projected directions coincide. At 180° they
-oppose each other. Inclined bodies can still be displaced in 3D. Swapping A and
-B negates the alignment modulo 360°.
+single-link envelope subtracts the projected longitude of technical endpoint A
+from B in the source XY plane (for example the RSS Earth-equatorial B1950
+frame). It reads as receiver minus transmitter when B receives, and
+transmitter minus receiver when A receives. Swapping the slots negates the
+angle modulo 360° while preserving the link direction. The relay-chain
+envelope always uses receiver minus transmitter. Reversing that path negates
+its angle modulo 360°. At 0° and 360° the projected directions coincide.
+At 180° they oppose each other. Inclined bodies can still differ in 3D.
 
 At each integer alignment, the planner evaluates both varying bodies over 360
 common projected orientations and refines local distance and clearance extrema.
@@ -250,10 +252,12 @@ range is lower. The **Route overview** highlights detected signal improvements
 and backup opportunities in the tested configurations.
 
 **Individual links** shows each configured hop at the selected alignment, even
-in Best available path mode. The horizontal axis always measures projected
+in Best available path mode. Click a row to inspect its graph and choose **Back to overall** to return.
+On narrow screens, expand **Individual links** first. Changing the path mode
+returns to the overall graph. The horizontal axis always measures projected
 receiver longitude minus transmitter longitude. The dashed line shows the
-best sampled direct value at each alignment. Expand **Direct connection** to
-compare before-blockage ranges and results that include modeled blockage.
+best sampled direct value at each alignment. Expand **Compare connection paths** for before-blockage metrics and a separate
+**Performance after modeled blockage** table.
 In Best available path mode, yellow indicates a sample where neither
 alternative was usable at the same positions. The expanded comparison
 reports direct and relay-chain blockage separately for the selected alignment.

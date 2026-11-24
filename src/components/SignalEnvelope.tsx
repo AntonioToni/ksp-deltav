@@ -57,10 +57,11 @@ interface Props {
   scienceUnavailable?: string
   occlusionFactor: number
   alignment: number
+  alignmentLabel: string
   onAlignmentChange: (angle: number) => void
 }
 
-export default function SignalEnvelope({ envelope, maximumRangeM, exponent, science, scienceUnavailable, occlusionFactor, alignment, onAlignmentChange }: Props) {
+export default function SignalEnvelope({ envelope, maximumRangeM, exponent, science, scienceUnavailable, occlusionFactor, alignment, onAlignmentChange, alignmentLabel }: Props) {
   const [metric, setMetric] = useState<Metric>('signal')
   const gradient = useId()
   const compactDesktop = useMediaQuery('(min-width: 850px) and (max-height: 1000px)')
@@ -141,7 +142,7 @@ export default function SignalEnvelope({ envelope, maximumRangeM, exponent, scie
       <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: .5 }}>
         {envelope.geometry === 'circular' ? 'Circular reference orbits' : 'Estimated range across orbital configurations'} · before blockage
       </Typography>
-      <Box component="svg" role="img" aria-label={`${metricLabel[activeMetric]} envelope before obstruction, from 0 to 360 degrees`}
+      <Box component="svg" role="img" aria-label={`${metricLabel[activeMetric]} envelope before obstruction, from 0 to 360 degrees`} aria-describedby={`${gradient}-description`}
         viewBox={`0 0 ${svgWidth} ${grid.bottom + 41}`} data-testid="orbital-envelope-chart" data-metric={activeMetric}
         onPointerDown={event => {
           const bounds = event.currentTarget.getBoundingClientRect()
@@ -149,7 +150,7 @@ export default function SignalEnvelope({ envelope, maximumRangeM, exponent, scie
           onAlignmentChange(Math.round(Math.max(0, Math.min(360, (position - grid.left) * 360 / (grid.right - grid.left)))))
         }}
         sx={{ width: '100%', display: 'block', mt: .75, cursor: 'crosshair', fontSize: { xs: 21, sm: 13 }, touchAction: 'pan-y' }}>
-        <title>Distance-based potential at each signed orbital alignment. Use the alignment slider to explore the ranges by keyboard.</title>
+        <desc id={`${gradient}-description`}>{`Distance-based potential. Orbital alignment is ${alignmentLabel}, wrapped to 0–360°. Use the alignment slider to choose an angle with the keyboard.`}</desc>
         <defs><linearGradient id={gradient} x2="0" y2="1"><stop stopColor="#92d5c6" stopOpacity=".32" /><stop offset="100%" stopColor="#92d5c6" stopOpacity=".1" /></linearGradient></defs>
         {[0, .25, .5, .75, 1].map(fraction => {
           const at = plot.y(fraction * plot.maximum)
@@ -178,7 +179,7 @@ export default function SignalEnvelope({ envelope, maximumRangeM, exponent, scie
         <Box component="output" sx={{ color: 'primary.light' }}>{alignment}°</Box>
       </Stack>
       <Slider id="envelope-alignment" data-testid="envelope-alignment-control" aria-label="Explore orbital alignment" min={0} max={360} step={1} value={alignment}
-        onChange={(_, value) => { if (typeof value === 'number') onAlignmentChange(value) }} getAriaValueText={value => `${value} degrees of projected orbital alignment`}
+        onChange={(_, value) => { if (typeof value === 'number') onAlignmentChange(value) }} getAriaValueText={value => `${value} degrees, ${alignmentLabel}`}
         sx={{ display: 'block', width: 'calc(100% - 16px)', mx: '8px' }} />
       <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${exponent === undefined ? 2 : 4}, minmax(0, 1fr))`, gap: .75,
         ...(exponent !== undefined ? { gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' } } : {}) }}>

@@ -264,9 +264,10 @@ compares the direct connection with the complete configured chain. It selects
 the stronger CommNet signal at each sampled position and considers blockage
 when estimating usable links. **Forced relay path** requires every configured
 relay in order. With Kerbalism, science throughput follows the selected path.
-**Route overview** lists the hops in order. Select a hop there or under **Graph scope** to inspect its
-range at the same route alignment. Expand **Direct connection** to compare
-the same endpoint positions with and without relays. The DSN stays at the
+**Route overview** lists the hops in order. Select an individual link there to inspect its graph at the
+same route alignment. Select **Back to overall** to return. On smaller screens,
+expand **Individual links** first. **Compare connection paths** shows separate
+tables for potential and after-blockage performance at shared positions. The DSN stays at the
 receiving end of the path.
 
 Choose **Advanced → Simulate specific orbital positions** for the fixed-body

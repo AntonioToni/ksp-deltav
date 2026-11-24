@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { Box, Stack, Typography, useMediaQuery } from '@mui/material'
-import type { OrbitalSignalInput, OrbitalSignalSample, OrbitalSignalSweep, Vector3 } from '../types/orbital'
+import { Box, Stack, Tooltip, Typography, useMediaQuery } from '@mui/material'
+import type { OrbitalSignalInput, OrbitalSignalSweep, Vector3 } from '../types/orbital'
 
 interface OrbitalSignalDiagramProps {
   input: OrbitalSignalInput
@@ -110,24 +110,17 @@ export default function OrbitalSignalDiagram({ input, sweep, nameA, nameB, color
     }
   }
   if (blockedStart !== null) blockedIntervals.push({ start: blockedStart, end: sweep.interval.end })
-  const hoverStride = Math.max(1, Math.ceil(sweep.samples.length / 180))
-  const hoverSamples = sweep.samples.filter((_, index) => index % hoverStride === 0 || index === sweep.samples.length - 1)
-
   function chooseParameter(parameter: number) {
     if (phaseMode) onPhaseChange?.(Math.max(0, Math.min(360, parameter)))
     else onTimeChange?.(parameter)
   }
 
-  function sampleTitle(sample: OrbitalSignalSample) {
-    return `${phaseMode ? `${number.format(sample.parameter)}° relative phase` : formatTime(sample.parameter)}: ${distance(sample.distanceM)}; raw signal ${formatStrength(sample.signalStrength)}${kerbalism ? `; transmission efficiency ${formatStrength(sample.dampedStrength)}` : ''}; ${sample.linkStatus}.`
-  }
-
   function endpoint(position: { x: number; y: number }, physical: Vector3, name: string, color: string, letter: string, label: ReturnType<typeof endpointLabel>) {
-    return <g data-signal-endpoint={letter.toLowerCase()} data-position-x-m={physical.x} data-position-y-m={physical.y} data-position-z-m={physical.z}>
+    return <g data-signal-endpoint={letter.toLowerCase()} data-position-x-m={physical.x} data-position-y-m={physical.y} data-position-z-m={physical.z}
+      aria-label={`${letter}: near ${name}. 3D position ${number.format(physical.x)} / ${number.format(physical.y)} / ${number.format(physical.z)} m.`}>
       <circle cx={position.x} cy={position.y} r={5} fill={color} stroke="#091221" strokeWidth={1.5} />
       <text x={label.x} y={label.y} textAnchor={label.right ? 'start' : 'end'} fill={color} fontSize={12}
         textLength={label.text.length * 6.5 > label.space ? label.space : undefined} lengthAdjust="spacingAndGlyphs">{label.text}</text>
-      <title>{`${letter}: near ${name}. 3D position ${number.format(physical.x)} / ${number.format(physical.y)} / ${number.format(physical.z)} m.`}</title>
     </g>
   }
 
@@ -144,14 +137,13 @@ export default function OrbitalSignalDiagram({ input, sweep, nameA, nameB, color
           if (nearest && Math.hypot(nearest.projected.x - clicked.x, nearest.projected.y - clicked.y) <= 20) chooseParameter(nearest.sample.parameter)
         } : undefined}
         sx={{ display: 'block', width: '100%', height: orbitHeight, cursor: phaseMode && onPhaseChange ? 'crosshair' : undefined }}>
-        <title>{`${nameA} ↔ ${nameB} around ${focusName}`}</title>
         <desc id={`${prefix}-orbit-description`}>{`A two-dimensional projection of the calculated three-dimensional positions and parent-relative orbits. The reference is ${focusName}. ${positionLabel}. The arrow points ${receivingEndpoint === 'a' ? 'from B to A' : 'from A to B'}; the link is ${linkDescription}. ${currentSummary} All paths use one common scale. Body and vessel markers are enlarged for visibility. Visual overlap in this projection does not establish a blocked link: availability is calculated in three dimensions. ${phaseMode ? 'Planet A is held at its chosen reference position while B moves along its orbit. Use the Planet positions slider or click near B’s orbit to choose a position.' : 'Positions are calculated at the selected universal game time. Local orbit paths keep their parents fixed at that time.'}`}</desc>
         <defs><marker id={`${prefix}-receive-arrow`} markerWidth={6} markerHeight={6} refX={8} refY={3} orient="auto" markerUnits="strokeWidth"><path d="M 0 0 L 6 3 L 0 6 Z" fill={colors[result.linkStatus]} /></marker></defs>
         {result.orbitPaths.map(track => <path key={track.bodyId} d={orbitPath(track.points)} fill="none"
           stroke={track.bodyId === input.bodyAId ? colorA : track.bodyId === input.bodyBId ? colorB : '#9fb2cd'} strokeOpacity={track.bodyId === input.bodyAId || track.bodyId === input.bodyBId ? .55 : .25} strokeWidth={1}
           strokeDasharray={track.bodyId === input.bodyBId ? '3 4' : undefined} data-signal-orbit-body={track.bodyId} data-signal-orbit-parent={track.parentBodyId}
-          data-orbit-focus-x-m={track.center.x} data-orbit-focus-y-m={track.center.y} data-orbit-focus-z-m={track.center.z}>
-          <title>{`${bodyName(track.bodyId)} orbit around ${bodyName(track.parentBodyId)}. Parent at the physical orbital focus; shown in projection.`}</title>
+          data-orbit-focus-x-m={track.center.x} data-orbit-focus-y-m={track.center.y} data-orbit-focus-z-m={track.center.z}
+          aria-label={`${bodyName(track.bodyId)} orbit around ${bodyName(track.parentBodyId)} in projection`}>
         </path>)}
         {focusTracks.map(track => {
           const center = point(track.center)
@@ -170,19 +162,16 @@ export default function OrbitalSignalDiagram({ input, sweep, nameA, nameB, color
           const overlapsEndpoint = [labelA, labelB].some(endpoint => labelLeft < endpoint.left + endpoint.width + 3
             && labelLeft + labelWidth + 3 > endpoint.left && belowY - 11 < endpoint.y + 3 && belowY + 3 > endpoint.y - 12)
           const labelY = overlapsEndpoint ? Math.max(13, center.y - Math.max(10, radius + 6)) : belowY
-          return <g key={track.parentBodyId} data-signal-focus-body={track.parentBodyId}>
+          return <g key={track.parentBodyId} data-signal-focus-body={track.parentBodyId} aria-label={`${label}, physical radius ${number.format(body?.radiusM ?? 0)} m`}>
             <circle cx={center.x} cy={center.y} r={radius} fill="#102037" stroke={primary ? centerColor : '#9fb2cd'} strokeWidth={1}
               data-signal-central-radius-m={primary ? body?.radiusM : undefined} data-signal-occlusion-factor={primary ? input.occlusionFactor : undefined} />
             {input.occlusionFactor !== 1 && <circle cx={center.x} cy={center.y} r={Math.max(.5, radius * input.occlusionFactor)} fill="none" stroke={primary ? centerColor : '#9fb2cd'} strokeDasharray="2 2" strokeOpacity={.65} />}
             <text x={labelX} y={labelY} textAnchor={anchor} fill={primary ? centerColor : '#a8bad0'} fontSize={11}
               textLength={label.length * 6 > labelSpace ? Math.max(24, labelSpace) : undefined} lengthAdjust="spacingAndGlyphs">{label}</text>
-            <title>{`${body?.name ?? track.parentBodyId}, physical radius ${number.format(body?.radiusM ?? 0)} m. Markers may be enlarged.`}</title>
           </g>
         })}
-        <line x1={senderPoint.x} y1={senderPoint.y} x2={receiverPoint.x} y2={receiverPoint.y} stroke={colors[result.linkStatus]} strokeWidth={2} markerEnd={`url(#${prefix}-receive-arrow)`}
-          strokeDasharray={result.linkStatus === 'available' ? undefined : '5 4'} data-signal-link-status={result.linkStatus} data-signal-clearance-m={result.minimumClearanceM ?? undefined} data-signal-blocking-bodies={result.blockingBodyIds.join(',')}>
-          <title>{`${distance(result.distanceM)}; ${linkDescription}. ${currentSummary}`}</title>
-        </line>
+        <Tooltip title={<span>{`${distance(result.distanceM)} · ${linkDescription}. ${currentSummary}`}</span>} describeChild><line x1={senderPoint.x} y1={senderPoint.y} x2={receiverPoint.x} y2={receiverPoint.y} stroke={colors[result.linkStatus]} strokeWidth={2} markerEnd={`url(#${prefix}-receive-arrow)`}
+          strokeDasharray={result.linkStatus === 'available' ? undefined : '5 4'} data-signal-link-status={result.linkStatus} data-signal-clearance-m={result.minimumClearanceM ?? undefined} data-signal-blocking-bodies={result.blockingBodyIds.join(',')} aria-label={currentSummary} /></Tooltip>
         {endpoint(pointA, result.pointA, nameA, colorA, 'A', labelA)}
         {endpoint(pointB, result.pointB, nameB, colorB, 'B', labelB)}
         <text x={width / 2} y={orbitHeight - 5} textAnchor="middle" fill="#9db1ca" fontSize={12}>{positionLabel}</text>
@@ -211,7 +200,6 @@ export default function OrbitalSignalDiagram({ input, sweep, nameA, nameB, color
           chooseParameter(Math.max(sweep.interval.start, Math.min(sweep.interval.end, currentParameter + (event.key === 'ArrowRight' ? 1 : -1) * (phaseMode ? 1 : parameterSpan / 360))))
         }}
         sx={{ display: 'block', width: '100%', height: chartHeight, cursor: onPhaseChange || onTimeChange ? 'crosshair' : undefined }}>
-        <title>{kerbalism ? 'Raw CommNet signal strength and Kerbalism transmission efficiency, including body blocking' : 'Raw CommNet signal strength including body blocking'}</title>
         <desc id={`${prefix}-chart-description`}>{`The green curve shows raw CommNet signal strength including three-dimensional body blocking.${kerbalism ? ' The blue curve shows Kerbalism transmission efficiency S^k with the same blocking. Damping changes science rate, not raw signal strength or maximum range.' : ''} Shaded intervals are blocked. Out-of-range positions have zero raw strength. The marker shows ${positionLabel}. ${currentSummary} ${sweep.scopeLabel}. ${phaseMode ? 'The horizontal axis is relative phase in degrees, not a date.' : `The horizontal axis is time in ${number.format(calendarDayS / 3600)}-hour days from the displayed interval start.`}`}</desc>
         <defs><clipPath id={`${prefix}-plot-clip`}><rect x={plot.left} y={plot.top} width={plot.right - plot.left} height={plot.bottom - plot.top} /></clipPath></defs>
         {[0, .5, 1].map(value => <g key={value}>
@@ -225,14 +213,13 @@ export default function OrbitalSignalDiagram({ input, sweep, nameA, nameB, color
         })}
         <g clipPath={`url(#${prefix}-plot-clip)`}>
           {blockedIntervals.map((interval, index) => <rect key={index} x={chartX(interval.start)} y={plot.top} width={Math.max(0, chartX(interval.end) - chartX(interval.start))} height={plot.bottom - plot.top} fill="#dd939c" fillOpacity={.12} data-signal-occlusion-band="true" data-interval-start={interval.start} data-interval-end={interval.end} />)}
-          {kerbalism && <path d={signalPath('dampedStrength')} fill="none" stroke="#8cbde7" strokeWidth={1.25} strokeLinejoin="round" data-signal-curve="transmission-efficiency"><title>Transmission efficiency (S^k) with body blocking</title></path>}
-          <path d={signalPath('signalStrength')} fill="none" stroke="#92d5c6" strokeWidth={2} strokeLinejoin="round" data-signal-curve="with-occlusion"><title>Raw CommNet signal strength (S) with body blocking</title></path>
+          {kerbalism && <path d={signalPath('dampedStrength')} fill="none" stroke="#8cbde7" strokeWidth={1.25} strokeLinejoin="round" data-signal-curve="transmission-efficiency" aria-label="Transmission efficiency (S^k) with body blocking" />}
+          <path d={signalPath('signalStrength')} fill="none" stroke="#92d5c6" strokeWidth={2} strokeLinejoin="round" data-signal-curve="with-occlusion" aria-label="Raw CommNet signal strength (S) with body blocking" />
           <line x1={chartX(currentParameter)} x2={chartX(currentParameter)} y1={plot.top} y2={plot.bottom} stroke="#e7bd7b" strokeWidth={1} strokeOpacity={.7}
             data-signal-phase-marker={phaseMode ? currentParameter : undefined} data-signal-time-marker={!phaseMode ? currentParameter : undefined} />
-          {hoverSamples.map((sample, index) => <circle key={index} cx={chartX(sample.parameter)} cy={chartY(sample.signalStrength)} r={2.5} fill="transparent" pointerEvents="all"><title>{sampleTitle(sample)}</title></circle>)}
         </g>
-        {kerbalism && <circle cx={chartX(currentParameter)} cy={chartY(result.dampedStrength)} r={2.5} fill="#8cbde7" stroke="#102037" strokeWidth={1} data-signal-current-transmission-efficiency={result.dampedStrength}><title>{`Transmission efficiency at selected positions: ${formatStrength(result.dampedStrength)}`}</title></circle>}
-        <circle cx={chartX(currentParameter)} cy={chartY(result.signalStrength)} r={3} fill={colors[result.linkStatus]} stroke="#102037" strokeWidth={1} data-signal-current-strength={result.signalStrength}><title>{`Signal strength at selected positions: ${formatStrength(result.signalStrength)} (raw CommNet)`}</title></circle>
+        {kerbalism && <circle cx={chartX(currentParameter)} cy={chartY(result.dampedStrength)} r={2.5} fill="#8cbde7" stroke="#102037" strokeWidth={1} data-signal-current-transmission-efficiency={result.dampedStrength} aria-label={`Transmission efficiency at selected positions: ${formatStrength(result.dampedStrength)}`} />}
+        <circle cx={chartX(currentParameter)} cy={chartY(result.signalStrength)} r={3} fill={colors[result.linkStatus]} stroke="#102037" strokeWidth={1} data-signal-current-strength={result.signalStrength} aria-label={`Signal strength at selected positions: ${formatStrength(result.signalStrength)} (raw CommNet)`} />
       </Box>
       <Stack direction="row" sx={{ px: 1, pb: .75, flexWrap: 'wrap', columnGap: 1.25, rowGap: .25 }}>
         {legend.map(({ color, label }) => <Stack key={label} direction="row" sx={{ alignItems: 'center', gap: .5 }}>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
-  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, InputAdornment, Link, ListSubheader, MenuItem,
+  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, InputAdornment, ListSubheader, MenuItem,
   IconButton, Stack, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
 } from '@mui/material'
 import AddRounded from '@mui/icons-material/AddRounded'
@@ -37,6 +37,8 @@ import { MAX_KERBALISM_RATE_BITS_PER_SECOND } from '../utils/kerbalismBitrate'
 import DsnModifierControls, { DsnModifierWarning } from './DsnModifierControls'
 import SignalPathEnvelope, { PathHopRanges } from './SignalPathEnvelope'
 import SignalPathSimulation from './SignalPathSimulation'
+import { PathFindings } from './SignalPathComparison'
+import SignalAssumptions from './SignalAssumptions'
 import { buildPathEnvelope, preparePathEnvelope, type PathEnvelope } from '../utils/orbitalPathEnvelope'
 import { MAX_SIGNAL_RELAYS, preparePathRadio, type PathSelectionMode } from '../utils/signalPath'
 
@@ -99,13 +101,13 @@ function NumberField({ label, value, onChange, unit, min = 0, max, helperText }:
 }
 
 function Metric({ label, value, testId, color, secondary, description, rateText, rateTestId, availabilityText }: { label: string; value: string; testId: string; color?: string; secondary?: { label: string; value: string; testId: string }; description?: string; rateText?: string; rateTestId?: string; availabilityText?: string }) {
-  return <Box title={description} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, px: 1, py: .75, minWidth: 0, bgcolor: '#080f2145' }}>
+  return <Tooltip title={description ? <span>{description}</span> : ''} describeChild><Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, px: 1, py: .75, minWidth: 0, bgcolor: '#080f2145' }}>
     <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.3 }}>{label}</Typography>
     <Typography component="output" data-testid={testId} aria-description={description} sx={{ display: 'block', mt: .25, fontSize: 16, lineHeight: 1.3, fontWeight: 500, fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere', color: color ?? 'text.primary' }}>{value}</Typography>
-    {secondary && <Typography title="Kerbalism transmission efficiency is S^k for the same positions and blocking assumptions as the raw signal value." sx={{ mt: .5, fontSize: 12, color: 'text.secondary', lineHeight: 1.3 }}>{secondary.label} <Box component="output" data-testid={secondary.testId} aria-description="Kerbalism factor applied to science rate, separate from raw CommNet signal strength." sx={{ color: 'text.primary', fontVariantNumeric: 'tabular-nums' }}>{secondary.value}</Box></Typography>}
+    {secondary && <Typography sx={{ mt: .5, fontSize: 12, color: 'text.secondary', lineHeight: 1.3 }}>{secondary.label} <Box component="output" data-testid={secondary.testId} aria-description="Kerbalism factor applied to science rate, separate from raw CommNet signal strength." sx={{ color: 'text.primary', fontVariantNumeric: 'tabular-nums' }}>{secondary.value}</Box></Typography>}
     {rateText !== undefined && <Typography sx={{ mt: .5, fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>Potential science rate <Box component="output" data-testid={rateTestId} sx={{ color: 'primary.light', fontVariantNumeric: 'tabular-nums' }}>{rateText}</Box></Typography>}
     {availabilityText && <Typography sx={{ mt: .5, fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>{availabilityText}</Typography>}
-  </Box>
+  </Box></Tooltip>
 }
 
 export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRadioSettingsActive, pack, initialBodyId, radioId, onRadioChange, dsnModifier, onDsnModifierChange, rangeMultiplier, onRangeMultiplierChange, dampingExponent, dampingControls, antennaSpeed, minimumBitsPerSecond, rateControls }: InterplanetaryPlannerProps) {
@@ -127,6 +129,7 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
   const [relays, setRelays] = useState<{ id: number; bodyId: string }[]>([])
   const [relayLoadouts, setRelayLoadouts] = useState<Record<number, EndpointDraft>>({})
   const [scope, setScope] = useState(-1)
+  const [linksExpanded, setLinksExpanded] = useState<boolean | null>(null)
   const [pathMode, setPathMode] = useState<PathSelectionMode>('best')
   const nextRelayId = useRef(1)
   const hasRelays = relays.length > 0
@@ -241,7 +244,10 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
       setRelayLoadouts(previous => ({ ...previous, [endpoint]: { ...(previous[endpoint] ?? defaultLoadout), ...changes } }))
       return
     }
-    if (changes.selection?.startsWith('dsn:')) setReceivingEndpoint(endpoint)
+    if (changes.selection?.startsWith('dsn:')) {
+      if (endpoint !== receivingEndpoint) setScope(-1)
+      setReceivingEndpoint(endpoint)
+    }
     ;(endpoint === 'a' ? setADraft : setBDraft)(previous => ({ ...previous, ...changes }))
   }
   const allowDsn = (endpoint: 'a' | 'b') => !reference || (endpoint === 'a' ? orbitA?.id : orbitB?.id) === pack.transferHubBodyId
@@ -265,6 +271,7 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
   }
 
   function changeGeometry(next: typeof geometry) {
+    setScope(-1)
     if (next === 'manual' && !manual.initialized) {
       const parent = catalog.bodies.find(body => body.id === orbitA?.parentBodyId)
       setManual({ a: orbitA?.orbit?.semiMajorAxisM ? String(orbitA.orbit.semiMajorAxisM / 1e9) : '', b: orbitB?.orbit?.semiMajorAxisM ? String(orbitB.orbit.semiMajorAxisM / 1e9) : '', center: parent?.radiusM ? String(parent.radiusM / 1000) : '', initialized: true })
@@ -286,7 +293,8 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
     setGeometry(next)
   }
 
-  function changePlanet(endpoint: 'a' | 'b', id: string) {
+  function changeBody(endpoint: 'a' | 'b', id: string) {
+    setScope(-1)
     if (endpoint === 'a') {
       const next = candidates.find(body => body.id === id)!
       const other = candidates.find(body => body.id === bId && body.id !== id && (geometry !== 'reference' || body.parentBodyId === next.parentBodyId))
@@ -344,9 +352,6 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
     </Stack>
   }
 
-  const sources = [...new Map([
-    ...catalog.sources, ...interplanetarySources.filter(source => source.id === 'commnet-signal-strength'), ...radio.sources,
-  ].map(source => [source.id, source])).values()]
   const colors = { available: '#92d5c6', marginal: '#e7bd7b', blocked: '#ee987d', 'out-of-range': '#ee987d' }
   const blockers = (ids: readonly string[]) => ids.map(id => bodies.find(body => body.id === id)?.name ?? id).join(', ')
   const status = success ? manualLink
@@ -385,10 +390,11 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
   </Tooltip>
 
   function bodyField(endpoint: 'a' | 'b') {
-    const label = endpoint.toUpperCase()
+    const label = endpoint === receivingEndpoint ? 'Receiver body' : 'Transmitter body'
     const primary = endpoint === 'a'
     const options = primary ? candidates : bOptions
-    return <TextField select fullWidth size="small" label={`Planet ${label}`} value={(primary ? orbitA : orbitB)?.id ?? ''} onChange={event => changePlanet(endpoint, event.target.value)} sx={fieldStyles}>
+    return <TextField select fullWidth size="small" label="Body" data-signal-body={endpoint}
+      slotProps={{ select: { SelectDisplayProps: { 'aria-label': label, 'aria-labelledby': undefined } } }} value={(primary ? orbitA : orbitB)?.id ?? ''} onChange={event => changeBody(endpoint, event.target.value)} sx={fieldStyles}>
       {primary ? catalog.bodies.filter(parent => options.some(body => body.parentBodyId === parent.id)).flatMap(parent => [
         <ListSubheader key={parent.id} sx={{ fontSize: 12, lineHeight: '24px' }}>{parent.name}</ListSubheader>,
         ...options.filter(body => body.parentBodyId === parent.id).map(body => <MenuItem key={body.id} value={body.id} sx={{ fontSize: 13 }}>{body.name}</MenuItem>),
@@ -433,7 +439,7 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
     || resolveSignalEndpointPower(senderDraft, 'receiver', radio.vesselAntennas, dsnLevels).status === 'success')
   const routeTitle = pathIds.map(nameFor).join(' → ')
   const bestPathMode = hasRelays && pathMode === 'best'
-  const routeChoices = pathEnvelope?.status === 'success' ? pathEnvelope.total.choices : null
+  const alignmentLabel = !hasRelays && receivingEndpoint === 'a' ? 'transmitter minus receiver projected longitude' : 'receiver minus transmitter projected longitude'
 
   function addRelay() {
     const parent = bodies.find(body => body.id === senderId)?.parentBodyId
@@ -502,6 +508,7 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
           onChange={event => {
             const bodyId = event.target.value
             setRelays(previous => previous.map(item => item.id === relay.id ? { ...item, bodyId } : item))
+            setScope(-1)
           }} sx={fieldStyles}>
           {candidates.map(body => <MenuItem key={body.id} value={body.id} sx={{ fontSize: 13, whiteSpace: 'normal' }}>{body.name}</MenuItem>)}
         </TextField>
@@ -550,7 +557,7 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
         <Stack spacing={1.25} sx={signalPanel}>
           <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: .5 }}>
             <SignalSection number={1}>Link configuration</SignalSection>
-            {hasRelays && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{relays.length + 1} hops</Typography>}
+            {hasRelays && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{relays.length + 1} relay-chain hops</Typography>}
           </Stack>
           <TextField select fullWidth size="small" label="Radio setup" value={radioId} onChange={event => onRadioChange(event.target.value as RadioProfileId)} sx={fieldStyles}>
             {radioProfileOptions.map(option => <MenuItem key={option.id} value={option.id} sx={{ fontSize: 13 }}>{option.name}</MenuItem>)}
@@ -560,7 +567,7 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
             {index > 0 && (hasRelays ? relayControls : <Stack direction="row" sx={chainDivider}>{swapControl}{addRelayButton}</Stack>)}
             <Typography sx={{ fontSize: 13, fontWeight: 600 }}>
               <Box component="span" sx={{ pr: .75, color: endpoint === receivingEndpoint ? 'primary.light' : 'secondary.light' }}>●</Box>
-              {endpoint === receivingEndpoint ? 'Receiving at' : 'Transmitting from'} · {endpoint.toUpperCase()}
+              {endpoint === receivingEndpoint ? 'Receiver' : 'Transmitter'}
             </Typography>
             <Box sx={endpointGrid}>{reference && bodyField(endpoint)}{endpointFields(endpoint)}</Box>
           </Stack>)}
@@ -578,7 +585,7 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
         <Stack spacing={.65} sx={signalPanel}>
           <Typography component="h4" sx={{ fontSize: 14, fontWeight: 600 }}>{hasRelays ? 'Route overview' : 'Link overview'}</Typography>
           {hasRelays && <ToggleButtonGroup value={pathMode} exclusive fullWidth size="small" aria-label="Path selection"
-            onChange={(_, value: PathSelectionMode | null) => { if (value) setPathMode(value) }}
+            onChange={(_, value: PathSelectionMode | null) => { if (value) { setPathMode(value); setScope(-1) } }}
             sx={{ '& .MuiToggleButton-root': { minHeight: 36, px: .7, textTransform: 'none', fontSize: 12, lineHeight: 1.25 } }}>
             <ToggleButton value="best">Best available path</ToggleButton>
             <ToggleButton value="forced">Forced relay path</ToggleButton>
@@ -586,17 +593,14 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
           {bestPathMode && summaryRow('Direct', `${nameFor(senderId)} → ${nameFor(receiverId)}`)}
           {bestPathMode ? summaryRow('Via relays', <span data-testid="signal-direction">{routeTitle}</span>)
             : <Typography data-testid="signal-direction" sx={{ fontSize: 14, fontWeight: 600, overflowWrap: 'anywhere' }}>{hasRelays ? routeTitle : directionSummary}</Typography>}
-          {bestPathMode && routeChoices && <Typography data-testid="signal-relay-benefit" sx={{ fontSize: 12, color: 'text.secondary' }}>
-            {routeChoices.strongerRelay > 0 && 'Relays improve usable signal in some samples.'}
-            {routeChoices.relayBackup > 0 && `${routeChoices.strongerRelay > 0 ? ' ' : ''}${routeChoices.blockageBackup > 0 ? 'Relays can maintain a link during direct blockage.' : 'Relays can maintain a link beyond direct range.'}`}
-            {routeChoices.strongerRelay === 0 && routeChoices.relayBackup === 0 && 'No relay benefit detected in the modeled samples.'}
-          </Typography>}
+          {bestPathMode && pathEnvelope?.status === 'success' && <PathFindings results={pathEnvelope.total} compact />}
           {summaryRow('Receiver type', (receivingEndpoint === 'a' ? aDraft : bDraft).selection.startsWith('dsn:') ? 'Ground station' : 'Relay spacecraft')}
           {hasRelays ? <>
-            {summaryRow('Communication hops', relays.length + 1)}
+            {summaryRow('Configured relay hops', relays.length + 1)}
             {radio.kerbalism && fullRate?.status === 'success' && summaryRow('Full-strength sender rate', formatScienceRateBitsPerSecond(fullRate.fullStrengthBitsPerSecond))}
-            {pathEnvelope?.status === 'success' && pathRadio?.status === 'success' && <PathHopRanges bounds={pathEnvelope.slices[alignment]!.hops}
-              hopNames={pathRadio.hops.map(hop => hop.name)} alignment={alignment} scope={scope} onScope={setScope} />}
+            <PathHopRanges bounds={pathEnvelope?.status === 'success' ? pathEnvelope.slices[alignment]!.hops : undefined}
+              hopNames={pathRadio?.status === 'success' ? pathRadio.hops.map(hop => hop.name) : []}
+              alignment={alignment} scope={scope} onScope={setScope} expanded={linksExpanded} onExpand={setLinksExpanded} />
           </> : <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Evaluate each hop separately when planning a relay network.</Typography>}
         </Stack>
         {!advanced && advancedSettingsActive && <AdvancedSettingsNotice onOpen={onOpenAdvanced}
@@ -629,7 +633,7 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
         </Alert> : envelope?.status === 'success' && maximumRangeM !== null ? <SignalEnvelope envelope={envelope} maximumRangeM={maximumRangeM}
           exponent={radio.kerbalism ? dampingExponent : undefined} science={fullRate?.status === 'success' ? scienceSettings : undefined}
           scienceUnavailable={radio.kerbalism && fullRate?.status !== 'success' ? ratePlaceholder : undefined}
-          occlusionFactor={numericOcclusion} alignment={alignment} onAlignmentChange={setAlignment} />
+          occlusionFactor={numericOcclusion} alignment={alignment} onAlignmentChange={setAlignment} alignmentLabel={alignmentLabel} />
           : envelope?.status === 'unavailable' ? <Box sx={signalPanel}>
             <SignalSection number={3}>Orbital signal envelope</SignalSection>
             <Typography sx={{ mt: 1, fontSize: 13 }}>{envelope.reason}</Typography>
@@ -716,17 +720,8 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
       </Box>
     </Stack>}
 
-    <Box component="details" sx={{ mt: 1, fontSize: 12, color: 'text.secondary', '& summary': { cursor: 'pointer', minHeight: 32, color: 'primary.main' } }}>
-      <Box component="summary">Signal assumptions and sources</Box>
-      <Typography sx={{ mt: .5, fontSize: 12, lineHeight: 1.45 }}>The envelope sweeps independent positions around a shared parent. Alignment is the signed B-minus-A longitude of the projected radius vectors in the source XY plane. Distances and shared-parent blocking checks use the 3D positions. Estimated extrema are sampled and refined. Other blocking bodies and local horizons require separate checks. Poor performance means below 5% signal or 1 B/s of science data.</Typography>
-      <Typography sx={{ mt: .5, fontSize: 12, lineHeight: 1.45 }}>Actual orbits use Keplerian ellipses with eccentricity, inclination, ascending node, periapsis direction, mean anomaly, epoch, and period from pinned source data. Positions are 3D and are translated through the parent hierarchy to a common frame. In Relative phase, A stays at its reference true anomaly (0° at periapsis by default); B’s true anomaly equals that reference plus the slider angle, each measured from its own periapsis. Ancestor positions are held at the reference UT. This sweep is a selected configuration, not an in-game date or a complete range of all alignments.</Typography>
-      <Typography sx={{ mt: .5, fontSize: 12, lineHeight: 1.45 }}>In-game date advances both orbits from their source epochs using Kepler’s equation. The graph covers its labeled synodic or fallback time interval; Closest and Farthest refer only to that window. Clicking the graph or navigating extrema keeps that window fixed; entering a new date starts a new window. Kerbin uses 426 six-hour days; RSS uses the Gregorian calendar from 1951-01-01 TAI. Match UT directly if your installation changes the calendar. Circular reference orbits deliberately omit eccentricity and inclination. Missing orbital shape data causes an explicit circular fallback; missing dated phase or epoch data does not produce an invented dated position. Manual orbits retains the older coplanar radius model; Manual link distance evaluates only the entered distance, without blockage or orbit claims.</Typography>
-      <Typography sx={{ mt: .5, fontSize: 12, lineHeight: 1.45 }}>Stock CommNet: maximum range = √(sender power × receiving relay/DSN power) × Range multiplier. Power values are KSP antenna ratings in metres, not watts. Signal strength follows the existing CommNet curve and becomes zero when a known intervening body blocks the 3D segment. Actual orbits checks all bodies with known positions and radii; Circular reference and Manual orbits preserve the shared-central-body-only blocking model. Endpoint bodies themselves are excluded because these estimates use their centres; local horizon checks require actual craft or ground-station positions. Bodies with missing positions or radii are not checked. Antennas on separate craft never combine. The sender uses its full antenna loadout; only relay antennas count on a receiving craft. Custom receiving power assumes relay hardware. RealAntennas and RemoteTech use different rules and remain unsupported.</Typography>
-      {hasRelays && <Typography sx={{ mt: .5, fontSize: 12, lineHeight: 1.45 }}>The path uses simultaneous positions for every hop. Multiply the raw hop strengths for route signal. Kerbalism forwards at the slowest directional hop rate. Weakest-hop efficiency is the lowest damping factor across the path. The planner can model up to three intermediate craft. Actual dates use one shared hierarchy and game time, while the envelope varies independent sibling phases.</Typography>}
-      {catalog.notes.map(note => <Typography key={note} sx={{ mt: .5, fontSize: 12, lineHeight: 1.45 }}>{note}</Typography>)}
-      {radio.kerbalism && <Typography sx={{ mt: .5, fontSize: 12, lineHeight: 1.45 }}>Kerbalism transmission efficiency is S^k, where S is raw CommNet signal strength and k is the damping exponent. It scales science rate without changing signal strength or maximum antenna range. Science rate = the sender's geometric-mean external antenna rate × Antenna speed × S^k. The base rate uses all active external antenna rates, counted by quantity; it does not add them. Full-strength sender rate includes Antenna speed before signal loss. Selected antennas are assumed powered, enabled, deployed and working. Internal antennas send no science. A positive calculated rate uses your minimum science-rate setting when needed; blocked, out-of-range or zero rates stay at zero. The rate assumes power is available and the link is free from plasma blackouts, storms and antenna failures.</Typography>}
-      <Stack spacing={.5} sx={{ mt: .75 }}>{sources.map(source => <Link key={source.id} href={source.url} target="_blank" rel="noreferrer" sx={{ fontSize: 12, lineHeight: 1.4, overflowWrap: 'anywhere' }}>{source.title}</Link>)}</Stack>
-    </Box>
+    <SignalAssumptions hasRelays={hasRelays} kerbalism={!!radio.kerbalism} alignment={alignmentLabel} notes={catalog.notes}
+      orbitalSources={catalog.sources} radioSources={[...interplanetarySources.filter(source => source.id === 'commnet-signal-strength'), ...radio.sources]} />
     {customEdit && <Dialog open fullWidth maxWidth="xs" aria-labelledby="custom-signal-antenna-title" onClose={() => setCustomEdit(null)}>
       <DialogTitle id="custom-signal-antenna-title">Custom antenna · {typeof customEdit.endpoint === 'number' ? labelFor(customEdit.endpoint) : names[customEdit.endpoint]}</DialogTitle>
       <DialogContent>
@@ -745,7 +740,7 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
         }}>Apply</Button>
       </DialogActions>
     </Dialog>}
-    {editingArray !== null && <AntennaArrayDialog open role="client" requireRelay={typeof editingArray === 'number'} title={`${labelFor(editingArray)} antenna array`} description={typeof editingArray === 'number' ? 'Choose at least one relay antenna. The full array is used for sending, and only relay hardware is counted for receiving.' : editingArray === receivingEndpoint ? 'Antennas fitted to the receiving craft. Only relay antennas help receive this link. Direct antennas stay in the loadout for sending; the combined power shown here is the sending rating.' : 'Antennas fitted to one sending craft. Direct and relay antennas may work together. Antennas on separate craft do not combine.'}
+    {editingArray !== null && <AntennaArrayDialog open role="client" useMuiPowerTooltip requireRelay={typeof editingArray === 'number'} title={`${labelFor(editingArray)} antenna array`} description={typeof editingArray === 'number' ? 'Choose at least one relay antenna. The full array is used for sending, and only relay hardware is counted for receiving.' : editingArray === receivingEndpoint ? 'Antennas fitted to the receiving craft. Only relay antennas help receive this link. Direct antennas stay in the loadout for sending; the combined power shown here is the sending rating.' : 'Antennas fitted to one sending craft. Direct and relay antennas may work together. Antennas on separate craft do not combine.'}
       entries={editingDraft.array ?? [{ antennaId: radio.vesselAntennas.some(antenna => antenna.id === editingDraft.selection) ? editingDraft.selection : 'ra-100', count: 1 }]}
       antennas={radio.vesselAntennas} radioLabel={radio.name} onClose={() => setEditingArray(null)} onApply={entries => { setDraft(editingArray, { selection: 'array', array: entries }); setEditingArray(null) }} />}
   </Box>
