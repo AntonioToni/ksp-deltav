@@ -1,3 +1,4 @@
+import { exactPower } from './helpers/antennaArray'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { preferAdvancedRelayMode } from './helpers/relayMode'
 import { chooseSignalAntennaOption, exploreSignalAlignment, openSignalSimulation, selectCircularSignalReference } from './helpers/signalGeometry'
@@ -65,13 +66,6 @@ async function openArray(page: Page, label = 'Relay antenna', name = 'Relay ante
   const dialog = page.getByRole('dialog', { name, exact: true })
   await expect(dialog).toBeVisible()
   return dialog
-}
-
-async function exactPower(dialog: Locator) {
-  const power = dialog.getByTestId('antenna-array-power')
-  const title = await power.getAttribute('aria-description') ?? await power.getAttribute('title')
-  expect(title).toMatch(/ m$/)
-  return Number(title!.replace(/[, m]/g, ''))
 }
 
 async function finishArray(dialog: Locator, action: 'Apply' | 'Cancel') {
