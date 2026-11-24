@@ -1,3 +1,4 @@
+import { exactPower } from './helpers/antennaArray'
 import { preferAdvancedRelayMode } from './helpers/relayMode'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
@@ -51,12 +52,6 @@ async function choosePart(page: Page, dialog: Locator, index: number, name: stri
 async function apply(dialog: Locator) {
   await dialog.getByRole('button', { name: 'Apply', exact: true }).click()
   await expect(dialog).not.toBeVisible()
-}
-
-async function exactPower(dialog: Locator) {
-  const title = await dialog.getByTestId('antenna-array-power').getAttribute('title')
-  expect(title).toMatch(/ m$/)
-  return Number(title!.replace(/[, m]/g, ''))
 }
 
 async function onScreen(locator: Locator, page: Page) {

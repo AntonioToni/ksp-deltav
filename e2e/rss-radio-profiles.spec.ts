@@ -1,3 +1,4 @@
+import { exactPower } from './helpers/antennaArray'
 import { preferAdvancedRelayMode } from './helpers/relayMode'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
@@ -38,12 +39,6 @@ async function openArray(page: Page, role: 'relay' | 'surface' = 'relay') {
   await choose(page, role === 'relay' ? 'Relay antenna' : 'Surface antenna', 'Antenna array…')
   await expect(editor(page, role)).toBeVisible()
   return editor(page, role)
-}
-
-async function exactPower(dialog: Locator) {
-  const title = await dialog.getByTestId('antenna-array-power').getAttribute('title')
-  expect(title).toMatch(/ m$/)
-  return Number(title!.replace(/[, m]/g, ''))
 }
 
 async function apply(dialog: Locator) {
