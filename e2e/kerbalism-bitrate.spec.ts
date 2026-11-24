@@ -1,3 +1,4 @@
+import { customNetworkField, openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
 import { preferAdvancedRelayMode } from './helpers/relayMode'
 import { chooseSignalAntennaOption, openSignalSimulation, selectCircularSignalReference } from './helpers/signalGeometry'
 import { expect, test, type Locator, type Page } from '@playwright/test'
@@ -237,13 +238,14 @@ test('preserves fractional byte input and labels tiny positive signals accuratel
   await expect(field(page, 'Full-strength rate B')).toHaveValue('1.23')
   await expect(metric(page, 'signal-full-strength-rate')).toHaveText('1.23 B/s')
   await section(page, 'Network')
-  await choose(page, 'Relay antenna', 'Custom power')
-  await field(page, 'Relay power').fill('2425000')
+  const custom = await openCustomNetworkAntenna(page, 'Relay')
+  await customNetworkField(custom, 'Relay power').fill('2425000')
+  await saveCustomNetworkAntenna(custom)
   await expect(metric(page, 'relay-neighbor-signal')).toHaveText('<0.01%')
   await expect(metric(page, 'relay-neighbor-transmission-efficiency')).toHaveText('<0.01%')
   const link = planner(page).locator('[data-relay-link="neighbor"]').first()
   expect(Number(await link.getAttribute('data-raw-signal'))).toBeGreaterThan(0)
-  await expect(link.locator('title')).toContainText('Signal strength <0.01% (raw CommNet). Transmission efficiency <0.01%')
+  await expect(link).toHaveAttribute('aria-description', /Signal strength <0\.01% \(raw CommNet\)\. Transmission efficiency <0\.01%/)
 })
 
 test('keeps signal geometry usable while custom rates or shared rate settings need correction', async ({ page }) => {
@@ -328,14 +330,13 @@ test('shares science settings across tabs and profiles while preserving the miss
   // orbit r=1.4 Mm, neighbor d=2r sin(60°), surface d=.8 Mm, then S^6.
   await expect(metric(page, 'relay-neighbor-rate')).toHaveText('91.599 B/s')
   await expect(metric(page, 'relay-station-rate')).toHaveText('30.846 B/s')
-  await choose(page, 'Relay antenna', 'Custom power')
-  await field(page, 'Relay power').fill('5000000')
-  await field(page, 'Relay full-strength rate').fill('4500')
-  await choose(page, 'Surface antenna', 'Custom power')
-  await field(page, 'Surface power').fill('500000')
-  await field(page, 'Surface full-strength rate').fill('2200')
-  for (const role of ['Relay', 'Surface']) {
-    await expect(field(page, `${role} full-strength rate`).locator('..').getByText('B/s', { exact: true })).toBeVisible()
+  for (const [role, power, rate] of [['Relay', '5000000', '4500'], ['Surface', '500000', '2200']] as const) {
+    const editor = await openCustomNetworkAntenna(page, role)
+    await customNetworkField(editor, `${role} power`).fill(power)
+    const rateField = customNetworkField(editor, `${role} full-strength rate`)
+    await rateField.fill(rate)
+    await expect(rateField.locator('..').getByText('B/s', { exact: true })).toBeVisible()
+    await saveCustomNetworkAntenna(editor)
   }
   await expect(metric(page, 'relay-neighbor-rate')).toHaveText('91.599 B/s')
   await expect(metric(page, 'relay-station-rate')).toHaveText('30.846 B/s')
@@ -368,8 +369,11 @@ test('shares science settings across tabs and profiles while preserving the miss
   await openRates(page)
   await expect(field(page, 'Antenna speed')).toHaveValue('2')
   await expect(field(page, 'Minimum science rate')).toHaveValue('100')
-  await expect(field(page, 'Relay full-strength rate')).toHaveValue('4500')
-  await expect(field(page, 'Surface full-strength rate')).toHaveValue('2200')
+  for (const [role, rate] of [['Relay', '4500'], ['Surface', '2200']] as const) {
+    const editor = await openCustomNetworkAntenna(page, role)
+    await expect(customNetworkField(editor, `${role} full-strength rate`)).toHaveValue(rate)
+    await editor.getByRole('button', { name: 'Cancel', exact: true }).click()
+  }
   await expect(metric(page, 'relay-neighbor-rate')).toHaveText('183.197 B/s')
   await expect(metric(page, 'relay-station-rate')).toHaveText('61.692 B/s')
 })
@@ -384,11 +388,13 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }
     await openRates(page)
     await field(page, 'Antenna speed').fill('1')
     await field(page, 'Minimum science rate').fill('0')
-    for (const role of ['Relay', 'Surface']) {
-      await choose(page, `${role === 'Relay' ? 'Relay' : 'Surface'} antenna`, 'Custom power')
-      await field(page, `${role} power`).fill('1000000000')
-      await field(page, `${role} full-strength rate`).fill('4500')
-      await onScreen(field(page, `${role} full-strength rate`), page)
+    for (const role of ['Relay', 'Surface'] as const) {
+      const editor = await openCustomNetworkAntenna(page, role)
+      await customNetworkField(editor, `${role} power`).fill('1000000000')
+      const rateField = customNetworkField(editor, `${role} full-strength rate`)
+      await rateField.fill('4500')
+      await onScreen(rateField, page)
+      await saveCustomNetworkAntenna(editor)
     }
     for (const id of ['relay-neighbor-rate', 'relay-station-rate']) {
       await expect(metric(page, id)).toHaveText(/(?:B|kB|MB|GB)\/s$/)

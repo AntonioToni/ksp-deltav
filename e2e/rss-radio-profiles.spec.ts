@@ -1,3 +1,4 @@
+import { customNetworkField, openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
 import { exactPower } from './helpers/antennaArray'
 import { preferAdvancedRelayMode } from './helpers/relayMode'
 import { expect, test, type Locator, type Page } from '@playwright/test'
@@ -64,9 +65,9 @@ test('defaults base RSS to scaled stock parts while keeping the conditional DSN 
   await expect(metric(page, 'relay-relay-power')).toHaveText('100 Mm')
   await expect(metric(page, 'relay-client-power')).toHaveText('10 Mm')
   await expect(metric(page, 'relay-dsn-power')).toHaveText('250 Gm')
-  await planner(page).getByText('Network assumptions', { exact: true }).click()
+  await planner(page).getByText('Assumptions & limitations', { exact: true }).click()
   await expect(planner(page).getByText(/RealAntennas and RemoteTech use different radio systems/)).toBeVisible()
-  await planner(page).getByText('Network assumptions', { exact: true }).click()
+  await planner(page).getByText('Assumptions & limitations', { exact: true }).click()
   // sqrt(100,000,000 × 250,000,000,000), with no additional range multiplier.
   await expect(metric(page, 'relay-dsn-range')).toHaveText('5 Gm')
   if (testInfo.project.name === 'desktop') await page.screenshot({ path: '/tmp/rss-radio-desktop.png', animations: 'disabled' })
@@ -131,15 +132,22 @@ test('recalculates a saved array once per profile and preserves it when changing
 
 test('treats all custom powers as final effective values across radio profiles', async ({ page }) => {
   await openPlanner(page)
-  for (const label of ['Relay antenna', 'Surface antenna', 'DSN level']) await choose(page, label, 'Custom power')
-  await field(page, 'Relay power').fill('100000000')
-  await field(page, 'Surface power').fill('10000000')
+  await choose(page, 'DSN level', 'Custom power')
+  for (const [role, power] of [['Relay', '100000000'], ['Surface', '10000000']] as const) {
+    const editor = await openCustomNetworkAntenna(page, role)
+    await customNetworkField(editor, `${role} power`).fill(power)
+    await saveCustomNetworkAntenna(editor)
+  }
   await field(page, 'DSN power').fill('250000000000')
   await expect(planner(page).getByText(/The radio setup does not multiply custom values again/)).toBeVisible()
   for (const profile of ['Stock CommNet', 'RSS + CustomBarnKit', rssRadio]) {
     await choose(page, 'Radio setup', profile)
-    await expect(field(page, 'Relay power')).toHaveValue('100000000')
-    await expect(field(page, 'Surface power')).toHaveValue('10000000')
+    for (const [role, power] of [['Relay', '100000000'], ['Surface', '10000000']] as const) {
+      const editor = await openCustomNetworkAntenna(page, role)
+      await expect(customNetworkField(editor, `${role} power`)).toHaveValue(power)
+      await editor.getByRole('button', { name: 'Cancel', exact: true }).click()
+      await expect(editor).toBeHidden()
+    }
     await expect(field(page, 'DSN power')).toHaveValue('250000000000')
     await expect(metric(page, 'relay-dsn-range')).toHaveText('5 Gm')
     await expect(metric(page, 'relay-coverage')).toHaveText('100%')

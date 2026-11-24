@@ -1,6 +1,7 @@
-import { useId } from 'react'
-import { Box, Button, Stack, Typography, useMediaQuery } from '@mui/material'
+import { useId, type ReactElement } from 'react'
+import { Box, Button, Stack, Tooltip, Typography, useMediaQuery } from '@mui/material'
 import RotateRightRounded from '@mui/icons-material/RotateRightRounded'
+import { SignalSection } from './SignalEnvelope'
 import type { LinkStatus, RelayNetworkInput, RelayResult } from '../utils/relay'
 
 interface RelayDiagramProps {
@@ -9,6 +10,7 @@ interface RelayDiagramProps {
   bodyName: string
   bodyColor: string
   kerbalism?: boolean
+  network?: boolean
   onRotate: () => void
 }
 
@@ -46,10 +48,10 @@ function coverageIntervals(angles: readonly number[], halfAngle: number): [numbe
   return merged
 }
 
-export default function RelayDiagram({ input, result, bodyName, bodyColor, kerbalism = false, onRotate }: RelayDiagramProps) {
-  const compact = useMediaQuery('(max-width: 599px), (max-height: 500px)')
+export default function RelayDiagram({ input, result, bodyName, bodyColor, kerbalism = false, network = false, onRotate }: RelayDiagramProps) {
+  const compact = useMediaQuery(network ? '(max-height: 500px)' : '(max-width: 599px), (max-height: 500px)')
   const prefix = useId().replace(/:/g, '')
-  const width = compact ? 320 : 480
+  const width = compact ? 320 : network ? 330 : 480
   const height = compact ? 118 : 270
   const centerX = width / 2
   const centerY = compact ? 52 : 128
@@ -77,23 +79,42 @@ export default function RelayDiagram({ input, result, bodyName, bodyColor, kerba
   })
   const signalDetails = (raw: number, damped: number) => `Signal strength ${signalPercent(raw)} (raw CommNet).${kerbalism ? ` Transmission efficiency ${signalPercent(damped)} (Kerbalism science-rate factor).` : ''}`
 
-  return <Box component="figure" sx={{ m: 0, minWidth: 0, width: '100%' }}>
+  const hint = (description: string, marker: ReactElement, key: string | number) =>
+    network ? <Tooltip key={key} describeChild title={<span>{description}</span>}>{marker}</Tooltip> : marker
+  const rotate = <Button size="small" aria-label="Rotate relays" onClick={onRotate} startIcon={<RotateRightRounded sx={{ fontSize: '15px !important' }} />}
+    sx={{ minHeight: 34, px: .5, py: .25, fontSize: 12, textTransform: 'none', whiteSpace: 'nowrap', '& .MuiButton-startIcon': { mr: .25 } }}>Rotate relays</Button>
+  const surfaceStatus = !input.hasSurface ? 'No surface'
+    : result.stationLinks.some(link => link.status === 'available') ? (result.bestStationSignalStrength ?? 0) < .05 ? 'Weak' : 'Available'
+      : result.stationLinks.some(link => link.status === 'marginal') ? 'At limit' : 'Unavailable'
+
+  return <Box component={network ? "section" : "div"} sx={{ m: 0, minWidth: 0, width: '100%', ...(network ? { display: 'grid', gap: .75, containerType: 'inline-size' } : {}) }}>
+    {network && <Box>
+      <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: .5 }}>
+        <SignalSection number={3}>Relay geometry</SignalSection>
+        {rotate}
+      </Stack>
+      <Typography sx={{ color: 'text.secondary', fontSize: 12 }}>View through the equator</Typography>
+    </Box>}
+    <Box component="figure" sx={network ? { m: 0, display: 'grid', alignItems: 'center', gap: .75, gridTemplateColumns: 'minmax(0, 1fr)',
+      '@container (min-width: 440px)': { gridTemplateColumns: 'minmax(0, 1fr) minmax(140px, .55fr)' } } : { m: 0 }}>
     <Box component="svg" role="img" aria-label={`${bodyName} equatorial relay diagram`} aria-describedby={`${prefix}-description`}
       viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet"
-      sx={{ display: 'block', width: '100%', height: compact ? 100 : 250, minHeight: 100, maxHeight: 260, overflow: 'hidden' }}>
-      <title>{`${bodyName} circular relay constellation`}</title>
+      sx={{ display: 'block', width: '100%', height: compact ? 100 : network ? { xs: 195, sm: 227 } : 250, minHeight: 100, maxHeight: 260, overflow: 'hidden' }}>
+      {!network && <title>{`${bodyName} circular relay constellation`}</title>}
       <desc id={`${prefix}-description`}>{input.satelliteCount} equally spaced relays in a circular orbit above {bodyName}'s equator, {format.format(input.altitudeM / 1000)} km above the surface. Body and orbit sizes use the same scale. Lines show which nearby relays can communicate. Green surface arcs mark the parts of the equator that can reach a relay; they do not show whole-surface coverage or a route home.{input.occlusionFactor < 1 ? ` The dashed inner circle is the radio-blocking radius, ${input.occlusionFactor} times the body's radius.` : ''}</desc>
       <circle cx={centerX} cy={centerY} r={orbitRadius} fill="none" stroke="#647e9d" strokeOpacity={.5} strokeDasharray="3 5" strokeWidth={1} />
       {result.neighborLinks.map(link => {
         const from = satellites[link.fromIndex]
         const to = satellites[link.toIndex]
         if (!from || !to) return null
-        return <line key={`${link.fromIndex}-${link.toIndex}`} x1={from.x} y1={from.y} x2={to.x} y2={to.y}
+        const detail = `Relay ${link.fromIndex + 1} ↔ ${link.toIndex + 1}: ${linkNames[link.status]}; ${format.format(link.distanceM / 1000)} km apart. Radio path clearance from the blocking radius: ${format.format(link.clearanceM / 1000)} km (negative is inside). ${signalDetails(link.signalStrength, link.dampedStrength)}`
+        const key = `${link.fromIndex}-${link.toIndex}`
+        return hint(detail, <line key={key} aria-description={network ? detail : undefined} x1={from.x} y1={from.y} x2={to.x} y2={to.y}
           stroke={linkColors[link.status]} strokeWidth={strokeWidth} strokeOpacity={link.status === 'available' || link.status === 'marginal' ? .9 : .65}
           strokeDasharray={link.status === 'blocked' ? '5 4' : link.status === 'out-of-range' ? '2 4' : undefined}
           data-relay-link="neighbor" data-from-index={link.fromIndex} data-to-index={link.toIndex} data-link-status={link.status} data-raw-signal={link.signalStrength} data-damped-signal={link.dampedStrength}>
-          <title>{`Relay ${link.fromIndex + 1} ↔ ${link.toIndex + 1}: ${linkNames[link.status]}; ${format.format(link.distanceM / 1000)} km apart. Radio path clearance from the blocking radius: ${format.format(link.clearanceM / 1000)} km (negative is inside). ${signalDetails(link.signalStrength, link.dampedStrength)}`}</title>
-        </line>
+          {!network && <title>{detail}</title>}
+        </line>, key)
       })}
       <circle cx={centerX} cy={centerY} r={bodyRadius} fill="#101b2f" fillOpacity={.85} />
       <circle cx={centerX} cy={centerY} r={bodyRadius} fill={bodyColor} fillOpacity={.18} stroke={bodyColor} strokeWidth={1.25} strokeOpacity={.8} data-relay-body-radius={input.body.radiusM} />
@@ -112,27 +133,30 @@ export default function RelayDiagram({ input, result, bodyName, bodyColor, kerba
       {input.hasSurface && result.stationLinks.filter(link => link.status === 'available' || link.status === 'marginal').map(link => {
         const satellite = satellites[link.satelliteIndex]
         if (!satellite) return null
-        return <line key={link.satelliteIndex} x1={station.x} y1={station.y} x2={satellite.x} y2={satellite.y}
+        const detail = `Surface craft → relay ${link.satelliteIndex + 1}: ${linkNames[link.status]}; ${format.format(link.distanceM / 1000)} km apart. ${signalDetails(link.signalStrength, link.dampedStrength)}`
+        return hint(detail, <line key={link.satelliteIndex} aria-description={network ? detail : undefined} x1={station.x} y1={station.y} x2={satellite.x} y2={satellite.y}
           stroke={link.status === 'marginal' ? '#e7bd7b' : '#73c8fa'} strokeWidth={strokeWidth} strokeDasharray="2 3" strokeOpacity={.9}
           data-relay-station-link={link.satelliteIndex} data-link-status={link.status} data-raw-signal={link.signalStrength} data-damped-signal={link.dampedStrength}>
-          <title>{`Surface craft → relay ${link.satelliteIndex + 1}: ${linkNames[link.status]}; ${format.format(link.distanceM / 1000)} km apart. ${signalDetails(link.signalStrength, link.dampedStrength)}`}</title>
-        </line>
+          {!network && <title>{detail}</title>}
+        </line>, link.satelliteIndex)
       })}
       {input.hasSurface && <g transform={`translate(${station.x} ${station.y})`} data-relay-station="true">
         <path d="M 0 -4.5 L 4.5 0 L 0 4.5 L -4.5 0 Z" fill="#73c8fa" stroke="#101b2f" strokeWidth={1} />
-        <title>{`Example surface craft on the equator at longitude ${format.format(input.stationLongitudeDeg)}°`}</title>
+        {!network && <title>{`Example surface craft on the equator at longitude ${format.format(input.stationLongitudeDeg)}°`}</title>}
       </g>}
       {satellites.map((satellite, index) => <g key={index} transform={`translate(${satellite.x} ${satellite.y})`} data-relay-satellite={index}>
         <circle r={markerRadius} fill="#172d42" stroke="#b3e3ff" strokeWidth={1.2} />
         <text y={.5} dominantBaseline="central" textAnchor="middle" fill="#e9f5ff" fontSize={compact ? 8 : 10} fontWeight={500}>{index + 1}</text>
-        <title>{`Relay ${index + 1}`}</title>
+        {!network && <title>{`Relay ${index + 1}`}</title>}
       </g>)}
     </Box>
-    <Box component="figcaption" sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'center', columnGap: .5, rowGap: .25, minWidth: 0 }}>
-      <Typography sx={{ fontSize: 12, lineHeight: 1.35, color: 'text.secondary', minWidth: 0 }}>View through the equator</Typography>
-      <Button size="small" aria-label="Rotate relays" onClick={onRotate} startIcon={<RotateRightRounded sx={{ fontSize: '15px !important' }} />}
-        sx={{ minHeight: 32, minWidth: 0, px: .5, py: .25, fontSize: 11, lineHeight: 1.35, whiteSpace: 'nowrap', '& .MuiButton-startIcon': { mr: .25 } }}>Rotate relays</Button>
-      <Stack direction="row" sx={{ gridColumn: '1 / -1', flexWrap: 'wrap', gap: { xs: .75, sm: 1.25 }, alignItems: 'center' }}>
+    <Box component="figcaption" sx={network ? { minWidth: 0 } : { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'center', columnGap: .5, rowGap: .25, minWidth: 0 }}>
+      {network ? <Typography sx={{ fontSize: 12, mb: .5 }}>Link legend</Typography> : <>
+        <Typography sx={{ fontSize: 12, lineHeight: 1.35, color: 'text.secondary' }}>View through the equator</Typography>
+        {rotate}
+      </>}
+      <Stack direction="row" sx={{ gridColumn: '1 / -1', flexWrap: 'wrap', gap: { xs: .75, sm: 1.25 }, alignItems: 'center',
+        ...(network ? { '@container (min-width: 440px)': { flexDirection: 'column', alignItems: 'flex-start', gap: .65 } } : {}) }}>
         {[
           ['#8fcdbd', 'Available', false], ['#e7bd7b', 'At limit', false], ['#c1808c', 'Blocked / too far', true],
           ...(input.hasSurface ? [['#73c8fa', 'Surface craft', true]] : []),
@@ -142,6 +166,11 @@ export default function RelayDiagram({ input, result, bodyName, bodyColor, kerba
         </Stack>)}
       </Stack>
       {input.occlusionFactor < 1 && <Typography sx={{ gridColumn: '1 / -1', mt: .25, fontSize: 11.5, lineHeight: 1.35, color: 'text.secondary' }}>Dashed boundary: {input.occlusionFactor}× body radius</Typography>}
+      {network && <Box sx={{ mt: 1, px: 1, py: .65, bgcolor: '#73c8fa0b', border: '1px solid', borderColor: 'divider', borderRadius: .75 }}>
+        <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>Surface link at this rotation</Typography>
+        <Typography component="output" data-testid="relay-rotation-status" sx={{ fontSize: 15, fontWeight: 650, color: surfaceStatus === 'Available' ? 'success.light' : surfaceStatus === 'No surface' ? 'text.secondary' : 'warning.light' }}>{surfaceStatus}</Typography>
+      </Box>}
+    </Box>
     </Box>
   </Box>
 }

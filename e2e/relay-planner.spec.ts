@@ -1,3 +1,4 @@
+import { customNetworkField, openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
 import { preferAdvancedRelayMode } from './helpers/relayMode'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
@@ -68,7 +69,10 @@ test('calculates the independent Kerbin ring example and rotates its equatorial 
   await expect(metric(page, 'relay-period')).toHaveText('1h 32m 18s')
   await expect(metric(page, 'relay-dsn-range')).toHaveText('1.1 Gm')
   await expect(metric(page, 'relay-ring-status')).toContainText('Available')
-  await expect(planner(page).getByText(/Maximum relay-to-DSN range is a distance limit, not a checked connection home/)).toBeVisible()
+  const assumptions = planner(page).getByText('Assumptions & limitations', { exact: true })
+  await assumptions.click()
+  await expect(planner(page).getByText(/DSN level changes the maximum relay-to-DSN range estimate.*A complete radio path home is outside this model/)).toBeVisible()
+  await assumptions.click()
   const diagram = planner(page).getByRole('img', { name: 'Kerbin equatorial relay diagram', exact: true })
   await expect(diagram.locator('[data-relay-satellite]')).toHaveCount(3)
   await expect(diagram.locator('[data-relay-link="neighbor"][data-link-status="available"]')).toHaveCount(3)
@@ -124,9 +128,10 @@ test('keeps local surface range, custom power, and DSN range as distinct results
   await choose(page, 'Surface antenna', /Internal/i)
   await expect(metric(page, 'relay-coverage')).toHaveText('0%')
   await expect(metric(page, 'relay-ring-status')).toContainText('Available')
-  await choose(page, 'Surface antenna', 'Custom power')
-  await expect(metric(page, 'relay-coverage')).toHaveCount(0)
-  await field(page, 'Surface power').fill('500000')
+  const custom = await openCustomNetworkAntenna(page, 'Surface')
+  await expect(custom.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled()
+  await customNetworkField(custom, 'Surface power').fill('500000')
+  await saveCustomNetworkAntenna(custom)
   await expect(metric(page, 'relay-coverage')).toHaveText('100%')
   await choose(page, 'DSN level', /1/)
   await expect(metric(page, 'relay-dsn-range')).toHaveText('100 Mm')
