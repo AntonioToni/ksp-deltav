@@ -4,6 +4,7 @@ import type { MetricRange, PathBounds, PathEnvelope, PathMetric } from '../utils
 import { pathPercent, pathRate } from '../utils/formatPathMetrics'
 import type { PathRadio, PathSelectionMode } from '../utils/signalPath'
 import { SignalSection } from './SignalEnvelope'
+import SignalAlignmentMetrics, { AlignmentText } from './SignalAlignmentMetrics'
 import { signalPanel } from './signalPanel'
 import SignalPathComparison from './SignalPathComparison'
 
@@ -17,8 +18,16 @@ function rangeText(range: MetricRange | null, format: (value: number) => string)
   return min === max ? min : `${min} – ${max}`
 }
 
-export function PathHopRanges({ bounds, hopNames, alignment, scope, onScope, expanded, onExpand }: {
-  bounds?: PathBounds[]; hopNames: readonly string[]; alignment: number; scope: number; onScope: (scope: number) => void
+const hopWarnings = ['Out of range in every sample', 'Out of range in some samples', 'Weak in some samples']
+const possibleBlockage = 'Possible blockage'
+
+function hopWarning(hop: PathBounds) {
+  const range = hop.inRange === 0 ? hopWarnings[0] : hop.inRange < hop.checks ? hopWarnings[1] : hop.signal.min.value < .05 ? hopWarnings[2] : ''
+  return [range, hop.blocked > 0 ? possibleBlockage : ''].filter(Boolean).join(' · ')
+}
+
+export function PathHopRanges({ bounds, totals, hopNames, alignment, scope, onScope, expanded, onExpand }: {
+  bounds?: PathBounds[]; totals?: PathBounds[]; hopNames: readonly string[]; alignment: number; scope: number; onScope: (scope: number) => void
   expanded: boolean | null; onExpand: (expanded: boolean) => void
 }) {
   const desktop = useMediaQuery('(min-width: 850px)')
@@ -44,15 +53,26 @@ export function PathHopRanges({ bounds, hopNames, alignment, scope, onScope, exp
             <Box component="span" sx={{ position: 'absolute', left: `${hop.signal.min.value * 100}%`, width: `${(hop.signal.max.value - hop.signal.min.value) * 100}%`,
               height: '100%', bgcolor: hop.inRange === 0 ? 'error.light' : '#a0dfd1', borderRadius: 1 }} />
           </Box>
-          {(hop.inRange < hop.checks || hop.blocked > 0 || hop.signal.min.value < .05) && <Typography component="span" sx={{ display: 'block', mt: .25, fontSize: 11, color: 'text.secondary' }}>
-            {hop.inRange === 0 ? 'Out of range in every sample' : hop.inRange < hop.checks ? 'Out of range in some samples' : hop.signal.min.value < .05 ? 'Weak in some samples' : ''}
-            {hop.blocked > 0 && `${hop.inRange < hop.checks || hop.signal.min.value < .05 ? ' · ' : ''}Possible blockage`}
+          {totals?.[index] && hopWarning(totals[index]) && <Typography component="span" sx={{ display: 'block', mt: .25, fontSize: 11, color: 'text.secondary' }}>
+            <AlignmentText value={hopWarning(hop)} alternatives={totals[index].blocked > 0
+              ? [possibleBlockage, ...hopWarnings.map(text => `${text} · ${possibleBlockage}`)]
+              : hopWarnings} />
           </Typography>}
       </Button>) : <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Hop estimates appear when the envelope is available.</Typography>}
     </Stack>
   </Box>
 }
 
+const interruptionMessages = [
+  'No interruption detected at this alignment under modeled conditions.',
+  'Neither alternative was usable in any sample at this alignment.',
+  'Some samples at this alignment have neither alternative usable.',
+]
+const blockageMessages = [
+  'No shared-parent blockage detected at this alignment.',
+  'Every sampled configuration at this alignment had blockage.',
+  'Some sampled configurations at this alignment had blockage.',
+]
 const grid = { left: 49, right: 626, top: 12, bottom: 162, width: 640, height: 203 }
 const x = (angle: number) => grid.left + angle / 360 * (grid.right - grid.left)
 const colors = { band: '#92d5c6', direct: '#82b9ea', block: '#e7bd7b' }
@@ -95,6 +115,11 @@ export default function SignalPathEnvelope({ envelope, radio, mode, alignment, o
   const hopName = (hop: number | null) => hop === null ? 'Unknown' : radio.hops[hop]?.name ?? 'Unknown'
   const describeBound = (bound: MetricRange['min'], limit = 'limiting hop') => bound.path === 'direct' ? 'Direct' : bound.path === 'none' ? 'Neither within range'
     : bound.path === 'relay' ? `Via relays${bound.hop === null ? '' : ` · ${limit} ${hopName(bound.hop)}`}` : hopName(bound.hop)
+  const statusMessages = isComparison ? interruptionMessages : blockageMessages
+  const statusIndex = isComparison
+    ? slice.usable === slice.checks ? 0 : slice.usable === 0 ? 1 : 2
+    : slice.blocked === slice.checks ? 1 : slice.blocked ? 2 : 0
+  const pathNames = [...new Set(samples.map(sample => describeBound(sample.signal.min)))]
   const potential = (range: MetricRange | null, formatter = pathPercent) => rangeText(range, formatter)
 
   return <Stack spacing={1.1} sx={{ minWidth: 0 }}>
@@ -131,7 +156,7 @@ export default function SignalPathEnvelope({ envelope, radio, mode, alignment, o
     </Box>
     <SignalPathComparison total={envelope.total} chosen={chosen} alignment={alignment} best={best}
       kerbalism={!!radio.kerbalism} centerKnown={envelope.centerKnown} />
-    <Box sx={signalPanel}>
+    <Box sx={signalPanel} data-testid="alignment-graph-panel">
       <Stack direction="row" sx={{ flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: .75 }}>
         <SignalSection number={3}>Orbital signal envelope</SignalSection>
         {radio.kerbalism && <ToggleButtonGroup value={metric} size="small" exclusive aria-label="Route envelope metric" onChange={(_, value: PathMetric | null) => { if (value) setMetric(value) }}
@@ -185,20 +210,21 @@ export default function SignalPathEnvelope({ envelope, radio, mode, alignment, o
       </Stack>
       <Slider min={0} max={360} value={alignment} aria-label="Explore orbital alignment" onChange={(_, value) => { if (typeof value === 'number') onAlignment(value) }}
         getAriaValueText={value => `${value} degrees of route alignment`} sx={{ display: 'block', width: 'calc(100% - 16px)', mx: '8px' }} />
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(3, minmax(0, 1fr))' }, gap: .75 }}>
-        {[
-          ['Signal range', potential(slice.signal)],
-          ...(radio.kerbalism ? [['Efficiency range', potential(slice.efficiency)], ['Science rate range', potential(slice.science, pathRate)]] : []),
-          ...(slice.distance ? [['Separation range', `${distance(slice.distance.min)} – ${distance(slice.distance.max)}`]]
-            : [[isComparison ? 'Worst-case path' : 'Worst-case limiting hop', describeBound(slice.signal.min)]]),
-        ].map(([title, value]) => <Box key={title} sx={{ bgcolor: '#73c8fa0b', p: .75, borderRadius: .75, overflowWrap: 'anywhere' }}>
-          <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{title}</Typography>
-          <Typography component="output" sx={{ fontSize: 13, fontWeight: 600 }}>{value}</Typography>
-        </Box>)}
-      </Box>
-      <Typography sx={{ mt: .65, fontSize: 12, color: 'text.secondary' }}>{isComparison ? slice.usable === slice.checks ? 'No interruption detected at this alignment under modeled conditions.'
-        : slice.usable === 0 ? 'Neither alternative was usable in any sample at this alignment.'
-          : 'Some samples at this alignment have neither alternative usable.' : !envelope.centerKnown ? 'Shared parent radius is unknown.' : slice.blocked === slice.checks ? 'Every sampled configuration at this alignment had blockage.' : slice.blocked ? 'Some sampled configurations at this alignment had blockage.' : 'No shared-parent blockage detected at this alignment.'}</Typography>
+      <SignalAlignmentMetrics metrics={[
+        { label: 'Signal range', value: potential(slice.signal) },
+        ...(radio.kerbalism ? [
+          { label: 'Efficiency range', value: potential(slice.efficiency) },
+          { label: 'Science rate range', value: potential(slice.science, pathRate) },
+        ] : []),
+        slice.distance
+          ? { label: 'Separation range', value: `${distance(slice.distance.min)} – ${distance(slice.distance.max)}` }
+          : { label: isComparison ? 'Worst-case path' : 'Worst-case limiting hop', value: describeBound(slice.signal.min), alternatives: pathNames },
+      ]} />
+      <Typography sx={{ mt: .65, fontSize: 12, color: 'text.secondary' }}>
+        {isComparison || envelope.centerKnown
+          ? <AlignmentText value={statusMessages[statusIndex]!} alternatives={statusMessages} />
+          : 'Shared parent radius is unknown.'}
+      </Typography>
     </Box>
     <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>The envelope shows sampled possibilities. {envelope.centerKnown ? 'Blockage checks cover the shared parent. Local horizons are outside this model.' : 'Shared parent radius is unknown; blockage could not be checked.'}</Typography>
   </Stack>

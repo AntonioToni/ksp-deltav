@@ -4,6 +4,7 @@ import InfoOutlined from '@mui/icons-material/InfoOutlined'
 import type { MetricRange, PathBounds, PathEnvelopeSlice } from '../utils/orbitalPathEnvelope'
 import { pathPercent, pathRate } from '../utils/formatPathMetrics'
 import { signalPanel } from './signalPanel'
+import { AlignmentText } from './SignalAlignmentMetrics'
 
 function rangeText(range: MetricRange | null, format: (value: number) => string) {
   if (!range) return 'Unknown'
@@ -73,6 +74,8 @@ export default function SignalPathComparison({ total, chosen, alignment, best, k
   const selected = best ? total.best : total.route
   const props = { direct: total.direct, selected, best, kerbalism }
   const blockage = (bounds: PathBounds) => bounds.blocked ? 'sampled' : centerKnown ? 'not detected' : 'unknown'
+  const blockageSummary = (angle: number, direct: string, relay: string) => `At ${angle}° · Direct blockage ${direct} · Relay blockage ${relay}`
+  const interruptionSummary = (angle: number, status: string) => `Neither alternative usable at ${angle}° · ${status}`
   return <Box component="details" data-testid="signal-direct-comparison" sx={{ ...signalPanel, py: .75, '& summary': { cursor: 'pointer', color: 'primary.light', py: .4, fontSize: 13 } }}>
     <Box component="summary">
       Compare connection paths <Box component="span" sx={{ color: 'text.secondary', ml: .75 }}>· Direct {rangeText(total.direct.signal, pathPercent)}</Box>
@@ -88,8 +91,10 @@ export default function SignalPathComparison({ total, chosen, alignment, best, k
         <ComparisonTable {...props} actual />
         {best && <Stack component="ul" sx={{ pl: 2, mt: .75, gap: .4 }}>
           <li>Configured relay signal · {rangeText(total.route.actualSignal, pathPercent)}</li>
-          <li>At {alignment}° · Direct blockage {blockage(chosen.direct)} · Relay blockage {blockage(chosen.route)}</li>
-          <li>Neither alternative usable at {alignment}° · {chosen.best.usable < chosen.best.checks ? 'sampled' : 'not detected'}</li>
+          <li><AlignmentText value={blockageSummary(alignment, blockage(chosen.direct), blockage(chosen.route))}
+            alternatives={[blockageSummary(360, 'not detected', 'not detected')]} /></li>
+          <li><AlignmentText value={interruptionSummary(alignment, chosen.best.usable < chosen.best.checks ? 'sampled' : 'not detected')}
+            alternatives={[interruptionSummary(360, 'not detected')]} /></li>
         </Stack>}
       </Box>
     </Stack>

@@ -599,6 +599,7 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
             {summaryRow('Relay-chain hops', relays.length + 1)}
             {radio.kerbalism && fullRate?.status === 'success' && summaryRow('Full-strength sender rate', formatScienceRateBitsPerSecond(fullRate.fullStrengthBitsPerSecond))}
             <PathHopRanges bounds={pathEnvelope?.status === 'success' ? pathEnvelope.slices[alignment]!.hops : undefined}
+              totals={pathEnvelope?.status === 'success' ? pathEnvelope.total.hops : undefined}
               hopNames={pathRadio?.status === 'success' ? pathRadio.hops.map(hop => hop.name) : []}
               alignment={alignment} scope={scope} onScope={setScope} expanded={linksExpanded} onExpand={setLinksExpanded} />
           </> : <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Evaluate each hop separately when planning a relay network.</Typography>}
