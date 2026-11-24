@@ -235,14 +235,28 @@ can receive only at the homeworld. **Reverse route** is available when the
 receiver is a vessel and the original transmitter can receive; it preserves
 each craft's loadout and reverses the relay order.
 
-Read **Expected route performance** for sampled best and worst results.
-**Individual links** shows the range of each hop at the selected alignment.
-Select a hop to change the graph scope. The horizontal axis always measures
-the projected receiver longitude minus the transmitter longitude, even in hop
-scope. Direct and relay-assisted comparisons use the same endpoint positions,
-loadouts and radio settings in each sample. The dashed line shows the best
-sampled direct value at each alignment. Expand **Direct connection** to compare
-before-blockage ranges and results that include modeled blockage.
+**Path selection** defaults to **Best available path** when you add the first
+relay. It compares the direct link with the complete configured chain. Use
+**Forced relay path** to require that exact chain and inspect its bottlenecks.
+The planner compares these two alternatives for every shared configuration.
+KSP's automatic network routing can use other links and routes.
+
+The performance cards show sampled best and worst signal before blockage.
+In Best available path mode, each sample uses the greater raw CommNet signal.
+For the modeled connectivity results, the planner checks range and blockage
+first, then ranks the usable paths. A tie uses the direct connection.
+A relay can help during direct blockage even when its overall potential signal
+range is lower. The **Route overview** highlights detected signal improvements
+and backup opportunities in the tested configurations.
+
+**Individual links** shows each configured hop at the selected alignment, even
+in Best available path mode. The horizontal axis always measures projected
+receiver longitude minus transmitter longitude. The dashed line shows the
+best sampled direct value at each alignment. Expand **Direct connection** to
+compare before-blockage ranges and results that include modeled blockage.
+In Best available path mode, yellow indicates a sample where neither
+alternative was usable at the same positions. The expanded comparison
+reports direct and relay-chain blockage separately for the selected alignment.
 
 #### Signal, efficiency and science bottlenecks
 
@@ -258,8 +272,12 @@ rate from its own sender's base rate, Antenna speed and damping. The complete
 path carries the slowest rate, which may come from a different hop than the
 lowest raw signal. Signal, weakest-hop efficiency and science extrema may
 occur in different samples. Rate bottlenecks shown beside rate extrema refer
-to those samples. A disconnected route has zero throughput. A positive link
-with a missing sender rate has an unknown throughput estimate.
+to those samples. Best available path reports the efficiency and rate of the
+signal-selected connection at each sample. A direct link uses its own damping
+factor and rate. A relay path uses its weakest-hop damping factor and slowest
+rate. A different path can transmit science faster. A disconnected route has
+zero throughput. A usable connection with a missing sender rate has an unknown
+throughput estimate.
 
 The [pinned Kerbalism 3.44 CommNet adapter](https://github.com/Kerbalism/Kerbalism/blob/39f9f43afe8b4f77aff0086c3866044287694475/src/Kerbalism/Comms/CommHandlerCommNetBase.cs#L46-L95)
 takes the minimum of its calculated first-hop rate and the downstream vessel's
@@ -268,7 +286,8 @@ minimum on every vessel, flooring the minimum positive rate is equivalent to
 taking the minimum of the individually floored rates. Zero rates stay zero.
 The planner applies this steady-path model to the configured order. KSP chooses
 its own route in flight, and Kerbalism can momentarily use a cached downstream
-rate from an earlier update.
+rate from an earlier update. The adapter reads the path chosen by CommNet and
+uses the result for science, so the planner ranks the alternatives by signal.
 
 #### Shared geometry and Advanced simulation
 
@@ -278,15 +297,17 @@ directions, and bounded local trials around promising extrema. Each sample
 assigns one position per body identity, so every hop shares the same relay
 positions. A nonadjacent repeated body uses the same estimated centre again.
 The envelope treats sibling phases as independent. A particular save may
-never visit some sampled alignments. Yellow indicates sampled blockage by the
-shared parent, with no local horizon or other-body checks in the envelope.
+never visit some sampled alignments. The envelope checks blockage by the shared parent. Local horizons and other
+bodies are outside those samples.
 A path with no sampled positive connection may still have an unsampled one.
 
 The envelope requires a shared parent, complete supported orbital shapes and
 distinct bodies at each hop and at the route ends. Cross-parent paths or linked
 binary orbits can use **Advanced → Simulate specific orbital positions** when
 orbital times and shapes are available. In-game date propagates one hierarchy
-at the selected UT and checks each hop for modeled obstruction. The graph
+at the selected UT and checks each hop for modeled obstruction. Best available
+path selects among usable alternatives at each time sample. If the shared
+geometry is unavailable, the comparison reports that explicitly. The graph
 samples a bounded interval up to the longest relevant period, eight times
 the shortest relevant period, or 365 Earth days, whichever is shorter.
 Short blocking events can fall between timeline samples. The exact selected

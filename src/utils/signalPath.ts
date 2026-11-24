@@ -121,3 +121,19 @@ export function combineSignalPath(hops: readonly HopPerformance[]): PathPerforma
     science: !hasScience ? null : inRange ? ratesKnown ? hops[scienceHop]!.science : null : 0,
     scienceHop: hasScience && ratesKnown ? scienceHop : null }
 }
+
+export type PathSelectionMode = 'best' | 'forced'
+export type PathChoice = 'direct' | 'relay' | 'none'
+
+/** Rank the two configured candidates by raw end-to-end CommNet strength.
+ * Pass the modeled, obstruction-adjusted results to select a usable path. */
+export function chooseBestPath(direct: HopPerformance, relay: HopPerformance): PathChoice {
+  if (relay.inRange && (!direct.inRange || relay.signal > direct.signal)) return 'relay'
+  return direct.inRange ? 'direct' : 'none'
+}
+
+export function applyPathBlockage<T extends HopPerformance>(performance: T, blocked: boolean, kerbalism: boolean): T {
+  if (!blocked) return performance
+  return { ...performance, inRange: false, signal: 0, efficiency: performance.efficiency === null ? null : 0,
+    science: kerbalism ? 0 : null }
+}

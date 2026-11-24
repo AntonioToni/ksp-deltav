@@ -259,8 +259,12 @@ marks possible blockage by the shared parent.
 
 For an interplanetary relay path, use **Add relay** between transmitter and
 receiver. Pick a body and relay-capable loadout for each intermediate craft.
-Move or remove relays using the controls on each row. **Route overview** lists
-the hops in order. Select a hop there or under **Graph scope** to inspect its
+Move or remove relays using the controls on each row. **Best available path**
+compares the direct connection with the complete configured chain. It selects
+the stronger CommNet signal at each sampled position and considers blockage
+when estimating usable links. **Forced relay path** requires every configured
+relay in order. With Kerbalism, science throughput follows the selected path.
+**Route overview** lists the hops in order. Select a hop there or under **Graph scope** to inspect its
 range at the same route alignment. Expand **Direct connection** to compare
 the same endpoint positions with and without relays. The DSN stays at the
 receiving end of the path.

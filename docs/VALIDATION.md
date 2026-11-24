@@ -589,6 +589,29 @@ and losses against identical direct endpoints, and shared dated positions
 and occluders within a hierarchy. One-hop equivalence is tested with all
 eight supported radio profiles.
 
+#### Optional relay path selection
+
+With the pinned PBC + Kerbalism profile at DSN modifier 1, RA-100 transmitters
+at Jool and Duna, and Kerbin DSN level 3, the direct potential strength is
+**43.61%–74.89%** and the forced chain gives **1.25%–57.73%**. The best of the
+two retains the direct endpoints of that range. The relay chain still wins
+at some shared positions and provides a backup in sampled direct blockage.
+Independent extrema alone would miss both benefits. At UT 7,200 s, the dated
+model finds Laythe across the direct segment while both relay hops remain usable.
+
+A circular fixture at the same-side alignment uses body radii 10, 20, and
+30 m with 100 m antenna ranges. The direct strength is **89.6%**. The relay
+can improve it to **94.4784%** with two 10 m hops, or degrade it at other
+relay positions. At the opposite alignment the parent blocks the direct link.
+Some relay positions still support a usable link. The test checks both
+cases, simultaneous unavailability, and the 0°/360° repeat.
+
+A rate fixture gives a **50%** direct signal and an **80.2816%** relay signal.
+The relay wins by CommNet strength despite a slower bottleneck, about
+**8.03 B/s** versus the direct **250 B/s**. The selected path's rate stays
+unknown if its required sender rate is missing. A path with no usable
+alternative has zero effective throughput.
+
 #### Dres comparison
 
 The reported PBC + Kerbalism configuration uses two HG-55 antennas rated at

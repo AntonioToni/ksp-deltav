@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, InputAdornment, Link, ListSubheader, MenuItem,
-  IconButton, Stack, TextField, Tooltip, Typography,
+  IconButton, Stack, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
 } from '@mui/material'
 import AddRounded from '@mui/icons-material/AddRounded'
 import ArrowDownwardRounded from '@mui/icons-material/ArrowDownwardRounded'
@@ -38,7 +38,7 @@ import DsnModifierControls, { DsnModifierWarning } from './DsnModifierControls'
 import SignalPathEnvelope, { PathHopRanges } from './SignalPathEnvelope'
 import SignalPathSimulation from './SignalPathSimulation'
 import { buildPathEnvelope, preparePathEnvelope, type PathEnvelope } from '../utils/orbitalPathEnvelope'
-import { MAX_SIGNAL_RELAYS, preparePathRadio } from '../utils/signalPath'
+import { MAX_SIGNAL_RELAYS, preparePathRadio, type PathSelectionMode } from '../utils/signalPath'
 
 interface InterplanetaryPlannerProps {
   mode: RelayMode
@@ -127,6 +127,7 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
   const [relays, setRelays] = useState<{ id: number; bodyId: string }[]>([])
   const [relayLoadouts, setRelayLoadouts] = useState<Record<number, EndpointDraft>>({})
   const [scope, setScope] = useState(-1)
+  const [pathMode, setPathMode] = useState<PathSelectionMode>('best')
   const nextRelayId = useRef(1)
   const hasRelays = relays.length > 0
   const [phase, setPhase] = useState(90)
@@ -431,6 +432,8 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
   const canReverse = !receiverDraft.selection.startsWith('dsn:') && (senderIsDsn
     || resolveSignalEndpointPower(senderDraft, 'receiver', radio.vesselAntennas, dsnLevels).status === 'success')
   const routeTitle = pathIds.map(nameFor).join(' → ')
+  const bestPathMode = hasRelays && pathMode === 'best'
+  const routeChoices = pathEnvelope?.status === 'success' ? pathEnvelope.total.choices : null
 
   function addRelay() {
     const parent = bodies.find(body => body.id === senderId)?.parentBodyId
@@ -440,7 +443,10 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
     if (!body || relays.length >= MAX_SIGNAL_RELAYS) return
     const id = nextRelayId.current++
     setRelays(previous => [...previous, { id, bodyId: body.id }])
-    if (!hasRelays && receivingEndpoint === 'a') setAlignment(previous => (360 - previous) % 360)
+    if (!hasRelays) {
+      setPathMode('best')
+      if (receivingEndpoint === 'a') setAlignment(previous => (360 - previous) % 360)
+    }
     setScope(-1)
   }
 
@@ -571,7 +577,20 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
         </Stack>
         <Stack spacing={.65} sx={signalPanel}>
           <Typography component="h4" sx={{ fontSize: 14, fontWeight: 600 }}>{hasRelays ? 'Route overview' : 'Link overview'}</Typography>
-          <Typography data-testid="signal-direction" sx={{ fontSize: 14, fontWeight: 600, overflowWrap: 'anywhere' }}>{hasRelays ? routeTitle : directionSummary}</Typography>
+          {hasRelays && <ToggleButtonGroup value={pathMode} exclusive fullWidth size="small" aria-label="Path selection"
+            onChange={(_, value: PathSelectionMode | null) => { if (value) setPathMode(value) }}
+            sx={{ '& .MuiToggleButton-root': { minHeight: 36, px: .7, textTransform: 'none', fontSize: 12, lineHeight: 1.25 } }}>
+            <ToggleButton value="best">Best available path</ToggleButton>
+            <ToggleButton value="forced">Forced relay path</ToggleButton>
+          </ToggleButtonGroup>}
+          {bestPathMode && summaryRow('Direct', `${nameFor(senderId)} → ${nameFor(receiverId)}`)}
+          {bestPathMode ? summaryRow('Via relays', <span data-testid="signal-direction">{routeTitle}</span>)
+            : <Typography data-testid="signal-direction" sx={{ fontSize: 14, fontWeight: 600, overflowWrap: 'anywhere' }}>{hasRelays ? routeTitle : directionSummary}</Typography>}
+          {bestPathMode && routeChoices && <Typography data-testid="signal-relay-benefit" sx={{ fontSize: 12, color: 'text.secondary' }}>
+            {routeChoices.strongerRelay > 0 && 'Relays improve usable signal in some samples.'}
+            {routeChoices.relayBackup > 0 && `${routeChoices.strongerRelay > 0 ? ' ' : ''}${routeChoices.blockageBackup > 0 ? 'Relays can maintain a link during direct blockage.' : 'Relays can maintain a link beyond direct range.'}`}
+            {routeChoices.strongerRelay === 0 && routeChoices.relayBackup === 0 && 'No relay benefit detected in the modeled samples.'}
+          </Typography>}
           {summaryRow('Receiver type', (receivingEndpoint === 'a' ? aDraft : bDraft).selection.startsWith('dsn:') ? 'Ground station' : 'Relay spacecraft')}
           {hasRelays ? <>
             {summaryRow('Communication hops', relays.length + 1)}
@@ -588,13 +607,13 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
         </Box>}
       </Stack>
       <Stack spacing={1} sx={{ minWidth: 0 }}>
-        {hasRelays ? pathError ? <Alert severity="info" sx={{ fontSize: 13 }}>{pathError}
+        {hasRelays ? pathError ? <Alert severity="info" sx={{ fontSize: 13 }}>{bestPathMode ? `Path comparison unavailable. ${pathError}` : pathError}
           {!advanced && <Button size="small" onClick={onOpenAdvanced}>Open Advanced</Button>}
         </Alert> : pathEnvelope?.status === 'success' && pathRadio?.status === 'success'
-          ? <SignalPathEnvelope envelope={pathEnvelope} radio={pathRadio} alignment={alignment} onAlignment={setAlignment} scope={scope} onScope={setScope} />
+          ? <SignalPathEnvelope envelope={pathEnvelope} radio={pathRadio} mode={pathMode} alignment={alignment} onAlignment={setAlignment} scope={scope} onScope={setScope} />
           : <Box sx={signalPanel} role="status">
             <SignalSection number={3}>Orbital signal envelope</SignalSection>
-            <Typography sx={{ mt: .75, fontSize: 13 }}>{pathEnvelope?.status === 'unavailable' ? pathEnvelope.reason : 'Sampling shared orbital configurations…'}</Typography>
+            <Typography sx={{ mt: .75, fontSize: 13 }}>{pathEnvelope?.status === 'unavailable' ? `${bestPathMode ? 'Path comparison unavailable. ' : ''}${pathEnvelope.reason}` : 'Sampling shared orbital configurations…'}</Typography>
             {!advanced && pathEnvelope?.status === 'unavailable' && <Button size="small" onClick={onOpenAdvanced}>Open Advanced</Button>}
           </Box> : firstMissing ? <UnavailableAntennaAlert
           names={[...new Set(missingEndpoints.flatMap(endpoint => endpoint.names))]}
@@ -668,7 +687,7 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
           {hasRelays && simulate && reference && <Stack spacing={.75} sx={{ mt: .75 }}>
             {phaseControl}
             {pathRadio?.status === 'success' && !planningError && calendarErrors.length === 0
-              ? <SignalPathSimulation input={input} pathIds={pathIds} radio={pathRadio} dateWindowUT={sweepUT} calendar={catalog.calendar} formatTime={formatGameTime}
+              ? <SignalPathSimulation input={input} pathIds={pathIds} radio={pathRadio} mode={pathMode} dateWindowUT={sweepUT} calendar={catalog.calendar} formatTime={formatGameTime}
                   onPosition={value => { if (effectivePositionMode === 'date') setUT(String(value)); else setPhase(value) }} />
               : <Typography sx={{ fontSize: 12, color: 'warning.light' }}>{pathError ?? calendarErrors[0] ?? 'Check the path configuration.'}</Typography>}
           </Stack>}

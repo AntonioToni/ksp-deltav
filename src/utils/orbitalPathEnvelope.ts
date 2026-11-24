@@ -1,7 +1,7 @@
 import type { OrbitalBody } from '../types/orbital'
 import { envelopeOrbitShape, positionAtLongitude } from './orbitalEnvelope'
 import { normalizeDegrees, pointToSegmentDistance, vectorDistance } from './orbitalGeometry'
-import { combineSignalPath, evaluatePathHop, MAX_SIGNAL_RELAYS, type HopPerformance, type PathRadio } from './signalPath'
+import { applyPathBlockage, chooseBestPath, combineSignalPath, evaluatePathHop, MAX_SIGNAL_RELAYS, type HopPerformance, type PathChoice, type PathRadio } from './signalPath'
 
 const origin = { x: 0, y: 0, z: 0 }
 const prime = [2, 3, 5, 7]
@@ -21,6 +21,7 @@ export type PathMetric = 'signal' | 'efficiency' | 'science'
 export interface MetricBound {
   value: number
   hop: number | null
+  path?: PathChoice
 }
 
 export interface MetricRange {
@@ -37,12 +38,21 @@ export interface PathBounds {
   actualScience: MetricRange | null
   checks: number
   inRange: number
+  usable: number
   blocked: number
   distance: { min: number; max: number } | null
 }
 
 export interface PathEnvelopeSlice {
   route: PathBounds
+  best: PathBounds
+  choices: {
+    potentialDirect: number
+    potentialRelay: number
+    strongerRelay: number
+    relayBackup: number
+    blockageBackup: number
+  }
   hops: PathBounds[]
   direct: PathBounds
 }
@@ -113,26 +123,28 @@ function metricRange(): MetricRange {
 function newBounds(kerbalism: boolean): PathBounds {
   return { signal: metricRange(), efficiency: kerbalism ? metricRange() : null, science: kerbalism ? metricRange() : null,
     actualSignal: metricRange(), actualEfficiency: kerbalism ? metricRange() : null, actualScience: kerbalism ? metricRange() : null,
-    checks: 0, inRange: 0, blocked: 0, distance: null }
+    checks: 0, inRange: 0, usable: 0, blocked: 0, distance: null }
 }
 
-function include(range: MetricRange | null, value: number | null, hop: number | null) {
+function include(range: MetricRange | null, value: number | null, hop: number | null, path?: PathChoice) {
   if (!range || value === null) return null
-  if (value < range.min.value) range.min = { value, hop }
-  if (value > range.max.value) range.max = { value, hop }
+  if (value < range.min.value) range.min = { value, hop, path }
+  if (value > range.max.value) range.max = { value, hop, path }
   return range
 }
 
-function record(bounds: PathBounds, perf: HopPerformance, blocked: boolean, distance: number | null, lowest: number | null, slowest: number | null) {
+function record(bounds: PathBounds, perf: HopPerformance, actual: HopPerformance, blocked: boolean, distance: number | null,
+  lowest: number | null, slowest: number | null, choice?: PathChoice) {
   bounds.checks++
   if (perf.inRange) bounds.inRange++
+  if (actual.inRange) bounds.usable++
   if (blocked) bounds.blocked++
-  include(bounds.signal, perf.signal, lowest)
-  bounds.efficiency = include(bounds.efficiency, perf.efficiency, lowest)
-  bounds.science = include(bounds.science, perf.science, slowest)
-  include(bounds.actualSignal, blocked ? 0 : perf.signal, lowest)
-  bounds.actualEfficiency = include(bounds.actualEfficiency, blocked ? 0 : perf.efficiency, lowest)
-  bounds.actualScience = include(bounds.actualScience, blocked ? 0 : perf.science, slowest)
+  include(bounds.signal, perf.signal, lowest, choice)
+  bounds.efficiency = include(bounds.efficiency, perf.efficiency, lowest, choice)
+  bounds.science = include(bounds.science, perf.science, slowest, choice)
+  include(bounds.actualSignal, actual.signal, null)
+  bounds.actualEfficiency = include(bounds.actualEfficiency, actual.efficiency, null)
+  bounds.actualScience = include(bounds.actualScience, actual.science, null)
   if (distance !== null) {
     if (bounds.distance) {
       bounds.distance.min = Math.min(bounds.distance.min, distance)
@@ -144,13 +156,14 @@ function record(bounds: PathBounds, perf: HopPerformance, blocked: boolean, dist
 function mergeBounds(total: PathBounds, slice: PathBounds) {
   total.checks += slice.checks
   total.inRange += slice.inRange
+  total.usable += slice.usable
   total.blocked += slice.blocked
   for (const key of ['signal', 'efficiency', 'science', 'actualSignal', 'actualEfficiency', 'actualScience'] as const) {
     const aggregate = total[key]
     const range = slice[key]
     if (aggregate && range) {
-      include(aggregate, range.min.value, range.min.hop)
-      include(aggregate, range.max.value, range.max.hop)
+      include(aggregate, range.min.value, range.min.hop, range.min.path)
+      include(aggregate, range.max.value, range.max.hop, range.max.path)
     } else if (key !== 'signal' && key !== 'actualSignal') total[key] = null
   }
   if (slice.distance) {
@@ -164,8 +177,11 @@ export function* buildPathEnvelope(
 ): Generator<void, PathEnvelope> {
   if (geometry.status !== 'success') return geometry
   const sampleGeometry = geometry.sample
+  const kerbalism = !!radio.kerbalism
   const blank = (): PathEnvelopeSlice => ({
-    route: newBounds(!!radio.kerbalism), direct: newBounds(!!radio.kerbalism), hops: radio.hops.map(() => newBounds(!!radio.kerbalism)),
+    route: newBounds(kerbalism), direct: newBounds(kerbalism), best: newBounds(kerbalism),
+    hops: radio.hops.map(() => newBounds(kerbalism)),
+    choices: { potentialDirect: 0, potentialRelay: 0, strongerRelay: 0, relayBackup: 0, blockageBackup: 0 },
   })
   const total = blank()
   const slices: PathEnvelopeSlice[] = []
@@ -178,9 +194,25 @@ export function* buildPathEnvelope(
       const route = combineSignalPath(hops)
       const direct = evaluatePathHop(radio.direct, directDistance, radio.kerbalism)
       const routeBlocked = blocked.some(Boolean)
-      record(slice.route, route, routeBlocked, null, route.lowestHop, route.scienceHop)
-      record(slice.direct, direct, directBlocked, directDistance, null, null)
-      hops.forEach((hop, i) => record(slice.hops[i]!, hop, blocked[i]!, distances[i]!, i, i))
+      const actualRoute = applyPathBlockage(route, routeBlocked, kerbalism)
+      const actualDirect = applyPathBlockage(direct, directBlocked, kerbalism)
+      const potentialChoice = chooseBestPath(direct, route)
+      const actualChoice = chooseBestPath(actualDirect, actualRoute)
+      record(slice.route, route, actualRoute, routeBlocked, null, route.lowestHop, route.scienceHop)
+      record(slice.direct, direct, actualDirect, directBlocked, directDistance, null, null)
+      record(slice.best, potentialChoice === 'relay' ? route : direct, actualChoice === 'relay' ? actualRoute : actualDirect,
+        directBlocked && routeBlocked, null, potentialChoice === 'relay' ? route.lowestHop : null,
+        potentialChoice === 'relay' ? route.scienceHop : null, potentialChoice)
+      if (potentialChoice === 'direct') slice.choices.potentialDirect++
+      if (potentialChoice === 'relay') slice.choices.potentialRelay++
+      if (actualChoice === 'relay') {
+        if (actualDirect.inRange) slice.choices.strongerRelay++
+        else {
+          slice.choices.relayBackup++
+          if (directBlocked && direct.inRange) slice.choices.blockageBackup++
+        }
+      }
+      hops.forEach((hop, i) => record(slice.hops[i]!, hop, applyPathBlockage(hop, blocked[i]!, kerbalism), blocked[i]!, distances[i]!, i, i))
       for (const [kind, score] of [['best', route.signal], ['worst', -route.signal],
         ['fastest', route.science], ['slowest', route.science === null ? null : -route.science]] as const) {
         if (score !== null && score > (witness[kind]?.score ?? -Infinity)) witness[kind] = { score, angles }
@@ -219,6 +251,10 @@ export function* buildPathEnvelope(
     }
     mergeBounds(total.route, slice.route)
     mergeBounds(total.direct, slice.direct)
+    mergeBounds(total.best, slice.best)
+    for (const key of Object.keys(slice.choices) as (keyof PathEnvelopeSlice['choices'])[]) {
+      total.choices[key] += slice.choices[key]
+    }
     slice.hops.forEach((hop, index) => mergeBounds(total.hops[index]!, hop))
     slices.push(slice)
   }

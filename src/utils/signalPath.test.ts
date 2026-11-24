@@ -9,7 +9,7 @@ import type { OrbitalBody, OrbitalSignalInput } from '../types/orbital'
 import { samplePathEnvelope, preparePathEnvelope } from './orbitalPathEnvelope'
 import { calculateOrbitalSignal, prepareOrbitalPath } from './orbitalSignals'
 import { vectorDistance } from './orbitalGeometry'
-import { combineSignalPath, evaluatePathHop, preparePathRadio, type PathRadio, type SignalPathNode } from './signalPath'
+import { applyPathBlockage, chooseBestPath, combineSignalPath, evaluatePathHop, preparePathRadio, type PathRadio, type SignalPathNode } from './signalPath'
 
 const star: OrbitalBody = { id: 'star', parentBodyId: null, radiusM: 1 }
 const body = (id: string, radius: number, changes: Partial<NonNullable<OrbitalBody['orbit']>> = {}, parentBodyId = 'star'): OrbitalBody => ({
@@ -219,4 +219,127 @@ describe('shared route orbits', () => {
     expect(result.slices).toHaveLength(361)
     expect(result.slices[360]).toEqual(result.slices[0])
   })
+})
+
+describe('best of the direct link and the complete relay chain', () => {
+  it('selects by usable CommNet signal even when a different path is faster for science', () => {
+    const direct = evaluatePathHop({ ...radio().direct, baseRate: 8000 }, 50, kerbalism)
+    const chain = combineSignalPath([
+      evaluatePathHop({ ...radio().hops[0]!, baseRate: 8000 }, 20, kerbalism),
+      evaluatePathHop({ ...radio().hops[1]!, baseRate: 80 }, 20, kerbalism),
+    ])
+    expect(direct.signal).toBe(.5)
+    expect(direct.science).toBe(2000)
+    expect(chain.signal).toBeCloseTo(.802816, 12)
+    expect(chain.science).toBeCloseTo(64.22528, 12)
+    expect(chooseBestPath(direct, chain)).toBe('relay')
+    expect(chooseBestPath({ ...direct, signal: .9 }, chain)).toBe('direct')
+    expect(chooseBestPath({ ...direct, signal: chain.signal }, chain)).toBe('direct')
+
+    const blockedDirect = applyPathBlockage(direct, true, true)
+    const blockedRelay = applyPathBlockage(chain, true, true)
+    expect(chooseBestPath(blockedDirect, chain)).toBe('relay')
+    expect(chooseBestPath(direct, blockedRelay)).toBe('direct')
+    expect(chooseBestPath(blockedDirect, blockedRelay)).toBe('none')
+    const unknown = { ...direct, science: null }
+    expect(chooseBestPath(unknown, blockedRelay)).toBe('direct')
+    expect(applyPathBlockage(unknown, false, true).science).toBeNull()
+    expect(applyPathBlockage(unknown, true, true).science).toBe(0)
+  })
+
+  it('retains the selected path’s rate in a per-configuration potential envelope', () => {
+    const model = { ...radio(), kerbalism }
+    const geometry = preparePathEnvelope(circles, ids, false)
+    const result = samplePathEnvelope(geometry, model, 1)
+    if (result.status !== 'success') throw new Error(result.reason)
+    const same = result.slices[0]!
+    const opposite = result.slices[180]!
+    // Circular, collinear 10/20/30 m radii give 20 m direct and two 10 m relay hops.
+    expect(same.direct.signal.min.value).toBeCloseTo(.896, 12)
+    expect(same.best.signal.min).toMatchObject({ value: same.direct.signal.min.value, path: 'direct' })
+    expect(same.best.signal.max.value).toBeCloseTo(.972 ** 2, 12)
+    expect(same.best.signal.max.path).toBe('relay')
+    expect(same.choices.potentialDirect).toBeGreaterThan(0)
+    expect(same.choices.potentialRelay).toBeGreaterThan(0)
+    expect(same.best.science!.min.value).toBeCloseTo(8 * .896 ** 2, 10)
+    expect(same.best.science!.max.value).toBeCloseTo(8 * .972 ** 2, 10)
+    expect(same.route.blocked).toBeGreaterThan(0)
+    expect(same.best.usable).toBe(same.best.checks)
+    expect(opposite.direct.blocked).toBe(opposite.direct.checks)
+    expect(opposite.choices.blockageBackup).toBeGreaterThan(0)
+    expect(opposite.best.usable).toBeGreaterThan(0)
+    expect(opposite.best.usable).toBeLessThan(opposite.best.checks)
+    expect(opposite.best.actualSignal.max.value).toBeCloseTo(opposite.route.actualSignal.max.value, 12)
+    expect(result.slices[360]).toEqual(same)
+    for (const { best, direct, route } of result.slices) {
+      expect(best.signal.min.value).toBeGreaterThanOrEqual(direct.signal.min.value)
+      expect(best.signal.max.value).toBe(Math.max(direct.signal.max.value, route.signal.max.value))
+      expect(best.usable).toBeGreaterThanOrEqual(Math.max(direct.usable, route.usable))
+    }
+  })
+
+  it('keeps unavailable geometry distinct from a computed lack of connectivity', () => {
+    const invalid = preparePathEnvelope([...circles, body('moon', 2, {}, 'r')], ['a', 'moon', 'b'], false)
+    expect(samplePathEnvelope(invalid, radio(), 1)).toMatchObject({ status: 'unavailable' })
+    const unavailable = samplePathEnvelope(preparePathEnvelope(circles, ids, false), { ...radio(5, 5, 5), kerbalism }, 1)
+    if (unavailable.status !== 'success') throw new Error(unavailable.reason)
+    expect(unavailable.total.best).toMatchObject({ inRange: 0, usable: 0, science: { min: { value: 0 }, max: { value: 0 } } })
+    expect(unavailable.total.best.signal.max.path).toBe('none')
+  })
+
+  it('reproduces the PBC Jool → Duna → Kerbin comparison with the pinned orbital data', () => {
+    const profile = radioProfileOptions.find(item => item.id === 'pbc-kerbalism')!
+    const stock = getSignalOrbitalCatalog(stockPack)
+    const nodes = [loadout('stock:jool', 'ra-100'), loadout('stock:duna', 'ra-100'), loadout('stock:kerbin', 'dsn:dsn3')]
+    const model = preparePathRadio(nodes, { ...pathOptions, antennas: profile.vesselAntennas, dsnLevels: getEffectiveDsnLevels(profile),
+      homeId: 'stock:kerbin', kerbalism: { exponent: 6.00918, speed: 1.5, minimumRate: 1 } })
+    if (model.status !== 'success') throw new Error(model.message)
+    const result = samplePathEnvelope(preparePathEnvelope(stock.bodies, nodes.map(node => node.bodyId), false), model, 1)
+    if (result.status !== 'success') throw new Error(result.reason)
+    const { direct, route, best, choices } = result.total
+    expect(direct.signal.min.value).toBeCloseTo(.4361, 4)
+    expect(direct.signal.max.value).toBeCloseTo(.7489, 4)
+    expect(route.signal.min.value).toBeCloseTo(.0125, 4)
+    expect(route.signal.max.value).toBeCloseTo(.5773, 4)
+    expect(best.signal.min.value).toBe(direct.signal.min.value)
+    expect(best.signal.max.value).toBe(direct.signal.max.value)
+    expect(choices.potentialDirect).toBeGreaterThan(0)
+    expect(choices.potentialRelay).toBeGreaterThan(0)
+    expect(choices.strongerRelay).toBeGreaterThan(0)
+    expect(choices.blockageBackup).toBeGreaterThan(0)
+    expect(best.usable).toBeGreaterThan(direct.usable)
+
+    const ephemeris = prepareOrbitalPath(dated(stock.bodies), nodes.map(node => node.bodyId))
+    if (ephemeris.status !== 'success') throw new Error(ephemeris.errors[0])
+    const sample = ephemeris.sample(7200)
+    if (sample.status !== 'success') throw new Error(sample.errors[0])
+    expect(sample.direct.blockers).toContain('stock:laythe')
+    expect(sample.links.map(link => link.blockers)).toEqual([[], []])
+    const directAtDate = evaluatePathHop(model.direct, sample.direct.distanceM, model.kerbalism, true)
+    const relayAtDate = combineSignalPath(sample.links.map((link, i) =>
+      evaluatePathHop(model.hops[i]!, link.distanceM, model.kerbalism)))
+    expect(chooseBestPath(directAtDate, relayAtDate)).toBe('relay')
+    expect(relayAtDate.inRange).toBe(true)
+  })
+})
+
+it('aggregates correlated signal and rate extrema after selection', () => {
+  const geometry = preparePathEnvelope(circles, ids, false)
+  if (geometry.status !== 'success') throw new Error(geometry.reason)
+  const model = { ...radio(), direct: { ...radio().direct, baseRate: 8000 }, kerbalism }
+  model.hops[0]!.baseRate = 8000
+  model.hops[1]!.baseRate = 80
+  const result = samplePathEnvelope({
+    ...geometry, dimensions: 0, samples: [[0], [1]],
+    sample: (_, angles) => angles[0] === 1
+      ? { distances: [70, 70], directDistance: 10, blocked: [false, false], directBlocked: false }
+      : { distances: [25, 25], directDistance: 50, blocked: [false, false], directBlocked: false },
+  }, model, 1)
+  if (result.status !== 'success') throw new Error(result.reason)
+  const { best, direct, route } = result.total
+  expect(best.signal.min.value).toBeCloseTo(.7119140625, 12)
+  expect(best.signal.min.value).toBeGreaterThan(Math.max(direct.signal.min.value, route.signal.min.value))
+  expect(best.science!.min.path).toBe('relay')
+  expect(best.science!.min.value).toBeCloseTo(56.953125, 12)
+  expect(best.science!.min.value).toBeLessThan(direct.science!.min.value)
 })
