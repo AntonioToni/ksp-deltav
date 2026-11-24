@@ -25,6 +25,7 @@ interface Evaluator {
   evaluate: (parameter: number, detailed?: boolean, includePositions?: boolean, occluderId?: string) => OrbitalSignalResult
   interval: OrbitalSweepInterval
   relativeSpeedBound?: (bodyId: string, referenceId: string) => number
+  evaluatePath?: (parameter: number) => DatedPathSample
 }
 
 function validateRadio(input: OrbitalSignalInput): string[] {
@@ -54,7 +55,7 @@ function radioResult(input: OrbitalSignalInput, distanceM: number,
   }
 }
 
-function createEvaluator(input: OrbitalSignalInput): Evaluator | { status: 'invalid'; errors: string[] } {
+function createEvaluator(input: OrbitalSignalInput, path?: readonly string[]): Evaluator | { status: 'invalid'; errors: string[] } {
   if (typeof input !== 'object' || input === null || !['actual', 'circular', 'manual-distance'].includes(input.geometry)
     || !['phase', 'date'].includes(input.positionMode)) return { status: 'invalid', errors: ['Choose a supported geometry and planetary-position mode.'] }
   const errors = validateRadio(input)
@@ -95,10 +96,16 @@ function createEvaluator(input: OrbitalSignalInput): Evaluator | { status: 'inva
   let bLine: string[]
   try { aLine = lineage(input.bodyAId); bLine = lineage(input.bodyBId) }
   catch (error) { return { status: 'invalid', errors: [(error as Error).message] } }
-  const centerId = findCommonAncestor(input.bodies, input.bodyAId, input.bodyBId)
-  if (centerId === null) return { status: 'invalid', errors: ['These bodies have no verified shared orbital reference frame. Use Manual link distance for this link.'] }
+  const lines = [aLine, bLine]
+  if (path) {
+    try { for (const id of path.slice(1, -1)) lines.push(lineage(id)) }
+    catch (error) { return { status: 'invalid', errors: [(error as Error).message] } }
+  }
+  const centerId = path ? aLine.find(id => lines.every(line => line.includes(id))) ?? null
+    : findCommonAncestor(input.bodies, input.bodyAId, input.bodyBId)
+  if (centerId === null) return { status: 'invalid', errors: [path ? 'These bodies have no verified shared orbital reference frame for the route.' : 'These bodies have no verified shared orbital reference frame. Use Manual link distance for this link.'] }
   if (input.positionMode === 'phase' && input.bodyBId === centerId) return { status: 'invalid', errors: ['Body B is the shared parent and cannot sweep an orbit in this frame. Swap the endpoints or use In-game date.'] }
-  const required = new Set([...aLine.slice(0, aLine.indexOf(centerId)), ...bLine.slice(0, bLine.indexOf(centerId))])
+  const required = new Set(lines.flatMap(line => line.slice(0, line.indexOf(centerId))))
   const spatialMissing = (body: OrbitalBody) => {
     const orbit = body.orbit ?? {}
     const missing: string[] = []
@@ -129,6 +136,14 @@ function createEvaluator(input: OrbitalSignalInput): Evaluator | { status: 'inva
     }
   }
   if (errors.length) return { status: 'invalid', errors }
+  if (path && fallbackReasons.length) return { status: 'invalid', errors: ['The route needs complete orbital data. ' + fallbackReasons[0]!.split(';')[0] + '. Try Circular reference orbits or fill in the missing data.'] }
+  if (path && input.positionMode === 'phase') {
+    for (const id of required) {
+      if (id === input.bodyAId || id === input.bodyBId) continue
+      const missing = timingMissing(byId.get(id)!)
+      if (missing.length) return { status: 'invalid', errors: [`${nameOf(byId.get(id)!)} needs ${missing.join(', ')} to hold its position at the reference UT.`] }
+    }
+  }
   const actual = input.geometry === 'actual' && fallbackReasons.length === 0
   const resolved = new Map<string, OrbitalElements | null>()
   const orbitFor = (body: OrbitalBody): OrbitalElements | null => {
@@ -164,7 +179,7 @@ function createEvaluator(input: OrbitalSignalInput): Evaluator | { status: 'inva
     if (!finitePositive(orbit.periodS)) return orbitalPositionAtTrueAnomaly(orbit, orbit.meanAnomalyAtEpochRad * degreesPerRadian)
     return orbitalPositionAtUT(orbit, input.positionMode === 'date' ? parameter : utS)
   }
-  const interval = displayInterval(input, centerId, byId, required, periodFor)
+  const interval = displayInterval(input, centerId, byId, required, periodFor, !!path)
   const relativeSpeedBound = (bodyId: string, referenceId: string): number => {
     let first: string[]
     let second: string[]
@@ -194,54 +209,77 @@ function createEvaluator(input: OrbitalSignalInput): Evaluator | { status: 'inva
     }
     return path
   }
+  const frameId: string = centerId
+  function positionsAt(parameter: number, requiredPath?: Set<string>) {
+    const positions: Record<string, Vector3> = { [frameId]: zero }
+    const queue = [frameId]
+    for (let index = 0; index < queue.length; index++) {
+      const id = queue[index]!
+      const body = byId.get(id)!
+      const position = positions[id]!
+      if (body.parentBodyId !== null && byId.has(body.parentBodyId) && !positions[body.parentBodyId]
+        && (!requiredPath || requiredPath.has(body.parentBodyId))) {
+        const local = localPosition(body, parameter)
+        if (local) { positions[body.parentBodyId] = subtractVectors(position, local); queue.push(body.parentBodyId) }
+      }
+      for (const child of children.get(id) ?? []) if (!positions[child.id] && (!requiredPath || requiredPath.has(child.id))) {
+        const local = localPosition(child, parameter)
+        if (local) { positions[child.id] = addVectors(position, local); queue.push(child.id) }
+      }
+    }
+    return positions
+  }
+  function checkBlockers(aId: string, bId: string, positions: Record<string, Vector3>, occluderId?: string) {
+    const pointA = positions[aId]
+    const pointB = positions[bId]
+    if (!pointA || !pointB || !Object.values(pointA).every(Number.isFinite) || !Object.values(pointB).every(Number.isFinite)) {
+    return { status: 'invalid', errors: ['The selected orbit data cannot produce finite positions in a shared reference frame.'] as string[] } as const
+    }
+    let minimumClearanceM: number | null = null
+    const blockingBodyIds: string[] = []
+    let onLimb = false
+    const occluderClearancesM: Record<string, number> = {}
+    const uncheckedBodyIds: string[] = []
+    for (const body of occluderId ? [byId.get(occluderId)!] : input.bodies) {
+      if (body.id === aId || body.id === bId) continue
+      // Circular reference intentionally preserves the original common-center
+      // approximation; flattened unrelated orbits are not dated occultors.
+      if (!actual && body.id !== centerId) { uncheckedBodyIds.push(body.id); continue }
+      if (!finitePositive(body.radiusM)) { uncheckedBodyIds.push(body.id); continue }
+      const position = positions[body.id]
+      if (!position) { uncheckedBodyIds.push(body.id); continue }
+      const radius = body.radiusM * input.occlusionFactor
+      if (!finitePositive(radius)) return { status: 'invalid', errors: ['These body radii and occlusion settings are too small or too large for the blocking calculation.'] as string[] } as const
+      const clearance = pointToSegmentDistance(position, pointA, pointB) - radius
+      occluderClearancesM[body.id] = clearance
+      if (minimumClearanceM === null || clearance < minimumClearanceM) minimumClearanceM = clearance
+      const epsilon = Math.min(tolerance(radius), radius * 1e-6)
+      if (Math.abs(clearance) <= epsilon) onLimb = true
+      if (clearance < -epsilon) blockingBodyIds.push(body.id)
+    }
+    return { status: 'success', pointA, pointB, minimumClearanceM, blockingBodyIds, onLimb, occluderClearancesM, uncheckedBodyIds } as const
+  }
+  const getPathSegment = (aId: string, bId: string, positions: Record<string, Vector3>) => {
+    const link = checkBlockers(aId, bId, positions)
+    if (link.status === 'invalid') return link
+    return { status: 'success', distanceM: vectorDistance(link.pointA, link.pointB), blockers: link.blockingBodyIds, unchecked: link.uncheckedBodyIds.length } as const
+  }
   return {
     interval, relativeSpeedBound,
+    evaluatePath: path ? (parameter): DatedPathSample => {
+      const positions = positionsAt(parameter)
+      const links = path.slice(1).map((id, index) => getPathSegment(path[index]!, id, positions))
+      const direct = getPathSegment(path[0]!, path.at(-1)!, positions)
+      const invalid = [...links, direct].find(link => link.status === 'invalid')
+      if (invalid) return invalid
+      return { status: 'success', links: links.filter(link => link.status === 'success'), direct: direct as PathSegment, positions }
+    } : undefined,
     evaluate: (parameter, detailed = false, includePositions = false, occluderId) => {
-      // Adaptive proofs inspect one body at a time. Resolve only its frame and
-      // the endpoints, rather than propagating every unrelated planetary system
-      // for each tiny limb bracket. Public results still inspect every body.
-      const requiredPath = occluderId ? pathForOccluder(occluderId) : undefined
-      const positions: Record<string, Vector3> = { [centerId]: zero }
-      const queue = [centerId]
-      for (let index = 0; index < queue.length; index++) {
-        const id = queue[index]!
-        const body = byId.get(id)!
-        const position = positions[id]!
-        if (body.parentBodyId !== null && byId.has(body.parentBodyId) && !positions[body.parentBodyId]
-          && (!requiredPath || requiredPath.has(body.parentBodyId))) {
-          const local = localPosition(body, parameter)
-          if (local) { positions[body.parentBodyId] = subtractVectors(position, local); queue.push(body.parentBodyId) }
-        }
-        for (const child of children.get(id) ?? []) if (!positions[child.id] && (!requiredPath || requiredPath.has(child.id))) {
-          const local = localPosition(child, parameter)
-          if (local) { positions[child.id] = addVectors(position, local); queue.push(child.id) }
-        }
-      }
-      const pointA = positions[input.bodyAId]
-      const pointB = positions[input.bodyBId]
-      if (!pointA || !pointB || !Object.values(pointA).every(Number.isFinite) || !Object.values(pointB).every(Number.isFinite)) return { status: 'invalid', errors: ['The selected orbit data cannot produce finite positions in a shared reference frame.'] }
-      let minimumClearanceM: number | null = null
-      const blockingBodyIds: string[] = []
-      let onLimb = false
-      const occluderClearancesM: Record<string, number> = {}
-      const uncheckedBodyIds: string[] = []
-      for (const body of occluderId ? [byId.get(occluderId)!] : input.bodies) {
-        if (body.id === input.bodyAId || body.id === input.bodyBId) continue
-        // Circular reference intentionally preserves the original common-center
-        // approximation; flattened unrelated orbits are not dated occultors.
-        if (!actual && body.id !== centerId) { uncheckedBodyIds.push(body.id); continue }
-        if (!finitePositive(body.radiusM)) { uncheckedBodyIds.push(body.id); continue }
-        const position = positions[body.id]
-        if (!position) { uncheckedBodyIds.push(body.id); continue }
-        const radius = body.radiusM * input.occlusionFactor
-        if (!finitePositive(radius)) return { status: 'invalid', errors: ['These body radii and occlusion settings are too small or too large for the blocking calculation.'] }
-        const clearance = pointToSegmentDistance(position, pointA, pointB) - radius
-        occluderClearancesM[body.id] = clearance
-        if (minimumClearanceM === null || clearance < minimumClearanceM) minimumClearanceM = clearance
-        const epsilon = Math.min(tolerance(radius), radius * 1e-6)
-        if (Math.abs(clearance) <= epsilon) onLimb = true
-        if (clearance < -epsilon) blockingBodyIds.push(body.id)
-      }
+      // Adaptive proofs resolve only the required frame and occluder.
+      const positions = positionsAt(parameter, occluderId ? pathForOccluder(occluderId) : undefined)
+      const blockers = checkBlockers(input.bodyAId, input.bodyBId, positions, occluderId)
+      if (blockers.status === 'invalid') return blockers
+      const { pointA, pointB, minimumClearanceM, blockingBodyIds, onLimb, occluderClearancesM, uncheckedBodyIds } = blockers
       const orbitPaths: OrbitalTrack[] = []
       if (detailed) for (const id of required) {
         const body = byId.get(id)!
@@ -267,13 +305,18 @@ function createEvaluator(input: OrbitalSignalInput): Evaluator | { status: 'inva
   }
 }
 
-function displayInterval(input: OrbitalSignalInput, centerId: string, bodies: Map<string, OrbitalBody>, required: Set<string>, periodFor: (body: OrbitalBody) => number): OrbitalSweepInterval {
+function displayInterval(input: OrbitalSignalInput, centerId: string, bodies: Map<string, OrbitalBody>, required: Set<string>, periodFor: (body: OrbitalBody) => number, path = false): OrbitalSweepInterval {
   if (input.positionMode === 'phase') return { start: 0, end: 360, kind: 'phase', label: 'Selected orbital sweep: 0°–360° true-anomaly difference; body A stays at its reference position.' }
   const a = bodies.get(input.bodyAId)!
   const b = bodies.get(input.bodyBId)!
   const periods = [...required].map(id => periodFor(bodies.get(id)!)).filter(finitePositive)
   const shortest = periods.length ? Math.min(...periods) : NaN
   const longest = periods.length ? Math.max(...periods) : NaN
+  if (path) {
+    const duration = Math.min(longest, shortest * 8, 365 * 86_400)
+    const start = Math.max(0, (input.utS ?? 0) - duration / 2)
+    return { start, end: start + duration, kind: 'fixed-time', label: 'Bounded window · up to the longest relevant orbit, eight shortest orbits, or 365 Earth days' }
+  }
   const first = periodFor(a)
   const second = periodFor(b)
   const frequencyDifference = Math.abs(1 / first - 1 / second)
@@ -450,4 +493,33 @@ export function sampleOrbitalSignals(input: OrbitalSignalInput): OrbitalSignalSw
     if (error instanceof OrbitalSamplingError || error instanceof RangeError) return { status: 'invalid', errors: [error.message] }
     throw error
   }
+}
+
+
+interface PathSegment {
+  status: 'success'
+  distanceM: number
+  blockers: string[]
+  unchecked: number
+}
+
+export type DatedPathSample = { status: 'success'; links: PathSegment[]; direct: PathSegment; positions: Record<string, Vector3> }
+  | { status: 'invalid'; errors: string[] }
+
+/** A single common frame and position table serve every segment and the
+ * direct baseline at each chosen UT or fixed-reference phase. */
+export function prepareOrbitalPath(input: OrbitalSignalInput, ids: readonly string[]) {
+  if (input.geometry === 'manual-distance' || ids.length < 2 || ids[0] === ids.at(-1)
+    || ids.some((id, index) => !input.bodies.some(body => body.id === id) || index > 0 && id === ids[index - 1])) {
+    return { status: 'invalid', errors: ['Choose bodies with known orbits and distinct bodies at both ends of each hop and the complete route.'] } as const
+  }
+  const evaluator = createEvaluator({ ...input, bodyAId: ids[0]!, bodyBId: ids.at(-1)!, powerA: 1, powerB: 1 }, ids)
+  if ('status' in evaluator) return evaluator
+  return { status: 'success', interval: evaluator.interval, sample: (parameter: number) => {
+    try { return evaluator.evaluatePath!(parameter) }
+    catch (error) {
+      if (error instanceof RangeError) return { status: 'invalid', errors: [error.message] as string[] } as const
+      throw error
+    }
+  } } as const
 }

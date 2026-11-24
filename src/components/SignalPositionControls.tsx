@@ -19,6 +19,7 @@ interface Props {
   nameA: string
   circular: boolean
   manualOrbits: boolean
+  path?: boolean
 }
 
 const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 })
@@ -39,7 +40,7 @@ function dateDraft(ut: string, calendar: CalendarKind) {
   }
 }
 
-export default function SignalPositionControls({ mode, onModeChange, phase, onPhaseChange, ut, onUTChange, onNavigateUT, calendar, advanced, referenceAngle, onReferenceAngleChange, sweep, nameA, circular, manualOrbits }: Props) {
+export default function SignalPositionControls({ mode, onModeChange, phase, onPhaseChange, ut, onUTChange, onNavigateUT, calendar, advanced, referenceAngle, onReferenceAngleChange, sweep, nameA, circular, manualOrbits, path = false }: Props) {
   const [draft, setDraft] = useState(() => ({ ut, calendar, ...dateDraft(ut, calendar), errors: [] as string[] }))
   if (draft.ut !== ut || draft.calendar !== calendar) setDraft({ ut, calendar, ...dateDraft(ut, calendar), errors: [] })
 
@@ -77,10 +78,10 @@ export default function SignalPositionControls({ mode, onModeChange, phase, onPh
         {mode === 'phase' ? 'Planet positions' : 'Selected in-game date'}
         {mode === 'phase' && <Box component="span" sx={{ display: 'inline-block', fontSize: 12, color: 'text.secondary' }}> · {number.format(phase)}° relative phase</Box>}
       </Typography>
-      <Stack direction="row" spacing={.25} sx={{ flexShrink: 0 }}>
+      {!path && <Stack direction="row" spacing={.25} sx={{ flexShrink: 0 }}>
         <Button size="small" disabled={!sweep} onClick={() => navigate('closest')} sx={{ minHeight: 32, minWidth: 0, px: .75, fontSize: 12 }}>Closest</Button>
         <Button size="small" disabled={!sweep} onClick={() => navigate('farthest')} sx={{ minHeight: 32, minWidth: 0, px: .75, fontSize: 12 }}>{circular ? 'Opposite' : 'Farthest'}</Button>
-      </Stack>
+      </Stack>}
     </Stack>
     {mode === 'phase' ? <>
       <Slider id="signal-phase-slider" aria-label="Planet positions" value={phase} min={0} max={360} step={1}
@@ -92,10 +93,10 @@ export default function SignalPositionControls({ mode, onModeChange, phase, onPh
       <Typography sx={{ fontSize: 12, lineHeight: 1.4, color: 'text.secondary' }}>
         {circular ? 'Circular reference positions; no in-game date is implied.' : `${nameA} stays at its reference position while the other body moves around its orbit. These are selected positions, not an in-game date.`}
       </Typography>
-      {advanced && !circular && <TextField fullWidth size="small" type="number" label="Planet A reference angle" value={referenceAngle}
+      {advanced && !circular && <TextField fullWidth size="small" type="number" label={path ? "Transmitter reference angle" : "Planet A reference angle"} value={referenceAngle}
         onChange={event => onReferenceAngleChange(event.target.value)} error={referenceAngle.trim() === '' || !Number.isFinite(Number(referenceAngle))}
-        helperText="True anomaly from A’s periapsis. The default 0° holds A at periapsis. B’s true anomaly equals this angle plus relative phase."
-        slotProps={{ htmlInput: { 'aria-label': 'Planet A reference angle', step: 'any' }, input: { endAdornment: <InputAdornment position="end">°</InputAdornment> } }} sx={styles} />}
+        helperText={path ? 'True anomaly from the transmitter’s periapsis. The receiver’s true anomaly is this angle plus relative phase.' : 'True anomaly from A’s periapsis. The default 0° holds A at periapsis. B’s true anomaly equals this angle plus relative phase.'}
+        slotProps={{ htmlInput: { 'aria-label': path ? 'Transmitter reference angle' : 'Planet A reference angle', step: 'any' }, input: { endAdornment: <InputAdornment position="end">°</InputAdornment> } }} sx={styles} />}
     </> : <>
       <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, .8fr) minmax(0, .75fr) minmax(0, 1.3fr)', gap: 1 }}>
         <TextField size="small" type="number" label="Year" value={draft.year} onChange={event => changeDate('year', event.target.value)} error={draft.errors.length > 0}
@@ -111,9 +112,9 @@ export default function SignalPositionControls({ mode, onModeChange, phase, onPh
         {' '}Time uses HH:MM:SS; no save-file positions are imported.
       </Typography>
     </>}
-    {advanced && <TextField fullWidth size="small" type="number" label={mode === 'date' ? 'Universal time' : 'Ancestor reference UT'} value={ut}
+    {advanced && <TextField fullWidth size="small" type="number" label={mode === 'date' ? 'Universal time' : path ? 'Relay and ancestor reference UT' : 'Ancestor reference UT'} value={ut}
       onChange={event => onUTChange(event.target.value)} error={ut.trim() === '' || !Number.isFinite(Number(ut))}
-      helperText={mode === 'date' ? 'Exact game UT in seconds. Changing this also updates the date inputs.' : 'Ancestor orbits stay at this UT during the selected phase sweep.'}
+      helperText={mode === 'date' ? 'Exact game UT in seconds. Changing this also updates the date inputs.' : path ? 'Relays and ancestor orbits stay at this UT during the selected phase sweep.' : 'Ancestor orbits stay at this UT during the selected phase sweep.'}
       slotProps={{ htmlInput: { 'aria-label': 'Universal time', step: 'any' }, input: { endAdornment: <InputAdornment position="end">s</InputAdornment> } }} sx={styles} />}
   </Stack>
 }

@@ -2,8 +2,8 @@
 
 Open **Relays** in the planner's header (the satellite icon on phones) to plan
 equally spaced satellites in a circular orbit above a planet's or moon's equator.
-Choose **Signals** to check one link between craft near two planets. Neither tool
-checks a complete route through relays back to mission control.
+Choose **Signals** to check a direct link or a manually ordered path through
+relay craft. The local constellation planner checks local links and coverage.
 
 The local **Relay body** list includes planets and moons, rather than stars,
 shared centers of mass, or wormholes. This workspace is separate from the
@@ -181,12 +181,14 @@ separation, and (with Kerbalism) efficiency and science rate before blockage.
 ### How the orbital signal envelope works
 
 **Actual orbits** uses the pinned orbital shapes and orientation angles. The
-alignment is the signed longitude difference `atan2(B.y, B.x) − atan2(A.y, A.x)`,
-wrapped to 0–360°. Positions are measured from the common parent and projected
-onto the source orbital reference XY plane (for example the RSS Earth-equatorial
-B1950 frame). At 0° and 360° the projected directions coincide. At 180° they
-oppose each other. Inclined bodies can still be displaced in 3D. Swapping A and
-B negates the alignment modulo 360°.
+single-link envelope subtracts the projected longitude of technical endpoint A
+from B in the source XY plane (for example the RSS Earth-equatorial B1950
+frame). It reads as receiver minus transmitter when B receives, and
+transmitter minus receiver when A receives. Swapping the slots negates the
+angle modulo 360° while preserving the link direction. The relay-chain
+envelope always uses receiver minus transmitter. Reversing that path negates
+its angle modulo 360°. At 0° and 360° the projected directions coincide.
+At 180° they oppose each other. Inclined bodies can still differ in 3D.
 
 At each integer alignment, the planner evaluates both varying bodies over 360
 common projected orientations and refines local distance and clearance extrema.
@@ -217,6 +219,106 @@ DSN modifier retain their existing shared behavior with Network. Arrays combine
 hardware on one craft. Only relay-capable parts contribute to receiving power.
 Basic applies Advanced radio and orbital overrides and provides **View
 settings** when custom settings are active.
+
+### Plan a relay-assisted path
+
+Select the transmitter and receiver, then use **Add relay** between them.
+For example, choose Dres with an RA-100, add a Duna relay with an RA-100, and
+choose Kerbin with DSN level 3 as the receiver. Use the arrows to change the
+relay order. A path can contain up to **three intermediate relays**. This is
+the planner's sampling and layout limit.
+
+Each relay needs at least one relay antenna. In a mixed array, only relay
+antennas count toward receiving power. The full operating loadout counts when
+the craft transmits and supplies its external antenna rates. You can also
+enter custom effective power and a science rate. Custom relay power represents
+one rating for both directions and assumes relay-capable hardware. The DSN
+can receive only at the homeworld. **Reverse route** is available when the
+receiver is a vessel and the original transmitter can receive; it preserves
+each craft's loadout and reverses the relay order.
+
+**Path selection** defaults to **Best available path** when you add the first
+relay. It compares the direct link with the complete configured chain. Use
+**Forced relay path** to require that exact chain and inspect its bottlenecks.
+The planner compares these two alternatives for every shared configuration.
+KSP's automatic network routing can use other links and routes.
+
+The performance cards show sampled best and worst signal before blockage.
+In Best available path mode, each sample uses the greater raw CommNet signal.
+For the modeled connectivity results, the planner checks range and blockage
+first, then ranks the usable paths. A tie uses the direct connection.
+A relay can help during direct blockage even when its overall potential signal
+range is lower. The **Route overview** highlights detected signal improvements
+and backup opportunities in the tested configurations.
+
+**Individual links** shows each configured hop at the selected alignment, even
+in Best available path mode. Click a row to inspect its graph and choose **Back to overall** to return.
+On narrow screens, expand **Individual links** first. Changing the path mode
+returns to the overall graph. The horizontal axis always measures projected
+receiver longitude minus transmitter longitude. The dashed line shows the
+best sampled direct value at each alignment. Expand **Compare connection paths** for before-blockage metrics and a separate
+**Performance after modeled blockage** table.
+In Best available path mode, yellow indicates a sample where neither
+alternative was usable at the same positions. The expanded comparison
+reports direct and relay-chain blockage separately for the selected alignment.
+
+#### Signal, efficiency and science bottlenecks
+
+For each configuration, multiply the raw CommNet fractions of all required
+hops. Every hop must have positive signal for the path to be within antenna
+range. Blockage on any hop interrupts actual connectivity. The range status
+summarizes tested configurations and the 5% signal and 1 B/s poor-performance
+thresholds still apply.
+
+With Kerbalism, the route efficiency readout is the **weakest-hop damping
+factor**, the minimum of the individual `S^k` factors. Each hop computes its
+rate from its own sender's base rate, Antenna speed and damping. The complete
+path carries the slowest rate, which may come from a different hop than the
+lowest raw signal. Signal, weakest-hop efficiency and science extrema may
+occur in different samples. Rate bottlenecks shown beside rate extrema refer
+to those samples. Best available path reports the efficiency and rate of the
+signal-selected connection at each sample. A direct link uses its own damping
+factor and rate. A relay path uses its weakest-hop damping factor and slowest
+rate. A different path can transmit science faster. A disconnected route has
+zero throughput. A usable connection with a missing sender rate has an unknown
+throughput estimate.
+
+The [pinned Kerbalism 3.44 CommNet adapter](https://github.com/Kerbalism/Kerbalism/blob/39f9f43afe8b4f77aff0086c3866044287694475/src/Kerbalism/Comms/CommHandlerCommNetBase.cs#L46-L95)
+takes the minimum of its calculated first-hop rate and the downstream vessel's
+connection rate, then applies the positive minimum-rate floor. With the same
+minimum on every vessel, flooring the minimum positive rate is equivalent to
+taking the minimum of the individually floored rates. Zero rates stay zero.
+The planner applies this steady-path model to the configured order. KSP chooses
+its own route in flight, and Kerbalism can momentarily use a cached downstream
+rate from an earlier update. The adapter reads the path chosen by CommNet and
+uses the result for science, so the planner ranks the alternatives by signal.
+
+#### Shared geometry and Advanced simulation
+
+The envelope uses a 1° alignment grid, 192 deterministic low-discrepancy joint
+samples at each angle, additional configurations along and between the endpoint
+directions, and bounded local trials around promising extrema. Each sample
+assigns one position per body identity, so every hop shares the same relay
+positions. A nonadjacent repeated body uses the same estimated centre again.
+The envelope treats sibling phases as independent. A particular save may
+never visit some sampled alignments. The envelope checks blockage by the shared parent. Local horizons and other
+bodies are outside those samples.
+A path with no sampled positive connection may still have an unsampled one.
+
+The envelope requires a shared parent, complete supported orbital shapes and
+distinct bodies at each hop and at the route ends. Cross-parent paths or linked
+binary orbits can use **Advanced → Simulate specific orbital positions** when
+orbital times and shapes are available. In-game date propagates one hierarchy
+at the selected UT and checks each hop for modeled obstruction. Best available
+path selects among usable alternatives at each time sample. If the shared
+geometry is unavailable, the comparison reports that explicitly. The graph
+samples a bounded interval up to the longest relevant period, eight times
+the shortest relevant period, or 365 Earth days, whichever is shorter.
+Short blocking events can fall between timeline samples. The exact selected
+date is evaluated separately. In relative phase, the transmitter stays at
+its reference angle, the receiver sweeps, and relays and ancestors use the
+reference UT. The two-endpoint manual geometry modes lack intermediate craft
+positions or distances.
 
 ### Relative phase: a selected configuration
 
@@ -1013,9 +1115,8 @@ Communotron 16 plus one RA-100 has a geometric-mean base rate of about
 These estimates assume the selected antennas are powered, active, deployed,
 and usable. ElectricCharge availability, breakage, plasma, and storms are not
 simulated. The receiving vessel's base rate does not cap an incoming hop: its
-own onward hop can be slower. Kerbalism takes the minimum rate along the whole
-relay path, which this single-hop tool does not solve. A nonzero rate estimate
-therefore does not establish a complete home connection or guarantee delivery.
+own onward hop can be slower. Signals takes the minimum across the hops in an
+explicitly configured path. A single-link estimate covers the selected hop.
 
 ### Retained MIT notice for the antenna reference
 

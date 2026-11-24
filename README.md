@@ -25,7 +25,7 @@ Supports **Stock**, **Outer Planets Mod (OPM)**, **Real Solar System (RSS)**,
 - **Relay constellations:** estimate equatorial coverage, antenna reach, local
   signal strength, and resonant deployment burns.
 - **Interplanetary signals:** compare the estimated orbital signal envelope for a
-  direct link, or simulate a specific position or in-game date in Advanced.
+  direct link or manually configured relay path, or simulate an in-game date.
 - **Radio setups:** Stock CommNet, RSS configurations, Probes Before Crew
   (PBC), and optional Kerbalism signal-efficiency and science-rate estimates.
   Configure antenna arrays or custom powers to match your installation.
@@ -55,11 +55,10 @@ and any allowances you enter. They are **planning estimates, not simulated
 flights**: real launch windows, plane-change optimization, gravity assists,
 vehicle performance, and other mission details may change the required budget.
 
-CommNet coverage and signal calculations use explicit assumptions. In
-particular, **Signals models one link at a time**, not a complete route through
-relays to mission control. Actual craft altitude, local horizons, some blocking
-conditions, and hardware state can affect in-game results. Kerbalism science
-rates describe the selected hop, not guaranteed end-to-end throughput.
+Signals evaluates the direct link or manually configured relay path you
+select. KSP chooses its own route in flight. Craft altitude, local horizons,
+some blocking conditions, and hardware state can affect in-game signals and
+science throughput.
 
 Match the radio profile and Advanced settings to your installed mods and game
 difficulty. See [Data and assumptions](docs/DATA.md),

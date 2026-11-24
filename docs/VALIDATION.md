@@ -566,6 +566,52 @@ An independent Stock Moho check at UT 0 uses RA-100 (100 Gm) to DSN level 3
 14.479264311 Gm separation, 158.113883008 Gm maximum range, and 97.6377996%
 raw signal. This is a source-data regression fixture.
 
+#### Multi-hop path validation
+
+A two-hop reference uses 100 m range per hop and separations of 50 m and
+70 m. The CommNet curve gives 0.5 and 0.216, so the path's raw signal is
+**0.108 (10.8%)**. With Kerbalism exponent 2, Antenna speed 1 and sender
+base rates of 8 and 800 bit/s, the outgoing rates are 2 and 37.3248 bit/s.
+The first hop limits science to **0.25 B/s**, while the second limits
+weakest-hop efficiency to **4.6656%**. A 4 bit/s minimum moves the rate
+to **0.5 B/s**. A blocked hop or a hop at exactly its 100 m range
+interrupts the route. A missing rate on a connected path remains unknown.
+The reference follows the [pinned Kerbalism forwarding rule](https://github.com/Kerbalism/Kerbalism/blob/39f9f43afe8b4f77aff0086c3866044287694475/src/Kerbalism/Comms/CommHandlerCommNetBase.cs#L46-L95).
+
+For circular radii of 10, 20 and 30 m, five alignments agree within
+0.00005 raw strength with an independent 1,440-point relay sweep. For
+inclined eccentric bodies at three alignments, the estimated extrema
+agree within 0.002 raw strength with an independent 720 × 720 joint
+reference using the orbital plane equation. These tolerances apply to the
+fixtures. Cases also cover sample-consistent 0° and 360°, a repeated
+body sharing one position, mixed receiver and sender powers, improvements
+and losses against identical direct endpoints, and shared dated positions
+and occluders within a hierarchy. One-hop equivalence is tested with all
+eight supported radio profiles.
+
+#### Optional relay path selection
+
+With the pinned PBC + Kerbalism profile at DSN modifier 1, RA-100 transmitters
+at Jool and Duna, and Kerbin DSN level 3, the direct potential strength is
+**43.61%–74.89%** and the forced chain gives **1.25%–57.73%**. The best of the
+two retains the direct endpoints of that range. The relay chain still wins
+at some shared positions and provides a backup in sampled direct blockage.
+Independent extrema alone would miss both benefits. At UT 7,200 s, the dated
+model finds Laythe across the direct segment while both relay hops remain usable.
+
+A circular fixture at the same-side alignment uses body radii 10, 20, and
+30 m with 100 m antenna ranges. The direct strength is **89.6%**. The relay
+can improve it to **94.4784%** with two 10 m hops, or degrade it at other
+relay positions. At the opposite alignment the parent blocks the direct link.
+Some relay positions still support a usable link. The test checks both
+cases, simultaneous unavailability, and the 0°/360° repeat.
+
+A rate fixture gives a **50%** direct signal and an **80.2816%** relay signal.
+The relay wins by CommNet strength despite a slower bottleneck, about
+**8.03 B/s** versus the direct **250 B/s**. The selected path's rate stays
+unknown if its required sender rate is missing. A path with no usable
+alternative has zero effective throughput.
+
 #### Dres comparison
 
 The reported PBC + Kerbalism configuration uses two HG-55 antennas rated at
@@ -768,8 +814,8 @@ DSN and swap behavior, invalid overrides, fallback, and preserved mission inputs
 Phone **320 × 568** and landscape **667 × 375** layouts were inspected and stay
 within the page, with additional controls accessible inside the dialog.
 At that revision, absolute transmission rates in bits per second were deferred;
-the following extension adds selected-hop rates. Complete relay-path bottlenecks
-remain outside the model.
+the following extension added selected-hop rates. Multi-hop bottlenecks were
+added in a later extension.
 
 ### Kerbalism science bitrate extension — 13 November 2026
 
@@ -816,7 +862,7 @@ and the preserved **5,120 m/s** Kerbin–Mun mission. Existing relay, signal,
 damping, antenna-array, and radio-profile checks also passed. Manual-orbit
 swapping was checked after exposing its existing swap behavior in the controls.
 
-The displayed rate belongs to the sender's selected hop. A receiving vessel's
+This extension displayed the sender's selected-hop rate. A receiving vessel's
 base rate does not cap incoming science; its own onward link can constrain the
 complete path. The planner does not solve that path, simulate antenna activation,
 or verify power, plasma, failures, storms, or successful in-game delivery.
@@ -876,8 +922,8 @@ behavior within the supplied models. Map budgets can be historical or rough;
 analytic transfer references circularize eccentric systems and omit dated
 encounter geometry. Signals' relative-phase sweeps are selected configurations;
 its date mode propagates fixed game-config Keplerian elements, not live save or
-N-body ephemerides. Neither establishes a complete communication path. These
-models do not validate vehicle losses, terrain clearance, atmospheric entry
-heating/guidance, capture cleanup burns, binary dynamics, or a complete path to
-the home DSN. A reserve does not calculate omitted physics. Imported figures and
+N-body ephemerides. Route estimates cover the manually selected sequence of
+craft and the modeled conditions. These models omit vehicle losses, terrain
+clearance, atmospheric entry heating and guidance, capture cleanup burns, and
+full binary dynamics. A reserve does not calculate omitted physics. Imported figures and
 personal allowances remain their authors' planning assumptions.

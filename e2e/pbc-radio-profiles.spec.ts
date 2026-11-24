@@ -68,7 +68,8 @@ async function openArray(page: Page, label = 'Relay antenna', name = 'Relay ante
 }
 
 async function exactPower(dialog: Locator) {
-  const title = await dialog.getByTestId('antenna-array-power').getAttribute('title')
+  const power = dialog.getByTestId('antenna-array-power')
+  const title = await power.getAttribute('aria-description') ?? await power.getAttribute('title')
   expect(title).toMatch(/ m$/)
   return Number(title!.replace(/[, m]/g, ''))
 }
