@@ -47,17 +47,25 @@ const format = new Intl.NumberFormat('en-US')
 const compactBreakdown = '@media (max-height: 500px), (max-width: 699px) and (max-height: 650px)'
 const selectorGroupStyles = {
   display: 'flex', width: '100%', border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: surfaces.inset,
-  '& .MuiToggleButtonGroup-grouped': { flex: 1, minWidth: 0, m: 0, border: '1px solid transparent', borderRadius: '7px !important' },
+  '& .MuiToggleButtonGroup-grouped': { flex: 1, minWidth: 0, m: 0, border: '1px solid transparent', borderRadius: '10px !important' },
   '& .MuiToggleButton-root': {
     minHeight: 32, px: .25, py: .5, gap: .75, fontSize: 12, lineHeight: 1.2, fontWeight: 500, whiteSpace: 'nowrap',
   },
 } as const
 
 const wideDock = '@media (min-width: 700px), (min-width: 600px) and (max-height: 500px)'
+const desktopDock = '@media (min-width: 900px)'
+const desktopDockInset = 'max(20px, (100% - 1440px) / 2)'
 const headerButton = {
-  minWidth: 30, minHeight: 30, px: { xs: .5, sm: .85 }, gap: .5, borderRadius: .8, whiteSpace: 'nowrap',
+  minWidth: 30, minHeight: 30, px: { xs: .5, sm: 1 }, gap: .5, borderRadius: '999px', whiteSpace: 'nowrap',
   color: 'text.secondary', border: '1px solid', borderColor: 'divider',
   '&:hover': { color: 'text.primary', bgcolor: surfaces.control, borderColor: surfaces.controlBorder },
+} as const
+
+const routeStatusText = {
+  fontSize: 11, lineHeight: 1.35, overflowWrap: 'anywhere',
+  '@media (max-height: 500px)': { fontSize: 10, lineHeight: 1.2 },
+  [desktopDock]: { lineHeight: 1.2 },
 } as const
 
 const routeAction = {
@@ -420,15 +428,20 @@ export default function App() {
           gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
           gridTemplateAreas: '"selectors selectors" "mission mission" "reserve budget" "actions budget"',
           px: { xs: 1.25, sm: 2.5 }, pt: { xs: 1, sm: 1.25 }, pb: .375,
-          [wideDock]: { gridTemplateColumns: 'minmax(0, 1fr) minmax(100px, .63fr) minmax(125px, .53fr) auto', gridTemplateAreas: '"selectors reserve budget actions" "mission reserve budget actions"', alignItems: 'center', columnGap: { sm: 1.5, md: 2 } },
-          '@media (700px <= width < 900px), (600px <= width < 700px) and (max-height: 500px)': {
+          [wideDock]: {
             gridTemplateColumns: 'minmax(0, 1.45fr) minmax(75px, .72fr) minmax(125px, .72fr) auto',
             gridTemplateAreas: '"selectors selectors budget actions" "mission reserve budget actions"',
+            alignItems: 'center', columnGap: { sm: 1.5, md: 2 },
+          },
+          [desktopDock]: {
+            gridTemplateColumns: 'minmax(0, 1fr) minmax(215px, .62fr) clamp(180px, 16vw, 220px)',
+            gridTemplateAreas: '"selectors actions budget" "mission reserve budget"',
+            px: desktopDockInset,
           },
           [compactBreakdown]: { pt: .25, pb: .125, rowGap: .5 },
           '@media (max-height: 500px)': { pt: .25, columnGap: 1.5 },
         }}>
-          <Box sx={{ gridArea: 'selectors', display: 'grid', gridTemplateColumns: 'minmax(0, .78fr) minmax(0, 1fr)', gap: { xs: .75, sm: 1.5 }, width: '100%', maxWidth: 560, minWidth: 0 }}>
+          <Box sx={{ gridArea: 'selectors', display: 'grid', gridTemplateColumns: 'minmax(0, .78fr) minmax(0, 1fr)', gap: { xs: .75, sm: 1.5 }, width: '100%', maxWidth: 560, minWidth: 0, [desktopDock]: { alignSelf: 'end' } }}>
             <Box sx={{ minWidth: 0 }}>
               <Typography aria-description={pack.name} sx={{ mb: .25, fontSize: 10, lineHeight: 1.1, color: 'text.secondary', letterSpacing: '.06em', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', '@media (max-height: 500px)': { display: 'none' } }}>{isCustomPack ? `System · ${pack.shortName ?? pack.name}` : activeAddons.length ? `System · + ${activeAddons.join(', ')}` : 'System'}</Typography>
               <ToggleButtonGroup exclusive aria-label="Planet pack" value={isCustomPack ? 'custom' : getBasePackId(pack.id)} onChange={(_, value: string | null) => { if (value !== null && value !== 'custom') changePack(changeBaseConfiguration(pack.id, value)) }} sx={selectorGroupStyles}>
@@ -447,7 +460,7 @@ export default function App() {
             </Box>
             <Box sx={{ minWidth: 0 }}>
               <Typography sx={{ mb: .25, fontSize: 10, lineHeight: 1.1, color: 'text.secondary', letterSpacing: '.06em', textTransform: 'uppercase', '@media (max-height: 500px)': { display: 'none' } }}>Trip</Typography>
-              <ToggleButtonGroup exclusive fullWidth aria-label="Mission mode" value={missionMode} onChange={(_, value: MissionMode | null) => { if (value !== null) { setMissionMode(value); resetDetails() } }} sx={{ ...selectorGroupStyles, '@media (max-width: 1050px)': { '& [aria-hidden]': { display: 'none' }, '& .MuiToggleButton-root': { gap: 0 } }, '@media (max-width: 359px)': { '& .MuiToggleButton-root': { fontSize: 11 } } }}>
+              <ToggleButtonGroup exclusive fullWidth aria-label="Mission mode" value={missionMode} onChange={(_, value: MissionMode | null) => { if (value !== null) { setMissionMode(value); resetDetails() } }} sx={{ ...selectorGroupStyles, '@media (max-width: 1199px)': { '& [aria-hidden]': { display: 'none' }, '& .MuiToggleButton-root': { gap: 0 } }, '@media (max-width: 359px)': { '& .MuiToggleButton-root': { fontSize: 11 } } }}>
               <ToggleButton value="one-way"><Box component="span" aria-hidden="true" sx={{ fontSize: 17, lineHeight: 1 }}>→</Box>One way</ToggleButton>
               <ToggleButton value="round-trip"><Box component="span" aria-hidden="true" sx={{ fontSize: 17, lineHeight: 1 }}>⇄</Box>Round trip</ToggleButton>
               <ToggleButton value="return-only"><Box component="span" aria-hidden="true" sx={{ fontSize: 17, lineHeight: 1 }}>←</Box>Return only</ToggleButton>
@@ -464,7 +477,7 @@ export default function App() {
                 <Tooltip describeChild placement="top" disableInteractive title={nodeId ? <span>{nodesById.get(nodeId)?.label}</span> : ''}>
                   <Button fullWidth variant="outlined" color={color} aria-label={`Choose ${label.toLowerCase()}`} aria-describedby={`${endpoint}-state`} aria-pressed={selection === endpoint} onClick={() => setSelection(endpoint)} sx={{
                     px: 1, py: .75, minHeight: 44, justifyContent: 'flex-start', textAlign: 'left', borderRadius: 1.25, overflow: 'hidden',
-                    borderColor: 'divider',
+                    borderColor: active ? `${color}.main` : 'divider',
                     bgcolor: active ? surfaces.selected : surfaces.inset,
                   }}>
                     <Box sx={{ minWidth: 0 }}>
@@ -518,7 +531,9 @@ export default function App() {
             </Button>
           </Box>
 
-          <Stack spacing={.5} sx={{ gridArea: 'actions', alignItems: { xs: 'flex-start', sm: 'stretch' }, justifyContent: 'center' }}>
+          <Stack sx={{ gridArea: 'actions', gap: .5, alignItems: { xs: 'flex-start', sm: 'stretch' }, justifyContent: 'center',
+            [desktopDock]: { flexDirection: 'row', alignSelf: 'end', '& > button': { flex: 1, minHeight: 34 } },
+          }}>
             <Button variant="outlined" aria-label={selection === 'stop' ? 'Cancel stop selection' : `Stops (${waypointIds.length})`} aria-haspopup="dialog" aria-expanded={showStops}
               startIcon={<AltRouteRounded />} onClick={() => {
                 if (selection === 'stop') setSelection(previousSelection.current)
@@ -531,14 +546,16 @@ export default function App() {
               sx={{ ...routeAction, color: 'error.main', borderColor: '#ee9a9260', '&:hover': { bgcolor: '#ee9a9214', borderColor: 'error.main' } }}>Clear route</Button>
           </Stack>
         </Box>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', columnGap: 1, rowGap: .25, px: { xs: 1.25, sm: 2.5 }, pb: .75, minHeight: 20 }}>
-          <Box role={selection !== 'stop' && (hasAtmosphericLanding || route?.status === 'invalid') ? 'alert' : 'status'} aria-description={atmosphericComparison && selection !== 'stop' ? atmosphericComparison : undefined} sx={{ flex: '1 1 100%', minWidth: 0, minHeight: 43, '@media (max-height: 500px)': { minHeight: 38 }, color: selection === 'stop' ? '#92d5c6' : hasAtmosphericOptions ? '#92d5c6' : hasAtmosphericLanding ? 'secondary.main' : 'text.secondary', [wideDock]: { flex: '1 1 0' } }}>
-            {primaryAtmosphericContext && selection !== 'stop' ? <Button aria-label={`Edit landing and capture at ${primaryAtmosphericContext.body.name}`} onClick={() => openAtmosphere(primaryAtmosphericContext.body.id)} aria-description={atmosphericContexts.map(context => context.label).join('; ')} sx={{ minWidth: 0, maxWidth: '100%', minHeight: 26, px: 0, py: 0, gap: .75, textAlign: 'left', justifyContent: 'flex-start', color: 'inherit', '&:hover': { bgcolor: '#73c8fa0a' }, '@media (max-height: 500px)': { minHeight: 22 } }}>
-              <Typography component="span" data-testid="route-status" sx={{ fontSize: 11, lineHeight: 1.35, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere', '@media (max-height: 500px)': { fontSize: 10, lineHeight: 1.2 } }}>{status}</Typography>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', columnGap: 1, rowGap: .25, px: { xs: 1.25, sm: 2.5 }, pb: .75, minHeight: 20, [desktopDock]: { alignItems: 'center', px: desktopDockInset, pb: .25 } }}>
+          <Box role={selection !== 'stop' && (hasAtmosphericLanding || route?.status === 'invalid') ? 'alert' : 'status'} aria-description={atmosphericComparison && selection !== 'stop' ? atmosphericComparison : undefined} sx={{ flex: '1 1 100%', minWidth: 0, minHeight: 43, '@media (max-height: 500px)': { minHeight: 38 }, color: selection === 'stop' ? '#92d5c6' : hasAtmosphericOptions ? '#92d5c6' : hasAtmosphericLanding ? 'secondary.main' : 'text.secondary', [wideDock]: { flex: '1 1 0' },
+            [desktopDock]: { minHeight: '2lh', fontSize: 11, lineHeight: 1.2, display: 'flex', alignItems: 'baseline', alignContent: 'center', flexWrap: 'wrap', columnGap: 1 },
+          }}>
+            {primaryAtmosphericContext && selection !== 'stop' ? <Button aria-label={`Edit landing and capture at ${primaryAtmosphericContext.body.name}`} onClick={() => openAtmosphere(primaryAtmosphericContext.body.id)} aria-description={atmosphericContexts.map(context => context.label).join('; ')} sx={{ minWidth: 0, maxWidth: '100%', minHeight: 26, px: 0, py: 0, gap: .75, textAlign: 'left', justifyContent: 'flex-start', color: 'inherit', '&:hover': { bgcolor: '#73c8fa0a' }, '@media (max-height: 500px)': { minHeight: 22 }, [desktopDock]: { minHeight: '1lh', fontSize: 11, lineHeight: 1.2 } }}>
+              <Typography component="span" data-testid="route-status" sx={routeStatusText}>{status}</Typography>
               <Box component="span" sx={{ flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: .25, color: 'primary.main', fontSize: 10 }}>Edit<EditOutlined sx={{ fontSize: 13 }} /></Box>
-            </Button> : <Typography data-testid="route-status" sx={{ fontSize: 11, lineHeight: 1.35, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere', '@media (max-height: 500px)': { fontSize: 10, lineHeight: 1.2 } }}>{status}</Typography>}
-            {atmosphericDifference !== null && referenceRoute?.status === 'success' && selection !== 'stop' && <Typography sx={{ fontSize: 10, lineHeight: 1.3, color: '#92d5c6', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              <Box component="output" data-testid="atmospheric-change">{atmosphericDifference > 0 ? '+' : ''}{format.format(atmosphericDifference)} m/s</Box> vs reference · <Box component="output" data-testid="atmospheric-reference">{format.format(referenceRoute.totalDeltaV)} m/s</Box> reference budget
+            </Button> : <Typography data-testid="route-status" sx={routeStatusText}>{status}</Typography>}
+            {atmosphericDifference !== null && referenceRoute?.status === 'success' && selection !== 'stop' && <Typography sx={{ fontSize: 10, lineHeight: 1.3, color: '#92d5c6' }}>
+              <Box component="output" data-testid="atmospheric-change" sx={{ whiteSpace: 'nowrap' }}>{atmosphericDifference > 0 ? '+' : ''}{format.format(atmosphericDifference)} m/s</Box> vs reference · <Box component="output" data-testid="atmospheric-reference" sx={{ whiteSpace: 'nowrap' }}>{format.format(referenceRoute.totalDeltaV)} m/s</Box> reference budget
             </Typography>}
           </Box>
           {needsLinkAllowances ? <Button size="small" color="secondary" onClick={() => setShowAllowances(true)} sx={{ minHeight: 20, minWidth: 0, px: .25, py: 0, fontSize: 11, whiteSpace: 'nowrap' }}>Link allowances</Button>

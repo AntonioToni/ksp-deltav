@@ -39,7 +39,7 @@ export const theme = createTheme({
     divider: surfaces.border,
   },
   typography: { fontFamily: 'Roboto, sans-serif', button: { textTransform: 'none' } },
-  shape: { borderRadius: 10 },
+  shape: { borderRadius: 12 },
   components: {
     MuiCssBaseline: { styleOverrides: {
       'html, body, #root': { width: '100%', height: '100%', margin: 0, overflow: 'hidden' },
@@ -52,6 +52,7 @@ export const theme = createTheme({
       paper: { backgroundColor: surfaces.overlay, boxShadow: '0 5px 16px #0005' },
       list: { paddingBlock: 4 },
     } },
+    MuiDialog: { styleOverrides: { paper: { borderRadius: 14 } } },
     MuiMenuItem: { styleOverrides: {
       root: { '&.Mui-selected': { backgroundColor: surfaces.selected, boxShadow: 'inset 2px 0 #72c7f0' } },
     } },
@@ -75,7 +76,7 @@ export const theme = createTheme({
     } },
     MuiOutlinedInput: { styleOverrides: {
       root: ({ theme }) => ({
-        backgroundColor: surfaces.inset, borderRadius: 8,
+        backgroundColor: surfaces.inset, borderRadius: theme.shape.borderRadius,
         '& .MuiOutlinedInput-notchedOutline': { borderColor: surfaces.controlBorder },
         '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: theme.palette.text.secondary },
         '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: theme.palette.primary.main },

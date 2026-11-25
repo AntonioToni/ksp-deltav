@@ -663,7 +663,7 @@ function RelayContent({ pack, initialBodyId, onClose }: Omit<RelayPlannerDialogP
 export default function RelayPlannerDialog({ open, pack, initialBodyId, onClose }: RelayPlannerDialogProps) {
   const [opened, setOpened] = useState(open)
   if (open && !opened) setOpened(true)
-  return <Dialog open={open} onClose={onClose} keepMounted fullWidth maxWidth="lg" aria-labelledby="relay-planner-heading" sx={{ '& .MuiDialog-container': { alignItems: 'flex-start' }, '& .MuiDialog-paper': { m: 1, width: 'calc(100% - 16px)', maxWidth: 1050, maxHeight: 'calc(100dvh - 16px)' } }}>
+  return <Dialog open={open} onClose={onClose} keepMounted fullWidth maxWidth="lg" aria-labelledby="relay-planner-heading" sx={{ '& .MuiDialog-paper': { m: 1, width: 'calc(100% - 16px)', maxWidth: 1050, maxHeight: 'calc(100dvh - 16px)' } }}>
     {opened && <RelayContent pack={pack} initialBodyId={initialBodyId} onClose={onClose} />}
   </Dialog>
 }

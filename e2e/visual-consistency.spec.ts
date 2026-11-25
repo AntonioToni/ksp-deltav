@@ -37,8 +37,29 @@ for (const viewport of [{ width: 1920, height: 980 }, { width: 320, height: 568 
     const height = async () => [(await footer.boundingBox())?.height, (await map.boundingBox())?.height]
     const initial = await height()
     const unchanged = async () => expect(await height()).toEqual(initial)
-    await expect(page.getByRole('button', { name: 'Stops (0)', exact: true })).toBeVisible()
+    const stops = page.getByRole('button', { name: 'Stops (0)', exact: true })
+    const clear = page.getByRole('button', { name: 'Clear route', exact: true })
+    const origin = page.getByRole('button', { name: 'Choose origin', exact: true })
+    const destination = page.getByRole('button', { name: 'Choose destination', exact: true })
+    await expect(stops).toBeVisible()
+    await expect(origin).toHaveCSS('border-top-color', 'rgb(114, 199, 240)')
+    await expect(destination).toHaveCSS('border-top-color', 'rgb(41, 53, 72)')
+    if (viewport.width >= 900) {
+      const stopsBox = (await stops.boundingBox())!
+      const clearBox = (await clear.boundingBox())!
+      const reserve = (await page.getByText('Delta-V reserve', { exact: true }).boundingBox())!
+      const stock = (await page.getByRole('button', { name: 'Stock', exact: true }).boundingBox())!
+      expect(stopsBox.y).toBeCloseTo(clearBox.y)
+      expect(stopsBox.height).toBeCloseTo(clearBox.height)
+      expect(Math.abs(stopsBox.width - clearBox.width)).toBeLessThan(1)
+      expect(Math.abs(stopsBox.y + stopsBox.height - stock.y - stock.height)).toBeLessThanOrEqual(1)
+      expect(clearBox.x).toBeGreaterThan(stopsBox.x)
+      expect(reserve.y).toBeGreaterThan(stopsBox.y + stopsBox.height)
+    }
     await page.locator('[data-node-id="stock:kerbin:surface"]').press('Enter')
+    await expect(destination).toHaveCSS('border-top-color', 'rgb(231, 189, 123)')
+    await expect(destination).toHaveCSS('border-left-width', '1px')
+    await expect(origin).toHaveCSS('border-top-color', 'rgb(41, 53, 72)')
     await unchanged()
     await page.locator('[data-node-id="stock:mun:surface"]').press('Enter')
     await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
@@ -61,7 +82,7 @@ for (const viewport of [{ width: 1920, height: 980 }, { width: 320, height: 568 
     await expect(disclosure).toBeFocused()
     await expect(disclosure).toHaveAttribute('aria-expanded', 'false')
     await expect(panel).not.toBeVisible()
-    await page.getByRole('button', { name: 'Clear route', exact: true }).click()
+    await clear.click()
     await expect(page.getByTestId('route-total')).toHaveCount(0)
     await unchanged()
   })
@@ -79,25 +100,30 @@ test('gives pointer hover and keyboard focus distinct map highlights', async ({ 
   await expect(ring).toHaveCSS('opacity', '1')
 })
 
-test('keeps relay navigation stationary and shares the body below the tabs', async ({ page }) => {
-  await page.setViewportSize({ width: 1920, height: 980 })
+test('centers the relay planner and shares the body below the tabs', async ({ page }) => {
+  const viewport = { width: 2560, height: 1440 }
+  await page.setViewportSize(viewport)
   await page.goto('./')
   await page.getByRole('button', { name: 'CommNet relay planner', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'CommNet relay planner' })
   const tabs = dialog.getByRole('tablist', { name: 'Relay planner sections' })
   const body = dialog.getByRole('combobox', { name: 'Relay body' })
   await dialog.getByRole('tab', { name: 'Deployment' }).click()
-  const initial = await tabs.boundingBox()
+  const tabOffset = await tabs.evaluate(el => el.getBoundingClientRect().top - el.closest('[role="dialog"]')!.getBoundingClientRect().top)
   await body.click()
   await page.getByRole('option', { name: 'Mun', exact: true }).click()
   for (const name of ['Body data', 'Signals', 'Network', 'Deployment']) {
     await dialog.getByRole('tab', { name, exact: true }).click()
-    await expect.poll(async () => (await tabs.boundingBox())?.y).toBeCloseTo(initial!.y)
+    await expect.poll(() => tabs.evaluate(el => {
+      const paper = el.closest('[role="dialog"]')!.getBoundingClientRect()
+      return [Math.round(paper.x * 2 + paper.width), Math.round(paper.y * 2 + paper.height), Math.round(el.getBoundingClientRect().top - paper.top)]
+    })).toEqual([viewport.width, viewport.height, Math.round(tabOffset)])
     if (name === 'Signals') {
       await expect(body).toHaveCount(0)
     } else {
       await expect(body).toHaveText('Mun')
-      expect((await body.boundingBox())!.y).toBeGreaterThanOrEqual(initial!.y + initial!.height)
+      const navigation = (await tabs.boundingBox())!
+      expect((await body.boundingBox())!.y).toBeGreaterThanOrEqual(navigation.y + navigation.height)
     }
   }
 })
