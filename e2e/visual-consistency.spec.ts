@@ -88,17 +88,47 @@ for (const viewport of [{ width: 1920, height: 980 }, { width: 320, height: 568 
   })
 }
 
-test('gives pointer hover and keyboard focus distinct map highlights', async ({ page }) => {
-  await page.goto('./')
-  const node = page.locator('[data-node-id="stock:kerbin:surface"]')
-  const ring = node.locator('.focus-ring')
-  await node.hover()
-  await expect(ring).toHaveCSS('opacity', '0')
-  await expect(node.locator('.state-circle')).toHaveCSS('filter', 'brightness(1.17)')
-  await page.mouse.move(0, 0)
-  await node.focus()
-  await expect(ring).toHaveCSS('opacity', '1')
-})
+for (const viewport of [{ width: 1920, height: 1080 }, { width: 2560, height: 1440 }]) {
+  test(`limits map node hover to the border at ${viewport.width}×${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await page.goto('./')
+    await page.evaluate(() => document.fonts.ready)
+    const node = page.locator('[data-node-id="stock:kerbin:surface"]')
+    const circle = node.locator('.state-circle')
+    const ring = node.locator('.focus-ring')
+    const geometry = () => node.evaluate(el => ({
+      transform: el.getAttribute('transform'),
+      parts: [...el.querySelectorAll('rect, circle, text')].map(part => {
+        const { x, y, width, height } = part.getBoundingClientRect()
+        const { fill, filter, r, strokeWidth } = getComputedStyle(part)
+        return { x, y, width, height, fill, filter, r, strokeWidth }
+      }),
+    }))
+
+    for (const selected of [false, true]) {
+      if (selected) {
+        await node.press('Enter')
+        await expect(node).toHaveAttribute('aria-pressed', 'true')
+        await node.blur()
+        await expect(circle).toHaveCSS('stroke-width', '2.5px')
+      }
+      const initial = await geometry()
+      const stroke = await circle.evaluate(el => getComputedStyle(el).stroke)
+      for (let repeat = 0; repeat < 3; repeat++) {
+        await circle.hover()
+        await expect(ring).toHaveCSS('opacity', '0')
+        await expect(circle).not.toHaveCSS('stroke', stroke)
+        expect(await geometry()).toEqual(initial)
+        await page.mouse.move(0, 0)
+        await expect(circle).toHaveCSS('stroke', stroke)
+        expect(await geometry()).toEqual(initial)
+      }
+    }
+
+    await node.focus()
+    await expect(ring).toHaveCSS('opacity', '1')
+  })
+}
 
 test('centers the relay planner and shares the body below the tabs', async ({ page }) => {
   const viewport = { width: 2560, height: 1440 }

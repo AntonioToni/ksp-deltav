@@ -197,7 +197,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           '& .map-node .state-circle': { transition: 'stroke-width 120ms ease, stroke-opacity 120ms ease' },
           '& .map-node .focus-ring': { opacity: 0 },
           '& .map-node:focus-visible .focus-ring': { opacity: 1 },
-          '& .map-node:hover .state-circle': { strokeOpacity: 1, filter: 'brightness(1.17)' },
+          '& .map-node:hover .state-circle': { stroke: 'color-mix(in srgb, var(--node-stroke) 82%, white)', strokeOpacity: 1 },
           '& .route-flow-trail': {
             strokeDashoffset: 'var(--route-flow-from)',
             animation: `${routeTravel} var(--route-flow-duration) linear infinite`,
@@ -348,7 +348,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
             <rect x={-layout.hitRadius} y={-layout.hitRadius} width={layout.hitRadius * 2} height={layout.hitRadius * 2} fill="transparent" rx={8} />
             {selected && <circle r={radius + 5} fill={color} fillOpacity={0.12} />}
             <circle className="focus-ring" r={radius + 6} fill="none" stroke="#f2f4fa" strokeWidth={2} />
-            <circle className="state-circle" r={radius} fill={selected ? color : routeNodes.has(node.id) ? '#354355' : surfaces.inset} stroke={color} strokeWidth={selected ? 2.5 : 1.5} strokeOpacity={selected || routeNodes.has(node.id) ? 1 : 0.85} />
+            <circle className="state-circle" r={radius} fill={selected ? color : routeNodes.has(node.id) ? '#354355' : surfaces.inset} stroke={color} strokeWidth={selected ? 2.5 : 1.5} strokeOpacity={selected || routeNodes.has(node.id) ? 1 : 0.85} style={{ '--node-stroke': color } as CSSProperties} />
             {hub ? <>
               <text y={-3} textAnchor="middle" fill={selected ? '#20212d' : '#e2e4ed'} fontSize={Math.min(13, radius * 1.7 / Math.max(1, (body?.name.length ?? 3) * 0.6))} fontWeight={600} pointerEvents="none">{body?.name ?? 'Hub'}</text>
               <text y={13} textAnchor="middle" fill={selected ? '#20212d' : '#b2b7c7'} fontSize={12} pointerEvents="none">{node.kind === 'encounter' ? 'escape' : stateNames[node.kind]}</text>
