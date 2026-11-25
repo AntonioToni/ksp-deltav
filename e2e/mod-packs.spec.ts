@@ -1,3 +1,4 @@
+import { breakdownDisclosure, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
 import { opmPack } from '../src/data/opm'
@@ -5,7 +6,6 @@ import { expectedMission, expectBreakdownPages } from './helpers/breakdownPages'
 
 const node = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
 const packButton = (page: Page, name: 'Stock' | 'OPM') => page.getByRole('button', { name, exact: true })
-const detailsToggle = (page: Page) => page.getByLabel('Show breakdown', { exact: true })
 const maneuverList = (page: Page) => page.getByRole('list', { name: 'Maneuver breakdown' })
 
 let browserErrors: string[]
@@ -31,7 +31,7 @@ async function planMunLanding(page: Page) {
 }
 
 async function addTwentyPercentReserve(page: Page) {
-  const slider = page.getByRole('slider', { name: 'Redundancy', exact: true })
+  const slider = page.getByRole('slider', { name: 'Delta-V reserve', exact: true })
   await slider.focus()
   await slider.press('Home')
   for (let step = 0; step < 4; step++) await slider.press('ArrowRight')
@@ -83,7 +83,7 @@ test('budgets both directions of a round trip and shows each leg in compact tabs
   await expect(page.getByTestId('route-base')).toContainText('6,840')
   await expect(page.getByTestId('route-margin')).toContainText('1,368')
 
-  await detailsToggle(page).check()
+  await setBreakdown(page, true)
   const outbound = page.getByRole('tab', { name: 'Outbound', exact: true })
   const inbound = page.getByRole('tab', { name: 'Return', exact: true })
   await expect(outbound).toHaveAttribute('aria-selected', 'true')
@@ -94,7 +94,7 @@ test('budgets both directions of a round trip and shows each leg in compact tabs
   await expect(maneuverList(page).getByRole('listitem')).toHaveCount(4)
   await expect(maneuverList(page).getByRole('listitem').last()).toContainText('Kerbin surface')
   await expect(page.getByTestId('route-total')).toHaveText('8,208 m/s')
-  await detailsToggle(page).uncheck()
+  await setBreakdown(page, false)
   await missionModeButton(page, 'one-way').click()
   await expect(page.getByTestId('route-total')).toHaveText('6,144 m/s')
   await expect(page.locator('[data-route-edge="true"]')).toHaveCount(4)
@@ -104,27 +104,27 @@ test('preserves shared endpoints and mission options across packs while clearing
   await planMunLanding(page)
   await missionModeButton(page, 'round-trip').click()
   await addTwentyPercentReserve(page)
-  await detailsToggle(page).check()
+  await setBreakdown(page, true)
   await packButton(page, 'OPM').click()
   await expect(packButton(page, 'OPM')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('button', { name: 'Choose origin', exact: true })).toContainText('Kerbin surface')
   await expect(page.getByRole('button', { name: 'Choose destination', exact: true })).toContainText('Mun surface')
   await expect(page.getByTestId('route-total')).toHaveText('8,208 m/s')
   await expect(missionModeButton(page, 'round-trip')).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('slider', { name: 'Redundancy', exact: true })).toHaveAttribute('aria-valuenow', '20')
-  await expect(detailsToggle(page)).not.toBeChecked()
+  await expect(page.getByRole('slider', { name: 'Delta-V reserve', exact: true })).toHaveAttribute('aria-valuenow', '20')
+  await expect(breakdownDisclosure(page)).toHaveAttribute('aria-expanded', 'false')
 
   await node(page, 'opm:tekto:surface').click()
   await expect(page.getByRole('button', { name: 'Choose destination', exact: true })).toContainText('Tekto surface')
-  await detailsToggle(page).check()
+  await setBreakdown(page, true)
   await packButton(page, 'Stock').click()
   await expect(page.getByRole('button', { name: 'Choose origin', exact: true })).toContainText('Kerbin surface')
   await expect(page.getByRole('button', { name: 'Choose destination', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('button', { name: 'Choose destination', exact: true })).toContainText('Select destination')
   await expect(page.getByTestId('route-total')).toHaveCount(0)
-  await expect(detailsToggle(page)).not.toBeChecked()
+  await expect(breakdownDisclosure(page)).toHaveAttribute('aria-expanded', 'false')
   await expect(missionModeButton(page, 'round-trip')).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('slider', { name: 'Redundancy', exact: true })).toHaveAttribute('aria-valuenow', '20')
+  await expect(page.getByRole('slider', { name: 'Delta-V reserve', exact: true })).toHaveAttribute('aria-valuenow', '20')
 
   await packButton(page, 'OPM').click()
   await page.getByRole('button', { name: 'Choose origin', exact: true }).click()
@@ -146,12 +146,12 @@ test('clears mission options without changing the active planet pack', async ({ 
   await expect(page.getByTestId('route-total')).toHaveText('20,454 m/s')
   await addTwentyPercentReserve(page)
   await expect(page.getByTestId('route-total')).toHaveText('24,545 m/s')
-  await detailsToggle(page).check()
-  await page.getByRole('button', { name: 'Reset mission', exact: true }).click()
+  await setBreakdown(page, true)
+  await page.getByRole('button', { name: 'Clear route', exact: true }).click()
   await expect(packButton(page, 'OPM')).toHaveAttribute('aria-pressed', 'true')
   await expect(missionModeButton(page, 'one-way')).toHaveAttribute('aria-pressed', 'true')
-  await expect(detailsToggle(page)).not.toBeChecked()
-  await expect(page.getByRole('slider', { name: 'Redundancy', exact: true })).toHaveAttribute('aria-valuenow', '0')
+  await expect(breakdownDisclosure(page)).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByRole('slider', { name: 'Delta-V reserve', exact: true })).toHaveAttribute('aria-valuenow', '0')
   await expect(page.getByTestId('route-total')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Choose origin', exact: true })).toContainText('Select origin')
   await expect(page.getByRole('button', { name: 'Choose destination', exact: true })).toContainText('Select destination')
@@ -197,11 +197,11 @@ for (const viewport of [
     await node(page, 'stock:mun:surface').click()
     await node(page, 'opm:tal:surface').click()
     await missionModeButton(page, 'round-trip').click()
-    const slider = page.getByRole('slider', { name: 'Redundancy', exact: true })
+    const slider = page.getByRole('slider', { name: 'Delta-V reserve', exact: true })
     await slider.focus()
     await slider.press('End')
     await expect(slider).toHaveAttribute('aria-valuenow', '100')
-    await detailsToggle(page).check()
+    await setBreakdown(page, true)
     await page.getByRole('tab', { name: 'Return', exact: true }).click()
 
     const journey = expectedMission(opmPack, 'stock:mun:surface', 'opm:tal:surface', 'round-trip').returnRoute!
@@ -225,11 +225,11 @@ for (const viewport of [
     await page.locator('.MuiSlider-root').click()
     await slider.press('Home')
     await expect(slider).toHaveAttribute('aria-valuenow', '0')
-    await detailsToggle(page).uncheck()
+    await setBreakdown(page, false)
     await expect(maneuverList(page)).toHaveCount(0)
-    await detailsToggle(page).check()
-    await page.getByRole('button', { name: 'Reset mission', exact: true }).click()
-    await expect(detailsToggle(page)).not.toBeChecked()
+    await setBreakdown(page, true)
+    await page.getByRole('button', { name: 'Clear route', exact: true }).click()
+    await expect(breakdownDisclosure(page)).toHaveAttribute('aria-expanded', 'false')
     await expect(missionModeButton(page, 'one-way')).toHaveAttribute('aria-pressed', 'true')
   })
 }
@@ -251,7 +251,7 @@ for (const viewport of [
     await missionModeButton(page, 'round-trip').click()
     await expect(page.getByTestId('route-total')).toBeVisible()
     await assertOpmFitsScreen(page)
-    await detailsToggle(page).check()
+    await setBreakdown(page, true)
     for (const name of ['Outbound', 'Return']) {
       await page.getByRole('tab', { name, exact: true }).click()
       const panel = await page.getByRole('region', { name: 'Maneuver breakdown panel', exact: true }).boundingBox()
@@ -265,8 +265,8 @@ for (const viewport of [
         expect(panel.y + panel.height, 'Details should leave the mission dock uncovered').toBeLessThanOrEqual(footer.y + 1)
       }
     }
-    await detailsToggle(page).uncheck()
-    await page.getByRole('button', { name: 'Reset mission', exact: true }).click()
+    await setBreakdown(page, false)
+    await page.getByRole('button', { name: 'Clear route', exact: true }).click()
     await expect(missionModeButton(page, 'one-way')).toHaveAttribute('aria-pressed', 'true')
     await expect(packButton(page, 'OPM')).toHaveAttribute('aria-pressed', 'true')
     await assertOpmFitsScreen(page)

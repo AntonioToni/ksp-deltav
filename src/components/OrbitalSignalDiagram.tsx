@@ -1,3 +1,4 @@
+import { diagramColors } from '../theme'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Box, Stack, Tooltip, Typography, useMediaQuery } from '@mui/material'
 import type { OrbitalSignalInput, OrbitalSignalSweep, Vector3 } from '../types/orbital'
@@ -19,7 +20,7 @@ interface OrbitalSignalDiagramProps {
   calendarDayS?: number
 }
 
-const colors = { available: '#92d5c6', marginal: '#e7bd7b', blocked: '#dd939c', 'out-of-range': '#dd939c' }
+const colors = { available: diagramColors.available, marginal: diagramColors.marginal, blocked: diagramColors.unavailable, 'out-of-range': diagramColors.unavailable }
 const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
 const compactNumber = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
 const formatStrength = (value: number) => value > 0 && value < .0001 ? '<0.01%' : `${number.format(value * 100)}%`
@@ -64,7 +65,9 @@ export default function OrbitalSignalDiagram({ input, sweep, nameA, nameB, color
 
   // A fixed orthographic view keeps every orbit and separation at one scale.
   // The tilted camera exposes vertical structure without changing the 3D data.
-  const project = (point: Vector3) => ({ x: point.x, y: point.y * .8660254037844386 + point.z * .5 })
+  const topDown = result.geometryUsed === 'circular'
+  const projectionDescription = topDown ? 'Top-down view of circular reference orbits.' : '3D geometry projected into 2D.'
+  const project = (point: Vector3) => ({ x: point.x, y: topDown ? point.y : point.y * .8660254037844386 + point.z * .5 })
   const fitPoints = [result.pointA, result.pointB, ...result.orbitPaths.flatMap(track => [track.center, ...track.points])].map(project)
   const minX = Math.min(...fitPoints.map(point => point.x))
   const maxX = Math.max(...fitPoints.map(point => point.x))
@@ -127,17 +130,18 @@ export default function OrbitalSignalDiagram({ input, sweep, nameA, nameB, color
   return <Stack ref={containerRef} spacing={.75} sx={{ minWidth: 0, width: '100%' }}>
     <Box component="figure" sx={{ m: 0, ...card }}>
       <Box component="svg" role="img" aria-label={`${nameA} and ${nameB} orbital geometry`} aria-describedby={`${prefix}-orbit-description`}
-        data-testid="signals-orbit-diagram" data-signal-phase={result.phaseDeg} data-signal-ut={result.utS} data-signal-receiver={receivingEndpoint} data-signal-geometry={result.geometryUsed}
+        data-testid="signals-orbit-diagram" data-signal-phase={result.phaseDeg} data-signal-ut={result.utS} data-signal-receiver={receivingEndpoint} data-signal-geometry={result.geometryUsed} data-orbit-projection={topDown ? 'top-down' : 'tilted'}
         viewBox={`0 0 ${width} ${orbitHeight}`} preserveAspectRatio="xMidYMid meet"
         onPointerDown={phaseMode && onPhaseChange ? event => {
-          const bounds = event.currentTarget.getBoundingClientRect()
-          const clicked = { x: (event.clientX - bounds.left) / bounds.width * width, y: (event.clientY - bounds.top) / bounds.height * orbitHeight }
+          const screenTransform = event.currentTarget.getScreenCTM()
+          if (!screenTransform) return
+          const clicked = new DOMPoint(event.clientX, event.clientY).matrixTransform(screenTransform.inverse())
           const nearest = sweep.samples.filter(sample => sample.pointB).map(sample => ({ sample, projected: point(sample.pointB!) }))
             .sort((left, right) => Math.hypot(left.projected.x - clicked.x, left.projected.y - clicked.y) - Math.hypot(right.projected.x - clicked.x, right.projected.y - clicked.y))[0]
           if (nearest && Math.hypot(nearest.projected.x - clicked.x, nearest.projected.y - clicked.y) <= 20) chooseParameter(nearest.sample.parameter)
         } : undefined}
         sx={{ display: 'block', width: '100%', height: orbitHeight, cursor: phaseMode && onPhaseChange ? 'crosshair' : undefined }}>
-        <desc id={`${prefix}-orbit-description`}>{`A two-dimensional projection of the calculated three-dimensional positions and parent-relative orbits. The reference is ${focusName}. ${positionLabel}. The arrow points ${receivingEndpoint === 'a' ? 'from B to A' : 'from A to B'}; the link is ${linkDescription}. ${currentSummary} All paths use one common scale. Body and vessel markers are enlarged for visibility. Visual overlap in this projection does not establish a blocked link: availability is calculated in three dimensions. ${phaseMode ? 'Planet A is held at its chosen reference position while B moves along its orbit. Use the Planet positions slider or click near B’s orbit to choose a position.' : 'Positions are calculated at the selected universal game time. Local orbit paths keep their parents fixed at that time.'}`}</desc>
+        <desc id={`${prefix}-orbit-description`}>{`${projectionDescription} The reference is ${focusName}. ${positionLabel}. The arrow points ${receivingEndpoint === 'a' ? 'from B to A' : 'from A to B'}; the link is ${linkDescription}. ${currentSummary} All paths use one common scale. Body and vessel markers are enlarged for visibility. Visual overlap in this projection does not establish a blocked link: availability is calculated in three dimensions. ${phaseMode ? 'Planet A is held at its chosen reference position while B moves along its orbit. Use the Planet positions slider or click near B’s orbit to choose a position.' : 'Positions are calculated at the selected universal game time. Local orbit paths keep their parents fixed at that time.'}`}</desc>
         <defs><marker id={`${prefix}-receive-arrow`} markerWidth={6} markerHeight={6} refX={8} refY={3} orient="auto" markerUnits="strokeWidth"><path d="M 0 0 L 6 3 L 0 6 Z" fill={colors[result.linkStatus]} /></marker></defs>
         {result.orbitPaths.map(track => <path key={track.bodyId} d={orbitPath(track.points)} fill="none"
           stroke={track.bodyId === input.bodyAId ? colorA : track.bodyId === input.bodyBId ? colorB : '#9fb2cd'} strokeOpacity={track.bodyId === input.bodyAId || track.bodyId === input.bodyBId ? .55 : .25} strokeWidth={1}
@@ -170,13 +174,13 @@ export default function OrbitalSignalDiagram({ input, sweep, nameA, nameB, color
               textLength={label.length * 6 > labelSpace ? Math.max(24, labelSpace) : undefined} lengthAdjust="spacingAndGlyphs">{label}</text>
           </g>
         })}
-        <Tooltip title={<span>{`${distance(result.distanceM)} · ${linkDescription}. ${currentSummary}`}</span>} describeChild><line x1={senderPoint.x} y1={senderPoint.y} x2={receiverPoint.x} y2={receiverPoint.y} stroke={colors[result.linkStatus]} strokeWidth={2} markerEnd={`url(#${prefix}-receive-arrow)`}
+        <Tooltip title={<span>{`${distance(result.distanceM)} · ${linkDescription}. ${currentSummary}`}</span>} describeChild disableInteractive><line x1={senderPoint.x} y1={senderPoint.y} x2={receiverPoint.x} y2={receiverPoint.y} stroke={colors[result.linkStatus]} strokeWidth={2} markerEnd={`url(#${prefix}-receive-arrow)`}
           strokeDasharray={result.linkStatus === 'available' ? undefined : '5 4'} data-signal-link-status={result.linkStatus} data-signal-clearance-m={result.minimumClearanceM ?? undefined} data-signal-blocking-bodies={result.blockingBodyIds.join(',')} aria-label={currentSummary} /></Tooltip>
         {endpoint(pointA, result.pointA, nameA, colorA, 'A', labelA)}
         {endpoint(pointB, result.pointB, nameB, colorB, 'B', labelB)}
         <text x={width / 2} y={orbitHeight - 5} textAnchor="middle" fill="#9db1ca" fontSize={12}>{positionLabel}</text>
       </Box>
-      <Typography component="figcaption" sx={{ px: 1, pb: .75, fontSize: 12, lineHeight: 1.3, color: 'text.secondary' }}>3D geometry projected into 2D. Small markers are enlarged.</Typography>
+      <Typography component="figcaption" sx={{ px: 1, pb: .75, fontSize: 12, lineHeight: 1.3, color: 'text.secondary' }}>{projectionDescription} Small markers are enlarged.</Typography>
     </Box>
 
     <Box component="figure" sx={{ m: 0, ...card }}>

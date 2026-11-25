@@ -1,3 +1,4 @@
+import { setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { stockPack } from '../src/data/stock'
 import {
@@ -300,7 +301,7 @@ test('omits arrival notices for unused settings and bundled-only transfer costs'
   await expect(page.getByTestId('atmospheric-change')).toHaveCount(0)
   await expect(page.getByTestId('atmospheric-reference')).toHaveCount(0)
 
-  await button(page, 'Reset mission').click()
+  await button(page, 'Clear route').click()
   await plan(page, 'stock:mun:encounter', 'stock:kerbin:orbit')
   await expect(total(page)).toHaveText('860 m/s')
   await openAtmosphere(page, 'Kerbin')
@@ -310,7 +311,7 @@ test('omits arrival notices for unused settings and bundled-only transfer costs'
   await expect(page.getByRole('button', { name: /^Edit landing and capture at / })).toHaveCount(0)
   await expect(page.getByTestId('atmospheric-change')).toHaveCount(0)
   await expect(page.getByTestId('atmospheric-reference')).toHaveCount(0)
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   await expect(page.getByRole('list', { name: 'Maneuver breakdown', exact: true }).getByRole('listitem')).toContainText('860 m/s')
 })
 
@@ -329,7 +330,7 @@ test('shows only actual custom landing and capture adjustments while retaining e
   await expect(summary(page, 'ideal')).toHaveCount(0)
   await info(page).getByRole('button', { name: 'Close', exact: true }).click()
 
-  await button(page, 'Reset mission').click()
+  await button(page, 'Clear route').click()
   await plan(page, 'stock:kerbin:surface', 'stock:duna:surface')
   await openAtmosphere(page, 'Duna')
   await setIdealCapture(page, 'Duna')

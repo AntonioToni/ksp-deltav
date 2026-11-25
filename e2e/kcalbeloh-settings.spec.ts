@@ -1,10 +1,11 @@
+import { setBreakdown } from './helpers/breakdownDisclosure'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { PlanetPack } from '../src/types/planner'
 import { stockKcalbelohPack } from '../src/data/kcalbeloh'
 import { missionModeButton } from './helpers/missionMode'
 
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })
 const manager = (page: Page) => page.getByRole('dialog', { name: 'Planet packs', exact: true })
 const wormholes = (page: Page) => manager(page).getByRole('switch', { name: 'Wormholes', exact: true })
 const choices = (page: Page) => manager(page).getByRole('list', { name: 'Built-in planet configurations', exact: true }).getByRole('listitem')
@@ -43,7 +44,7 @@ async function useConfiguration(page: Page, enabled = false, base: 'Stock' | 'OP
   await expect(manager(page)).not.toBeVisible()
 }
 
-async function view(page: Page, name: string) {
+async function view(page: Page, name: string | RegExp) {
   await page.getByRole('combobox', { name: 'Map view', exact: true }).click()
   await page.getByRole('option', { name, exact: true }).click()
 }
@@ -63,7 +64,7 @@ async function plan(page: Page, from: string, to: string) {
 }
 
 async function addStop(page: Page, label: string) {
-  await button(page, 'Edit mission stops').click()
+  await button(page, /^Stops \(\d+\)$/).click()
   const editor = page.getByRole('dialog', { name: /^Mission stops\b/ })
   await editor.getByRole('combobox', { name: 'Choose a stop', exact: true }).fill(label)
   await page.getByRole('option', { name: label, exact: true }).click()
@@ -160,7 +161,7 @@ test('keeps published local missions, ordered stops, and return modes usable wit
   await expect(total(page)).toHaveText('7,862 m/s')
   await missionModeButton(page, 'return-only').click()
   await expect(total(page)).toHaveText('3,931 m/s')
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   await expect(page.getByTestId('stage-position')).toHaveText('1 / 2')
 })
 
@@ -170,7 +171,7 @@ test('explains disconnected cross-system routes including an off-system intermed
   await expect(total(page)).toHaveCount(0)
   await expect(status(page)).toContainText('Wormholes are disabled')
   await expect(button(page, 'Link allowances')).toHaveCount(0)
-  await button(page, 'Reset mission').click()
+  await button(page, 'Clear route').click()
   await plan(page, 'stock:kerbin:surface', 'stock:mun:surface')
   await expect(total(page)).toHaveText('5,120 m/s')
   await addStop(page, 'Sera surface')
@@ -245,7 +246,7 @@ test('exports the portal-free topology and imports it only after choosing a cust
   await manager(page).getByRole('button', { name: 'Use My wormhole-free Kcalbeloh', exact: true }).click()
   await plan(page, 'kcalbeloh:suluco:surface', 'kcalbeloh:tot:surface')
   await expect(total(page)).toHaveText('3,931 m/s')
-  await button(page, 'Reset mission').click()
+  await button(page, 'Clear route').click()
   await plan(page, 'stock:kerbin:surface', 'kcalbeloh:sera:surface')
   await expect(total(page)).toHaveCount(0)
   await expect(status(page)).toContainText('The selected planet pack cannot calculate a route between these map points.')

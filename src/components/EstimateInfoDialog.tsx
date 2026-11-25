@@ -3,6 +3,7 @@ import {
   Box, Button, Dialog, DialogActions, DialogContent, DialogTitle,
   Link, Stack, Tab, Tabs, Typography,
 } from '@mui/material'
+import { surfaces } from '../theme'
 import type { PlanetPack } from '../types/planner'
 import type { DeltaVBudget } from '../utils/budget'
 import type { BudgetBasisSummary } from '../utils/estimateBasis'
@@ -39,7 +40,7 @@ function Content({ initialSection, pack, customPack, groups, budget, notices, de
         {budget ? <>
           <Typography sx={{ fontSize: 12, lineHeight: 1.5, color: 'text.secondary', mb: 1.25 }}>Delta-V for your selected trip, before the reserve. A maneuver counts each time the route uses it.</Typography>
           <Stack component="ul" aria-label="Budget basis" spacing={.75} sx={{ listStyle: 'none', m: 0, p: 0 }}>
-            {groups.map(group => <Box component="li" key={group.kind} data-budget-summary-kind={group.kind} sx={{ px: 1.25, py: .75, display: 'flex', gap: 1, justifyContent: 'space-between', alignItems: 'center', border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: '#ffffff03' }}>
+            {groups.map(group => <Box component="li" key={group.kind} data-budget-summary-kind={group.kind} sx={{ px: 1.25, py: .75, display: 'flex', gap: 1, justifyContent: 'space-between', alignItems: 'center', border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: surfaces.inset }}>
               <Box sx={{ minWidth: 0 }}>
                 <Typography sx={{ fontSize: 12, fontWeight: 500, color: basisColors[group.kind] }}>{group.label}</Typography>
                 <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{group.maneuvers} {group.maneuvers === 1 ? 'maneuver' : 'maneuvers'}</Typography>

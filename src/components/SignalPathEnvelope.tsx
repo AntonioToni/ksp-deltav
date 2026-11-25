@@ -43,15 +43,15 @@ export function PathHopRanges({ bounds, totals, hopNames, alignment, scope, onSc
           display: 'block', px: .65, py: .55, minHeight: 40, textTransform: 'none', fontSize: 12, textAlign: 'left',
           bgcolor: scope === index ? '#73c8fa22' : 'transparent', color: 'text.primary',
           '&:hover': { bgcolor: '#73c8fa30' },
-          '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.light', outlineOffset: '-2px' },
+          '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: '-2px' },
         }}>
           <Stack component="span" direction="row" sx={{ justifyContent: 'space-between', gap: .75, mb: .25, flexWrap: 'wrap' }}>
             <Box component="span" sx={{ overflowWrap: 'anywhere' }}>{hopNames[index]}</Box>
-            <Box component="span" sx={{ color: hop.inRange === 0 ? 'error.light' : hop.signal.min.value < .05 ? 'warning.light' : '#a0dfd1' }}>{rangeText(hop.signal, pathPercent)}</Box>
+            <Box component="span" sx={{ color: hop.inRange === 0 ? 'error.light' : hop.signal.min.value < .05 ? 'warning.light' : 'success.main' }}>{rangeText(hop.signal, pathPercent)}</Box>
           </Stack>
           <Box component="span" aria-hidden sx={{ display: 'block', height: 3, bgcolor: 'divider', borderRadius: 1, position: 'relative' }}>
             <Box component="span" sx={{ position: 'absolute', left: `${hop.signal.min.value * 100}%`, width: `${(hop.signal.max.value - hop.signal.min.value) * 100}%`,
-              height: '100%', bgcolor: hop.inRange === 0 ? 'error.light' : '#a0dfd1', borderRadius: 1 }} />
+              height: '100%', bgcolor: hop.inRange === 0 ? 'error.light' : '#92d5c6', borderRadius: 1 }} />
           </Box>
           {totals?.[index] && hopWarning(totals[index]) && <Typography component="span" sx={{ display: 'block', mt: .25, fontSize: 11, color: 'text.secondary' }}>
             <AlignmentText value={hopWarning(hop)} alternatives={totals[index].blocked > 0
@@ -139,11 +139,11 @@ export default function SignalPathEnvelope({ envelope, radio, mode, alignment, o
       <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Sampled extrema · Before blockage</Typography>
     </Stack>
     <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: .9 }}>
-      {(['min', 'max'] as const).map((kind, index) => <Box key={kind} sx={{ ...signalPanel, p: 1, borderTop: '2px solid', borderTopColor: index ? '#92d5c6' : 'divider', overflowWrap: 'anywhere' }}>
+      {(['min', 'max'] as const).map((kind, index) => <Box key={kind} sx={{ ...signalPanel, p: 1, borderTop: '2px solid', borderTopColor: index ? 'success.main' : 'divider', overflowWrap: 'anywhere' }}>
         <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{index ? 'Best sampled case' : 'Worst sampled case'}</Typography>
-        <Typography component="output" data-testid={`signal-route-${kind}`} sx={{ display: 'block', fontSize: { xs: 24, sm: 28 }, fontWeight: 700, color: index ? '#a0dfd1' : 'text.primary', lineHeight: 1.25 }}>{pathPercent(route.signal[kind].value)}</Typography>
+        <Typography component="output" data-testid={`signal-route-${kind}`} sx={{ display: 'block', fontSize: { xs: 24, sm: 28 }, fontWeight: 700, color: index ? 'success.main' : 'text.primary', lineHeight: 1.25 }}>{pathPercent(route.signal[kind].value)}</Typography>
         {radio.kerbalism && <>
-          <Typography sx={{ mt: .5, fontSize: 13, fontWeight: 600, color: 'primary.light' }} data-testid={`signal-route-science-${kind}`}>{index ? 'Max.' : 'Min.'} science · {pathRate(route.science?.[kind].value ?? null)}</Typography>
+          <Typography sx={{ mt: .5, fontSize: 13, fontWeight: 600, color: 'primary.main' }} data-testid={`signal-route-science-${kind}`}>{index ? 'Max.' : 'Min.'} science · {pathRate(route.science?.[kind].value ?? null)}</Typography>
         </>}
         <Stack spacing={.15} sx={{ mt: .45, fontSize: 12, color: 'text.secondary' }}>
           <span>{best ? 'Signal path' : 'Limiting hop'} · {describeBound(route.signal[kind])}</span>

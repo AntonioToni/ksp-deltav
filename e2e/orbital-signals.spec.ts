@@ -350,3 +350,47 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 900 
     await expect(planner(page)).not.toBeVisible()
   })
 }
+
+test('renders reference circles top-down and selects the same link with the slider or orbit track', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 })
+  await openSignals(page)
+  await choose(page, 'Planet B', 'Dres')
+  await complexity(page, 'Advanced')
+  const orbit = metric(page, 'signals-orbit-diagram')
+  const track = orbit.locator('[data-signal-orbit-body="stock:dres"]')
+  const dimensions = () => track.evaluate(element => {
+    const { width, height } = (element as SVGGraphicsElement).getBBox()
+    return { width, height }
+  })
+  await expect(orbit).toHaveAttribute('data-orbit-projection', 'tilted')
+  const actual = await dimensions()
+  expect(Math.abs(actual.width - actual.height)).toBeGreaterThan(5)
+
+  await openDetails(page, 'Radio and signal settings')
+  await choose(page, 'Signal geometry', 'Circular reference orbits')
+  await expect(orbit).toHaveAttribute('data-orbit-projection', 'top-down')
+  await expect(orbit).toHaveAccessibleDescription(/Top-down view of circular reference orbits/)
+  const circular = await dimensions()
+  expect(circular.width).toBeCloseTo(circular.height, 1)
+
+  await phase(page).press('Home')
+  await planner(page).getByRole('button', { name: 'Opposite', exact: true }).click()
+  await expect(phase(page)).toHaveAttribute('aria-valuenow', '180')
+  const separation = await metric(page, 'signal-distance').innerText()
+  expect(distanceInMetres(separation)).toBeCloseTo(54.44e9, -7)
+  const strength = await metric(page, 'signal-strength').innerText()
+  const hit = await orbit.locator('[data-signal-endpoint="b"] circle').first().evaluate(marker => ({
+    x: Number(marker.getAttribute('cx')), y: Number(marker.getAttribute('cy')),
+  }))
+
+  await phase(page).press('Home')
+  await orbit.scrollIntoViewIfNeeded()
+  const screen = await orbit.evaluate((element, point) => {
+    const position = new DOMPoint(point.x, point.y).matrixTransform((element as SVGSVGElement).getScreenCTM()!)
+    return { x: position.x, y: position.y }
+  }, hit)
+  await page.mouse.click(screen.x, screen.y)
+  await expect(phase(page)).toHaveAttribute('aria-valuenow', '180')
+  await expect(metric(page, 'signal-distance')).toHaveText(separation)
+  await expect(metric(page, 'signal-strength')).toHaveText(strength)
+})

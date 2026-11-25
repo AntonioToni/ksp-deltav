@@ -1,9 +1,10 @@
+import { setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { stockPack } from '../src/data/stock'
 import { missionModeButton } from './helpers/missionMode'
 import { atmosphereDialog, chooseAtmosphericBody, chooseLandingMethod, landingInput, landingMethod, revealCapture, setCustomLanding } from './helpers/atmosphere'
 
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })
 const node = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
 const total = (page: Page) => page.getByTestId('route-total')
 const atmosphere = atmosphereDialog
@@ -61,7 +62,7 @@ test('defaults only Kerbin landing to atmospheric re-entry and keeps launch and 
   await expect(total(page)).toHaveText('5,120 m/s')
   await missionModeButton(page, 'return-only').click()
   await expect(total(page)).toHaveText('1,720 m/s')
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   await expect(rows(page).first()).toContainText('580 m/s')
   await expect(rows(page).filter({ hasText: 'Kerbin low orbit' })).toContainText('860 m/s')
   await expect(rows(page).last()).toContainText('0 m/s')
@@ -69,7 +70,7 @@ test('defaults only Kerbin landing to atmospheric re-entry and keeps launch and 
   await missionModeButton(page, 'round-trip').click()
   await expect(total(page)).toHaveText('6,840 m/s')
 
-  await button(page, 'Reset mission').click()
+  await button(page, 'Clear route').click()
   await plan(page, 'stock:kerbin:encounter', 'stock:kerbin:surface')
   await expect(total(page)).toHaveText('950 m/s')
   await openInformation(page)
@@ -108,7 +109,7 @@ test('distinguishes the default assumption from manual zero, preserves overrides
   await editAtmosphere(page)
   await expect(landingMethod(page, 'reference')).toBeChecked()
   await atmosphere(page).getByRole('button', { name: 'Cancel', exact: true }).click()
-  await button(page, 'Reset mission').click()
+  await button(page, 'Clear route').click()
   await plan(page, 'stock:kerbin:orbit', 'stock:kerbin:surface')
   await expect(total(page)).toHaveText('0 m/s')
   await openInformation(page)
@@ -149,7 +150,7 @@ test('keeps the default in built-in Kerbin configurations without applying it to
 
 test('applies the assumption to each ordered Kerbin landing while retaining every ascent', async ({ page }) => {
   await plan(page, 'stock:kerbin:orbit', 'stock:kerbin:orbit')
-  await button(page, 'Edit mission stops').click()
+  await button(page, /^Stops \(\d+\)$/).click()
   const stops = page.getByRole('dialog', { name: /^Mission stops\b/ })
   for (const label of ['Kerbin surface', 'Kerbin low orbit', 'Kerbin surface']) {
     await stops.getByRole('combobox', { name: 'Choose a stop', exact: true }).fill(label)

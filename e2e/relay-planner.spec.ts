@@ -215,7 +215,7 @@ test('preserves the Delta-V mission and reopens the same relay session', async (
   await state(page, 'stock:kerbin:surface').click()
   await state(page, 'stock:mun:surface').click()
   await missionModeButton(page, 'round-trip').click()
-  const reserve = page.getByRole('slider', { name: 'Redundancy', exact: true })
+  const reserve = page.getByRole('slider', { name: 'Delta-V reserve', exact: true })
   await reserve.focus()
   for (let index = 0; index < 4; index++) await reserve.press('ArrowRight')
   await expect(page.getByTestId('route-total')).toHaveText('8,208 m/s')

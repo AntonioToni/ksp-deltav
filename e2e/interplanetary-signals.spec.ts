@@ -104,7 +104,7 @@ test('separates circular range-only strength from central-body blocking and expo
   await expect(metric(page, 'signal-best')).toHaveText('98.55%')
   await expect(metric(page, 'signal-worst')).toHaveText('72.74%')
   await expect(metric(page, 'signal-link-status')).toHaveText('Link available')
-  await expect(signal(page).getByText('Closest and farthest positions · potential before blockage', { exact: true })).toBeVisible()
+  await expect(signal(page).getByText('Closest and farthest positions · Before blockage', { exact: true })).toBeVisible()
   await expect(signal(page)).toHaveAttribute('data-signal-position-mode', 'phase')
   await expect(signal(page).getByText('Circular reference positions; no in-game date is implied.', { exact: true })).toBeVisible()
   const orbit = metric(page, 'signals-orbit-diagram')
@@ -350,7 +350,7 @@ test('preserves mission and local relay inputs across Signals tabs and reopening
     await node.focus(); await node.press('Enter')
   }
   await missionModeButton(page, 'round-trip').click()
-  const reserve = page.getByRole('slider', { name: 'Redundancy', exact: true })
+  const reserve = page.getByRole('slider', { name: 'Delta-V reserve', exact: true })
   await reserve.focus()
   for (let index = 0; index < 4; index++) await reserve.press('ArrowRight')
   await expect(page.getByTestId('route-total')).toHaveText('8,208 m/s')

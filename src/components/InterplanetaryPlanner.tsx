@@ -105,7 +105,7 @@ function Metric({ label, value, testId, color, secondary, description, rateText,
     <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.3 }}>{label}</Typography>
     <Typography component="output" data-testid={testId} aria-description={description} sx={{ display: 'block', mt: .25, fontSize: 16, lineHeight: 1.3, fontWeight: 500, fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere', color: color ?? 'text.primary' }}>{value}</Typography>
     {secondary && <Typography sx={{ mt: .5, fontSize: 12, color: 'text.secondary', lineHeight: 1.3 }}>{secondary.label} <Box component="output" data-testid={secondary.testId} aria-description="Kerbalism factor applied to science rate, separate from raw CommNet signal strength." sx={{ color: 'text.primary', fontVariantNumeric: 'tabular-nums' }}>{secondary.value}</Box></Typography>}
-    {rateText !== undefined && <Typography sx={{ mt: .5, fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>Potential science rate <Box component="output" data-testid={rateTestId} sx={{ color: 'primary.light', fontVariantNumeric: 'tabular-nums' }}>{rateText}</Box></Typography>}
+    {rateText !== undefined && <Typography sx={{ mt: .5, fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>Potential science rate <Box component="output" data-testid={rateTestId} sx={{ color: 'primary.main', fontVariantNumeric: 'tabular-nums' }}>{rateText}</Box></Typography>}
     {availabilityText && <Typography sx={{ mt: .5, fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>{availabilityText}</Typography>}
   </Box></Tooltip>
 }
@@ -352,7 +352,7 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
     </Stack>
   }
 
-  const colors = { available: '#92d5c6', marginal: '#e7bd7b', blocked: '#ee987d', 'out-of-range': '#ee987d' }
+  const colors = { available: 'success.main', marginal: 'warning.main', blocked: 'error.main', 'out-of-range': 'error.main' }
   const blockers = (ids: readonly string[]) => ids.map(id => bodies.find(body => body.id === id)?.name ?? id).join(', ')
   const status = success ? manualLink
     ? success.linkStatus === 'out-of-range' ? 'Out of antenna range · blocking unknown' : 'Within antenna range · blocking unknown'
@@ -534,7 +534,7 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
     </Box>
     {radio.kerbalism && <>
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: .75 }}>
-        <Metric label={`Science rate · ${scienceDirection}`} value={rate ? formatScienceRateBitsPerSecond(rate.rateBitsPerSecond) : ratePlaceholder} testId="signal-science-rate" description="Science transmitted per second on this hop, after Antenna speed, transmission efficiency, and any configured minimum. Displayed in decimal bytes per second." />
+        <Metric label={`Science rate · ${scienceDirection}`} value={rate ? formatScienceRateBitsPerSecond(rate.rateBitsPerSecond) : ratePlaceholder} testId="signal-science-rate" color="primary.main" description="Science transmitted per second on this hop, after Antenna speed, transmission efficiency, and any configured minimum. Displayed in decimal bytes per second." />
       </Box>
       {rate?.floorApplied && <Typography data-testid="signal-rate-floor" sx={{ fontSize: 12, color: 'secondary.main', lineHeight: 1.4 }}>The calculated rate is below your minimum; using {formatScienceRateBitsPerSecond(minimumBitsPerSecond)}. Disconnected links stay at zero.</Typography>}
       <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>
@@ -705,8 +705,8 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
             {phaseControl}
             {success && sweep && !manualLink && <OrbitalSignalDiagram input={input} sweep={sweep} kerbalism={radio.kerbalism} receivingEndpoint={receivingEndpoint} nameA={names.a} nameB={names.b} centerName={names.center} colorA={orbitA?.color ?? '#73c8fa'} colorB={orbitB?.color ?? '#e7bd7b'} centerColor={center?.color} onPhaseChange={setPhase} onTimeChange={value => setUT(String(value))} formatTime={formatGameTime} calendarDayS={catalog.calendar === 'kerbin' ? 21600 : 86400} />}
             {success && sweep && !manualLink && <Box sx={{ mt: .5 }}>
-              <Typography sx={{ mb: .5, fontSize: 12, color: 'text.secondary' }}>Closest and farthest positions · potential before blockage</Typography>
-              <Typography data-testid="signal-extrema-scope" sx={{ mb: .75, fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>{sweep.scopeLabel} These are estimates within this sweep or time window, not all possible alignments.</Typography>
+              <Typography sx={{ mb: .5, fontSize: 12, color: 'text.secondary' }}>Closest and farthest positions · Before blockage</Typography>
+              <Typography data-testid="signal-extrema-scope" sx={{ mb: .75, fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>{sweep.scopeLabel}</Typography>
               <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: .75 }}>
                 <Metric label={`Closest position · ${distance(sweep.closest.distanceM)}`} value={strength(sweep.closest.rangeStrength)} testId="signal-best"
                   secondary={radio.kerbalism ? { label: 'Transmission efficiency', value: strength(sweep.closest.dampedRangeStrength), testId: 'signal-best-transmission-efficiency' } : undefined}
@@ -741,7 +741,7 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
         }}>Apply</Button>
       </DialogActions>
     </Dialog>}
-    {editingArray !== null && <AntennaArrayDialog open role="client" useMuiPowerTooltip requireRelay={typeof editingArray === 'number'} title={`${labelFor(editingArray)} antenna array`} description={typeof editingArray === 'number' ? 'Choose at least one relay antenna. The full array is used for sending, and only relay hardware is counted for receiving.' : editingArray === receivingEndpoint ? 'Antennas fitted to the receiving craft. Only relay antennas help receive this link. Direct antennas stay in the loadout for sending; the combined power shown here is the sending rating.' : 'Antennas fitted to one sending craft. Direct and relay antennas may work together. Antennas on separate craft do not combine.'}
+    {editingArray !== null && <AntennaArrayDialog open role="client" requireRelay={typeof editingArray === 'number'} title={`${labelFor(editingArray)} antenna array`} description={typeof editingArray === 'number' ? 'Choose at least one relay antenna. The full array is used for sending, and only relay hardware is counted for receiving.' : editingArray === receivingEndpoint ? 'Antennas fitted to the receiving craft. Only relay antennas help receive this link. Direct antennas stay in the loadout for sending; the combined power shown here is the sending rating.' : 'Antennas fitted to one sending craft. Direct and relay antennas may work together. Antennas on separate craft do not combine.'}
       entries={editingDraft.array ?? [{ antennaId: radio.vesselAntennas.some(antenna => antenna.id === editingDraft.selection) ? editingDraft.selection : 'ra-100', count: 1 }]}
       antennas={radio.vesselAntennas} radioLabel={radio.name} onClose={() => setEditingArray(null)} onApply={entries => { setDraft(editingArray, { selection: 'array', array: entries }); setEditingArray(null) }} />}
   </Box>

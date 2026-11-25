@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { keyframes } from '@emotion/react'
-import { Box, Button, ListSubheader, MenuItem, TextField, Typography } from '@mui/material'
+import { Box, Button, ListSubheader, MenuItem, TextField, Tooltip, Typography } from '@mui/material'
 import type { CSSProperties, KeyboardEvent } from 'react'
 import type { ManeuverEdge, NodeKind, PlanetPack, RouteResult } from '../types/planner'
 import { arrowPosition, connectionPoints, createMapLayout, hasKcalbelohSystemView, kcalbelohSystemViewId, maneuverPoints, packForMapRegion, pathFromPoints } from './mapLayout'
@@ -9,6 +9,7 @@ import { mapModeForViewport, maximumMapSize } from './mapViewport'
 import { getAerobrakingEdges } from '../utils/aerobraking'
 import type { AtmosphericAdjustment } from '../utils/atmosphericAssistance'
 import { createRouteFlow } from './routeFlow'
+import { surfaces } from '../theme'
 
 interface DeltaVMapProps {
   pack: PlanetPack
@@ -157,7 +158,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
     return `${adjustment.deltaV.toLocaleString()} m/s · ${assumption} (before this choice: ${adjustment.originalDeltaV.toLocaleString()} m/s)`
   }
 
-  function edgeTitle(edge: ManeuverEdge) {
+  function edgeDescription(edge: ManeuverEdge) {
     const adjustment = adjustments.get(edge.id)
     return `${edge.label}: ${adjustment ? adjustmentDescription(adjustment) : `${edge.deltaV.toLocaleString()} m/s`}`
   }
@@ -165,7 +166,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
   return (
     <Box data-map-region={regions.length ? regionId : undefined} sx={{ position: 'relative', display: 'flex', flexDirection: 'column', width: '100%', height: '100%', minWidth: 0, minHeight: 0, overflow: 'hidden' }} onMouseLeave={() => setInspectedId(null)}>
       {regions.length > 0 && <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: { xs: 'wrap', sm: 'nowrap' }, columnGap: 1, rowGap: .5, px: 1, pt: 1.25, pb: .25, width: '100%', maxWidth: 1800, mx: 'auto', minWidth: 0, flexShrink: 0 }}>
-        <TextField select size="small" label="Map view" value={regionId} onChange={event => changeView(event.target.value)} sx={{ width: { xs: 170, sm: 220 }, flexShrink: 0, '& .MuiInputBase-root': { fontSize: 13, minHeight: 36, bgcolor: '#101b2fdd' }, '& .MuiInputLabel-root': { fontSize: 13 }, '& .MuiSelect-select': { py: .75 } }}>
+        <TextField select size="small" label="Map view" value={regionId} onChange={event => changeView(event.target.value)} sx={{ width: { xs: 170, sm: 220 }, flexShrink: 0, '& .MuiInputBase-root': { fontSize: 13, minHeight: 36, bgcolor: surfaces.inset }, '& .MuiInputLabel-root': { fontSize: 13 }, '& .MuiSelect-select': { py: .75 } }}>
           {hasSystemOverview ? [
             <ListSubheader key="overviews" sx={{ fontSize: 12, lineHeight: '28px' }}>Overview</ListSubheader>,
             ...regions.filter(region => !localRegions.includes(region)).map(region => <MenuItem key={region.id} value={region.id} sx={{ fontSize: 13 }}>{region.label}</MenuItem>),
@@ -178,8 +179,8 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
             <MenuItem key="all" value="all" sx={{ fontSize: 13 }}>All systems</MenuItem>,
           ]}
         </TextField>
-        {isCloseUp && <Button size="small" onClick={() => changeView(kcalbelohSystemViewId)} title="Show Kcalbeloh, Maelg, Sunorc and Aralc together" sx={{ flexShrink: 0, minWidth: 0, minHeight: 32, px: .75, fontSize: 12, textTransform: 'none', whiteSpace: 'nowrap' }}>System overview</Button>}
-        <Typography role="status" title={regionSummary} sx={{ flexBasis: { xs: '100%', sm: 'auto' }, fontSize: 12, lineHeight: 1.4, color: 'text.secondary', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{regionSummary}</Typography>
+        {isCloseUp && <Button size="small" onClick={() => changeView(kcalbelohSystemViewId)} aria-description="Shows Kcalbeloh, Maelg, Sunorc and Aralc together" sx={{ flexShrink: 0, minWidth: 0, minHeight: 32, px: .75, fontSize: 12, textTransform: 'none', whiteSpace: 'nowrap' }}>System overview</Button>}
+        <Typography role="status" sx={{ flexBasis: { xs: '100%', sm: 'auto' }, fontSize: 12, lineHeight: 1.4, color: 'text.secondary', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{regionSummary}</Typography>
       </Box>}
       <Box ref={container} data-map-viewport="true" sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1, minWidth: 0, minHeight: 0, overflow: 'hidden' }}>
       <Box
@@ -187,15 +188,17 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
         role="group"
         data-map-presentation={layout.presentation}
         aria-label={regions.length ? `${viewLabel} Delta-V state map` : `${pack.bodies.find(body => body.kind === 'star')?.name ?? pack.name} system Delta-V state map`}
+        aria-describedby={`${prefix}-map-description`}
         viewBox={`0 0 ${layout.width} ${layout.height}`}
         preserveAspectRatio="xMidYMid meet"
         sx={{
           display: 'block', width: '100%', height: '100%', maxWidth: maximumSize.width, maxHeight: maximumSize.height, minHeight: 0, flex: '0 1 auto', overflow: 'hidden',
           '& .map-node': { cursor: 'pointer', outline: 'none' },
-          '& .map-node .state-circle': { transition: 'stroke-width 120ms ease, stroke-opacity 120ms ease' },
+          '& .map-node .state-circle': { transition: 'fill 120ms ease, stroke 120ms ease, stroke-width 120ms ease, stroke-opacity 120ms ease' },
           '& .map-node .focus-ring': { opacity: 0 },
-          '& .map-node:hover .focus-ring, & .map-node:focus-visible .focus-ring': { opacity: 1 },
-          '& .map-node:hover .state-circle, & .map-node:focus-visible .state-circle': { strokeWidth: 3 },
+          '& .map-node:focus-visible .focus-ring': { opacity: 1 },
+          '& .map-node:hover .state-circle': { stroke: 'color-mix(in srgb, var(--node-stroke) 82%, white)', strokeOpacity: 1 },
+          '& .map-node[aria-pressed="false"]:hover .state-circle': { fill: 'color-mix(in srgb, var(--node-fill) 92%, white)' },
           '& .route-flow-trail': {
             strokeDashoffset: 'var(--route-flow-from)',
             animation: `${routeTravel} var(--route-flow-duration) linear infinite`,
@@ -208,15 +211,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           },
         }}
       >
-        <desc>Select a surface, orbit, reference or flyby point for your origin or destination. Lines show maneuvers between those points. Bright lines mark your route; triangular markers show where an atmosphere may help.</desc>
-        <defs>
-          <linearGradient id={`${prefix}-node-fill`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#303748" />
-            <stop offset="1" stopColor="#20232f" />
-          </linearGradient>
-          <filter id={`${prefix}-glow`} x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="5" /></filter>
-        </defs>
-
+        <desc id={`${prefix}-map-description`}>Select a surface, orbit, reference or flyby point for your origin or destination. Lines show maneuvers between those points. Bright lines mark your route; triangular markers show where an atmosphere may help.</desc>
         {layout.presentation === 'overview' && layout.panels?.map(panel => <g key={panel.id} data-map-panel={panel.id} pointerEvents="none">
           {panel.heading && <text x={panel.heading.x} y={panel.heading.y} fill={panel.color} fontSize={28} fontWeight={600}>{panel.label}</text>}
         </g>)}
@@ -224,26 +219,31 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
         {unpricedConnections.map(connection => {
           const from = nodeById.get(connection.from)
           const to = nodeById.get(connection.to)
-          return from && to ? <path key={`unpriced-${connection.id}`} d={pathFromPoints(connectionPoints(from, to, layout, visiblePack))} fill="none" stroke="#ddbf91" strokeWidth={kcalbelohMap ? 6 : mode === 'portrait' ? 6 : 10} strokeOpacity={kcalbelohMap ? .45 : .6} strokeDasharray="14 12" strokeLinejoin="round" strokeLinecap="round" data-unpriced-id={connection.id}>
-            <title>{`Delta-V not supplied: ${connection.label}. Open Link allowances to add your estimate.`}</title>
-          </path> : null
+          if (!from || !to) return null
+          const description = `Delta-V not supplied: ${connection.label}. Open Link allowances to add your estimate.`
+          return <Tooltip key={`unpriced-${connection.id}`} describeChild disableTouchListener disableInteractive title={<span>{description}</span>}>
+            <path aria-description={description} d={pathFromPoints(connectionPoints(from, to, layout, visiblePack))} fill="none" stroke="#ddbf91" strokeWidth={kcalbelohMap ? 6 : mode === 'portrait' ? 6 : 10} strokeOpacity={kcalbelohMap ? .45 : .6} strokeDasharray="14 12" strokeLinejoin="round" strokeLinecap="round" data-unpriced-id={connection.id} />
+          </Tooltip>
         })}
 
         {connectionGroups.map(edges => {
           const edge = edges[0]!
           const assisted = edges.some(candidate => adjustments.has(candidate.id))
-          return <path
-            key={edge.id}
-            d={pathFromPoints(pointsFor(edge))}
-            fill="none"
-            stroke={edgeColor(edge)}
-            strokeWidth={kcalbelohMap ? 14 : mode === 'portrait' ? 9 : 15}
-            strokeOpacity={routeEdges.size ? 0.25 : 0.46}
-            strokeLinejoin="round"
-            strokeLinecap="round"
-            data-connection-id={edge.id}
-            data-assisted={assisted ? 'true' : undefined}
-          ><title>{assisted ? edges.map(edgeTitle).join('; ') : edgeTitle(edge)}</title></path>
+          const description = assisted ? edges.map(edgeDescription).join('. ') : edgeDescription(edge)
+          return <Tooltip key={edge.id} describeChild disableTouchListener disableInteractive title={<span>{description}</span>}>
+            <path
+              d={pathFromPoints(pointsFor(edge))}
+              fill="none"
+              stroke={edgeColor(edge)}
+              strokeWidth={kcalbelohMap ? 12.3 : mode === 'portrait' ? 8 : 13.2}
+              strokeOpacity={routeEdges.size ? 0.25 : 0.46}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              data-connection-id={edge.id}
+              data-assisted={assisted ? 'true' : undefined}
+              aria-description={description}
+            />
+          </Tooltip>
         })}
 
         {visiblePack.maneuvers.filter(edge => routeEdges.has(edge.id)).map(edge => {
@@ -251,10 +251,12 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           const d = pathFromPoints(points)
           const color = edgeColor(edge)
           return <g key={edge.id}>
-            {kcalbelohMap && <path d={d} fill="none" stroke="#0c1629" strokeWidth={mode === 'portrait' ? 18 : 27} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" data-route-separation="true" />}
-            <path d={d} fill="none" stroke={color} strokeWidth={mode === 'portrait' ? 20 : 29} strokeOpacity={0.1} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" />
-            <path d={d} fill="none" stroke={color} strokeWidth={mode === 'portrait' ? 12 : 19} strokeOpacity={0.95} strokeLinejoin="round" strokeLinecap="round" data-edge-id={edge.id} data-route-edge="true" data-direct-transfer={edge.directTransfer ? 'true' : undefined} data-assisted={adjustments.has(edge.id) ? 'true' : undefined}><title>{edgeTitle(edge)}</title></path>
-            <path d={d} fill="none" stroke="#ffffff" strokeWidth={1.5} strokeOpacity={0.16} strokeLinejoin="round" pointerEvents="none" />
+            {kcalbelohMap && <path d={d} fill="none" stroke={surfaces.canvas} strokeWidth={mode === 'portrait' ? 18 : 27} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" data-route-separation="true" />}
+            <path d={d} fill="none" stroke={color} strokeWidth={mode === 'portrait' ? 20 : 29} strokeOpacity={0.04} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" />
+            <Tooltip describeChild disableTouchListener disableInteractive title={<span>{edgeDescription(edge)}</span>}>
+              <path d={d} fill="none" stroke={color} strokeWidth={mode === 'portrait' ? 12 : 19} strokeOpacity={0.95} strokeLinejoin="round" strokeLinecap="round" data-edge-id={edge.id} data-route-edge="true" data-direct-transfer={edge.directTransfer ? 'true' : undefined} data-assisted={adjustments.has(edge.id) ? 'true' : undefined} aria-description={edgeDescription(edge)} />
+            </Tooltip>
+            <path d={d} fill="none" stroke="#ffffff" strokeWidth={1.5} strokeOpacity={0.08} strokeLinejoin="round" pointerEvents="none" />
           </g>
         })}
 
@@ -289,17 +291,18 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           const selected = routeEdges.has(edge.id)
           const adjustment = adjustments.get(edge.id)
           const description = adjustment ? adjustmentDescription(adjustment) : undefined
-          const tooltip = description ? `${label}. ${description}; entry safety and the flight path are not calculated.`
-            : edge.directTransfer ? `${label}. This direct-transfer estimate includes departure and arrival burns. Atmospheric options leave this complete budget unchanged.`
-            : adjustments.size > 0 && edge.kind === 'transfer' ? `${label}. This combined transfer keeps its original cost; its atmospheric savings cannot be changed separately.`
-              : `${label}. ${edge.kind === 'descent' ? 'Atmospheric entry or landing assistance' : 'Aerocapture or aerobraking'}; savings are not included in the budget.`
-          return <g key={`aero-${edge.id}`} role="img" aria-label={label}
-            aria-description={description} data-assisted={adjustment ? 'true' : undefined}
-            data-aerobraking-edge={edge.id} data-from={edge.from} data-to={edge.to} data-selected={selected ? 'true' : 'false'}
-            transform={`translate(${arrow.x} ${arrow.y}) rotate(${arrow.angle})`}>
-            <title>{tooltip}</title>
-            <path d="M -7 -6 L 7 0 L -7 6 Z" fill={selected ? '#effff6' : aerobrakingColor} fillOpacity={selected ? 1 : routeEdges.size ? 0.65 : 0.9} stroke="#172b25" strokeWidth={1} strokeLinejoin="round" />
-          </g>
+          const help = description ? `${description}. Entry safety and the flight path are not calculated.`
+            : edge.directTransfer ? 'This direct-transfer estimate includes departure and arrival burns. Atmospheric options leave this complete budget unchanged.'
+            : adjustments.size > 0 && edge.kind === 'transfer' ? 'This combined transfer keeps its original cost; its atmospheric savings cannot be changed separately.'
+              : `${edge.kind === 'descent' ? 'Atmospheric entry or landing assistance' : 'Aerocapture or aerobraking'}; savings are not included in the budget.`
+          return <Tooltip key={`aero-${edge.id}`} describeChild disableTouchListener disableInteractive title={<span>{label}. {help}</span>}>
+            <g role="img" aria-label={label}
+              aria-description={help} data-assisted={adjustment ? 'true' : undefined}
+              data-aerobraking-edge={edge.id} data-from={edge.from} data-to={edge.to} data-selected={selected ? 'true' : 'false'}
+              transform={`translate(${arrow.x} ${arrow.y}) rotate(${arrow.angle})`}>
+              <path d="M -7 -6 L 7 0 L -7 6 Z" fill={selected ? '#effff6' : aerobrakingColor} fillOpacity={selected ? 1 : routeEdges.size ? 0.65 : 0.9} stroke="#172b25" strokeWidth={1} strokeLinejoin="round" />
+            </g>
+          </Tooltip>
         })}
 
         {layout.labels.map(({ body, x, y, anchor, maxWidth, displayName, fontSize = layout.labelFontSize, fontWeight = 500 }) => <text
@@ -308,9 +311,8 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           fontSize={fontSize}
           textLength={maxWidth && (displayName ?? body.name).length * fontSize * 0.6 > maxWidth ? maxWidth : undefined}
           lengthAdjust="spacingAndGlyphs"
-          fontWeight={fontWeight} fill={body.color} fillOpacity={0.93}
-          style={{ pointerEvents: 'none' }}
-        >{displayName ?? body.name}<title>{body.name}</title></text>)}
+          fontWeight={fontWeight} fill={body.color} style={{ pointerEvents: 'none', filter: 'brightness(1.11) saturate(1.12)' }}
+        >{displayName ?? body.name}</text>)}
 
         {visiblePack.nodes.map(node => {
           const point = layout.nodePositions.get(node.id)
@@ -323,15 +325,21 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           const selected = start || end || stop
           const body = bodyById.get(node.bodyId)
           const color = end ? destinationColor : start ? originColor : stop ? waypointColor : body?.color ?? '#a7aaba'
+          const fill = selected ? color : routeNodes.has(node.id) ? '#354355' : surfaces.inset
           const hub = node.id === layout.hubId && mode !== 'portrait'
           const radius = hub ? layout.radius + 9 : layout.radius
-          const title = `${node.label}${node.altitudeKm === undefined ? '' : ` · ${node.altitudeKm} km`}${start ? ' · Origin A' : ''}${end ? ' · Destination B' : ''}${stopDescription ? ` · ${stopDescription}` : ''}`
+          const description = [
+            node.altitudeKm === undefined ? undefined : `${node.altitudeKm} km`,
+            start ? 'Origin A' : undefined,
+            end ? 'Destination B' : undefined,
+            stopDescription,
+          ].filter(Boolean).join(' · ')
           // Keep stop badges within the existing hit area, including large hubs.
           const stopBadgeOffset = Math.max(0, Math.min(radius - 1, layout.hitRadius - 8))
           return <g
             key={node.id} transform={`translate(${point.x} ${point.y})`}
             role="button" tabIndex={0} aria-label={node.label} aria-pressed={selected}
-            aria-description={stopDescription} data-waypoint-indexes={stopIndexes?.join(',')}
+            aria-description={description || undefined} data-waypoint-indexes={stopIndexes?.join(',')}
             data-node-id={node.id} className="map-node"
             onClick={() => { setInspectedId(node.id); setRegionChoice({ packId: pack.id, focusNodeId: node.id, regionId }); onSelect(node.id) }}
             onKeyDown={event => activate(event, node.id)}
@@ -339,11 +347,10 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
             onFocus={() => setInspectedId(node.id)}
             onBlur={() => setInspectedId(null)}
           >
-            <title>{title}</title>
             <rect x={-layout.hitRadius} y={-layout.hitRadius} width={layout.hitRadius * 2} height={layout.hitRadius * 2} fill="transparent" rx={8} />
-            {selected && <circle r={radius + 5} fill={color} fillOpacity={0.5} filter={`url(#${prefix}-glow)`} />}
+            {selected && <circle r={radius + 5} fill={color} fillOpacity={0.12} />}
             <circle className="focus-ring" r={radius + 6} fill="none" stroke="#f2f4fa" strokeWidth={2} />
-            <circle className="state-circle" r={radius} fill={selected ? color : routeNodes.has(node.id) ? '#354355' : `url(#${prefix}-node-fill)`} stroke={color} strokeWidth={selected ? 2.5 : 1.5} strokeOpacity={selected || routeNodes.has(node.id) ? 1 : 0.85} />
+            <circle className="state-circle" r={radius} fill={fill} stroke={color} strokeWidth={selected ? 2.5 : 1.5} strokeOpacity={selected || routeNodes.has(node.id) ? 1 : 0.85} style={{ '--node-stroke': color, '--node-fill': fill } as CSSProperties} />
             {hub ? <>
               <text y={-3} textAnchor="middle" fill={selected ? '#20212d' : '#e2e4ed'} fontSize={Math.min(13, radius * 1.7 / Math.max(1, (body?.name.length ?? 3) * 0.6))} fontWeight={600} pointerEvents="none">{body?.name ?? 'Hub'}</text>
               <text y={13} textAnchor="middle" fill={selected ? '#20212d' : '#b2b7c7'} fontSize={12} pointerEvents="none">{node.kind === 'encounter' ? 'escape' : stateNames[node.kind]}</text>
@@ -353,7 +360,6 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
               <text x={radius - 1} y={-radius + 1} dominantBaseline="central" textAnchor="middle" fill={color} fontSize={10} fontWeight={700} pointerEvents="none">{start && end ? 'AB' : start ? 'A' : 'B'}</text>
             </>}
             {stopIndexes && <g pointerEvents="none" data-waypoint-badge="true">
-              <title>{stopDescription}</title>
               <circle cx={start || end ? -stopBadgeOffset : stopBadgeOffset} cy={start || end ? stopBadgeOffset : -stopBadgeOffset} r={8} fill="#172b2b" stroke={waypointColor} strokeWidth={1} />
               <text x={start || end ? -stopBadgeOffset : stopBadgeOffset} y={start || end ? stopBadgeOffset : -stopBadgeOffset} dominantBaseline="central" textAnchor="middle" fill={waypointColor} fontSize={stopIndexes.length > 1 ? 8 : 10} fontWeight={700}>{stopIndexes[0]}{stopIndexes.length > 1 ? '+' : ''}</text>
             </g>}
@@ -361,7 +367,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
         })}
       </Box>
       </Box>
-      {inspected && mode === 'wide' && <Box sx={{ position: 'absolute', left: 10, bottom: 5, pointerEvents: 'none', px: 1, py: 0.5, bgcolor: 'rgba(25,26,36,.92)', borderRadius: 1, maxWidth: 'calc(100% - 20px)' }}>
+      {inspected && mode === 'wide' && <Box sx={{ position: 'absolute', left: 10, bottom: 5, pointerEvents: 'none', px: 1, py: 0.5, bgcolor: surfaces.overlay, border: '1px solid', borderColor: 'divider', borderRadius: 1, maxWidth: 'calc(100% - 20px)' }}>
         <Typography variant="caption" sx={{ color: '#d7dbe6', fontSize: { xs: 10, sm: 11 }, display: 'block' }}>{inspected.label}{inspected.altitudeKm === undefined ? '' : ` · ${inspected.altitudeKm} km`}{inspectedStops ? ` · ${inspectedStops.length === 1 ? 'Stop' : 'Stops'} ${inspectedStops.join(', ')}` : ''}</Typography>
       </Box>}
     </Box>

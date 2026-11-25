@@ -1,3 +1,4 @@
+import { breakdownDisclosure, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { missionMode, missionModeButton } from './helpers/missionMode'
 import { rssPack } from '../src/data/rss'
@@ -5,7 +6,6 @@ import { expectedMission, expectBreakdownPages } from './helpers/breakdownPages'
 
 const node = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
 const packButton = (page: Page, name: 'Stock' | 'OPM' | 'RSS') => page.getByRole('button', { name, exact: true })
-const detailsToggle = (page: Page) => page.getByLabel('Show breakdown', { exact: true })
 const maneuverList = (page: Page) => page.getByRole('list', { name: 'Maneuver breakdown' })
 
 let browserErrors: string[]
@@ -25,7 +25,7 @@ test.afterEach(() => {
 })
 
 async function addTwentyPercentReserve(page: Page) {
-  const slider = page.getByRole('slider', { name: 'Redundancy', exact: true })
+  const slider = page.getByRole('slider', { name: 'Delta-V reserve', exact: true })
   await slider.focus()
   await slider.press('Home')
   for (let step = 0; step < 4; step++) await slider.press('ArrowRight')
@@ -39,7 +39,7 @@ async function assertSettingsVisible(page: Page) {
   await expect(missionMode(page)).toBeInViewport({ ratio: 1 })
   // MUI clips the accessible range input; the visible slider track must fit.
   await expect(page.locator('.MuiSlider-root')).toBeInViewport({ ratio: 1 })
-  await expect(page.getByRole('button', { name: 'Reset mission', exact: true })).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('button', { name: 'Clear route', exact: true })).toBeInViewport({ ratio: 1 })
   const bounds = await Promise.all([
     ...(['Stock', 'OPM', 'RSS'] as const).map(name => packButton(page, name).boundingBox()),
     missionMode(page).boundingBox(),
@@ -123,7 +123,7 @@ test('budgets the sourced Earth–Moon mission and its directed return before ad
   await expect(page.getByTestId('route-margin')).toContainText('5,864')
   await expect(page.getByTestId('route-total')).toHaveText('35,184 m/s')
 
-  await detailsToggle(page).check()
+  await setBreakdown(page, true)
   await expect(page.getByRole('tab', { name: 'Outbound', exact: true })).toHaveAttribute('aria-selected', 'true')
   const legs = maneuverList(page).getByRole('listitem')
   await expect(legs).toHaveCount(4)
@@ -143,7 +143,7 @@ test('clears incompatible endpoints across RSS and Kerbol packs while retaining 
   await node(page, 'stock:mun:surface').click()
   await missionModeButton(page, 'round-trip').click()
   await addTwentyPercentReserve(page)
-  await detailsToggle(page).check()
+  await setBreakdown(page, true)
   for (const nextPack of ['RSS', 'Stock', 'RSS', 'OPM', 'RSS'] as const) {
     await packButton(page, nextPack).click()
     await expect(packButton(page, nextPack)).toHaveAttribute('aria-pressed', 'true')
@@ -152,8 +152,8 @@ test('clears incompatible endpoints across RSS and Kerbol packs while retaining 
     await expect(page.getByRole('button', { name: 'Choose destination', exact: true })).toContainText('Select destination')
     await expect(page.getByTestId('route-total')).toHaveCount(0)
     await expect(missionModeButton(page, 'round-trip')).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByRole('slider', { name: 'Redundancy', exact: true })).toHaveAttribute('aria-valuenow', '20')
-    await expect(detailsToggle(page)).not.toBeChecked()
+    await expect(page.getByRole('slider', { name: 'Delta-V reserve', exact: true })).toHaveAttribute('aria-valuenow', '20')
+    await expect(breakdownDisclosure(page)).toHaveAttribute('aria-expanded', 'false')
     if (nextPack === 'RSS') {
       await node(page, 'rss:earth:surface').click()
       await node(page, 'rss:moon:surface').click()
@@ -162,13 +162,13 @@ test('clears incompatible endpoints across RSS and Kerbol packs while retaining 
       await node(page, 'stock:mun:surface').click()
     }
     await expect(page.getByTestId('route-total')).toBeVisible()
-    await detailsToggle(page).check()
+    await setBreakdown(page, true)
   }
-  await page.getByRole('button', { name: 'Reset mission', exact: true }).click()
+  await page.getByRole('button', { name: 'Clear route', exact: true }).click()
   await expect(packButton(page, 'RSS')).toHaveAttribute('aria-pressed', 'true')
   await expect(missionModeButton(page, 'one-way')).toHaveAttribute('aria-pressed', 'true')
-  await expect(detailsToggle(page)).not.toBeChecked()
-  await expect(page.getByRole('slider', { name: 'Redundancy', exact: true })).toHaveAttribute('aria-valuenow', '0')
+  await expect(breakdownDisclosure(page)).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByRole('slider', { name: 'Delta-V reserve', exact: true })).toHaveAttribute('aria-valuenow', '0')
   await expect(page.getByTestId('route-total')).toHaveCount(0)
 })
 
@@ -233,7 +233,7 @@ test('keeps a large RSS mission budget and reserve text visible at 320 pixels', 
   await node(page, 'rss:io:surface').click()
   await missionModeButton(page, 'round-trip').click()
   await expect(page.getByTestId('route-total')).toHaveText('96,686 m/s')
-  const slider = page.getByRole('slider', { name: 'Redundancy', exact: true })
+  const slider = page.getByRole('slider', { name: 'Delta-V reserve', exact: true })
   await slider.focus()
   await slider.press('End')
   await expect(page.getByTestId('route-total')).toHaveText('193,372 m/s')
@@ -263,10 +263,10 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }
     await node(page, 'rss:rhea:surface').click()
     await node(page, 'rss:umbriel:surface').click()
     await missionModeButton(page, 'round-trip').click()
-    const slider = page.getByRole('slider', { name: 'Redundancy', exact: true })
+    const slider = page.getByRole('slider', { name: 'Delta-V reserve', exact: true })
     await slider.focus()
     await slider.press('End')
-    await detailsToggle(page).check()
+    await setBreakdown(page, true)
     await page.getByRole('tab', { name: 'Return', exact: true }).click()
     const journey = expectedMission(rssPack, 'rss:rhea:surface', 'rss:umbriel:surface', 'round-trip').returnRoute!
     expect(journey.legs).toHaveLength(7)
@@ -282,9 +282,9 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }
     await page.locator('.MuiSlider-root').click()
     await slider.press('Home')
     await expect(slider).toHaveAttribute('aria-valuenow', '0')
-    await detailsToggle(page).uncheck()
-    await detailsToggle(page).check()
-    await page.getByRole('button', { name: 'Reset mission', exact: true }).click()
+    await setBreakdown(page, false)
+    await setBreakdown(page, true)
+    await page.getByRole('button', { name: 'Clear route', exact: true }).click()
     await expect(missionModeButton(page, 'one-way')).toHaveAttribute('aria-pressed', 'true')
   })
 }
@@ -319,14 +319,14 @@ for (const viewport of [
     await missionModeButton(page, 'round-trip').click()
     await expect(page.getByTestId('route-total')).toBeVisible()
     await assertRssFitsScreen(page)
-    await detailsToggle(page).check()
+    await setBreakdown(page, true)
     for (const name of ['Outbound', 'Return']) {
       await page.getByRole('tab', { name, exact: true }).click()
       await expect(maneuverList(page)).toBeVisible()
       await assertDetailsAboveDock(page)
     }
-    await detailsToggle(page).uncheck()
-    await page.getByRole('button', { name: 'Reset mission', exact: true }).click()
+    await setBreakdown(page, false)
+    await page.getByRole('button', { name: 'Clear route', exact: true }).click()
     await expect(missionModeButton(page, 'one-way')).toHaveAttribute('aria-pressed', 'true')
     await expect(packButton(page, 'RSS')).toHaveAttribute('aria-pressed', 'true')
     await assertRssFitsScreen(page)

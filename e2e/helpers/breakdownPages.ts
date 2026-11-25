@@ -36,7 +36,7 @@ export async function expectBreakdownPages(page: Page, pack: PlanetPack, journey
       await expect(row).toBeInViewport({ ratio: .99999 })
       await expect(row).toContainText(nodes.get(edge.to)!.label)
       await expect(row).toContainText(`${format.format(edge.deltaV)} m/s`)
-      expect(await row.getAttribute('title')).toContain(`${edge.label}: ${format.format(edge.deltaV)} m/s`)
+      expect(await row.getAttribute('aria-description')).toContain(`${edge.label}: ${format.format(edge.deltaV)} m/s`)
     }
     const bounds = await panel.boundingBox()
     const dock = await page.getByRole('contentinfo').boundingBox()

@@ -1,8 +1,9 @@
+import { setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
 import { setIdealCapture } from './helpers/atmosphere'
 
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })
 const node = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
 const selected = (page: Page) => page.locator('[data-route-edge="true"]')
 const direct = (page: Page) => selected(page).and(page.locator('[data-direct-transfer="true"]'))
@@ -30,7 +31,7 @@ async function plan(page: Page, from: string, to: string) {
 }
 
 async function addStop(page: Page, label: string) {
-  await button(page, 'Edit mission stops').click()
+  await button(page, /^Stops \(\d+\)$/).click()
   const dialog = page.getByRole('dialog', { name: /^Mission stops\b/ })
   await dialog.getByRole('combobox', { name: 'Choose a stop', exact: true }).fill(label)
   await page.getByRole('option', { name: label, exact: true }).click()
@@ -85,7 +86,7 @@ for (const example of examples) {
     await expect(direct(page)).toHaveAttribute('data-edge-id', `direct:rss:ceres:orbit->rss:${example.body}:orbit`)
     await expect(selected(page).and(page.locator(`[data-edge-id*="rss:${example.stop}:"]`))).toHaveCount(0)
     await direction(page, from, to)
-    await page.getByLabel('Show breakdown', { exact: true }).check()
+    await setBreakdown(page, true)
     await expect(rows(page)).toHaveCount(3)
     await expect(rows(page)).toContainText(['Ceres low orbit', `${example.name} low orbit`, `${example.name} surface`])
     await expect(rows(page).nth(1)).toContainText(formatted(example.pair))
@@ -97,11 +98,11 @@ for (const example of examples) {
     await missionModeButton(page, 'round-trip').click()
     await expect(total(page)).toHaveText(formatted(example.total * 2))
     await direction(page, from, from)
-    const reserve = page.getByRole('slider', { name: 'Redundancy', exact: true })
+    const reserve = page.getByRole('slider', { name: 'Delta-V reserve', exact: true })
     await reserve.focus()
     await reserve.press('Home')
     for (let index = 0; index < 4; index++) await reserve.press('ArrowRight')
-    await expect(page.getByTestId('route-base')).toHaveText(formatted(example.total * 2))
+    await expect(page.getByTestId('route-base')).toHaveText(`${(example.total * 2).toLocaleString('en-US')} base`)
     await expect(total(page)).toHaveText(formatted(Math.ceil(example.total * 2 * 1.2)))
   })
 
@@ -114,7 +115,7 @@ for (const example of examples) {
     await expect(node(page, stop)).toHaveAttribute('data-waypoint-indexes', '1')
     await expect(direct(page)).toHaveCount(2)
     await direction(page, from, to, stop)
-    await page.getByLabel('Show breakdown', { exact: true }).check()
+    await setBreakdown(page, true)
     await expect(page.getByTestId('stage-total')).toHaveText(formatted(example.firstStage))
     await button(page, 'Next stage').click()
     await expect(page.getByTestId('stage-total')).toHaveText(formatted(example.lastStage))
@@ -129,7 +130,7 @@ for (const example of examples) {
 
 test('uses the destination moon branch without inserting unrelated Titan or Titania parking', async ({ page }) => {
   for (const example of [{ body: 'rhea', parent: 'saturn', unrelated: 'titan', total: 22791 }, { body: 'umbriel', parent: 'uranus', unrelated: 'titania', total: 22581 }]) {
-    await button(page, 'Reset mission').click()
+    await button(page, 'Clear route').click()
     await plan(page, 'rss:mercury:orbit', `rss:${example.body}:orbit`)
     await expect(total(page)).toHaveText(formatted(example.total))
     await expect(selected(page)).toHaveCount(3)
@@ -161,10 +162,10 @@ test('does not turn an unrelated atmospheric option into an implicit Duna stop',
 test('keeps corrected direct routes and their breakdown readable across screen sizes', async ({ page }, testInfo) => {
   for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }, { width: 1440, height: 900 }]) {
     await page.setViewportSize(viewport)
-    await button(page, 'Reset mission').click()
+    await button(page, 'Clear route').click()
     await plan(page, 'rss:ceres:surface', 'rss:mars:surface')
     await expect(total(page)).toHaveText('8,800 m/s')
-    await page.getByLabel('Show breakdown', { exact: true }).check()
+    await setBreakdown(page, true)
     await expect(rows(page)).toHaveCount(3)
     await direction(page, 'rss:ceres:surface', 'rss:mars:surface')
     await pageFits(page)

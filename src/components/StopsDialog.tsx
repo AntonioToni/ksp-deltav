@@ -3,6 +3,7 @@ import {
   Autocomplete, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle,
   IconButton, Stack, TextField, Tooltip, Typography,
 } from '@mui/material'
+import { surfaces } from '../theme'
 import ArrowUpwardRounded from '@mui/icons-material/ArrowUpwardRounded'
 import ArrowDownwardRounded from '@mui/icons-material/ArrowDownwardRounded'
 import CloseRounded from '@mui/icons-material/CloseRounded'
@@ -53,7 +54,7 @@ function StopsContent({ pack, waypointIds, startId, endId, onChange, onSelectOnM
     <Typography id="mission-stops-description" sx={{ fontSize: 12, lineHeight: 1.35, color: 'text.secondary', mb: .75 }}>
       Visit stops in the listed order. Return journeys visit them in reverse.
     </Typography>
-    <Typography title={`${nodes.get(startId ?? '')?.label ?? 'Select origin'} → ${nodes.get(endId ?? '')?.label ?? 'Select destination'}`} sx={{ fontSize: 11, lineHeight: 1.4, mb: 1, color: 'text.secondary', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+    <Typography sx={{ fontSize: 11, lineHeight: 1.4, mb: 1, color: 'text.secondary', overflowWrap: 'anywhere' }}>
       <Box component="span" sx={{ color: 'primary.main' }}>{nodes.get(startId ?? '')?.label ?? 'Select origin'}</Box>
       {' → '}
       <Box component="span" sx={{ color: 'secondary.main' }}>{nodes.get(endId ?? '')?.label ?? 'Select destination'}</Box>
@@ -66,21 +67,21 @@ function StopsContent({ pack, waypointIds, startId, endId, onChange, onSelectOnM
         <Box component="ol" aria-label="Mission stops" sx={{ listStyle: 'none', p: 0, m: 0, display: 'grid', gap: .5 }}>
           {waypointIds.map((id, index) => {
             const label = nodes.get(id)?.label ?? 'Unavailable stop'
-            return <Box component="li" key={index} ref={element => { rowRefs.current[index] = element instanceof HTMLLIElement ? element : null }} tabIndex={-1} aria-label={`Stop ${index + 1}: ${label}`} sx={{ minHeight: 40, display: 'grid', gridTemplateColumns: '22px minmax(0, 1fr) auto', alignItems: 'center', columnGap: .75, px: .5, py: .25, border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: '#ffffff03', '&:focus-visible': { outline: '2px solid #b3e3ff', outlineOffset: 1 } }}>
+            return <Box component="li" key={index} ref={element => { rowRefs.current[index] = element instanceof HTMLLIElement ? element : null }} tabIndex={-1} aria-label={`Stop ${index + 1}: ${label}`} sx={{ minHeight: 40, display: 'grid', gridTemplateColumns: '22px minmax(0, 1fr) auto', alignItems: 'center', columnGap: .75, px: .5, py: .25, border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: surfaces.inset, '&:focus-visible': { outline: '2px solid #b3e3ff', outlineOffset: 1 } }}>
               <Box component="span" sx={{ width: 22, height: 22, display: 'grid', placeItems: 'center', borderRadius: '50%', bgcolor: '#92d5c61a', color: '#a5e4d5', fontSize: 12, fontWeight: 700 }}>{index + 1}</Box>
-              <Typography title={label} sx={{ fontSize: 12, lineHeight: 1.2, overflowWrap: 'anywhere' }}>{label}</Typography>
+              <Typography sx={{ fontSize: 12, lineHeight: 1.2, overflowWrap: 'anywhere' }}>{label}</Typography>
               <Stack direction="row" spacing={0}>
-                <Tooltip title={index === 0 ? 'Already the first stop' : 'Move up'} describeChild disableInteractive>
+                <Tooltip title={<span>{index === 0 ? 'Already the first stop' : 'Move up'}</span>} describeChild disableInteractive>
                   <Box component="span" sx={{ display: 'inline-flex' }}>
                     <IconButton size="small" aria-label={`Move stop ${index + 1} up`} disabled={index === 0} onClick={() => move(index, -1)} sx={{ p: .5, width: 32, height: 32 }}><ArrowUpwardRounded sx={{ fontSize: 16 }} /></IconButton>
                   </Box>
                 </Tooltip>
-                <Tooltip title={index === waypointIds.length - 1 ? 'Already the last stop' : 'Move down'} describeChild disableInteractive>
+                <Tooltip title={<span>{index === waypointIds.length - 1 ? 'Already the last stop' : 'Move down'}</span>} describeChild disableInteractive>
                   <Box component="span" sx={{ display: 'inline-flex' }}>
                     <IconButton size="small" aria-label={`Move stop ${index + 1} down`} disabled={index === waypointIds.length - 1} onClick={() => move(index, 1)} sx={{ p: .5, width: 32, height: 32 }}><ArrowDownwardRounded sx={{ fontSize: 16 }} /></IconButton>
                   </Box>
                 </Tooltip>
-                <Tooltip title="Remove stop" describeChild disableInteractive>
+                <Tooltip title={<span>Remove stop</span>} describeChild disableInteractive>
                   <Box component="span" sx={{ display: 'inline-flex' }}>
                     <IconButton size="small" aria-label={`Remove stop ${index + 1}`} onClick={() => onChange(waypointIds.filter((_, row) => row !== index))} sx={{ p: .5, width: 32, height: 32, '&:hover': { color: '#f0b9aa', bgcolor: '#d98b7520' } }}><CloseRounded sx={{ fontSize: 16 }} /></IconButton>
                   </Box>

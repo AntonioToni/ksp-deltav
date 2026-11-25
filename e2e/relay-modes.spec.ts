@@ -232,7 +232,7 @@ test('retains exact customized body values and exposes active range and occlusio
   await expect(field(page, 'Range multiplier')).toHaveValue('2')
   await expect(combo(page, 'Occlusion')).toHaveText('KSP normal')
   await setMode(page, 'Basic')
-  await expect(metric(page, 'relay-body-reference-mu')).toHaveAttribute('title', `Full value: ${mu} m³/s²`)
+  await expect(metric(page, 'relay-body-reference-mu')).toHaveAccessibleDescription(`Full value: ${mu} m³/s²`)
   await expect(field(page, 'Gravitational parameter')).toHaveCount(0)
 })
 

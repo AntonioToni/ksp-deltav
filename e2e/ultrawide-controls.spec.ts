@@ -1,7 +1,8 @@
+import { breakdownDisclosure, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
 
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })
 const controls = (page: Page) => page.getByRole('region', { name: 'Mission controls', exact: true })
 const total = (page: Page) => page.getByTestId('route-total')
 let browserErrors: string[]
@@ -37,9 +38,9 @@ async function centralControlsFit(page: Page) {
   expect(frame.x + frame.width / 2).toBeCloseTo(viewport.width / 2, 0)
   for (const control of [
     button(page, 'Choose origin'), button(page, 'Choose destination'),
-    page.getByRole('slider', { name: 'Redundancy', exact: true }),
-    button(page, 'Budget assumptions'), button(page, 'Edit mission stops'),
-    button(page, 'Reset mission'), page.getByRole('checkbox', { name: 'Show breakdown', exact: true }),
+    page.getByRole('slider', { name: 'Delta-V reserve', exact: true }),
+    button(page, 'Budget assumptions'), button(page, /^Stops \(\d+\)$/),
+    button(page, 'Clear route'), breakdownDisclosure(page),
     page.getByTestId('route-status'),
     page.getByRole('heading', { name: 'KSP DeltaV Planner', exact: true }),
     button(page, 'Landing & Capture'), button(page, 'CommNet relay planner'),
@@ -66,7 +67,7 @@ for (const viewport of [
     const frame = await centralControlsFit(page)
     const footer = await bounds(page.getByRole('contentinfo'))
     expect(footer.width).toBe(viewport.width)
-    for (const control of [button(page, 'Choose origin'), button(page, 'Choose destination'), page.getByRole('slider', { name: 'Redundancy', exact: true })]) {
+    for (const control of [button(page, 'Choose origin'), button(page, 'Choose destination'), page.getByRole('slider', { name: 'Delta-V reserve', exact: true })]) {
       expect((await bounds(control)).width).toBeLessThan(frame.width / 3)
     }
     const note = await bounds(page.getByRole('contentinfo').getByText(/Estimates in m\/s/))
@@ -79,17 +80,17 @@ for (const viewport of [
     await missionModeButton(page, 'round-trip').click()
     await expect(total(page)).toHaveText('6,840 m/s')
 
-    const breakdown = page.getByRole('checkbox', { name: 'Show breakdown', exact: true })
-    await breakdown.check()
+    const breakdown = breakdownDisclosure(page)
+    await setBreakdown(page, true)
     const panel = await bounds(page.getByRole('region', { name: 'Maneuver breakdown panel', exact: true }))
     const toggle = await bounds(breakdown)
     const activeFooter = await bounds(page.getByRole('contentinfo'))
     expect(panel.y + panel.height).toBeLessThanOrEqual(activeFooter.y)
     expect(panel.x + panel.width).toBeLessThanOrEqual(frame.x + frame.width + 1)
     expect(Math.abs(panel.x + panel.width - toggle.x - toggle.width)).toBeLessThan(96)
-    await breakdown.uncheck()
+    await setBreakdown(page, false)
 
-    const reserve = page.getByRole('slider', { name: 'Redundancy', exact: true })
+    const reserve = page.getByRole('slider', { name: 'Delta-V reserve', exact: true })
     await reserve.focus()
     await reserve.press('Home')
     for (let step = 0; step < 4; step++) await reserve.press('ArrowRight')
@@ -97,7 +98,7 @@ for (const viewport of [
     await missionModeButton(page, 'return-only').click()
     await expect(total(page)).toHaveText('2,064 m/s')
     await centralControlsFit(page)
-    await button(page, 'Reset mission').click()
+    await button(page, 'Clear route').click()
     await expect(total(page)).toHaveCount(0)
     await expect(missionModeButton(page, 'one-way')).toHaveAttribute('aria-pressed', 'true')
     await centralControlsFit(page)

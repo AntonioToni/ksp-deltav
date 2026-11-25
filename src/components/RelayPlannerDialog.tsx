@@ -25,6 +25,7 @@ import AdvancedSettingsNotice from './AdvancedSettingsNotice'
 import RelayBodyReference from './RelayBodyReference'
 import AntennaArrayDialog from './AntennaArrayDialog'
 import RelayDiagram from './RelayDiagram'
+import { relayStatusColor } from '../theme'
 import { NetworkLinkPerformance, NetworkOverview, NetworkStatus, NetworkSurfaceAtRotation } from './RelayNetworkResults'
 import RelayNetworkAssumptions, { NetworkDetails } from './RelayNetworkAssumptions'
 import { SignalSection } from './SignalEnvelope'
@@ -90,6 +91,7 @@ function useSurfaceRotationPerformance({
       }) : null
       return {
         signal: signalPercent(link.signalStrength),
+        signalColor: link.status === 'available' && link.signalStrength < WEAK_SURFACE_SIGNAL ? 'warning.main' : relayStatusColor[link.status],
         ...(kerbalism && {
           efficiency: signalPercent(link.dampedStrength),
           rate: rate === null ? 'Unavailable' : formatScienceRateBitsPerSecond(rate.rateBitsPerSecond),
@@ -405,6 +407,10 @@ function RelayContent({ pack, initialBodyId, onClose }: Omit<RelayPlannerDialogP
     {bodies.map(candidate => <MenuItem key={candidate.id} value={candidate.id} sx={{ fontSize: 13 }}>{candidate.name}</MenuItem>)}
   </TextField>
 
+  const bodyContext = <Typography sx={{ fontSize: 12, lineHeight: 1.35, color: 'text.secondary', overflowWrap: 'anywhere' }}>
+    {usesRssBodyData ? 'RSS body data' : pack.shortName ?? pack.name} · {radioProfile.name}
+  </Typography>
+
   const networkError = missingIds.length ? <UnavailableAntennaAlert names={missingNames} restoreLabel={getRadioProfile(restoreProfileId).name} onRestore={() => setRadioId(restoreProfileId)}
     replaceLabel={missingArrayRole ? 'Edit antenna array' : missingRelay.length ? 'Use HG-5' : 'Use Communotron 16'} onReplace={() => {
       if (missingArrayRole) openArray(missingArrayRole)
@@ -424,10 +430,6 @@ function RelayContent({ pack, initialBodyId, onClose }: Omit<RelayPlannerDialogP
       </Box>
       <IconButton aria-label="Close relay planner" size="small" onClick={onClose} sx={{ order: { xs: 1, sm: 2 } }}><CloseRounded sx={{ fontSize: 19 }} /></IconButton>
     </DialogTitle>
-    {tab !== 'network' && tab !== 'signals' && body && <Box sx={{ px: 1.5, pt: 1.5, pb: .75, display: 'flex', alignItems: 'center', flexWrap: { xs: 'wrap', sm: 'nowrap' }, columnGap: 1, rowGap: .5, minWidth: 0 }}>
-      {bodyField}
-      <Typography sx={{ display: usesRssBodyData ? 'block' : { xs: 'none', sm: 'block' }, flexBasis: usesRssBodyData ? { xs: '100%', sm: 'auto' } : undefined, fontSize: 12, lineHeight: 1.35, color: 'text.secondary', minWidth: 0, overflowWrap: 'anywhere' }}>{usesRssBodyData ? 'RSS body data' : pack.shortName ?? pack.name} · {radioProfile.name}</Typography>
-    </Box>}
     <Tabs value={tab} onChange={(_, value: typeof tab) => { setTab(value); if (value === 'signals') setSignalsOpened(true) }} aria-label="Relay planner sections" variant="fullWidth" sx={{ px: 1.5, minHeight: { xs: 40, sm: 32 }, flexShrink: 0, borderBottom: '1px solid', borderColor: 'divider', '& .MuiTab-root': { minHeight: { xs: 40, sm: 32 }, minWidth: 0, py: .5, px: 1, fontSize: 12, textTransform: 'none' } }}>
       <Tab id="relay-network-tab" aria-controls="relay-network-panel" value="network" label="Network" disabled={!body} />
       <Tab id="relay-deployment-tab" aria-controls="relay-deployment-panel" value="deployment" label="Deployment" disabled={!body} />
@@ -474,7 +476,7 @@ function RelayContent({ pack, initialBodyId, onClose }: Omit<RelayPlannerDialogP
             {success ? <>
               <NetworkStatus result={success} />
               <NetworkLinkPerformance
-                relay={{ signal: signalPercent(success.neighborSignalStrength), ...(radioProfile.kerbalism && {
+                relay={{ signal: signalPercent(success.neighborSignalStrength), signalColor: relayStatusColor[success.ringLinkStatus], ...(radioProfile.kerbalism && {
                   efficiency: signalPercent(success.neighborDampedStrength), rate: rateValue(relayBaseRate, neighborRate),
                 }) }}
                 surface={surfacePerformance}
@@ -489,10 +491,13 @@ function RelayContent({ pack, initialBodyId, onClose }: Omit<RelayPlannerDialogP
                 </> : null}
               />
               <Box sx={signalPanel}>
-                <RelayDiagram network input={input} result={success} bodyName={body.name} bodyColor={body.color}
+                <RelayDiagram showSurfaceStatus input={input} result={success} bodyName={body.name} bodyColor={body.color}
                   kerbalism={radioProfile.kerbalism} onRotate={() => setPhase(value => (value + 15) % 360)}
                   surfaceDetails={<NetworkSurfaceAtRotation values={{
                     signal: success.bestStationSignalStrength === null ? 'No surface' : signalPercent(success.bestStationSignalStrength),
+                    signalColor: success.bestStationSignalStrength === null ? 'text.secondary'
+                      : success.bestStationSignalStrength >= WEAK_SURFACE_SIGNAL ? 'success.main'
+                        : success.bestStationSignalStrength > 0 || success.stationLinks.some(link => link.status === 'marginal') ? 'warning.main' : 'error.main',
                     ...(radioProfile.kerbalism && {
                       efficiency: success.bestStationDampedStrength === null ? undefined : signalPercent(success.bestStationDampedStrength),
                       rate: success.bestStationSignalStrength === null ? 'No surface' : rateValue(clientBaseRate, stationRate),
@@ -536,6 +541,7 @@ function RelayContent({ pack, initialBodyId, onClose }: Omit<RelayPlannerDialogP
             gridTemplateAreas: '"configuration plan" "instructions plan"', gridTemplateRows: 'auto 1fr' } }}>
           <Stack component="section" spacing={1.1} sx={{ ...signalPanel, gridArea: 'configuration' }}>
             <SignalSection number={1}>Deployment configuration</SignalSection>
+            <Stack spacing={.45} sx={{ pt: .5 }}>{bodyField}{bodyContext}</Stack>
             {!advanced && deploymentSettingsActive && <AdvancedSettingsNotice onOpen={() => openAdvanced(bodyOverrides ? 'body' : 'deployment')} />}
             <ToggleButtonGroup exclusive fullWidth aria-label="Carrier orbit" value={deploymentMode} onChange={(_, value: typeof deploymentMode | null) => { if (value) setDeploymentMode(value) }}
               sx={{ '& .MuiToggleButton-root': { flex: 1, minHeight: 40, py: .5, px: .5, fontSize: 12 } }}>
@@ -577,6 +583,7 @@ function RelayContent({ pack, initialBodyId, onClose }: Omit<RelayPlannerDialogP
       {body && tab === 'body' && <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 1.5, alignItems: 'start', '@media (min-width: 600px)': { gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)' } }}>
         <Box role="tabpanel" id="relay-body-panel" aria-labelledby="relay-body-tab" sx={{ minWidth: 0, containerType: 'inline-size' }}>
           <Stack spacing={1}>
+            <Stack spacing={.45} sx={{ ...signalPanel, pt: 1.65 }}>{bodyField}{bodyContext}</Stack>
             {advanced ? <>
             <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: .5 }}>
               <Typography component="h3" sx={{ fontSize: 14, fontWeight: 500, lineHeight: 1.4 }}>{preset ? current.edited ? 'Edited reference body data' : 'Reference body preset' : 'Enter body data for this system'}</Typography>
@@ -604,24 +611,22 @@ function RelayContent({ pack, initialBodyId, onClose }: Omit<RelayPlannerDialogP
               <RelayBodyReference bodyName={body?.name ?? 'Selected body'} values={current} reference={Boolean(preset) && !bodyOverrides} onEdit={() => openAdvanced('body')} />
               {bodySettingsActive && <AdvancedSettingsNotice onOpen={() => openAdvanced('body')} />}
             </>}
-            <Box component="details" sx={{ fontSize: 12, color: 'text.secondary', '& summary': { cursor: 'pointer', color: 'primary.main', minHeight: 32, py: .25 } }}>
-              <Box component="summary">Body field guide</Box>
+            <NetworkDetails summary="Body field guide">
               <Typography sx={{ mt: .5, fontSize: 12, lineHeight: 1.4 }}>Body radius is the distance from the center to the surface. Atmosphere height is measured above that surface. Gravitational parameter (GM) describes the body's gravity for orbit calculations. It uses m³/s², not the surface-gravity value in m/s².</Typography>
               <Typography sx={{ mt: .5, fontSize: 12, lineHeight: 1.4 }}>Sphere of influence is the radius of the region where KSP uses this body's gravity, measured from its center. Leave it blank if unknown. Occlusion chooses the radius used to block radio signals; it does not resize the body or atmosphere. Range multiplier scales antenna link distances to match your CommNet settings.</Typography>
               <Typography sx={{ mt: .5, fontSize: 12, lineHeight: 1.45 }}>The approximate summaries make long values easier to read. The fields keep every entered digit, and calculations use those full values.</Typography>
-            </Box>
-            <Box component="details" sx={{ fontSize: 12, color: 'text.secondary', '& summary': { cursor: 'pointer', color: 'primary.main', minHeight: 32, py: .25 } }}>
-              <Box component="summary">Body data and radio sources</Box>
+            </NetworkDetails>
+            <NetworkDetails summary="Body data and radio sources">
               <Stack spacing={.75} sx={{ mt: .5 }}>
                 {source && <Link href={source.url} target="_blank" rel="noreferrer" sx={{ fontSize: 12, lineHeight: 1.45, overflowWrap: 'anywhere' }}>{source.title}</Link>}
                 {radioProfile.sources.filter(reference => reference.id.startsWith('commnet-rss-') || reference.id.startsWith('commnet-kerbalism-') || reference.id.startsWith('commnet-pbc-')).map(reference => <Link key={reference.id} href={reference.url} target="_blank" rel="noreferrer" sx={{ fontSize: 12, lineHeight: 1.45, overflowWrap: 'anywhere' }}>{reference.title}</Link>)}
                 {!source && <Typography sx={{ fontSize: 12, lineHeight: 1.45 }}>No built-in body source is available. These body values are supplied by you.</Typography>}
               </Stack>
-            </Box>
+            </NetworkDetails>
           </Stack>
         </Box>
 
-        <Box sx={{ minWidth: 0, display: { xs: 'none', sm: 'block' } }}>
+        <Box sx={signalPanel}>
           {success
             ? <RelayDiagram input={input} result={success} bodyName={body.name} bodyColor={body.color} kerbalism={radioProfile.kerbalism} onRotate={() => setPhase(value => (value + 15) % 360)} />
             : <Box sx={{ minHeight: 130, height: '100%', display: 'flex', flexDirection: 'column', gap: .75, alignItems: 'center', justifyContent: 'center', px: 2, border: '1px dashed', borderColor: 'divider', borderRadius: 1 }}><Typography sx={{ textAlign: 'center', color: 'text.secondary', fontSize: 12 }}>{result.status === 'invalid' ? result.errors[0] : 'Enter valid body and orbit data to preview the relay positions.'}</Typography>{!advanced && invalidSettingsSection('body') !== 'body' && <Button size="small" onClick={() => openAdvanced(invalidSettingsSection('body'))} sx={{ minHeight: 32, fontSize: 12 }}>Fix radio settings in Advanced mode</Button>}</Box>}
@@ -650,7 +655,7 @@ function RelayContent({ pack, initialBodyId, onClose }: Omit<RelayPlannerDialogP
         <Button variant="contained" disabled={!customValid} onClick={applyCustom}>Apply</Button>
       </DialogActions>
     </Dialog>}
-    {editingArray && <AntennaArrayDialog open useMuiPowerTooltip role={editingArray.role} entries={editingArray.entries} antennas={vesselAntennas} radioLabel={radioProfile.name} onApply={applyArray} onClose={() => setEditingArray(null)} />}
+    {editingArray && <AntennaArrayDialog open role={editingArray.role} entries={editingArray.entries} antennas={vesselAntennas} radioLabel={radioProfile.name} onApply={applyArray} onClose={() => setEditingArray(null)} />}
   </>
 }
 

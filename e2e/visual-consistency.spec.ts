@@ -1,0 +1,165 @@
+import { setBreakdown } from './helpers/breakdownDisclosure'
+import { expect, test } from '@playwright/test'
+
+test('keeps precise maneuver details accessible with a keyboard tooltip', async ({ page }) => {
+  await page.goto('./')
+  const system = page.getByRole('group', { name: 'Planet pack' })
+  await expect(system.getByRole('button', { name: 'Stock', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  const map = page.getByRole('main', { name: 'Interactive Delta-V map' })
+  const origin = map.locator('[data-node-id="stock:kerbin:surface"]')
+  const destination = map.locator('[data-node-id="stock:mun:surface"]')
+  await expect(map.locator('svg title')).toHaveCount(0)
+  await origin.press('Enter')
+  await destination.press('Enter')
+  await expect(origin).toHaveAttribute('aria-pressed', 'true')
+  await expect(destination).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
+  await setBreakdown(page, true)
+
+  const breakdown = page.getByRole('region', { name: 'Maneuver breakdown panel' })
+  const firstManeuver = breakdown.getByRole('listitem').first()
+  await expect(firstManeuver).toHaveAccessibleDescription(/3,400 m\/s/)
+  await expect(firstManeuver).not.toHaveAttribute('title')
+  await breakdown.getByRole('button', { name: 'Close breakdown' }).focus()
+  await page.keyboard.press('Tab')
+  await expect(firstManeuver).toBeFocused()
+  await expect(firstManeuver).toHaveCSS('outline-style', 'solid')
+  await expect(page.getByRole('tooltip', { name: /Kerbin ascent: 3,400 m\/s/ })).toBeVisible()
+})
+
+for (const viewport of [{ width: 1920, height: 980 }, { width: 320, height: 568 }, { width: 667, height: 375 }]) {
+  test(`keeps the mission dock and map stable across route changes at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await page.goto('./')
+    await page.evaluate(() => document.fonts.ready)
+    const footer = page.getByRole('contentinfo')
+    const map = page.locator('[data-map-viewport]')
+    const height = async () => [(await footer.boundingBox())?.height, (await map.boundingBox())?.height]
+    const initial = await height()
+    const unchanged = async () => expect(await height()).toEqual(initial)
+    const stops = page.getByRole('button', { name: 'Stops (0)', exact: true })
+    const clear = page.getByRole('button', { name: 'Clear route', exact: true })
+    const origin = page.getByRole('button', { name: 'Choose origin', exact: true })
+    const destination = page.getByRole('button', { name: 'Choose destination', exact: true })
+    await expect(stops).toBeVisible()
+    await expect(origin).toHaveCSS('border-top-color', 'rgb(114, 199, 240)')
+    await expect(destination).toHaveCSS('border-top-color', 'rgb(41, 53, 72)')
+    if (viewport.width >= 900) {
+      const stopsBox = (await stops.boundingBox())!
+      const clearBox = (await clear.boundingBox())!
+      const reserve = (await page.getByText('Delta-V reserve', { exact: true }).boundingBox())!
+      const stock = (await page.getByRole('button', { name: 'Stock', exact: true }).boundingBox())!
+      expect(stopsBox.y).toBeCloseTo(clearBox.y)
+      expect(stopsBox.height).toBeCloseTo(clearBox.height)
+      expect(Math.abs(stopsBox.width - clearBox.width)).toBeLessThan(1)
+      expect(Math.abs(stopsBox.y + stopsBox.height - stock.y - stock.height)).toBeLessThanOrEqual(1)
+      expect(clearBox.x).toBeGreaterThan(stopsBox.x)
+      expect(reserve.y).toBeGreaterThan(stopsBox.y + stopsBox.height)
+    }
+    await page.locator('[data-node-id="stock:kerbin:surface"]').press('Enter')
+    await expect(destination).toHaveCSS('border-top-color', 'rgb(231, 189, 123)')
+    await expect(destination).toHaveCSS('border-left-width', '1px')
+    await expect(origin).toHaveCSS('border-top-color', 'rgb(41, 53, 72)')
+    await unchanged()
+    await page.locator('[data-node-id="stock:mun:surface"]').press('Enter')
+    await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
+    await unchanged()
+    await page.getByRole('slider', { name: 'Delta-V reserve' }).press('End')
+    await expect(page.getByTestId('route-total')).toHaveText('10,240 m/s')
+    await unchanged()
+    await page.getByRole('button', { name: 'Swap origin and destination' }).click()
+    await unchanged()
+    await page.getByRole('button', { name: 'Round trip', exact: true }).click()
+    await unchanged()
+
+    const disclosure = page.getByRole('button', { name: 'Show breakdown', exact: true })
+    await disclosure.press('Space')
+    await expect(page.getByRole('button', { name: 'Hide breakdown', exact: true })).toHaveAttribute('aria-expanded', 'true')
+    const panel = page.getByRole('region', { name: 'Maneuver breakdown panel' })
+    await expect(panel).toHaveAttribute('id', 'maneuver-breakdown-panel')
+    await panel.getByRole('button', { name: 'Close breakdown' }).focus()
+    await page.keyboard.press('Escape')
+    await expect(disclosure).toBeFocused()
+    await expect(disclosure).toHaveAttribute('aria-expanded', 'false')
+    await expect(panel).not.toBeVisible()
+    await clear.click()
+    await expect(page.getByTestId('route-total')).toHaveCount(0)
+    await unchanged()
+  })
+}
+
+for (const viewport of [{ width: 1920, height: 1080 }, { width: 2560, height: 1440 }]) {
+  test(`highlights map node hover without moving it at ${viewport.width}×${viewport.height}`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await page.goto('./')
+    await page.evaluate(() => document.fonts.ready)
+    const node = page.locator('[data-node-id="stock:kerbin:surface"]')
+    const circle = node.locator('.state-circle')
+    const ring = node.locator('.focus-ring')
+    const geometry = () => node.evaluate(el => ({
+      transform: el.getAttribute('transform'),
+      parts: [...el.querySelectorAll('rect, circle, text')].map(part => {
+        const { x, y, width, height } = part.getBoundingClientRect()
+        const { fill, filter, r, strokeWidth } = getComputedStyle(part)
+        return { x, y, width, height, fill: part.matches('.state-circle') ? undefined : fill, filter, r, strokeWidth }
+      }),
+    }))
+
+    for (const selected of [false, true]) {
+      if (selected) {
+        await node.press('Enter')
+        await expect(node).toHaveAttribute('aria-pressed', 'true')
+        await node.blur()
+        await expect(circle).toHaveCSS('stroke-width', '2.5px')
+      }
+      const initial = await geometry()
+      const { fill, stroke } = await circle.evaluate(el => {
+        const style = getComputedStyle(el)
+        return { fill: style.fill, stroke: style.stroke }
+      })
+      for (let repeat = 0; repeat < 3; repeat++) {
+        await circle.hover()
+        await expect(ring).toHaveCSS('opacity', '0')
+        await expect(circle).not.toHaveCSS('stroke', stroke)
+        if (selected) await expect(circle).toHaveCSS('fill', fill)
+        else await expect(circle).not.toHaveCSS('fill', fill)
+        expect(await geometry()).toEqual(initial)
+        await page.mouse.move(0, 0)
+        await expect(circle).toHaveCSS('stroke', stroke)
+        await expect(circle).toHaveCSS('fill', fill)
+        expect(await geometry()).toEqual(initial)
+      }
+    }
+
+    await node.focus()
+    await expect(ring).toHaveCSS('opacity', '1')
+  })
+}
+
+test('centers the relay planner and shares the body below the tabs', async ({ page }) => {
+  const viewport = { width: 2560, height: 1440 }
+  await page.setViewportSize(viewport)
+  await page.goto('./')
+  await page.getByRole('button', { name: 'CommNet relay planner', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'CommNet relay planner' })
+  const tabs = dialog.getByRole('tablist', { name: 'Relay planner sections' })
+  const body = dialog.getByRole('combobox', { name: 'Relay body' })
+  await dialog.getByRole('tab', { name: 'Deployment' }).click()
+  const tabOffset = await tabs.evaluate(el => el.getBoundingClientRect().top - el.closest('[role="dialog"]')!.getBoundingClientRect().top)
+  await body.click()
+  await page.getByRole('option', { name: 'Mun', exact: true }).click()
+  for (const name of ['Body data', 'Signals', 'Network', 'Deployment']) {
+    await dialog.getByRole('tab', { name, exact: true }).click()
+    await expect.poll(() => tabs.evaluate(el => {
+      const paper = el.closest('[role="dialog"]')!.getBoundingClientRect()
+      return [Math.round(paper.x * 2 + paper.width), Math.round(paper.y * 2 + paper.height), Math.round(el.getBoundingClientRect().top - paper.top)]
+    })).toEqual([viewport.width, viewport.height, Math.round(tabOffset)])
+    if (name === 'Signals') {
+      await expect(body).toHaveCount(0)
+    } else {
+      await expect(body).toHaveText('Mun')
+      const navigation = (await tabs.boundingBox())!
+      expect((await body.boundingBox())!.y).toBeGreaterThanOrEqual(navigation.y + navigation.height)
+    }
+  }
+})

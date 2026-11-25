@@ -1,4 +1,6 @@
-import { Alert, Box, Button, Typography } from '@mui/material'
+import { Alert, Box, Button, Tooltip, Typography } from '@mui/material'
+import { surfaces } from '../theme'
+import { signalPanel } from './signalPanel'
 
 interface RelayBodyReferenceProps {
   bodyName: string
@@ -42,8 +44,8 @@ export default function RelayBodyReference({ bodyName, values, reference, onEdit
   const invalidSoi = values.soi.trim() !== '' && !valid(values.soi, 'soi')
   const missingSoi = values.soi.trim() === ''
 
-  return <Box component="section" aria-label={`${bodyName} body data`} data-testid="relay-body-reference" sx={{ minWidth: 0 }}>
-    <Typography component="h3" sx={{ m: 0, mb: 1, fontSize: 14, fontWeight: 500, lineHeight: 1.4 }}>
+  return <Box component="section" aria-label={`${bodyName} body data`} data-testid="relay-body-reference" sx={signalPanel}>
+    <Typography component="h3" sx={{ m: 0, mb: 1, fontSize: 17, fontWeight: 650, lineHeight: 1.4 }}>
       {reference ? 'Reference body data' : 'Custom body data'}
     </Typography>
     {requiredIssues.length > 0 && <Alert severity="warning" sx={{ mb: 1.25, py: .5, minWidth: 0, fontSize: 12, lineHeight: 1.45, '& .MuiAlert-message': { minWidth: 0, overflowWrap: 'anywhere' } }}>
@@ -56,14 +58,16 @@ export default function RelayBodyReference({ bodyName, values, reference, onEdit
       {fields.map(field => {
         const raw = values[field.key]
         const hasValue = valid(raw, field.key)
-        return <Box key={field.key} sx={{ px: 1, py: .75, minWidth: 0, border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: '#080f2145' }}>
+        const exact = hasValue ? `Full value: ${raw} ${field.unit}` : undefined
+        const value = <Box component="output" aria-label={field.label} data-testid={`relay-body-reference-${field.key}`}
+          aria-description={exact} tabIndex={hasValue ? 0 : undefined}
+          sx={{ display: 'block', fontSize: 15, fontWeight: 600, lineHeight: 1.4, fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere', color: !hasValue && raw.trim() ? 'secondary.main' : 'text.primary', '&:focus-visible': { outline: `2px solid ${surfaces.focus}`, outlineOffset: 2 } }}>
+          {display(raw, field.key)}{hasValue && <> <Box component="span" sx={{ whiteSpace: 'nowrap' }}>{field.unit}</Box></>}
+        </Box>
+        return <Box key={field.key} sx={{ px: 1, py: .75, minWidth: 0, border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: surfaces.panel }}>
           <Typography component="dt" sx={{ fontSize: 11.5, lineHeight: 1.35, color: 'text.secondary' }}>{field.label}</Typography>
           <Typography component="dd" sx={{ m: 0, mt: .375, minWidth: 0 }}>
-            <Box component="output" aria-label={field.label} data-testid={`relay-body-reference-${field.key}`}
-              title={hasValue ? `Full value: ${raw} ${field.unit}` : undefined}
-              sx={{ display: 'block', fontSize: 14, fontWeight: 500, lineHeight: 1.4, fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere', color: !hasValue && raw.trim() ? 'secondary.main' : 'text.primary' }}>
-              {display(raw, field.key)}{hasValue ? ` ${field.unit}` : ''}
-            </Box>
+            {exact ? <Tooltip describeChild disableInteractive title={<span>{exact}</span>}>{value}</Tooltip> : value}
           </Typography>
         </Box>
       })}
