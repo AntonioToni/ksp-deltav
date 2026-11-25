@@ -89,7 +89,7 @@ for (const viewport of [{ width: 1920, height: 980 }, { width: 320, height: 568 
 }
 
 for (const viewport of [{ width: 1920, height: 1080 }, { width: 2560, height: 1440 }]) {
-  test(`limits map node hover to the border at ${viewport.width}×${viewport.height}`, async ({ page }) => {
+  test(`highlights map node hover without moving it at ${viewport.width}×${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport)
     await page.goto('./')
     await page.evaluate(() => document.fonts.ready)
@@ -101,7 +101,7 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 2560, height: 14
       parts: [...el.querySelectorAll('rect, circle, text')].map(part => {
         const { x, y, width, height } = part.getBoundingClientRect()
         const { fill, filter, r, strokeWidth } = getComputedStyle(part)
-        return { x, y, width, height, fill, filter, r, strokeWidth }
+        return { x, y, width, height, fill: part.matches('.state-circle') ? undefined : fill, filter, r, strokeWidth }
       }),
     }))
 
@@ -113,14 +113,20 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 2560, height: 14
         await expect(circle).toHaveCSS('stroke-width', '2.5px')
       }
       const initial = await geometry()
-      const stroke = await circle.evaluate(el => getComputedStyle(el).stroke)
+      const { fill, stroke } = await circle.evaluate(el => {
+        const style = getComputedStyle(el)
+        return { fill: style.fill, stroke: style.stroke }
+      })
       for (let repeat = 0; repeat < 3; repeat++) {
         await circle.hover()
         await expect(ring).toHaveCSS('opacity', '0')
         await expect(circle).not.toHaveCSS('stroke', stroke)
+        if (selected) await expect(circle).toHaveCSS('fill', fill)
+        else await expect(circle).not.toHaveCSS('fill', fill)
         expect(await geometry()).toEqual(initial)
         await page.mouse.move(0, 0)
         await expect(circle).toHaveCSS('stroke', stroke)
+        await expect(circle).toHaveCSS('fill', fill)
         expect(await geometry()).toEqual(initial)
       }
     }

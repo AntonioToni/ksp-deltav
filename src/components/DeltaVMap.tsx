@@ -194,10 +194,11 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
         sx={{
           display: 'block', width: '100%', height: '100%', maxWidth: maximumSize.width, maxHeight: maximumSize.height, minHeight: 0, flex: '0 1 auto', overflow: 'hidden',
           '& .map-node': { cursor: 'pointer', outline: 'none' },
-          '& .map-node .state-circle': { transition: 'stroke-width 120ms ease, stroke-opacity 120ms ease' },
+          '& .map-node .state-circle': { transition: 'fill 120ms ease, stroke 120ms ease, stroke-width 120ms ease, stroke-opacity 120ms ease' },
           '& .map-node .focus-ring': { opacity: 0 },
           '& .map-node:focus-visible .focus-ring': { opacity: 1 },
           '& .map-node:hover .state-circle': { stroke: 'color-mix(in srgb, var(--node-stroke) 82%, white)', strokeOpacity: 1 },
+          '& .map-node[aria-pressed="false"]:hover .state-circle': { fill: 'color-mix(in srgb, var(--node-fill) 92%, white)' },
           '& .route-flow-trail': {
             strokeDashoffset: 'var(--route-flow-from)',
             animation: `${routeTravel} var(--route-flow-duration) linear infinite`,
@@ -324,6 +325,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           const selected = start || end || stop
           const body = bodyById.get(node.bodyId)
           const color = end ? destinationColor : start ? originColor : stop ? waypointColor : body?.color ?? '#a7aaba'
+          const fill = selected ? color : routeNodes.has(node.id) ? '#354355' : surfaces.inset
           const hub = node.id === layout.hubId && mode !== 'portrait'
           const radius = hub ? layout.radius + 9 : layout.radius
           const description = [
@@ -348,7 +350,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
             <rect x={-layout.hitRadius} y={-layout.hitRadius} width={layout.hitRadius * 2} height={layout.hitRadius * 2} fill="transparent" rx={8} />
             {selected && <circle r={radius + 5} fill={color} fillOpacity={0.12} />}
             <circle className="focus-ring" r={radius + 6} fill="none" stroke="#f2f4fa" strokeWidth={2} />
-            <circle className="state-circle" r={radius} fill={selected ? color : routeNodes.has(node.id) ? '#354355' : surfaces.inset} stroke={color} strokeWidth={selected ? 2.5 : 1.5} strokeOpacity={selected || routeNodes.has(node.id) ? 1 : 0.85} style={{ '--node-stroke': color } as CSSProperties} />
+            <circle className="state-circle" r={radius} fill={fill} stroke={color} strokeWidth={selected ? 2.5 : 1.5} strokeOpacity={selected || routeNodes.has(node.id) ? 1 : 0.85} style={{ '--node-stroke': color, '--node-fill': fill } as CSSProperties} />
             {hub ? <>
               <text y={-3} textAnchor="middle" fill={selected ? '#20212d' : '#e2e4ed'} fontSize={Math.min(13, radius * 1.7 / Math.max(1, (body?.name.length ?? 3) * 0.6))} fontWeight={600} pointerEvents="none">{body?.name ?? 'Hub'}</text>
               <text y={13} textAnchor="middle" fill={selected ? '#20212d' : '#b2b7c7'} fontSize={12} pointerEvents="none">{node.kind === 'encounter' ? 'escape' : stateNames[node.kind]}</text>
