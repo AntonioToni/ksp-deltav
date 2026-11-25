@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Alert, Box, Stack, Table, TableBody, TableCell, TableHead, TableRow, Tooltip, Typography } from '@mui/material'
+import { relayStatusColor } from '../theme'
 import type { SuccessfulRelayPlan } from '../types/relay'
 import { SignalSection } from './SignalEnvelope'
 import { signalPanel } from './signalPanel'
@@ -10,9 +11,6 @@ const coverageLabels = {
 } as const
 const ringLabels = {
   available: 'Available', marginal: 'At limit', blocked: 'Body blocks links', 'out-of-range': 'Out of range',
-} as const
-export const relayStatusColor = {
-  available: 'success.main', marginal: 'warning.main', blocked: 'error.main', 'out-of-range': 'error.main',
 } as const
 const efficiencyHelp = 'Kerbalism transmission efficiency is S^k. It scales science rate without changing raw CommNet signal strength.'
 const scienceHelp = 'Science transmitted per second on this hop after transmission efficiency, Antenna speed and any minimum. Expressed in decimal bytes per second.'

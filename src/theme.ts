@@ -20,6 +20,10 @@ export const diagramColors = {
   unavailable: '#ee9a92',
 } as const
 
+export const relayStatusColor = {
+  available: 'success.main', marginal: 'warning.main', blocked: 'error.main', 'out-of-range': 'error.main',
+} as const
+
 const focus = { outline: `2px solid ${surfaces.focus}`, outlineOffset: 2 }
 
 export const theme = createTheme({
