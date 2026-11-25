@@ -6,7 +6,7 @@ export const deployment = resolveDeploymentContext({
   production: import.meta.env.PROD,
 })
 
-/** All future analytics integrations must use this gate before initialization.
+/** Analytics integrations must use this gate and verify the runtime location before initialization.
  * Preview HTML additionally blocks analytics transports with its CSP. */
 export const analyticsEnabled = deployment.analyticsEnabled
 

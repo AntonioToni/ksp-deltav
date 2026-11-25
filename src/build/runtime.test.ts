@@ -16,7 +16,7 @@ function storage() {
 }
 
 describe('Preview runtime protections and application storage', () => {
-  it('leaves production keys untouched and permits a future analytics initializer only in production', async () => {
+  it('leaves production keys untouched and marks the production build eligible for analytics', async () => {
     const context = await runtime()
     expect(context.analyticsEnabled).toBe(true)
     expect(context.appStorageKey('ksp-deltav:relay-planner-mode')).toBe('ksp-deltav:relay-planner-mode')

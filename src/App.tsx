@@ -41,9 +41,22 @@ import { describeManeuverBasis, summarizeBudgetBasis } from './utils/estimateBas
 import { referenceParkingStops } from './utils/referenceParking'
 import { atmosphericRouteContexts } from './utils/atmosphericContext'
 import { deployment } from './build/runtime'
+import { trackAnalyticsEvent, type AnalyticsEvent, type SystemEvent } from './build/analytics'
 import { surfaces } from './theme'
 
 const format = new Intl.NumberFormat('en-US')
+function systemEvent(packId: string): SystemEvent {
+  switch (packId) {
+    case 'stock': return 'system-stock'
+    case 'opm': return 'system-opm'
+    case 'rss': return 'system-rss'
+    case 'stock-kcalbeloh':
+    case 'stock-kcalbeloh-no-wormholes': return 'system-stock-kcalbeloh'
+    case 'opm-kcalbeloh':
+    case 'opm-kcalbeloh-no-wormholes': return 'system-opm-kcalbeloh'
+    default: return 'system-custom'
+  }
+}
 const compactBreakdown = '@media (max-height: 500px), (max-width: 699px) and (max-height: 650px)'
 const selectorGroupStyles = {
   display: 'flex', width: '100%', border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: surfaces.inset,
@@ -113,6 +126,7 @@ export default function App() {
   const [redundancy, setRedundancy] = useState(0)
   const [showReserveHelp, setShowReserveHelp] = useState(false)
   const [missionMode, setMissionMode] = useState<MissionMode>('one-way')
+  const missionStarted = useRef(false)
   const roundTrip = missionMode === 'round-trip'
   const returnOnly = missionMode === 'return-only'
   const [breakdownLeg, setBreakdownLeg] = useState<'outbound' | 'return'>('outbound')
@@ -135,6 +149,15 @@ export default function App() {
     () => startId !== null && endId !== null ? findMissionRoute(graph, startId, endId, missionMode, waypointIds) : null,
     [graph, startId, endId, missionMode, waypointIds],
   )
+  const missionSucceeded = route?.status === 'success'
+  useEffect(() => {
+    // Observe the committed result only after the user has chosen a map point.
+    // Reserve changes and intermediate calculations do not trigger this effect.
+    if (missionStarted.current && missionSucceeded) {
+      trackAnalyticsEvent('mission-calculated')
+      trackAnalyticsEvent(`mission-${missionMode}`)
+    }
+  }, [missionSucceeded, missionMode])
   const compareAtmosphere = route?.status === 'success' && route.legs.some(({ edge }) => adjustments.has(edge.id))
   const referenceRoute = useMemo(
     () => compareAtmosphere && startId !== null && endId !== null ? findMissionRoute(allowanceGraph, startId, endId, missionMode, waypointIds) : null,
@@ -219,7 +242,13 @@ export default function App() {
     setShowInfo(true)
   }
 
+  function recordPlannerUse(event?: AnalyticsEvent) {
+    trackAnalyticsEvent(systemEvent(pack.id))
+    if (event) trackAnalyticsEvent(event)
+  }
+
   function openAtmosphere(bodyId: string | null = primaryAtmosphericContext?.body.id ?? null) {
+    recordPlannerUse('landing-capture-opened')
     if (selection === 'stop') setSelection(previousSelection.current)
     setAtmosphereBodyId(bodyId)
     setShowStops(false)
@@ -267,6 +296,8 @@ export default function App() {
   }
 
   function selectNode(id: string) {
+    missionStarted.current = true
+    recordPlannerUse()
     setMapFocusNodeId(id)
     resetDetails()
     if (selection === 'stop') {
@@ -307,6 +338,11 @@ export default function App() {
     setShowRelays(false)
     setShowAllowances(false)
     resetDetails()
+    return true
+  }
+
+  function selectPack(id: string) {
+    if (changePack(id)) trackAnalyticsEvent(systemEvent(id))
   }
 
   function storeCustomPacks(packs: PlanetPack[]) {
@@ -329,6 +365,7 @@ export default function App() {
   }
 
   function reset() {
+    missionStarted.current = false
     setStartId(null)
     setMapFocusNodeId(null)
     setEndId(null)
@@ -398,6 +435,7 @@ export default function App() {
               setShowBreakdown(false)
               setShowAtmosphere(false)
               setShowInfo(false)
+              recordPlannerUse('relays-opened')
               setShowRelays(true)
             }} sx={{ ...headerButton, color: 'primary.main' }}>
               <SatelliteAltRounded sx={{ fontSize: 17 }} />
@@ -444,7 +482,7 @@ export default function App() {
           <Box sx={{ gridArea: 'selectors', display: 'grid', gridTemplateColumns: 'minmax(0, .78fr) minmax(0, 1fr)', gap: { xs: .75, sm: 1.5 }, width: '100%', maxWidth: 560, minWidth: 0, [desktopDock]: { alignSelf: 'end' } }}>
             <Box sx={{ minWidth: 0 }}>
               <Typography aria-description={pack.name} sx={{ mb: .25, fontSize: 10, lineHeight: 1.1, color: 'text.secondary', letterSpacing: '.06em', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', '@media (max-height: 500px)': { display: 'none' } }}>{isCustomPack ? `System · ${pack.shortName ?? pack.name}` : activeAddons.length ? `System · + ${activeAddons.join(', ')}` : 'System'}</Typography>
-              <ToggleButtonGroup exclusive aria-label="Planet pack" value={isCustomPack ? 'custom' : getBasePackId(pack.id)} onChange={(_, value: string | null) => { if (value !== null && value !== 'custom') changePack(changeBaseConfiguration(pack.id, value)) }} sx={selectorGroupStyles}>
+              <ToggleButtonGroup exclusive aria-label="Planet pack" value={isCustomPack ? 'custom' : getBasePackId(pack.id)} onChange={(_, value: string | null) => { if (value !== null && value !== 'custom') selectPack(changeBaseConfiguration(pack.id, value)) }} sx={selectorGroupStyles}>
                 {primaryPlanetPacks.map(candidate => <Tooltip key={candidate.id} describeChild placement="top" disableInteractive title={<span>{candidate.name}</span>}>
                   <ToggleButton value={candidate.id}>{candidate.shortName ?? candidate.name}</ToggleButton>
                 </Tooltip>)}
@@ -460,7 +498,7 @@ export default function App() {
             </Box>
             <Box sx={{ minWidth: 0 }}>
               <Typography sx={{ mb: .25, fontSize: 10, lineHeight: 1.1, color: 'text.secondary', letterSpacing: '.06em', textTransform: 'uppercase', '@media (max-height: 500px)': { display: 'none' } }}>Trip</Typography>
-              <ToggleButtonGroup exclusive fullWidth aria-label="Mission mode" value={missionMode} onChange={(_, value: MissionMode | null) => { if (value !== null) { setMissionMode(value); resetDetails() } }} sx={{ ...selectorGroupStyles, '@media (max-width: 1199px)': { '& [aria-hidden]': { display: 'none' }, '& .MuiToggleButton-root': { gap: 0 } }, '@media (max-width: 359px)': { '& .MuiToggleButton-root': { fontSize: 11 } } }}>
+              <ToggleButtonGroup exclusive fullWidth aria-label="Mission mode" value={missionMode} onChange={(_, value: MissionMode | null) => { if (value !== null) { recordPlannerUse(`mission-${value}`); setMissionMode(value); resetDetails() } }} sx={{ ...selectorGroupStyles, '@media (max-width: 1199px)': { '& [aria-hidden]': { display: 'none' }, '& .MuiToggleButton-root': { gap: 0 } }, '@media (max-width: 359px)': { '& .MuiToggleButton-root': { fontSize: 11 } } }}>
               <ToggleButton value="one-way"><Box component="span" aria-hidden="true" sx={{ fontSize: 17, lineHeight: 1 }}>→</Box>One way</ToggleButton>
               <ToggleButton value="round-trip"><Box component="span" aria-hidden="true" sx={{ fontSize: 17, lineHeight: 1 }}>⇄</Box>Round trip</ToggleButton>
               <ToggleButton value="return-only"><Box component="span" aria-hidden="true" sx={{ fontSize: 17, lineHeight: 1 }}>←</Box>Return only</ToggleButton>
@@ -525,7 +563,7 @@ export default function App() {
             </Typography>
             <Button ref={breakdownToggle} size="small" aria-expanded={showBreakdown} aria-controls="maneuver-breakdown-panel"
               endIcon={<ExpandMoreRounded sx={{ fontSize: '16px !important', transform: showBreakdown ? 'rotate(180deg)' : undefined }} />}
-              onClick={() => setShowBreakdown(value => !value)}
+              onClick={() => { if (!showBreakdown) recordPlannerUse('mission-breakdown-opened'); setShowBreakdown(!showBreakdown) }}
               sx={{ minHeight: 28, px: .5, py: 0, fontSize: 12, whiteSpace: 'nowrap', '& .MuiButton-endIcon': { ml: .25, mr: 0 } }}>
               {showBreakdown ? 'Hide breakdown' : 'Show breakdown'}
             </Button>
@@ -536,6 +574,7 @@ export default function App() {
           }}>
             <Button variant="outlined" aria-label={selection === 'stop' ? 'Cancel stop selection' : `Stops (${waypointIds.length})`} aria-haspopup="dialog" aria-expanded={showStops}
               startIcon={<AltRouteRounded />} onClick={() => {
+                recordPlannerUse('mission-stops-opened')
                 if (selection === 'stop') setSelection(previousSelection.current)
                 setShowBreakdown(false)
                 setShowStops(true)
@@ -620,7 +659,7 @@ export default function App() {
 
       <StopsDialog open={showStops} pack={pack} waypointIds={waypointIds} startId={startId} endId={endId} onChange={changeStops} onClose={() => setShowStops(false)} onSelectOnMap={selectStopOnMap} />
 
-      <PlanetPacksDialog open={showPacks} currentPack={pack} customPacks={customPacks} storageWarning={customPackState.warning} onImport={importPack} onSelect={id => { changePack(id); setShowPacks(false) }} onRemove={removePack} onEditAllowances={() => { setShowPacks(false); setShowAllowances(true) }} onClose={() => setShowPacks(false)} />
+      <PlanetPacksDialog open={showPacks} currentPack={pack} customPacks={customPacks} storageWarning={customPackState.warning} onImport={importPack} onSelect={id => { selectPack(id); setShowPacks(false) }} onRemove={removePack} onEditAllowances={() => { setShowPacks(false); setShowAllowances(true) }} onClose={() => setShowPacks(false)} />
 
       <ConnectionAllowancesDialog open={showAllowances} pack={pack} plan={connectionPlan} onApply={options => { setConnectionPlan(options); setShowAllowances(false); resetDetails() }} onClose={() => setShowAllowances(false)} />
 
