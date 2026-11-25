@@ -167,12 +167,12 @@ project-level file disallows the preview prefix. Crawlers normally read
 prevent indexing. The preview's HTML `noindex` directive is the relevant
 per-page protection; previews must not be treated as private content.
 
-The shared `analyticsEnabled` build gate is false for previews. Future analytics
-integrations must check it before initialization. Preview HTML additionally
+The shared `analyticsEnabled` build gate is false for previews. GoatCounter also
+checks for the exact production origin and path before loading. Preview HTML
 uses a Content Security Policy that blocks fetch, XHR, and beacon connections,
 plus external scripts and images. Frames, workers, and form submissions are
-disabled; local assets and Material UI styles remain available. There is no
-analytics service in the current application.
+disabled. Local assets and Material UI styles remain available. See the
+[privacy guide](PRIVACY.md) for tracking and opt-out details.
 
 App-owned browser storage keys are prefixed per PR, for example
 `ksp-deltav:preview:pr-24:ksp-deltav:relay-planner-mode`. Production keys are

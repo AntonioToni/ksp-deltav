@@ -86,6 +86,9 @@ export default function EstimateInfoDialog(props: Props) {
   return <Dialog open={props.open} onClose={props.onClose} maxWidth="sm" fullWidth aria-labelledby="model-info-heading" sx={{ '& .MuiDialog-paper': { m: 1, width: 'calc(100% - 16px)', maxHeight: 'calc(100dvh - 16px)' } }}>
     <DialogTitle id="model-info-heading" sx={{ px: 1.5, py: 1, fontSize: 16 }}>About these estimates</DialogTitle>
     <Content key={`${props.pack.id}:${props.open}:${props.initialSection}`} {...props} />
-    <DialogActions sx={{ px: 1.5, py: .75, flexShrink: 0 }}><Button variant="contained" onClick={props.onClose} sx={{ minHeight: 36, px: 2, fontSize: 12 }}>Close</Button></DialogActions>
+    <DialogActions sx={{ px: 1.5, py: .75, flexShrink: 0, justifyContent: 'space-between' }}>
+      <Link href="https://github.com/AntonioToni/ksp-deltav/blob/main/docs/PRIVACY.md" target="_blank" rel="noreferrer" sx={{ fontSize: 12 }}>Privacy & analytics</Link>
+      <Button variant="contained" onClick={props.onClose} sx={{ minHeight: 36, px: 2, fontSize: 12 }}>Close</Button>
+    </DialogActions>
   </Dialog>
 }

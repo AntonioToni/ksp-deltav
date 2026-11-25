@@ -10,7 +10,7 @@ Supports **Stock**, **Outer Planets Mod (OPM)**, **Real Solar System (RSS)**,
 **Stock/OPM + Kcalbeloh**, and custom JSON planet packs.
 
 **[Open the planner](https://antoniotoni.github.io/ksp-deltav/)** ·
-[User guide](docs/USER_GUIDE.md) · [Report an issue](https://github.com/AntonioToni/ksp-deltav/issues)
+[User guide](docs/USER_GUIDE.md) · [Privacy](docs/PRIVACY.md) · [Report an issue](https://github.com/AntonioToni/ksp-deltav/issues)
 
 ## Highlights
 

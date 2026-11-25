@@ -204,3 +204,17 @@ test('enforces preview analytics restrictions for outbound scripts and both remo
   expect(result.violations.some(event => event.directive.startsWith('script-src'))).toBe(true)
   expect(escapedRequests).toEqual([])
 })
+
+test('keeps GoatCounter inactive during use of a local production build or PR preview', async ({ page }) => {
+  const attempted: string[] = []
+  await page.route(/https:\/\/(gc\.zgo\.at|ksp-deltav\.goatcounter\.com)\//, route => {
+    attempted.push(route.request().url())
+    return route.abort()
+  })
+  await page.goto('./')
+  await page.getByRole('button', { name: 'CommNet relay planner', exact: true }).click()
+  await relayDialog(page).getByRole('tab', { name: 'Signals', exact: true }).click()
+  await expect(relayDialog(page).getByRole('tab', { name: 'Signals', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.locator('script[data-goatcounter]')).toHaveCount(0)
+  expect(attempted).toEqual([])
+})

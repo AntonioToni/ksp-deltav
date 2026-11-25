@@ -5,6 +5,7 @@ import {
   ToggleButton, ToggleButtonGroup, Tooltip, Typography,
 } from '@mui/material'
 import CloseRounded from '@mui/icons-material/CloseRounded'
+import { trackAnalyticsEvent } from '../build/analytics'
 import type { CelestialBody, PlanetPack } from '../types/planner'
 import {
   commNetSources, findRelayBodyPreset,
@@ -431,10 +432,10 @@ function RelayContent({ pack, initialBodyId, onClose }: Omit<RelayPlannerDialogP
       <IconButton aria-label="Close relay planner" size="small" onClick={onClose} sx={{ order: { xs: 1, sm: 2 } }}><CloseRounded sx={{ fontSize: 19 }} /></IconButton>
     </DialogTitle>
     <Tabs value={tab} onChange={(_, value: typeof tab) => { setTab(value); if (value === 'signals') setSignalsOpened(true) }} aria-label="Relay planner sections" variant="fullWidth" sx={{ px: 1.5, minHeight: { xs: 40, sm: 32 }, flexShrink: 0, borderBottom: '1px solid', borderColor: 'divider', '& .MuiTab-root': { minHeight: { xs: 40, sm: 32 }, minWidth: 0, py: .5, px: 1, fontSize: 12, textTransform: 'none' } }}>
-      <Tab id="relay-network-tab" aria-controls="relay-network-panel" value="network" label="Network" disabled={!body} />
-      <Tab id="relay-deployment-tab" aria-controls="relay-deployment-panel" value="deployment" label="Deployment" disabled={!body} />
-      <Tab id="relay-body-tab" aria-controls="relay-body-panel" value="body" label="Body data" disabled={!body} />
-      <Tab id="relay-signals-tab" aria-controls="relay-signals-panel" value="signals" label="Signals" />
+      <Tab id="relay-network-tab" aria-controls="relay-network-panel" value="network" label="Network" disabled={!body} onClick={() => trackAnalyticsEvent('relays-network')} />
+      <Tab id="relay-deployment-tab" aria-controls="relay-deployment-panel" value="deployment" label="Deployment" disabled={!body} onClick={() => trackAnalyticsEvent('relays-deployment')} />
+      <Tab id="relay-body-tab" aria-controls="relay-body-panel" value="body" label="Body data" disabled={!body} onClick={() => trackAnalyticsEvent('relays-body-data')} />
+      <Tab id="relay-signals-tab" aria-controls="relay-signals-panel" value="signals" label="Signals" onClick={() => trackAnalyticsEvent('relays-signals')} />
     </Tabs>
     <DialogContent sx={{ p: 1.5, minWidth: 0, minHeight: 0, overflowY: 'auto', [compact]: { pb: 1 } }}>
       <Box role="tabpanel" id="relay-signals-panel" aria-labelledby="relay-signals-tab" hidden={tab !== 'signals'} sx={{ display: tab === 'signals' ? 'block' : 'none', minWidth: 0 }}>
