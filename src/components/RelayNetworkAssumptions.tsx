@@ -25,6 +25,7 @@ export default function RelayNetworkAssumptions({ profile, bodySource, radioSour
         <Typography component="h4" sx={{ fontSize: 14, fontWeight: 650 }}>Constellation geometry and coverage</Typography>
         <Typography>Relays are equally spaced on one circular equatorial orbit. Coverage measures the equatorial longitudes that can reach a relay by range and line of sight. It excludes the poles and says nothing about neighbor links or science throughput.</Typography>
         <Typography>The blue surface point samples the strongest hop at the selected rotation. Bodies without a landable surface have no surface link.</Typography>
+        <Typography>Over a full rotation the strongest hop is best directly under a relay and worst midway between relays. Both cases include the range and horizon limits. A zero worst case means the surface link can drop out.</Typography>
       </Box>
       <Box component="section">
         <Typography component="h4" sx={{ fontSize: 14, fontWeight: 650 }}>CommNet and antenna configuration</Typography>
