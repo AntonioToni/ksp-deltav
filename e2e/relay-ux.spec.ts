@@ -134,6 +134,12 @@ test('draws calculated lower and higher carrier ellipses with a fixed target orb
   await expect(metric(page, 'relay-periapsis')).toHaveText('136.8 km')
   await expect(metric(page, 'relay-apoapsis')).toHaveText('800 km')
   await expect(metric(page, 'relay-release-interval')).toHaveText('1h 1m 32s')
+  await expect(metric(page, 'relay-deployment-duration')).toHaveText('2h 3m 5s')
+  await expect(metric(page, 'deployment-steps').getByRole('listitem')).toHaveText([
+    /800 km/, /269\.3 m\/s retrograde/, /shared apoapsis.*269\.3 m\/s prograde/, /1h 1m 32s.*3 relays/,
+  ])
+  await expect(deployment(page).locator('title')).toHaveCount(0)
+  await expect(deployment(page).locator('[data-deployment-point="release"]')).toHaveAttribute('aria-label', 'Release point at shared apoapsis')
   expect(lower.carrier.x).toBeGreaterThan(lower.body.x)
   await button(page, 'Higher carrier').click()
   const higher = await expectGeometry(deployment(page), inputFor('stock:kerbin', 800, 'higher'))
@@ -142,6 +148,10 @@ test('draws calculated lower and higher carrier ellipses with a fixed target orb
   expect(higher.carrier.a).toBeGreaterThan(lower.carrier.a)
   await expect(metric(page, 'relay-apoapsis')).toHaveText('1,392 km')
   await expect(metric(page, 'relay-circularization')).toHaveText('133 m/s')
+  await expect(metric(page, 'deployment-steps').getByRole('listitem')).toHaveText([
+    /800 km/, /133 m\/s prograde/, /shared periapsis.*133 m\/s retrograde/, /2h 3m 5s.*3 relays/,
+  ])
+  await expect(deployment(page).locator('[data-deployment-point="release"]')).toHaveAttribute('aria-label', 'Release point at shared periapsis')
 })
 
 test('uses the selected body and retains the Network constellation and carrier mode across tabs', async ({ page }) => {
@@ -169,6 +179,7 @@ test('keeps surface, atmosphere, and clearance violations visible in the calcula
     await expectGeometry(deployment(page), inputFor('stock:kerbin', scenario.altitude, 'lower', scenario.margin))
     await expect(deployment(page)).toHaveAttribute('data-deployment-status', 'blocked')
     await expect(metric(page, 'relay-deployment-status')).toHaveText('Deployment blocked')
+    await expect(metric(page, 'deployment-steps')).toHaveCount(0)
   }
 })
 
@@ -187,6 +198,7 @@ test('shows sphere-of-influence failures, unchecked limits, and a marginal clear
   await section(page, 'Deployment')
   await expect(deployment(page)).toHaveAttribute('data-deployment-status', 'unchecked')
   await expect(metric(page, 'relay-deployment-status')).toHaveText('Outer orbit limit not checked')
+  await expect(metric(page, 'deployment-steps')).toHaveCount(0)
   const unchecked = await geometry(deployment(page))
   expect(unchecked.target).toEqual(blocked.target)
   expect(unchecked.carrier).toEqual(blocked.carrier)
@@ -196,7 +208,49 @@ test('shows sphere-of-influence failures, unchecked limits, and a marginal clear
   await field(page, 'Clearance margin').fill(String(marginKm))
   await expect(deployment(page)).toHaveAttribute('data-deployment-status', 'marginal')
   await expect(metric(page, 'relay-deployment-status')).toHaveText('Orbit at a limit')
+  await expect(metric(page, 'deployment-steps')).toHaveCount(0)
 })
+
+test('updates the release sequence with the inherited Network relay count', async ({ page }) => {
+  await choose(page, 'Relay count', '4 relays')
+  await section(page, 'Deployment')
+  await expect(metric(page, 'deployment-relay-count')).toHaveText('4 relays')
+  await expect(metric(page, 'deployment-relay-spacing')).toHaveText('90°')
+  await expect(metric(page, 'relay-release-interval')).toHaveText('1h 9m 14s')
+  await expect(metric(page, 'relay-deployment-duration')).toHaveText('3h 27m 41s')
+  await expect(metric(page, 'deployment-steps').getByRole('listitem').last()).toContainText('4 relays')
+  await button(page, 'Basic').click()
+  await expect(field(page, 'Clearance margin')).toHaveCount(0)
+  await expect(metric(page, 'deployment-relay-count')).toHaveText('4 relays')
+  const guide = planner(page).locator('summary', { hasText: 'Deployment field guide' })
+  await expect(planner(page).getByRole('heading', { name: 'Resonance and timing' })).toBeHidden()
+  await guide.press('Enter')
+  await expect(planner(page).getByRole('heading', { name: 'Resonance and timing' })).toBeVisible()
+  await expect(planner(page).getByRole('link', { name: 'Relay guide', exact: true })).toBeVisible()
+})
+
+for (const [width, height] of [[2560, 1440], [1920, 980], [1366, 768], [375, 812], [320, 568], [667, 375]]) {
+  test(`fits Deployment Basic controls and results at ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await button(page, 'Basic').click()
+    await section(page, 'Deployment')
+    const content = planner(page).locator('.MuiDialogContent-root')
+    const plan = metric(page, 'deployment-plan')
+    await expect(metric(page, 'deployment-steps').getByRole('listitem')).toHaveCount(4)
+    const bounds = await plan.boundingBox()
+    await button(page, 'Higher carrier').click()
+    expect((await plan.boundingBox())?.height).toBe(bounds?.height)
+    expect(await content.evaluate(element => element.scrollWidth)).toBeLessThanOrEqual(await content.evaluate(element => element.clientWidth + 1))
+    await expect(button(page, 'Close')).toBeInViewport({ ratio: 1 })
+    if (width >= 1920) {
+      expect(await content.evaluate(element => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1)
+      await expect(deployment(page)).toBeInViewport({ ratio: 1 })
+      await expect(metric(page, 'deployment-steps')).toBeInViewport({ ratio: 1 })
+    } else if (width < 850) {
+      expect((await plan.boundingBox())!.y).toBeLessThan((await metric(page, 'deployment-steps').boundingBox())!.y)
+    }
+  })
+}
 
 test('keeps full-precision body inputs while making their display and sources readable', async ({ page }) => {
   await section(page, 'Body data')

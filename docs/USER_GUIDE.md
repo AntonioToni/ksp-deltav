@@ -207,6 +207,15 @@ with either base system and wormhole setting. In Advanced, **Restore preset**
 returns edited body data to the reference values. The
 [relay guide](RELAYS.md) explains the calculations and supported data.
 
+Use **Deployment** to plan a carrier for the relay count set in Network.
+Compare **Lower carrier** and **Higher carrier**, check the orbit-validity
+banner, then read the release interval and first-to-last deployment time in
+**Deployment plan**. For an orbit that fits the entered limits, follow
+**Deployment instructions** for the injection burn, release apsis, and burn
+needed to circularize each relay. The burns are separate from your Delta-V
+mission budget. Advanced exposes the clearance margin, and the collapsed
+**Deployment field guide** explains the assumptions.
+
 **Radio setup** selects Stock CommNet, either RSS configuration, PBC, or the explicit
 **Kerbalism + CommNet**, **Kerbalism + RSS**, and **Kerbalism + RSS + CBK** presets
 for Kerbalism 3.44. RSS maps start with RSS antenna powers (20× stock) and stock
