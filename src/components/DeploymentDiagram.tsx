@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { Box, Stack, Typography, useMediaQuery } from '@mui/material'
+import { Box, Stack, Tooltip, Typography, useMediaQuery } from '@mui/material'
 import type { RelayNetworkInput, RelayResult } from '../utils/relay'
 
 interface DeploymentDiagramProps {
@@ -84,32 +84,22 @@ export default function DeploymentDiagram({ input, result, bodyName, bodyColor }
       data-testid="deployment-diagram" data-deployment-mode={deployment.mode} data-deployment-status={deployment.status}
       data-meters-to-pixels={scale} data-center-x={centerX} data-center-y={centerY}
       viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet"
-      sx={{ display: 'block', width: '100%', height: short ? 136 : compact ? 226 : 285, minHeight: short ? 0 : 180, maxHeight: 300, overflow: 'hidden', scrollMarginBlock: '2px' }}>
-      <title>{`${bodyName}: ${deployment.mode} carrier and circular relay orbit`}</title>
+      sx={{ display: 'block', width: '100%', height: short ? 136 : compact ? 226 : 255, minHeight: short ? 0 : 180, maxHeight: 300, overflow: 'hidden', scrollMarginBlock: '2px' }}>
+
       <desc id={`${prefix}-description`}>
         {`The body is at one focus of the carrier ellipse. The target orbit and carrier meet at the ${sharedName.toLowerCase()}, where relays are released and circularized. Body and orbits use one scale; markers are enlarged. Body radius ${distance(input.body.radiusM)}. Target altitude ${distance(input.altitudeM)} and period ${period(result.orbitalPeriodS)}. Carrier semi-major axis ${distance(deployment.semiMajorAxisM)}, periapsis altitude ${distance(deployment.periapsisAltitudeM)}, apoapsis altitude ${distance(deployment.apoapsisAltitudeM)}, and period ${period(deployment.carrierPeriodS)}. The first-to-last release duration is ${period(deployment.deploymentDurationS)}. Carrier injection uses ${number.format(deployment.injectionDeltaVMps)} m/s; each relay circularizes with ${number.format(deployment.relayCircularizationDeltaVMps)} m/s. The carrier marker is a static illustrative position, not a simulated time. ${deployment.issues.join(' ')}`}
       </desc>
       {shownBoundaries.map(boundary => <circle key={boundary.kind} cx={centerX} cy={centerY} r={boundary.radiusM * scale}
         fill={boundary.kind === 'atmosphere' ? '#88adc708' : 'none'} stroke={boundary.color} strokeWidth={1} strokeOpacity={.65} strokeDasharray={boundary.dash}
-        data-deployment-boundary={boundary.kind} data-radius-m={boundary.radiusM}>
-        <title>{`${boundary.name}: ${distance(boundary.radiusM)} from ${bodyName}'s center`}</title>
-      </circle>)}
+        data-deployment-boundary={boundary.kind} data-radius-m={boundary.radiusM} aria-label={`${boundary.name}: ${distance(boundary.radiusM)} from ${bodyName}'s center`} />)}
       <circle cx={centerX} cy={centerY} r={bodyRadius} fill={bodyColor} fillOpacity={.18} stroke={bodyColor} strokeWidth={1.25}
-        data-deployment-body-radius={input.body.radiusM}>
-        <title>{`${bodyName}'s physical radius: ${distance(input.body.radiusM)}`}</title>
-      </circle>
+        data-deployment-body-radius={input.body.radiusM} aria-label={`${bodyName}'s physical radius: ${distance(input.body.radiusM)}`} />
       <circle cx={centerX} cy={centerY} r={targetRadius} fill="none" stroke={targetColor} strokeWidth={1.7}
-        data-deployment-orbit="target" data-radius-m={result.orbitRadiusM}>
-        <title>{`Target circular relay orbit: ${distance(input.altitudeM)} above the surface`}</title>
-      </circle>
+        data-deployment-orbit="target" data-radius-m={result.orbitRadiusM} aria-label={`Target circular relay orbit: ${distance(input.altitudeM)} above the surface`} />
       <ellipse cx={ellipseX} cy={centerY} rx={semiMajorAxis} ry={semiMinorAxis} fill="none" stroke={orbitColor} strokeWidth={2}
-        strokeDasharray={orbitDash} data-deployment-orbit="carrier" data-semi-major-axis-m={deployment.semiMajorAxisM}>
-        <title>{`${deployment.mode === 'lower' ? 'Lower' : 'Higher'} carrier ellipse. ${statusLabel}.${deployment.issues.length ? ` ${deployment.issues.join(' ')}` : ''}`}</title>
-      </ellipse>
+        strokeDasharray={orbitDash} data-deployment-orbit="carrier" data-semi-major-axis-m={deployment.semiMajorAxisM} aria-label={`${deployment.mode === 'lower' ? 'Lower' : 'Higher'} carrier ellipse. ${statusLabel}.${deployment.issues.length ? ` ${deployment.issues.join(' ')}` : ''}`} />
       <line x1={centerX} y1={centerY} x2={radiusEnd.x} y2={radiusEnd.y} stroke={bodyColor} strokeOpacity={.8} strokeWidth={1} />
-      <path d={`M ${centerX - 2} ${centerY} H ${centerX + 2} M ${centerX} ${centerY - 2} V ${centerY + 2}`} stroke="#c9d5e5" strokeWidth={1}>
-        <title>{`${bodyName}'s center; the carrier ellipse has a focus here`}</title>
-      </path>
+      <path d={`M ${centerX - 2} ${centerY} H ${centerX + 2} M ${centerX} ${centerY - 2} V ${centerY + 2}`} stroke="#c9d5e5" strokeWidth={1} aria-label={`${bodyName}'s center; the carrier ellipse has a focus here`} />
       {bodyRadius >= 24 && <text x={centerX} y={centerY - 6} textAnchor="middle" fill="#d7e3f1" fontSize={labelSize}
         textLength={bodyName.length * 6.3 > bodyRadius * 1.65 ? bodyRadius * 1.65 : undefined} lengthAdjust="spacingAndGlyphs">{bodyName}</text>}
       <text x={centerX} y={centerY + bodyRadius + 16} textAnchor="middle" fill="#bacadd" fontSize={labelSize}>
@@ -118,21 +108,18 @@ export default function DeploymentDiagram({ input, result, bodyName, bodyColor }
       <path d={`M ${otherX} ${centerY - 7} L ${otherLabelX} 29`} fill="none" stroke="#a8b6c8" strokeOpacity={.55} strokeDasharray="2 3" />
       <text x={otherLabelX} y={20} textAnchor="middle" fill={orbitColor} fontSize={labelSize}>{otherName}</text>
       <circle cx={periapsisX} cy={centerY} r={4} fill="#142039" stroke={orbitColor} strokeWidth={1.7}
-        data-deployment-apsis="periapsis" data-altitude-m={deployment.periapsisAltitudeM}>
-        <title>{`Carrier periapsis: ${distance(deployment.periapsisAltitudeM)} above the surface`}</title>
-      </circle>
+        data-deployment-apsis="periapsis" data-altitude-m={deployment.periapsisAltitudeM} aria-label={`Carrier periapsis: ${distance(deployment.periapsisAltitudeM)} above the surface`} />
       <circle cx={apoapsisX} cy={centerY} r={4} fill="#142039" stroke={orbitColor} strokeWidth={1.7}
-        data-deployment-apsis="apoapsis" data-altitude-m={deployment.apoapsisAltitudeM}>
-        <title>{`Carrier apoapsis: ${distance(deployment.apoapsisAltitudeM)} above the surface`}</title>
-      </circle>
-      <circle cx={sharedX} cy={centerY} r={6} fill="#101b2f" stroke="#e9f5ff" strokeWidth={1.6} data-deployment-point="release">
-        <title>{`Shared ${sharedName.toLowerCase()}: release and burn point. Carrier injection ${number.format(deployment.injectionDeltaVMps)} m/s; each relay circularizes with ${number.format(deployment.relayCircularizationDeltaVMps)} m/s.`}</title>
-      </circle>
+        data-deployment-apsis="apoapsis" data-altitude-m={deployment.apoapsisAltitudeM} aria-label={`Carrier apoapsis: ${distance(deployment.apoapsisAltitudeM)} above the surface`} />
+      <Tooltip describeChild title={<span>{`Shared ${sharedName.toLowerCase()} · carrier injection ${deployment.mode === 'lower' ? 'retrograde' : 'prograde'} · relay circularization ${deployment.mode === 'lower' ? 'prograde' : 'retrograde'}`}</span>}>
+        <circle cx={sharedX} cy={centerY} r={6} fill="#101b2f" stroke="#e9f5ff" strokeWidth={1.6}
+          data-deployment-point="release" aria-label={`Release point at shared ${sharedName.toLowerCase()}`} />
+      </Tooltip>
       <text x={sharedX + 10} y={centerY - 9} fill={orbitColor} fontSize={labelSize}>{sharedName}</text>
       <text x={sharedX + 10} y={centerY + 9} fill="#c9d5e5" fontSize={labelSize}>Release point</text>
       <g transform={`translate(${carrier.x} ${carrier.y})`} data-deployment-point="carrier">
         <path d="M -5 -3.5 L 5 0 L -5 3.5 L -2 0 Z" fill={orbitColor} stroke="#101b2f" strokeWidth={1} />
-        <title>Carrier spacecraft · illustrative position</title>
+
       </g>
     </Box>
     <Box component="figcaption" sx={{ minWidth: 0 }}>
@@ -142,9 +129,6 @@ export default function DeploymentDiagram({ input, result, bodyName, bodyColor }
           <Typography sx={{ fontSize: 11.5, lineHeight: 1.35, color: 'text.secondary' }}>{item.label}</Typography>
         </Stack>)}
       </Stack>
-      <Typography sx={{ mt: 1, fontSize: 12, color: 'text.secondary', lineHeight: 1.45 }}>
-        The carrier releases one relay at the marked point each orbit. Its {deployment.mode === 'lower' ? 'lower periapsis makes each lap shorter' : 'higher apoapsis makes each lap longer'} than the target orbit, gradually spacing the relays evenly.
-      </Typography>
       {bodyRadius < 24 && <Typography sx={{ mt: .5, fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>{bodyName} is at the center cross. Its physical circle uses the same scale as the orbits.</Typography>}
       {outsideBoundaries.length > 0 && <Typography sx={{ mt: .5, fontSize: 11.5, color: 'text.secondary', lineHeight: 1.4 }}>
         {outsideBoundaries.map(boundary => boundary.name).join(' / ')} {outsideBoundaries.length === 1 ? 'boundary extends' : 'boundaries extend'} beyond this view. The entered limits still apply.

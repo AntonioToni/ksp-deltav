@@ -65,14 +65,18 @@ view never restores defaults or changes a calculation by itself.
    signals. **Full radius** uses its full size; the other option uses the radio
    setup's Normal game settings. **Range multiplier** scales maximum antenna
    link distances: 1 keeps them unchanged, and 2 doubles them.
-5. Under **Deployment**, compare lower and higher orbits for the carrier—the ship
-   releasing the relays. Its dedicated diagram shows the target circle and
-   carrier ellipse. Inspect its lowest and highest altitudes, time between
-   releases, and the burns to place each relay in the target circular orbit.
-   **Target orbit altitude** edits the same circular relay orbit as Network.
-   Advanced's **Clearance margin** adds your chosen height above the surface or
-   atmosphere.
-   **Deployment field guide** explains the terms on the result cards.
+5. In **Deployment configuration**, choose a lower or higher orbit for the
+   carrier. Network supplies the relay count, and **Target orbit altitude**
+   edits the same circular orbit in both tabs. **Relay spacing** is the
+   target angle between neighboring relays. In Advanced, edit **Clearance
+   margin** alongside altitude.
+6. Check the validity banner and **Deployment plan** for the release interval,
+   first-to-last deployment time, carrier apsides, and the injection and
+   per-relay circularization burns. Compare the carrier ellipse with the target
+   circle in **Orbital geometry**, then follow **Deployment instructions** for
+   the selected carrier. The sequence appears once the orbit fits the entered
+   limits. Expand **Deployment field guide** for the method, clearance checks
+   and burn assumptions.
 
 The automatic starting altitude is the larger of `4R/3` (where `R` is the body
 radius) and the atmosphere height plus the clearance margin plus 1 km. If that
@@ -706,6 +710,10 @@ circularization is prograde; the higher-carrier directions are reversed.
 Release one relay per carrier orbit at the same release point. With the first
 release at time zero, the interval is one carrier period and **Total deployment time**
 to release the last of `N` relays is `(N - 1) × carrier period`.
+The in-app sequence starts with the carrier already in the target circular
+orbit. It gives the direction and magnitude of the carrier injection burn, the
+shared apsis for each release, the opposite circularization burn for each relay,
+and the interval between releases.
 
 These are ideal instantaneous, two-body burn estimates. Launch, transfer to the
 target body, arrival into the reference orbit, finite-thrust losses, and vehicle

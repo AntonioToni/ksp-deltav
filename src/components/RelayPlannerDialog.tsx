@@ -31,6 +31,7 @@ import { SignalSection } from './SignalEnvelope'
 import { AlignmentText } from './SignalAlignmentMetrics'
 import { signalPanel } from './signalPanel'
 import DeploymentDiagram from './DeploymentDiagram'
+import { DeploymentFieldGuide, DeploymentInstructions, DeploymentPlan, DeploymentValidity } from './RelayDeploymentResults'
 import InterplanetaryPlanner from './InterplanetaryPlanner'
 import KerbalismDampingControls, { type KerbalismDampingMode } from './KerbalismDampingControls'
 import KerbalismRateControls from './KerbalismRateControls'
@@ -156,13 +157,6 @@ function bodyValueDisplay(value: string, scientific = false): string | null {
   if (!scientific) return bodyDisplayNumber.format(parsed)
   const superscript: Record<string, string> = { '-': '⁻', '+': '⁺', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' }
   return scientificNumber.format(parsed).replace(/E([+-]?\d+)/, (_, exponent: string) => ` × 10${[...exponent].map(character => superscript[character]).join('')}`)
-}
-
-function Metric({ label, value, testId }: { label: string; value: string; testId?: string }) {
-  return <Box sx={{ px: 1, py: .75, minWidth: 0, border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: '#080f2145', [compact]: { py: .5 } }}>
-    <Typography sx={{ fontSize: 11, lineHeight: 1.35, color: 'text.secondary' }}>{label}</Typography>
-    <Typography component="output" data-testid={testId} sx={{ display: 'block', mt: { xs: .125, sm: .25 }, fontSize: { xs: 14, sm: 15 }, lineHeight: 1.25, fontWeight: 500, fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere', [compact]: { fontSize: 13, mt: 0 } }}>{value}</Typography>
-  </Box>
 }
 
 function NumericField({ label, value, onChange, unit, min = 0, max, optional = false, helperText }: { label: string; value: string; onChange: (value: string) => void; unit?: string; min?: number; max?: number; optional?: boolean; helperText?: string }) {
@@ -327,6 +321,13 @@ function RelayContent({ pack, initialBodyId, onClose }: Omit<RelayPlannerDialogP
   const missingArrayRole = missingRelay.length && relayId === 'array' ? 'relay' : missingClient.length && clientId === 'array' ? 'client' : null
   const result = calculateRelayPlan(input)
   const success = result.status === 'success' ? result : null
+  const deploymentValues = tab === 'deployment' && success ? {
+    interval: duration(success.deployment.carrierPeriodS), total: duration(success.deployment.deploymentDurationS),
+    periapsis: distance(success.deployment.periapsisAltitudeM), apoapsis: distance(success.deployment.apoapsisAltitudeM),
+    injection: `${number.format(success.deployment.injectionDeltaVMps)} m/s`,
+    circularization: `${number.format(success.deployment.relayCircularizationDeltaVMps)} m/s`,
+  } : null
+
   const bodyOverrides = preset
     ? numeric(current.radius) !== preset.radiusM / 1000
       || numeric(current.mu) !== preset.gravitationalParameter
@@ -524,44 +525,58 @@ function RelayContent({ pack, initialBodyId, onClose }: Omit<RelayPlannerDialogP
         </Stack>}
         <RelayNetworkAssumptions profile={radioProfile.description} bodySource={source} radioSources={radioProfile.sources} kerbalism={radioProfile.kerbalism} />
       </Stack>}
-      {body && (tab === 'deployment' || tab === 'body') && <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 1.5, alignItems: 'start', '@media (min-width: 600px)': { gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)' } }}>
-        <Box role="tabpanel" id={`relay-${tab}-panel`} aria-labelledby={`relay-${tab}-tab`} sx={{ minWidth: 0, containerType: 'inline-size' }}>
-          {tab === 'deployment' && <Stack spacing={1}>
-            <Typography component="h3" sx={{ fontSize: 14, fontWeight: 500 }}>Carrier deployment</Typography>
+      {tab === 'deployment' && body && <Stack role="tabpanel" id="relay-deployment-panel" aria-labelledby="relay-deployment-tab" spacing={1.5} sx={{ minWidth: 0 }}>
+        <Box>
+          <Typography component="h3" sx={{ fontSize: 17, fontWeight: 650 }}>Carrier deployment</Typography>
+          <Typography sx={{ mt: .25, fontSize: 13, color: 'text.secondary' }}>Place evenly spaced relays around {body.name} with a resonant carrier orbit.</Typography>
+        </Box>
+        <Box sx={{ display: 'grid', gap: 1.5, alignItems: 'start', gridTemplateColumns: 'minmax(0, 1fr)',
+          gridTemplateAreas: '"configuration" "plan" "instructions"',
+          '@media (min-width: 850px)': { gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.75fr)',
+            gridTemplateAreas: '"configuration plan" "instructions plan"', gridTemplateRows: 'auto 1fr' } }}>
+          <Stack component="section" spacing={1.1} sx={{ ...signalPanel, gridArea: 'configuration' }}>
+            <SignalSection number={1}>Deployment configuration</SignalSection>
             {!advanced && deploymentSettingsActive && <AdvancedSettingsNotice onOpen={() => openAdvanced(bodyOverrides ? 'body' : 'deployment')} />}
-            <ToggleButtonGroup exclusive fullWidth aria-label="Carrier orbit" value={deploymentMode} onChange={(_, value: typeof deploymentMode | null) => { if (value) setDeploymentMode(value) }} sx={{ '& .MuiToggleButton-root': { flex: 1, minHeight: 34, py: .5, px: .5, fontSize: 12 } }}>
+            <ToggleButtonGroup exclusive fullWidth aria-label="Carrier orbit" value={deploymentMode} onChange={(_, value: typeof deploymentMode | null) => { if (value) setDeploymentMode(value) }}
+              sx={{ '& .MuiToggleButton-root': { flex: 1, minHeight: 40, py: .5, px: .5, fontSize: 12 } }}>
               <ToggleButton value="lower">Lower carrier</ToggleButton><ToggleButton value="higher">Higher carrier</ToggleButton>
             </ToggleButtonGroup>
-            <Box sx={{ pt: .5, display: 'grid', gridTemplateColumns: advanced ? 'repeat(2, minmax(0, 1fr))' : 'minmax(0, 1fr)', gap: .75 }}>
+            <Box sx={{ display: 'grid', gridTemplateColumns: advanced ? 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))' : 'minmax(0, 1fr)', gap: .85, pt: .5 }}>
               <NumericField label="Target orbit altitude" value={current.altitude} unit="km" onChange={value => changeProfile({ altitude: value, altitudeAutomatic: false })} />
               {advanced && <NumericField label="Clearance margin" value={safetyMargin} unit="km" onChange={value => {
                 setSafetyMargin(value)
                 if (current.altitudeAutomatic) changeProfile({}, numeric(value))
               }} />}
             </Box>
-            {success ? <>
-              <Typography component="output" role="status" data-testid="relay-deployment-status" sx={{ display: 'block', fontSize: 12, color: success.deployment.status === 'clear' ? '#92d5c6' : success.deployment.status === 'blocked' ? '#ee987d' : 'secondary.main' }}>{({ clear: 'Orbit fits entered limits', blocked: 'Deployment blocked', marginal: 'Orbit at a limit', unchecked: 'Outer orbit limit not checked' } as const)[success.deployment.status]}</Typography>
-              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: .75 }}>
-                <Metric label="Carrier periapsis" value={distance(success.deployment.periapsisAltitudeM)} testId="relay-periapsis" />
-                <Metric label="Carrier apoapsis" value={distance(success.deployment.apoapsisAltitudeM)} testId="relay-apoapsis" />
-                <Metric label="Release interval" value={duration(success.deployment.carrierPeriodS)} testId="relay-release-interval" />
-                <Metric label="Total deployment time" value={duration(success.deployment.deploymentDurationS)} testId="relay-deployment-duration" />
-                <Metric label="Each relay circularizes" value={`${number.format(success.deployment.relayCircularizationDeltaVMps)} m/s`} testId="relay-circularization" />
-                <Metric label="Carrier injection burn" value={`${number.format(success.deployment.injectionDeltaVMps)} m/s`} testId="relay-injection" />
-              </Box>
-              {success.deployment.issues.map((issue, index) => <Typography key={index} sx={{ fontSize: 12, lineHeight: 1.4, color: 'secondary.main' }}>{issue}</Typography>)}
-              {!advanced && success.deployment.status !== 'clear' && <Typography sx={{ fontSize: 12, lineHeight: 1.4, color: 'text.secondary' }}>Using {distance(input.safetyMarginM)} clearance above the surface or atmosphere.</Typography>}
-            </> : <Alert severity="info" sx={{ py: .25, fontSize: 12 }}>{result.status === 'invalid' ? result.errors[0] : 'Enter a valid orbit first.'}{!advanced && <Button size="small" onClick={() => openAdvanced(invalidSettingsSection('deployment'))} sx={{ display: 'block', minHeight: 32, mt: .5, fontSize: 12 }}>Edit in Advanced mode</Button>}</Alert>}
-            {!advanced && <Typography sx={{ fontSize: 12, lineHeight: 1.45, color: 'text.secondary' }}>Use the carrier injection burn to enter the ellipse. At each return to the marked release point, release one relay and circularize it using the listed burn.</Typography>}
-            <Typography sx={{ fontSize: 12, lineHeight: 1.45, color: 'text.secondary' }}>Times begin at the first release. These burns are separate from your Delta-V mission budget.</Typography>
-            <Box component="details" sx={{ fontSize: 12, color: 'text.secondary', '& summary': { cursor: 'pointer', color: 'primary.main', minHeight: 32, py: .25 } }}>
-              <Box component="summary">Deployment field guide</Box>
-              <Typography sx={{ mt: .5, fontSize: 12, lineHeight: 1.4 }}>Periapsis is the carrier's lowest altitude; apoapsis is its highest. Clearance margin is the extra height required above the surface or atmosphere. The carrier must also stay inside the body's sphere of influence, where KSP uses that body as the main source of gravity.</Typography>
-              <Typography sx={{ mt: .5, fontSize: 12, lineHeight: 1.4 }}>Carrier injection moves from the target circular orbit into the release orbit. Each relay circularizes by burning back into the target orbit after release. Launch, travel to this body, and arrival into the target orbit are excluded.</Typography>
+            <Box component="dl" sx={{ m: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) fit-content(54%)', gap: .6, fontSize: 13,
+              '& dt': { color: 'text.secondary' }, '& dd': { m: 0, minWidth: 0, overflowWrap: 'anywhere', textAlign: 'right', fontWeight: 550, fontVariantNumeric: 'tabular-nums' } }}>
+              <dt>Relay count (from Network)</dt><dd data-testid="deployment-relay-count">{satelliteCount} relays</dd>
+              <dt>Relay spacing</dt><dd data-testid="deployment-relay-spacing">{number.format(360 / satelliteCount)}°</dd>
+              <dt>Target orbital period</dt><dd>{success ? duration(success.orbitalPeriodS) : '—'}</dd>
             </Box>
-          </Stack>}
+          </Stack>
+          <Stack spacing={1.1} sx={{ minWidth: 0, gridArea: 'plan' }}>
+            {success && deploymentValues ? <>
+              <DeploymentValidity plan={success.deployment} clearance={!advanced ? distance(input.safetyMarginM) : undefined} />
+              <DeploymentPlan values={deploymentValues} />
+              <Box component="section" sx={signalPanel}>
+                <Typography component="h4" sx={{ fontSize: 14, fontWeight: 650 }}>Orbital geometry</Typography>
+                <DeploymentDiagram input={input} result={success} bodyName={body.name} bodyColor={body.color} />
+              </Box>
+            </> : <Alert severity="error" sx={{ py: .4 }}>
+              <Typography data-testid="relay-deployment-status" sx={{ fontSize: 14, fontWeight: 650 }}>Deployment blocked</Typography>
+              <Typography sx={{ fontSize: 12 }}>{result.status === 'invalid' ? result.errors[0] : 'Enter a valid orbit first.'}</Typography>
+              {!advanced && <Button size="small" onClick={() => openAdvanced(invalidSettingsSection('deployment'))} sx={{ mt: .4, fontSize: 12 }}>Edit in Advanced mode</Button>}
+            </Alert>}
+          </Stack>
+          <DeploymentInstructions plan={success?.deployment} values={deploymentValues} count={satelliteCount} altitude={distance(input.altitudeM)} />
+        </Box>
+        <DeploymentFieldGuide source={source} />
+      </Stack>}
 
-          {tab === 'body' && <Stack spacing={1}>
+      {body && tab === 'body' && <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 1.5, alignItems: 'start', '@media (min-width: 600px)': { gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)' } }}>
+        <Box role="tabpanel" id="relay-body-panel" aria-labelledby="relay-body-tab" sx={{ minWidth: 0, containerType: 'inline-size' }}>
+          <Stack spacing={1}>
             {advanced ? <>
             <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: .5 }}>
               <Typography component="h3" sx={{ fontSize: 14, fontWeight: 500, lineHeight: 1.4 }}>{preset ? current.edited ? 'Edited reference body data' : 'Reference body preset' : 'Enter body data for this system'}</Typography>
@@ -603,16 +618,15 @@ function RelayContent({ pack, initialBodyId, onClose }: Omit<RelayPlannerDialogP
                 {!source && <Typography sx={{ fontSize: 12, lineHeight: 1.45 }}>No built-in body source is available. These body values are supplied by you.</Typography>}
               </Stack>
             </Box>
-          </Stack>}
+          </Stack>
         </Box>
 
-        <Box sx={{ minWidth: 0, display: tab === 'body' ? { xs: 'none', sm: 'block' } : 'block' }}>
-          {success && body ? tab === 'deployment'
-            ? <DeploymentDiagram input={input} result={success} bodyName={body.name} bodyColor={body.color} />
-            : <RelayDiagram input={input} result={success} bodyName={body.name} bodyColor={body.color} kerbalism={radioProfile.kerbalism} onRotate={() => setPhase(value => (value + 15) % 360)} />
-            : <Box sx={{ minHeight: 130, height: '100%', display: 'flex', flexDirection: 'column', gap: .75, alignItems: 'center', justifyContent: 'center', px: 2, border: '1px dashed', borderColor: 'divider', borderRadius: 1 }}><Typography sx={{ textAlign: 'center', color: 'text.secondary', fontSize: 12 }}>{tab === 'body' && result.status === 'invalid' ? result.errors[0] : tab === 'deployment' ? 'Enter valid body and target-orbit data to preview the carrier orbit.' : 'Enter valid body and orbit data to preview the relay positions.'}</Typography>{!advanced && tab === 'body' && invalidSettingsSection('body') !== 'body' && <Button size="small" onClick={() => openAdvanced(invalidSettingsSection('body'))} sx={{ minHeight: 32, fontSize: 12 }}>Fix radio settings in Advanced mode</Button>}</Box>}
-          {tab !== 'deployment' && success && body && !body.hasSurface && <Typography sx={{ mt: .5, fontSize: 12, color: 'text.secondary', lineHeight: 1.45 }}>{advanced ? 'This body has no landable surface, so only relay links and the DSN distance limit are shown.' : 'This body has no landable surface, so only relay links are shown.'}</Typography>}
-          {tab !== 'deployment' && success?.warnings.map((warning, index) => <Typography key={index} sx={{ mt: .5, fontSize: 12, lineHeight: 1.45, color: 'secondary.main' }}>{warning}</Typography>)}
+        <Box sx={{ minWidth: 0, display: { xs: 'none', sm: 'block' } }}>
+          {success
+            ? <RelayDiagram input={input} result={success} bodyName={body.name} bodyColor={body.color} kerbalism={radioProfile.kerbalism} onRotate={() => setPhase(value => (value + 15) % 360)} />
+            : <Box sx={{ minHeight: 130, height: '100%', display: 'flex', flexDirection: 'column', gap: .75, alignItems: 'center', justifyContent: 'center', px: 2, border: '1px dashed', borderColor: 'divider', borderRadius: 1 }}><Typography sx={{ textAlign: 'center', color: 'text.secondary', fontSize: 12 }}>{result.status === 'invalid' ? result.errors[0] : 'Enter valid body and orbit data to preview the relay positions.'}</Typography>{!advanced && invalidSettingsSection('body') !== 'body' && <Button size="small" onClick={() => openAdvanced(invalidSettingsSection('body'))} sx={{ minHeight: 32, fontSize: 12 }}>Fix radio settings in Advanced mode</Button>}</Box>}
+          {success && !body.hasSurface && <Typography sx={{ mt: .5, fontSize: 12, color: 'text.secondary', lineHeight: 1.45 }}>{advanced ? 'This body has no landable surface, so only relay links and the DSN distance limit are shown.' : 'This body has no landable surface, so only relay links are shown.'}</Typography>}
+          {success?.warnings.map((warning, index) => <Typography key={index} sx={{ mt: .5, fontSize: 12, lineHeight: 1.45, color: 'secondary.main' }}>{warning}</Typography>)}
         </Box>
       </Box>}
     </DialogContent>
