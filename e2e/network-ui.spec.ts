@@ -94,6 +94,7 @@ for (const [width, height] of [[2560, 1440], [1920, 980], [1366, 768], [768, 102
     await expect(planner.getByRole('heading', { name: 'Link performance' })).toBeVisible()
     await expect(planner.getByRole('heading', { name: 'Relay geometry' })).toBeVisible()
     await expect(diagram.locator('title')).toHaveCount(0)
+    await expect(planner.getByTestId('relay-neighbor-signal')).toHaveCSS('font-size', '28px')
     const content = planner.locator('.MuiDialogContent-root')
     if (width >= 1920) {
       await expect(rotate).toBeInViewport({ ratio: 1 })
@@ -101,6 +102,14 @@ for (const [width, height] of [[2560, 1440], [1920, 980], [1366, 768], [768, 102
       expect(await content.evaluate(element => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1)
     }
     await choose(page, 'Radio setup', 'Kerbalism + CommNet')
+    const relayEditor = await openCustomNetworkAntenna(page, 'Relay')
+    await customNetworkField(relayEditor, 'Relay power').fill('5000000')
+    await customNetworkField(relayEditor, 'Relay full-strength rate').fill('100000000000000000')
+    await saveCustomNetworkAntenna(relayEditor)
+    const neighborRate = planner.getByTestId('relay-neighbor-rate')
+    await expect(neighborRate).toHaveText(/GB\/s$/)
+    expect(await neighborRate.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
+    expect(await neighborRate.getByText('GB/s', { exact: true }).evaluate(element => element.getClientRects().length)).toBe(1)
     const editor = await openCustomNetworkAntenna(page, 'Surface')
     await customNetworkField(editor, 'Surface power').fill('500000')
     await customNetworkField(editor, 'Surface full-strength rate').fill('100000000000000000')

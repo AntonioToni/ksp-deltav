@@ -75,12 +75,17 @@ interface LinkPerformance {
 function LinkMetric({ label, value, testId, description, kind }: {
   label: string; value: string; testId: string; description: string; kind: 'signal' | 'stock' | 'efficiency' | 'rate'
 }) {
+  const fontSize = kind === 'stock' ? 28 : kind === 'signal' ? 24 : 20
+  const longRate = kind === 'rate' && value.length > 13
   return <Tooltip describeChild title={<span>{description}</span>}>
     <Box sx={{ minWidth: 0, ...(kind === 'rate' ? { '@container (max-width: 270px)': { gridColumn: '1 / -1' } } : {}) }}>
-      <Typography sx={{ fontSize: 11, lineHeight: 1.3, color: 'text.secondary', minHeight: kind === 'stock' ? undefined : '2.6em' }}>{label}</Typography>
+      <Typography sx={{ fontSize: 11, lineHeight: 1.3, color: 'text.secondary', minHeight: kind === 'stock' ? undefined : '2.6em',
+        ...(kind === 'rate' ? { '@container (max-width: 270px)': { minHeight: 0 } } : {}) }}>{label}</Typography>
       <Typography component="output" data-testid={testId} aria-description={description}
-        sx={{ display: 'block', fontSize: kind === 'stock' ? 23 : kind === 'rate' ? 13 : 16, fontWeight: 650, lineHeight: 1.4,
-          fontVariantNumeric: 'tabular-nums', minHeight: kind === 'rate' ? '2.8em' : undefined, overflowWrap: 'anywhere',
+        sx={{ display: 'block', fontSize: longRate ? 16 : fontSize, fontWeight: 650, lineHeight: kind === 'stock' ? '32px' : kind === 'signal' ? '28px' : '24px',
+          '@container (270px < width <= 320px)': { fontSize: kind === 'stock' ? 28 : kind === 'signal' ? 21 : longRate ? 15 : 18 },
+          fontVariantNumeric: 'tabular-nums', minHeight: kind === 'rate' ? 48 : undefined, overflowWrap: 'anywhere',
+          ...(kind === 'rate' ? { '@container (200px <= width <= 270px)': { minHeight: 24 } } : {}),
           color: kind === 'rate' ? 'primary.light' : kind === 'efficiency' ? 'text.primary' : 'success.light' }}>
         <MetricText value={value} />
       </Typography>
