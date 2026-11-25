@@ -27,9 +27,15 @@ test('keeps precise maneuver details accessible with a keyboard tooltip', async 
   await expect(page.getByRole('tooltip', { name: /Kerbin ascent: 3,400 m\/s/ })).toBeVisible()
 })
 
-for (const viewport of [{ width: 1920, height: 980 }, { width: 320, height: 568 }, { width: 667, height: 375 }]) {
-  test(`keeps the mission dock and map stable across route changes at ${viewport.width}px`, async ({ page }) => {
+for (const { viewport, fallbackFont } of [
+  { viewport: { width: 1920, height: 980 } },
+  { viewport: { width: 320, height: 568 } },
+  { viewport: { width: 320, height: 568 }, fallbackFont: true },
+  { viewport: { width: 667, height: 375 } },
+]) {
+  test(`keeps the mission dock and map stable across route changes at ${viewport.width}px${fallbackFont ? ' with fallback fonts' : ''}`, async ({ page }) => {
     await page.setViewportSize(viewport)
+    if (fallbackFont) await page.route(/\.woff2?$/, route => route.abort())
     await page.goto('./')
     await page.evaluate(() => document.fonts.ready)
     const footer = page.getByRole('contentinfo')
@@ -69,6 +75,8 @@ for (const viewport of [{ width: 1920, height: 980 }, { width: 320, height: 568 
     await unchanged()
     await page.getByRole('button', { name: 'Swap origin and destination' }).click()
     await unchanged()
+    await expect(page.getByTestId('route-status')).toContainText('Atmospheric braking')
+    await expect(page.getByTestId('atmospheric-reference')).toBeInViewport({ ratio: 1 })
     await page.getByRole('button', { name: 'Round trip', exact: true }).click()
     await unchanged()
 

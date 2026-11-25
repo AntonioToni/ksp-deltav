@@ -67,6 +67,7 @@ const selectorGroupStyles = {
 } as const
 
 const wideDock = '@media (min-width: 700px), (min-width: 600px) and (max-height: 500px)'
+const narrowDock = '@media (max-width: 359px)'
 const desktopDock = '@media (min-width: 900px)'
 const desktopDockInset = 'max(20px, (100% - 1440px) / 2)'
 const headerButton = {
@@ -466,6 +467,7 @@ export default function App() {
           gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
           gridTemplateAreas: '"selectors selectors" "mission mission" "reserve budget" "actions budget"',
           px: { xs: 1.25, sm: 2.5 }, pt: { xs: 1, sm: 1.25 }, pb: .375,
+          [narrowDock]: { gridTemplateColumns: 'minmax(0, .55fr) minmax(0, .45fr)' },
           [wideDock]: {
             gridTemplateColumns: 'minmax(0, 1.45fr) minmax(75px, .72fr) minmax(125px, .72fr) auto',
             gridTemplateAreas: '"selectors selectors budget actions" "mission reserve budget actions"',
@@ -529,10 +531,10 @@ export default function App() {
             <Tooltip disableInteractive title={!startId || !endId ? 'Choose an origin and destination before swapping.' : 'Swap origin and destination, and reverse the stop order'}><span style={{ gridColumn: 2, gridRow: 1 }}><IconButton aria-label="Swap origin and destination" disabled={!startId || !endId} onClick={() => { setStartId(endId); setEndId(startId); setWaypointIds(ids => [...ids].reverse()); resetDetails() }} size="small" sx={{ color: startId && endId ? 'primary.main' : 'text.disabled', '&.Mui-disabled': { color: 'text.disabled' } }}><SwapHorizRounded sx={{ fontSize: 20 }} /></IconButton></span></Tooltip>
           </Box>
 
-          <Box sx={{ gridArea: 'reserve', minWidth: 0, px: .5 }}>
+          <Box sx={{ gridArea: 'reserve', minWidth: 0, px: .5, [narrowDock]: { px: 0 } }}>
             <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: .25 }}>
-                <Typography component="label" htmlFor="delta-v-reserve-slider" sx={{ fontSize: 11, color: 'text.secondary' }}>Delta-V reserve</Typography>
+                <Typography component="label" htmlFor="delta-v-reserve-slider" sx={{ fontSize: 11, color: 'text.secondary', [narrowDock]: { whiteSpace: 'nowrap' } }}>Delta-V reserve</Typography>
                 <ClickAwayListener onClickAway={() => setShowReserveHelp(false)}>
                   <Box component="span" sx={{ display: 'inline-flex' }}>
                     <Tooltip describeChild disableInteractive open={showReserveHelp} onOpen={() => setShowReserveHelp(true)} onClose={() => setShowReserveHelp(false)} enterTouchDelay={0} leaveTouchDelay={3000} title={<span>Adds extra Delta-V to the full mission budget. For example, 20% adds 20% more m/s; it does not mean 20% more fuel mass.</span>}>
