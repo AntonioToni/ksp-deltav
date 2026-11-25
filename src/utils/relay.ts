@@ -3,6 +3,7 @@ import type {
   RelayStationLink, SuccessfulRelayPlan,
 } from '../types/relay'
 import { commNetSignalStrength, kerbalismDampedStrength, MAX_DAMPING_EXPONENT } from './signalStrength'
+import { calculateKerbalismBitrate, type KerbalismBitrateInput } from './kerbalismBitrate'
 
 export type {
   LinkStatus, RelayBodyData, RelayDeployment, RelayNeighborLink, RelayNetworkInput,
@@ -14,6 +15,7 @@ const angularTolerance = 1e-9
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
 const radians = (degrees: number) => ((degrees % 360 + 360) % 360) * Math.PI / 180
 const tolerance = (...values: number[]) => Math.max(1e-6, ...values.map(value => Math.abs(value) * 1e-9))
+export const WEAK_SURFACE_SIGNAL = .05
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -71,6 +73,49 @@ function linkStatus(clearance: number, clearanceTolerance: number, distance: num
   if (distance > range + rangeTolerance) return 'out-of-range'
   if (Math.abs(clearance) <= clearanceTolerance || distance >= range - rangeTolerance) return 'marginal'
   return 'available'
+}
+
+function surfaceHorizon(radius: number, orbitRadius: number, occlusionFactor: number): number {
+  const occlusionRadius = radius * occlusionFactor
+  return Math.acos(clamp(occlusionRadius / orbitRadius, -1, 1)) + Math.acos(clamp(occlusionRadius / radius, -1, 1))
+}
+
+function evaluateSurfaceLink(separation: number, distanceM: number, horizonAngle: number, rangeM: number, dampingExponent: number) {
+  // A ground endpoint can touch the occluder even for an outward ray.
+  const status = linkStatus(horizonAngle - separation, angularTolerance, distanceM, rangeM)
+  const signalStrength = status === 'blocked' || status === 'out-of-range' ? 0 : commNetSignalStrength(distanceM, rangeM)
+  return { distanceM, status, signalStrength, dampedStrength: kerbalismDampedStrength(signalStrength, dampingExponent) }
+}
+
+/** Exact extrema for a successfully validated network with a modeled surface.
+ * The nearest relay always gives the strongest usable link: distance increases
+ * with separation, and both the range and horizon allow a contiguous arc.
+ * Its separation ranges from zero to half the spacing, π/N.
+ */
+export function calculateSurfaceRotationExtrema(
+  bodyRadiusM: number,
+  { altitudeM, satelliteCount, occlusionFactor, dampingExponent = 1 }: Pick<RelayNetworkInput, 'altitudeM' | 'satelliteCount' | 'occlusionFactor' | 'dampingExponent'>,
+  surfaceRangeM: number,
+) {
+  const orbitRadiusM = bodyRadiusM + altitudeM
+  const horizon = surfaceHorizon(bodyRadiusM, orbitRadiusM, occlusionFactor)
+  const midpoint = Math.PI / satelliteCount
+  // Half-angle form of the cosine law avoids subtracting nearly equal squares.
+  const midwayDistance = Math.hypot(altitudeM, 2 * Math.sqrt(bodyRadiusM * orbitRadiusM) * Math.sin(midpoint / 2))
+  return {
+    best: evaluateSurfaceLink(0, altitudeM, horizon, surfaceRangeM, dampingExponent),
+    worst: evaluateSurfaceLink(midpoint, midwayDistance, horizon, surfaceRangeM, dampingExponent),
+  }
+}
+
+/** A disconnected hop has zero available throughput, even with unknown hardware. */
+export function calculateSurfaceExtremumRate(rawStrength: number, {
+  baseRateBitsPerSecond, ...settings
+}: Omit<KerbalismBitrateInput, 'rawStrength' | 'linkAvailable' | 'baseRateBitsPerSecond'> & { baseRateBitsPerSecond: number | null }) {
+  if (rawStrength === 0) return { rateBitsPerSecond: 0, floorApplied: false }
+  if (baseRateBitsPerSecond === null) return null
+  const rate = calculateKerbalismBitrate({ ...settings, baseRateBitsPerSecond, rawStrength, linkAvailable: true })
+  return rate.status === 'success' ? rate : null
 }
 
 function closestSegmentRadius(ax: number, ay: number, bx: number, by: number): number {
@@ -180,8 +225,7 @@ export function calculateRelayPlan(input: RelayNetworkInput): RelayResult {
   let coverageStatus: SuccessfulRelayPlan['coverageStatus'] = null
   const stationLinks: RelayStationLink[] = []
   if (hasSurface) {
-    const horizonAngle = Math.acos(clamp(occlusionRadiusM / orbitRadiusM, -1, 1))
-      + Math.acos(clamp(occlusionRadiusM / body.radiusM, -1, 1))
+    const horizonAngle = surfaceHorizon(body.radiusM, orbitRadiusM, occlusionFactor)
     // The equivalent form 1 - (L²-h²)/(2rR) avoids subtracting large r²+R².
     const rangeAngle = surfaceRangeM <= altitudeM ? 0
       : Math.acos(clamp(1 - (surfaceRangeM ** 2 - altitudeM ** 2) / (2 * orbitRadiusM * body.radiusM), -1, 1))
@@ -197,12 +241,7 @@ export function calculateRelayPlan(input: RelayNetworkInput): RelayResult {
       const distanceM = Math.hypot(satellite.x - stationX, satellite.y - stationY)
       const separation = Math.abs(Math.atan2(Math.sin(satellite.angleRad - stationAngle), Math.cos(satellite.angleRad - stationAngle)))
       const clearanceM = closestSegmentRadius(stationX, stationY, satellite.x, satellite.y) - occlusionRadiusM
-      // At f=1 the ground endpoint touches the occluder for every outward ray.
-      // Horizon angle distinguishes a valid surface-originating ray from grazing.
-      const status = linkStatus(horizonAngle - separation, angularTolerance, distanceM, surfaceRangeM)
-      const signalStrength = status === 'blocked' || status === 'out-of-range' ? 0 : commNetSignalStrength(distanceM, surfaceRangeM)
-      stationLinks.push({ satelliteIndex, distanceM, clearanceM, status, signalStrength,
-        dampedStrength: kerbalismDampedStrength(signalStrength, dampingExponent) })
+      stationLinks.push({ satelliteIndex, clearanceM, ...evaluateSurfaceLink(separation, distanceM, horizonAngle, surfaceRangeM, dampingExponent) })
     })
   }
   const deploymentPlan = deployment(input, orbitRadiusM, orbitalPeriodS, circularSpeedMps)

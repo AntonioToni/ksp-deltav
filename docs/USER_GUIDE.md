@@ -191,8 +191,13 @@ CommNet constellation. Choose a body, orbit altitude, relay count, and antennas,
 then inspect **Network**, **Deployment**, and **Body data**. In Network, use
 **Constellation setup** for both antenna loadouts. The antenna lists include
 **Antenna array…** and **Custom antenna…** in both modes. The overview separates
-equatorial coverage from neighbor connectivity. **Rotate relays** in **Relay
-geometry** updates the sample surface link. Start in **Basic**
+equatorial coverage from neighbor connectivity. In **Link performance**, read
+the **Worst case** and **Best case** of the strongest surface hop across a full
+equatorial rotation. A weak worst case can occur even with full equatorial
+coverage. A zero worst case warns that the local link can drop out. Kerbalism
+profiles show science rate at these same positions, with **Unavailable** for a
+connected hop whose rate data is missing. **Rotate relays** in **Relay
+geometry** updates the sample surface link independently. Start in **Basic**
 or choose **Advanced** for body edits and detailed settings. Switching views
 keeps your configuration; **View settings** reveals active Advanced settings
 while in Basic. Your browser can remember the view preference, while relay and

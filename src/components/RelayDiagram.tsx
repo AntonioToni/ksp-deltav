@@ -1,8 +1,9 @@
-import { useId, type ReactElement } from 'react'
+import { useId, type ReactElement, type ReactNode } from 'react'
 import { Box, Button, Stack, Tooltip, Typography, useMediaQuery } from '@mui/material'
 import RotateRightRounded from '@mui/icons-material/RotateRightRounded'
 import { SignalSection } from './SignalEnvelope'
 import type { LinkStatus, RelayNetworkInput, RelayResult } from '../utils/relay'
+import { WEAK_SURFACE_SIGNAL } from '../utils/relay'
 
 interface RelayDiagramProps {
   input: RelayNetworkInput
@@ -11,6 +12,7 @@ interface RelayDiagramProps {
   bodyColor: string
   kerbalism?: boolean
   network?: boolean
+  surfaceDetails?: ReactNode
   onRotate: () => void
 }
 
@@ -48,7 +50,7 @@ function coverageIntervals(angles: readonly number[], halfAngle: number): [numbe
   return merged
 }
 
-export default function RelayDiagram({ input, result, bodyName, bodyColor, kerbalism = false, network = false, onRotate }: RelayDiagramProps) {
+export default function RelayDiagram({ input, result, bodyName, bodyColor, kerbalism = false, network = false, surfaceDetails, onRotate }: RelayDiagramProps) {
   const compact = useMediaQuery(network ? '(max-height: 500px)' : '(max-width: 599px), (max-height: 500px)')
   const prefix = useId().replace(/:/g, '')
   const width = compact ? 320 : network ? 330 : 480
@@ -84,7 +86,7 @@ export default function RelayDiagram({ input, result, bodyName, bodyColor, kerba
   const rotate = <Button size="small" aria-label="Rotate relays" onClick={onRotate} startIcon={<RotateRightRounded sx={{ fontSize: '15px !important' }} />}
     sx={{ minHeight: 34, px: .5, py: .25, fontSize: 12, textTransform: 'none', whiteSpace: 'nowrap', '& .MuiButton-startIcon': { mr: .25 } }}>Rotate relays</Button>
   const surfaceStatus = !input.hasSurface ? 'No surface'
-    : result.stationLinks.some(link => link.status === 'available') ? (result.bestStationSignalStrength ?? 0) < .05 ? 'Weak' : 'Available'
+    : result.stationLinks.some(link => link.status === 'available') ? (result.bestStationSignalStrength ?? 0) < WEAK_SURFACE_SIGNAL ? 'Weak' : 'Available'
       : result.stationLinks.some(link => link.status === 'marginal') ? 'At limit' : 'Unavailable'
 
   return <Box component={network ? "section" : "div"} sx={{ m: 0, minWidth: 0, width: '100%', ...(network ? { display: 'grid', gap: .75, containerType: 'inline-size' } : {}) }}>
@@ -169,6 +171,7 @@ export default function RelayDiagram({ input, result, bodyName, bodyColor, kerba
       {network && <Box sx={{ mt: 1, px: 1, py: .65, bgcolor: '#73c8fa0b', border: '1px solid', borderColor: 'divider', borderRadius: .75 }}>
         <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>Surface link at this rotation</Typography>
         <Typography component="output" data-testid="relay-rotation-status" sx={{ fontSize: 15, fontWeight: 650, color: surfaceStatus === 'Available' ? 'success.light' : surfaceStatus === 'No surface' ? 'text.secondary' : 'warning.light' }}>{surfaceStatus}</Typography>
+        {surfaceDetails}
       </Box>}
     </Box>
     </Box>

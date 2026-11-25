@@ -46,10 +46,11 @@ view never restores defaults or changes a calculation by itself.
    **Antenna array…** or **Custom antenna…** at the bottom of either antenna
    list. Advanced adds the DSN and radio settings below the overview.
 3. Check **Network overview** for equatorial coverage, neighbor connectivity,
-   neighbor distance, and orbital period. **Link performance** shows raw signal
-   and applicable science metrics for the two directions. **Relay geometry**
-   shows the strongest surface link at the selected rotation. A usable surface
-   link under 5% raw signal is marked **Weak**.
+   neighbor distance, and orbital period. In **Link performance**, compare the
+   **Worst case** and **Best case** of the strongest equatorial surface hop over
+   a full rotation. **Relay geometry** shows the strongest surface link at the
+   selected rotation. A positive raw signal below 5% is weak. A zero worst case
+   means that the link can drop out during rotation.
    Advanced also shows **Maximum relay-to-DSN range**. DSN means KSP's
    ground-station network; that range does not check an actual connection home.
    **Rotate relays** moves the satellites around their orbit so you can inspect
@@ -530,20 +531,30 @@ line between the satellites and enough antenna range. A line just touching the
 body, or a distance exactly equal to maximum range, is marked at the limit. Two opposite relays cannot see each other through the body, regardless of
 how high their circular orbit is.
 
-**Relay-to-relay signal** is
-the strength of a neighboring relay hop at the selected altitude, using the
-same loadout on every satellite. **Best surface-to-relay signal** is the
-strongest currently usable hop from the sample equatorial surface station to
-one of the relays. Rotation changes that sample result. It is not the
-weakest signal across all covered longitudes, the constellation's worst case,
-or an end-to-end DSN connection. A blocked or out-of-range hop contributes zero;
-a body without a surface has no station signal. These signal results always use
-raw CommNet strength. Kerbalism profiles separately show **Transmission
-efficiency**, `S^k`, for the same hops.
+**Relay-to-relay signal** is the strength of a neighboring relay hop at the
+selected altitude, using the same loadout on every satellite. **Surface link at
+this rotation** is the strongest usable hop from the blue equatorial sample
+point at the displayed rotation. **Surface-to-relay performance** reports the
+weakest and strongest values of that strongest hop across the whole rotation.
+The **Worst case** is the weakest *best available* hop, even when other
+individual relays are blocked. Rotating the diagram changes the sample result
+and leaves the rotation summary fixed.
+
+A blocked or out-of-range hop contributes zero. A link at its exact maximum
+range also has zero signal. A grazing horizon link can retain a positive signal
+and is marked at the limit in the selected-rotation diagram. A body without a
+landable surface has no surface metrics. These are local equatorial results.
+Full geometric/range coverage can still yield weak signal or a zero at the
+range boundary.
+
+**Signal strength** uses raw CommNet strength. Kerbalism profiles separately show
+**Transmission efficiency**, `S^k`, and science rate at the same extrema.
 With Kerbalism selected, **Relay-to-relay science rate** uses the relay sender's
 loadout. **Surface → relay rate** uses the surface client's loadout and its
-best currently usable station hop. These are local hop estimates, before any
-slower relay links farther along the path to the DSN.
+strongest usable station hop. Zero available rate at a disconnected position is
+known even when the transmitter's full-strength rate is unknown. A connected
+hop with missing rate data is shown as **Unavailable**. These are local hop
+estimates, before any slower relay links farther along the path to the DSN.
 
 **Maximum relay-to-DSN range**, shown in Advanced, is the maximum distance
 allowed by the selected relay loadout and DSN power. It does not check where
@@ -616,6 +627,31 @@ equatorial coverage fraction = min(1, N theta / pi)
 
 The range and limb boundary checks remain separate from the coverage percentage:
 a percentage rounding to 100% is not proof of a robust link at the boundary.
+
+### Surface-link extrema across rotation
+
+With identical relay loadouts and evenly spaced circular equatorial satellites,
+the nearest relay is the strongest candidate. Its slant distance increases
+with its angular separation from the surface point. The usable range and
+horizon each cover a contiguous arc, so when the nearest relay is unavailable
+every farther relay is unavailable too. The nearest relay's separation varies
+from `0` directly overhead to `π/N` midway between neighboring relays.
+
+The planner evaluates these two angles analytically. It computes slant
+distance using the numerically stable equivalent of the cosine law,
+`hypot(h, 2 sqrt(Rr) sin(θ/2))`, with altitude `h = r − R`. It applies the same
+horizon tolerance and CommNet attenuation as the selected-rotation view. It
+never counts a positive signal at or beyond maximum range. No rotation
+sampling is required, so an interval narrower than an ordinary rotation step
+still appears in the worst case.
+
+With a fixed sending loadout and antenna speed, a positive damping exponent
+makes efficiency monotonic in raw signal. The minimum-rate rule raises positive
+rates only and can create ties. For the modeled identical receivers, the same
+positions therefore give the science-rate extrema when the rate is known. Zero
+throughput can also occur on a connected link when its configured rate is zero
+or its estimate underflows. These results apply to the configured local hop
+and do not include terrain, power, non-equatorial locations or onward relays.
 
 **Full radius**, the default, uses `f = 1`. With **Stock CommNet**,
 **Kerbalism + CommNet**, or either PBC profile, **KSP normal** uses `f = 0.75` for a body with an
@@ -707,6 +743,8 @@ and **Full radius** occlusion. The reference inputs are `R = 600,000 m`,
 | Orbital period | 5,538.424 s |
 | HG-5 ↔ Communotron 16 maximum range | 1,581.139 km |
 | Equatorial coverage | 100% |
+| Surface signal, worst / best | 13.4988% / 49.1054% |
+| Surface slant distance, worst / best | 1,216.553 km / 800 km |
 | HG-5 ↔ DSN level 3 maximum range | 1.118034 Gm |
 | Lower carrier periapsis altitude | 136.800 km |
 | Lower carrier period | 3,692.282 s |
@@ -718,6 +756,21 @@ and **Full radius** occlusion. The reference inputs are `R = 600,000 m`,
 At **600 km**, the three-relay ring is exactly limb-tangent in Full radius mode,
 and its lower carrier reaches only about **31.5 km** above Kerbin, inside the
 atmosphere. Increasing antenna power does not fix either geometric constraint.
+
+At 800 km, a custom surface power of **350,000 m** keeps 100% equatorial
+coverage but reduces the worst signal to **1.8341%**. Returning to a Communotron
+16 and reducing the ring to two relays gives **0%** worst-case signal because
+the midpoint is beyond the full-radius horizon, even though the overhead hop
+still gives **49.1054%**. The planner's existing two-to-twelve relay limit
+remains in effect.
+
+For a science-rate reference fixture, use exponent 6, a surface transmitter
+configured at 4,500 bit/s (562.5 B/s), antenna speed 1.5 and minimum rate zero,
+with the original surface power of 500,000 m. Worst and best rates are
+**0.00510482 B/s** and **11.83009 B/s**. A 1 bit/s minimum raises that positive
+worst-case rate to **0.125 B/s**. The independent unit fixtures check 0.25°
+sweeps with exact critical phases and compare raw signal and efficiency to
+within `10⁻¹²` in dimensionless units.
 
 ## Sources and body presets
 

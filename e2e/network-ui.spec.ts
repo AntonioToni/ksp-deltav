@@ -50,7 +50,41 @@ test('edits both antenna loadouts in Basic and distinguishes equatorial coverage
   await expect(planner.getByTestId('relay-station-transmission-efficiency')).toHaveCount(0)
 })
 
-for (const [width, height] of [[2560, 1440], [1920, 980], [1366, 768], [375, 812], [320, 568], [667, 375]]) {
+test('updates rotational extrema with inputs and keeps an outage distinct from an unknown science rate', async ({ page }) => {
+  const planner = await openNetwork(page)
+  const metric = (name: string) => planner.getByTestId(`relay-surface-${name}`)
+  await expect(metric('worst-signal')).toHaveText('13.5%')
+  await expect(metric('best-signal')).toHaveText('49.11%')
+  await expect(metric('worst-efficiency')).toHaveCount(0)
+  await expect(metric('worst-rate')).toHaveCount(0)
+  await choose(page, 'Radio setup', 'Kerbalism + CommNet')
+  await expect(metric('worst-rate')).toHaveText('0.125 B/s')
+  await expect(metric('best-rate')).toHaveText('45.968 B/s')
+  const custom = await openCustomNetworkAntenna(page, 'Surface')
+  await customNetworkField(custom, 'Surface power').fill('350000')
+  await saveCustomNetworkAntenna(custom)
+  await expect(planner.getByTestId('relay-coverage')).toHaveText('100%')
+  await expect(metric('warning')).toHaveText('Weak worst-case surface signal.')
+  await expect(metric('worst-rate')).toHaveText('Unavailable')
+  await expect(metric('rate-unavailable')).toBeVisible()
+  await choose(page, 'Relay count', '2 relays')
+  await expect(metric('worst-signal')).toHaveText('0%')
+  await expect(metric('worst-efficiency')).toHaveText('0%')
+  await expect(metric('worst-rate')).toHaveText('0 B/s')
+  await expect(metric('best-rate')).toHaveText('Unavailable')
+  await expect(metric('warning')).toContainText('may be interrupted')
+  await planner.getByRole('spinbutton', { name: 'Orbit altitude' }).fill('1500')
+  await expect(metric('best-signal')).toHaveText('0%')
+  await expect(metric('best-rate')).toHaveText('0 B/s')
+  await expect(metric('warning')).toHaveText('No usable surface link at any rotation.')
+  await expect(metric('rate-unavailable')).toHaveCount(0)
+  await choose(page, 'Relay body', 'Jool')
+  await expect(metric('worst-signal')).toHaveCount(0)
+  await expect(metric('best-signal')).toHaveCount(0)
+  await expect(metric('extrema')).toContainText('This body has no modeled surface link.')
+})
+
+for (const [width, height] of [[2560, 1440], [1920, 980], [1366, 768], [768, 1024], [375, 812], [320, 568], [667, 375]]) {
   test(`keeps Network configuration and rotating links usable at ${width}×${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     const planner = await openNetwork(page)
@@ -73,6 +107,10 @@ for (const [width, height] of [[2560, 1440], [1920, 980], [1366, 768], [375, 812
     await saveCustomNetworkAntenna(editor)
     const performance = planner.getByTestId('network-link-performance')
     const initial = await performance.boundingBox()
+    const currentSurface = planner.getByTestId('relay-current-surface')
+    const currentHeight = (await currentSurface.boundingBox())!.height
+    const extrema = planner.getByTestId('relay-surface-extrema')
+    const fixedMetrics = await extrema.innerText()
     const signal = planner.getByTestId('relay-station-signal')
     const stationRate = planner.getByTestId('relay-station-rate')
     await expect(signal).toHaveText('49.11%')
@@ -84,8 +122,17 @@ for (const [width, height] of [[2560, 1440], [1920, 980], [1366, 768], [375, 812
       const dimensions = (await performance.boundingBox())!
       expect(dimensions.height).toBe(initial!.height)
       expect(dimensions.width).toBe(initial!.width)
+      expect((await currentSurface.boundingBox())!.height).toBe(currentHeight)
+      expect(await extrema.innerText()).toBe(fixedMetrics)
       const valueFits = await stationRate.evaluate(element => element.scrollWidth <= element.clientWidth + 1)
       expect(valueFits).toBe(true)
+    }
+    for (const side of ['worst', 'best']) {
+      const rate = planner.getByTestId(`relay-surface-${side}-rate`)
+      await expect(rate).toHaveText(/GB\/s$/)
+      const unit = rate.getByText('GB/s', { exact: true })
+      expect(await unit.evaluate(element => element.getClientRects().length)).toBe(1)
+      expect(await rate.evaluate(element => element.closest('td')!.scrollWidth <= element.closest('td')!.clientWidth + 1)).toBe(true)
     }
     await expect(signal).toHaveText('49.11%')
     expect(await content.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import {
   Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle,
   IconButton, InputAdornment, Link, MenuItem, Stack, Tab, Tabs, TextField,
@@ -13,7 +13,7 @@ import { defaultRadioProfileId, getEffectiveDsnLevels, getRadioProfile, radioPro
 import { getKerbalismHomeOrbitRadiusM, getKerbalismRadioProfileId } from '../data/kerbalism'
 import { calibrateKerbalismDamping } from '../utils/signalStrength'
 import { calculateAntennaArray, type AntennaArrayEntry, type AntennaArrayRole } from '../utils/antennaArray'
-import { calculateRelayPlan, type RelayNetworkInput } from '../utils/relay'
+import { calculateRelayPlan, calculateSurfaceExtremumRate, calculateSurfaceRotationExtrema, WEAK_SURFACE_SIGNAL, type RelayNetworkInput } from '../utils/relay'
 import { suggestRelayAltitudeKm } from '../utils/relayDefaults'
 import {
   calculateKerbalismBitrate, resolveKerbalismBaseRate,
@@ -25,7 +25,7 @@ import AdvancedSettingsNotice from './AdvancedSettingsNotice'
 import RelayBodyReference from './RelayBodyReference'
 import AntennaArrayDialog from './AntennaArrayDialog'
 import RelayDiagram from './RelayDiagram'
-import { NetworkLinkPerformance, NetworkOverview, NetworkStatus } from './RelayNetworkResults'
+import { NetworkLinkPerformance, NetworkOverview, NetworkStatus, NetworkSurfaceAtRotation } from './RelayNetworkResults'
 import RelayNetworkAssumptions, { NetworkDetails } from './RelayNetworkAssumptions'
 import { SignalSection } from './SignalEnvelope'
 import { AlignmentText } from './SignalAlignmentMetrics'
@@ -71,6 +71,45 @@ const fieldStyles = {
   '& .MuiFormHelperText-root': { mx: 0, fontSize: 12 },
 } as const
 const compact = '@media (max-height: 500px)'
+
+function useSurfaceRotationPerformance({
+  radiusM, altitudeM, satelliteCount, occlusionFactor, dampingExponent, surfaceRangeM,
+  kerbalism, baseRate, antennaSpeed, minimumBitsPerSecond,
+}: Pick<RelayNetworkInput, 'altitudeM' | 'satelliteCount' | 'occlusionFactor'> & {
+  radiusM: number; dampingExponent: number; surfaceRangeM: number | null; kerbalism: boolean
+  baseRate: number | null; antennaSpeed: number; minimumBitsPerSecond: number
+}) {
+  return useMemo(() => {
+    if (surfaceRangeM === null) return null
+    const { worst, best } = calculateSurfaceRotationExtrema(radiusM,
+      { altitudeM, satelliteCount, occlusionFactor, dampingExponent }, surfaceRangeM)
+    const metric = (link: typeof best) => {
+      const rate = kerbalism ? calculateSurfaceExtremumRate(link.signalStrength, {
+        baseRateBitsPerSecond: baseRate, dampingExponent, antennaSpeed, minimumBitsPerSecond,
+      }) : null
+      return {
+        signal: signalPercent(link.signalStrength),
+        ...(kerbalism && {
+          efficiency: signalPercent(link.dampedStrength),
+          rate: rate === null ? 'Unavailable' : formatScienceRateBitsPerSecond(rate.rateBitsPerSecond),
+        }),
+        rateUnavailable: kerbalism && rate === null,
+        floorApplied: rate?.floorApplied ?? false,
+      }
+    }
+    const worstMetrics = metric(worst)
+    const bestMetrics = metric(best)
+    return {
+      worst: worstMetrics, best: bestMetrics,
+      rateUnavailable: worstMetrics.rateUnavailable || bestMetrics.rateUnavailable,
+      floorApplied: worstMetrics.floorApplied || bestMetrics.floorApplied,
+      warning: best.signalStrength === 0 ? 'No usable surface link at any rotation.'
+        : worst.signalStrength === 0 ? 'Surface communication may be interrupted during rotation.'
+          : worst.signalStrength < WEAK_SURFACE_SIGNAL ? 'Weak worst-case surface signal.' : undefined,
+    }
+  }, [radiusM, altitudeM, satelliteCount, occlusionFactor, dampingExponent, surfaceRangeM,
+    kerbalism, baseRate, antennaSpeed, minimumBitsPerSecond])
+}
 
 function numeric(text: string): number {
   return text.trim() === '' ? NaN : Number(text)
@@ -322,8 +361,14 @@ function RelayContent({ pack, initialBodyId, onClose }: Omit<RelayPlannerDialogP
   const stationRate = success ? rateFor(clientBaseRate, success.bestStationSignalStrength, success.stationLinks.some(link => link.status === 'available' || link.status === 'marginal')) : null
   const rateValue = (base: typeof relayBaseRate, rate: typeof neighborRate) => rate?.status === 'success' ? formatScienceRateBitsPerSecond(rate.rateBitsPerSecond)
     : base?.status === 'needs-rate' ? 'Enter full-strength rate' : base?.status === 'success' ? 'Check rate settings' : 'Check antenna rate'
+  const surfacePerformance = useSurfaceRotationPerformance({
+    radiusM: input.body.radiusM, altitudeM: input.altitudeM, satelliteCount, occlusionFactor: input.occlusionFactor,
+    dampingExponent, surfaceRangeM: success && input.hasSurface ? success.surfaceRangeM : null,
+    kerbalism: Boolean(radioProfile.kerbalism), baseRate: clientBaseRate?.status === 'success' ? clientBaseRate.baseRateBitsPerSecond : null,
+    antennaSpeed: numeric(antennaSpeed), minimumBitsPerSecond: numeric(minimumBitsPerSecond),
+  })
   const rateFloorMessage = `Minimum science rate applied · ${formatScienceRateBitsPerSecond(numeric(minimumBitsPerSecond))}`
-  const rateFloorApplied = neighborRate?.status === 'success' && neighborRate.floorApplied || stationRate?.status === 'success' && stationRate.floorApplied
+  const rateFloorApplied = surfacePerformance?.floorApplied || [neighborRate, stationRate].some(rate => rate?.status === 'success' && rate.floorApplied)
   const customPowerValid = customEdit !== null && numeric(customEdit.power) > 0 && numeric(customEdit.power) <= 1e18
   const customRateValid = !radioProfile.kerbalism || !customEdit?.rate.trim()
     || numeric(customEdit.rate) >= 0 && numeric(customEdit.rate) <= MAX_KERBALISM_RATE_BITS_PER_SECOND
@@ -431,11 +476,7 @@ function RelayContent({ pack, initialBodyId, onClose }: Omit<RelayPlannerDialogP
                 relay={{ signal: signalPercent(success.neighborSignalStrength), ...(radioProfile.kerbalism && {
                   efficiency: signalPercent(success.neighborDampedStrength), rate: rateValue(relayBaseRate, neighborRate),
                 }) }}
-                surface={{ signal: success.bestStationSignalStrength === null ? 'No surface' : signalPercent(success.bestStationSignalStrength),
-                  ...(radioProfile.kerbalism && {
-                    efficiency: success.bestStationDampedStrength === null ? undefined : signalPercent(success.bestStationDampedStrength),
-                    rate: success.bestStationSignalStrength === null ? 'No surface' : rateValue(clientBaseRate, stationRate),
-                  }) }}
+                surface={surfacePerformance}
                 note={radioProfile.kerbalism ? <>
                   {success.bestStationSignalStrength !== null && clientBaseRate?.status === 'success' && clientBaseRate.externalCount === 0
                     && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Internal antennas provide control but do not transmit science.</Typography>}
@@ -448,7 +489,14 @@ function RelayContent({ pack, initialBodyId, onClose }: Omit<RelayPlannerDialogP
               />
               <Box sx={signalPanel}>
                 <RelayDiagram network input={input} result={success} bodyName={body.name} bodyColor={body.color}
-                  kerbalism={radioProfile.kerbalism} onRotate={() => setPhase(value => (value + 15) % 360)} />
+                  kerbalism={radioProfile.kerbalism} onRotate={() => setPhase(value => (value + 15) % 360)}
+                  surfaceDetails={<NetworkSurfaceAtRotation values={{
+                    signal: success.bestStationSignalStrength === null ? 'No surface' : signalPercent(success.bestStationSignalStrength),
+                    ...(radioProfile.kerbalism && {
+                      efficiency: success.bestStationDampedStrength === null ? undefined : signalPercent(success.bestStationDampedStrength),
+                      rate: success.bestStationSignalStrength === null ? 'No surface' : rateValue(clientBaseRate, stationRate),
+                    }),
+                  }} />} />
                 {success.warnings.map(warning => <Typography key={warning} sx={{ mt: .75, fontSize: 12, color: 'warning.light' }}>{warning}</Typography>)}
               </Box>
             </> : networkError}

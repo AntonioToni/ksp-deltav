@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { calculateRelayPlan, type RelayNetworkInput, type SuccessfulRelayPlan } from './relay'
+import { calculateRelayPlan, calculateSurfaceExtremumRate, calculateSurfaceRotationExtrema, type RelayNetworkInput, type SuccessfulRelayPlan } from './relay'
+import { getRadioProfile, type RadioProfileId } from '../data/radioProfiles'
+import { calculateAntennaArray } from './antennaArray'
 
 function example(changes: Partial<RelayNetworkInput> = {}): RelayNetworkInput {
   return {
@@ -16,6 +18,100 @@ function success(input = example()): SuccessfulRelayPlan {
   if (result.status !== 'success') throw new Error(result.errors.join('\n'))
   return result
 }
+
+function rotation(input = example()) {
+  return calculateSurfaceRotationExtrema(input.body.radiusM, input, success(input).surfaceRangeM)
+}
+
+describe('surface link extrema over a full rotation', () => {
+  it('matches independently calculated overhead and midpoint distances, signals, and directional Kerbalism rates', () => {
+    const { best, worst } = rotation(example({ dampingExponent: 6 }))
+    expect(best.distanceM).toBe(800_000)
+    expect(worst.distanceM).toBeCloseTo(1_216_552.506059644, 6)
+    expect(best.signalStrength).toBeCloseTo(.4910537859209937, 13)
+    expect(worst.signalStrength).toBeCloseTo(.134987789160755, 13)
+    expect(best.dampedStrength).toBeCloseTo(.014020851264399, 13)
+    expect(worst.dampedStrength).toBeCloseTo(.000006050160654725, 13)
+    const science = { baseRateBitsPerSecond: 4_500, antennaSpeed: 1.5, minimumBitsPerSecond: 0, dampingExponent: 6 }
+    expect(calculateSurfaceExtremumRate(best.signalStrength, science)?.rateBitsPerSecond).toBeCloseTo(94.6407460346933, 10)
+    expect(calculateSurfaceExtremumRate(worst.signalStrength, science)?.rateBitsPerSecond).toBeCloseTo(.0408385844193917, 11)
+    expect(calculateSurfaceExtremumRate(worst.signalStrength, { ...science, minimumBitsPerSecond: 1 }))
+      .toMatchObject({ rateBitsPerSecond: 1, floorApplied: true })
+    expect(calculateSurfaceExtremumRate(worst.signalStrength, { ...science, baseRateBitsPerSecond: null })).toBeNull()
+    expect(calculateSurfaceExtremumRate(0, { ...science, baseRateBitsPerSecond: null, minimumBitsPerSecond: 1 }))
+      .toEqual({ rateBitsPerSecond: 0, floorApplied: false })
+    expect(calculateSurfaceExtremumRate(worst.signalStrength, { ...science, baseRateBitsPerSecond: 0, minimumBitsPerSecond: 1 }))
+      .toMatchObject({ rateBitsPerSecond: 0, floorApplied: false })
+  })
+
+  it('uses the existing exact range and horizon boundaries, including a gap narrower than a 0.25° sweep', () => {
+    const boundary = example({ altitudeM: 600_000 })
+    expect(rotation(boundary).worst).toMatchObject({ status: 'marginal' })
+    expect(rotation(boundary).worst.signalStrength).toBeGreaterThan(0)
+    expect(rotation({ ...boundary, altitudeM: boundary.altitudeM - .01 }).worst).toMatchObject({ status: 'blocked', signalStrength: 0 })
+    expect(rotation({ ...boundary, altitudeM: boundary.altitudeM + .01 }).worst).toMatchObject({ status: 'available' })
+
+    // A 3–4–5 triangle gives an exactly representable range at the midpoint.
+    const exactRange = example({ body: { radiusM: 3, gravitationalParameter: 10, atmosphereHeightM: 0 },
+      altitudeM: 1, safetyMarginM: 0, occlusionFactor: .5, satelliteCount: 2, relayPower: 25, clientPower: 1 })
+    expect(rotation(exactRange).worst).toMatchObject({ distanceM: 5, status: 'marginal', signalStrength: 0, dampedStrength: 0 })
+    expect(rotation({ ...exactRange, rangeMultiplier: 1 - 1e-8 }).worst.signalStrength).toBe(0)
+    expect(rotation({ ...exactRange, rangeMultiplier: 1 + 1e-8 }).worst.signalStrength).toBeGreaterThan(0)
+    expect(rotation({ ...exactRange, rangeMultiplier: .1 }).best.signalStrength).toBe(0)
+  })
+
+  it('retains the supported relay counts and the existing rejection of one-relay and invalid networks', () => {
+    expect(calculateRelayPlan(example({ satelliteCount: 1 }))).toMatchObject({ status: 'invalid' })
+    expect(calculateRelayPlan(example({ clientPower: NaN }))).toMatchObject({ status: 'invalid' })
+    expect(calculateRelayPlan(example({ hasSurface: false }))).toMatchObject({ surfaceHalfAngleRad: null, bestStationSignalStrength: null })
+  })
+
+  const cases: [RadioProfileId, Partial<RelayNetworkInput>][] = [
+    ['stock', { rangeMultiplier: .84 }],
+    ['kerbalism', { satelliteCount: 2, altitudeM: 90_000, dampingExponent: 6 }],
+    ['pbc', { satelliteCount: 12, altitudeM: 250_000, occlusionFactor: .75 }],
+    ['pbc-kerbalism', { satelliteCount: 4, altitudeM: 500_000, occlusionFactor: .75, dampingExponent: .4 }],
+    ['rss-cbk-kerbalism', { body: { radiusM: 6_371_000, atmosphereHeightM: 140_000, gravitationalParameter: 3.986e14 },
+      satelliteCount: 8, altitudeM: 10_000_000, dampingExponent: 12 }],
+  ]
+  it.each(cases)('agrees with an independent 0.25° sweep plus critical phases for %s', (profileId, changes) => {
+    const profile = getRadioProfile(profileId)
+    const relay = calculateAntennaArray([{ antennaId: 'hg-5', count: 1 }], 'relay', profile.vesselAntennas)
+    const surface = calculateAntennaArray([{ antennaId: 'communotron-16', count: profileId === 'rss-cbk-kerbalism' ? 2 : 1 }], 'client', profile.vesselAntennas)
+    if (relay.status !== 'success' || surface.status !== 'success') throw new Error('Invalid fixture antenna array')
+    const input = example({ relayPower: relay.effectivePower, clientPower: surface.effectivePower, ...changes })
+    const { body, altitudeM, satelliteCount, rangeMultiplier, occlusionFactor, dampingExponent = 1 } = input
+    const radius = body.radiusM
+    const orbit = radius + altitudeM
+    const blocker = radius * occlusionFactor
+    const range = Math.sqrt(input.relayPower * input.clientPower) * rangeMultiplier
+    const limb = (r: number) => Math.atan2(Math.sqrt((r - blocker) * (r + blocker)), blocker)
+    const horizon = limb(radius) + limb(orbit)
+    const referenceStrength = (phaseDeg: number) => Math.max(...Array.from({ length: satelliteCount }, (_, index) => {
+      const angle = ((phaseDeg + index * 360 / satelliteCount + 180) % 360 - 180) * Math.PI / 180
+      const d = Math.sqrt(orbit ** 2 + radius ** 2 - 2 * orbit * radius * Math.cos(angle))
+      if (Math.abs(angle) > horizon || d >= range) return 0
+      const ratio = d / range
+      return (1 - ratio) ** 2 * (1 + 2 * ratio)
+    }))
+    const phases = [...Array.from({ length: 1440 }, (_, index) => index / 4), 180 / satelliteCount]
+    const sweep = phases.map(referenceStrength)
+    const { best, worst } = rotation(input)
+    expect(worst.signalStrength).toBeCloseTo(Math.min(...sweep), 12)
+    expect(best.signalStrength).toBeCloseTo(Math.max(...sweep), 12)
+    expect(best.signalStrength).toBeGreaterThanOrEqual(worst.signalStrength)
+    expect(best.dampedStrength).toBeCloseTo(Math.max(...sweep) ** dampingExponent, 12)
+    expect(worst.dampedStrength).toBeCloseTo(Math.min(...sweep) ** dampingExponent, 12)
+    for (const phaseDeg of [0, 9.34, 180 / satelliteCount, 117, 300.194, 359.99]) {
+      const changed = { ...input, phaseDeg }
+      const current = success(changed).bestStationSignalStrength!
+      expect(current).toBeCloseTo(referenceStrength(phaseDeg), 12)
+      expect(current).toBeGreaterThanOrEqual(worst.signalStrength - 1e-12)
+      expect(current).toBeLessThanOrEqual(best.signalStrength + 1e-12)
+      expect(rotation(changed)).toEqual({ best, worst })
+    }
+  })
+})
 
 describe('circular relay network', () => {
   it('matches independently calculated Kerbin geometry, single-antenna ranges and orbit timing', () => {
