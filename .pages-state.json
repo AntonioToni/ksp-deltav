@@ -5,13 +5,5 @@
     "runId": 45534484115,
     "runAttempt": 1
   },
-  "previews": {
-    "36": {
-      "sourceSha": "2263013a439913dbfeb041c58104b47169d4be37",
-      "runId": 45710665783,
-      "runAttempt": 1,
-      "mergeSha": "f612c7ba02c6947fbbfc1ece6ae3b14c2eb1528f",
-      "baseSha": "bd64ba3b8f8d1659be51c50604cbff36615439ad"
-    }
-  }
+  "previews": {}
 }
