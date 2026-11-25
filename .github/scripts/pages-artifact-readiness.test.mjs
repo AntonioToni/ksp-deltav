@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { waitForPagesArtifact } from './pages-artifact-readiness.mjs'
+import { deployPages } from './pages-deploy.mjs'
 
 const runtimeToken = `header.${Buffer.from(JSON.stringify({ scp: 'Actions.OtherScope Actions.Results:run-backend:job-backend' })).toString('base64url')}.signature`
 const environment = {
@@ -35,7 +36,7 @@ function fixture(replies) {
 describe('consolidated Pages artifact readiness', () => {
   test('uses the runner-scoped Results lookup and accepts the exact uploaded ID immediately', async () => {
     const { options, requests, waits, logs } = fixture([{ artifacts: [stale, expected] }])
-    await waitForPagesArtifact(options)
+    assert.equal(await waitForPagesArtifact(options), 14915702026)
     assert.equal(requests.length, 1)
     const [{ url, init }] = requests
     assert.equal(url.href, 'https://results.example.test/twirp/github.actions.results.api.v1.ArtifactService/ListArtifacts')
@@ -66,6 +67,25 @@ describe('consolidated Pages artifact readiness', () => {
     await assert.rejects(waitForPagesArtifact(options), /ID 14915702026.*unavailable after 6 Actions Results lookups/)
     assert.equal(requests.length, 6)
     assert.equal(waits.reduce((total, delay) => total + delay, 0), 30000)
+  })
+
+  test('deploys the validated ID even when a second listing would only see a previous attempt', async () => {
+    const replies = [{ artifacts: [] }, { artifacts: [stale, expected] }, { artifacts: [stale] }]
+    const { options, requests } = fixture(replies)
+    const createPayloads = []
+    const artifactId = await waitForPagesArtifact(options)
+    await deployPages({
+      core: { info() {}, setOutput() {}, getIDToken: async () => 'oidc' },
+      context: { repo: { owner: 'AntonioToni', repo: 'ksp-deltav' } },
+      github: { request: async (route, parameters) => {
+        if (route.startsWith('GET ')) return { data: { status: 'succeed' } }
+        createPayloads.push(parameters)
+        return { data: { id: 'deployment-1', page_url: 'https://example.test/' } }
+      } },
+    }, { environment: { GITHUB_SHA: 'a'.repeat(40), PAGES_VALIDATED_ARTIFACT_ID: String(artifactId) }, wait: async () => {} })
+    assert.equal(requests.length, 2)
+    assert.deepEqual(replies, [{ artifacts: [stale] }])
+    assert.deepEqual(createPayloads.map(payload => payload.artifact_id), [14915702026])
   })
 
   test('fails after the same bounded wait when the Results service stays unavailable', async () => {

@@ -27,7 +27,7 @@ MAX_FILES = 10_000
 MAX_MANIFEST_BYTES = 64 * 1024
 MAX_INDEX_BYTES = 2 * 1024 * 1024
 MAX_SAFE_INTEGER = 2**53 - 1
-RESERVED = {".git", ".github", ".pages-state.json", "cname", "previews"}
+RESERVED = {".git", ".github", ".pages-state.json", ".pages-published.json", "cname", "previews"}
 
 
 class ArtifactError(ValueError):

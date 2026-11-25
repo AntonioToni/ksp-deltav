@@ -39,8 +39,9 @@ Pages publisher). Trusted scripts live under `.github/scripts/`.
    comment reports the preview URL and status. It is updated rather than posted
    repeatedly, and a successful publication is reported only after Pages succeeds.
 
-The `pages-state` branch holds the durable static snapshot and an internal
-deployment manifest. It is storage for the publisher, not the Pages build source.
+The `pages-state` branch holds the durable static snapshot, an internal build
+manifest, and a receipt for the last confirmed publication. It is storage for
+the publisher, not the Pages build source.
 Production remains at the root; previews occupy only their own `previews/pr-N/`
 directories. Existing snapshots survive build artifact expiry, failed updates,
 and subsequent production deployments.
@@ -71,30 +72,74 @@ not changed.
 
 The uploader can finalize a consolidated artifact before the Actions Results
 service lists it. The publisher waits for the exact ID from the upload step
-under the current run and attempt's artifact name. The check uses the same
-runner-scoped Results lookup as the pinned `deploy-pages` action. Repository
-REST artifact metadata can become available at a different time.
+under the current run and attempt's artifact name. The lookup uses the runtime
+token's run and job scopes and reads the full Results list to detect duplicate
+names. Repository REST artifact metadata can become available at a different
+time.
 
 The first lookup runs immediately. A missing result, timeout, network error, or
 transient HTTP response can trigger up to five retries after 1, 2, 4, 8, and 15
 seconds. Each request has a five-second limit. Duplicate names, mismatched
 identities, and permission errors fail the job. The gate retries only reads.
-The workflow uploads once and invokes Pages once per attempt. New attempts use
-a fresh name so retained artifacts from failed attempts cannot be mistaken
-for the current upload.
+New attempts use a fresh name so retained artifacts from failed attempts
+cannot be mistaken for the current upload.
 
-The publisher keeps its PR synchronization trigger. It can refresh status while
-a preview build is running and recover an earlier failed publication, even
-when the staged files are unchanged. Comparing the staged snapshot alone
-would skip valid retries because it is written before Pages confirms success.
+In [the PR #31 publisher run](https://github.com/AntonioToni/ksp-deltav/actions/runs/45454788635),
+readiness found the right artifact on both attempts. The independent
+`deploy-pages` lookup then returned no artifacts on the first attempt and
+only an older artifact on the second. Both uploads were subsequently visible
+through the repository REST API. The service's internal cause is unconfirmed.
 
-After merging a publisher change, check a main build and a trusted PR preview
-build. In both publisher logs, confirm that the readiness step sees the uploaded
-ID and that the deploy step succeeds. Check the live production and preview
-assets and the bot's published commit. Review the readiness lookup whenever
-upgrading `deploy-pages`. A successful lookup only confirms that the artifact
-was visible at that moment. Pages service failures and CDN propagation can
-still affect publication.
+The former `deploy-pages` pin, v5.0.1, was still the latest release during
+this investigation. Its bundled client also lists unfiltered artifacts using
+the runtime token and backend run/job IDs. The client can retry request errors,
+but a successful response with no matching name fails immediately. Requiring a
+second successful readiness read would still leave a later lookup that could
+miss the artifact.
+[Pinned lookup](https://github.com/actions/deploy-pages/blob/368f82528645a54fb793d4d04e342629a3f51346/src/internal/api-client.js)
+
+The publisher now passes the validated ID to GitHub's Pages create API using
+the protected job's OIDC token. It makes exactly one create request per
+attempt. The publisher polls that deployment with bounded backoff for up to
+ten minutes and attempts to cancel a known pending deployment on interruption,
+timeout, or repeated polling errors. The Pages environment continues to show
+the returned site URL. A lost or rejected create response fails the run
+without another create request. Check Pages and the workflow logs before
+manually retrying an ambiguous creation.
+[GitHub Pages REST API](https://docs.github.com/en/rest/pages/pages#create-a-github-pages-deployment)
+
+### Skipping unchanged publications
+
+PR lifecycle events still reconcile all snapshots and update preview comments.
+An automatic run skips upload and deployment only when the staged snapshot
+is unchanged and its site files and build manifest match the receipt from a
+confirmed Pages deployment. The receipt is recorded only after Pages returns
+success. It stays on the state branch, outside the uploaded site, and preserves
+the previously published preview numbers until removal is confirmed.
+
+A staged snapshot following a failed deployment remains eligible for retry,
+even if it reverts to an earlier published tree.
+This includes cleanup when the original close event was replaced by another
+pending run. A manual workflow dispatch on `main` always republishes the
+reconciled site, which also provides recovery if the stored receipt needs to be
+refreshed. The first deployment after installing this change creates the
+receipt.
+
+### Verification after merge
+
+Check the first production publication and a same-repository PR's opening,
+update and close. Verify that a publishing run uses the validated artifact ID
+and records a receipt only after Pages succeeds. After a successful
+publication, confirm that a lifecycle event with no new snapshot skips the
+upload and still updates the PR comment. Check that preview updates and
+cleanup preserve the production URL and any other active previews.
+
+The maintenance PR's preview uses the already-installed publisher from
+`main`. Its build can exercise the local regression tests. Only a protected
+run after merge can exercise real Pages OIDC, API polling and cancellation.
+An accepted create request with a lost response can leave a deployment whose
+ID is unknown to the runner. It cannot be safely cancelled by that run. Pages
+service failures and CDN propagation can still affect availability.
 
 ## Preview application behavior
 
