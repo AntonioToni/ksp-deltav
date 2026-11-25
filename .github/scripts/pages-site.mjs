@@ -5,6 +5,8 @@ import { canAdvance, positiveInteger, SHA } from './pages-core.mjs'
 export const MAX_SITE_BYTES = 750 * 1024 * 1024
 export const MAX_SITE_FILES = 50_000
 export const MANIFEST_FILE = '.pages-state.json'
+export const PUBLICATION_FILE = '.pages-published.json'
+const stateFiles = [MANIFEST_FILE, PUBLICATION_FILE]
 export const emptyManifest = () => ({ schema: 1, production: null, previews: {} })
 
 export async function readManifest(root) {
@@ -20,14 +22,30 @@ export async function readManifest(root) {
   return value
 }
 
+export async function readPublication(root) {
+  try {
+    const file = join(root, PUBLICATION_FILE)
+    if (!(await lstat(file)).isFile()) throw new Error('Pages publication receipt must be a regular file.')
+    const receipt = JSON.parse(await readFile(file, 'utf8'))
+    if (receipt?.schema !== 1 || !SHA.test(receipt.tree ?? '') || typeof receipt.current !== 'boolean' || typeof receipt.deploymentId !== 'string'
+      || !/^[a-z\d_-]+$/i.test(receipt.deploymentId) || !Array.isArray(receipt.previews)
+      || !receipt.previews.every(positiveInteger)) throw new Error('Invalid Pages publication receipt.')
+    return receipt
+  } catch (error) {
+    if (error.code === 'ENOENT') return null
+    throw error
+  }
+}
+
 /** Reject links and git-control files before any privileged git add/copy. */
 export async function inspectSite(root, maxBytes = MAX_SITE_BYTES, maxFiles = MAX_SITE_FILES) {
   let bytes = 0
   let files = 0
   async function visit(directory, top = false) {
     for (const item of await readdir(directory)) {
-      if (top && ['.git', MANIFEST_FILE].includes(item)) continue
-      if (item.toLowerCase().startsWith('.git') || item.toLowerCase() === 'cname') throw new Error('Reserved control file in Pages snapshot.')
+      if (top && (item === '.git' || stateFiles.includes(item))) continue
+      const lower = item.toLowerCase()
+      if (lower.startsWith('.git') || lower === 'cname' || stateFiles.includes(lower)) throw new Error('Reserved control file in Pages snapshot.')
       const path = join(directory, item)
       const stat = await lstat(path)
       if (stat.isDirectory()) await visit(path)
@@ -51,7 +69,7 @@ export async function composeSite(root, { mainSha, activeNumbers, production, pr
   await inspectSite(root)
   const next = structuredClone(previous)
   if (production && canAdvance(previous.production, production.build, mainSha)) {
-    for (const item of await readdir(root)) if (!['.git', MANIFEST_FILE, 'previews'].includes(item)) await rm(join(root, item), { recursive: true, force: true })
+    for (const item of await readdir(root)) if (!['.git', 'previews', ...stateFiles].includes(item)) await rm(join(root, item), { recursive: true, force: true })
     await cp(production.site, root, { recursive: true, force: true })
     next.production = snapshotRecord(production.build)
   }
@@ -83,5 +101,5 @@ export async function composeSite(root, { mainSha, activeNumbers, production, pr
 export async function exportSite(root, destination) {
   await inspectSite(root)
   await mkdir(destination, { recursive: true })
-  for (const item of await readdir(root)) if (!['.git', MANIFEST_FILE].includes(item)) await cp(join(root, item), join(destination, item), { recursive: true })
+  for (const item of await readdir(root)) if (item !== '.git' && !stateFiles.includes(item)) await cp(join(root, item), join(destination, item), { recursive: true })
 }

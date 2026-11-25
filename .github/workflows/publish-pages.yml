@@ -71,14 +71,32 @@ jobs:
           script: |
             const { pathToFileURL } = require('node:url');
             const { waitForPagesArtifact } = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/.github/scripts/pages-artifact-readiness.mjs`).href);
-            await waitForPagesArtifact({ log: core.info });
+            core.setOutput('artifact_id', await waitForPagesArtifact({ log: core.info }));
       - name: Deploy production and previews together
         id: deployment
-        if: steps.artifact_ready.outcome == 'success'
-        # Review the readiness lookup if this action changes artifact services.
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        if: steps.reconcile.outputs.publish == 'true' && steps.artifact_ready.outcome == 'success'
+        timeout-minutes: 12
+        uses: actions/github-script@v8
+        env:
+          PAGES_VALIDATED_ARTIFACT_ID: ${{ steps.artifact_ready.outputs.artifact_id }}
         with:
-          artifact_name: ${{ env.PAGES_ARTIFACT_NAME }}
+          # A transport error on create can mean the server already accepted it.
+          retries: 0
+          script: |
+            const { pathToFileURL } = require('node:url');
+            const { deployPages } = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/.github/scripts/pages-deploy.mjs`).href);
+            await deployPages({ github, context, core });
+      - name: Record successfully published snapshot
+        if: steps.deployment.outcome == 'success'
+        uses: actions/github-script@v8
+        env:
+          PAGES_GIT_TOKEN: ${{ github.token }}
+          PAGES_DEPLOYMENT_ID: ${{ steps.deployment.outputs.deployment_id }}
+        with:
+          script: |
+            const { pathToFileURL } = require('node:url');
+            const publisher = await import(pathToFileURL(`${process.env.GITHUB_WORKSPACE}/.github/scripts/pages-publish.mjs`).href);
+            await publisher.recordPublication({ core });
       - name: Update the single PR status comment
         if: always()
         uses: actions/github-script@v8

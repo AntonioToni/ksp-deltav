@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises'
+import { positiveInteger } from './pages-core.mjs'
 
 // Match deploy-pages v5.0.1's DefaultArtifactClient.listArtifacts() lookup,
 // including the unfiltered list so duplicate names cannot be hidden.
@@ -61,7 +62,8 @@ async function lookup(fetcher, request) {
 
 export async function waitForPagesArtifact({ environment = process.env, fetcher = fetch, wait = sleep, log = console.log } = {}) {
   const { GITHUB_RUN_ID: runId, GITHUB_RUN_ATTEMPT: attempt, PAGES_ARTIFACT_NAME: name, PAGES_ARTIFACT_ID: id } = environment
-  if (!/^[1-9]\d*$/.test(id ?? '') || !/^[1-9]\d*$/.test(runId ?? '') || !/^[1-9]\d*$/.test(attempt ?? '')
+  if (!/^[1-9]\d*$/.test(id ?? '') || !positiveInteger(Number(id))
+    || !/^[1-9]\d*$/.test(runId ?? '') || !/^[1-9]\d*$/.test(attempt ?? '')
     || name !== `github-pages-${runId}-${attempt}`) {
     throw new Error('Missing or invalid uploaded Pages artifact identity.')
   }
@@ -78,7 +80,7 @@ export async function waitForPagesArtifact({ environment = process.env, fetcher 
         throw new Error(`Actions Results returned an unexpected identity for ${identity}.`)
       }
       log(`${identity} is visible to Actions Results (lookup ${index + 1}).`)
-      return
+      return Number(id)
     }
     if (artifacts.some(artifact => String(artifact.database_id ?? artifact.databaseId) === id)) {
       throw new Error(`Actions Results returned an unexpected name for ${identity}.`)

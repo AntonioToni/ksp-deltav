@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
 import { artifactName, PREVIEW_COMMENT_MARKER } from './pages-core.mjs'
-import { finish, reconcile, upsertComment } from './pages-publish.mjs'
-import { MANIFEST_FILE } from './pages-site.mjs'
+import { finish, reconcile, recordPublication, upsertComment } from './pages-publish.mjs'
+import { MANIFEST_FILE, PUBLICATION_FILE } from './pages-site.mjs'
 
 const sha = character => character.repeat(40)
 const repository = { id: 101, full_name: 'AntonioToni/ksp-deltav', default_branch: 'main' }
@@ -87,13 +87,15 @@ function fixture(test, options = {}) {
     if (method === rest.issues.listComments) return comments.get(args.issue_number) ?? []
     throw new Error('Unexpected GitHub API request.')
   } }
-  const context = { repo: { owner: 'AntonioToni', repo: 'ksp-deltav' }, payload: options.payload ?? {} }
+  const context = { repo: { owner: 'AntonioToni', repo: 'ksp-deltav' }, payload: options.payload ?? {}, eventName: options.eventName }
   const core = { setSecret() {}, setOutput: (key, value) => { outputs[key] = value },
     warning: value => calls.warnings.push(value), notice() {}, summary: { addRaw() {}, async write() {} } }
   const environment = { ...process.env, RUNNER_TEMP: root, GITHUB_REF: options.ref ?? 'refs/heads/main', PAGES_GIT_TOKEN: 'test-token-not-a-secret' }
   const executeFileSync = (command, args, settings) => {
     if (command !== 'git') return execFileSync(command, args, settings)
     calls.git.push(args)
+    if (options.remote) return execFileSync(command,
+      args[0] === 'remote' && args[1] === 'add' ? [...args.slice(0, 3), options.remote] : args, settings)
     if (args[0] === 'init' && previous) cpSync(durable, settings.cwd, { recursive: true })
     if (args[0] === 'ls-remote' && !previous) throw Object.assign(new Error('No state branch yet'), { status: 2 })
     return args[0] === 'status' ? ' M .pages-state.json' : ''
@@ -102,6 +104,20 @@ function fixture(test, options = {}) {
   const api = { github, context, core }
   return { root, calls, outputs, comments, api, dependencies, run: () => reconcile(api, dependencies),
     report: () => JSON.parse(readFileSync(join(root, 'pages-report.json'), 'utf8')) }
+}
+
+function localState(test) {
+  const remote = mkdtempSync(join(tmpdir(), 'pages-state-git-test-'))
+  test.after(() => rmSync(remote, { recursive: true, force: true }))
+  execFileSync('git', ['init', '--bare', '--quiet', remote])
+  const receipt = () => JSON.parse(execFileSync('git', ['-C', remote, 'show', `pages-state:${PUBLICATION_FILE}`], { encoding: 'utf8' }))
+  const publish = async (state, deploymentId) => {
+    await recordPublication(state.api, {
+      ...state.dependencies, environment: { ...state.dependencies.environment, PAGES_DEPLOYMENT_ID: deploymentId },
+    })
+    await finish(state.api, 'success', state.dependencies)
+  }
+  return { remote, receipt, publish }
 }
 
 describe('trusted publisher orchestration with real archive validation', () => {
@@ -209,6 +225,85 @@ describe('trusted publisher orchestration with real archive validation', () => {
     const state = fixture(test, { ref: 'refs/heads/feat/unreviewed' })
     await assert.rejects(state.run(), /trusted main workflow/)
     assert.equal(state.calls.git.length, 0)
+  })
+})
+
+describe('durable proof of Pages publication', () => {
+  it('skips an unchanged confirmed snapshot on PR sync but still updates comments and supports manual publication', async test => {
+    const { remote, receipt, publish } = localState(test)
+    const first = fixture(test, { remote })
+    await first.run()
+    await publish(first, 'confirmed-1')
+    const confirmation = receipt()
+    assert.equal(confirmation.deploymentId, 'confirmed-1')
+    assert.equal(confirmation.tree, first.report().tree)
+    assert.throws(() => readFileSync(join(first.outputs.site, PUBLICATION_FILE)), { code: 'ENOENT' })
+
+    const sync = fixture(test, { remote, pulls: [pr(24, 'd'), pr(25, 'b')], eventName: 'pull_request_target' })
+    await sync.run()
+    assert.equal(sync.outputs.publish, 'false')
+    assert.equal(sync.report().confirmed, true)
+    assert.ok(sync.calls.git.every(args => args[0] !== 'push'))
+    await finish(sync.api, 'failure', sync.dependencies)
+    assert.match(sync.comments.get(24)[0].body, /Pending|pending/)
+    assert.match(sync.comments.get(24)[0].body, /Published commit: `aaaaaaaaaaaa`/)
+    assert.match(sync.comments.get(25)[0].body, /Published successfully/)
+
+    const manual = fixture(test, { remote, eventName: 'workflow_dispatch' })
+    await manual.run()
+    assert.equal(manual.outputs.publish, 'true')
+    assert.equal(manual.report().tree, confirmation.tree)
+    assert.throws(() => readFileSync(join(manual.outputs.site, PUBLICATION_FILE)), { code: 'ENOENT' })
+  })
+
+  it('retries unchanged staged snapshots after a failure and confirms cleanup only after deployment', async test => {
+    const { remote, receipt, publish } = localState(test)
+    const first = fixture(test, { remote })
+    await first.run()
+    await publish(first, 'confirmed-1')
+
+    const pulls = [pr(25, 'b')]
+    const closed = fixture(test, { remote, pulls, payload: { pull_request: { number: 24, state: 'closed' } } })
+    await closed.run()
+    await finish(closed.api, 'failure', closed.dependencies)
+    assert.equal(closed.outputs.publish, 'true')
+    assert.equal(receipt().deploymentId, 'confirmed-1')
+    assert.equal(receipt().current, false)
+    assert.match(closed.comments.get(24)[0].body, /Preview removal failed/)
+
+    const retry = fixture(test, { remote, pulls, eventName: 'workflow_run' })
+    await retry.run()
+    assert.equal(retry.outputs.publish, 'true')
+    assert.equal(retry.report().tree, closed.report().tree)
+    assert.ok(retry.calls.git.every(args => args[0] !== 'push'))
+    assert.throws(() => readFileSync(join(retry.outputs.site, 'previews/pr-24/index.html')), { code: 'ENOENT' })
+    assert.match(readFileSync(join(retry.outputs.site, 'previews/pr-25/index.html'), 'utf8'), /new preview 25/)
+    assert.equal(readFileSync(join(retry.outputs.site, 'index.html'), 'utf8'), 'new production')
+    await publish(retry, 'confirmed-2')
+    assert.match(retry.comments.get(24)[0].body, /Removed:/)
+    assert.deepEqual(receipt().previews, [25])
+    assert.equal(receipt().current, true)
+  })
+
+  it('republishes a rollback to the last confirmed tree after a different snapshot was staged', async test => {
+    const { remote, publish } = localState(test)
+    const first = fixture(test, { remote })
+    await first.run()
+    await publish(first, 'confirmed-1')
+
+    const staged = fixture(test, { remote, pulls: [pr(25, 'b')] })
+    await staged.run()
+    assert.notEqual(staged.report().tree, first.report().tree)
+    const reopened = fixture(test, { remote })
+    await reopened.run()
+    assert.equal(reopened.report().tree, first.report().tree)
+    assert.equal(reopened.outputs.publish, 'true')
+    assert.match(readFileSync(join(reopened.outputs.site, 'previews/pr-24/index.html'), 'utf8'), /new preview 24/)
+
+    const retry = fixture(test, { remote })
+    await retry.run()
+    assert.equal(retry.report().tree, first.report().tree)
+    assert.equal(retry.outputs.publish, 'true')
   })
 })
 

@@ -115,7 +115,7 @@ class ArtifactExtractionTests(unittest.TestCase):
 
     def test_rejects_reserved_paths_in_any_site_directory_and_case(self):
         for name in [".git", ".GITHUB", ".gitignore", ".gitattributes", ".gitmodules", ".gitconfig",
-                     ".pages-state.json", "CNAME", "previews"]:
+                     ".pages-state.json", ".pages-published.json", "CNAME", "previews"]:
             with self.subTest(name=name):
                 self.write_archive(entries=[(f"site/assets/{name}/payload", "bad")])
                 self.reject()
