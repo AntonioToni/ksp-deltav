@@ -3,7 +3,7 @@ import { stockKcalbelohNoWormholesPack, stockKcalbelohPack } from '../src/data/k
 import { createMapLayout, kcalbelohSystemViewId, packForMapRegion } from '../src/components/mapLayout'
 import { missionModeButton } from './helpers/missionMode'
 
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })
 const state = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
 const systemMap = (page: Page) => page.getByRole('group', { name: 'Kcalbeloh system Delta-V state map', exact: true })
 const total = (page: Page) => page.getByTestId('route-total')
@@ -38,7 +38,7 @@ test.beforeEach(async ({ page }) => {
 
 test.afterEach(() => expect(errors, 'Map views must not produce browser errors').toEqual([]))
 
-async function configuration(page: Page, name: string) {
+async function configuration(page: Page, name: string | RegExp) {
   await button(page, 'Custom planet packs').click()
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
@@ -46,7 +46,7 @@ async function configuration(page: Page, name: string) {
   await expect(manager).toBeHidden()
 }
 
-async function view(page: Page, name: string) {
+async function view(page: Page, name: string | RegExp) {
   await page.getByRole('combobox', { name: 'Map view', exact: true }).click()
   const menu = page.getByRole('listbox', { name: 'Map view', exact: true })
   await expect(menu).toBeVisible()
@@ -70,7 +70,7 @@ async function keyboardView(page: Page, name: string, keys: string[]) {
 }
 
 async function addStop(page: Page, label: string) {
-  await button(page, 'Edit mission stops').click()
+  await button(page, /^Stops \(\d+\)$/).click()
   const editor = page.getByRole('dialog', { name: 'Mission stops', exact: true })
   await editor.getByRole('combobox', { name: 'Choose a stop', exact: true }).fill(label)
   await page.getByRole('option', { name: label, exact: true }).click()

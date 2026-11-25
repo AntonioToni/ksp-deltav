@@ -350,7 +350,7 @@ test('preserves mission and local relay inputs across Signals tabs and reopening
     await node.focus(); await node.press('Enter')
   }
   await missionModeButton(page, 'round-trip').click()
-  const reserve = page.getByRole('slider', { name: 'Redundancy', exact: true })
+  const reserve = page.getByRole('slider', { name: 'Delta-V reserve', exact: true })
   await reserve.focus()
   for (let index = 0; index < 4; index++) await reserve.press('ArrowRight')
   await expect(page.getByTestId('route-total')).toHaveText('8,208 m/s')

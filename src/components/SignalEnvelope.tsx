@@ -32,7 +32,7 @@ function signalDistanceText(value: number) {
 
 export function SignalSection({ number, children }: { number: number; children: React.ReactNode }) {
   return <Stack component="h4" direction="row" sx={{ m: 0, gap: .75, alignItems: 'center', fontSize: 14, fontWeight: 600 }}>
-    <Box component="span" aria-hidden="true" sx={{ bgcolor: '#73c8fa22', color: 'primary.light', borderRadius: .75, minWidth: 23, py: .25, textAlign: 'center', fontSize: 12 }}>{number}</Box>
+    <Box component="span" aria-hidden="true" sx={{ bgcolor: '#73c8fa22', color: 'primary.main', borderRadius: .75, minWidth: 23, py: .25, textAlign: 'center', fontSize: 12 }}>{number}</Box>
     {children}
   </Stack>
 }
@@ -124,10 +124,10 @@ export default function SignalEnvelope({ envelope, maximumRangeM, exponent, scie
     <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1 }}>
       {(['worst', 'best'] as const).map(key => {
         const data = evaluated[key]
-        return <Box key={key} sx={{ ...signalPanel, borderTop: '2px solid', borderTopColor: key === 'best' ? '#92d5c6' : 'divider' }}>
+        return <Box key={key} sx={{ ...signalPanel, borderTop: '2px solid', borderTopColor: key === 'best' ? 'success.main' : 'divider' }}>
           <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{key === 'best' ? 'Best case · closest' : 'Worst case · farthest'}</Typography>
-          <Typography component="output" data-testid={`envelope-${key}-signal`} sx={{ display: 'block', fontWeight: 700, color: key === 'best' ? '#a0dfd1' : 'text.primary', fontSize: { xs: 24, sm: 29 }, lineHeight: 1.25 }}>{signalStrengthText(data.signal)}</Typography>
-          {data.science !== null && <Typography component="output" data-testid={`envelope-${key}-science`} sx={{ display: 'block', fontSize: 14, color: 'primary.light', fontWeight: 600, overflowWrap: 'anywhere' }}>{formatScienceRateBitsPerSecond(data.science)}</Typography>}
+          <Typography component="output" data-testid={`envelope-${key}-signal`} sx={{ display: 'block', fontWeight: 700, color: key === 'best' ? 'success.main' : 'text.primary', fontSize: { xs: 24, sm: 29 }, lineHeight: 1.25 }}>{signalStrengthText(data.signal)}</Typography>
+          {data.science !== null && <Typography component="output" data-testid={`envelope-${key}-science`} sx={{ display: 'block', fontSize: 14, color: 'primary.main', fontWeight: 600, overflowWrap: 'anywhere' }}>{formatScienceRateBitsPerSecond(data.science)}</Typography>}
           <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: .5 }}>
             {signalDistanceText(envelope[key === 'best' ? 'closest' : 'farthest'].distanceM)}
             {data.efficiency !== null && ` · ${signalStrengthText(data.efficiency)} efficiency`}
@@ -183,7 +183,7 @@ export default function SignalEnvelope({ envelope, maximumRangeM, exponent, scie
       </Stack>
       <Stack direction="row" sx={{ mt: 1, pt: .75, borderTop: '1px solid', borderColor: 'divider', alignItems: 'center', justifyContent: 'space-between', fontSize: 13 }}>
         <Box component="label" htmlFor="envelope-alignment" sx={{ fontWeight: 600 }}>Explore orbital alignment</Box>
-        <Box component="output" sx={{ color: 'primary.light' }}>{alignment}°</Box>
+        <Box component="output" sx={{ color: 'primary.main' }}>{alignment}°</Box>
       </Stack>
       <Slider id="envelope-alignment" data-testid="envelope-alignment-control" aria-label="Explore orbital alignment" min={0} max={360} step={1} value={alignment}
         onChange={(_, value) => { if (typeof value === 'number') onAlignmentChange(value) }} getAriaValueText={value => `${value} degrees, ${alignmentLabel}`}

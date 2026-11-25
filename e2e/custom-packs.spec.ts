@@ -1,3 +1,4 @@
+import { breakdownDisclosure, setBreakdown } from './helpers/breakdownDisclosure'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { ManeuverKind, NodeKind, PlanetPack } from '../src/types/planner'
@@ -8,7 +9,7 @@ const manager = (page: Page) => page.getByRole('dialog', { name: 'Planet packs',
 const managerButton = (page: Page) => page.getByRole('button', { name: 'Custom planet packs', exact: true })
 const node = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
 const installed = (page: Page) => manager(page).getByRole('list', { name: 'Custom planet packs', exact: true }).getByRole('listitem')
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })
 
 /** Deliberately asymmetric teaching values, independent of the bundled maps. */
 function customPack(id = 'test-system', name = 'Test planetary system'): PlanetPack {
@@ -104,7 +105,7 @@ async function importAndUse(page: Page, pack = customPack()) {
 }
 
 async function addReserve(page: Page) {
-  const slider = page.getByRole('slider', { name: 'Redundancy', exact: true })
+  const slider = page.getByRole('slider', { name: 'Delta-V reserve', exact: true })
   await slider.focus()
   await slider.press('Home')
   for (let step = 0; step < 4; step++) await slider.press('ArrowRight')
@@ -128,15 +129,15 @@ test('uses imported directed costs for all mission modes, ordered stops, and one
   await node(page, 'test:home:surface').click()
   await node(page, 'test:moon:surface').click()
   await expect(page.getByTestId('route-total')).toHaveText('1,410 m/s')
-  await expect(page.getByLabel('Show breakdown', { exact: true })).not.toBeChecked()
+  await expect(breakdownDisclosure(page)).toHaveAttribute('aria-expanded', 'false')
   await missionModeButton(page, 'return-only').click()
   await expect(page.getByTestId('route-total')).toHaveText('1,290 m/s')
   await missionModeButton(page, 'round-trip').click()
   await expect(page.getByTestId('route-total')).toHaveText('2,700 m/s')
   await addReserve(page)
   await expect(page.getByTestId('route-total')).toHaveText('3,240 m/s')
-  await expect(page.getByTestId('route-margin')).toHaveText('+540 m/s')
-  await button(page, 'Edit mission stops').click()
+  await expect(page.getByTestId('route-margin')).toHaveText('+ 540 reserve')
+  await button(page, /^Stops \(\d+\)$/).click()
   const stops = page.getByRole('dialog', { name: /^Mission stops\b/ })
   await stops.getByRole('combobox', { name: 'Choose a stop', exact: true }).fill('Test moon low orbit')
   await page.getByRole('option', { name: 'Test moon low orbit', exact: true }).click()
@@ -144,7 +145,7 @@ test('uses imported directed costs for all mission modes, ordered stops, and one
   await stops.getByRole('button', { name: 'Done', exact: true }).click()
   await expect(page.getByTestId('route-total')).toHaveText('3,240 m/s')
   await expect(node(page, 'test:moon:orbit')).toHaveAttribute('data-waypoint-indexes', '1')
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   await expect(page.getByTestId('stage-position')).toHaveText('1 / 2')
   await expect(page.getByTestId('stage-total')).toHaveText('1,330 m/s')
   await page.getByRole('tab', { name: 'Return', exact: true }).click()
@@ -185,7 +186,7 @@ test('supports repeated display labels and assumptions while keeping a long cust
   await button(page, 'Model assumptions and data sources').click()
   await expect(page.getByRole('dialog').getByText('Repeated author assumption.', { exact: true })).toHaveCount(2)
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
-  await button(page, 'Edit mission stops').click()
+  await button(page, /^Stops \(\d+\)$/).click()
   const stops = page.getByRole('dialog', { name: /^Mission stops\b/ })
   await stops.getByRole('combobox', { name: 'Choose a stop', exact: true }).fill('Shared parking orbit')
   const options = page.getByRole('option', { name: 'Shared parking orbit', exact: true })
@@ -306,7 +307,7 @@ test('keeps a 102-maneuver imported stage inside the phone map area', async ({ p
   await node(page, 'line:planet-0:orbit').click()
   await node(page, 'line:planet-34:orbit').click()
   await expect(page.getByTestId('route-total')).toHaveText('102 m/s')
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   const panel = page.getByRole('region', { name: 'Maneuver breakdown panel', exact: true })
   await assertOnScreen(panel, page)
   await assertOnScreen(button(page, 'Close breakdown'), page)
@@ -329,7 +330,7 @@ test('keeps a 102-maneuver imported stage inside the phone map area', async ({ p
   await page.getByRole('tab', { name: 'Return', exact: true }).click()
   await expect(page.getByTestId('maneuver-position')).toHaveText('1–8 of 102')
   await expect(button(page, 'Previous maneuvers')).toBeDisabled()
-  const reserve = page.getByRole('slider', { name: 'Redundancy', exact: true })
+  const reserve = page.getByRole('slider', { name: 'Delta-V reserve', exact: true })
   await reserve.focus()
   await reserve.press('End')
   await expect(page.getByTestId('route-total')).toHaveText('408 m/s')
@@ -342,13 +343,13 @@ test('keeps a 102-maneuver imported stage inside the phone map area', async ({ p
     expect(footerBounds).not.toBeNull()
     if (panelBounds && footerBounds) expect(panelBounds.y + panelBounds.height).toBeLessThanOrEqual(footerBounds.y + 1)
   }
-  await button(page, 'Edit mission stops').click()
+  await button(page, /^Stops \(\d+\)$/).click()
   const stops = page.getByRole('dialog', { name: /^Mission stops\b/ })
   await stops.getByRole('combobox', { name: 'Choose a stop', exact: true }).fill('Planet 17 orbit')
   await page.getByRole('option', { name: 'Planet 17 orbit', exact: true }).click()
   await stops.getByRole('button', { name: 'Add stop', exact: true }).click()
   await stops.getByRole('button', { name: 'Done', exact: true }).click()
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   await expect(page.getByTestId('stage-position')).toHaveText('1 / 2')
   await expect(page.getByTestId('stage-total')).toHaveText('51 m/s')
   await expect(page.getByTestId('maneuver-position')).toHaveText('1–8 of 51')
@@ -368,7 +369,7 @@ test('fits a large imported mission budget at phone and landscape widths', async
   await node(page, 'line:planet-0:orbit').click()
   await node(page, 'line:planet-34:orbit').click()
   await missionModeButton(page, 'round-trip').click()
-  const reserve = page.getByRole('slider', { name: 'Redundancy', exact: true })
+  const reserve = page.getByRole('slider', { name: 'Delta-V reserve', exact: true })
   await reserve.focus()
   await reserve.press('End')
   await expect(page.getByTestId('route-total')).toHaveText('408,000,000 m/s')
@@ -385,8 +386,8 @@ test('fits a large imported mission budget at phone and landscape widths', async
     })
     expect(text.left).toBeGreaterThanOrEqual(text.containerLeft - 1)
     expect(text.right).toBeLessThanOrEqual(text.containerRight + 1)
-    await assertOnScreen(button(page, 'Reset mission'), page)
-    await assertOnScreen(button(page, 'Edit mission stops'), page)
+    await assertOnScreen(button(page, 'Clear route'), page)
+    await assertOnScreen(button(page, /^Stops \(\d+\)$/), page)
   }
 })
 
@@ -402,7 +403,7 @@ for (const viewport of [
     await assertOnScreen(map, page)
     await expect(page.locator('[data-node-id]')).toHaveCount(6)
     for (const state of await page.locator('[data-node-id]').all()) await assertOnScreen(state, page)
-    for (const name of ['Stock', 'OPM', 'RSS', 'Custom planet packs', 'One way', 'Round trip', 'Return only', 'Edit mission stops', 'Choose origin', 'Choose destination']) await assertOnScreen(button(page, name), page)
+    for (const name of ['Stock', 'OPM', 'RSS', 'Custom planet packs', 'One way', 'Round trip', 'Return only', /^Stops \(\d+\)$/, 'Choose origin', 'Choose destination']) await assertOnScreen(button(page, name), page)
     const systems = await page.getByRole('group', { name: 'Planet pack', exact: true }).boundingBox()
     const trips = await page.getByRole('group', { name: 'Mission mode', exact: true }).boundingBox()
     expect(systems).not.toBeNull()

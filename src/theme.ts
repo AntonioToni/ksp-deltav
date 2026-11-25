@@ -1,15 +1,23 @@
 import { alpha, createTheme } from '@mui/material/styles'
 
 export const surfaces = {
-  canvas: '#0c1525',
-  inset: '#101a2b',
-  panel: '#152033',
-  overlay: '#1a283d',
-  control: '#18263a',
-  selected: '#263f59',
-  border: '#30415a',
-  controlBorder: '#4b617d',
+  canvas: '#080d17',
+  sky: '#101827',
+  header: '#0d131f',
+  inset: '#0e1623',
+  panel: '#111a28',
+  overlay: '#182435',
+  control: '#141e2d',
+  selected: '#26445a',
+  border: '#293548',
+  controlBorder: '#586d87',
   focus: '#b3e3ff',
+} as const
+
+export const diagramColors = {
+  available: '#92d5c6',
+  marginal: '#e7bd7b',
+  unavailable: '#ee9a92',
 } as const
 
 const focus = { outline: `2px solid ${surfaces.focus}`, outlineOffset: 2 }
@@ -17,13 +25,13 @@ const focus = { outline: `2px solid ${surfaces.focus}`, outlineOffset: 2 }
 export const theme = createTheme({
   palette: {
     mode: 'dark',
-    primary: { main: '#73c8fa', dark: '#3f91c3' },
-    secondary: { main: '#e7bd7b' },
-    success: { main: '#92d5c6' },
-    warning: { main: '#e7bd7b' },
-    error: { main: '#ee9a92' },
+    primary: { main: '#72c7f0', dark: '#3f91c3' },
+    secondary: { main: diagramColors.marginal },
+    success: { main: '#81c784' },
+    warning: { main: diagramColors.marginal },
+    error: { main: diagramColors.unavailable },
     background: { default: surfaces.canvas, paper: surfaces.panel },
-    text: { primary: '#edf2fa', secondary: '#adbcd0' },
+    text: { primary: '#e6edf5', secondary: '#9daabd' },
     divider: surfaces.border,
   },
   typography: { fontFamily: 'Roboto, sans-serif', button: { textTransform: 'none' } },
@@ -41,7 +49,7 @@ export const theme = createTheme({
       list: { paddingBlock: 4 },
     } },
     MuiMenuItem: { styleOverrides: {
-      root: { '&.Mui-selected': { backgroundColor: surfaces.selected, boxShadow: 'inset 2px 0 #73c8fa' } },
+      root: { '&.Mui-selected': { backgroundColor: surfaces.selected, boxShadow: 'inset 2px 0 #72c7f0' } },
     } },
     MuiButtonBase: { styleOverrides: {
       root: { '&.Mui-focusVisible': { ...focus, zIndex: 1 }, '@media (prefers-reduced-motion: reduce)': { transition: 'none' } },
@@ -57,8 +65,7 @@ export const theme = createTheme({
         '&:hover': { backgroundColor: alpha(theme.palette.primary.main, .08) },
         '&.Mui-selected': {
           backgroundColor: surfaces.selected, color: theme.palette.text.primary,
-          boxShadow: `inset 0 -2px 0 ${theme.palette.primary.main}`,
-          '&:hover': { backgroundColor: '#2c4865' },
+          '&:hover': { backgroundColor: '#2e5067' },
         },
       }),
     } },

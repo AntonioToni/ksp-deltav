@@ -66,7 +66,7 @@ export default function SignalPathSimulation({ input, pathIds, radio, mode, date
   const timelineLabel = isDate ? 'Simulated game time' : 'Simulated relative phase'
 
   return <Stack spacing={.75} sx={{ minWidth: 0 }} data-testid="signal-path-simulation" data-path-mode={mode} data-selected-path={choice}>
-    <Typography role="status" sx={{ fontSize: 13, color: performance.inRange ? '#a0dfd1' : 'warning.light' }}>{status}</Typography>
+    <Typography role="status" sx={{ fontSize: 13, color: performance.inRange ? 'success.main' : 'warning.light' }}>{status}</Typography>
     <Box sx={{ ...signalPanel, p: 1, fontSize: 12, overflowWrap: 'anywhere' }}>
       <Typography sx={{ fontSize: 14, fontWeight: 600 }} data-testid="signal-simulated-route">{selectedTitle} {pathPercent(performance.signal)} · Direct {pathPercent(direct.signal)}</Typography>
       {radio.kerbalism && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>

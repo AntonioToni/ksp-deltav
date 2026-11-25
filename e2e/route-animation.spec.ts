@@ -1,3 +1,4 @@
+import { setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
 
@@ -18,7 +19,7 @@ test.beforeEach(async ({ page }) => {
     if (message.type() === 'error') browserErrors.push(message.text())
   })
   await page.goto('./')
-  await expect(page.getByRole('button', { name: 'Edit mission stops', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Stops \(\d+\)$/ })).toBeVisible()
 })
 
 test.afterEach(() => {
@@ -31,7 +32,7 @@ async function plan(page: Page, start = 'stock:kerbin:surface', end = 'stock:dun
 }
 
 async function openStops(page: Page) {
-  await page.getByRole('button', { name: 'Edit mission stops', exact: true }).click()
+  await page.getByRole('button', { name: /^Stops \(\d+\)$/ }).click()
   await expect(editor(page)).toBeVisible()
 }
 
@@ -168,7 +169,7 @@ test('keeps zero-length duplicate stages and animates a complete round trip in i
   // Opening another breakdown stage must not drop the other mission stages
   // from the animation or reverse the full mission's ordered route.
   const roundTripPath = await trail(page).getAttribute('d')
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   await page.getByRole('tab', { name: 'Return', exact: true }).click()
   await page.getByRole('button', { name: 'Next stage', exact: true }).click()
   await expect(trail(page)).toHaveAttribute('d', roundTripPath!)
@@ -195,7 +196,7 @@ test('removes moving highlights for an empty or cleared mission and when switchi
   await expect(flow(page)).toHaveCount(0)
   await node(page, 'stock:duna:surface').click()
   await expect(flow(page)).toBeVisible()
-  await page.getByRole('button', { name: 'Reset mission', exact: true }).click()
+  await page.getByRole('button', { name: 'Clear route', exact: true }).click()
   await expect(flow(page)).toHaveCount(0)
   await expect(highlighted(page)).toHaveCount(0)
   await plan(page)

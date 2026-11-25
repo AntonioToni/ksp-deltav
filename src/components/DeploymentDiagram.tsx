@@ -29,7 +29,7 @@ export default function DeploymentDiagram({ input, result, bodyName, bodyColor }
   const height = short ? 150 : compact ? 240 : 300
   const centerX = width / 2
   const centerY = short ? 75 : compact ? 119 : 149
-  const targetRadius = short ? 40 : compact ? 70 : 105
+  const targetRadius = short ? 40 : compact ? 70 : 111
   const labelSize = short ? 13 : 12
   const scale = targetRadius / result.orbitRadiusM
   const bodyRadius = input.body.radiusM * scale

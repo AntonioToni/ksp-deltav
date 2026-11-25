@@ -1,4 +1,5 @@
 import { Box } from '@mui/material'
+import { surfaces } from '../theme'
 
 const warmColors = { yellow: '#f4d88a', orange: '#e9aa78', red: '#d99088' } as const
 
@@ -30,17 +31,6 @@ const stars = [
   [75.3, 70.4, 2, .52, warmColors.red], [91.2, 11.8, 1.5, .54, warmColors.orange],
 ] as const
 
-// Varied, quiet + stars, with just two larger diffraction spikes.
-const crossStars = [
-  [5.8, 57.2, 7, .36], [17.2, 43.5, 6, .32], [31.4, 13.7, 12, .38],
-  [46.8, 83.6, 7, .32], [62.3, 46.2, 6, .34], [77.1, 12.8, 14, .4],
-  [90.4, 77.6, 8, .34], [96.3, 29.5, 6, .32],
-  [10.6, 22.1, 6, .3], [29.6, 55.4, 5, .28], [44.1, 28.3, 9, .34],
-  [67.1, 75.2, 7, .32], [81.2, 87.1, 10, .34], [92.5, 7.8, 6, .3],
-  [9.4, 46.8, 7, .5, warmColors.yellow], [56.4, 72.8, 8, .48, warmColors.orange],
-  [85.7, 35.1, 6, .46, warmColors.red],
-] as const
-
 export default function SpaceBackground() {
   return (
     <Box
@@ -48,7 +38,7 @@ export default function SpaceBackground() {
       sx={{
         position: 'absolute', inset: 0, zIndex: 0, overflow: 'hidden',
         pointerEvents: 'none', userSelect: 'none', bgcolor: 'background.default',
-        backgroundImage: 'radial-gradient(ellipse at 22% 12%, rgba(31,60,104,.18), transparent 68%)',
+        backgroundImage: `radial-gradient(ellipse at 22% 12%, ${surfaces.sky}, transparent 75%)`,
       }}
     >
       {stars.map(([left, top, size, opacity, color = '#d6e6ff']) => (
@@ -56,26 +46,6 @@ export default function SpaceBackground() {
           key={`${left}-${top}`}
           component="span"
           sx={{ position: 'absolute', borderRadius: '50%', bgcolor: color }}
-          style={{ left: `${left}%`, top: `${top}%`, width: size, height: size, opacity, boxShadow: size === 2 ? `0 0 5px ${color}40` : undefined }}
-        />
-      ))}
-      {crossStars.map(([left, top, size, opacity, color = '#d6e6ff']) => (
-        <Box
-          key={`cross-${left}-${top}`}
-          component="span"
-          sx={{
-            position: 'absolute',
-            filter: `drop-shadow(0 0 2px ${color}4d)`,
-            '&::before, &::after': { content: '""', position: 'absolute' },
-            '&::before': {
-              left: 0, top: '50%', width: '100%', height: '1px', transform: 'translateY(-50%)',
-              backgroundImage: `linear-gradient(90deg, transparent, ${color} 50%, transparent)`,
-            },
-            '&::after': {
-              left: '50%', top: 0, width: '1px', height: '100%', transform: 'translateX(-50%)',
-              backgroundImage: `linear-gradient(transparent, ${color} 50%, transparent)`,
-            },
-          }}
           style={{ left: `${left}%`, top: `${top}%`, width: size, height: size, opacity }}
         />
       ))}

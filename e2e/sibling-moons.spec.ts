@@ -1,7 +1,8 @@
+import { setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
 
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })
 const node = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
 const total = (page: Page) => page.getByTestId('route-total')
 const selected = (page: Page) => page.locator('[data-route-edge="true"]')
@@ -26,8 +27,8 @@ async function plan(page: Page, from: string, to: string) {
   await node(page, to).click()
 }
 
-async function addStop(page: Page, name: string) {
-  await button(page, 'Edit mission stops').click()
+async function addStop(page: Page, name: string | RegExp) {
+  await button(page, /^Stops \(\d+\)$/).click()
   const editor = page.getByRole('dialog', { name: /^Mission stops\b/ })
   await editor.getByRole('combobox', { name: 'Choose a stop', exact: true }).fill(name)
   await page.getByRole('option', { name, exact: true }).click()
@@ -66,7 +67,7 @@ test('budgets Mun–Minmus without a Kerbin parking stop and animates both direc
   await info.getByRole('tab', { name: 'Sources & assumptions', exact: true }).click()
   await expect(info.getByRole('link', { name: /Direct sibling-moon transfers/ })).toHaveAttribute('href', /#direct-sibling-moon-transfers$/)
   await info.getByRole('button', { name: 'Close', exact: true }).click()
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   const row = page.getByRole('list', { name: 'Maneuver breakdown', exact: true }).getByRole('listitem')
   await expect(row).toHaveCount(1)
   await expect(row).toContainText('Minmus low orbit')
@@ -77,7 +78,7 @@ test('budgets Mun–Minmus without a Kerbin parking stop and animates both direc
   await missionModeButton(page, 'round-trip').click()
   await expect(total(page)).toHaveText('660 m/s')
   await expect(sibling(page)).toHaveCount(2)
-  const reserve = page.getByRole('slider', { name: 'Redundancy', exact: true })
+  const reserve = page.getByRole('slider', { name: 'Delta-V reserve', exact: true })
   await reserve.focus()
   await reserve.press('Home')
   for (let index = 0; index < 4; index++) await reserve.press('ArrowRight')
@@ -115,7 +116,7 @@ test('continues an arriving planetary mission between moons without an extra par
   await expect(total(page)).toHaveText('5,086 m/s')
   await expect(sibling(page)).toHaveAttribute('data-edge-id', 'sibling:stock:laythe:orbit->stock:vall:orbit')
   await expect(selected(page).and(page.locator('[data-edge-id*="stock:jool:orbit"]'))).toHaveCount(0)
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   await expect(page.getByTestId('stage-total')).toHaveText('3,910 m/s')
   await button(page, 'Next stage').click()
   await expect(page.getByTestId('stage-total')).toHaveText('1,176 m/s')
@@ -154,7 +155,7 @@ test('identifies remaining reference parking stops and keeps co-orbital exclusio
   const info = page.getByRole('dialog', { name: 'About these estimates', exact: true })
   await expect(info).toContainText('other flight plans may avoid it')
   await info.getByRole('button', { name: 'Close', exact: true }).click()
-  await button(page, 'Reset mission').click()
+  await button(page, 'Clear route').click()
   await button(page, 'OPM').click()
   await plan(page, 'opm:polta:orbit', 'opm:priax:orbit')
   // The supplied parent route is used rather than an unrequested Wal visit.

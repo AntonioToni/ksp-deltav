@@ -1,8 +1,9 @@
+import { setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
 import { setCustomLanding, setIdealCapture } from './helpers/atmosphere'
 
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })
 const node = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
 const direct = (page: Page) => page.locator('[data-route-edge="true"][data-direct-transfer="true"]')
 const selected = (page: Page) => page.locator('[data-route-edge="true"]')
@@ -33,18 +34,18 @@ async function plan(page: Page, from: string, to: string) {
 }
 
 async function reset(page: Page) {
-  await button(page, 'Reset mission').click()
+  await button(page, 'Clear route').click()
 }
 
 async function addStop(page: Page, label: string) {
-  await button(page, 'Edit mission stops').click()
+  await button(page, /^Stops \(\d+\)$/).click()
   await stops(page).getByRole('combobox', { name: 'Choose a stop', exact: true }).fill(label)
   await page.getByRole('option', { name: label, exact: true }).click()
   await stops(page).getByRole('button', { name: 'Add stop', exact: true }).click()
   await stops(page).getByRole('button', { name: 'Done', exact: true }).click()
 }
 
-async function view(page: Page, name: string) {
+async function view(page: Page, name: string | RegExp) {
   await page.getByRole('combobox', { name: 'Map view', exact: true }).click()
   await page.getByRole('option', { name, exact: true }).click()
 }
@@ -113,7 +114,7 @@ test('shows only a chosen direct transfer and identifies its analytic source', a
   await expect(model).toContainText('1 maneuver')
   await expect(info(page).locator('[data-budget-summary-kind]')).toHaveCount(1)
   await info(page).getByRole('button', { name: 'Close', exact: true }).click()
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   await expect(rows(page)).toHaveCount(1)
   await expect(rows(page).first()).toHaveAttribute('data-budget-basis', 'model')
   await expect(rows(page).first()).toContainText('1,532 m/s')
@@ -132,7 +133,7 @@ for (const pack of ['Stock', 'OPM']) {
     const outward = await expectDirection(page, 'stock:duna:orbit', 'stock:gilly:orbit')
     const { points } = await geometry(page, ['stock:eve:elliptical'])
     expect(outward.vertices.some(point => Math.hypot(point.x - points['stock:eve:elliptical'].x, point.y - points['stock:eve:elliptical'].y) < .01)).toBe(true)
-    await page.getByLabel('Show breakdown', { exact: true }).check()
+    await setBreakdown(page, true)
     await expect(rows(page)).toHaveCount(3)
     await expect(rows(page)).toContainText(['Eve elliptical orbit', 'Gilly encounter', 'Gilly low orbit'])
     await expect(rows(page).first()).toContainText('1,428 m/s')
@@ -157,7 +158,7 @@ test('keeps moon-to-moon transfers and their ordered high-orbit stop in every mi
   await expect(direct(page)).toHaveAttribute('data-edge-id', 'direct:stock:duna:elliptical->stock:eve:elliptical')
   await expect(page.locator('[data-route-edge][data-edge-id*="stock:kerbin:"]')).toHaveCount(0)
   await expectDirection(page, 'stock:ike:orbit', 'stock:gilly:orbit')
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   await expect(page.getByTestId('stage-total')).toHaveText('1,248 m/s')
   await button(page, 'Next stage').click()
   await expect(page.getByTestId('stage-total')).toHaveText('470 m/s')
@@ -195,13 +196,13 @@ test('reverses the same band for return-only and budgets a round trip and reserv
   await expect(direct(page)).toHaveCount(2)
   await expectDirection(page, 'stock:duna:orbit', 'stock:duna:orbit')
   await missionModeButton(page, 'one-way').click()
-  const reserve = page.getByRole('slider', { name: 'Redundancy', exact: true })
+  const reserve = page.getByRole('slider', { name: 'Delta-V reserve', exact: true })
   await reserve.focus()
   await reserve.press('Home')
   for (let index = 0; index < 4; index++) await reserve.press('ArrowRight')
   await expect(reserve).toHaveAttribute('aria-valuenow', '20')
   await expect(total(page)).toHaveText('1,839 m/s')
-  await expect(page.getByTestId('route-base')).toHaveText('1,532 m/s')
+  await expect(page.getByTestId('route-base')).toHaveText('1,532 base')
   await expect(direct(page)).toHaveCount(1)
 })
 
@@ -209,7 +210,7 @@ test('charges both transfer burns once between surface maneuvers and preserves h
   await plan(page, 'stock:duna:surface', 'stock:dres:surface')
   await expect(total(page)).toHaveText('3,412 m/s')
   await expect(direct(page)).toHaveCount(1)
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   await expect(rows(page)).toHaveCount(3)
   await expect(rows(page)).toContainText(['1,450 m/s', '1,532 m/s', '430 m/s'])
   await expect(rows(page).and(page.locator('[data-budget-basis="model"]'))).toHaveCount(1)
@@ -235,7 +236,7 @@ test('keeps an ordered direct multi-stop route and its animation through the cho
   await expect(node(page, 'stock:dres:orbit')).toHaveAttribute('data-waypoint-indexes', '1')
   await expect(page.getByTestId('route-status')).not.toContainText('Includes an intermediate transfer via Kerbin')
   const amount = Number((await total(page).textContent())!.replace(/[^\d]/g, ''))
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   await expect(page.getByTestId('stage-total')).toHaveText('1,532 m/s')
   await button(page, 'Next stage').click()
   await expect(rows(page)).toHaveCount(1)
@@ -346,7 +347,7 @@ test('keeps direct paths and their moving highlight within narrow and desktop ma
     await plan(page, 'stock:duna:orbit', 'stock:gilly:orbit')
     await expect(total(page)).toHaveText('1,898 m/s')
     await expectDirection(page, 'stock:duna:orbit', 'stock:gilly:orbit')
-    await page.getByLabel('Show breakdown', { exact: true }).check()
+    await setBreakdown(page, true)
     await expect(rows(page)).toHaveCount(3)
     await pageFits(page)
   }

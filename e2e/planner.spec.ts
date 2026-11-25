@@ -1,3 +1,4 @@
+import { breakdownDisclosure, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { stockPack } from '../src/data/stock'
 import { expectedMission, expectBreakdownPages } from './helpers/breakdownPages'
@@ -6,7 +7,6 @@ import { missionModeButton } from './helpers/missionMode'
 const state = (page: Page, body: string, kind: string) =>
   page.locator(`[data-node-id="stock:${body}:${kind}"]`)
 const breakdown = (page: Page) => page.getByRole('list', { name: 'Maneuver breakdown' })
-const breakdownToggle = (page: Page) => page.getByLabel('Show breakdown', { exact: true })
 
 let pageErrors: string[]
 
@@ -80,36 +80,36 @@ async function assertOnScreen(locator: Locator, page: Page) {
 }
 
 test('keeps the maneuver breakdown off by default and reveals compact base costs on demand', async ({ page }) => {
-  await expect(breakdownToggle(page)).not.toBeChecked()
+  await expect(breakdownDisclosure(page)).toHaveAttribute('aria-expanded', 'false')
   await expect(breakdown(page)).toHaveCount(0)
   await planMunLanding(page)
-  await expect(breakdownToggle(page)).not.toBeChecked()
+  await expect(breakdownDisclosure(page)).toHaveAttribute('aria-expanded', 'false')
   await expect(breakdown(page)).toHaveCount(0)
   await expect(page.locator('[data-route-edge="true"]')).toHaveCount(4)
-  await breakdownToggle(page).check()
+  await setBreakdown(page, true)
   const legs = breakdown(page).getByRole('listitem')
   await expect(legs).toHaveCount(4)
   for (const [index, cost] of ['3,400', '860', '280', '580'].entries()) {
     await expect(legs.nth(index)).toContainText(`${cost} m/s`)
   }
-  await breakdownToggle(page).uncheck()
+  await setBreakdown(page, false)
   await expect(breakdown(page)).toHaveCount(0)
-  await breakdownToggle(page).check()
+  await setBreakdown(page, true)
   const close = page.getByRole('button', { name: 'Close breakdown', exact: true })
   await close.focus()
   await close.press('Escape')
-  await expect(breakdownToggle(page)).not.toBeChecked()
-  await expect(breakdownToggle(page)).toBeFocused()
-  await breakdownToggle(page).check()
+  await expect(breakdownDisclosure(page)).toHaveAttribute('aria-expanded', 'false')
+  await expect(breakdownDisclosure(page)).toBeFocused()
+  await setBreakdown(page, true)
   await close.click()
-  await expect(breakdownToggle(page)).not.toBeChecked()
-  await expect(breakdownToggle(page)).toBeFocused()
+  await expect(breakdownDisclosure(page)).toHaveAttribute('aria-expanded', 'false')
+  await expect(breakdownDisclosure(page)).toBeFocused()
 })
 
 test('adds redundancy to the budget without changing the route or its maneuver costs', async ({ page }) => {
   await planMunLanding(page)
   const routeEdges = await page.locator('[data-route-edge="true"]').evaluateAll(edges => edges.map(edge => edge.getAttribute('data-edge-id')).sort())
-  const slider = page.getByRole('slider', { name: 'Redundancy', exact: true })
+  const slider = page.getByRole('slider', { name: 'Delta-V reserve', exact: true })
   await expect(slider).toHaveAttribute('aria-valuenow', '0')
   await slider.focus()
   await slider.press('Home')
@@ -119,9 +119,9 @@ test('adds redundancy to the budget without changing the route or its maneuver c
   await expect(page.getByTestId('route-base')).toContainText('5,120')
   await expect(page.getByTestId('route-margin')).toContainText('1,024')
   expect(await page.locator('[data-route-edge="true"]').evaluateAll(edges => edges.map(edge => edge.getAttribute('data-edge-id')).sort())).toEqual(routeEdges)
-  await breakdownToggle(page).check()
+  await setBreakdown(page, true)
   await expect(breakdown(page).getByRole('listitem').first()).toContainText('3,400 m/s')
-  await page.getByRole('button', { name: 'Reset mission', exact: true }).click()
+  await page.getByRole('button', { name: 'Clear route', exact: true }).click()
   await expect(slider).toHaveAttribute('aria-valuenow', '0')
   await expect(page.getByTestId('route-total')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Swap origin and destination', exact: true })).toBeDisabled()
@@ -156,7 +156,7 @@ test('handles an identical origin and destination as a zero-maneuver mission', a
   await state(page, 'kerbin', 'surface').click()
   await expect(page.getByTestId('route-total')).toHaveText('0 m/s')
   await expect(page.locator('[data-route-edge="true"]')).toHaveCount(0)
-  await breakdownToggle(page).check()
+  await setBreakdown(page, true)
   await expect(breakdown(page).getByRole('listitem')).toHaveCount(0)
 })
 
@@ -164,7 +164,7 @@ test('shows the complete modeled direct transfer in compact route details', asyn
   await state(page, 'moho', 'orbit').click()
   await state(page, 'eve', 'orbit').click()
   await expect(page.getByTestId('route-total')).toHaveText('3,268 m/s')
-  await breakdownToggle(page).check()
+  await setBreakdown(page, true)
   const legs = breakdown(page).getByRole('listitem')
   await expect(legs).toHaveCount(1)
   await expect(legs.first()).toContainText('Eve low orbit')
@@ -217,7 +217,7 @@ test('shows atmospheric braking opportunities independently of the selected rout
   await planMunLanding(page)
   await expect(markers).toHaveCount(14)
   await expect(selectedMarkers).toHaveCount(0)
-  const slider = page.getByRole('slider', { name: 'Redundancy', exact: true })
+  const slider = page.getByRole('slider', { name: 'Delta-V reserve', exact: true })
   await slider.focus()
   for (let step = 0; step < 4; step++) await slider.press('ArrowRight')
   await expect(page.getByTestId('route-total')).toHaveText('6,144 m/s')
@@ -248,11 +248,11 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }
     await state(page, 'laythe', 'surface').click()
     await expect(page.getByTestId('route-total')).toHaveText('7,950 m/s')
     await missionModeButton(page, 'round-trip').click()
-    const slider = page.getByRole('slider', { name: 'Redundancy', exact: true })
+    const slider = page.getByRole('slider', { name: 'Delta-V reserve', exact: true })
     await slider.focus()
     await slider.press('End')
     await expect(slider).toHaveAttribute('aria-valuenow', '100')
-    await breakdownToggle(page).check()
+    await setBreakdown(page, true)
     await page.getByRole('tab', { name: 'Return', exact: true }).click()
 
     const list = breakdown(page)
@@ -277,11 +277,11 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }
     await page.locator('.MuiSlider-root').click()
     await slider.press('Home')
     await expect(slider).toHaveAttribute('aria-valuenow', '0')
-    await breakdownToggle(page).uncheck()
+    await setBreakdown(page, false)
     await expect(list).toHaveCount(0)
-    await breakdownToggle(page).check()
-    await page.getByRole('button', { name: 'Reset mission', exact: true }).click()
-    await expect(breakdownToggle(page)).not.toBeChecked()
+    await setBreakdown(page, true)
+    await page.getByRole('button', { name: 'Clear route', exact: true }).click()
+    await expect(breakdownDisclosure(page)).toHaveAttribute('aria-expanded', 'false')
   })
 }
 
@@ -303,19 +303,19 @@ for (const viewport of [
     }
     await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
     await assertFitsScreen(page)
-    await breakdownToggle(page).check()
+    await setBreakdown(page, true)
     await expect(breakdown(page)).toBeVisible()
     // Details may overlay part of the map, but must leave mission controls usable.
     await assertOnScreen(page.getByRole('button', { name: 'Choose origin', exact: true }), page)
     await assertOnScreen(page.getByRole('button', { name: 'Choose destination', exact: true }), page)
-    await assertOnScreen(page.getByRole('slider', { name: 'Redundancy', exact: true }), page)
-    await assertOnScreen(page.getByRole('button', { name: 'Reset mission', exact: true }), page)
+    await assertOnScreen(page.getByRole('slider', { name: 'Delta-V reserve', exact: true }), page)
+    await assertOnScreen(page.getByRole('button', { name: 'Clear route', exact: true }), page)
     const scroll = await page.evaluate(() => ({ x: window.scrollX, y: window.scrollY, width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight }))
     expect(scroll.x).toBe(0)
     expect(scroll.y).toBe(0)
     expect(scroll.width).toBeLessThanOrEqual(viewport.width + 1)
     expect(scroll.height).toBeLessThanOrEqual(viewport.height + 1)
-    await page.getByRole('button', { name: 'Reset mission', exact: true }).click()
+    await page.getByRole('button', { name: 'Clear route', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Swap origin and destination', exact: true })).toBeDisabled()
   })
 }

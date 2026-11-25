@@ -1,5 +1,6 @@
 import { Alert, Box, Button, Tooltip, Typography } from '@mui/material'
 import { surfaces } from '../theme'
+import { signalPanel } from './signalPanel'
 
 interface RelayBodyReferenceProps {
   bodyName: string
@@ -43,7 +44,7 @@ export default function RelayBodyReference({ bodyName, values, reference, onEdit
   const invalidSoi = values.soi.trim() !== '' && !valid(values.soi, 'soi')
   const missingSoi = values.soi.trim() === ''
 
-  return <Box component="section" aria-label={`${bodyName} body data`} data-testid="relay-body-reference" sx={{ minWidth: 0 }}>
+  return <Box component="section" aria-label={`${bodyName} body data`} data-testid="relay-body-reference" sx={signalPanel}>
     <Typography component="h3" sx={{ m: 0, mb: 1, fontSize: 17, fontWeight: 650, lineHeight: 1.4 }}>
       {reference ? 'Reference body data' : 'Custom body data'}
     </Typography>
@@ -63,7 +64,7 @@ export default function RelayBodyReference({ bodyName, values, reference, onEdit
           sx={{ display: 'block', fontSize: 15, fontWeight: 600, lineHeight: 1.4, fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere', color: !hasValue && raw.trim() ? 'secondary.main' : 'text.primary', '&:focus-visible': { outline: `2px solid ${surfaces.focus}`, outlineOffset: 2 } }}>
           {display(raw, field.key)}{hasValue && <> <Box component="span" sx={{ whiteSpace: 'nowrap' }}>{field.unit}</Box></>}
         </Box>
-        return <Box key={field.key} sx={{ px: 1, py: .75, minWidth: 0, border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: surfaces.inset }}>
+        return <Box key={field.key} sx={{ px: 1, py: .75, minWidth: 0, border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: surfaces.panel }}>
           <Typography component="dt" sx={{ fontSize: 11.5, lineHeight: 1.35, color: 'text.secondary' }}>{field.label}</Typography>
           <Typography component="dd" sx={{ m: 0, mt: .375, minWidth: 0 }}>
             {exact ? <Tooltip describeChild disableInteractive title={<span>{exact}</span>}>{value}</Tooltip> : value}

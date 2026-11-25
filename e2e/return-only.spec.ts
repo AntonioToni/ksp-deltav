@@ -1,10 +1,10 @@
+import { breakdownDisclosure, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { missionMode, missionModeButton } from './helpers/missionMode'
 
 const node = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
 const origin = (page: Page) => page.getByRole('button', { name: 'Choose origin', exact: true })
 const destination = (page: Page) => page.getByRole('button', { name: 'Choose destination', exact: true })
-const detailsToggle = (page: Page) => page.getByLabel('Show breakdown', { exact: true })
 const panel = (page: Page) => page.getByRole('region', { name: 'Maneuver breakdown panel', exact: true })
 const maneuvers = (page: Page) => page.getByRole('list', { name: 'Maneuver breakdown', exact: true }).getByRole('listitem')
 const highlightedEdges = (page: Page) => page.locator('[data-route-edge="true"]')
@@ -33,7 +33,7 @@ test.afterEach(() => {
 })
 
 async function addTwentyPercentReserve(page: Page) {
-  const slider = page.getByRole('slider', { name: 'Redundancy', exact: true })
+  const slider = page.getByRole('slider', { name: 'Delta-V reserve', exact: true })
   await slider.focus()
   await slider.press('Home')
   for (let step = 0; step < 4; step++) await slider.press('ArrowRight')
@@ -115,7 +115,7 @@ async function assertScreenBounds(page: Page) {
     expect(packBounds[index].x, 'System choices must not overlap').toBeGreaterThanOrEqual(packBounds[index - 1].x + packBounds[index - 1].width - 1)
   }
   await expect(packSelector.getByRole('button', { pressed: true })).toHaveCount(1)
-  for (const control of [origin(page), destination(page), page.locator('.MuiSlider-root'), page.getByRole('button', { name: 'Reset mission', exact: true })]) {
+  for (const control of [origin(page), destination(page), page.locator('.MuiSlider-root'), page.getByRole('button', { name: 'Clear route', exact: true })]) {
     await expect(control).toBeInViewport({ ratio: 1 })
   }
   const bounds = await missionMode(page).boundingBox()
@@ -150,7 +150,7 @@ for (const mission of missions) {
     await expect(page.getByText('Return-only budget', { exact: true })).toBeVisible()
     await expect(origin(page)).toContainText(mission.homeName)
     await expect(destination(page)).toContainText(mission.targetName)
-    await expect(detailsToggle(page)).not.toBeChecked()
+    await expect(breakdownDisclosure(page)).toHaveAttribute('aria-expanded', 'false')
     await expect(page.getByTestId('route-total')).toHaveText(`${mission.returnBase} m/s`)
     const returnEdges = await edgeIds(page)
     expect(returnEdges).not.toEqual(outboundEdges)
@@ -164,11 +164,11 @@ for (const mission of missions) {
     if (mission.pack === 'OPM') expect(returnEdges.some(id => id?.includes('stock:jool:'))).toBe(false)
 
     await addTwentyPercentReserve(page)
-    await expect(page.getByTestId('route-base')).toHaveText(`${mission.returnBase} m/s`)
-    await expect(page.getByTestId('route-margin')).toHaveText(`+${mission.reserve} m/s`)
+    await expect(page.getByTestId('route-base')).toHaveText(`${mission.returnBase} base`)
+    await expect(page.getByTestId('route-margin')).toHaveText(`+ ${mission.reserve} reserve`)
     await expect(page.getByTestId('route-total')).toHaveText(`${mission.total} m/s`)
     expect(await edgeIds(page)).toEqual(returnEdges)
-    await detailsToggle(page).check()
+    await setBreakdown(page, true)
     await expect(panel(page).getByText(`Start · ${mission.targetName}`, { exact: true })).toBeVisible()
     await expect(panel(page).getByText(`End · ${mission.homeName}`, { exact: true })).toBeVisible()
     await expect(maneuvers(page).last()).toContainText(mission.homeName)
@@ -187,7 +187,7 @@ test('switches modes, swaps the return direction, and clears a zero-distance mis
   await node(page, 'stock:kerbin:surface').click()
   await node(page, 'stock:mun:surface').click()
   const outboundEdges = await edgeIds(page)
-  await detailsToggle(page).check()
+  await setBreakdown(page, true)
   const returnOnly = missionModeButton(page, 'return-only')
   await returnOnly.focus()
   await returnOnly.press('Space')
@@ -223,10 +223,10 @@ test('switches modes, swaps the return direction, and clears a zero-distance mis
   await expect(maneuvers(page)).toHaveCount(0)
   await expect(panel(page).getByText('No maneuvers required.', { exact: true })).toBeVisible()
   await addTwentyPercentReserve(page)
-  await page.getByRole('button', { name: 'Reset mission', exact: true }).click()
+  await page.getByRole('button', { name: 'Clear route', exact: true }).click()
   await expect(missionModeButton(page, 'one-way')).toHaveAttribute('aria-pressed', 'true')
-  await expect(detailsToggle(page)).not.toBeChecked()
-  await expect(page.getByRole('slider', { name: 'Redundancy', exact: true })).toHaveAttribute('aria-valuenow', '0')
+  await expect(breakdownDisclosure(page)).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByRole('slider', { name: 'Delta-V reserve', exact: true })).toHaveAttribute('aria-valuenow', '0')
   await expect(page.getByTestId('route-total')).toHaveCount(0)
 })
 
@@ -235,23 +235,23 @@ test('retains return-only mode and reserve through compatible and incompatible p
   await node(page, 'stock:mun:surface').click()
   await missionModeButton(page, 'return-only').click()
   await addTwentyPercentReserve(page)
-  await detailsToggle(page).check()
+  await setBreakdown(page, true)
   await packButton(page, 'OPM').click()
   await expect(missionModeButton(page, 'return-only')).toHaveAttribute('aria-pressed', 'true')
   await expect(origin(page)).toContainText('Kerbin surface')
   await expect(destination(page)).toContainText('Mun surface')
   await expect(page.getByTestId('route-total')).toHaveText('2,064 m/s')
-  await expect(detailsToggle(page)).not.toBeChecked()
+  await expect(breakdownDisclosure(page)).toHaveAttribute('aria-expanded', 'false')
   await packButton(page, 'RSS').click()
   await expect(missionModeButton(page, 'return-only')).toHaveAttribute('aria-pressed', 'true')
   await expect(origin(page)).toContainText('Select origin')
   await expect(destination(page)).toContainText('Select destination')
   await expect(page.getByTestId('route-total')).toHaveCount(0)
-  await expect(page.getByRole('slider', { name: 'Redundancy', exact: true })).toHaveAttribute('aria-valuenow', '20')
+  await expect(page.getByRole('slider', { name: 'Delta-V reserve', exact: true })).toHaveAttribute('aria-valuenow', '20')
   await node(page, 'rss:earth:surface').click()
   await node(page, 'rss:moon:surface').click()
   await expect(page.getByTestId('route-total')).toHaveText('17,592 m/s')
-  await detailsToggle(page).check()
+  await setBreakdown(page, true)
   await expect(panel(page).getByText('Start · Moon surface', { exact: true })).toBeVisible()
   await expect(panel(page).getByText('End · Earth surface', { exact: true })).toBeVisible()
 })
@@ -268,7 +268,7 @@ for (const viewport of [
     test(`keeps all ${mission.pack} mission modes usable without scrolling at ${viewport.width}×${viewport.height}`, async ({ page }) => {
       await page.setViewportSize(viewport)
       await packButton(page, mission.pack).click()
-      await page.getByRole('button', { name: 'Reset mission', exact: true }).click()
+      await page.getByRole('button', { name: 'Clear route', exact: true }).click()
       await node(page, mission.home).click()
       await node(page, mission.target).click()
       for (const mode of ['round-trip', 'return-only', 'one-way', 'return-only'] as const) {
@@ -277,7 +277,7 @@ for (const viewport of [
         await assertScreenBounds(page)
       }
       await expect(page.getByText('Return-only budget', { exact: true })).toBeInViewport({ ratio: 1 })
-      await detailsToggle(page).check()
+      await setBreakdown(page, true)
       await expect(panel(page).getByText(`Start · ${mission.targetName}`, { exact: true })).toBeInViewport({ ratio: 1 })
       await expect(panel(page).getByText(`End · ${mission.homeName}`, { exact: true })).toBeInViewport({ ratio: 1 })
       const bounds = await panel(page).boundingBox()
@@ -291,7 +291,7 @@ for (const viewport of [
         expect(bounds.y + bounds.height, 'Return-only details must leave mission controls usable').toBeLessThanOrEqual(footer.y + 1)
       }
       await assertScreenBounds(page)
-      await detailsToggle(page).uncheck()
+      await setBreakdown(page, false)
     })
   }
 }

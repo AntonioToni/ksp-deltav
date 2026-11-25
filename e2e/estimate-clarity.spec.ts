@@ -1,3 +1,4 @@
+import { setBreakdown } from './helpers/breakdownDisclosure'
 import { preferAdvancedRelayMode } from './helpers/relayMode'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
@@ -6,7 +7,7 @@ import { stockKcalbelohPack } from '../src/data/kcalbeloh'
 import { missionModeButton } from './helpers/missionMode'
 import { setCustomLanding, setIdealCapture } from './helpers/atmosphere'
 
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })
 const state = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
 const total = (page: Page) => page.getByTestId('route-total')
 const info = (page: Page) => page.getByRole('dialog', { name: 'About these estimates', exact: true })
@@ -14,7 +15,7 @@ const manager = (page: Page) => page.getByRole('dialog', { name: 'Planet packs',
 const atmosphere = (page: Page) => page.getByRole('dialog', { name: 'Landing & Capture', exact: true })
 const links = (page: Page) => page.getByRole('dialog', { name: 'Link allowances', exact: true })
 const relays = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })
-const relayField = (page: Page, name: string) => relays(page).getByRole('spinbutton', { name, exact: true })
+const relayField = (page: Page, name: string | RegExp) => relays(page).getByRole('spinbutton', { name, exact: true })
 const summary = (page: Page, kind: string) => info(page).locator(`[data-budget-summary-kind="${kind}"]`)
 const rows = (page: Page) => page.getByRole('list', { name: 'Maneuver breakdown', exact: true }).getByRole('listitem')
 const basisRows = (page: Page, kind: string) => rows(page).and(page.locator(`[data-budget-basis="${kind}"]`))
@@ -117,7 +118,7 @@ test('identifies flown Stock map figures and opens sources from the existing inf
   await expect(info(page).locator('[data-budget-summary-kind]')).toHaveCount(1)
   await expect(info(page).getByTestId('estimate-reserve')).toHaveText('0 m/s')
   await info(page).getByRole('button', { name: 'Close', exact: true }).click()
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   await expect(rows(page)).toHaveCount(4)
   await expect(basisRows(page, 'reference')).toHaveCount(4)
   await button(page, 'Model assumptions and data sources').click()
@@ -134,7 +135,7 @@ test('distinguishes the retained Stock map escape from OPM modeled transfers and
   await expectSummary(page, 'model', '3,120', 3)
   await expect(info(page).getByText(/Calculated estimates use simplified orbits/)).toBeVisible()
   await info(page).getByRole('button', { name: 'Close', exact: true }).click()
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   await expect(basisRows(page, 'model')).toHaveCount(3)
   await expect(basisRows(page, 'reference')).toHaveCount(1)
 })
@@ -155,7 +156,7 @@ test('keeps an equal-valued personal landing distinct from the atmospheric place
   await expectSummary(page, 'user', '1,450', 1)
   await expect(summary(page, 'placeholder')).toHaveCount(0)
   await info(page).getByRole('button', { name: 'Close', exact: true }).click()
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   await expect(basisRows(page, 'user').filter({ hasText: 'Duna surface' })).toContainText('Yours')
 })
 
@@ -238,7 +239,7 @@ test('keeps imported source declarations separate from independently checked bui
   await expect(summary(page, 'reference')).toHaveCount(0)
   await expect(info(page).getByText(/has not independently checked/)).toBeVisible()
   await info(page).getByRole('button', { name: 'Close', exact: true }).click()
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   await expect(basisRows(page, 'imported')).toContainText('Imported')
 })
 
@@ -262,7 +263,7 @@ test('keeps a large built-in Kcalbeloh round-trip total readable at 320px', asyn
   for (const input of await links(page).getByRole('spinbutton').all()) await input.fill('1000000')
   await applyLinks(page)
   await plan(page, 'stock:kerbin:surface', 'kcalbeloh:rouqea:surface')
-  await button(page, 'Edit mission stops').click()
+  await button(page, /^Stops \(\d+\)$/).click()
   const stops = page.getByRole('dialog', { name: 'Mission stops', exact: true })
   for (const name of ['Suluco surface', 'Mehtna surface', 'Efil surface', 'Onrefni surface']) {
     await stops.getByRole('combobox', { name: 'Choose a stop', exact: true }).fill(name)
@@ -271,7 +272,7 @@ test('keeps a large built-in Kcalbeloh round-trip total readable at 320px', asyn
   }
   await stops.getByRole('button', { name: 'Done', exact: true }).click()
   await missionModeButton(page, 'round-trip').click()
-  const reserve = page.getByRole('slider', { name: 'Redundancy', exact: true })
+  const reserve = page.getByRole('slider', { name: 'Delta-V reserve', exact: true })
   await reserve.focus()
   await reserve.press('End')
   expect(Number((await total(page).innerText()).replace(/[^\d]/g, ''))).toBeGreaterThanOrEqual(10_000_000)

@@ -11,6 +11,9 @@ const coverageLabels = {
 const ringLabels = {
   available: 'Available', marginal: 'At limit', blocked: 'Body blocks links', 'out-of-range': 'Out of range',
 } as const
+export const relayStatusColor = {
+  available: 'success.main', marginal: 'warning.main', blocked: 'error.main', 'out-of-range': 'error.main',
+} as const
 const efficiencyHelp = 'Kerbalism transmission efficiency is S^k. It scales science rate without changing raw CommNet signal strength.'
 const scienceHelp = 'Science transmitted per second on this hop after transmission efficiency, Antenna speed and any minimum. Expressed in decimal bytes per second.'
 
@@ -38,8 +41,8 @@ export function NetworkOverview({ result, coverage, distance, period, dsn, home 
   return <Box sx={signalPanel}>
     <Typography component="h4" sx={{ fontSize: 14, fontWeight: 600 }}>Network overview</Typography>
     {result && <Stack component="dl" spacing={.65} sx={{ mt: 1, mb: 1 }}>
-      <OverviewRow label="Equatorial coverage" value={coverage} testId="relay-coverage" color={result.coverageStatus === 'full' ? 'success.light' : undefined} />
-      <OverviewRow label="Neighbor links" value={ringLabels[result.ringLinkStatus]} testId="relay-ring-status" color={result.ringLinkStatus === 'available' ? 'success.light' : 'warning.light'} />
+      <OverviewRow label="Equatorial coverage" value={coverage} testId="relay-coverage" color={result.coverageStatus === 'full' ? 'success.main' : undefined} />
+      <OverviewRow label="Neighbor links" value={ringLabels[result.ringLinkStatus]} testId="relay-ring-status" color={relayStatusColor[result.ringLinkStatus]} />
       <OverviewRow label="Neighbor distance" value={distance} testId="relay-neighbor-distance" />
       <OverviewRow label="Orbital period" value={period} testId="relay-period" />
       {dsn !== undefined && <OverviewRow label="Maximum relay-to-DSN range" value={dsn} testId="relay-dsn-range" />}
@@ -68,12 +71,13 @@ export function NetworkStatus({ result }: { result: SuccessfulRelayPlan }) {
 
 interface LinkPerformance {
   signal: string
+  signalColor: string
   efficiency?: string
   rate?: string
 }
 
-function LinkMetric({ label, value, testId, description, kind }: {
-  label: string; value: string; testId: string; description: string; kind: 'signal' | 'stock' | 'efficiency' | 'rate'
+function LinkMetric({ label, value, testId, description, kind, signalColor }: {
+  label: string; value: string; testId: string; description: string; kind: 'signal' | 'stock' | 'efficiency' | 'rate'; signalColor?: string
 }) {
   const fontSize = kind === 'stock' ? 28 : kind === 'signal' ? 24 : 20
   const longRate = kind === 'rate' && value.length > 13
@@ -86,7 +90,7 @@ function LinkMetric({ label, value, testId, description, kind }: {
           '@container (270px < width <= 320px)': { fontSize: kind === 'stock' ? 28 : kind === 'signal' ? 21 : longRate ? 15 : 18 },
           fontVariantNumeric: 'tabular-nums', minHeight: kind === 'rate' ? 48 : undefined, overflowWrap: 'anywhere',
           ...(kind === 'rate' ? { '@container (200px <= width <= 270px)': { minHeight: 24 } } : {}),
-          color: kind === 'rate' ? 'primary.light' : kind === 'efficiency' ? 'text.primary' : 'success.light' }}>
+          color: kind === 'rate' ? 'primary.main' : kind === 'efficiency' ? 'text.primary' : signalColor }}>
         <MetricText value={value} />
       </Typography>
     </Box>
@@ -99,7 +103,7 @@ function NeighborLinkCard({ values }: { values: LinkPerformance }) {
     <Box sx={{ mt: .65, display: 'grid', gap: .75, alignItems: 'start',
       gridTemplateColumns: values.efficiency === undefined ? '1fr' : 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr)',
       '@container (max-width: 270px)': { gridTemplateColumns: values.efficiency === undefined ? '1fr' : 'repeat(2, minmax(0, 1fr))' } }}>
-      <LinkMetric kind={values.efficiency === undefined ? 'stock' : 'signal'} label="Signal strength" value={values.signal} testId="relay-neighbor-signal"
+      <LinkMetric kind={values.efficiency === undefined ? 'stock' : 'signal'} label="Signal strength" value={values.signal} testId="relay-neighbor-signal" signalColor={values.signalColor}
         description="Raw CommNet signal strength between neighboring relays. Kerbalism damping changes transmission efficiency, not this signal strength." />
       {values.efficiency !== undefined && <LinkMetric kind="efficiency" label="Transmission efficiency" value={values.efficiency}
         testId="relay-neighbor-transmission-efficiency" description={efficiencyHelp} />}
@@ -110,12 +114,12 @@ function NeighborLinkCard({ values }: { values: LinkPerformance }) {
 
 export function NetworkSurfaceAtRotation({ values }: { values: LinkPerformance }) {
   return <Stack component="dl" spacing={.3} sx={{ m: 0, mt: .55 }} data-testid="relay-current-surface">
-    <OverviewRow compact label="Signal strength" value={values.signal} testId="relay-station-signal"
+    <OverviewRow compact label="Signal strength" value={values.signal} testId="relay-station-signal" color={values.signalColor}
       help="Raw CommNet signal strength of the strongest link from the blue surface point at the selected relay positions." />
     {values.efficiency !== undefined && <OverviewRow compact label="Transmission efficiency" value={values.efficiency}
       testId="relay-station-transmission-efficiency" help={efficiencyHelp} />}
     {values.rate !== undefined && <OverviewRow compact reserveRate label="Science rate" value={values.rate}
-      testId="relay-station-rate" color="primary.light" help={scienceHelp} />}
+      testId="relay-station-rate" color="primary.main" help={scienceHelp} />}
   </Stack>
 }
 
@@ -153,7 +157,7 @@ function SurfaceRotationCard({ surface }: { surface: SurfacePerformance | null }
             {(['worst', 'best'] as const).map(extreme => <TableCell key={extreme} align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>
               <Box component="output" data-testid={`relay-surface-${extreme}-${key}`} sx={{ fontWeight: key === 'signal' ? 700 : 550,
                 fontSize: key === 'signal' ? 16 : undefined,
-                color: key === 'signal' ? extreme === 'worst' && surface.warning ? 'warning.light' : 'success.light' : key === 'rate' ? 'primary.light' : undefined }}>
+                color: key === 'signal' ? surface[extreme].signalColor : key === 'rate' ? 'primary.main' : undefined }}>
                 <MetricText value={surface[extreme][key]!} />
               </Box>
             </TableCell>)}

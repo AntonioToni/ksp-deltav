@@ -84,7 +84,7 @@ Detailed feature descriptions, instructions, and modeling caveats for
 3. Choose a mission mode: **One way** for origin → destination, **Round trip**
    for both legs, or **Return only** for destination → origin. Changing modes
    keeps your selected endpoints.
-4. Open **Stops** to add up to four map points in outbound order. Use
+4. Open **Stops (N)** to see the current stop count and add up to four map points in outbound order. Use
    **Choose a stop** or **Select stop on map**, then reorder or remove entries.
    Numbered teal badges identify the stops on the map.
 5. Open **Landing & Capture** in the header (the landing icon on phones).
@@ -93,8 +93,9 @@ Detailed feature descriptions, instructions, and modeling caveats for
    **Orbital capture** to configure supported capture burns independently,
    then choose **Apply**. Built-in Kerbin maps start with the atmospheric
    landing assumption; capture and other bodies' landing overrides start off.
-6. Adjust **Redundancy** for your reserve and enable **Breakdown** to inspect
-   individual maneuvers. Use the stage arrows to browse a multi-stop journey.
+6. Adjust **Delta-V reserve** to add a percentage to the full mission budget.
+   Choose **Show breakdown** under the total to inspect maneuvers and use the
+   stage arrows to browse a multi-stop journey. **Hide breakdown** or Escape closes it.
 
 All budgets are shown in **m/s**. For example, the stock Kerbin surface → Mun
 surface route is **5,120 m/s**, or **6,840 m/s** for a round trip before reserves
@@ -140,7 +141,7 @@ own departure and capture burns. **Mun low orbit → Minmus low orbit** is a
 Kcalbeloh moon pairs retain their published complete-pair budgets.
 
 **Swap** reverses both the endpoints and the stop order. Changing systems keeps
-map points available in the new pack and removes unsupported stops. **Clear** removes
+map points available in the new pack and removes unsupported stops. **Clear route** removes
 the endpoints, stops, and link allowances, restores the active pack's atmospheric
 defaults, resets the reserve to 0%, returns to **One way**, and hides the breakdown.
 Atmospheric choices follow body IDs, so swapping or changing mission modes keeps
@@ -290,8 +291,9 @@ receiving end of the path.
 
 Choose **Advanced → Simulate specific orbital positions** for the fixed-body
 phase sweep or an in-game date and UT. The simulation remains separate from the
-envelope. Advanced also offers circular reference geometry, orbital overrides
-and exact manual distance. The [signal guide](RELAYS.md#interplanetary-signals)
+envelope. Actual orbits use a tilted view to show inclination. Circular
+reference geometry and manual circular orbits use a top-down view. Advanced
+also offers orbital overrides and exact manual distance. The [signal guide](RELAYS.md#interplanetary-signals)
 explains the supported orbital pairs, alignment definition and model limits.
 
 

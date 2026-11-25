@@ -1,8 +1,9 @@
+import { setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
 import { setIdealCapture } from './helpers/atmosphere'
 
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })
 const node = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
 const direct = (page: Page) => page.locator('[data-route-edge="true"][data-direct-transfer="true"]')
 const selected = (page: Page) => page.locator('[data-route-edge="true"]')
@@ -34,7 +35,7 @@ async function plan(page: Page, from: string, to: string) {
 }
 
 async function addStop(page: Page, label: string) {
-  await button(page, 'Edit mission stops').click()
+  await button(page, /^Stops \(\d+\)$/).click()
   const dialog = page.getByRole('dialog', { name: /^Mission stops\b/ })
   await dialog.getByRole('combobox', { name: 'Choose a stop', exact: true }).fill(label)
   await page.getByRole('option', { name: label, exact: true }).click()
@@ -139,12 +140,12 @@ test('adds only the selected RSS direct band and identifies its modeled cost and
   await expect(info(page).locator('a[href$="docs/DATA.md#rss-outer-system-reference-model"]')).toBeVisible()
   await expect(info(page).locator('a[href$="docs/DATA.md#rss-inner-system-reference-model"]')).toBeVisible()
   await info(page).getByRole('button', { name: 'Close', exact: true }).click()
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   await expect(rows(page)).toHaveCount(1)
   await expect(rows(page).first()).toHaveAttribute('data-budget-basis', 'model')
   await expect(rows(page).first()).toContainText('Venus low orbit')
   await expect(rows(page).first()).toContainText('7,850 m/s')
-  await button(page, 'Reset mission').click()
+  await button(page, 'Clear route').click()
   await expect(page.locator('[data-connection-id]')).toHaveCount(originalConnections)
 })
 
@@ -158,13 +159,13 @@ test('reverses RSS direct flow and applies the reserve once to a complete round 
   await expect(total(page)).toHaveText('15,700 m/s')
   await expect(direct(page)).toHaveCount(2)
   await direction(page, 'rss:mars:orbit', 'rss:mars:orbit')
-  const reserve = page.getByRole('slider', { name: 'Redundancy', exact: true })
+  const reserve = page.getByRole('slider', { name: 'Delta-V reserve', exact: true })
   await reserve.focus()
   await reserve.press('Home')
   for (let step = 0; step < 4; step++) await reserve.press('ArrowRight')
   await expect(reserve).toHaveAttribute('aria-valuenow', '20')
-  await expect(page.getByTestId('route-base')).toHaveText('15,700 m/s')
-  await expect(page.getByTestId('route-margin')).toHaveText('+3,140 m/s')
+  await expect(page.getByTestId('route-base')).toHaveText('15,700 base')
+  await expect(page.getByTestId('route-margin')).toHaveText('+ 3,140 reserve')
   await expect(total(page)).toHaveText('18,840 m/s')
   await noEarthVisit(page)
 })
@@ -177,7 +178,7 @@ test('keeps an ordered Vesta stop in RSS multi-stop totals, stages, and animatio
   await expect(node(page, 'rss:vesta:orbit')).toHaveAttribute('data-waypoint-indexes', '1')
   await direction(page, 'rss:mars:orbit', 'rss:ceres:orbit', ['rss:vesta:orbit'])
   await noEarthVisit(page)
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   await expect(page.getByTestId('stage-total')).toHaveText('4,022 m/s')
   await button(page, 'Next stage').click()
   await expect(page.getByTestId('stage-total')).toHaveText('1,102 m/s')
@@ -203,7 +204,7 @@ test('continues from a bound Jupiter high arrival onto the existing Europa branc
   expect(edgeIds.some(id => id?.includes('rss:jupiter:orbit'))).toBe(false)
   await noEarthVisit(page)
   await direction(page, 'rss:mars:orbit', 'rss:europa:orbit', ['rss:jupiter:elliptical'])
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   await expect(rows(page)).toHaveCount(3)
   await expect(rows(page)).toContainText(['4,398 m/s', '2,980 m/s', '6,500 m/s'])
   await expect(rows(page).first()).toHaveAttribute('data-budget-basis', 'model')
@@ -234,7 +235,7 @@ test('keeps bundled prices intact while ideal capture opens the new Venus high r
   const marker = page.locator('[data-aerobraking-edge="direct:rss:mars:orbit->rss:venus:elliptical"]')
   await expect(marker).toHaveAttribute('data-selected', 'true')
   await expect(marker).toHaveAccessibleDescription(/Atmospheric options leave this complete budget unchanged/)
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   await expect(rows(page)).toHaveCount(2)
   await expect(rows(page).first()).toHaveAttribute('data-budget-basis', 'model')
   await expect(rows(page).first()).toContainText('5,014 m/s')
@@ -245,7 +246,7 @@ test('keeps bundled prices intact while ideal capture opens the new Venus high r
   await dialog.getByRole('button', { name: 'Apply', exact: true }).click()
   await expect(total(page)).toHaveText('7,850 m/s')
   await expect(direct(page)).toHaveAttribute('data-edge-id', 'direct:rss:mars:orbit->rss:venus:orbit')
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   await expect(rows(page)).toHaveCount(1)
 })
 
@@ -255,7 +256,7 @@ test('prices direct arrivals at all four modern outer parking references while p
     ['saturn', 16109, 2500], ['uranus', 13033, 2000],
     ['neptune', 13981, 1500], ['pluto', 9928, 150],
   ] as const) {
-    await button(page, 'Reset mission').click()
+    await button(page, 'Clear route').click()
     await plan(page, 'rss:mars:orbit', `rss:${body}:orbit`)
     await expect(total(page)).toHaveText(formatted(cost))
     await expect(selected(page)).toHaveCount(1)
@@ -263,7 +264,7 @@ test('prices direct arrivals at all four modern outer parking references while p
     await expect(node(page, `rss:${body}:orbit`)).toHaveAccessibleDescription(new RegExp(`^${altitude} km · Destination B$`))
     await noEarthVisit(page)
   }
-  await button(page, 'Reset mission').click()
+  await button(page, 'Clear route').click()
   await plan(page, 'rss:earth:surface', 'rss:moon:surface')
   await expect(total(page)).toHaveText('14,660 m/s')
   await expect(direct(page)).toHaveCount(0)
@@ -280,7 +281,7 @@ test('takes the reported Ceres–Miranda journey through a paid Uranus high capt
   await expect(selected(page).and(page.locator('[data-edge-id*="rss:uranus:orbit"]'))).toHaveCount(0)
   await noEarthVisit(page)
   await direction(page, from, to, [high])
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   await expect(rows(page)).toContainText(['Ceres low orbit', 'Uranus elliptical capture orbit', 'Miranda encounter', 'Miranda low orbit'])
   await expect(rows(page)).toContainText(['270 m/s', '5,720 m/s', '1,854 m/s', '6,914 m/s'])
   await expect(rows(page).first()).toHaveAttribute('data-budget-basis', 'reference')
@@ -315,7 +316,7 @@ test('keeps ordered Vesta and Uranus high stops in the corrected outer-system fl
   await expect(node(page, high)).toHaveAttribute('data-waypoint-indexes', '2')
   await direction(page, from, to, [vesta, high])
   await noEarthVisit(page)
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   for (const [index, cost] of [1372, 6567, 8768].entries()) {
     if (index) await button(page, 'Next stage').click()
     await expect(page.getByTestId('stage-total')).toHaveText(formatted(cost))
@@ -338,7 +339,7 @@ test('retains an Earth parking visit when the user explicitly requests it', asyn
   await expect(selected(page).and(page.locator('[data-edge-id="rss:earth:encounter->rss:earth:orbit"]'))).toHaveCount(1)
   await expect(selected(page).and(page.locator('[data-edge-id="rss:earth:orbit->rss:earth:encounter"]'))).toHaveCount(1)
   await direction(page, 'rss:ceres:surface', 'rss:miranda:orbit', ['rss:earth:orbit', 'rss:uranus:elliptical'])
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   // 270 surface + 145 lowering + 4,383 Ceres escape + 1,691 rail + 3,210 Earth capture.
   await expect(page.getByTestId('stage-total')).toHaveText('9,699 m/s')
 })
@@ -351,7 +352,7 @@ test('connects every explicit inner high reference with complete paid direct pai
     ['venus', 'mars', 1641, 1969],
     ['mars', 'ceres', 1023, 2358],
   ] as const) {
-    await button(page, 'Reset mission').click()
+    await button(page, 'Clear route').click()
     const start = `rss:${from}:elliptical`, end = `rss:${to}:elliptical`
     await plan(page, start, end)
     await expect(total(page)).toHaveText(formatted(departure + capture))
@@ -359,11 +360,11 @@ test('connects every explicit inner high reference with complete paid direct pai
     await expect(direct(page)).toHaveAttribute('data-edge-id', `direct:${start}->${end}`)
     await direction(page, start, end)
     await noEarthVisit(page)
-    await page.getByLabel('Show breakdown', { exact: true }).check()
+    await setBreakdown(page, true)
     await expect(rows(page)).toHaveCount(1)
     await expect(rows(page).first()).toHaveAttribute('data-budget-basis', 'model')
   }
-  await button(page, 'Reset mission').click()
+  await button(page, 'Clear route').click()
   const start = 'rss:ceres:elliptical', end = 'rss:mercury:elliptical'
   await plan(page, start, end)
   await expect(total(page)).toHaveText('20,560 m/s')
@@ -381,7 +382,7 @@ test('connects every explicit inner high reference with complete paid direct pai
 test('continues from the new Mars high arrival to both moons without low circularization', async ({ page }) => {
   const from = 'rss:ceres:elliptical', high = 'rss:mars:elliptical'
   for (const [body, transfer, capture] of [['phobos', 700, 1264], ['deimos', 306, 910]] as const) {
-    await button(page, 'Reset mission').click()
+    await button(page, 'Clear route').click()
     const to = `rss:${body}:orbit`, expected = 3381 + transfer + capture
     await plan(page, from, to)
     await expect(total(page)).toHaveText(formatted(expected))
@@ -390,7 +391,7 @@ test('continues from the new Mars high arrival to both moons without low circula
     await expect(selected(page).and(page.locator('[data-edge-id*="rss:mars:orbit"]'))).toHaveCount(0)
     await noEarthVisit(page)
     await direction(page, from, to, [high])
-    await page.getByLabel('Show breakdown', { exact: true }).check()
+    await setBreakdown(page, true)
     await expect(rows(page)).toContainText([formatted(3381), formatted(transfer), formatted(capture)])
     for (const row of await rows(page).all()) await expect(row).toHaveAttribute('data-budget-basis', 'model')
     await missionModeButton(page, 'return-only').click()
@@ -416,7 +417,7 @@ test('keeps ordered Mercury and Mars high stops with paid arrivals in both direc
   await expect(direct(page)).toHaveCount(2)
   await direction(page, from, to, [mercury, mars])
   await noEarthVisit(page)
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   for (const [index, cost] of [20560, 14362, 1216].entries()) {
     if (index) await button(page, 'Next stage').click()
     await expect(page.getByTestId('stage-total')).toHaveText(formatted(cost))
@@ -434,7 +435,7 @@ test('keeps ordered Mercury and Mars high stops with paid arrivals in both direc
 test('fits explicit inner high bands and Mars moon breakdowns across screen sizes', async ({ page }, testInfo) => {
   for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }, { width: 2560, height: 1440 }]) {
     await page.setViewportSize(viewport)
-    await button(page, 'Reset mission').click()
+    await button(page, 'Clear route').click()
     await plan(page, 'rss:mercury:elliptical', 'rss:venus:elliptical')
     await expect(total(page)).toHaveText('5,523 m/s')
     await direction(page, 'rss:mercury:elliptical', 'rss:venus:elliptical')
@@ -450,12 +451,12 @@ test('fits explicit inner high bands and Mars moon breakdowns across screen size
       expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height + 1)
     }
     if (testInfo.project.name === 'desktop') await page.screenshot({ path: `/tmp/rss-inner-high-straight-${viewport.width}.png` })
-    await button(page, 'Reset mission').click()
+    await button(page, 'Clear route').click()
     await plan(page, 'rss:ceres:elliptical', 'rss:phobos:orbit')
     await expect(total(page)).toHaveText('5,345 m/s')
     await direction(page, 'rss:ceres:elliptical', 'rss:phobos:orbit', ['rss:mars:elliptical'])
     await noEarthVisit(page)
-    await page.getByLabel('Show breakdown', { exact: true }).check()
+    await setBreakdown(page, true)
     await expect(rows(page)).toHaveCount(3)
     const panel = await page.getByRole('region', { name: 'Maneuver breakdown panel', exact: true }).boundingBox()
     const dock = await page.getByRole('contentinfo').boundingBox()
@@ -476,12 +477,12 @@ test('fits explicit inner high bands and Mars moon breakdowns across screen size
 test('fits the corrected Uranus moon branch and breakdown on narrow, landscape, and large desktop maps', async ({ page }, testInfo) => {
   for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }, { width: 2560, height: 1440 }]) {
     await page.setViewportSize(viewport)
-    await button(page, 'Reset mission').click()
+    await button(page, 'Clear route').click()
     await plan(page, 'rss:ceres:surface', 'rss:miranda:orbit')
     await expect(total(page)).toHaveText('14,758 m/s')
     await direction(page, 'rss:ceres:surface', 'rss:miranda:orbit', ['rss:uranus:elliptical'])
     await noEarthVisit(page)
-    await page.getByLabel('Show breakdown', { exact: true }).check()
+    await setBreakdown(page, true)
     await expect(rows(page)).toHaveCount(4)
     const panel = await page.getByRole('region', { name: 'Maneuver breakdown panel', exact: true }).boundingBox()
     const dock = await page.getByRole('contentinfo').boundingBox()
@@ -502,7 +503,7 @@ test('fits the corrected Uranus moon branch and breakdown on narrow, landscape, 
 test('fits RSS direct paths and their animations on narrow, landscape, and desktop maps', async ({ page }, testInfo) => {
   for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }, { width: 1440, height: 900 }]) {
     await page.setViewportSize(viewport)
-    await button(page, 'Reset mission').click()
+    await button(page, 'Clear route').click()
     await plan(page, 'rss:vesta:orbit', 'rss:ceres:orbit')
     await expect(total(page)).toHaveText('1,102 m/s')
     await expect(direct(page)).toHaveCount(1)
@@ -521,11 +522,11 @@ test('fits RSS direct paths and their animations on narrow, landscape, and deskt
     await expect(flow(page)).toBeHidden()
     await expect(direct(page)).toBeVisible()
     await page.emulateMedia({ reducedMotion: 'no-preference' })
-    await button(page, 'Reset mission').click()
+    await button(page, 'Clear route').click()
     await plan(page, 'rss:mars:orbit', 'rss:europa:orbit')
     await expect(total(page)).toHaveText('13,878 m/s')
     await direction(page, 'rss:mars:orbit', 'rss:europa:orbit', ['rss:jupiter:elliptical'])
-    await page.getByLabel('Show breakdown', { exact: true }).check()
+    await setBreakdown(page, true)
     await expect(rows(page)).toHaveCount(3)
     await pageFits(page)
   }

@@ -1,3 +1,4 @@
+import { setBreakdown } from './helpers/breakdownDisclosure'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import type { PlanetPack } from '../src/types/planner'
@@ -65,7 +66,7 @@ test('shows the recalculated Kerbin increment and separate high-ellipse capture 
   await expect(edge('stock:kerbin:encounter->opm:sarnus:encounter')).toHaveAttribute('aria-description', /1,305 m\/s$/)
   await expect(edge('opm:sarnus:encounter->opm:sarnus:elliptical')).toHaveAttribute('aria-description', /281 m\/s$/)
   await expect(edge('opm:sarnus:elliptical->opm:sarnus:orbit')).toHaveAttribute('aria-description', /1,534 m\/s$/)
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   await expect(breakdown(page)).toHaveCount(4)
   await expect(breakdown(page).last()).toContainText('1,534 m/s')
   await missionModeButton(page, 'round-trip').click()
@@ -78,7 +79,7 @@ test('uses the retrograde Thatmo capture while retaining its explicitly separate
   await plan(page, 'stock:kerbin:surface', 'opm:thatmo:surface')
   await expect(total(page)).toHaveText('9,677 m/s')
   await expect(page.locator('[data-route-edge="true"][data-edge-id="opm:thatmo:encounter->opm:thatmo:orbit"]')).toHaveAttribute('aria-description', /641 m\/s$/)
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   await expect(breakdown(page).filter({ hasText: 'Thatmo low orbit' })).toContainText('641 m/s')
   await expect(breakdown(page).filter({ hasText: 'Thatmo surface' })).toContainText('950 m/s')
   await missionModeButton(page, 'return-only').click()
@@ -97,7 +98,7 @@ test('applies optional atmospheric choices to modern captures without discountin
   await expect(total(page)).toHaveText('15,675 m/s')
   await missionModeButton(page, 'return-only').click()
   await expect(total(page)).toHaveText('8,527 m/s')
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   await expect(breakdown(page).first()).toContainText('2,600 m/s')
 })
 
@@ -119,7 +120,7 @@ test('exports modern source costs independently of assistance and preserves the 
   expect(pack.maneuvers.filter(edge => edge.sourceId === 'kowgan-opm-1.8.1')).toHaveLength(4)
   await manager.getByRole('button', { name: 'Done', exact: true }).click()
   await button(page, 'Stock').click()
-  await button(page, 'Reset mission').click()
+  await button(page, 'Clear route').click()
   await plan(page, 'stock:kerbin:surface', 'stock:eeloo:surface')
   await expect(total(page)).toHaveText('7,480 m/s')
   await expect(page.locator('[data-route-edge="true"][data-edge-id*="stock:jool:"]')).toHaveCount(0)

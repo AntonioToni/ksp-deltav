@@ -196,8 +196,8 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           '& .map-node': { cursor: 'pointer', outline: 'none' },
           '& .map-node .state-circle': { transition: 'stroke-width 120ms ease, stroke-opacity 120ms ease' },
           '& .map-node .focus-ring': { opacity: 0 },
-          '& .map-node:hover .focus-ring, & .map-node:focus-visible .focus-ring': { opacity: 1 },
-          '& .map-node:hover .state-circle, & .map-node:focus-visible .state-circle': { strokeWidth: 3 },
+          '& .map-node:focus-visible .focus-ring': { opacity: 1 },
+          '& .map-node:hover .state-circle': { strokeOpacity: 1, filter: 'brightness(1.17)' },
           '& .route-flow-trail': {
             strokeDashoffset: 'var(--route-flow-from)',
             animation: `${routeTravel} var(--route-flow-duration) linear infinite`,
@@ -234,7 +234,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
               d={pathFromPoints(pointsFor(edge))}
               fill="none"
               stroke={edgeColor(edge)}
-              strokeWidth={kcalbelohMap ? 14 : mode === 'portrait' ? 9 : 15}
+              strokeWidth={kcalbelohMap ? 12.3 : mode === 'portrait' ? 8 : 13.2}
               strokeOpacity={routeEdges.size ? 0.25 : 0.46}
               strokeLinejoin="round"
               strokeLinecap="round"
@@ -250,12 +250,12 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           const d = pathFromPoints(points)
           const color = edgeColor(edge)
           return <g key={edge.id}>
-            {kcalbelohMap && <path d={d} fill="none" stroke="#0c1629" strokeWidth={mode === 'portrait' ? 18 : 27} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" data-route-separation="true" />}
-            <path d={d} fill="none" stroke={color} strokeWidth={mode === 'portrait' ? 20 : 29} strokeOpacity={0.1} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" />
+            {kcalbelohMap && <path d={d} fill="none" stroke={surfaces.canvas} strokeWidth={mode === 'portrait' ? 18 : 27} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" data-route-separation="true" />}
+            <path d={d} fill="none" stroke={color} strokeWidth={mode === 'portrait' ? 20 : 29} strokeOpacity={0.04} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" />
             <Tooltip describeChild disableTouchListener disableInteractive title={<span>{edgeDescription(edge)}</span>}>
               <path d={d} fill="none" stroke={color} strokeWidth={mode === 'portrait' ? 12 : 19} strokeOpacity={0.95} strokeLinejoin="round" strokeLinecap="round" data-edge-id={edge.id} data-route-edge="true" data-direct-transfer={edge.directTransfer ? 'true' : undefined} data-assisted={adjustments.has(edge.id) ? 'true' : undefined} aria-description={edgeDescription(edge)} />
             </Tooltip>
-            <path d={d} fill="none" stroke="#ffffff" strokeWidth={1.5} strokeOpacity={0.16} strokeLinejoin="round" pointerEvents="none" />
+            <path d={d} fill="none" stroke="#ffffff" strokeWidth={1.5} strokeOpacity={0.08} strokeLinejoin="round" pointerEvents="none" />
           </g>
         })}
 
@@ -310,8 +310,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           fontSize={fontSize}
           textLength={maxWidth && (displayName ?? body.name).length * fontSize * 0.6 > maxWidth ? maxWidth : undefined}
           lengthAdjust="spacingAndGlyphs"
-          fontWeight={fontWeight} fill={body.color} fillOpacity={0.97}
-          style={{ pointerEvents: 'none' }}
+          fontWeight={fontWeight} fill={body.color} style={{ pointerEvents: 'none', filter: 'brightness(1.11) saturate(1.12)' }}
         >{displayName ?? body.name}</text>)}
 
         {visiblePack.nodes.map(node => {
@@ -347,9 +346,9 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
             onBlur={() => setInspectedId(null)}
           >
             <rect x={-layout.hitRadius} y={-layout.hitRadius} width={layout.hitRadius * 2} height={layout.hitRadius * 2} fill="transparent" rx={8} />
-            {selected && <circle r={radius + 5} fill={color} fillOpacity={0.2} />}
+            {selected && <circle r={radius + 5} fill={color} fillOpacity={0.12} />}
             <circle className="focus-ring" r={radius + 6} fill="none" stroke="#f2f4fa" strokeWidth={2} />
-            <circle className="state-circle" r={radius} fill={selected ? color : routeNodes.has(node.id) ? '#354355' : surfaces.control} stroke={color} strokeWidth={selected ? 2.5 : 1.5} strokeOpacity={selected || routeNodes.has(node.id) ? 1 : 0.85} />
+            <circle className="state-circle" r={radius} fill={selected ? color : routeNodes.has(node.id) ? '#354355' : surfaces.inset} stroke={color} strokeWidth={selected ? 2.5 : 1.5} strokeOpacity={selected || routeNodes.has(node.id) ? 1 : 0.85} />
             {hub ? <>
               <text y={-3} textAnchor="middle" fill={selected ? '#20212d' : '#e2e4ed'} fontSize={Math.min(13, radius * 1.7 / Math.max(1, (body?.name.length ?? 3) * 0.6))} fontWeight={600} pointerEvents="none">{body?.name ?? 'Hub'}</text>
               <text y={13} textAnchor="middle" fill={selected ? '#20212d' : '#b2b7c7'} fontSize={12} pointerEvents="none">{node.kind === 'encounter' ? 'escape' : stateNames[node.kind]}</text>

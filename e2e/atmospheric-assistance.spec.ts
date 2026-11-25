@@ -1,3 +1,4 @@
+import { breakdownDisclosure, setBreakdown } from './helpers/breakdownDisclosure'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { PlanetPack } from '../src/types/planner'
@@ -47,7 +48,7 @@ async function dunaAssistance(page: Page) {
 }
 
 async function reserve(page: Page, percent: 0 | 20 | 100) {
-  const slider = page.getByRole('slider', { name: 'Redundancy', exact: true })
+  const slider = page.getByRole('slider', { name: 'Delta-V reserve', exact: true })
   await slider.focus()
   await slider.press(percent === 100 ? 'End' : 'Home')
   if (percent === 20) for (let index = 0; index < 4; index++) await slider.press('ArrowRight')
@@ -77,7 +78,7 @@ async function pageFits(page: Page) {
 
 test('keeps other-body reference budgets and applies only the selected ideal capture burns', async ({ page }) => {
   await planDuna(page)
-  await expect(page.getByLabel('Show breakdown', { exact: true })).not.toBeChecked()
+  await expect(breakdownDisclosure(page)).toHaveAttribute('aria-expanded', 'false')
   await expect(page.locator('[data-aerobraking-edge][data-assisted="true"]')).toHaveCount(1)
   await openEditor(page, 'Duna')
   await expect(await revealCapture(page, 'Duna')).not.toBeChecked()
@@ -88,7 +89,7 @@ test('keeps other-body reference budgets and applies only the selected ideal cap
   await expect(total(page)).toHaveText('5,930 m/s')
   await expect(page.getByTestId('atmospheric-reference')).toContainText('6,540')
   await expect(page.getByTestId('atmospheric-change')).toContainText('610')
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   const rows = panel(page).getByRole('listitem')
   await expect(rows.filter({ hasText: 'Duna elliptical orbit' })).toContainText('0 m/s')
   await expect(rows.filter({ hasText: 'Duna low orbit' })).toContainText('0 m/s')
@@ -106,9 +107,9 @@ test('uses an entered landing allowance and applies the mission reserve once aft
   await expect(page.getByTestId('atmospheric-change')).toContainText('1,960')
   await reserve(page, 20)
   await expect(total(page)).toHaveText('5,496 m/s')
-  await expect(page.getByTestId('route-base')).toHaveText('4,580 m/s')
-  await expect(page.getByTestId('route-margin')).toHaveText('+916 m/s')
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await expect(page.getByTestId('route-base')).toHaveText('4,580 base')
+  await expect(page.getByTestId('route-margin')).toHaveText('+ 916 reserve')
+  await setBreakdown(page, true)
   const descent = panel(page).getByRole('listitem').filter({ hasText: 'Duna surface' })
   await expect(descent).toContainText('100 m/s')
   await expect(descent).toHaveAttribute('data-assisted', 'true')
@@ -119,7 +120,7 @@ test('preserves the Duna ascent cost for return-only and round-trip missions', a
   await dunaAssistance(page)
   await missionModeButton(page, 'round-trip').click()
   await expect(total(page)).toHaveText('7,720 m/s')
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   await page.getByRole('tab', { name: 'Return', exact: true }).click()
   await expect(page.getByTestId('leg-total')).toHaveText('3,140 m/s')
   await expect(panel(page).getByRole('listitem').first()).toContainText('1,450 m/s')
@@ -178,7 +179,7 @@ test('retains bundled moon-return transfer costs while replacing only the entere
   await allowance(page, 'Kerbin').fill('100')
   await apply(page).click()
   await expect(total(page)).toHaveText('1,820 m/s')
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   const transfer = panel(page).getByRole('listitem').filter({ hasText: 'Kerbin low orbit' })
   await expect(transfer).toContainText('860 m/s')
   await expect(transfer).not.toHaveAttribute('data-assisted', 'true')
@@ -196,7 +197,7 @@ test('retains shared body choices across Stock and OPM and resets them through C
   await expect(await revealCapture(page, 'Sarnus')).toBeVisible()
   await expect(editor(page).getByRole('radiogroup')).toHaveCount(0)
   await editor(page).getByRole('button', { name: 'Cancel', exact: true }).click()
-  await button(page, 'Reset mission').click()
+  await button(page, 'Clear route').click()
   await openEditor(page, 'Duna')
   await expect(await revealCapture(page, 'Duna')).not.toBeChecked()
   await setIdealCapture(page, 'Duna')
@@ -275,7 +276,7 @@ for (const viewport of [
     await expect(total(page)).toHaveText('4,580 m/s')
     await missionModeButton(page, 'round-trip').click()
     await reserve(page, 100)
-    await page.getByLabel('Show breakdown', { exact: true }).check()
+    await setBreakdown(page, true)
     await onScreen(atmosphereButton(page), page)
     await onScreen(panel(page), page)
     await onScreen(page.getByTestId('atmospheric-reference'), page)

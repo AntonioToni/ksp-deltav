@@ -1,3 +1,4 @@
+import { setBreakdown } from './helpers/breakdownDisclosure'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { PlanetPack } from '../src/types/planner'
@@ -8,7 +9,7 @@ import { expectedMission, expectBreakdownPages } from './helpers/breakdownPages'
 import { missionModeButton } from './helpers/missionMode'
 import { chooseAtmosphericBody, setCustomLanding } from './helpers/atmosphere'
 
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })
 const state = (page: Page, id: string) => page.locator('[data-node-id="' + id + '"]')
 const total = (page: Page) => page.getByTestId('route-total')
 const manager = (page: Page) => page.getByRole('dialog', { name: 'Planet packs', exact: true })
@@ -48,7 +49,7 @@ async function useConfiguration(page: Page, name = 'Stock + Kcalbeloh') {
   await expect(page.getByRole('combobox', { name: 'Map view', exact: true })).toBeVisible()
 }
 
-async function view(page: Page, name: string) {
+async function view(page: Page, name: string | RegExp) {
   await page.getByRole('combobox', { name: 'Map view', exact: true }).click()
   await page.getByRole('option', { name, exact: true }).click()
 }
@@ -133,7 +134,7 @@ test('plans published local pairs in every mission mode and applies the reserve 
   await plan(page, 'kcalbeloh:suluco:surface', 'kcalbeloh:tot:surface')
   await expect(total(page)).toHaveText('3,931 m/s')
   await expect(map(page)).toHaveAttribute('data-map-region', 'sunorc')
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   const rows = page.getByRole('list', { name: 'Maneuver breakdown', exact: true }).getByRole('listitem')
   await expect(rows).toHaveCount(3)
   await expect(rows.nth(1)).toContainText('988 m/s')
@@ -142,7 +143,7 @@ test('plans published local pairs in every mission mode and applies the reserve 
   await expect(total(page)).toHaveText('3,931 m/s')
   await missionModeButton(page, 'round-trip').click()
   await expect(total(page)).toHaveText('7,862 m/s')
-  const reserve = page.getByRole('slider', { name: 'Redundancy', exact: true })
+  const reserve = page.getByRole('slider', { name: 'Delta-V reserve', exact: true })
   await reserve.focus()
   for (let index = 0; index < 4; index++) await reserve.press('ArrowRight')
   await expect(total(page)).toHaveText('9,435 m/s')
@@ -278,7 +279,7 @@ test('calculates global missions and searched stops while regional views change 
   await expect(total(page)).toHaveText('26,790 m/s')
   await expect(map(page)).toHaveAttribute('data-map-region', 'maelg')
   await expect(page.getByText('Route: Kerbol system → Sunorc → Maelg', { exact: true })).toBeVisible()
-  await button(page, 'Edit mission stops').click()
+  await button(page, /^Stops \(\d+\)$/).click()
   const stops = page.getByRole('dialog', { name: 'Mission stops', exact: true })
   await stops.getByRole('combobox', { name: 'Choose a stop', exact: true }).fill('Suluco surface')
   await page.getByRole('option', { name: 'Suluco surface', exact: true }).click()
@@ -302,7 +303,7 @@ test('paginates a long built-in journey without dropping maneuvers', async ({ pa
   await plan(page, 'opm:tal:surface', 'kcalbeloh:mehtna:surface')
   // Explicit components: 126+160+366+489+845+2494+1000+2680+300+12180+400+1960.
   await expect(total(page)).toHaveText('23,000 m/s')
-  await page.getByLabel('Show breakdown', { exact: true }).check()
+  await setBreakdown(page, true)
   const { edges } = applyConnectionAllowances(buildGraph(opmKcalbelohPack), opmKcalbelohPack, [
     { connectionId: 'kcalbeloh:wormhole', forward: 1000, reverse: null },
     { connectionId: 'kcalbeloh:connect-sunorc', forward: 300, reverse: 300 },
@@ -336,7 +337,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }
     await plan(page, 'kcalbeloh:suluco:surface', 'kcalbeloh:tot:surface')
     await expect(total(page)).toHaveText('3,931 m/s')
     await pageFits(page)
-    for (const control of [page.getByRole('combobox', { name: 'Map view', exact: true }), button(page, 'Stock'), button(page, 'OPM'), button(page, 'RSS'), button(page, 'Choose origin'), button(page, 'Choose destination'), button(page, 'Edit mission stops')]) await onScreen(control, page)
+    for (const control of [page.getByRole('combobox', { name: 'Map view', exact: true }), button(page, 'Stock'), button(page, 'OPM'), button(page, 'RSS'), button(page, 'Choose origin'), button(page, 'Choose destination'), button(page, /^Stops \(\d+\)$/)]) await onScreen(control, page)
     for (const region of ['Kerbol system', 'Kcalbeloh', 'Maelg', 'Sunorc', 'Aralc']) {
       await view(page, region)
       for (const node of await page.locator('[data-node-id]').all()) await onScreen(node, page)

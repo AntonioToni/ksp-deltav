@@ -5,7 +5,9 @@ equally spaced satellites in a circular orbit above a planet's or moon's equator
 Choose **Signals** to check a direct link or a manually ordered path through
 relay craft. The local constellation planner checks local links and coverage.
 
-The local **Relay body** list includes planets and moons, rather than stars,
+The **Relay body** selector is shared across Network, Deployment configuration,
+and Body data. Signals uses its own endpoints. The local list includes planets
+and moons, rather than stars,
 shared centers of mass, or wormholes. This workspace is separate from the
 Delta-V route: opening it, editing the relay setup, or closing it keeps your
 mission endpoints, stops, atmospheric choices, and budget.

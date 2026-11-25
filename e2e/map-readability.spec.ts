@@ -51,7 +51,7 @@ for (const pack of ['Stock', 'OPM', 'RSS']) {
         expect(point.right, point.id!).toBeLessThanOrEqual(viewport.width)
         expect(point.bottom, point.id!).toBeLessThanOrEqual(viewport.height)
       }
-      for (const name of ['Choose origin', 'Choose destination', 'Reset mission']) {
+      for (const name of ['Choose origin', 'Choose destination', 'Clear route']) {
         await expect(page.getByRole('button', { name, exact: true })).toBeVisible()
       }
       await pageFits(page)
@@ -63,7 +63,7 @@ for (const viewport of [
   { width: 1280, height: 600 }, { width: 844, height: 390 },
   { width: 667, height: 375 }, { width: 3440, height: 1440 },
 ]) {
-  test(`keeps all Jool moon hover rings and pointer targets apart at ${viewport.width}×${viewport.height}`, async ({ page }) => {
+  test(`keeps all Jool moon focus rings and pointer targets apart at ${viewport.width}×${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport)
     await page.goto('./')
     for (const moon of joolMoons) {
@@ -74,7 +74,7 @@ for (const viewport of [
       await surface.focus()
       await orbit.hover()
       await expect(surface.locator('.focus-ring')).toHaveCSS('opacity', '1')
-      await expect(orbit.locator('.focus-ring')).toHaveCSS('opacity', '1')
+      await expect(orbit.locator('.focus-ring')).toHaveCSS('opacity', '0')
       const geometry = await page.locator(`[data-node-id^="stock:${moon}:"]`).evaluateAll(points => points.map(point => {
         const circle = point.querySelector<SVGCircleElement>('.focus-ring')!
         const bounds = circle.getBoundingClientRect()
@@ -90,7 +90,7 @@ for (const viewport of [
       for (let index = 0; index < geometry.length; index++) {
         const first = geometry[index]!
         for (const second of geometry.slice(index + 1)) {
-          expect(Math.hypot(second.x - first.x, second.y - first.y), `${first.id} and ${second.id} hover rings`)
+          expect(Math.hypot(second.x - first.x, second.y - first.y), `${first.id} and ${second.id} focus rings`)
             .toBeGreaterThan(first.radius + second.radius)
           const overlapX = Math.min(first.hit.right, second.hit.right) - Math.max(first.hit.left, second.hit.left)
           const overlapY = Math.min(first.hit.bottom, second.hit.bottom) - Math.max(first.hit.top, second.hit.top)
@@ -104,7 +104,7 @@ for (const viewport of [
       await expect(page.getByRole('button', { name: 'Choose destination', exact: true })).toContainText(`${name} low orbit`)
       await encounter.click()
       await expect(page.getByRole('button', { name: 'Choose destination', exact: true })).toContainText(`${name} encounter`)
-      await page.getByRole('button', { name: 'Reset mission', exact: true }).click()
+      await page.getByRole('button', { name: 'Clear route', exact: true }).click()
     }
     await pageFits(page)
   })
