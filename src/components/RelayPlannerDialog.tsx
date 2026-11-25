@@ -650,7 +650,7 @@ function RelayContent({ pack, initialBodyId, onClose }: Omit<RelayPlannerDialogP
         <Button variant="contained" disabled={!customValid} onClick={applyCustom}>Apply</Button>
       </DialogActions>
     </Dialog>}
-    {editingArray && <AntennaArrayDialog open useMuiPowerTooltip role={editingArray.role} entries={editingArray.entries} antennas={vesselAntennas} radioLabel={radioProfile.name} onApply={applyArray} onClose={() => setEditingArray(null)} />}
+    {editingArray && <AntennaArrayDialog open role={editingArray.role} entries={editingArray.entries} antennas={vesselAntennas} radioLabel={radioProfile.name} onApply={applyArray} onClose={() => setEditingArray(null)} />}
   </>
 }
 

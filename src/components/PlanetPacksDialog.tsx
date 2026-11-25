@@ -3,6 +3,7 @@ import {
   Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle,
   FormControlLabel, IconButton, Link, Stack, Switch, Tab, Tabs, Typography,
 } from '@mui/material'
+import { surfaces } from '../theme'
 import UploadFileRounded from '@mui/icons-material/UploadFileRounded'
 import DownloadRounded from '@mui/icons-material/DownloadRounded'
 import DeleteOutlineRounded from '@mui/icons-material/DeleteOutlineRounded'
@@ -94,7 +95,7 @@ function PackContent({ currentPack, customPacks, storageWarning, onImport, onSel
     </Typography>
     {tab === 'addons' && <>
     <Typography component="h3" sx={{ mb: .75, fontSize: 12, fontWeight: 500, color: 'text.secondary' }}>Built-in configurations</Typography>
-    <Box sx={{ mb: 1, px: 1, py: .5, border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: '#ffffff03' }}>
+    <Box sx={{ mb: 1, px: 1, py: .5, border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: surfaces.inset }}>
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
         <FormControlLabel label="Wormholes" control={<Switch size="small" checked={wormholes} onChange={(_, checked) => setWormholes(checked)} slotProps={{ input: { 'aria-describedby': 'wormhole-setting-help' } }} />} sx={{ m: 0, gap: .5, '& .MuiFormControlLabel-label': { fontSize: 12 } }} />
         <Typography aria-hidden="true" sx={{ fontSize: 11, color: 'text.secondary' }}>{wormholes ? 'Enabled' : 'Disabled'}</Typography>
@@ -103,7 +104,7 @@ function PackContent({ currentPack, customPacks, storageWarning, onImport, onSel
       {!wormholes && <Typography sx={{ mt: .5, fontSize: 11, lineHeight: 1.4, color: 'text.secondary' }}>Routes within each system remain available. This planner has no Kerbol–Kcalbeloh connection with wormholes off.</Typography>}
     </Box>
     <Box component="ul" aria-label="Built-in planet configurations" sx={{ listStyle: 'none', m: 0, mb: 1.25, p: 0, display: 'grid', gap: .5 }}>
-      {matchingConfigurations.map(({ pack }) => <Box component="li" key={pack.id} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, px: 1, py: .5, border: '1px solid', borderColor: pack.id === currentPack.id ? '#73c8fa80' : 'divider', borderRadius: 1, bgcolor: pack.id === currentPack.id ? '#73c8fa0a' : '#ffffff03' }}>
+      {matchingConfigurations.map(({ pack }) => <Box component="li" key={pack.id} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, px: 1, py: .5, border: '1px solid', borderColor: pack.id === currentPack.id ? '#73c8fa80' : 'divider', borderRadius: 1, bgcolor: pack.id === currentPack.id ? '#73c8fa0a' : surfaces.inset }}>
         <Box sx={{ minWidth: 0 }}>
           <Typography sx={{ fontSize: 12, fontWeight: 500 }}>{pack.name}</Typography>
           <Typography sx={{ fontSize: 10, color: 'text.secondary' }}>Official map · set missing costs in Link allowances</Typography>
@@ -128,7 +129,7 @@ function PackContent({ currentPack, customPacks, storageWarning, onImport, onSel
         void importFile(file)
       }} />
     </Box>
-    <Typography title={currentPack.name} sx={{ mt: .5, mb: 1.5, fontSize: 11, color: 'text.secondary', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Current pack: {currentPack.name}</Typography>
+    <Typography sx={{ mt: .5, mb: 1.5, fontSize: 11, color: 'text.secondary', overflowWrap: 'anywhere' }}>Current pack: {currentPack.name}</Typography>
     <Stack spacing={.75} sx={{ mb: errors.length || notice || storageWarning ? 1 : 0 }}>
       {storageWarning && <Alert severity="warning" sx={{ py: .25, fontSize: 12, overflowWrap: 'anywhere', '& .MuiAlert-message': { minWidth: 0 } }}>{storageWarning}</Alert>}
       {errors.length > 0 && <Alert severity="error" sx={{ py: .25, fontSize: 12, overflowWrap: 'anywhere', '& .MuiAlert-message': { minWidth: 0 } }}>
@@ -144,7 +145,7 @@ function PackContent({ currentPack, customPacks, storageWarning, onImport, onSel
       No custom packs yet. Export a pack as a starting point, then change the pack's id in the JSON before importing.
     </Typography>}
     <Box component="ul" aria-label="Custom planet packs" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gap: .75 }}>
-      {customPacks.map(pack => <Box component="li" key={pack.id} sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'center', columnGap: .5, px: 1, py: .75, border: '1px solid', borderColor: pack.id === currentPack.id ? '#73c8fa80' : 'divider', bgcolor: pack.id === currentPack.id ? '#73c8fa0a' : '#ffffff03', borderRadius: 1 }}>
+      {customPacks.map(pack => <Box component="li" key={pack.id} sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', alignItems: 'center', columnGap: .5, px: 1, py: .75, border: '1px solid', borderColor: pack.id === currentPack.id ? '#73c8fa80' : 'divider', bgcolor: pack.id === currentPack.id ? '#73c8fa0a' : surfaces.inset, borderRadius: 1 }}>
         <Box sx={{ minWidth: 0 }}>
           <Typography sx={{ fontSize: 12, fontWeight: 500, lineHeight: 1.35, overflowWrap: 'anywhere' }}>{pack.name}</Typography>
           <Typography sx={{ mt: .25, fontSize: 10, lineHeight: 1.35, color: 'text.secondary', overflowWrap: 'anywhere' }}>v{pack.version} · {pack.bodies.length} bodies · {pack.nodes.length} map points</Typography>

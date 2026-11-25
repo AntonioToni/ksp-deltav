@@ -47,8 +47,8 @@ export default function SpaceBackground() {
       aria-hidden="true"
       sx={{
         position: 'absolute', inset: 0, zIndex: 0, overflow: 'hidden',
-        pointerEvents: 'none', userSelect: 'none', bgcolor: '#080f21',
-        backgroundImage: 'radial-gradient(ellipse at 22% 12%, rgba(31,60,104,.32), transparent 65%), radial-gradient(ellipse at 85% 90%, rgba(18,40,79,.3), transparent 60%)',
+        pointerEvents: 'none', userSelect: 'none', bgcolor: 'background.default',
+        backgroundImage: 'radial-gradient(ellipse at 22% 12%, rgba(31,60,104,.18), transparent 68%)',
       }}
     >
       {stars.map(([left, top, size, opacity, color = '#d6e6ff']) => (

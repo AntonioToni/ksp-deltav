@@ -1,0 +1,91 @@
+import { alpha, createTheme } from '@mui/material/styles'
+
+export const surfaces = {
+  canvas: '#0c1525',
+  inset: '#101a2b',
+  panel: '#152033',
+  overlay: '#1a283d',
+  control: '#18263a',
+  selected: '#263f59',
+  border: '#30415a',
+  controlBorder: '#4b617d',
+  focus: '#b3e3ff',
+} as const
+
+const focus = { outline: `2px solid ${surfaces.focus}`, outlineOffset: 2 }
+
+export const theme = createTheme({
+  palette: {
+    mode: 'dark',
+    primary: { main: '#73c8fa', dark: '#3f91c3' },
+    secondary: { main: '#e7bd7b' },
+    success: { main: '#92d5c6' },
+    warning: { main: '#e7bd7b' },
+    error: { main: '#ee9a92' },
+    background: { default: surfaces.canvas, paper: surfaces.panel },
+    text: { primary: '#edf2fa', secondary: '#adbcd0' },
+    divider: surfaces.border,
+  },
+  typography: { fontFamily: 'Roboto, sans-serif', button: { textTransform: 'none' } },
+  shape: { borderRadius: 10 },
+  components: {
+    MuiCssBaseline: { styleOverrides: {
+      'html, body, #root': { width: '100%', height: '100%', margin: 0, overflow: 'hidden' },
+      'summary:focus-visible, a:focus-visible': focus,
+    } },
+    MuiPaper: { defaultProps: { elevation: 0 }, styleOverrides: {
+      root: { backgroundImage: 'none', border: `1px solid ${surfaces.border}` },
+    } },
+    MuiMenu: { styleOverrides: {
+      paper: { backgroundColor: surfaces.overlay, boxShadow: '0 5px 16px #0005' },
+      list: { paddingBlock: 4 },
+    } },
+    MuiMenuItem: { styleOverrides: {
+      root: { '&.Mui-selected': { backgroundColor: surfaces.selected, boxShadow: 'inset 2px 0 #73c8fa' } },
+    } },
+    MuiButtonBase: { styleOverrides: {
+      root: { '&.Mui-focusVisible': { ...focus, zIndex: 1 }, '@media (prefers-reduced-motion: reduce)': { transition: 'none' } },
+    } },
+    MuiButton: { styleOverrides: { root: { minHeight: 44 } } },
+    MuiIconButton: { styleOverrides: {
+      root: ({ theme }) => ({ color: theme.palette.text.secondary, '&:hover': { color: theme.palette.text.primary, backgroundColor: alpha(theme.palette.primary.main, .09) } }),
+    } },
+    MuiToggleButton: { styleOverrides: {
+      root: ({ theme }) => ({
+        color: theme.palette.text.secondary,
+        borderColor: theme.palette.divider,
+        '&:hover': { backgroundColor: alpha(theme.palette.primary.main, .08) },
+        '&.Mui-selected': {
+          backgroundColor: surfaces.selected, color: theme.palette.text.primary,
+          boxShadow: `inset 0 -2px 0 ${theme.palette.primary.main}`,
+          '&:hover': { backgroundColor: '#2c4865' },
+        },
+      }),
+    } },
+    MuiOutlinedInput: { styleOverrides: {
+      root: ({ theme }) => ({
+        backgroundColor: surfaces.inset, borderRadius: 8,
+        '& .MuiOutlinedInput-notchedOutline': { borderColor: surfaces.controlBorder },
+        '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: theme.palette.text.secondary },
+        '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: theme.palette.primary.main },
+        '&.Mui-error .MuiOutlinedInput-notchedOutline': { borderColor: theme.palette.error.main },
+        '&.Mui-disabled .MuiOutlinedInput-notchedOutline': { borderColor: theme.palette.divider },
+      }),
+    } },
+    MuiSlider: { styleOverrides: {
+      rail: { opacity: 1, backgroundColor: surfaces.controlBorder },
+      track: { border: 0 },
+      thumb: { '&.Mui-focusVisible': focus },
+      valueLabel: { backgroundColor: surfaces.overlay, borderRadius: 5, fontSize: 12 },
+    } },
+    MuiTooltip: { styleOverrides: {
+      tooltip: ({ theme }) => ({
+        backgroundColor: surfaces.overlay, color: theme.palette.text.primary,
+        border: `1px solid ${surfaces.controlBorder}`, borderRadius: 7, fontSize: 12, lineHeight: 1.45,
+        padding: '6px 9px', boxShadow: '0 4px 12px #0004', overflowWrap: 'anywhere',
+      }),
+      arrow: { color: surfaces.overlay },
+    } },
+    MuiAccordion: { styleOverrides: { root: { '&:before': { display: 'none' } } } },
+  },
+})

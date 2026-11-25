@@ -1,0 +1,27 @@
+import { expect, test } from '@playwright/test'
+
+test('keeps precise maneuver details accessible with a keyboard tooltip', async ({ page }) => {
+  await page.goto('./')
+  const system = page.getByRole('group', { name: 'Planet pack' })
+  await expect(system.getByRole('button', { name: 'Stock', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  const map = page.getByRole('main', { name: 'Interactive Delta-V map' })
+  const origin = map.locator('[data-node-id="stock:kerbin:surface"]')
+  const destination = map.locator('[data-node-id="stock:mun:surface"]')
+  await expect(map.locator('svg title')).toHaveCount(0)
+  await origin.press('Enter')
+  await destination.press('Enter')
+  await expect(origin).toHaveAttribute('aria-pressed', 'true')
+  await expect(destination).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
+  await page.getByRole('checkbox', { name: 'Show breakdown' }).check()
+
+  const breakdown = page.getByRole('region', { name: 'Maneuver breakdown panel' })
+  const firstManeuver = breakdown.getByRole('listitem').first()
+  await expect(firstManeuver).toHaveAccessibleDescription(/3,400 m\/s/)
+  await expect(firstManeuver).not.toHaveAttribute('title')
+  await breakdown.getByRole('button', { name: 'Close breakdown' }).focus()
+  await page.keyboard.press('Tab')
+  await expect(firstManeuver).toBeFocused()
+  await expect(firstManeuver).toHaveCSS('outline-style', 'solid')
+  await expect(page.getByRole('tooltip', { name: /Kerbin ascent: 3,400 m\/s/ })).toBeVisible()
+})

@@ -237,7 +237,6 @@ for (const { config, ...viewport } of desktopCases) {
       await expect(overview(page).locator(`[data-map-panel="${id}"]`)).toHaveCount(1)
     }
     await expect(overview(page).locator('[data-map-panel="kerbol"] > text')).toBeVisible()
-    // SVG text also contains its native-name tooltip in a child <title>.
     await expect(overview(page).locator('[data-body-label="kcalbeloh:kcalbeloh"]')).toHaveText(/^Kcalbeloh system/)
     await statesFit(page)
     await pageFits(page)

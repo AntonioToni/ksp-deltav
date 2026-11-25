@@ -233,7 +233,7 @@ test('keeps bundled prices intact while ideal capture opens the new Venus high r
   await expect(circularization).toHaveAttribute('data-assisted', 'true')
   const marker = page.locator('[data-aerobraking-edge="direct:rss:mars:orbit->rss:venus:elliptical"]')
   await expect(marker).toHaveAttribute('data-selected', 'true')
-  await expect(marker.locator('title')).toContainText('Atmospheric options leave this complete budget unchanged')
+  await expect(marker).toHaveAccessibleDescription(/Atmospheric options leave this complete budget unchanged/)
   await page.getByLabel('Show breakdown', { exact: true }).check()
   await expect(rows(page)).toHaveCount(2)
   await expect(rows(page).first()).toHaveAttribute('data-budget-basis', 'model')
@@ -260,7 +260,7 @@ test('prices direct arrivals at all four modern outer parking references while p
     await expect(total(page)).toHaveText(formatted(cost))
     await expect(selected(page)).toHaveCount(1)
     await expect(direct(page)).toHaveAttribute('data-edge-id', `direct:rss:mars:orbit->rss:${body}:orbit`)
-    await expect(node(page, `rss:${body}:orbit`).locator('title')).toContainText(`${altitude} km`)
+    await expect(node(page, `rss:${body}:orbit`)).toHaveAccessibleDescription(new RegExp(`^${altitude} km · Destination B$`))
     await noEarthVisit(page)
   }
   await button(page, 'Reset mission').click()

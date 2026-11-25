@@ -41,18 +41,22 @@ import { describeManeuverBasis, summarizeBudgetBasis } from './utils/estimateBas
 import { referenceParkingStops } from './utils/referenceParking'
 import { atmosphericRouteContexts } from './utils/atmosphericContext'
 import { deployment } from './build/runtime'
+import { surfaces } from './theme'
 
 const format = new Intl.NumberFormat('en-US')
 const compactBreakdown = '@media (max-height: 500px), (max-width: 699px) and (max-height: 650px)'
 const selectorGroupStyles = {
-  display: 'flex', width: '100%', border: '1px solid #456080', borderRadius: 1, bgcolor: '#080f2180',
+  display: 'flex', width: '100%', border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: surfaces.inset,
   '& .MuiToggleButtonGroup-grouped': { flex: 1, minWidth: 0, m: 0, border: '1px solid transparent', borderRadius: '7px !important' },
   '& .MuiToggleButton-root': {
-    minHeight: 32, px: .25, py: .5, gap: .75, fontSize: 12, lineHeight: 1.2, fontWeight: 500, whiteSpace: 'nowrap', color: 'text.secondary',
-    '&:hover': { bgcolor: '#ffffff0a', color: 'text.primary' },
-    '&.Mui-selected': { color: '#d9f1ff', borderColor: '#73c8fa70', bgcolor: '#285278', backgroundImage: 'linear-gradient(180deg, #315f86, #23486b)', boxShadow: '0 2px 6px #0003, inset 0 1px 0 #ffffff12', '&:hover': { bgcolor: '#315f86' } },
-    '&.Mui-focusVisible': { outline: '2px solid #b3e3ff', outlineOffset: 1, zIndex: 1 },
+    minHeight: 32, px: .25, py: .5, gap: .75, fontSize: 12, lineHeight: 1.2, fontWeight: 500, whiteSpace: 'nowrap',
+    '&.Mui-selected': { fontWeight: 700 },
   },
+} as const
+
+const headerButton = {
+  minWidth: 30, minHeight: 30, px: { xs: .5, sm: .85 }, gap: .5, borderRadius: .8, whiteSpace: 'nowrap',
+  color: 'text.secondary', '&:hover': { color: 'text.primary', bgcolor: surfaces.control },
 } as const
 
 export default function App() {
@@ -339,7 +343,7 @@ export default function App() {
 
   return (
     <Box sx={{ width: '100%', height: '100dvh', display: 'grid', gridTemplateRows: '44px minmax(0, 1fr) auto', overflow: 'hidden', '@media (max-height: 500px)': { gridTemplateRows: '34px minmax(0, 1fr) auto' } }}>
-      <Box component="header" sx={{ minWidth: 0, borderBottom: '1px solid', borderColor: 'divider', background: 'linear-gradient(100deg, #111d32, #0c1628)', boxShadow: 'inset 0 1px 0 #ffffff04' }}>
+      <Box component="header" sx={{ minWidth: 0, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'background.paper' }}>
         <Box sx={{ width: '100%', maxWidth: 1800, height: '100%', mx: 'auto', minWidth: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: { xs: 1.25, sm: 2.5 }, gap: 1 }}>
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0, flex: '1 1 auto' }}>
           <RocketLaunchRounded sx={{ color: 'primary.main', fontSize: 21, flexShrink: 0 }} />
@@ -351,7 +355,7 @@ export default function App() {
         <Stack direction="row" spacing={{ xs: .5, sm: 1 }} sx={{ alignItems: 'center', minWidth: 0, flexShrink: 0 }}>
           <Tooltip title={`${assistanceState === 'default' ? 'Using the built-in Kerbin landing default.' : assistanceState === 'custom' ? 'Using your landing or capture choices.' : 'Using reference arrival budgets.'} Choose atmospheric landing, a custom engine-burn budget, or atmospheric orbital capture. Only supported arrival maneuvers change.`}>
             <Box role="note" aria-label="Aerobraking legend">
-            <Button aria-label="Landing & Capture" aria-haspopup="dialog" aria-expanded={showAtmosphere} data-assistance-state={assistanceState} onClick={() => openAtmosphere()} sx={{ display: 'flex', alignItems: 'center', gap: .5, minWidth: 28, minHeight: 28, px: .75, py: .35, border: '1px solid', borderColor: assistanceState === 'custom' ? '#73c8fa80' : '#c6e8d830', borderRadius: 4, bgcolor: assistanceState === 'custom' ? '#73c8fa18' : '#92d5c606', color: assistanceState === 'custom' ? 'primary.light' : '#c1d5ce', whiteSpace: 'nowrap', '&:hover': { bgcolor: '#285044' } }}>
+            <Button aria-label="Landing & Capture" aria-haspopup="dialog" aria-expanded={showAtmosphere} data-assistance-state={assistanceState} onClick={() => openAtmosphere()} sx={{ ...headerButton, color: assistanceState === 'custom' ? 'primary.light' : 'text.primary', bgcolor: assistanceState === 'custom' ? surfaces.selected : undefined }}>
               <ParaglidingRounded sx={{ fontSize: 17 }} />
               <Typography component="span" sx={{ fontSize: 10, lineHeight: 1.4 }}>
                 <Box component="span" sx={{ display: { xs: 'none', md: 'inline' } }}>Landing &amp; Capture</Box>
@@ -372,18 +376,18 @@ export default function App() {
               setShowAtmosphere(false)
               setShowInfo(false)
               setShowRelays(true)
-            }} sx={{ minWidth: 28, minHeight: 28, px: { xs: .5, sm: .75 }, gap: .5, border: '1px solid #73c8fa35', borderRadius: 4, color: 'primary.main', bgcolor: '#73c8fa08', whiteSpace: 'nowrap', '&:hover': { bgcolor: '#73c8fa18' } }}>
+            }} sx={{ ...headerButton, color: 'primary.main' }}>
               <SatelliteAltRounded sx={{ fontSize: 17 }} />
               <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' }, fontSize: 10 }}>Relays</Box>
             </Button>
           </Tooltip>
           <Tooltip title="GitHub project (opens in a new tab)">
-            <Button component="a" href="https://github.com/AntonioToni/ksp-deltav" target="_blank" rel="noopener noreferrer" aria-label="GitHub project (opens in a new tab)" sx={{ minWidth: 28, minHeight: 28, px: { xs: .5, sm: .75 }, gap: .5, border: '1px solid #73c8fa35', borderRadius: 4, color: 'text.secondary', bgcolor: '#73c8fa08', whiteSpace: 'nowrap', '&:hover': { bgcolor: '#73c8fa18', color: 'text.primary' } }}>
+            <Button component="a" href="https://github.com/AntonioToni/ksp-deltav" target="_blank" rel="noopener noreferrer" aria-label="GitHub project (opens in a new tab)" sx={{ ...headerButton }}>
               <GitHub sx={{ fontSize: 17 }} />
               <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' }, fontSize: 10 }}>GitHub</Box>
             </Button>
           </Tooltip>
-          <Typography variant="caption" color="text.secondary" title={pack.name} sx={{ display: { xs: 'none', sm: 'block' }, minWidth: 0, fontSize: 10, letterSpacing: '.1em', whiteSpace: 'nowrap', maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis' }}>{pack.shortName ?? pack.name} · KSP 1</Typography>
+          <Typography variant="caption" color="text.secondary" aria-description={pack.name} sx={{ display: { xs: 'none', sm: 'block' }, minWidth: 0, fontSize: 10, letterSpacing: '.1em', whiteSpace: 'nowrap', maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis' }}>{pack.shortName ?? pack.name} · KSP 1</Typography>
           <Tooltip title="Model assumptions and data sources"><IconButton aria-label="Model assumptions and data sources" size="small" onClick={() => openInfo('sources')}><InfoOutlined sx={{ fontSize: 19 }} /></IconButton></Tooltip>
         </Stack>
         </Box>
@@ -394,7 +398,7 @@ export default function App() {
         <DeltaVMap key={pack.id} pack={displayPack} startId={startId} endId={endId} waypointIds={waypointIds} focusNodeId={mapFocusNodeId} route={route} adjustments={adjustments} onSelect={selectNode} />
       </Box>
 
-      <Box component="footer" sx={{ bgcolor: 'background.paper', backgroundImage: 'linear-gradient(180deg, #16243b, #101b2f)', borderTop: '2px solid', borderColor: 'primary.dark', minWidth: 0, boxShadow: '0 -8px 24px #00000018, inset 0 1px 0 #ffffff03' }}>
+      <Box component="footer" sx={{ bgcolor: 'background.paper', borderTop: '2px solid', borderColor: 'divider', minWidth: 0 }}>
         <Box ref={setBreakdownAnchor} sx={{ width: '100%', maxWidth: 1800, minWidth: 0, mx: 'auto' }}>
         <Box component="section" aria-label="Mission controls" sx={{
           display: 'grid', minWidth: 0, columnGap: 2, rowGap: .75,
@@ -407,15 +411,19 @@ export default function App() {
         }}>
           <Box sx={{ gridArea: 'selectors', display: 'grid', gridTemplateColumns: 'minmax(0, .78fr) minmax(0, 1fr)', gap: { xs: .75, sm: 1.5 }, width: '100%', maxWidth: 560, minWidth: 0 }}>
             <Box sx={{ minWidth: 0 }}>
-              <Typography title={pack.name} sx={{ mb: .25, fontSize: 10, lineHeight: 1.1, color: 'text.secondary', letterSpacing: '.06em', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', '@media (max-height: 500px)': { display: 'none' } }}>{isCustomPack ? `System · ${pack.shortName ?? pack.name}` : activeAddons.length ? `System · + ${activeAddons.join(', ')}` : 'System'}</Typography>
+              <Typography aria-description={pack.name} sx={{ mb: .25, fontSize: 10, lineHeight: 1.1, color: 'text.secondary', letterSpacing: '.06em', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', '@media (max-height: 500px)': { display: 'none' } }}>{isCustomPack ? `System · ${pack.shortName ?? pack.name}` : activeAddons.length ? `System · + ${activeAddons.join(', ')}` : 'System'}</Typography>
               <ToggleButtonGroup exclusive aria-label="Planet pack" value={isCustomPack ? 'custom' : getBasePackId(pack.id)} onChange={(_, value: string | null) => { if (value !== null && value !== 'custom') changePack(changeBaseConfiguration(pack.id, value)) }} sx={selectorGroupStyles}>
-                {primaryPlanetPacks.map(candidate => <ToggleButton key={candidate.id} value={candidate.id} title={candidate.name}>{candidate.shortName ?? candidate.name}</ToggleButton>)}
-                <ToggleButton value="custom" aria-label="Custom planet packs" aria-haspopup="dialog" aria-expanded={showPacks} title="Custom planet packs" onClick={() => {
-                  if (selection === 'stop') setSelection(previousSelection.current)
-                  setShowStops(false)
-                  setShowBreakdown(false)
-                  setShowPacks(true)
-                }} sx={{ flex: '0 0 28px !important' }}><ExtensionOutlined sx={{ fontSize: 17 }} /></ToggleButton>
+                {primaryPlanetPacks.map(candidate => <Tooltip key={candidate.id} describeChild title={<span>{candidate.name}</span>}>
+                  <ToggleButton value={candidate.id}>{candidate.shortName ?? candidate.name}</ToggleButton>
+                </Tooltip>)}
+                <Tooltip describeChild title={<span>Custom planet packs</span>}>
+                  <ToggleButton value="custom" aria-label="Custom planet packs" aria-haspopup="dialog" aria-expanded={showPacks} onClick={() => {
+                    if (selection === 'stop') setSelection(previousSelection.current)
+                    setShowStops(false)
+                    setShowBreakdown(false)
+                    setShowPacks(true)
+                  }} sx={{ flex: '0 0 28px !important' }}><ExtensionOutlined sx={{ fontSize: 17 }} /></ToggleButton>
+                </Tooltip>
               </ToggleButtonGroup>
             </Box>
             <Box sx={{ minWidth: 0 }}>
@@ -434,18 +442,19 @@ export default function App() {
               const label = endpoint === 'start' ? 'Origin' : 'Destination'
               const active = selection === endpoint
               return <Box key={endpoint} sx={{ gridColumn: index === 0 ? 1 : 3, gridRow: 1, minWidth: 0 }}>
-                <Button fullWidth variant="outlined" color={color} aria-label={`Choose ${label.toLowerCase()}`} aria-describedby={`${endpoint}-state`} aria-pressed={selection === endpoint} onClick={() => setSelection(endpoint)} sx={{
-                  px: 1, py: .75, minHeight: 44, justifyContent: 'flex-start', textAlign: 'left', borderRadius: 1.25, overflow: 'hidden',
-                  borderColor: active ? `${color}.main` : 'divider',
-                  bgcolor: active ? endpoint === 'start' ? 'rgba(115,200,250,.085)' : 'rgba(231,189,123,.085)' : 'rgba(14,17,26,.15)',
-                  backgroundImage: active ? `linear-gradient(120deg, ${endpoint === 'start' ? 'rgba(115,200,250,.055)' : 'rgba(231,189,123,.055)'}, transparent)` : 'none',
-                  boxShadow: active ? `inset 3px 0 0 ${endpoint === 'start' ? '#73c8fa' : '#e7bd7b'}, inset 0 1px 0 #ffffff08` : 'inset 0 1px 0 #ffffff05',
-                }}>
-                  <Box sx={{ minWidth: 0 }}>
-                    <Typography component="span" sx={{ display: 'block', fontSize: 10, letterSpacing: '.08em', textTransform: 'uppercase', lineHeight: 1.2, opacity: .9, whiteSpace: 'nowrap', '@media (min-width: 700px) and (max-width: 899px), (max-height: 500px) and (max-width: 699px)': { fontSize: 9, letterSpacing: '.04em' } }}>{endpoint === 'start' ? 'A' : 'B'} · {label}</Typography>
-                    <Typography component="span" id={`${endpoint}-state`} title={nodeId ? nodesById.get(nodeId)?.label : undefined} sx={{ display: 'block', fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', mt: .25 }}>{nodeId ? nodesById.get(nodeId)?.label : `Select ${label.toLowerCase()}`}</Typography>
-                  </Box>
-                </Button>
+                <Tooltip describeChild title={nodeId ? <span>{nodesById.get(nodeId)?.label}</span> : ''}>
+                  <Button fullWidth variant="outlined" color={color} aria-label={`Choose ${label.toLowerCase()}`} aria-describedby={`${endpoint}-state`} aria-pressed={selection === endpoint} onClick={() => setSelection(endpoint)} sx={{
+                    px: 1, py: .75, minHeight: 44, justifyContent: 'flex-start', textAlign: 'left', borderRadius: 1.25, overflow: 'hidden',
+                    borderColor: active ? `${color}.main` : 'divider',
+                    bgcolor: active ? surfaces.selected : surfaces.inset,
+                    boxShadow: active ? `inset 3px 0 0 ${endpoint === 'start' ? '#73c8fa' : '#e7bd7b'}` : undefined,
+                  }}>
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography component="span" sx={{ display: 'block', fontSize: 10, letterSpacing: '.08em', textTransform: 'uppercase', lineHeight: 1.2, opacity: .9, whiteSpace: 'nowrap', '@media (min-width: 700px) and (max-width: 899px), (max-height: 500px) and (max-width: 699px)': { fontSize: 9, letterSpacing: '.04em' } }}>{endpoint === 'start' ? 'A' : 'B'} · {label}</Typography>
+                      <Typography component="span" id={`${endpoint}-state`} sx={{ display: 'block', fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', mt: .25 }}>{nodeId ? nodesById.get(nodeId)?.label : `Select ${label.toLowerCase()}`}</Typography>
+                    </Box>
+                  </Button>
+                </Tooltip>
               </Box>
             })}
             <Tooltip title={!startId || !endId ? 'Choose an origin and destination before swapping.' : 'Swap origin and destination, and reverse the stop order'}><span style={{ gridColumn: 2, gridRow: 1 }}><IconButton aria-label="Swap origin and destination" disabled={!startId || !endId} onClick={() => { setStartId(endId); setEndId(startId); setWaypointIds(ids => [...ids].reverse()); resetDetails() }} size="small" sx={{ color: startId && endId ? 'primary.main' : 'text.disabled', '&.Mui-disabled': { color: 'text.disabled' } }}><SwapHorizRounded sx={{ fontSize: 20 }} /></IconButton></span></Tooltip>
@@ -457,7 +466,7 @@ export default function App() {
                 <Typography component="label" htmlFor="redundancy-slider" sx={{ fontSize: 11, color: 'text.secondary' }}>Redundancy</Typography>
                 <ClickAwayListener onClickAway={() => setShowReserveHelp(false)}>
                   <Box component="span" sx={{ display: 'inline-flex' }}>
-                    <Tooltip describeChild open={showReserveHelp} onOpen={() => setShowReserveHelp(true)} onClose={() => setShowReserveHelp(false)} enterTouchDelay={0} leaveTouchDelay={3000} title="Adds extra Delta-V to the full mission budget. For example, 20% adds 20% more m/s; it does not mean 20% more fuel mass.">
+                    <Tooltip describeChild open={showReserveHelp} onOpen={() => setShowReserveHelp(true)} onClose={() => setShowReserveHelp(false)} enterTouchDelay={0} leaveTouchDelay={3000} title={<span>Adds extra Delta-V to the full mission budget. For example, 20% adds 20% more m/s; it does not mean 20% more fuel mass.</span>}>
                       <IconButton aria-label="About redundancy" aria-expanded={showReserveHelp} onClick={() => setShowReserveHelp(true)} size="small" sx={{ width: 20, height: 20, p: 0 }}><InfoOutlined sx={{ fontSize: 13 }} /></IconButton>
                     </Tooltip>
                   </Box>
@@ -472,10 +481,10 @@ export default function App() {
             <Button aria-label="Budget assumptions" aria-haspopup="dialog" onClick={() => openInfo('mission')} sx={{ minHeight: 24, minWidth: 0, maxWidth: '100%', px: 0, py: 0, gap: .5, color: 'text.secondary', fontSize: 10, letterSpacing: '.06em', textTransform: 'uppercase', '@media (max-height: 500px)': { minHeight: 18 } }}>
               <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{roundTrip ? 'Round-trip budget' : returnOnly ? 'Return-only budget' : 'Delta-V budget'}</Box><InfoOutlined sx={{ fontSize: 13, flexShrink: 0 }} />
             </Button>
-            {budget ? <Typography component="output" data-testid="route-total" sx={{ display: 'block', fontSize: `min(32px, ${100 / budgetTextWidth}cqi)`, lineHeight: 1.1, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', fontWeight: 700, letterSpacing: '-.025em', '@container (max-width: 170px)': { fontSize: `min(25px, ${100 / budgetTextWidth}cqi)` } }}>
+            {budget ? <Typography component="output" data-testid="route-total" sx={{ display: 'block', fontSize: `min(34px, ${100 / budgetTextWidth}cqi)`, color: 'primary.light', lineHeight: 1.1, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', fontWeight: 700, letterSpacing: '-.025em', '@container (max-width: 170px)': { fontSize: `min(25px, ${100 / budgetTextWidth}cqi)` } }}>
               {budgetText} <Box component="span" sx={{ fontSize: '.55em', color: 'text.secondary' }}>m/s</Box>
             </Typography> : <Typography sx={{ fontSize: 25, lineHeight: 1.1, color: 'text.secondary' }}>— <Box component="span" sx={{ fontSize: 13 }}>m/s</Box></Typography>}
-            <Typography title={budget ? `${format.format(budget.baseDeltaV)} m/s maneuvers +${format.format(budget.extraDeltaV)} m/s reserve and final rounding. Open Budget assumptions to see where these figures come from.` : undefined} sx={{ fontSize: 10, color: 'text.secondary', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <Typography sx={{ fontSize: 11, color: 'text.secondary', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {budget ? <><Box component="span" data-testid="route-base">{format.format(budget.baseDeltaV)} m/s</Box> plan <Box component="span" sx={{ color: 'primary.main' }} data-testid="route-margin">+{format.format(budget.extraDeltaV)} m/s</Box></> : 'Select two states to calculate'}
             </Typography>
           </Box>
@@ -490,17 +499,17 @@ export default function App() {
           <Box sx={{ gridArea: 'actions', display: 'flex', alignItems: 'center', justifyContent: { xs: 'space-between', sm: 'flex-start' }, gap: .25, '@media (min-width: 700px), (min-width: 600px) and (max-height: 500px)': { flexDirection: 'column', alignItems: 'flex-end', gap: .5 } }}>
             <Button variant="outlined" startIcon={<RestartAltRounded sx={{ fontSize: '17px !important' }} />} aria-label="Reset mission" size="small" onClick={reset} sx={{
               minHeight: 34, minWidth: 60, px: .5, fontSize: 12, fontWeight: 600, letterSpacing: 0, flexShrink: 0,
-              color: '#f0b9aa', borderColor: '#d98b7580', bgcolor: '#d98b7514', borderRadius: 1.25,
+              color: 'text.secondary', borderColor: 'divider', bgcolor: surfaces.inset, borderRadius: 1,
               '& .MuiButton-startIcon': { ml: 0, mr: .5 },
-              '&:hover': { bgcolor: '#d98b7529', borderColor: '#e4a38e' },
+              '&:hover': { color: 'error.light', bgcolor: '#ee9a9214', borderColor: 'error.main' },
               '@media (min-width: 700px), (min-width: 600px) and (max-height: 500px)': { minWidth: 80, px: 1.25 },
             }}>Clear</Button>
             <FormControlLabel sx={{ m: 0, '& .MuiFormControlLabel-label': { fontSize: 11 } }} control={<Checkbox size="small" checked={showBreakdown} onChange={(_, checked) => setShowBreakdown(checked)} slotProps={{ input: { 'aria-label': 'Show breakdown', ref: breakdownToggle } }} sx={{ p: .5, '& .MuiSvgIcon-root': { fontSize: 17 } }} />} label="Breakdown" />
           </Box>
         </Box>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', columnGap: 1, rowGap: .25, px: { xs: 1.25, sm: 2.5 }, pb: .75, minHeight: 20 }}>
-          <Box role={selection !== 'stop' && (hasAtmosphericLanding || route?.status === 'invalid') ? 'alert' : 'status'} title={atmosphericComparison && selection !== 'stop' ? `${status} ${atmosphericComparison}` : status} sx={{ flex: '1 1 100%', minWidth: 0, color: selection === 'stop' ? '#92d5c6' : hasAtmosphericOptions ? '#92d5c6' : hasAtmosphericLanding ? 'secondary.main' : 'text.secondary', '@media (min-width: 700px)': { flex: '1 1 0' } }}>
-            {primaryAtmosphericContext && selection !== 'stop' ? <Button aria-label={`Edit landing and capture at ${primaryAtmosphericContext.body.name}`} onClick={() => openAtmosphere(primaryAtmosphericContext.body.id)} title={atmosphericContexts.map(context => context.label).join('; ')} sx={{ minWidth: 0, maxWidth: '100%', minHeight: 32, px: 0, py: .25, gap: .75, textAlign: 'left', justifyContent: 'flex-start', color: 'inherit', '&:hover': { bgcolor: '#73c8fa0a' }, '@media (max-height: 500px)': { minHeight: 28 } }}>
+          <Box role={selection !== 'stop' && (hasAtmosphericLanding || route?.status === 'invalid') ? 'alert' : 'status'} aria-description={atmosphericComparison && selection !== 'stop' ? atmosphericComparison : undefined} sx={{ flex: '1 1 100%', minWidth: 0, color: selection === 'stop' ? '#92d5c6' : hasAtmosphericOptions ? '#92d5c6' : hasAtmosphericLanding ? 'secondary.main' : 'text.secondary', '@media (min-width: 700px)': { flex: '1 1 0' } }}>
+            {primaryAtmosphericContext && selection !== 'stop' ? <Button aria-label={`Edit landing and capture at ${primaryAtmosphericContext.body.name}`} onClick={() => openAtmosphere(primaryAtmosphericContext.body.id)} aria-description={atmosphericContexts.map(context => context.label).join('; ')} sx={{ minWidth: 0, maxWidth: '100%', minHeight: 32, px: 0, py: .25, gap: .75, textAlign: 'left', justifyContent: 'flex-start', color: 'inherit', '&:hover': { bgcolor: '#73c8fa0a' }, '@media (max-height: 500px)': { minHeight: 28 } }}>
               <Typography component="span" data-testid="route-status" sx={{ fontSize: 11, lineHeight: 1.35, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere', '@media (max-height: 500px)': { fontSize: 10, lineHeight: 1.2 } }}>{status}</Typography>
               <Box component="span" sx={{ flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: .25, color: 'primary.main', fontSize: 10 }}>Edit<EditOutlined sx={{ fontSize: 13 }} /></Box>
             </Button> : <Typography data-testid="route-status" sx={{ fontSize: 11, lineHeight: 1.35, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere', '@media (max-height: 500px)': { fontSize: 10, lineHeight: 1.2 } }}>{status}</Typography>}
@@ -509,15 +518,15 @@ export default function App() {
             </Typography>}
           </Box>
           {needsLinkAllowances ? <Button size="small" color="secondary" onClick={() => setShowAllowances(true)} sx={{ minHeight: 20, minWidth: 0, px: .25, py: 0, fontSize: 11, whiteSpace: 'nowrap' }}>Link allowances</Button>
-            : pack.dataNotice && <Button size="small" color="secondary" onClick={() => openInfo('sources')} title={pack.dataNotice} sx={{ minHeight: 18, minWidth: 0, maxWidth: isCustomPack ? '40%' : pack.mapRegions ? '45%' : undefined, flexShrink: 0, p: 0, fontSize: 10, lineHeight: 1.5 }}><Box component="span" sx={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{pack.dataNotice}</Box></Button>}
+            : pack.dataNotice && <Button size="small" color="secondary" onClick={() => openInfo('sources')} aria-description={pack.dataNotice} sx={{ minHeight: 18, minWidth: 0, maxWidth: isCustomPack ? '40%' : pack.mapRegions ? '45%' : undefined, flexShrink: 0, p: 0, fontSize: 10, lineHeight: 1.5 }}><Box component="span" sx={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{pack.dataNotice}</Box></Button>}
           <Typography sx={{ display: { xs: 'none', md: 'block' }, fontSize: 10, color: 'text.secondary', whiteSpace: 'nowrap' }}>Estimates in m/s · {redundancy}% reserve · Map not to scale</Typography>
         </Box>
         </Box>
       </Box>
 
-      <Popper open={showBreakdown} anchorEl={breakdownAnchor} placement="top-end" popperOptions={{ strategy: 'fixed' }} modifiers={[{ name: 'offset', options: { offset: [0, 8] } }, { name: 'preventOverflow', options: { padding: 8 } }]} sx={{ zIndex: 1200 }}>
-        <Paper role="region" aria-label="Maneuver breakdown panel" sx={{ width: 'min(320px, calc(100vw - 16px))', borderRadius: 1.5, overflow: 'hidden', boxShadow: '0 12px 40px #0008, inset 0 1px 0 #ffffff06', backgroundImage: 'linear-gradient(145deg, #1a2a42, #132037)', '@media (max-height: 500px)': { width: 'min(520px, calc(100vw - 16px))' } }}>
-          <Box sx={{ px: 1.5, py: .5, display: 'flex', justifyContent: 'space-between', alignItems: 'center', bgcolor: '#ffffff05', boxShadow: 'inset 0 -1px 0 #ffffff06', [compactBreakdown]: { py: 0 } }}>
+      <Popper role="presentation" open={showBreakdown} anchorEl={breakdownAnchor} placement="top-end" popperOptions={{ strategy: 'fixed' }} modifiers={[{ name: 'offset', options: { offset: [0, 8] } }, { name: 'preventOverflow', options: { padding: 8 } }]} sx={{ zIndex: 1200 }}>
+        <Paper role="region" aria-label="Maneuver breakdown panel" sx={{ width: 'min(320px, calc(100vw - 16px))', borderRadius: 1.5, overflow: 'hidden', boxShadow: '0 6px 18px #0005', bgcolor: surfaces.overlay, '@media (max-height: 500px)': { width: 'min(520px, calc(100vw - 16px))' } }}>
+          <Box sx={{ px: 1.5, py: .5, display: 'flex', justifyContent: 'space-between', alignItems: 'center', bgcolor: surfaces.panel, boxShadow: `inset 0 -1px 0 ${surfaces.border}`, [compactBreakdown]: { py: 0 } }}>
             <Typography sx={{ fontSize: 12, fontWeight: 600 }}>Maneuver breakdown</Typography>
             <Stack direction="row" sx={{ alignItems: 'center', gap: .25 }}>
               {stages.length > 1 && <>
@@ -538,17 +547,22 @@ export default function App() {
             </Box>}
             <Box role={roundTrip ? 'tabpanel' : undefined} id="trip-breakdown-panel" aria-labelledby={roundTrip ? `${breakdownLeg}-trip-tab` : undefined}>
             <Box sx={{ px: 1.5, py: .5, display: 'flex', alignItems: 'baseline', gap: .75, [compactBreakdown]: { py: .125 } }}>
-              <Typography title={nodesById.get(activeStart ?? '')?.label} sx={{ minWidth: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: startColor, fontSize: 11 }}>Start · {nodesById.get(activeStart ?? '')?.label}</Typography>
+              <Typography sx={{ minWidth: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: startColor, fontSize: 11 }}>Start · {nodesById.get(activeStart ?? '')?.label}</Typography>
               {stages.length > 1 && <Typography component="output" data-testid="stage-total" sx={{ flexShrink: 0, color: 'text.secondary', fontSize: 11, fontVariantNumeric: 'tabular-nums' }}>{format.format(activeLeg.totalDeltaV)} m/s</Typography>}
             </Box>
             <Box component="ol" aria-label="Maneuver breakdown" sx={{ listStyle: 'none', m: 0, p: 0, '@media (max-height: 500px)': { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } }}>
-              {visibleManeuvers.map(({ edge }, index) => <Box component="li" key={`${edge.id}:${pageStart + index}`} data-budget-basis={basisByEdge.get(edge.id)?.kind} data-assisted={adjustments.has(edge.id) ? 'true' : undefined} title={`${edge.label}: ${format.format(edge.deltaV)} m/s · ${basisByEdge.get(edge.id)?.label}. ${basisByEdge.get(edge.id)?.description}${adjustments.has(edge.id) ? ` Original figure ${format.format(adjustments.get(edge.id)!.originalDeltaV)} m/s.` : ''}`} sx={{ display: 'flex', alignItems: 'center', gap: .75, px: 1.5, py: .45, bgcolor: index % 2 === 0 ? '#ffffff08' : undefined, minWidth: 0, [compactBreakdown]: { py: 0, '& .MuiTypography-root': { fontSize: 10, lineHeight: 1.25 } } }}>
-                <Box component="span" sx={{ width: 5, height: 5, flexShrink: 0, borderRadius: '50%', bgcolor: bodiesById.get(nodesById.get(edge.to)?.bodyId ?? '')?.color ?? 'primary.main' }} />
-                <Typography sx={{ flex: 1, fontSize: 11, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nodesById.get(edge.to)?.label}</Typography>
-                {basisByEdge.get(edge.id) && <Box component="span" aria-label={`${basisByEdge.get(edge.id)!.label}: ${basisByEdge.get(edge.id)!.description}`} sx={{ flexShrink: 0, fontSize: 10, lineHeight: 1.3, color: basisColors[basisByEdge.get(edge.id)!.kind], bgcolor: '#ffffff06', borderRadius: .5, px: .5 }}>{basisShortNames[basisByEdge.get(edge.id)!.kind]}</Box>}
-                {adjustments.has(edge.id) && <AirRounded aria-label="Atmospheric allowance" sx={{ fontSize: 11, color: '#92d5c6', flexShrink: 0 }} />}
-                <Typography sx={{ fontSize: 11, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{format.format(edge.deltaV)} m/s</Typography>
-              </Box>)}
+              {visibleManeuvers.map(({ edge }, index) => {
+                const description = `${edge.label}: ${format.format(edge.deltaV)} m/s · ${basisByEdge.get(edge.id)?.label}. ${basisByEdge.get(edge.id)?.description}${adjustments.has(edge.id) ? ` Original figure ${format.format(adjustments.get(edge.id)!.originalDeltaV)} m/s.` : ''}`
+                return <Tooltip key={`${edge.id}:${pageStart + index}`} describeChild title={<span>{description}</span>}>
+                  <Box component="li" tabIndex={0} aria-description={description} data-budget-basis={basisByEdge.get(edge.id)?.kind} data-assisted={adjustments.has(edge.id) ? 'true' : undefined} sx={{ display: 'flex', alignItems: 'center', gap: .75, px: 1.5, py: .45, bgcolor: index % 2 === 0 ? '#ffffff05' : undefined, minWidth: 0, '&:focus-visible': { outline: `2px solid ${surfaces.focus}`, outlineOffset: -2 }, [compactBreakdown]: { py: 0, '& .MuiTypography-root': { fontSize: 10, lineHeight: 1.25 } } }}>
+                    <Box component="span" sx={{ width: 5, height: 5, flexShrink: 0, borderRadius: '50%', bgcolor: bodiesById.get(nodesById.get(edge.to)?.bodyId ?? '')?.color ?? 'primary.main' }} />
+                    <Typography sx={{ flex: 1, fontSize: 11, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nodesById.get(edge.to)?.label}</Typography>
+                    {basisByEdge.get(edge.id) && <Box component="span" aria-label={`${basisByEdge.get(edge.id)!.label}: ${basisByEdge.get(edge.id)!.description}`} sx={{ flexShrink: 0, fontSize: 10, lineHeight: 1.3, color: basisColors[basisByEdge.get(edge.id)!.kind], bgcolor: '#ffffff06', borderRadius: .5, px: .5 }}>{basisShortNames[basisByEdge.get(edge.id)!.kind]}</Box>}
+                    {adjustments.has(edge.id) && <AirRounded aria-label="Atmospheric allowance" sx={{ fontSize: 11, color: '#92d5c6', flexShrink: 0 }} />}
+                    <Typography sx={{ fontSize: 11, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{format.format(edge.deltaV)} m/s</Typography>
+                  </Box>
+                </Tooltip>
+              })}
             </Box>
             {pageCount > 1 && <Stack direction="row" sx={{ px: 1.5, py: .25, gap: .75, alignItems: 'center', justifyContent: 'flex-end', borderTop: '1px solid', borderColor: 'divider' }}>
               <Typography component="output" data-testid="maneuver-position" aria-live="polite" sx={{ mr: 'auto', fontSize: 10, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{pageStart + 1}–{pageStart + visibleManeuvers.length} of {activeLeg.legs.length}</Typography>
@@ -556,7 +570,7 @@ export default function App() {
               <IconButton aria-label="Next maneuvers" disabled={pageIndex === pageCount - 1} onClick={() => setBreakdownPage(pageIndex + 1)} size="small" sx={{ p: .25 }}><ChevronRightRounded sx={{ fontSize: 16 }} /></IconButton>
             </Stack>}
             {activeLeg.legs.length === 0 && <Typography sx={{ px: 1.5, py: 1, fontSize: 12 }}>No maneuvers required.</Typography>}
-            <Typography title={nodesById.get(activeEnd ?? '')?.label} sx={{ px: 1.5, py: .5, color: endColor, fontSize: 11, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', [compactBreakdown]: { py: .125 } }}>End · {nodesById.get(activeEnd ?? '')?.label}</Typography>
+            <Typography sx={{ px: 1.5, py: .5, color: endColor, fontSize: 11, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', [compactBreakdown]: { py: .125 } }}>End · {nodesById.get(activeEnd ?? '')?.label}</Typography>
             </Box>
             {redundancy > 0 && <Typography sx={{ px: 1.5, py: .75, borderTop: '1px solid', borderColor: 'divider', fontSize: 11, [compactBreakdown]: { py: .5 } }}>+{redundancy}% redundancy · {format.format(budget.extraDeltaV)} m/s reserve + rounding</Typography>}
           </> : <Typography sx={{ p: 1.5, fontSize: 12, color: 'text.secondary' }}>Select an origin and destination to see the maneuvers.</Typography>}

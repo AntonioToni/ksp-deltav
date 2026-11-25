@@ -95,8 +95,7 @@ test('keeps other-body reference budgets and applies only the selected ideal cap
   await expect(rows.filter({ hasText: 'Duna surface' })).toContainText('1,450 m/s')
   await expect(panel(page).locator('[data-assisted="true"]')).toHaveCount(2)
   const highlighted = page.locator('[data-edge-id="stock:duna:encounter->stock:duna:elliptical"][data-route-edge="true"]')
-  await expect(highlighted.locator('title')).toContainText('0')
-  await expect(highlighted.locator('title')).toContainText('250')
+  await expect(highlighted).toHaveAttribute('aria-description', /: 0 m\/s .*before this choice: 250 m\/s/)
 })
 
 test('uses an entered landing allowance and applies the mission reserve once after assistance', async ({ page }) => {
