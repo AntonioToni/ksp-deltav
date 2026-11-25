@@ -234,7 +234,14 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }
     await section(page, 'Body data')
     await field(page, 'Sphere of influence').scrollIntoViewIfNeeded()
     await expect(field(page, 'Body radius')).toHaveValue('520')
-    for (const control of [planner(page), combo(page, 'Relay body'), field(page, 'Sphere of influence'), planner(page).getByRole('button', { name: 'Restore preset', exact: true }), planner(page).getByRole('button', { name: 'Close', exact: true })]) await onScreen(control, page)
+    for (const control of [combo(page, 'Relay body'), field(page, 'Sphere of influence'), planner(page).getByRole('button', { name: 'Restore preset', exact: true })]) {
+      await control.scrollIntoViewIfNeeded()
+      await expect(control).toBeInViewport({ ratio: 1 })
+      await onScreen(control, page)
+    }
+    await expect(combo(page, 'Relay body')).toHaveText('Suluco')
+    await onScreen(planner(page), page)
+    await onScreen(planner(page).getByRole('button', { name: 'Close', exact: true }), page)
     await section(page, 'Deployment')
     await metric(page, 'relay-circularization').scrollIntoViewIfNeeded()
     await expect(metric(page, 'relay-circularization')).not.toHaveText('—')
