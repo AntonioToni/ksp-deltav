@@ -131,7 +131,7 @@ function AtmosphereContent({ pack, plan, isBuiltIn, initialBodyId, onApply, onCl
                       <Box sx={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', columnGap: .75, rowGap: .125 }}>
                         <Typography component="span" sx={{ fontSize: 12.5, lineHeight: 1.4, fontWeight: active ? 600 : 500, color: active ? 'primary.light' : 'text.primary' }}>{method.label}</Typography>
                         {method.value === 'atmospheric' && defaultBodies.has(bodyId) && <Typography component="span" sx={{ fontSize: 10, color: '#92d5c6' }}>Built-in default</Typography>}
-                        {method.value === 'reference' && referenceCost && <Tooltip describeChild title={budgets.length > 1 ? <span>Reference landing steps: {budgets.map(value => `${format.format(value)} m/s`).join(', ')}</span> : ''}>
+                        {method.value === 'reference' && referenceCost && <Tooltip describeChild disableInteractive title={budgets.length > 1 ? <span>Reference landing steps: {budgets.map(value => `${format.format(value)} m/s`).join(', ')}</span> : ''}>
                           <Typography component="span" sx={{ fontSize: 11, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{referenceCost}</Typography>
                         </Tooltip>}
                       </Box>

@@ -112,7 +112,7 @@ function ArrayContent({ role, entries, antennas: catalog = vesselAntennas, radio
       <Stack direction="row" sx={{ alignItems: 'baseline', justifyContent: 'space-between', gap: .75, minWidth: 0 }}>
         <Box sx={{ minWidth: 0 }}>
           <Typography sx={{ fontSize: 10.5, color: 'text.secondary' }}>Effective antenna power</Typography>
-          {exactPower ? <Tooltip describeChild title={<span>{exactPower}</span>}>{powerOutput}</Tooltip> : powerOutput}
+          {exactPower ? <Tooltip describeChild disableInteractive title={<span>{exactPower}</span>}>{powerOutput}</Tooltip> : powerOutput}
         </Box>
         <Typography sx={{ flexShrink: 0, fontSize: 11, color: 'text.secondary', whiteSpace: 'nowrap' }}><Box component="output" data-testid="antenna-array-count">{result.status === 'success' ? result.totalCount : '—'}</Box> antennas</Typography>
       </Stack>

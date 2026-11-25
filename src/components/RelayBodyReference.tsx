@@ -66,7 +66,7 @@ export default function RelayBodyReference({ bodyName, values, reference, onEdit
         return <Box key={field.key} sx={{ px: 1, py: .75, minWidth: 0, border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: surfaces.inset }}>
           <Typography component="dt" sx={{ fontSize: 11.5, lineHeight: 1.35, color: 'text.secondary' }}>{field.label}</Typography>
           <Typography component="dd" sx={{ m: 0, mt: .375, minWidth: 0 }}>
-            {exact ? <Tooltip describeChild title={<span>{exact}</span>}>{value}</Tooltip> : value}
+            {exact ? <Tooltip describeChild disableInteractive title={<span>{exact}</span>}>{value}</Tooltip> : value}
           </Typography>
         </Box>
       })}

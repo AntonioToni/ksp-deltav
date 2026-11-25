@@ -413,10 +413,10 @@ export default function App() {
             <Box sx={{ minWidth: 0 }}>
               <Typography aria-description={pack.name} sx={{ mb: .25, fontSize: 10, lineHeight: 1.1, color: 'text.secondary', letterSpacing: '.06em', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', '@media (max-height: 500px)': { display: 'none' } }}>{isCustomPack ? `System · ${pack.shortName ?? pack.name}` : activeAddons.length ? `System · + ${activeAddons.join(', ')}` : 'System'}</Typography>
               <ToggleButtonGroup exclusive aria-label="Planet pack" value={isCustomPack ? 'custom' : getBasePackId(pack.id)} onChange={(_, value: string | null) => { if (value !== null && value !== 'custom') changePack(changeBaseConfiguration(pack.id, value)) }} sx={selectorGroupStyles}>
-                {primaryPlanetPacks.map(candidate => <Tooltip key={candidate.id} describeChild title={<span>{candidate.name}</span>}>
+                {primaryPlanetPacks.map(candidate => <Tooltip key={candidate.id} describeChild placement="top" disableInteractive title={<span>{candidate.name}</span>}>
                   <ToggleButton value={candidate.id}>{candidate.shortName ?? candidate.name}</ToggleButton>
                 </Tooltip>)}
-                <Tooltip describeChild title={<span>Custom planet packs</span>}>
+                <Tooltip describeChild placement="top" disableInteractive title={<span>Custom planet packs</span>}>
                   <ToggleButton value="custom" aria-label="Custom planet packs" aria-haspopup="dialog" aria-expanded={showPacks} onClick={() => {
                     if (selection === 'stop') setSelection(previousSelection.current)
                     setShowStops(false)
@@ -442,7 +442,7 @@ export default function App() {
               const label = endpoint === 'start' ? 'Origin' : 'Destination'
               const active = selection === endpoint
               return <Box key={endpoint} sx={{ gridColumn: index === 0 ? 1 : 3, gridRow: 1, minWidth: 0 }}>
-                <Tooltip describeChild title={nodeId ? <span>{nodesById.get(nodeId)?.label}</span> : ''}>
+                <Tooltip describeChild placement="top" disableInteractive title={nodeId ? <span>{nodesById.get(nodeId)?.label}</span> : ''}>
                   <Button fullWidth variant="outlined" color={color} aria-label={`Choose ${label.toLowerCase()}`} aria-describedby={`${endpoint}-state`} aria-pressed={selection === endpoint} onClick={() => setSelection(endpoint)} sx={{
                     px: 1, py: .75, minHeight: 44, justifyContent: 'flex-start', textAlign: 'left', borderRadius: 1.25, overflow: 'hidden',
                     borderColor: active ? `${color}.main` : 'divider',
@@ -553,7 +553,7 @@ export default function App() {
             <Box component="ol" aria-label="Maneuver breakdown" sx={{ listStyle: 'none', m: 0, p: 0, '@media (max-height: 500px)': { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } }}>
               {visibleManeuvers.map(({ edge }, index) => {
                 const description = `${edge.label}: ${format.format(edge.deltaV)} m/s · ${basisByEdge.get(edge.id)?.label}. ${basisByEdge.get(edge.id)?.description}${adjustments.has(edge.id) ? ` Original figure ${format.format(adjustments.get(edge.id)!.originalDeltaV)} m/s.` : ''}`
-                return <Tooltip key={`${edge.id}:${pageStart + index}`} describeChild title={<span>{description}</span>}>
+                return <Tooltip key={`${edge.id}:${pageStart + index}`} describeChild disableInteractive title={<span>{description}</span>}>
                   <Box component="li" tabIndex={0} aria-description={description} data-budget-basis={basisByEdge.get(edge.id)?.kind} data-assisted={adjustments.has(edge.id) ? 'true' : undefined} sx={{ display: 'flex', alignItems: 'center', gap: .75, px: 1.5, py: .45, bgcolor: index % 2 === 0 ? '#ffffff05' : undefined, minWidth: 0, '&:focus-visible': { outline: `2px solid ${surfaces.focus}`, outlineOffset: -2 }, [compactBreakdown]: { py: 0, '& .MuiTypography-root': { fontSize: 10, lineHeight: 1.25 } } }}>
                     <Box component="span" sx={{ width: 5, height: 5, flexShrink: 0, borderRadius: '50%', bgcolor: bodiesById.get(nodesById.get(edge.to)?.bodyId ?? '')?.color ?? 'primary.main' }} />
                     <Typography sx={{ flex: 1, fontSize: 11, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nodesById.get(edge.to)?.label}</Typography>
