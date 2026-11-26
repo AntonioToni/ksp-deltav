@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type { MapLayout } from './mapLayout'
-import { maximumMapSize } from './mapViewport'
+import { maximumFittedMapSize } from './mapViewport'
 import { boundCamera, cameraProjection, cameraViewBox, fitCamera, interpolateMapCamera, mapToolbarCorner, maximumZoom, moveCamera, revealCameraPoint, zoomStep } from './mapCamera'
 import type { CameraPoint, MapCamera } from './mapCamera'
 
@@ -10,7 +10,7 @@ const point = (event: MouseEvent): CameraPoint => ({ x: event.clientX, y: event.
 const distance = (a: CameraPoint, b: CameraPoint) => Math.hypot(a.x - b.x, a.y - b.y)
 const center = (a: CameraPoint, b: CameraPoint) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 
-export function useMapCamera(layout: MapLayout, regionId: string) {
+export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId: string) {
   const viewport = useRef<HTMLDivElement>(null)
   const svg = useRef<SVGSVGElement>(null)
   const camera = useRef(fitCamera)
@@ -52,10 +52,9 @@ export function useMapCamera(layout: MapLayout, regionId: string) {
     }
 
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const maximum = maximumMapSize(layout)
     const toolbarButton = surface.querySelector<HTMLElement>('[data-map-controls] button')
     let rect = map.getBoundingClientRect()
-    let projection = cameraProjection(layout, rect, maximum)
+    let projection = cameraProjection(layout, rect, maximumFittedMapSize(layout, wideLayout, rect))
     let frame = 0
     let animation: { from: MapCamera; to: MapCamera; startedAt: number } | undefined
     function draw() {
@@ -126,6 +125,7 @@ export function useMapCamera(layout: MapLayout, regionId: string) {
     // stays fixed while the camera moves and doesn't oscillate on resize.
     function resizeViewport() {
       const bounds = map!.getBoundingClientRect()
+      const maximum = maximumFittedMapSize(layout, wideLayout, bounds)
       const size = toolbarButton?.offsetWidth ?? 0
       const placement = mapToolbarCorner(bounds, { width: size * 3 + 2, height: size + 2 }, 8,
         cameraProjection(layout, bounds, maximum), layout.nodePositions.values(), Math.max(layout.hitRadius, layout.radius + 15) + 4)
@@ -248,7 +248,7 @@ export function useMapCamera(layout: MapLayout, regionId: string) {
       window.removeEventListener('blur', blur)
       motion.removeEventListener('change', motionChanged)
     }
-  }, [layout, regionId])
+  }, [layout, wideLayout, regionId])
 
   return { viewport, svg, limit, zoomIn, zoomOut, fit }
 }

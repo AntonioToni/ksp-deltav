@@ -68,7 +68,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
   const visiblePack = useMemo(() => packForMapRegion(pack, regionId), [pack, regionId])
   const wideLayout = useMemo(() => createMapLayout(visiblePack, 'wide'), [visiblePack])
   const layout = useMemo(() => mode === 'wide' ? wideLayout : createMapLayout(visiblePack, mode), [visiblePack, mode, wideLayout])
-  const { viewport: container, svg, limit, zoomIn, zoomOut, fit } = useMapCamera(layout, regionId)
+  const { viewport: container, svg, limit, zoomIn, zoomOut, fit } = useMapCamera(layout, wideLayout, regionId)
   const kcalbelohMap = layout.presentation === 'system' || layout.presentation === 'regional' || layout.presentation === 'overview'
   const isSystemOverview = hasSystemOverview && regionId === kcalbelohSystemViewId
   const isCloseUp = localRegions.some(region => region.id === regionId)

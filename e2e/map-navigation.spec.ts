@@ -275,6 +275,57 @@ test('uses the full map surface while retaining the original centered fit and cl
   await expect.poll(() => box(page)).toEqual(original)
 })
 
+test('keeps RSS centered across the ultrawide height transition and fits back after zooming', async ({ page }) => {
+  await page.setViewportSize({ width: 3440, height: 1440 })
+  await page.goto('./')
+  await button(page, 'RSS').click()
+  await page.evaluate(() => document.fonts.ready)
+  const measure = () => svg(page).evaluate(el => {
+    const map = el as SVGSVGElement
+    const frame = map.getBoundingClientRect()
+    const worldWidth = Number(map.dataset.mapLayoutWidth)
+    const worldHeight = Number(map.dataset.mapLayoutHeight)
+    const transform = map.getScreenCTM()!
+    const center = new DOMPoint(worldWidth / 2, worldHeight / 2).matrixTransform(transform)
+    return {
+      width: worldWidth * transform.a,
+      availableHeight: frame.height,
+      centerX: center.x - (frame.left + frame.width / 2),
+      centerY: center.y - (frame.top + frame.height / 2),
+    }
+  })
+  const fittedWidthAtTransition = 2321.54
+  for (const width of [3440, 5120, 11520]) {
+    await page.setViewportSize({ width, height: 1440 })
+    // Measure the space used by the planner controls, which varies by browser.
+    // The RSS transition is around an available map height of 1064px.
+    const transition = Math.ceil(1440 - (await measure()).availableHeight + 1064.04)
+    let previousWidth = Infinity
+    for (const offset of [1440 - transition, 12, 4, 1, -1, -4, -12]) {
+      await page.setViewportSize({ width, height: transition + offset })
+      await expect(svg(page)).toHaveAttribute('data-map-layout-height', offset > 0 ? '1320' : '800')
+      await expect.poll(async () => {
+        const { width, availableHeight } = await measure()
+        const expectedWidth = offset > 0 ? availableHeight * 2880 / 1320 : fittedWidthAtTransition
+        return Math.abs(width - expectedWidth)
+      }).toBeLessThan(.1)
+      const fitted = await measure()
+      expect(fitted.width).toBeLessThanOrEqual(previousWidth + .25)
+      expect(fitted.centerX).toBeCloseTo(0)
+      expect(fitted.centerY).toBeCloseTo(0)
+      if (offset === -1) expect(previousWidth - fitted.width).toBeLessThan(5)
+      previousWidth = fitted.width
+      expect(await svg(page).boundingBox()).toEqual(await viewport(page).boundingBox())
+    }
+  }
+  const fitted = await box(page)
+  const savedWidth = (await measure()).width
+  await zoomIn(page).click()
+  await expect.poll(async () => (await measure()).width).toBeCloseTo(savedWidth * 1.4)
+  await fit(page).click()
+  await expect.poll(() => box(page)).toEqual(fitted)
+})
+
 test('animates rapid wheel inputs around one anchor and interpolates back to fit', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 })
   await page.emulateMedia({ reducedMotion: 'no-preference' })

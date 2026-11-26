@@ -1,16 +1,45 @@
 import type { MapLayout, MapMode } from './mapLayout'
+import type { CameraSize } from './mapCamera'
+
+const shortMapRatio = 2.8
 
 // Keep a sparse map comfortable on large monitors without shrinking a dense
 // overview at ordinary desktop widths. The interchange remains larger than
 // the ordinary 60px nodes, as it is in the underlying layout.
-export function maximumMapSize(layout: MapLayout): { width: number; height: number } {
+export function maximumMapSize(layout: MapLayout): CameraSize {
   const scale = 60 / (layout.radius * 2)
   return { width: layout.width * scale, height: layout.height * scale }
 }
 
+export function maximumFittedMapSize(layout: MapLayout, wideLayout: MapLayout, viewport: CameraSize): CameraSize {
+  const maximum = maximumMapSize(layout)
+  if (layout.mode !== 'short') return maximum
+
+  const wide = maximumMapSize(wideLayout)
+  const wideAspect = wide.width / wide.height
+  if (wideLayout.presentation === 'overview') {
+    // The side-by-side overview needs the available width on ordinary screens.
+    // At larger widths, use the spare horizontal room to limit how much the
+    // overview can grow when its panels move from stacked to side-by-side.
+    const shortRatio = wideLayout.overviewSwitchRatio ?? 3
+    const excessWidth = Math.max(0, viewport.width - wide.width)
+    const crossoverWidth = viewport.width / shortRatio * wideAspect
+    return { ...maximum, width: Math.min(maximum.width, wide.width, Math.max(crossoverWidth, wide.width - excessWidth)) }
+  }
+
+  if (wideLayout.presentation === 'stock' || wideLayout.presentation === 'opm' || wideLayout.presentation === 'rss') {
+    // Match the wide fit at the height where the capped wide viewport reflows.
+    // Below that height the short layout can use less height, but cannot get
+    // wider just because it has a different aspect ratio or smaller nodes.
+    const crossoverWidth = wide.width / shortMapRatio * wideAspect
+    return { ...maximum, width: Math.min(maximum.width, crossoverWidth) }
+  }
+  return maximum
+}
+
 export function mapModeForViewport(width: number, height: number, wideLayout: MapLayout): MapMode {
   if (wideLayout.presentation === 'overview') {
-    if (width < 900) return width / height > 2.8 ? 'compact' : 'portrait'
+    if (width < 900) return width / height > shortMapRatio ? 'compact' : 'portrait'
     return width / height > (wideLayout.overviewSwitchRatio ?? 3) ? 'short' : 'wide'
   }
   const maximum = maximumMapSize(wideLayout)
@@ -25,5 +54,5 @@ export function mapModeForViewport(width: number, height: number, wideLayout: Ma
   if (minimumDiameter && 2 * wideLayout.radius * Math.min(usableWidth / wideLayout.width, usableHeight / wideLayout.height) < minimumDiameter) {
     return ratio > 1.6 ? 'short' : 'portrait'
   }
-  return ratio > 2.8 ? 'short' : width < 600 || ratio < 1.15 ? 'portrait' : 'wide'
+  return ratio > shortMapRatio ? 'short' : width < 600 || ratio < 1.15 ? 'portrait' : 'wide'
 }
