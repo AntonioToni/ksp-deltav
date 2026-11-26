@@ -1,6 +1,6 @@
 # CommNet relay and signal planning
 
-Open **Relays** in the planner's header (the satellite icon on phones) to plan
+Open **Relays** in the planner's header to plan
 equally spaced satellites in a circular orbit above a planet's or moon's equator.
 Choose **Signals** to check a direct link or a manually ordered path through
 relay craft. The local constellation planner checks local links and coverage.
@@ -15,6 +15,14 @@ mission endpoints, stops, atmospheric choices, and budget.
 Local relay and signal inputs remain available when switching sections or
 closing and reopening the workspace in the same session. Changing planet packs
 resets these inputs; reloading the page resets them too.
+
+On narrow phones and short landscape screens, the workspace fills the screen
+and the panel between the tabs and footer scrolls. Both **Close** actions
+remain available as you scroll. On narrow phones, use **View results** in
+Network or Signals to jump past configuration. Tap a signal envelope to select
+an alignment, or use its slider for a precise value. You can swipe vertically
+over the envelope to scroll the panel. Press and hold a value in **Body data**
+to see its full precision.
 
 ## Basic and Advanced views
 

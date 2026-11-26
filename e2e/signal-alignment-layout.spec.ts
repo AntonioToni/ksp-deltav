@@ -14,16 +14,18 @@ async function sweep(page: Page) {
       content.scrollHeight, ...cards.map(card => card.getBoundingClientRect().height),
     ]
     const bounds = svg.getBoundingClientRect()
-    const direct = svg.getAttribute('data-testid') === 'orbital-envelope-chart'
-    const left = direct ? 55 : 49
-    const right = direct ? 636 : 626
-    const viewWidth = direct ? 650 : 640
+    const left = Number(svg.querySelector('[data-alignment-tick="0"]')!.getAttribute('x'))
+    const right = Number(svg.querySelector('[data-alignment-tick="360"]')!.getAttribute('x'))
+    const viewWidth = Number(svg.getAttribute('viewBox')!.split(' ')[2])
     const encounteredRates = new Set<string>()
     let initial: number[] = []
     for (let angle = 0; angle <= 360; angle++) {
-      svg.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true,
-        clientX: bounds.left + bounds.width * (left + (right - left) * angle / 360) / viewWidth,
-      }))
+      const event = new MouseEvent('click', { bubbles: true })
+      // Include every degree even when the phone plot spans fewer than 361 CSS pixels.
+      Object.defineProperty(event, 'clientX', {
+        value: bounds.left + bounds.width * (left + (right - left) * angle / 360) / viewWidth,
+      })
+      svg.dispatchEvent(event)
       await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
       const current = dimensions()
       if (angle === 0) initial = current

@@ -166,6 +166,13 @@ Use **Fit map to view** to restore the current view's default framing.
 Wheel zoom and the map buttons animate briefly unless reduced motion is enabled.
 Ctrl-wheel and Cmd-wheel remain available for browser zoom.
 
+On a phone, use **Landing** or **Relays** in the header to open either planner.
+**Stops** and **Clear route** sit beside one another below the reserve control.
+Open **Show breakdown** to read the maneuvers above the mission dock. Press
+and hold a maneuver row for its full label and estimate details. When the
+map is dense, zoom in before selecting a node or use **Map view** for a
+closer regional view.
+
 The camera stays in place during mission edits and when opening other planners.
 Switching packs or map regions restores the fitted view. Choosing a searched
 stop outside the current region can reveal its region. A stop already included

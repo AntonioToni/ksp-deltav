@@ -1,6 +1,7 @@
 import { Alert, Box, Button, Tooltip, Typography } from '@mui/material'
 import { surfaces } from '../theme'
 import { signalPanel } from './signalPanel'
+import { phoneStyles } from '../responsive'
 
 interface RelayBodyReferenceProps {
   bodyName: string
@@ -65,9 +66,9 @@ export default function RelayBodyReference({ bodyName, values, reference, onEdit
           {display(raw, field.key)}{hasValue && <> <Box component="span" sx={{ whiteSpace: 'nowrap' }}>{field.unit}</Box></>}
         </Box>
         return <Box key={field.key} sx={{ px: 1, py: .75, minWidth: 0, border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: surfaces.panel }}>
-          <Typography component="dt" sx={{ fontSize: 11.5, lineHeight: 1.35, color: 'text.secondary' }}>{field.label}</Typography>
+          <Typography component="dt" sx={{ fontSize: 11.5, lineHeight: 1.35, color: 'text.secondary', [phoneStyles]: { fontSize: 12.5 } }}>{field.label}</Typography>
           <Typography component="dd" sx={{ m: 0, mt: .375, minWidth: 0 }}>
-            {exact ? <Tooltip describeChild disableInteractive title={<span>{exact}</span>}>{value}</Tooltip> : value}
+            {exact ? <Tooltip describeChild disableInteractive enterTouchDelay={350} leaveTouchDelay={3000} title={<span>{exact}</span>}>{value}</Tooltip> : value}
           </Typography>
         </Box>
       })}

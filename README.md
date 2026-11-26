@@ -30,7 +30,7 @@ Supports **Stock**, **Outer Planets Mod (OPM)**, **Real Solar System (RSS)**,
   (PBC), and optional Kerbalism signal-efficiency and science-rate estimates.
   Configure antenna arrays or custom powers to match your installation.
 - **Accessible controls:** responsive map, keyboard and touch selection,
-  Basic/Advanced relay views, and reduced-motion support.
+  full-screen CommNet planning on phones, and reduced-motion support.
 
 For the full feature list, configuration steps, and worked examples,
 see the **[user guide](docs/USER_GUIDE.md)**.

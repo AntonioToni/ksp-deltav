@@ -8,6 +8,7 @@ import ArrowDownwardRounded from '@mui/icons-material/ArrowDownwardRounded'
 import ArrowUpwardRounded from '@mui/icons-material/ArrowUpwardRounded'
 import CloseRounded from '@mui/icons-material/CloseRounded'
 import SwapHorizRounded from '@mui/icons-material/SwapHorizRounded'
+import { phoneStyles } from '../responsive'
 import type { PlanetPack } from '../types/planner'
 import { interplanetarySources } from '../data/interplanetary'
 import { getSignalOrbitalCatalog } from '../data/signalOrbitalCatalog'
@@ -402,6 +403,7 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
     </TextField>
   }
 
+  const signalResults = useRef<HTMLDivElement>(null)
   const endpointGrid = { display: 'grid', gridTemplateColumns: reference ? 'minmax(0, 1fr) minmax(0, 1fr)' : 'minmax(0, 1fr)', gap: 1 } as const
   const maximumRangeM = radioCheck.status === 'success' ? radioCheck.maximumRangeM : null
   const validOcclusion = Number.isFinite(numericOcclusion) && numericOcclusion > 0 && numericOcclusion <= 1
@@ -550,7 +552,14 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
   </Alert>
 
   return <Box data-testid="interplanetary-planner" data-signal-geometry={geometry} data-signal-position-mode={effectivePositionMode} sx={{ minWidth: 0 }}>
-    <Typography component="h3" sx={{ m: 0, fontSize: 17, fontWeight: 650 }}>Interplanetary signals</Typography>
+    <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: .5 }}>
+      <Typography component="h3" sx={{ m: 0, fontSize: 17, fontWeight: 650 }}>Interplanetary signals</Typography>
+      <Button size="small" onClick={() => {
+        signalResults.current?.focus({ preventScroll: true })
+        signalResults.current?.scrollIntoView({ block: 'start' })
+      }}
+        sx={{ display: 'none', [phoneStyles]: { display: 'inline-flex', fontSize: 12 } }}>View results</Button>
+    </Stack>
     <Typography sx={{ mt: .25, mb: 1.5, fontSize: 13, color: 'text.secondary' }}>{hasRelays ? 'Plan a manually ordered relay path across the selected system.' : 'Plan one communication link across the selected system.'}</Typography>
     <Box sx={{ display: 'grid', gap: 1.5, alignItems: 'start', gridTemplateColumns: 'minmax(0, 1fr)', '@media (min-width: 850px)': { gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.8fr)' } }}>
       <Stack spacing={1.25} sx={{ minWidth: 0 }}>
@@ -611,7 +620,7 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
           <Typography sx={{ mt: .5, fontSize: 12, color: 'text.secondary' }}>Orbit radii: {Number.isFinite(numeric(manual.a)) ? distance(numeric(manual.a) * 1e9) : 'Not supplied'} / {Number.isFinite(numeric(manual.b)) ? distance(numeric(manual.b) * 1e9) : 'Not supplied'}. Central body radius: {Number.isFinite(numeric(manual.center)) ? distance(numeric(manual.center) * 1000) : 'Not supplied'}.</Typography>
         </Box>}
       </Stack>
-      <Stack spacing={1} sx={{ minWidth: 0 }}>
+      <Stack component="section" ref={signalResults} tabIndex={-1} aria-label="Signal results" spacing={1} sx={{ minWidth: 0 }}>
         {hasRelays ? pathError ? <Alert severity="info" sx={{ fontSize: 13 }}>{bestPathMode ? `Path comparison unavailable. ${pathError}` : pathError}
           {!advanced && <Button size="small" onClick={onOpenAdvanced}>Open Advanced</Button>}
         </Alert> : pathEnvelope?.status === 'success' && pathRadio?.status === 'success'

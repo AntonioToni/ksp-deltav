@@ -173,7 +173,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
   return (
     <Box data-map-region={regions.length ? regionId : undefined} sx={{ position: 'relative', display: 'flex', flexDirection: 'column', width: '100%', height: '100%', minWidth: 0, minHeight: 0, overflow: 'hidden' }} onMouseLeave={() => setInspectedId(null)}>
       {regions.length > 0 && <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: { xs: 'wrap', sm: 'nowrap' }, columnGap: 1, rowGap: .5, px: 1, pt: 1.25, pb: .25, width: '100%', maxWidth: 1800, mx: 'auto', minWidth: 0, flexShrink: 0 }}>
-        <TextField select size="small" label="Map view" value={regionId} onChange={event => changeView(event.target.value)} sx={{ width: { xs: 170, sm: 220 }, flexShrink: 0, '& .MuiInputBase-root': { fontSize: 13, minHeight: 36, bgcolor: surfaces.inset }, '& .MuiInputLabel-root': { fontSize: 13 }, '& .MuiSelect-select': { py: .75 } }}>
+        <TextField select size="small" label="Map view" value={regionId} onChange={event => changeView(event.target.value)} sx={{ width: { xs: 170, sm: 220 }, flexShrink: 0, '& .MuiInputBase-root': { fontSize: 13, minHeight: { xs: 42, sm: 36 }, bgcolor: surfaces.inset }, '& .MuiInputLabel-root': { fontSize: 13 }, '& .MuiSelect-select': { py: .75 } }}>
           {hasSystemOverview ? [
             <ListSubheader key="overviews" sx={{ fontSize: 12, lineHeight: '28px' }}>Overview</ListSubheader>,
             ...regions.filter(region => !localRegions.includes(region)).map(region => <MenuItem key={region.id} value={region.id} sx={{ fontSize: 13 }}>{region.label}</MenuItem>),
@@ -186,7 +186,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
             <MenuItem key="all" value="all" sx={{ fontSize: 13 }}>All systems</MenuItem>,
           ]}
         </TextField>
-        {isCloseUp && <Button size="small" onClick={() => changeView(kcalbelohSystemViewId)} aria-description="Shows Kcalbeloh, Maelg, Sunorc and Aralc together" sx={{ flexShrink: 0, minWidth: 0, minHeight: 32, px: .75, fontSize: 12, textTransform: 'none', whiteSpace: 'nowrap' }}>System overview</Button>}
+        {isCloseUp && <Button size="small" onClick={() => changeView(kcalbelohSystemViewId)} aria-description="Shows Kcalbeloh, Maelg, Sunorc and Aralc together" sx={{ flexShrink: 0, minWidth: 0, minHeight: { xs: 42, sm: 32 }, px: .75, fontSize: 12, textTransform: 'none', whiteSpace: 'nowrap' }}>System overview</Button>}
         <Typography role="status" sx={{ flexBasis: { xs: '100%', sm: 'auto' }, fontSize: 12, lineHeight: 1.4, color: 'text.secondary', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{regionSummary}</Typography>
       </Box>}
       <Box ref={container} data-map-viewport="true" sx={{
@@ -202,7 +202,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
       <Box role="group" aria-label="Map navigation" data-map-controls="true" sx={{
         position: 'absolute', zIndex: 1, right: 8, bottom: 8, display: 'flex', bgcolor: surfaces.inset, cursor: 'default',
         border: '1px solid', borderColor: 'divider', borderRadius: 1,
-        '& .MuiIconButton-root': { width: { xs: 38, sm: 32 }, height: { xs: 38, sm: 32 }, borderRadius: .75 },
+        '& .MuiIconButton-root': { width: { xs: 44, sm: 32 }, height: { xs: 44, sm: 32 }, borderRadius: .75 },
       }}>
         {[
           { label: 'Zoom out', icon: RemoveRounded, action: zoomOut, disabled: limit === 'fit' },
