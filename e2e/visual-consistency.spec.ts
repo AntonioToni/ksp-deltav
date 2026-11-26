@@ -31,6 +31,8 @@ for (const { viewport, fallbackFont } of [
   { viewport: { width: 1920, height: 980 } },
   { viewport: { width: 320, height: 568 } },
   { viewport: { width: 320, height: 568 }, fallbackFont: true },
+  { viewport: { width: 375, height: 812 } },
+  { viewport: { width: 390, height: 844 } },
   { viewport: { width: 667, height: 375 } },
 ]) {
   test(`keeps the mission dock and map stable across route changes at ${viewport.width}px${fallbackFont ? ' with fallback fonts' : ''}`, async ({ page }) => {

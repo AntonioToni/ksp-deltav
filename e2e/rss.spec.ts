@@ -302,15 +302,19 @@ for (const viewport of [
     if (viewport.width === 320) {
       await packButton(page, 'OPM').click()
       await assertSettingsVisible(page)
-      const analyticNotice = page.getByRole('button', { name: 'Calculated estimates', exact: true })
-      await expect(analyticNotice).toBeInViewport({ ratio: 1 })
-      const noticeBounds = await analyticNotice.boundingBox()
+      const infoButton = page.getByRole('button', { name: 'Model assumptions and data sources', exact: true })
+      await expect(infoButton).toBeInViewport({ ratio: 1 })
+      const noticeBounds = await infoButton.boundingBox()
       const packBounds = await page.getByRole('group', { name: 'Planet pack', exact: true }).boundingBox()
       expect(noticeBounds).not.toBeNull()
       expect(packBounds).not.toBeNull()
       if (noticeBounds && packBounds) {
         expect(noticeBounds.y >= packBounds.y + packBounds.height || noticeBounds.y + noticeBounds.height <= packBounds.y).toBe(true)
       }
+      await infoButton.click()
+      const sources = page.getByRole('dialog', { name: 'About these estimates', exact: true })
+      await expect(sources.getByText('Calculated estimates', { exact: true })).toBeInViewport({ ratio: 1 })
+      await sources.getByRole('button', { name: 'Close', exact: true }).click()
     }
     await packButton(page, 'RSS').click()
     await assertRssFitsScreen(page)

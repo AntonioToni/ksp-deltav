@@ -127,7 +127,8 @@ export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId:
       const bounds = map!.getBoundingClientRect()
       const maximum = maximumFittedMapSize(layout, wideLayout, bounds)
       const size = toolbarButton?.offsetWidth ?? 0
-      const placement = mapToolbarCorner(bounds, { width: size * 3 + 2, height: size + 2 }, 8,
+      const inset = Number.parseFloat(getComputedStyle(surface!).getPropertyValue('--map-controls-inset'))
+      const placement = mapToolbarCorner(bounds, { width: size * 3 + 2, height: size + 2 }, inset,
         cameraProjection(layout, bounds, maximum), layout.nodePositions.values(), Math.max(layout.hitRadius, layout.radius + 15) + 4)
       surface!.dataset.mapToolbarPosition = placement?.corner ?? 'bottom-right'
       surface!.toggleAttribute('data-map-toolbar-vertical', placement?.vertical ?? false)

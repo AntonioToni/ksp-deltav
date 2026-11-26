@@ -28,6 +28,7 @@ for (const viewport of [
         const bounds = (await target.boundingBox())!
         expect(bounds.width, name).toBeGreaterThanOrEqual(44)
         expect(bounds.height, name).toBeGreaterThanOrEqual(44)
+        if (name === 'Stops (0)' || name === 'Clear route') expect(bounds.height, name).toBeLessThanOrEqual(45)
       }
       const title = page.getByRole('heading', { name: 'KSP DeltaV Planner' })
       expect(await title.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)

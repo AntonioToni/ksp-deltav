@@ -751,7 +751,8 @@ function bodyGroups(pack: PlanetPack): CelestialBody[][] {
 function createGeneratedLayout(pack: PlanetPack, mode: MapMode): MapLayout {
   const groups = bodyGroups(pack)
   const count = groups.reduce((total, group) => total + group.length, 0)
-  const columnCount = Math.min(Math.max(count, 1), mode === 'portrait' ? count > 20 ? 3 : 2 : mode === 'short' ? 4 : 3)
+  const combinedPortrait = mode === 'portrait' && pack.mapRegions?.length === 5 && hasKcalbelohSystemView(pack)
+  const columnCount = Math.min(Math.max(count, 1), combinedPortrait ? 4 : mode === 'portrait' ? count > 20 ? 3 : 2 : mode === 'short' ? 4 : 3)
   const columns: CelestialBody[][] = Array.from({ length: columnCount }, () => [])
   const targetRows = Math.ceil(count / columnCount)
   for (const group of [...groups].sort((a, b) => b.length - a.length)) {
@@ -764,31 +765,38 @@ function createGeneratedLayout(pack: PlanetPack, mode: MapMode): MapLayout {
     }
   }
   const radius = mode === 'wide' ? 30 : mode === 'short' ? 25 : 28
-  const pitch = radius * 2 + (mode === 'wide' ? 18 : 6)
-  const maxStates = Math.max(1, ...pack.bodies.map(body => pack.nodes.filter(node => node.bodyId === body.id).length))
-  const cellWidth = Math.max(mode === 'wide' ? 340 : 270, (maxStates - 1) * pitch + radius * 2 + 38)
+  const pitch = radius * 2 + (mode === 'wide' ? 18 : combinedPortrait ? 14 : 6)
+  const widestRow = (bodies: readonly CelestialBody[]) => Math.max(1, ...bodies.map(body => pack.nodes.filter(node => node.bodyId === body.id).length))
+  const widthFor = (maxStates: number, minimum: number) => Math.max(minimum, (maxStates - 1) * pitch + radius * 2 + 38)
+  const standardWidth = widthFor(widestRow(pack.bodies), mode === 'wide' ? 340 : 270)
+  // The two-state Kcalbeloh rows need less width than the larger Kerbol rows.
+  // Give each column only its own markers and a routing lane.
+  const columnWidths = columns.map(column => combinedPortrait ? widthFor(widestRow(column), 164) : standardWidth)
+  const margin = combinedPortrait ? 20 : 32
   const rowPitch = mode === 'wide' ? 108 : 82
   const maxRows = Math.max(1, ...columns.map(column => column.length))
   const nodePositions = new Map<string, Point>()
   const labels: BodyLabel[] = []
   const bodyRails = new Map<string, number>()
+  let left = margin
   for (const [columnIndex, column] of columns.entries()) {
-    const left = 32 + columnIndex * cellWidth
+    const cellWidth = columnWidths[columnIndex]!
     for (const [row, body] of column.entries()) {
       const y = 70 + row * rowPitch
       const nodes = pack.nodes.filter(node => node.bodyId === body.id)
         .sort((a, b) => kindOrder[a.kind] - kindOrder[b.kind] || a.id.localeCompare(b.id))
       nodes.forEach((node, index) => nodePositions.set(node.id, p(left + radius + index * pitch, y)))
-      labels.push({ body, x: left, y: y - radius - 9, anchor: 'start', maxWidth: cellWidth - 26 })
+      labels.push({ body, x: left, y: y - radius - (combinedPortrait ? 5 : 9), anchor: 'start', maxWidth: cellWidth - 26 })
       bodyRails.set(body.id, left + cellWidth - 12)
     }
+    left += cellWidth
   }
   return {
-    width: 64 + columnCount * cellWidth,
+    width: left + margin,
     height: 70 + (maxRows - 1) * rowPitch + 80,
     mode, nodePositions, labels, radius, hitRadius: radius + 5,
     hubId: findHub(pack), nodeFontSize: mode === 'wide' ? 21 : 22,
-    labelFontSize: mode === 'wide' ? 25 : 22, presentation: 'generated', bodyRails,
+    labelFontSize: mode === 'wide' ? 25 : combinedPortrait ? 24 : 22, presentation: 'generated', bodyRails,
   }
 }
 

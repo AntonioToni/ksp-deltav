@@ -13,6 +13,7 @@ import { getAerobrakingEdges } from '../utils/aerobraking'
 import type { AtmosphericAdjustment } from '../utils/atmosphericAssistance'
 import { createRouteFlow } from './routeFlow'
 import { surfaces } from '../theme'
+import { phoneStyles } from '../responsive'
 import { useMapCamera } from './useMapCamera'
 
 interface DeltaVMapProps {
@@ -187,21 +188,32 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           ]}
         </TextField>
         {isCloseUp && <Button size="small" onClick={() => changeView(kcalbelohSystemViewId)} aria-description="Shows Kcalbeloh, Maelg, Sunorc and Aralc together" sx={{ flexShrink: 0, minWidth: 0, minHeight: { xs: 42, sm: 32 }, px: .75, fontSize: 12, textTransform: 'none', whiteSpace: 'nowrap' }}>System overview</Button>}
-        <Typography role="status" sx={{ flexBasis: { xs: '100%', sm: 'auto' }, fontSize: 12, lineHeight: 1.4, color: 'text.secondary', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{regionSummary}</Typography>
+        <Typography role="status" sx={{ flexBasis: { xs: '100%', sm: 'auto' }, fontSize: 12, lineHeight: 1.4, color: 'text.secondary', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+          ...(hasSystemOverview && regionId === 'all' && {
+            [phoneStyles]: { flex: '1 1 0', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', whiteSpace: 'normal' },
+          }),
+        }}>{regionSummary}</Typography>
       </Box>}
       <Box ref={container} data-map-viewport="true" sx={{
         position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1, minWidth: 0, minHeight: 0,
         overflow: 'clip', touchAction: 'none', userSelect: 'none', cursor: 'grab',
-        '&[data-map-toolbar-position$="-left"] [data-map-controls]': { left: 8, right: 'auto' },
-        '&[data-map-toolbar-position^="top-"] [data-map-controls]': { top: 8, bottom: 'auto' },
-        '&[data-map-toolbar-vertical] [data-map-controls]': { flexDirection: 'column' },
+        '--map-controls-inset': '8px',
+        [phoneStyles]: { '--map-controls-inset': '4px' },
+        '&[data-map-toolbar-position$="-left"] [data-map-controls]': { left: 'var(--map-controls-inset)', right: 'auto' },
+        '&[data-map-toolbar-position^="top-"] [data-map-controls]': { top: 'var(--map-controls-inset)', bottom: 'auto' },
+        '&[data-map-toolbar-vertical] [data-map-controls]': { flexDirection: 'column', [phoneStyles]: { '&::before': { inset: '1px 4px' } } },
         '&[data-map-toolbar-position="bottom-left"] + [data-map-inspected]': { left: 'auto', right: 10 },
         '&[data-map-dragging]': { cursor: 'grabbing', '& svg, & svg *': { pointerEvents: 'none' } },
         '&[data-map-dragging] + [data-map-inspected]': { visibility: 'hidden' },
       }}>
       <Box role="group" aria-label="Map navigation" data-map-controls="true" sx={{
-        position: 'absolute', zIndex: 1, right: 8, bottom: 8, display: 'flex', bgcolor: surfaces.inset, cursor: 'default',
+        position: 'absolute', zIndex: 1, right: 'var(--map-controls-inset)', bottom: 'var(--map-controls-inset)', display: 'flex', bgcolor: surfaces.inset, cursor: 'default',
         border: '1px solid', borderColor: 'divider', borderRadius: 1,
+        [phoneStyles]: {
+          bgcolor: 'transparent', borderColor: 'transparent',
+          '&::before': { content: '""', position: 'absolute', inset: '4px 1px', zIndex: -1, pointerEvents: 'none', bgcolor: surfaces.inset,
+            opacity: .85, border: '1px solid', borderColor: 'divider', borderRadius: 1 },
+        },
         '& .MuiIconButton-root': { width: { xs: 44, sm: 32 }, height: { xs: 44, sm: 32 }, borderRadius: .75 },
       }}>
         {[
