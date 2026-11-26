@@ -34,9 +34,17 @@ test('wheel zoom anchors to the pointer and preserves browser zoom gestures', as
   const position = await pointOnMap(page, .46, .4)
   const pointer = { x: Math.round(position.x), y: Math.round(position.y) }
   const target = await screenToMap(page, pointer)
+  await viewport(page).evaluate(el => el.addEventListener('wheel', event => {
+    const wheel = event as WheelEvent
+    el.setAttribute('data-test-wheel-delta', String(wheel.deltaY))
+  }, { once: true }))
   await page.mouse.move(pointer.x, pointer.y)
   await page.mouse.wheel(0, -120)
-  await expect.poll(async () => (await box(page))[2]).toBeLessThan(full[2]!)
+  await expect(viewport(page)).toHaveAttribute('data-test-wheel-delta', /-/)
+  // Chromium scales a physical wheel delta by device pixel ratio in the mobile project.
+  const delta = Number(await viewport(page).getAttribute('data-test-wheel-delta'))
+  const wheelZoom = Math.exp(-delta * .004)
+  await expect.poll(async () => (await box(page))[2]).toBeCloseTo(full[2]! / wheelZoom)
   const anchored = await screenToMap(page, pointer)
   expect(anchored.x).toBeCloseTo(target.x)
   expect(anchored.y).toBeCloseTo(target.y)
@@ -47,11 +55,10 @@ test('wheel zoom anchors to the pointer and preserves browser zoom gestures', as
   expect(await box(page)).toEqual(zoomed)
   await expect(zoomOut(page)).toBeEnabled()
   await zoomOut(page).click()
-  await expect.poll(async () => (await box(page))[2]).toBeGreaterThan(zoomed[2]!)
-  for (let i = 0; i < 9 && await zoomIn(page).isEnabled(); i++) {
-    await zoomIn(page).click()
-    await page.waitForFunction(() => !!document.querySelector('[data-map-zoom-limit]'))
-  }
+  const nextZoom = Math.max(1, wheelZoom / 1.4)
+  await expect.poll(async () => (await box(page))[2]).toBeCloseTo(full[2]! / nextZoom)
+  const stepsToMaximum = Math.ceil(Math.log(6 / nextZoom) / Math.log(1.4))
+  for (let i = 0; i < stepsToMaximum; i++) await zoomIn(page).click()
   await expect(zoomIn(page)).toBeDisabled()
   expect((await box(page))[2]).toBeCloseTo(full[2]! / 6)
   await fit(page).press('Enter')
@@ -111,7 +118,7 @@ test('preserves the camera and route geometry across mission changes and a respo
   const initial = await edges()
   const fitted = await box(page)
   await zoomIn(page).click()
-  await expect.poll(async () => (await box(page))[2]).toBeLessThan(fitted[2]!)
+  await expect.poll(async () => (await box(page))[2]).toBeCloseTo(fitted[2]! / 1.4)
   const camera = await box(page)
   expect(await edges()).toEqual(initial)
   await expect(total).toHaveText('5,120 m/s')
@@ -141,7 +148,7 @@ test('preserves the camera and route geometry across mission changes and a respo
   await expect.poll(() => page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight])).toEqual([375, 812])
   const resized = await box(page)
   await fit(page).click()
-  await expect.poll(async () => (await box(page))[2]).toBeGreaterThan(resized[2]!)
+  await expect(zoomOut(page)).toBeDisabled()
   expect((await box(page))[2]! / resized[2]!).toBeCloseTo(1.4)
   await zoomIn(page).click()
   await expect(zoomOut(page)).toBeEnabled()
@@ -207,4 +214,137 @@ test('supports a touch pinch, interrupted pan, and node tap', async ({ browser }
   } finally {
     await context.close()
   }
+})
+
+async function pauseCameraClock(page: Page) {
+  const start = Date.now()
+  await page.clock.install({ time: start })
+  await page.clock.pauseAt(start + 1000)
+}
+
+async function wheelAt(page: Page, p: { x: number; y: number }, count = 1) {
+  await viewport(page).evaluate((el, { p, count }) => {
+    for (let i = 0; i < count; i++) {
+      el.dispatchEvent(new WheelEvent('wheel', { clientX: p.x, clientY: p.y, deltaY: -120, cancelable: true }))
+    }
+  }, { p, count })
+}
+
+test('uses the full map surface while retaining the original centered fit and clipping at its edges', async ({ page }) => {
+  await page.setViewportSize({ width: 3440, height: 1440 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('./')
+  const physical = await viewport(page).boundingBox()
+  const toolbar = page.getByRole('group', { name: 'Map navigation' })
+  const toolbarBounds = await toolbar.boundingBox()
+  expect(await svg(page).boundingBox()).toEqual(physical)
+  expect(await toolbar.boundingBox()).toEqual(toolbarBounds)
+  const original = await box(page)
+  const frame = await svg(page).evaluate(el => {
+    const svg = el as SVGSVGElement
+    const bounds = svg.getBoundingClientRect()
+    const radius = svg.querySelector<SVGCircleElement>('[data-node-id="stock:mun:orbit"] .state-circle')!.r.baseVal.value
+    const width = Math.min(bounds.width, Number(svg.dataset.mapLayoutWidth) * 60 / (2 * radius))
+    const height = Math.min(bounds.height, Number(svg.dataset.mapLayoutHeight) * 60 / (2 * radius))
+    return { left: bounds.x + (bounds.width - width) / 2, right: bounds.x + (bounds.width + width) / 2,
+      top: bounds.y + (bounds.height - height) / 2, bottom: bounds.y + (bounds.height + height) / 2 }
+  })
+  expect(await node(page, 'stock:mun:orbit').locator('.state-circle').evaluate(el => el.getBoundingClientRect().width)).toBeCloseTo(60)
+  for (let i = 0; i < 3; i++) await zoomIn(page).click()
+  await expect.poll(async () => (await box(page))[2]).toBeCloseTo(original[2]! / 1.4 ** 3)
+  expect(await svg(page).boundingBox()).toEqual(physical)
+  const rendered = await svg(page).evaluate((el, fitted) => {
+    const bounds = el.getBoundingClientRect()
+    let outsideOldFit = 0
+    let clippedAtBoundary = 0
+    for (const target of el.querySelectorAll('[data-node-id] .state-circle')) {
+      const rect = target.getBoundingClientRect()
+      const x = rect.x + rect.width / 2
+      const y = rect.y + rect.height / 2
+      const hit = document.elementFromPoint(x, y)
+      const inside = x >= bounds.left && x < bounds.right && y >= bounds.top && y < bounds.bottom
+      const sameNode = hit?.closest('[data-node-id]') === target.parentElement
+      if (inside && sameNode && (x < fitted.left || x >= fitted.right || y < fitted.top || y >= fitted.bottom)) outsideOldFit++
+      if (!inside && !sameNode) clippedAtBoundary++
+    }
+    return { outsideOldFit, clippedAtBoundary }
+  }, frame)
+  expect(rendered.outsideOldFit).toBeGreaterThan(0)
+  expect(rendered.clippedAtBoundary).toBeGreaterThan(0)
+  await fit(page).click()
+  await expect.poll(() => box(page)).toEqual(original)
+})
+
+test('animates rapid wheel inputs around one anchor and interpolates back to fit', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('./')
+  await pauseCameraClock(page)
+  const fitted = await box(page)
+  const position = await pointOnMap(page, .46, .43)
+  const p = { x: Math.round(position.x), y: Math.round(position.y) }
+  const anchor = await screenToMap(page, p)
+  const anchored = async () => {
+    const current = await screenToMap(page, p)
+    expect(current.x).toBeCloseTo(anchor.x)
+    expect(current.y).toBeCloseTo(anchor.y)
+  }
+  await wheelAt(page, p)
+  await page.clock.runFor(48)
+  const first = (await box(page))[2]!
+  expect(first).toBeLessThan(fitted[2]!)
+  expect(first).toBeGreaterThan(fitted[2]! / Math.exp(.48))
+  await anchored()
+
+  await wheelAt(page, p, 2)
+  await page.clock.runFor(48)
+  const middle = (await box(page))[2]!
+  const target = fitted[2]! / Math.exp(3 * .48)
+  expect(middle).toBeLessThan(first)
+  expect(middle).toBeGreaterThan(target)
+  await anchored()
+  await page.clock.runFor(200)
+  expect((await box(page))[2]).toBeCloseTo(target)
+  await anchored()
+
+  await fit(page).evaluate(el => el.click())
+  await page.clock.runFor(48)
+  const returning = (await box(page))[2]!
+  expect(returning).toBeGreaterThan(target)
+  expect(returning).toBeLessThan(fitted[2]!)
+  await page.clock.runFor(200)
+  expect(await box(page)).toEqual(fitted)
+})
+
+test('drag interrupts an animated button zoom and reduced motion applies controls immediately', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('./')
+  await pauseCameraClock(page)
+  const fitted = await box(page)
+  await zoomIn(page).evaluate(el => el.click())
+  await page.clock.runFor(64)
+  const partial = await box(page)
+  expect(partial[2]).toBeLessThan(fitted[2]!)
+  expect(partial[2]).toBeGreaterThan(fitted[2]! / 1.4)
+
+  const p = await pointOnMap(page, .55, .45)
+  await viewport(page).evaluate((el, { x, y }) => {
+    const pointer = { pointerId: 41, pointerType: 'mouse', button: 0, clientY: y }
+    el.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, clientX: x }))
+    el.dispatchEvent(new PointerEvent('pointermove', { ...pointer, clientX: x - 32 }))
+    el.dispatchEvent(new PointerEvent('pointerup', { ...pointer, clientX: x - 32 }))
+  }, p)
+  await page.clock.runFor(250)
+  const interrupted = await box(page)
+  expect(interrupted[0]).toBeGreaterThan(partial[0]!)
+  expect(interrupted[2]).toBeCloseTo(partial[2]!)
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await fit(page).evaluate(el => el.click())
+  await page.clock.runFor(17)
+  expect(await box(page)).toEqual(fitted)
+  await zoomIn(page).evaluate(el => el.click())
+  await page.clock.runFor(17)
+  expect((await box(page))[2]).toBeCloseTo(fitted[2]! / 1.4)
 })

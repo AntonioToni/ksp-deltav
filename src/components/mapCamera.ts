@@ -7,9 +7,10 @@ export const maximumZoom = 6
 export const zoomStep = 1.4
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max))
+const boundedZoom = (zoom: number) => zoom <= 1 + 1e-9 ? 1 : zoom >= maximumZoom - 1e-9 ? maximumZoom : zoom
 
 export function boundCamera(camera: MapCamera, size: CameraSize): MapCamera {
-  const zoom = clamp(camera.zoom, 1, maximumZoom)
+  const zoom = boundedZoom(camera.zoom)
   return {
     zoom,
     x: clamp(camera.x, 0, size.width * (1 - 1 / zoom)),
@@ -17,13 +18,36 @@ export function boundCamera(camera: MapCamera, size: CameraSize): MapCamera {
   }
 }
 
-/** Match SVG xMidYMid meet, including the space around the drawn viewBox. */
-export function cameraProjection(size: CameraSize, rect: DOMRectReadOnly) {
-  const scale = Math.min(rect.width / size.width, rect.height / size.height)
+/** Preserve the centered, capped fit while the SVG covers the whole viewport. */
+export function cameraProjection(size: CameraSize, rect: DOMRectReadOnly, maximum?: CameraSize, bottomInset = 0) {
+  const height = Math.max(0, rect.height - bottomInset)
+  const scale = Math.min(rect.width / size.width, height / size.height, maximum ? maximum.width / size.width : Infinity, maximum ? maximum.height / size.height : Infinity)
   return {
     scale,
     x: rect.left + (rect.width - size.width * scale) / 2,
-    y: rect.top + (rect.height - size.height * scale) / 2,
+    y: rect.top + (height - size.height * scale) / 2,
+  }
+}
+
+/** Extend the fitted projection to the real SVG edges without changing its scale. */
+export function cameraViewBox(camera: MapCamera, rect: DOMRectReadOnly, projection: ReturnType<typeof cameraProjection>) {
+  const scale = projection.scale * camera.zoom
+  return {
+    x: camera.x + (rect.left - projection.x) / scale,
+    y: camera.y + (rect.top - projection.y) / scale,
+    width: rect.width / scale,
+    height: rect.height / scale,
+  }
+}
+
+/** Linear in visible span so the focal point stays fixed through a zoom. */
+export function interpolateMapCamera(from: MapCamera, to: MapCamera, progress: number): MapCamera {
+  if (progress >= 1) return to
+  const weight = 1 - (1 - Math.max(progress, 0)) ** 3
+  return {
+    x: from.x + (to.x - from.x) * weight,
+    y: from.y + (to.y - from.y) * weight,
+    zoom: 1 / ((1 - weight) / from.zoom + weight / to.zoom),
   }
 }
 
@@ -63,7 +87,7 @@ export function moveCamera(
   from: CameraPoint, to: CameraPoint, factor = 1,
 ): MapCamera {
   if (projection.scale <= 0) return camera
-  const zoom = clamp(camera.zoom * factor, 1, maximumZoom)
+  const zoom = boundedZoom(camera.zoom * factor)
   return boundCamera({
     zoom,
     x: camera.x + (from.x - projection.x) / (projection.scale * camera.zoom) - (to.x - projection.x) / (projection.scale * zoom),

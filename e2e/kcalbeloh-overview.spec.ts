@@ -116,8 +116,9 @@ async function composedGeometry(page: Page, config: typeof configurations[number
     const bounds = svg.getBoundingClientRect()
     const viewport = svg.closest('[data-map-viewport]')!.getBoundingClientRect()
     const matrix = canvas.getScreenCTM()!
-    const projectedWidth = canvas.viewBox.baseVal.width * Math.hypot(matrix.a, matrix.b)
-    const projectedHeight = canvas.viewBox.baseVal.height * Math.hypot(matrix.c, matrix.d)
+    // The viewBox covers the physical SVG. Measure the fitted layout itself.
+    const projectedWidth = Number(canvas.dataset.mapLayoutWidth) * Math.hypot(matrix.a, matrix.b)
+    const projectedHeight = Number(canvas.dataset.mapLayoutHeight) * Math.hypot(matrix.c, matrix.d)
     const circles = [...svg.querySelectorAll('[data-node-id] .state-circle')].map(circle => ({
       id: circle.parentElement!.getAttribute('data-node-id')!, bounds: circle.getBoundingClientRect(),
     }))

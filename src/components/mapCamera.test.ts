@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boundCamera, cameraProjection, fitCamera, mapToolbarCorner, maximumZoom, moveCamera, revealCameraPoint } from './mapCamera'
+import { boundCamera, cameraProjection, cameraViewBox, fitCamera, interpolateMapCamera, mapToolbarCorner, maximumZoom, moveCamera, revealCameraPoint } from './mapCamera'
 
 const layout = { width: 800, height: 400 }
 const viewport = { width: 1000, height: 800, left: 100, top: 20 } as DOMRectReadOnly
@@ -18,6 +18,24 @@ describe('map camera', () => {
     const nextProjection = cameraProjection(layout, { ...viewport, width: 800, height: 250 })
     const nextPointer = { x: 400, y: 145 }
     expect(moveCamera(camera, layout, nextProjection, nextPointer, nextPointer, .5)).toEqual(fitCamera)
+  })
+
+  it('keeps the old fitted projection while painting the full surface', () => {
+    const projected = cameraProjection(layout, viewport, { width: 640, height: 320 })
+    expect(projected).toEqual({ scale: .8, x: 280, y: 260 })
+    expect(cameraViewBox(fitCamera, viewport, projected)).toEqual({ x: -225, y: -300, width: 1250, height: 1000 })
+    expect(cameraViewBox({ x: 200, y: 100, zoom: 2 }, viewport, projected)).toEqual({ x: 87.5, y: -50, width: 625, height: 500 })
+  })
+
+  it('keeps the focal point fixed while interpolating the camera span', () => {
+    const cursor = { x: 400, y: 420 }
+    const target = moveCamera(fitCamera, layout, projection, cursor, cursor, 2)
+    const intermediate = interpolateMapCamera(fitCamera, target, .5)
+    expect(intermediate.zoom).toBeGreaterThan(1)
+    expect(intermediate.zoom).toBeLessThan(2)
+    expect(intermediate.x + (cursor.x - projection.x) / (projection.scale * intermediate.zoom)).toBeCloseTo(240)
+    expect(intermediate.y + (cursor.y - projection.y) / (projection.scale * intermediate.zoom)).toBeCloseTo(200)
+    expect(interpolateMapCamera(fitCamera, target, 1)).toEqual(target)
   })
 
   it('pans by the gesture distance in map units', () => {

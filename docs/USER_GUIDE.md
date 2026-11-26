@@ -161,9 +161,10 @@ Scroll the wheel or trackpad over the map to zoom around the pointer. The
 **Zoom in** and **Zoom out** buttons zoom around the center. Drag a zoomed map
 to pan. On touchscreens, drag with one finger or pinch with two, and tap a node
 to select it. The map controls are keyboard-accessible, and focusing an
-off-screen node brings it into view. Use **Fit map to view** to restore the
-current view's default framing. Ctrl-wheel and Cmd-wheel remain available for
-browser zoom.
+off-screen node brings it into view. Zoomed content can fill the map area.
+Use **Fit map to view** to restore the current view's default framing.
+Wheel zoom and the map buttons animate briefly unless reduced motion is enabled.
+Ctrl-wheel and Cmd-wheel remain available for browser zoom.
 
 The camera stays in place during mission edits and when opening other planners.
 Switching packs or map regions restores the fitted view. Choosing a searched

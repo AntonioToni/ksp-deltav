@@ -1,10 +1,11 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type { MapLayout } from './mapLayout'
 import { maximumMapSize } from './mapViewport'
-import { boundCamera, cameraProjection, fitCamera, mapToolbarCorner, maximumZoom, moveCamera, revealCameraPoint, zoomStep } from './mapCamera'
+import { boundCamera, cameraProjection, cameraViewBox, fitCamera, interpolateMapCamera, mapToolbarCorner, maximumZoom, moveCamera, revealCameraPoint, zoomStep } from './mapCamera'
 import type { CameraPoint, MapCamera } from './mapCamera'
 
 const dragThreshold = 5
+const zoomDuration = 180
 const point = (event: MouseEvent): CameraPoint => ({ x: event.clientX, y: event.clientY })
 const distance = (a: CameraPoint, b: CameraPoint) => Math.hypot(a.x - b.x, a.y - b.y)
 const center = (a: CameraPoint, b: CameraPoint) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
@@ -50,56 +51,94 @@ export function useMapCamera(layout: MapLayout, regionId: string) {
       }, layout)
     }
 
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const maximum = maximumMapSize(layout)
+    const toolbarButton = surface.querySelector<HTMLElement>('[data-map-controls] button')
+    let rect = map.getBoundingClientRect()
+    let projection = cameraProjection(layout, rect, maximum)
     let frame = 0
-    const draw = () => {
-      frame = 0
-      const { x, y, zoom } = camera.current
-      map.setAttribute('viewBox', `${x} ${y} ${layout.width / zoom} ${layout.height / zoom}`)
-      const nextLimit = zoom === 1 ? 'fit' : zoom === maximumZoom ? 'maximum' : 'between'
-      if (surface.dataset.mapZoomLimit !== nextLimit) {
-        surface.dataset.mapZoomLimit = nextLimit
+    let animation: { from: MapCamera; to: MapCamera; startedAt: number } | undefined
+    function draw() {
+      if (projection.scale <= 0) return
+      const current = camera.current
+      const { x, y, width, height } = cameraViewBox(current, rect, projection)
+      map!.setAttribute('viewBox', `${x} ${y} ${width} ${height}`)
+      const nextLimit = current.zoom === 1 ? 'fit' : current.zoom === maximumZoom ? 'maximum' : 'between'
+      if (surface!.dataset.mapZoomLimit !== nextLimit) {
+        surface!.dataset.mapZoomLimit = nextLimit
         setLimit(nextLimit)
       }
     }
+    function tick(now: number) {
+      frame = 0
+      if (animation) {
+        const progress = (now - animation.startedAt) / zoomDuration
+        camera.current = interpolateMapCamera(animation.from, animation.to, progress)
+        if (progress >= 1) animation = undefined
+      }
+      draw()
+      if (animation) frame = requestAnimationFrame(tick)
+    }
+    function schedule() {
+      if (!frame) frame = requestAnimationFrame(tick)
+    }
+    function cancelZoom() {
+      if (!animation) return
+      animation = undefined
+      cancelAnimationFrame(frame)
+      frame = 0
+    }
     function update(next: MapCamera) {
+      cancelZoom()
       const current = camera.current
       if (next.x === current.x && next.y === current.y && next.zoom === current.zoom) return
       camera.current = next
-      if (!frame) frame = requestAnimationFrame(draw)
+      schedule()
+    }
+    function animate(next: MapCamera) {
+      const current = camera.current
+      if (motion.matches || next.x === current.x && next.y === current.y && next.zoom === current.zoom) {
+        update(next)
+        return
+      }
+      animation = { from: current, to: next, startedAt: performance.now() }
+      schedule()
+    }
+    function zoomAt(position: CameraPoint, factor: number) {
+      const zoom = animation?.to.zoom ?? camera.current.zoom
+      const next = boundCamera({ ...camera.current, zoom: zoom * factor }, layout).zoom
+      if (next !== zoom) animate(moveCamera(camera.current, layout, projection, position, position, next / camera.current.zoom))
     }
     function move(from: CameraPoint, to: CameraPoint, factor = 1) {
-      update(moveCamera(camera.current, layout, cameraProjection(layout, map!.getBoundingClientRect()), from, to, factor))
+      update(moveCamera(camera.current, layout, projection, from, to, factor))
+    }
+    function motionChanged() {
+      if (motion.matches && animation) update(animation.to)
     }
     controls.current = {
       zoom(factor) {
-        const rect = map.getBoundingClientRect()
-        const midpoint = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
-        move(midpoint, midpoint, factor)
+        zoomAt({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }, factor)
       },
-      fit: () => update(fitCamera),
+      fit: () => animate(fitCamera),
     }
-    draw()
 
-    const toolbarButton = surface.querySelector<HTMLElement>('[data-map-controls] button')
-    const maximum = maximumMapSize(layout)
-    // Pick a stable corner from the fitted map. Panning does not move the toolbar.
-    const placeToolbar = () => {
-      if (!toolbarButton) return
-      const size = toolbarButton.offsetWidth
-      const bounds = surface.getBoundingClientRect()
-      const width = Math.min(bounds.width, maximum.width)
-      const height = Math.min(bounds.height, maximum.height)
-      const fitted = new DOMRect(bounds.left + (bounds.width - width) / 2, bounds.top + (bounds.height - height) / 2, width, height)
+    // Choose the toolbar position from the unreserved fit so its placement
+    // stays fixed while the camera moves and doesn't oscillate on resize.
+    function resizeViewport() {
+      const bounds = map!.getBoundingClientRect()
+      const size = toolbarButton?.offsetWidth ?? 0
       const placement = mapToolbarCorner(bounds, { width: size * 3 + 2, height: size + 2 }, 8,
-        cameraProjection(layout, fitted), layout.nodePositions.values(), Math.max(layout.hitRadius, layout.radius + 15) + 4)
-      surface.dataset.mapToolbarPosition = placement?.corner ?? 'bottom-right'
-      surface.toggleAttribute('data-map-toolbar-vertical', placement?.vertical ?? false)
-      // Reserve a strip only when no corner can avoid fitted node targets.
-      surface.toggleAttribute('data-map-toolbar-strip', !placement)
-      surface.style.setProperty('--map-toolbar-space', `${size + 12}px`)
+        cameraProjection(layout, bounds, maximum), layout.nodePositions.values(), Math.max(layout.hitRadius, layout.radius + 15) + 4)
+      surface!.dataset.mapToolbarPosition = placement?.corner ?? 'bottom-right'
+      surface!.toggleAttribute('data-map-toolbar-vertical', placement?.vertical ?? false)
+      const nextProjection = cameraProjection(layout, bounds, maximum, placement ? 0 : size + 12)
+      if (rect.width !== bounds.width || rect.height !== bounds.height || projection.scale !== nextProjection.scale) cancelZoom()
+      rect = bounds
+      projection = nextProjection
+      draw()
     }
-    placeToolbar()
-    const resize = new ResizeObserver(placeToolbar)
+    resizeViewport()
+    const resize = new ResizeObserver(resizeViewport)
     resize.observe(surface)
 
     const pointers = new Map<number, CameraPoint>()
@@ -113,7 +152,7 @@ export function useMapCamera(layout: MapLayout, regionId: string) {
       const unit = mode === 1 ? 16 : mode === 2 ? surface!.clientHeight : 1
       const delta = Math.max(-160, Math.min(160, event.deltaY * unit))
       const position = point(event)
-      move(position, position, Math.exp(-delta * .004))
+      if (!pointers.size) zoomAt(position, Math.exp(-delta * .004))
     }
     function capture(id: number) {
       // A finger can be cancelled by the OS while capture is being transferred.
@@ -128,7 +167,10 @@ export function useMapCamera(layout: MapLayout, regionId: string) {
     function down(event: PointerEvent) {
       if (event.button !== 0 || onControl(event) || pointers.size >= 2) return
       if (pointers.size && event.pointerType !== 'touch') return
-      if (!pointers.size) suppressClick = false
+      if (!pointers.size) {
+        cancelZoom()
+        suppressClick = false
+      }
       pointers.set(event.pointerId, point(event))
       if (pointers.size === 2) startDrag()
     }
@@ -155,6 +197,10 @@ export function useMapCamera(layout: MapLayout, regionId: string) {
       dragging = false
       delete surface!.dataset.mapDragging
       for (const id of ids) if (surface!.hasPointerCapture(id)) surface!.releasePointerCapture(id)
+    }
+    function blur() {
+      cancelZoom()
+      endDrag()
     }
     function lost(event: PointerEvent) {
       // Ignore the original touch target losing its implicit capture to the viewport.
@@ -184,7 +230,8 @@ export function useMapCamera(layout: MapLayout, regionId: string) {
     surface.addEventListener('pointerleave', leave)
     surface.addEventListener('click', click, true)
     surface.addEventListener('focusin', focus)
-    window.addEventListener('blur', endDrag)
+    window.addEventListener('blur', blur)
+    motion.addEventListener('change', motionChanged)
     return () => {
       endDrag()
       resize.disconnect()
@@ -198,7 +245,8 @@ export function useMapCamera(layout: MapLayout, regionId: string) {
       surface.removeEventListener('pointerleave', leave)
       surface.removeEventListener('click', click, true)
       surface.removeEventListener('focusin', focus)
-      window.removeEventListener('blur', endDrag)
+      window.removeEventListener('blur', blur)
+      motion.removeEventListener('change', motionChanged)
     }
   }, [layout, regionId])
 

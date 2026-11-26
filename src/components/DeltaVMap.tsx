@@ -8,7 +8,7 @@ import type { CSSProperties, KeyboardEvent } from 'react'
 import type { ManeuverEdge, NodeKind, PlanetPack, RouteResult } from '../types/planner'
 import { arrowPosition, connectionPoints, createMapLayout, hasKcalbelohSystemView, kcalbelohSystemViewId, maneuverPoints, packForMapRegion, pathFromPoints } from './mapLayout'
 import type { MapMode } from './mapLayout'
-import { mapModeForViewport, maximumMapSize } from './mapViewport'
+import { mapModeForViewport } from './mapViewport'
 import { getAerobrakingEdges } from '../utils/aerobraking'
 import type { AtmosphericAdjustment } from '../utils/atmosphericAssistance'
 import { createRouteFlow } from './routeFlow'
@@ -69,7 +69,6 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
   const wideLayout = useMemo(() => createMapLayout(visiblePack, 'wide'), [visiblePack])
   const layout = useMemo(() => mode === 'wide' ? wideLayout : createMapLayout(visiblePack, mode), [visiblePack, mode, wideLayout])
   const { viewport: container, svg, limit, zoomIn, zoomOut, fit } = useMapCamera(layout, regionId)
-  const maximumSize = maximumMapSize(layout)
   const kcalbelohMap = layout.presentation === 'system' || layout.presentation === 'regional' || layout.presentation === 'overview'
   const isSystemOverview = hasSystemOverview && regionId === kcalbelohSystemViewId
   const isCloseUp = localRegions.some(region => region.id === regionId)
@@ -196,7 +195,6 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
         '&[data-map-toolbar-position$="-left"] [data-map-controls]': { left: 8, right: 'auto' },
         '&[data-map-toolbar-position^="top-"] [data-map-controls]': { top: 8, bottom: 'auto' },
         '&[data-map-toolbar-vertical] [data-map-controls]': { flexDirection: 'column' },
-        '&[data-map-toolbar-strip] [data-map-canvas]': { height: 'max(0px, calc(100% - var(--map-toolbar-space)))' },
         '&[data-map-toolbar-position="bottom-left"] + [data-map-inspected]': { left: 'auto', right: 10 },
         '&[data-map-dragging]': { cursor: 'grabbing', '& svg, & svg *': { pointerEvents: 'none' } },
         '&[data-map-dragging] + [data-map-inspected]': { visibility: 'hidden' },
@@ -216,18 +214,19 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           </Box>
         </Tooltip>)}
       </Box>
-      <Box data-map-canvas="true" sx={{ alignSelf: 'flex-start', display: 'flex', width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center', overflow: 'clip' }}>
       <Box
         component="svg"
         ref={svg}
         role="group"
         data-map-presentation={layout.presentation}
+        data-map-layout-width={layout.width}
+        data-map-layout-height={layout.height}
         aria-label={regions.length ? `${viewLabel} Delta-V state map` : `${pack.bodies.find(body => body.kind === 'star')?.name ?? pack.name} system Delta-V state map`}
         aria-describedby={`${prefix}-map-description`}
         viewBox={`0 0 ${layout.width} ${layout.height}`}
         preserveAspectRatio="xMidYMid meet"
         sx={{
-          display: 'block', width: '100%', height: '100%', maxWidth: maximumSize.width, maxHeight: maximumSize.height, minHeight: 0, flex: '0 1 auto', overflow: 'hidden',
+          display: 'block', width: '100%', height: '100%', minHeight: 0, flex: '0 1 auto', overflow: 'hidden',
           '& .map-node': { cursor: 'pointer', outline: 'none' },
           '& .map-node .state-circle': { transition: 'fill 120ms ease, stroke 120ms ease, stroke-width 120ms ease, stroke-opacity 120ms ease' },
           '& .map-node .focus-ring': { opacity: 0 },
@@ -401,7 +400,6 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
             </g>}
           </g>
         })}
-      </Box>
       </Box>
       </Box>
       {inspected && mode === 'wide' && <Box data-map-inspected="true" sx={{ position: 'absolute', left: 10, bottom: 5, pointerEvents: 'none', px: 1, py: 0.5, bgcolor: surfaces.overlay, border: '1px solid', borderColor: 'divider', borderRadius: 1, maxWidth: 'calc(100% - 135px)' }}>
