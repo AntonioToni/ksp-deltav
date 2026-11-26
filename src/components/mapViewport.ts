@@ -54,5 +54,12 @@ export function mapModeForViewport(width: number, height: number, wideLayout: Ma
   if (minimumDiameter && 2 * wideLayout.radius * Math.min(usableWidth / wideLayout.width, usableHeight / wideLayout.height) < minimumDiameter) {
     return ratio > 1.6 ? 'short' : 'portrait'
   }
-  return ratio > shortMapRatio ? 'short' : width < 600 || ratio < 1.15 ? 'portrait' : 'wide'
+  if (ratio > shortMapRatio) return 'short'
+  if (width < 600) {
+    // The longer OPM and RSS branches need vertical room. On short phones,
+    // their three-column schematics keep the fitted stations larger.
+    const dense = wideLayout.presentation === 'opm' || wideLayout.presentation === 'rss'
+    return wideLayout.presentation === 'stock' || (dense && height >= width * 1.15) ? 'phone' : 'portrait'
+  }
+  return ratio < 1.15 ? 'portrait' : 'wide'
 }

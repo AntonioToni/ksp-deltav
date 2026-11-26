@@ -71,7 +71,7 @@ describe('comfortable map sizing', () => {
 
   it('keeps compact layouts when screen dimensions require them', () => {
     const wide = createMapLayout(stockPack)
-    expect(mapModeForViewport(320, 350, wide)).toBe('portrait')
+    expect(mapModeForViewport(320, 350, wide)).toBe('phone')
     expect(mapModeForViewport(700, 900, wide)).toBe('portrait')
     expect(mapModeForViewport(844, 170, wide)).toBe('short')
     expect(mapModeForViewport(1440, 450, wide)).toBe('short')

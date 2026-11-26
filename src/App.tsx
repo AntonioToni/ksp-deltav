@@ -71,6 +71,7 @@ const selectorGroupStyles = {
 const wideDock = '@media (min-width: 700px), (min-width: 600px) and (max-height: 500px)'
 const narrowDock = '@media (max-width: 359px)'
 const desktopDock = '@media (min-width: 900px)'
+const portraitDock = `${phoneStyles} and (orientation: portrait)`
 const landscapeStyles = `@media ${shortLandscape}`
 const desktopDockInset = 'max(20px, (100% - 1440px) / 2)'
 const headerButton = {
@@ -485,12 +486,8 @@ export default function App() {
           gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
           gridTemplateAreas: '"selectors selectors" "mission mission" "reserve budget" "actions budget"',
           px: { xs: 1.25, sm: 2.5 }, pt: { xs: 1, sm: 1.25 }, pb: .375,
-          [phoneStyles]: {
-            columnGap: 1.25, rowGap: .5, pt: .5, pb: .25,
-            // The budget spans the two lower rows. Keep its spare height out
-            // of the action buttons, and align the slider just above them.
-            gridTemplateRows: 'auto auto auto 44px',
-          },
+          // Reserve two rows for the budget and keep its spare height out of the action buttons.
+          [phoneStyles]: { columnGap: 1.25, rowGap: .5, pt: .5, pb: .25, gridTemplateRows: 'auto auto auto 44px' },
           [narrowDock]: { gridTemplateColumns: 'minmax(0, .55fr) minmax(0, .45fr)' },
           [wideDock]: {
             gridTemplateColumns: 'minmax(0, 1.45fr) minmax(75px, .72fr) minmax(125px, .72fr) auto',
@@ -504,6 +501,7 @@ export default function App() {
           },
           [compactBreakdown]: { pt: .25, pb: .125, rowGap: .5 },
           '@media (max-height: 500px)': { pt: .25, columnGap: 1.5 },
+          [portraitDock]: { rowGap: .25, pt: .25, pb: .125 },
         }}>
           <Box sx={{ gridArea: 'selectors', display: 'grid', gridTemplateColumns: 'minmax(0, .78fr) minmax(0, 1fr)', gap: { xs: .75, sm: 1.5 }, width: '100%', maxWidth: 560, minWidth: 0, [desktopDock]: { alignSelf: 'end' } }}>
             <Box sx={{ minWidth: 0 }}>
@@ -569,11 +567,11 @@ export default function App() {
               </Box>
               <Typography sx={{ fontSize: 12, fontWeight: 500, color: 'primary.main', fontVariantNumeric: 'tabular-nums' }}>+{redundancy}%</Typography>
             </Stack>
-            <Slider id="delta-v-reserve-slider" aria-label="Delta-V reserve" min={0} max={100} step={5} value={redundancy} onChange={(_, value) => { if (typeof value === 'number') setRedundancy(value) }} getAriaValueText={value => `${value}% reserve`} valueLabelDisplay="auto" valueLabelFormat={value => `+${value}%`} size="small" sx={{ display: 'block', width: 'calc(100% - 12px)', mx: '6px', py: 1.5, '& .MuiSlider-thumb': { width: 13, height: 13 } }} />
+            <Slider id="delta-v-reserve-slider" aria-label="Delta-V reserve" min={0} max={100} step={5} value={redundancy} onChange={(_, value) => { if (typeof value === 'number') setRedundancy(value) }} getAriaValueText={value => `${value}% reserve`} valueLabelDisplay="auto" valueLabelFormat={value => `+${value}%`} size="small" sx={{ display: 'block', width: 'calc(100% - 12px)', mx: '6px', py: 1.5, [portraitDock]: { py: 1 }, '& .MuiSlider-thumb': { width: 13, height: 13 } }} />
           </Box>
 
           <Box sx={{ gridArea: 'budget', minWidth: 0, containerType: 'inline-size', alignSelf: 'center', textAlign: 'center' }}>
-            <Button aria-label="Budget assumptions" aria-haspopup="dialog" onClick={() => openInfo('mission')} sx={{ minHeight: 22, minWidth: 0, maxWidth: '100%', p: 0, gap: .5, color: 'text.secondary', fontSize: 10, letterSpacing: '.05em', textTransform: 'uppercase' }}>
+            <Button aria-label="Budget assumptions" aria-haspopup="dialog" onClick={() => openInfo('mission')} sx={{ minHeight: 22, minWidth: 0, maxWidth: '100%', p: 0, gap: .5, color: 'text.secondary', fontSize: 10, letterSpacing: '.05em', textTransform: 'uppercase', [portraitDock]: { minHeight: 20 } }}>
               <Box component="span" sx={{ whiteSpace: 'nowrap' }}>{roundTrip ? 'Round-trip budget' : returnOnly ? 'Return-only budget' : 'Delta-V budget'}</Box><InfoOutlined sx={{ fontSize: 13, flexShrink: 0 }} />
             </Button>
             <Typography component={budget ? 'output' : 'div'} data-testid={budget ? 'route-total' : undefined} sx={{
@@ -591,7 +589,7 @@ export default function App() {
             <Button ref={breakdownToggle} size="small" aria-expanded={showBreakdown} aria-controls="maneuver-breakdown-panel"
               endIcon={<ExpandMoreRounded sx={{ fontSize: '16px !important', transform: showBreakdown ? 'rotate(180deg)' : undefined }} />}
               onClick={() => { if (!showBreakdown) recordPlannerUse('mission-breakdown-opened'); setShowBreakdown(!showBreakdown) }}
-              sx={{ minHeight: 28, px: .5, py: 0, fontSize: 12, whiteSpace: 'nowrap', [phoneStyles]: { minHeight: 32 }, '& .MuiButton-endIcon': { ml: .25, mr: 0 } }}>
+              sx={{ minHeight: 28, px: .5, py: 0, fontSize: 12, whiteSpace: 'nowrap', [phoneStyles]: { minHeight: 32 }, [portraitDock]: { minHeight: 30 }, '& .MuiButton-endIcon': { ml: .25, mr: 0 } }}>
               {showBreakdown ? 'Hide breakdown' : 'Show breakdown'}
             </Button>
           </Box>
@@ -616,7 +614,7 @@ export default function App() {
               sx={{ ...routeAction, color: 'error.main', borderColor: '#ee9a9260', '&:hover': { bgcolor: '#ee9a9214', borderColor: 'error.main' } }}>Clear route</Button>
           </Stack>
         </Box>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', columnGap: 1, rowGap: .25, px: { xs: 1.25, sm: 2.5 }, pb: .75, minHeight: 20, [phoneStyles]: { pb: .375 }, [desktopDock]: { alignItems: 'center', px: desktopDockInset, pb: .25 } }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', columnGap: 1, rowGap: .25, px: { xs: 1.25, sm: 2.5 }, pb: .75, minHeight: 20, [phoneStyles]: { pb: .375 }, [portraitDock]: { pb: .25 }, [desktopDock]: { alignItems: 'center', px: desktopDockInset, pb: .25 } }}>
           <Box role={selection !== 'stop' && (hasAtmosphericLanding || route?.status === 'invalid') ? 'alert' : 'status'} aria-description={atmosphericComparison && selection !== 'stop' ? atmosphericComparison : undefined} sx={{ flex: '1 1 100%', minWidth: 0, minHeight: 43, '@media (max-height: 500px)': { minHeight: 38 },
             [phoneStyles]: { minHeight: 39 }, [narrowDock]: { minHeight: 43 },
             color: selection === 'stop' ? '#92d5c6' : hasAtmosphericOptions ? '#92d5c6' : hasAtmosphericLanding ? 'secondary.main' : 'text.secondary', [wideDock]: { flex: '1 1 0' },

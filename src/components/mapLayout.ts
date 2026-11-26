@@ -1,8 +1,9 @@
 import type { CelestialBody, ManeuverEdge, NodeKind, PlanetPack, RouteNode } from '../types/planner'
 import { routeBetweenPoints } from './mapRouting'
+import { createPortraitMap, portraitConnection } from './portraitMap'
 
 export interface Point { x: number; y: number }
-export type MapMode = 'wide' | 'portrait' | 'short' | 'compact'
+export type MapMode = 'wide' | 'portrait' | 'phone' | 'short' | 'compact'
 export interface BodyLabel extends Point {
   body: CelestialBody
   displayName?: string
@@ -37,7 +38,7 @@ export interface MapLayout {
   hubId: string | undefined
   nodeFontSize: number
   labelFontSize: number
-  presentation: 'stock' | 'opm' | 'rss' | 'generated' | 'regional' | 'system' | 'overview'
+  presentation: 'stock' | 'opm' | 'rss' | 'generated' | 'regional' | 'system' | 'overview' | 'branching'
   bodyRails?: Map<string, number>
   backgroundPairs?: ReadonlySet<string>
   panels?: MapPanel[]
@@ -277,6 +278,11 @@ function findHub(pack: PlanetPack): string | undefined {
 }
 
 export function createMapLayout(pack: PlanetPack, mode: MapMode = 'wide'): MapLayout {
+  if (mode === 'phone') {
+    const phone = createPortraitMap(pack, findHub(pack))
+    if (phone) return phone
+    mode = 'portrait'
+  }
   // Preserve the existing small landscape overview without sending desktop
   // short screens through the generic layout.
   if (mode === 'compact') return createGeneratedLayout(pack, 'short')
@@ -896,6 +902,7 @@ export function connectionPoints(from: RouteNode, to: RouteNode, layout: MapLayo
   const a = layout.nodePositions.get(from.id)
   const b = layout.nodePositions.get(to.id)
   if (!a || !b) return []
+  if (layout.presentation === 'branching') return portraitConnection(from, to, a, b, layout, pack) ?? regionalConnectionPoints(from, to, layout, pack)
   if (layout.presentation === 'overview') {
     const fromPanel = layout.nodePanels!.get(from.id)!
     const toPanel = layout.nodePanels!.get(to.id)!

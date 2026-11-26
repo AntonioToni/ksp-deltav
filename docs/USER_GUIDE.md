@@ -172,8 +172,10 @@ Open **Show breakdown** to read the maneuvers above the mission dock. When
 a maneuver page is taller than the available space, scroll inside the panel.
 Press and hold a maneuver row for its full label and estimate details. When the
 map is dense, zoom in before selecting a node or use **Map view** for a
-closer regional view. **All systems** uses a compact column layout on phones
-so both systems fit together. Built-in pack source notices are in
+closer regional view. The Stock phone map branches around Kerbin. OPM and RSS
+also use branching maps when there is enough height, and use a more compact
+map on shorter phones. **All systems** keeps both systems together in a
+compact overview. Built-in pack source notices are in
 **Sources & assumptions**, available from the header information button.
 
 The camera stays in place during mission edits and when opening other planners.

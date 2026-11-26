@@ -69,6 +69,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
   const visiblePack = useMemo(() => packForMapRegion(pack, regionId), [pack, regionId])
   const wideLayout = useMemo(() => createMapLayout(visiblePack, 'wide'), [visiblePack])
   const layout = useMemo(() => mode === 'wide' ? wideLayout : createMapLayout(visiblePack, mode), [visiblePack, mode, wideLayout])
+  const portrait = mode === 'portrait' || mode === 'phone'
   const { viewport: container, svg, limit, zoomIn, zoomOut, fit } = useMapCamera(layout, wideLayout, regionId)
   const kcalbelohMap = layout.presentation === 'system' || layout.presentation === 'regional' || layout.presentation === 'overview'
   const isSystemOverview = hasSystemOverview && regionId === kcalbelohSystemViewId
@@ -269,7 +270,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           const description = `Delta-V not supplied: ${connection.label}. Open Link allowances to add your estimate.`
           const interSystem = layout.presentation === 'overview' && layout.nodePanels?.get(connection.from) !== layout.nodePanels?.get(connection.to)
           return <Tooltip key={`unpriced-${connection.id}`} describeChild disableTouchListener disableInteractive title={<span>{description}</span>}>
-            <path aria-description={description} d={pathFromPoints(connectionPoints(from, to, layout, visiblePack))} fill="none" stroke="#ddbf91" strokeWidth={kcalbelohMap ? 6 : mode === 'portrait' ? 6 : 10} strokeOpacity={interSystem ? .65 : kcalbelohMap ? .45 : .6} strokeDasharray="14 12" strokeLinejoin="round" strokeLinecap="round" data-unpriced-id={connection.id} />
+            <path aria-description={description} d={pathFromPoints(connectionPoints(from, to, layout, visiblePack))} fill="none" stroke="#ddbf91" strokeWidth={kcalbelohMap || portrait ? 6 : 10} strokeOpacity={interSystem ? .65 : kcalbelohMap ? .45 : .6} strokeDasharray="14 12" strokeLinejoin="round" strokeLinecap="round" data-unpriced-id={connection.id} />
           </Tooltip>
         })}
 
@@ -282,7 +283,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
               d={pathFromPoints(pointsFor(edge))}
               fill="none"
               stroke={edgeColor(edge)}
-              strokeWidth={kcalbelohMap ? 12.3 : mode === 'portrait' ? 8 : 13.2}
+              strokeWidth={kcalbelohMap ? 12.3 : portrait ? 8 : 13.2}
               strokeOpacity={routeEdges.size ? 0.25 : 0.46}
               strokeLinejoin="round"
               strokeLinecap="round"
@@ -298,10 +299,10 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           const d = pathFromPoints(points)
           const color = edgeColor(edge)
           return <g key={edge.id}>
-            {kcalbelohMap && <path d={d} fill="none" stroke={surfaces.canvas} strokeWidth={mode === 'portrait' ? 18 : 27} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" data-route-separation="true" />}
-            <path d={d} fill="none" stroke={color} strokeWidth={mode === 'portrait' ? 20 : 29} strokeOpacity={0.04} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" />
+            {kcalbelohMap && <path d={d} fill="none" stroke={surfaces.canvas} strokeWidth={portrait ? 18 : 27} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" data-route-separation="true" />}
+            <path d={d} fill="none" stroke={color} strokeWidth={portrait ? 20 : 29} strokeOpacity={0.04} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" />
             <Tooltip describeChild disableTouchListener disableInteractive title={<span>{edgeDescription(edge)}</span>}>
-              <path d={d} fill="none" stroke={color} strokeWidth={mode === 'portrait' ? 12 : 19} strokeOpacity={0.95} strokeLinejoin="round" strokeLinecap="round" data-edge-id={edge.id} data-route-edge="true" data-direct-transfer={edge.directTransfer ? 'true' : undefined} data-assisted={adjustments.has(edge.id) ? 'true' : undefined} aria-description={edgeDescription(edge)} />
+              <path d={d} fill="none" stroke={color} strokeWidth={portrait ? 12 : 19} strokeOpacity={0.95} strokeLinejoin="round" strokeLinecap="round" data-edge-id={edge.id} data-route-edge="true" data-direct-transfer={edge.directTransfer ? 'true' : undefined} data-assisted={adjustments.has(edge.id) ? 'true' : undefined} aria-description={edgeDescription(edge)} />
             </Tooltip>
             <path d={d} fill="none" stroke="#ffffff" strokeWidth={1.5} strokeOpacity={0.08} strokeLinejoin="round" pointerEvents="none" />
           </g>
@@ -373,7 +374,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           const body = bodyById.get(node.bodyId)
           const color = end ? destinationColor : start ? originColor : stop ? waypointColor : body?.color ?? '#a7aaba'
           const fill = selected ? color : routeNodes.has(node.id) ? '#354355' : surfaces.inset
-          const hub = node.id === layout.hubId && mode !== 'portrait'
+          const hub = node.id === layout.hubId && layout.mode !== 'portrait'
           const radius = hub ? layout.radius + 9 : layout.radius
           const description = [
             node.altitudeKm === undefined ? undefined : `${node.altitudeKm} km`,
