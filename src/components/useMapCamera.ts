@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type { MapLayout } from './mapLayout'
-import { boundCamera, cameraProjection, fitCamera, maximumZoom, moveCamera, revealCameraPoint, zoomStep } from './mapCamera'
+import { maximumMapSize } from './mapViewport'
+import { boundCamera, cameraProjection, fitCamera, mapToolbarCorner, maximumZoom, moveCamera, revealCameraPoint, zoomStep } from './mapCamera'
 import type { CameraPoint, MapCamera } from './mapCamera'
 
 const dragThreshold = 5
@@ -78,6 +79,28 @@ export function useMapCamera(layout: MapLayout, regionId: string) {
       fit: () => update(fitCamera),
     }
     draw()
+
+    const toolbarButton = surface.querySelector<HTMLElement>('[data-map-controls] button')
+    const maximum = maximumMapSize(layout)
+    // Pick a stable corner from the fitted map. Panning does not move the toolbar.
+    const placeToolbar = () => {
+      if (!toolbarButton) return
+      const size = toolbarButton.offsetWidth
+      const bounds = surface.getBoundingClientRect()
+      const width = Math.min(bounds.width, maximum.width)
+      const height = Math.min(bounds.height, maximum.height)
+      const fitted = new DOMRect(bounds.left + (bounds.width - width) / 2, bounds.top + (bounds.height - height) / 2, width, height)
+      const placement = mapToolbarCorner(bounds, { width: size * 3 + 2, height: size + 2 }, 8,
+        cameraProjection(layout, fitted), layout.nodePositions.values(), Math.max(layout.hitRadius, layout.radius + 15) + 4)
+      surface.dataset.mapToolbarPosition = placement?.corner ?? 'bottom-right'
+      surface.toggleAttribute('data-map-toolbar-vertical', placement?.vertical ?? false)
+      // Reserve a strip only when no corner can avoid fitted node targets.
+      surface.toggleAttribute('data-map-toolbar-strip', !placement)
+      surface.style.setProperty('--map-toolbar-space', `${size + 12}px`)
+    }
+    placeToolbar()
+    const resize = new ResizeObserver(placeToolbar)
+    resize.observe(surface)
 
     const pointers = new Map<number, CameraPoint>()
     let dragging = false
@@ -164,6 +187,7 @@ export function useMapCamera(layout: MapLayout, regionId: string) {
     window.addEventListener('blur', endDrag)
     return () => {
       endDrag()
+      resize.disconnect()
       cancelAnimationFrame(frame)
       surface.removeEventListener('wheel', wheel)
       surface.removeEventListener('pointerdown', down)

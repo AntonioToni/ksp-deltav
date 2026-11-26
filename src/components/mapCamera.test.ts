@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boundCamera, cameraProjection, fitCamera, maximumZoom, moveCamera, revealCameraPoint } from './mapCamera'
+import { boundCamera, cameraProjection, fitCamera, mapToolbarCorner, maximumZoom, moveCamera, revealCameraPoint } from './mapCamera'
 
 const layout = { width: 800, height: 400 }
 const viewport = { width: 1000, height: 800, left: 100, top: 20 } as DOMRectReadOnly
@@ -37,5 +37,16 @@ describe('map camera', () => {
     const camera = { x: 120, y: 100, zoom: 2 }
     expect(revealCameraPoint(camera, layout, { x: 250, y: 160 }, 20)).toEqual(camera)
     expect(revealCameraPoint(camera, layout, { x: 98, y: 310 }, 20)).toEqual({ x: 78, y: 130, zoom: 2 })
+  })
+
+  it('places the toolbar away from fitted node targets on a tight viewport', () => {
+    const bounds = { top: 0, left: 0, right: 320, bottom: 210 } as DOMRectReadOnly
+    const toolbar = { width: 116, height: 40 }
+    const projection = { x: 0, y: 0, scale: .5 }
+    expect(mapToolbarCorner(bounds, toolbar, 8, projection, [{ x: 300, y: 200 }], 30)).toEqual({ corner: 'bottom-right', vertical: false })
+    expect(mapToolbarCorner(bounds, toolbar, 8, projection, [{ x: 500, y: 365 }], 30)).toEqual({ corner: 'bottom-left', vertical: false })
+    expect(mapToolbarCorner(bounds, toolbar, 8, projection, [
+      { x: 30, y: 30 }, { x: 600, y: 30 }, { x: 30, y: 390 }, { x: 600, y: 390 },
+    ], 30)).toBeNull()
   })
 })

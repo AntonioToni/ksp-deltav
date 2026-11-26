@@ -193,6 +193,11 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
       <Box ref={container} data-map-viewport="true" sx={{
         position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1, minWidth: 0, minHeight: 0,
         overflow: 'clip', touchAction: 'none', userSelect: 'none', cursor: 'grab',
+        '&[data-map-toolbar-position$="-left"] [data-map-controls]': { left: 8, right: 'auto' },
+        '&[data-map-toolbar-position^="top-"] [data-map-controls]': { top: 8, bottom: 'auto' },
+        '&[data-map-toolbar-vertical] [data-map-controls]': { flexDirection: 'column' },
+        '&[data-map-toolbar-strip] [data-map-canvas]': { height: 'max(0px, calc(100% - var(--map-toolbar-space)))' },
+        '&[data-map-toolbar-position="bottom-left"] + [data-map-inspected]': { left: 'auto', right: 10 },
         '&[data-map-dragging]': { cursor: 'grabbing', '& svg, & svg *': { pointerEvents: 'none' } },
         '&[data-map-dragging] + [data-map-inspected]': { visibility: 'hidden' },
       }}>
@@ -211,6 +216,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           </Box>
         </Tooltip>)}
       </Box>
+      <Box data-map-canvas="true" sx={{ alignSelf: 'flex-start', display: 'flex', width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center', overflow: 'clip' }}>
       <Box
         component="svg"
         ref={svg}
@@ -395,6 +401,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
             </g>}
           </g>
         })}
+      </Box>
       </Box>
       </Box>
       {inspected && mode === 'wide' && <Box data-map-inspected="true" sx={{ position: 'absolute', left: 10, bottom: 5, pointerEvents: 'none', px: 1, py: 0.5, bgcolor: surfaces.overlay, border: '1px solid', borderColor: 'divider', borderRadius: 1, maxWidth: 'calc(100% - 135px)' }}>
