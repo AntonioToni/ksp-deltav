@@ -172,11 +172,12 @@ Open **Show breakdown** to read the maneuvers above the mission dock. When
 a maneuver page is taller than the available space, scroll inside the panel.
 Press and hold a maneuver row for its full label and estimate details. When the
 map is dense, zoom in before selecting a node or use **Map view** for a
-closer regional view. The Stock phone map branches around Kerbin. OPM and RSS
-also use branching maps when there is enough height, and use a more compact
-map on shorter phones. **All systems** keeps both systems together in a
-compact overview. Built-in pack source notices are in
-**Sources & assumptions**, available from the header information button.
+closer regional view. Stock, OPM and RSS use branching maps in phone portrait
+view. In **All systems**, Kerbol and Kcalbeloh have separate sets of branches.
+The marked wormhole connects the two systems when wormholes are enabled.
+Choose **Kerbol system** or **Kcalbeloh system** for a closer look. Built-in
+pack source notices are in **Sources & assumptions**, available from the header
+information button.
 
 The camera stays in place during mission edits and when opening other planners.
 Switching packs or map regions restores the fitted view. Choosing a searched

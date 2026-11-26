@@ -21,7 +21,6 @@ const schematics = {
   },
 }
 
-const center = 315
 const radius = 24
 const hitRadius = 28
 const stateSpacing = 58
@@ -44,7 +43,11 @@ export function createPortraitMap(pack: PlanetPack, hubId: string | undefined): 
 
   const left = schematic.left.split(' ')
   const right = schematic.right.split(' ')
-  const rowY = (index: number) => 38 + index * 80
+  const dense = schematic !== schematics.stock
+  // Put the names beyond the ends of the dense branches. This gives the two
+  // wings room to use shorter rows without running labels into other states.
+  const center = dense ? 455 : 315
+  const rowY = (index: number) => 38 + index * (dense ? 64 : 80)
   const bodiesByName = new Map(pack.bodies.map(body => [shortId(body.id), body]))
   const bodyRails = new Map<string, number>()
   const nodePositions = new Map<string, Point>()
@@ -62,7 +65,9 @@ export function createPortraitMap(pack: PlanetPack, hubId: string | undefined): 
       ordered.forEach((node, index) => nodePositions.set(node.id, { x: encounterX + direction * index * stateSpacing, y }))
       // A moon with moons of its own has a separate junction for that family.
       bodyRails.set(body.id, center + direction * (parent?.kind === 'moon' ? 93 : 66))
-      labels.push({ body, x: direction < 0 ? 32 : 598, y: y + 49, anchor: direction < 0 ? 'start' : 'end', maxWidth: 190 })
+      labels.push(dense
+        ? { body, x: encounterX + direction * ((ordered.length - 1) * stateSpacing + 34), y: y + 8, anchor: direction < 0 ? 'end' : 'start', maxWidth: 128 }
+        : { body, x: direction < 0 ? 32 : 598, y: y + 49, anchor: direction < 0 ? 'start' : 'end', maxWidth: 190 })
     }
   }
   const homeY = rowY(schematic.homeRow)
@@ -73,7 +78,7 @@ export function createPortraitMap(pack: PlanetPack, hubId: string | undefined): 
     nodePositions.set(node.id, { x: center, y: homeY + offset })
   }
   if (nodePositions.size !== pack.nodes.length) return
-  labels.push({ body: home, x: center, y: homeY + 108, anchor: 'middle', maxWidth: 104, fontWeight: 700 })
+  labels.push({ body: home, x: center, y: homeY + 108, anchor: 'middle', maxWidth: dense ? 74 : 104, fontWeight: 700 })
 
   return {
     width: center * 2, height: rowY(Math.max(left.length, right.length) - 1) + 56,
@@ -94,6 +99,7 @@ export function portraitConnection(from: RouteNode, to: RouteNode, a: Point, b: 
   const child = forward ? to : from
   const start = forward ? a : b
   const end = forward ? b : a
+  const center = layout.width / 2
   const direction = Math.sign(end.x - center)
   const departureY = start.y + Math.sign(end.y - start.y) * (radius + 8)
   const lane = layout.bodyRails?.get(child.bodyId)

@@ -501,7 +501,8 @@ export default function App() {
           },
           [compactBreakdown]: { pt: .25, pb: .125, rowGap: .5 },
           '@media (max-height: 500px)': { pt: .25, columnGap: 1.5 },
-          [portraitDock]: { rowGap: .25, pt: .25, pb: .125 },
+          [portraitDock]: { rowGap: .625, pt: .25, pb: .375, gridTemplateRows: 'auto auto auto',
+            gridTemplateAreas: '"selectors selectors" "mission mission" "options budget"' },
         }}>
           <Box sx={{ gridArea: 'selectors', display: 'grid', gridTemplateColumns: 'minmax(0, .78fr) minmax(0, 1fr)', gap: { xs: .75, sm: 1.5 }, width: '100%', maxWidth: 560, minWidth: 0, [desktopDock]: { alignSelf: 'end' } }}>
             <Box sx={{ minWidth: 0 }}>
@@ -539,6 +540,7 @@ export default function App() {
                 <Tooltip describeChild placement="top" disableInteractive title={nodeId ? <span>{nodesById.get(nodeId)?.label}</span> : ''}>
                   <Button fullWidth variant="outlined" color={color} aria-label={`Choose ${label.toLowerCase()}`} aria-describedby={`${endpoint}-state`} aria-pressed={selection === endpoint} onClick={() => setSelection(endpoint)} sx={{
                     px: 1, py: .75, minHeight: 44, justifyContent: 'flex-start', textAlign: 'left', borderRadius: 1.25, overflow: 'hidden',
+                    [portraitDock]: { py: .5 },
                     borderColor: active ? `${color}.main` : 'divider',
                     bgcolor: active ? surfaces.selected : surfaces.inset,
                   }}>
@@ -553,21 +555,44 @@ export default function App() {
             <Tooltip disableInteractive title={!startId || !endId ? 'Choose an origin and destination before swapping.' : 'Swap origin and destination, and reverse the stop order'}><span style={{ gridColumn: 2, gridRow: 1 }}><IconButton aria-label="Swap origin and destination" disabled={!startId || !endId} onClick={() => { setStartId(endId); setEndId(startId); setWaypointIds(ids => [...ids].reverse()); resetDetails() }} size="small" sx={{ color: startId && endId ? 'primary.main' : 'text.disabled', '&.Mui-disabled': { color: 'text.disabled' }, [phoneStyles]: { width: 44, height: 44 } }}><SwapHorizRounded sx={{ fontSize: 20 }} /></IconButton></span></Tooltip>
           </Box>
 
-          <Box sx={{ gridArea: 'reserve', minWidth: 0, px: .5, [phoneStyles]: { alignSelf: 'end' }, [narrowDock]: { px: 0 } }}>
-            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: .25 }}>
-                <Typography component="label" htmlFor="delta-v-reserve-slider" sx={{ fontSize: 11, color: 'text.secondary', [narrowDock]: { whiteSpace: 'nowrap' } }}>Delta-V reserve</Typography>
-                <ClickAwayListener onClickAway={() => setShowReserveHelp(false)}>
-                  <Box component="span" sx={{ display: 'inline-flex' }}>
-                    <Tooltip describeChild disableInteractive open={showReserveHelp} onOpen={() => setShowReserveHelp(true)} onClose={() => setShowReserveHelp(false)} enterTouchDelay={0} leaveTouchDelay={3000} title={<span>Adds extra Delta-V to the full mission budget. For example, 20% adds 20% more m/s; it does not mean 20% more fuel mass.</span>}>
-                      <IconButton aria-label="About Delta-V reserve" aria-expanded={showReserveHelp} onClick={() => setShowReserveHelp(true)} size="small" sx={{ width: 20, height: 20, p: 0 }}><InfoOutlined sx={{ fontSize: 13 }} /></IconButton>
-                    </Tooltip>
-                  </Box>
-                </ClickAwayListener>
-              </Box>
-              <Typography sx={{ fontSize: 12, fontWeight: 500, color: 'primary.main', fontVariantNumeric: 'tabular-nums' }}>+{redundancy}%</Typography>
+          <Box sx={{ display: 'contents', [portraitDock]: { display: 'grid', gridArea: 'options', gridTemplateAreas: '"reserve" "actions"', rowGap: .75, alignSelf: 'start', pt: .5, minWidth: 0 } }}>
+            <Box sx={{ gridArea: 'reserve', minWidth: 0, px: .5, [phoneStyles]: { alignSelf: 'end' }, [narrowDock]: { px: 0 } }}>
+              <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: .25 }}>
+                  <Typography component="label" htmlFor="delta-v-reserve-slider" sx={{ fontSize: 11, color: 'text.secondary', [narrowDock]: { whiteSpace: 'nowrap' } }}>Delta-V reserve</Typography>
+                  <ClickAwayListener onClickAway={() => setShowReserveHelp(false)}>
+                    <Box component="span" sx={{ display: 'inline-flex' }}>
+                      <Tooltip describeChild disableInteractive open={showReserveHelp} onOpen={() => setShowReserveHelp(true)} onClose={() => setShowReserveHelp(false)} enterTouchDelay={0} leaveTouchDelay={3000} title={<span>Adds extra Delta-V to the full mission budget. For example, 20% adds 20% more m/s; it does not mean 20% more fuel mass.</span>}>
+                        <IconButton aria-label="About Delta-V reserve" aria-expanded={showReserveHelp} onClick={() => setShowReserveHelp(true)} size="small" sx={{ width: 20, height: 20, p: 0 }}><InfoOutlined sx={{ fontSize: 13 }} /></IconButton>
+                      </Tooltip>
+                    </Box>
+                  </ClickAwayListener>
+                </Box>
+                <Typography sx={{ fontSize: 12, fontWeight: 500, color: 'primary.main', fontVariantNumeric: 'tabular-nums' }}>+{redundancy}%</Typography>
+              </Stack>
+              <Slider id="delta-v-reserve-slider" aria-label="Delta-V reserve" min={0} max={100} step={5} value={redundancy} onChange={(_, value) => { if (typeof value === 'number') setRedundancy(value) }} getAriaValueText={value => `${value}% reserve`} valueLabelDisplay="auto" valueLabelFormat={value => `+${value}%`} size="small" sx={{ display: 'block', width: 'calc(100% - 12px)', mx: '6px', py: 1.5, [portraitDock]: { py: 1 }, '& .MuiSlider-thumb': { width: 13, height: 13 } }} />
+            </Box>
+
+            <Stack sx={{ gridArea: 'actions', gap: .5, alignItems: { xs: 'flex-start', sm: 'stretch' }, justifyContent: 'center',
+              [desktopDock]: { flexDirection: 'row', alignSelf: 'end', '& > button': { flex: 1, minHeight: 34 } },
+              [phoneStyles]: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', alignItems: 'stretch',
+                '& > button': { minWidth: 0, minHeight: 44, px: .25, fontSize: 11, whiteSpace: 'normal' },
+                '& .MuiButton-startIcon': { display: 'none' },
+              },
+              [portraitDock]: { '& > button': { minHeight: 40 } },
+            }}>
+              <Button variant="outlined" aria-label={selection === 'stop' ? 'Cancel stop selection' : `Stops (${waypointIds.length})`} aria-haspopup="dialog" aria-expanded={showStops}
+                startIcon={<AltRouteRounded />} onClick={() => {
+                  recordPlannerUse('mission-stops-opened')
+                  if (selection === 'stop') setSelection(previousSelection.current)
+                  setShowBreakdown(false)
+                  setShowStops(true)
+                }} sx={{ ...routeAction, color: waypointIds.length ? 'success.main' : 'text.secondary', borderColor: 'divider' }}>
+                {selection === 'stop' ? 'Cancel' : <>Stops (<Box component="span" data-testid={waypointIds.length > 0 ? 'stop-count' : undefined}>{waypointIds.length}</Box>)</>}
+              </Button>
+              <Button variant="outlined" startIcon={<RestartAltRounded />} onClick={reset}
+                sx={{ ...routeAction, color: 'error.main', borderColor: '#ee9a9260', '&:hover': { bgcolor: '#ee9a9214', borderColor: 'error.main' } }}>Clear route</Button>
             </Stack>
-            <Slider id="delta-v-reserve-slider" aria-label="Delta-V reserve" min={0} max={100} step={5} value={redundancy} onChange={(_, value) => { if (typeof value === 'number') setRedundancy(value) }} getAriaValueText={value => `${value}% reserve`} valueLabelDisplay="auto" valueLabelFormat={value => `+${value}%`} size="small" sx={{ display: 'block', width: 'calc(100% - 12px)', mx: '6px', py: 1.5, [portraitDock]: { py: 1 }, '& .MuiSlider-thumb': { width: 13, height: 13 } }} />
           </Box>
 
           <Box sx={{ gridArea: 'budget', minWidth: 0, containerType: 'inline-size', alignSelf: 'center', textAlign: 'center' }}>
@@ -593,26 +618,6 @@ export default function App() {
               {showBreakdown ? 'Hide breakdown' : 'Show breakdown'}
             </Button>
           </Box>
-
-          <Stack sx={{ gridArea: 'actions', gap: .5, alignItems: { xs: 'flex-start', sm: 'stretch' }, justifyContent: 'center',
-            [desktopDock]: { flexDirection: 'row', alignSelf: 'end', '& > button': { flex: 1, minHeight: 34 } },
-            [phoneStyles]: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', alignItems: 'stretch',
-              '& > button': { minWidth: 0, minHeight: 44, px: .25, fontSize: 11, whiteSpace: 'normal' },
-              '& .MuiButton-startIcon': { display: 'none' },
-            },
-          }}>
-            <Button variant="outlined" aria-label={selection === 'stop' ? 'Cancel stop selection' : `Stops (${waypointIds.length})`} aria-haspopup="dialog" aria-expanded={showStops}
-              startIcon={<AltRouteRounded />} onClick={() => {
-                recordPlannerUse('mission-stops-opened')
-                if (selection === 'stop') setSelection(previousSelection.current)
-                setShowBreakdown(false)
-                setShowStops(true)
-              }} sx={{ ...routeAction, color: waypointIds.length ? 'success.main' : 'text.secondary', borderColor: 'divider' }}>
-              {selection === 'stop' ? 'Cancel' : <>Stops (<Box component="span" data-testid={waypointIds.length > 0 ? 'stop-count' : undefined}>{waypointIds.length}</Box>)</>}
-            </Button>
-            <Button variant="outlined" startIcon={<RestartAltRounded />} onClick={reset}
-              sx={{ ...routeAction, color: 'error.main', borderColor: '#ee9a9260', '&:hover': { bgcolor: '#ee9a9214', borderColor: 'error.main' } }}>Clear route</Button>
-          </Stack>
         </Box>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', columnGap: 1, rowGap: .25, px: { xs: 1.25, sm: 2.5 }, pb: .75, minHeight: 20, [phoneStyles]: { pb: .375 }, [portraitDock]: { pb: .25 }, [desktopDock]: { alignItems: 'center', px: desktopDockInset, pb: .25 } }}>
           <Box role={selection !== 'stop' && (hasAtmosphericLanding || route?.status === 'invalid') ? 'alert' : 'status'} aria-description={atmosphericComparison && selection !== 'stop' ? atmosphericComparison : undefined} sx={{ flex: '1 1 100%', minWidth: 0, minHeight: 43, '@media (max-height: 500px)': { minHeight: 38 },

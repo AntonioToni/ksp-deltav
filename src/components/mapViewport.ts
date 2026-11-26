@@ -37,7 +37,13 @@ export function maximumFittedMapSize(layout: MapLayout, wideLayout: MapLayout, v
   return maximum
 }
 
-export function mapModeForViewport(width: number, height: number, wideLayout: MapLayout): MapMode {
+export function mapModeForViewport(width: number, height: number, wideLayout: MapLayout, portraitWindow = true): MapMode {
+  // A phone stays in portrait when the browser chrome or dock shortens the
+  // map. Only fall back when there is barely enough room for the map controls.
+  if (width < 600 && portraitWindow && height >= 96) {
+    const { presentation } = wideLayout
+    if (presentation === 'stock' || presentation === 'opm' || presentation === 'rss' || presentation === 'overview') return 'phone'
+  }
   if (wideLayout.presentation === 'overview') {
     if (width < 900) return width / height > shortMapRatio ? 'compact' : 'portrait'
     return width / height > (wideLayout.overviewSwitchRatio ?? 3) ? 'short' : 'wide'
@@ -55,11 +61,5 @@ export function mapModeForViewport(width: number, height: number, wideLayout: Ma
     return ratio > 1.6 ? 'short' : 'portrait'
   }
   if (ratio > shortMapRatio) return 'short'
-  if (width < 600) {
-    // The longer OPM and RSS branches need vertical room. On short phones,
-    // their three-column schematics keep the fitted stations larger.
-    const dense = wideLayout.presentation === 'opm' || wideLayout.presentation === 'rss'
-    return wideLayout.presentation === 'stock' || (dense && height >= width * 1.15) ? 'phone' : 'portrait'
-  }
-  return ratio < 1.15 ? 'portrait' : 'wide'
+  return width < 600 || ratio < 1.15 ? 'portrait' : 'wide'
 }

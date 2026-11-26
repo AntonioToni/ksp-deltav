@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { opmPack } from '../data/opm'
 import { rssPack } from '../data/rss'
 import { stockPack } from '../data/stock'
-import { connectionPoints, createMapLayout, type Point } from './mapLayout'
+import { opmKcalbelohNoWormholesPack, opmKcalbelohPack, stockKcalbelohNoWormholesPack, stockKcalbelohPack } from '../data/kcalbeloh'
+import { connectionPoints, createMapLayout, packForMapRegion, type Point } from './mapLayout'
 import { mapModeForViewport } from './mapViewport'
 
 function distanceFromBand(point: Point, from: Point, to: Point) {
@@ -45,10 +46,35 @@ describe('phone planetary schematics', () => {
     }
   })
 
-  it.each([opmPack, rssPack])('keeps the denser $id fit on a short phone and in landscape', pack => {
+  it.each([opmPack, rssPack])('uses $id branches when a portrait phone has a short map viewport', pack => {
     const wide = createMapLayout(pack)
-    expect(mapModeForViewport(320, 252, wide)).toBe('portrait')
+    expect(mapModeForViewport(320, 252, wide)).toBe('phone')
+    expect(mapModeForViewport(390, 235, wide)).toBe('phone')
     expect(mapModeForViewport(390, 528, wide)).toBe('phone')
     expect(mapModeForViewport(667, 150, wide)).toBe('short')
+    expect(mapModeForViewport(568, 120, wide, false)).toBe('short')
+  })
+
+  it.each([stockKcalbelohPack, opmKcalbelohPack, stockKcalbelohNoWormholesPack, opmKcalbelohNoWormholesPack])('groups the original $id nodes and wormhole endpoints', pack => {
+    const layout = createMapLayout(pack, 'phone')
+    expect(layout.presentation).toBe('overview')
+    expect(layout.panels?.map(panel => panel.label)).toEqual(['Kerbol system', 'Kcalbeloh system'])
+    expect([...layout.nodePositions.keys()].sort()).toEqual(pack.nodes.map(node => node.id).sort())
+    const kerbol = createMapLayout(packForMapRegion(pack, 'kerbol'), 'phone')
+    expect(kerbol.presentation).toBe('branching')
+    const nodes = new Map(pack.nodes.map(node => [node.id, node]))
+    const crossesSystems = (edge: { from: string; to: string }) => layout.nodePanels!.get(edge.from) !== layout.nodePanels!.get(edge.to)
+    expect(pack.maneuvers.filter(crossesSystems)).toEqual([])
+    const crossings = pack.unpricedConnections!.filter(crossesSystems)
+    expect(crossings.map(edge => edge.forwardKind)).toEqual(pack.id.endsWith('no-wormholes') ? [] : ['wormhole'])
+    for (const edge of crossings) {
+      const points = connectionPoints(nodes.get(edge.from)!, nodes.get(edge.to)!, layout, pack)
+      expect(points[0]).toEqual(layout.nodePositions.get(edge.from))
+      expect(points.at(-1)).toEqual(layout.nodePositions.get(edge.to))
+    }
+  })
+
+  it('keeps a generated fallback for custom phone packs', () => {
+    expect(createMapLayout({ ...opmPack, id: 'custom:opm-example' }, 'phone').presentation).toBe('generated')
   })
 })

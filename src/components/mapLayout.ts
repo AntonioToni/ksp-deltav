@@ -279,7 +279,9 @@ function findHub(pack: PlanetPack): string | undefined {
 
 export function createMapLayout(pack: PlanetPack, mode: MapMode = 'wide'): MapLayout {
   if (mode === 'phone') {
-    const phone = createPortraitMap(pack, findHub(pack))
+    const builtInPhoneMap = ['stock', 'opm', 'rss', 'stock-kcalbeloh', 'opm-kcalbeloh', 'stock-kcalbeloh-no-wormholes', 'opm-kcalbeloh-no-wormholes'].includes(pack.id)
+    if (!builtInPhoneMap) return createGeneratedLayout(pack, 'portrait')
+    const phone = pack.mapRegions?.length === 5 ? createRegionOverview(pack, mode) : createPortraitMap(pack, findHub(pack))
     if (phone) return phone
     mode = 'portrait'
   }
@@ -656,17 +658,18 @@ function createRegionOverview(pack: PlanetPack, mode: MapMode): MapLayout | unde
   const primaryRegion = regions.find(region => !kcalbelohRegionRoots.some(([id]) => id === region.id))
   if (!primaryRegion) return
   const primaryPack = packForMapRegion(pack, primaryRegion.id)
-  const primary = createMapLayout(primaryPack, 'short')
-  if (primary.presentation !== 'stock' && primary.presentation !== 'opm') return
+  const phone = mode === 'phone'
+  const primary = createMapLayout(primaryPack, phone ? 'phone' : 'short')
+  if (phone ? primary.presentation !== 'branching' : primary.presentation !== 'stock' && primary.presentation !== 'opm') return
   const secondaryPack = packForMapRegion(pack, kcalbelohSystemViewId)
-  const secondary = createKcalbelohOverview(secondaryPack, 'short')
+  const secondary = createKcalbelohOverview(secondaryPack, phone ? 'portrait' : 'short')
   if (!secondary) return
 
-  // Reuse both schematics at a common marker size. Only translate and uniformly
-  // scale them: their internal routes, moon families and proportions stay intact.
-  const radius = 28
-  const primaryScale = radius / primary.radius
-  const secondaryScale = radius / secondary.radius
+  // Translate and uniformly scale the real schematics. The narrower phone
+  // composition reserves a gap for the wormhole and uses smaller state markers.
+  const radius = phone ? 18 : 28
+  const primaryScale = phone ? 1 : radius / primary.radius
+  const secondaryScale = phone ? .64 : radius / secondary.radius
   const primaryWidth = primary.width * primaryScale
   const primaryHeight = primary.height * primaryScale
   const secondaryWidth = secondary.width * secondaryScale
@@ -674,7 +677,8 @@ function createRegionOverview(pack: PlanetPack, mode: MapMode): MapLayout | unde
   const primaryOffset = p(44, 64)
   // Empty corners interlock on regular desktops. Very short/wide screens put
   // the same two schematics alongside each other instead of using generic rows.
-  const secondaryOffset = mode === 'short'
+  const secondaryOffset = phone ? p(primaryWidth + 196, 64)
+    : mode === 'short'
     ? p(primaryWidth + 220, 64)
     : p(primaryWidth * .5 + 44 + (primary.presentation === 'opm' ? 130 : 0), primaryHeight * .78 + 64)
   const panels: MapPanel[] = []
@@ -687,7 +691,7 @@ function createRegionOverview(pack: PlanetPack, mode: MapMode): MapLayout | unde
     panels.push({ id, label, x: offset.x - 20, y: offset.y - 64,
       width: child.width * scale + 40, height: child.height * scale + 84,
       color: id === primaryRegion.id ? '#83c8f2' : '#b5a8d2',
-      ...(id === primaryRegion.id ? { heading: p(offset.x, offset.y - 34) } : {}) })
+      ...(phone || id === primaryRegion.id ? { heading: p(offset.x, offset.y - 34) } : {}) })
     panelContents.set(id, { pack: childPack, layout: child, scaleX: scale, scaleY: scale, offset })
     const transform = (point: Point) => p(offset.x + point.x * scale, offset.y + point.y * scale)
     for (const [nodeId, point] of child.nodePositions) {
@@ -697,7 +701,7 @@ function createRegionOverview(pack: PlanetPack, mode: MapMode): MapLayout | unde
     labels.push(...child.labels.map(label => ({ ...label, ...transform(label),
       fontSize: (label.fontSize ?? child.labelFontSize) * scale,
       ...(label.maxWidth ? { maxWidth: label.maxWidth * scale } : {}),
-      ...(label.body.id === 'kcalbeloh:kcalbeloh' ? { displayName: 'Kcalbeloh system', fontWeight: 600 } : {}),
+      ...(!phone && label.body.id === 'kcalbeloh:kcalbeloh' ? { displayName: 'Kcalbeloh system', fontWeight: 600 } : {}),
     })))
     for (const edge of [...childPack.maneuvers, ...(childPack.unpricedConnections ?? [])]) {
       const pair = JSON.stringify([edge.from, edge.to].sort())
@@ -712,7 +716,8 @@ function createRegionOverview(pack: PlanetPack, mode: MapMode): MapLayout | unde
   return {
     width: Math.max(primaryOffset.x + primaryWidth, secondaryOffset.x + secondaryWidth) + 44,
     height: Math.max(primaryOffset.y + primaryHeight, secondaryOffset.y + secondaryHeight) + 44,
-    mode, nodePositions, labels, radius, hitRadius: 34, hubId: findHub(pack), nodeFontSize: mode === 'short' ? 23 : 21, labelFontSize: 24,
+    mode: phone ? 'portrait' : mode, nodePositions, labels, radius, hitRadius: phone ? 24 : 34, hubId: findHub(pack),
+    nodeFontSize: phone ? 15 : mode === 'short' ? 23 : 21, labelFontSize: 24,
     presentation: 'overview', panels, nodePanels, panelContents, backgroundPairs,
     overviewSwitchRatio: (primaryWidth + secondaryWidth + 264) / (primaryHeight * .78 + secondaryHeight + 108),
   }

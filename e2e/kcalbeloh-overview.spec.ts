@@ -280,10 +280,14 @@ for (const { config, ...viewport } of desktopCases) {
 
 for (const config of configurations) {
   test(`fits a wider, selectable ${config.name} overview on a phone`, async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: config.id === 'stock' ? 375 : 390, height: config.id === 'stock' ? 812 : 844 })
+    await page.setViewportSize({ width: config.id === 'stock' ? 375 : 390, height: config.id === 'stock' ? 680 : 740 })
+    await page.addStyleTag({ content: '#root > :first-child { padding-top: 24px; padding-bottom: 20px; }' })
     await configuration(page, config.name)
     await view(page, 'All systems')
     const map = overview(page)
+    await expect(map).toHaveAttribute('data-map-mode', 'phone')
+    await expect(map.locator('[data-map-panel] text')).toHaveText(['Kerbol system', 'Kcalbeloh system'])
+    await expect(map.getByText('Wormhole', { exact: true })).toBeVisible()
     await expect(map.locator('[data-node-id]')).toHaveCount(config.nodes)
     const geometry = await map.evaluate(element => {
       const svg = element as SVGSVGElement
@@ -323,6 +327,9 @@ for (const config of configurations) {
     await expect(map).toHaveAttribute('viewBox', fitted!)
     await expect(page.getByTestId('route-total')).toHaveText(config.outbound)
     await pageFits(page)
+    await view(page, 'Kerbol system')
+    await expect(page.getByRole('group', { name: 'Kerbol system Delta-V state map', exact: true })).toHaveAttribute('data-map-presentation', 'branching')
+    await expect(page.getByTestId('route-total')).toHaveText(config.outbound)
   })
 
   test(`keeps ${config.name} cross-system routes unavailable until their directional allowances are entered`, async ({ page }) => {
@@ -385,9 +392,9 @@ for (const config of configurations) {
       await configuration(page, config.name)
       await view(page, 'All systems')
       await expect(overview(page)).toBeVisible()
-      await expect(overview(page)).not.toHaveAttribute('data-map-presentation', 'overview')
       await expect(page.locator('[data-node-id]')).toHaveCount(config.nodes)
-      await expect(page.locator('[data-map-panel]')).toHaveCount(0)
+      await expect(overview(page)).toHaveAttribute('data-map-presentation', viewport.width === 320 ? 'overview' : 'generated')
+      await expect(page.locator('[data-map-panel]')).toHaveCount(viewport.width === 320 ? 2 : 0)
       await statesFit(page)
       await pageFits(page)
       await view(page, 'Sunorc')

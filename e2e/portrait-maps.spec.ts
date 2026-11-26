@@ -8,9 +8,11 @@ const routes = [
 
 for (const { name, from, to, count, budget } of routes) {
   test(`fits and selects the ${name} portrait branches with the original mission budget`, async ({ page }, testInfo) => {
-    await page.setViewportSize({ width: 390, height: 844 })
+    await page.setViewportSize({ width: 390, height: 740 })
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('./')
+    // Approximate mobile browser chrome and safe-area insets.
+    await page.addStyleTag({ content: '#root > :first-child { padding-top: 24px; padding-bottom: 20px; }' })
     const button = (label: string) => page.getByRole('button', { name: label, exact: true })
     const activate = (element: ReturnType<typeof button>) => testInfo.project.use.hasTouch ? element.tap() : element.click()
     await activate(button(name))

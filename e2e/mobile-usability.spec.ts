@@ -14,7 +14,7 @@ async function expectPageFits(page: Page) {
 }
 
 for (const viewport of [
-  { width: 320, height: 568 }, { width: 390, height: 844 }, { width: 667, height: 375 },
+  { width: 320, height: 568 }, { width: 390, height: 740 }, { width: 667, height: 375 },
 ]) {
   test(`keeps the mobile dock and relay navigation accessible at ${viewport.width}×${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport)
@@ -27,9 +27,17 @@ for (const viewport of [
         await expect(target).toBeInViewport({ ratio: 1 })
         const bounds = (await target.boundingBox())!
         expect(bounds.width, name).toBeGreaterThanOrEqual(44)
-        expect(bounds.height, name).toBeGreaterThanOrEqual(44)
-        if (name === 'Stops (0)' || name === 'Clear route') expect(bounds.height, name).toBeLessThanOrEqual(45)
+        const action = name === 'Stops (0)' || name === 'Clear route'
+        expect(bounds.height, name).toBeGreaterThanOrEqual(action ? 40 : 44)
+        if (action) expect(bounds.height, name).toBeLessThanOrEqual(42)
       }
+      const system = (await button(page, 'Stock').boundingBox())!
+      const origin = (await button(page, 'Choose origin').boundingBox())!
+      const reserve = (await page.getByText('Delta-V reserve', { exact: true }).boundingBox())!
+      const stops = (await button(page, 'Stops (0)').boundingBox())!
+      expect(origin.y - system.y - system.height).toBeGreaterThanOrEqual(5)
+      expect(reserve.y - origin.y - origin.height).toBeLessThan(19)
+      expect(stops.y - reserve.y - reserve.height).toBeGreaterThanOrEqual(16)
       const title = page.getByRole('heading', { name: 'KSP DeltaV Planner' })
       expect(await title.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
     }

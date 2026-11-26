@@ -81,7 +81,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
     const observer = new ResizeObserver(entries => {
       const bounds = entries[0]?.contentRect
       if (!bounds || !bounds.width || !bounds.height) return
-      setMode(mapModeForViewport(bounds.width, bounds.height, wideLayout))
+      setMode(mapModeForViewport(bounds.width, bounds.height, wideLayout, window.matchMedia('(orientation: portrait)').matches))
     })
     observer.observe(element)
     return () => observer.disconnect()
@@ -124,6 +124,18 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
   const unpricedConnections = (visiblePack.unpricedConnections ?? []).filter(connection =>
     (!layout.backgroundPairs || layout.backgroundPairs.has(connectionKey(connection.from, connection.to)))
     && !visiblePack.maneuvers.some(edge => edge.id === `allowance:${connection.id}:forward` || edge.id === `allowance:${connection.id}:reverse`))
+  const wormholeLabel = useMemo(() => {
+    if (mode !== 'phone' || layout.presentation !== 'overview') return
+    const [kerbol, kcalbeloh] = layout.panels ?? []
+    const wormhole = visiblePack.unpricedConnections?.find(connection => connection.forwardKind === 'wormhole')
+    const from = wormhole && nodeById.get(wormhole.from), to = wormhole && nodeById.get(wormhole.to)
+    if (!kerbol || !kcalbeloh || !from || !to) return
+    const x = (kerbol.x + kerbol.width + kcalbeloh.x) / 2
+    const points = connectionPoints(from, to, layout, visiblePack)
+    const crossing = points.findIndex((point, index) => index > 0 && (point.x - x) * (points[index - 1]!.x - x) < 0)
+    const a = points[crossing - 1], b = points[crossing]
+    if (a && b) return { x, y: a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x) - 9 }
+  }, [mode, layout, visiblePack, nodeById])
   const routeRegions = route?.status === 'success' ? route.nodeIds.flatMap(id => {
     const bodyId = nodeById.get(id)?.bodyId
     const region = regions.find(candidate => bodyId && candidate.bodyIds.includes(bodyId))
@@ -232,6 +244,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
         ref={svg}
         role="group"
         data-map-presentation={layout.presentation}
+        data-map-mode={mode}
         data-map-layout-width={layout.width}
         data-map-layout-height={layout.height}
         aria-label={regions.length ? `${viewLabel} Delta-V state map` : `${pack.bodies.find(body => body.kind === 'star')?.name ?? pack.name} system Delta-V state map`}
@@ -269,8 +282,9 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           if (!from || !to) return null
           const description = `Delta-V not supplied: ${connection.label}. Open Link allowances to add your estimate.`
           const interSystem = layout.presentation === 'overview' && layout.nodePanels?.get(connection.from) !== layout.nodePanels?.get(connection.to)
+          const wormhole = interSystem && mode === 'phone' && connection.forwardKind === 'wormhole'
           return <Tooltip key={`unpriced-${connection.id}`} describeChild disableTouchListener disableInteractive title={<span>{description}</span>}>
-            <path aria-description={description} d={pathFromPoints(connectionPoints(from, to, layout, visiblePack))} fill="none" stroke="#ddbf91" strokeWidth={kcalbelohMap || portrait ? 6 : 10} strokeOpacity={interSystem ? .65 : kcalbelohMap ? .45 : .6} strokeDasharray="14 12" strokeLinejoin="round" strokeLinecap="round" data-unpriced-id={connection.id} />
+            <path aria-description={description} d={pathFromPoints(connectionPoints(from, to, layout, visiblePack))} fill="none" stroke="#ddbf91" strokeWidth={wormhole ? 9 : kcalbelohMap || portrait ? 6 : 10} strokeOpacity={wormhole ? .95 : interSystem ? .65 : kcalbelohMap ? .45 : .6} strokeDasharray="14 12" strokeLinejoin="round" strokeLinecap="round" data-unpriced-id={connection.id} />
           </Tooltip>
         })}
 
@@ -353,6 +367,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           </Tooltip>
         })}
 
+        {wormholeLabel && <text {...wormholeLabel} textAnchor="middle" fill="#efd09e" stroke={surfaces.canvas} strokeWidth={4} paintOrder="stroke" fontSize={24} fontWeight={600} pointerEvents="none">Wormhole</text>}
         {layout.labels.map(({ body, x, y, anchor, maxWidth, displayName, fontSize = layout.labelFontSize, fontWeight = 500 }) => <text
           key={body.id} x={x} y={y} textAnchor={anchor}
           data-body-label={body.id}
