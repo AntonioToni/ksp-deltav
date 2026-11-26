@@ -168,8 +168,9 @@ Ctrl-wheel and Cmd-wheel remain available for browser zoom.
 
 On a phone, use **Landing** or **Relays** in the header to open either planner.
 **Stops** and **Clear route** sit beside one another below the reserve control.
-Open **Show breakdown** to read the maneuvers above the mission dock. Press
-and hold a maneuver row for its full label and estimate details. When the
+Open **Show breakdown** to read the maneuvers above the mission dock. When
+a maneuver page is taller than the available space, scroll inside the panel.
+Press and hold a maneuver row for its full label and estimate details. When the
 map is dense, zoom in before selecting a node or use **Map view** for a
 closer regional view.
 

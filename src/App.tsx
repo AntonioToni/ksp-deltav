@@ -43,7 +43,7 @@ import { atmosphericRouteContexts } from './utils/atmosphericContext'
 import { deployment } from './build/runtime'
 import { trackAnalyticsEvent, type AnalyticsEvent, type SystemEvent } from './build/analytics'
 import { surfaces } from './theme'
-import { phoneStyles, shortLandscape } from './responsive'
+import { phone, phoneStyles, shortLandscape } from './responsive'
 
 const format = new Intl.NumberFormat('en-US')
 function systemEvent(packId: string): SystemEvent {
@@ -94,6 +94,7 @@ const routeAction = {
 
 export default function App() {
   const compactDetails = useMediaQuery('(max-width: 699px), (max-height: 750px)')
+  const phoneBreakdown = useMediaQuery(phone)
   const [customPackState, setCustomPackState] = useState(() => {
     try { return readCustomPacks(window.localStorage) }
     catch { return { packs: [] as PlanetPack[], warning: 'Browser storage is unavailable. Imported packs will work for this session; export a copy to keep them.' } }
@@ -623,9 +624,27 @@ export default function App() {
         </Box>
       </Box>
 
-      <Popper role="presentation" open={showBreakdown} anchorEl={breakdownPosition} placement="top-end" popperOptions={{ strategy: 'fixed' }} modifiers={[{ name: 'offset', options: { offset: [0, 8] } }, { name: 'preventOverflow', options: { padding: 8 } }]} sx={{ zIndex: 1200 }}>
-        <Paper id="maneuver-breakdown-panel" role="region" aria-label="Maneuver breakdown panel" sx={{ width: 'min(320px, calc(100vw - 16px))', [phoneStyles]: { width: 'min(420px, calc(100vw - 16px))' }, borderRadius: 1.5, overflow: 'hidden', boxShadow: '0 6px 18px #0005', bgcolor: surfaces.overlay, '@media (max-height: 500px)': { width: 'min(520px, calc(100vw - 16px))' } }}>
-          <Box sx={{ px: 1.5, py: .5, display: 'flex', justifyContent: 'space-between', alignItems: 'center', bgcolor: surfaces.panel, boxShadow: `inset 0 -1px 0 ${surfaces.border}`, [compactBreakdown]: { py: 0 }, [phoneStyles]: { '& .MuiIconButton-root': { width: 34, height: 34 } } }}>
+      <Popper role="presentation" open={showBreakdown} anchorEl={breakdownPosition} placement="top-end" popperOptions={{ strategy: 'fixed' }} modifiers={[
+        { name: 'offset', options: { offset: [0, 8] } },
+        { name: 'preventOverflow', options: { padding: 8 } },
+        { name: 'flip', enabled: !phoneBreakdown },
+        {
+          name: 'sizeAboveDock', enabled: phoneBreakdown, phase: 'beforeRead',
+          fn: ({ state }) => {
+            // Recalculate only when Popper measures the open panel. Keep the
+            // dock usable even if the current maneuver page needs to scroll.
+            state.elements.popper.style.setProperty('--breakdown-height', `${Math.max(0, state.rects.reference.y - 16)}px`)
+            state.rects.popper.height = state.elements.popper.offsetHeight
+          },
+        },
+      ]} sx={{ zIndex: 1200 }}>
+        <Paper id="maneuver-breakdown-panel" role="region" aria-label="Maneuver breakdown panel" sx={{ width: 'min(320px, calc(100vw - 16px))', borderRadius: 1.5, overflow: 'hidden', boxShadow: '0 6px 18px #0005', bgcolor: surfaces.overlay,
+          [phoneStyles]: { width: 'min(420px, calc(100vw - 16px))', maxHeight: 'var(--breakdown-height)', overflowY: 'auto', overscrollBehaviorY: 'contain' },
+          '@media (max-height: 500px)': { width: 'min(520px, calc(100vw - 16px))' },
+        }}>
+          <Box sx={{ px: 1.5, py: .5, display: 'flex', justifyContent: 'space-between', alignItems: 'center', bgcolor: surfaces.panel, boxShadow: `inset 0 -1px 0 ${surfaces.border}`, [compactBreakdown]: { py: 0 },
+            [phoneStyles]: { position: 'sticky', top: 0, zIndex: 1, '& .MuiIconButton-root': { width: 34, height: 34 } },
+          }}>
             <Typography sx={{ fontSize: 12, fontWeight: 600 }}>Maneuver breakdown</Typography>
             <Stack direction="row" sx={{ alignItems: 'center', gap: .25 }}>
               {stages.length > 1 && <>
