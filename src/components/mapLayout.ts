@@ -1,9 +1,9 @@
 import type { CelestialBody, ManeuverEdge, NodeKind, PlanetPack, RouteNode } from '../types/planner'
 import { routeBetweenPoints } from './mapRouting'
-import { createPortraitMap, portraitConnection } from './portraitMap'
+import { createPortraitMap } from './portraitMap'
 
 export interface Point { x: number; y: number }
-export type MapMode = 'wide' | 'portrait' | 'phone' | 'short' | 'compact'
+export type MapMode = 'wide' | 'portrait' | 'phone' | 'phone-stacked' | 'short' | 'compact'
 export interface BodyLabel extends Point {
   body: CelestialBody
   displayName?: string
@@ -278,7 +278,7 @@ function findHub(pack: PlanetPack): string | undefined {
 }
 
 export function createMapLayout(pack: PlanetPack, mode: MapMode = 'wide'): MapLayout {
-  if (mode === 'phone') {
+  if (mode === 'phone' || mode === 'phone-stacked') {
     const builtInPhoneMap = ['stock', 'opm', 'rss', 'stock-kcalbeloh', 'opm-kcalbeloh', 'stock-kcalbeloh-no-wormholes', 'opm-kcalbeloh-no-wormholes'].includes(pack.id)
     if (!builtInPhoneMap) return createGeneratedLayout(pack, 'portrait')
     const phone = pack.mapRegions?.length === 5 ? createRegionOverview(pack, mode) : createPortraitMap(pack, findHub(pack))
@@ -658,26 +658,28 @@ function createRegionOverview(pack: PlanetPack, mode: MapMode): MapLayout | unde
   const primaryRegion = regions.find(region => !kcalbelohRegionRoots.some(([id]) => id === region.id))
   if (!primaryRegion) return
   const primaryPack = packForMapRegion(pack, primaryRegion.id)
-  const phone = mode === 'phone'
+  const stacked = mode === 'phone-stacked'
+  const phone = mode === 'phone' || stacked
   const primary = createMapLayout(primaryPack, phone ? 'phone' : 'short')
   if (phone ? primary.presentation !== 'branching' : primary.presentation !== 'stock' && primary.presentation !== 'opm') return
   const secondaryPack = packForMapRegion(pack, kcalbelohSystemViewId)
-  const secondary = createKcalbelohOverview(secondaryPack, phone ? 'portrait' : 'short')
+  const secondary = createKcalbelohOverview(secondaryPack, phone && !stacked ? 'portrait' : 'short')
   if (!secondary) return
 
   // Translate and uniformly scale the real schematics. The narrower phone
   // composition reserves a gap for the wormhole and uses smaller state markers.
   const radius = phone ? 18 : 28
   const primaryScale = phone ? 1 : radius / primary.radius
-  const secondaryScale = phone ? .64 : radius / secondary.radius
+  const secondaryScale = stacked ? .56 : phone ? .64 : radius / secondary.radius
   const primaryWidth = primary.width * primaryScale
   const primaryHeight = primary.height * primaryScale
   const secondaryWidth = secondary.width * secondaryScale
   const secondaryHeight = secondary.height * secondaryScale
-  const primaryOffset = p(44, 64)
+  const primaryOffset = p(stacked ? 44 + Math.max(0, secondaryWidth - primaryWidth) / 2 : 44, 64)
   // Empty corners interlock on regular desktops. Very short/wide screens put
   // the same two schematics alongside each other instead of using generic rows.
-  const secondaryOffset = phone ? p(primaryWidth + 196, 64)
+  const secondaryOffset = stacked ? p(44 + Math.max(0, primaryWidth - secondaryWidth) / 2, primaryHeight + 210)
+    : phone ? p(primaryWidth + 196, 64)
     : mode === 'short'
     ? p(primaryWidth + 220, 64)
     : p(primaryWidth * .5 + 44 + (primary.presentation === 'opm' ? 130 : 0), primaryHeight * .78 + 64)
@@ -699,6 +701,8 @@ function createRegionOverview(pack: PlanetPack, mode: MapMode): MapLayout | unde
       nodePanels.set(nodeId, id)
     }
     labels.push(...child.labels.map(label => ({ ...label, ...transform(label),
+      y: transform(label).y + (phone && (label.body.id === 'kcalbeloh:anehta'
+        || (stacked && ['kcalbeloh:sunorc', 'kcalbeloh:simesystem'].includes(label.body.id))) ? 5 : 0),
       fontSize: (label.fontSize ?? child.labelFontSize) * scale,
       ...(label.maxWidth ? { maxWidth: label.maxWidth * scale } : {}),
       ...(!phone && label.body.id === 'kcalbeloh:kcalbeloh' ? { displayName: 'Kcalbeloh system', fontWeight: 600 } : {}),
@@ -824,7 +828,7 @@ const transferPaths = new WeakMap<MapLayout, Map<string, Point[]>>()
 function directRoutingLanes(layout: MapLayout): TransferRoutingLanes {
   const cached = transferLanes.get(layout)
   if (cached) return cached
-  const halfBand = layout.mode === 'portrait' ? 6 : 9.5
+  const halfBand = layout.presentation === 'branching' ? 2 : layout.mode === 'portrait' ? 6 : 9.5
   const padding = halfBand + 2
   const states = [...layout.nodePositions].map(([id, point]) => ({
     id, point, radius: layout.radius + (id === layout.hubId && layout.mode !== 'portrait' ? 9 : 0) + padding,
@@ -907,7 +911,7 @@ export function connectionPoints(from: RouteNode, to: RouteNode, layout: MapLayo
   const a = layout.nodePositions.get(from.id)
   const b = layout.nodePositions.get(to.id)
   if (!a || !b) return []
-  if (layout.presentation === 'branching') return portraitConnection(from, to, a, b, layout, pack) ?? regionalConnectionPoints(from, to, layout, pack)
+  if (layout.presentation === 'branching') return from.bodyId === to.bodyId ? [a, b] : regionalConnectionPoints(from, to, layout, pack)
   if (layout.presentation === 'overview') {
     const fromPanel = layout.nodePanels!.get(from.id)!
     const toPanel = layout.nodePanels!.get(to.id)!
@@ -1031,16 +1035,23 @@ function regionalConnectionPoints(from: RouteNode, to: RouteNode, layout: MapLay
       }
       return high >= low
     }
-    const clear = (points: Point[]) => points.every(point => point.x >= 0 && point.x <= layout.width && point.y >= 0 && point.y <= layout.height)
+    const clear = (points: Point[], avoidLabels = true) => points.every(point => point.x >= 0 && point.x <= layout.width && point.y >= 0 && point.y <= layout.height)
       && points.slice(1).every((b, index) => {
         const a = points[index]!
         const dx = b.x - a.x, dy = b.y - a.y, lengthSquared = dx * dx + dy * dy
         return obstacles.every(({ point, radius }) => {
           const t = lengthSquared ? Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSquared)) : 0
           return Math.hypot(point.x - a.x - t * dx, point.y - a.y - t * dy) >= radius
-        }) && grid.labels.every(label => !intersects(a, b, label))
+        }) && (!avoidLabels || grid.labels.every(label => !intersects(a, b, label)))
       })
-    const candidates = [[start, end]]
+    const octilinear = layout.presentation === 'branching'
+    let candidates = octilinear ? [] : [[start, end]]
+    if (octilinear) {
+      const dx = end.x - start.x, dy = end.y - start.y
+      const diagonal = Math.min(Math.abs(dx), Math.abs(dy))
+      const x = Math.sign(dx) * diagonal, y = Math.sign(dy) * diagonal
+      candidates.push([start, p(start.x + x, start.y + y), end], [start, p(end.x - x, end.y - y), end])
+    }
     for (const x of grid.xs) candidates.push([start, p(x, start.y), end], [start, p(x, end.y), end], [start, p(x, start.y), p(x, end.y), end])
     for (const y of grid.ys) candidates.push([start, p(start.x, y), end], [start, p(end.x, y), end], [start, p(start.x, y), p(end.x, y), end])
     const length = (points: Point[]) => points.slice(1).reduce((total, point, index) => total + Math.hypot(point.x - points[index]!.x, point.y - points[index]!.y), 0)
@@ -1059,8 +1070,28 @@ function regionalConnectionPoints(from: RouteNode, to: RouteNode, layout: MapLay
       return total + (scale > 0 && ax * bx + ay * by > 0 && Math.abs(ax * by - ay * bx) < scale * .1 ? 240 : 0)
     }, 0)
     const score = (points: Point[]) => length(points) + (points.length - 2) * 18 + stubPenalty(points)
-    result = candidates.filter(clear).sort((a, b) => score(a) - score(b))[0]
+    if (octilinear) {
+      candidates = candidates.filter(points => points.slice(1).every((point, index) => {
+        const previous = points[index]!
+        const dx = Math.abs(point.x - previous.x), dy = Math.abs(point.y - previous.y)
+        return dx < 1e-6 || dy < 1e-6 || Math.abs(dx - dy) < 1e-6
+      }))
+      // Cut clear 45° corners into the existing lane candidates. The same
+      // clearance check applies to the diagonal and the original lane.
+      const bevels = candidates.map(points => points.flatMap((point, index) => {
+        const before = points[index - 1], after = points[index + 1]
+        if (!before || !after || (before.x !== point.x && before.y !== point.y)
+          || (after.x !== point.x && after.y !== point.y) || before.x === after.x || before.y === after.y) return [point]
+        const cut = Math.min(30, length([before, point]) / 2, length([point, after]) / 2)
+        return [p(point.x + Math.sign(before.x - point.x) * cut, point.y + Math.sign(before.y - point.y) * cut),
+          p(point.x + Math.sign(after.x - point.x) * cut, point.y + Math.sign(after.y - point.y) * cut)]
+      }))
+      candidates.push(...bevels)
+    }
+    result = octilinear ? candidates.sort((a, b) => score(a) - score(b)).find(points => clear(points)) : candidates.filter(points => clear(points)).sort((a, b) => score(a) - score(b))[0]
+    result = result
       ?? routeBetweenPoints(start, end, grid.xs, grid.ys, clear)
+      ?? (octilinear ? candidates.find(points => clear(points, false)) ?? routeBetweenPoints(start, end, grid.xs, grid.ys, points => clear(points, false)) : undefined)
       ?? [start, end]
     // Repeated corners add no geometry and make route highlights harder to read.
     result = result.filter((point, index) => !index || point.x !== result![index - 1]!.x || point.y !== result![index - 1]!.y)

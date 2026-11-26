@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type { MapLayout } from './mapLayout'
-import { maximumFittedMapSize } from './mapViewport'
-import { boundCamera, cameraProjection, cameraViewBox, fitCamera, interpolateMapCamera, mapToolbarCorner, maximumZoom, moveCamera, revealCameraPoint, zoomStep } from './mapCamera'
+import { mapViewportFit, maximumFittedMapSize } from './mapViewport'
+import { boundCamera, cameraProjection, cameraViewBox, fitCamera, interpolateMapCamera, maximumZoom, moveCamera, revealCameraPoint, zoomStep } from './mapCamera'
 import type { CameraPoint, MapCamera } from './mapCamera'
 
 const dragThreshold = 5
@@ -125,14 +125,11 @@ export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId:
     // stays fixed while the camera moves and doesn't oscillate on resize.
     function resizeViewport() {
       const bounds = map!.getBoundingClientRect()
-      const maximum = maximumFittedMapSize(layout, wideLayout, bounds)
       const size = toolbarButton?.offsetWidth ?? 0
       const inset = Number.parseFloat(getComputedStyle(surface!).getPropertyValue('--map-controls-inset'))
-      const placement = mapToolbarCorner(bounds, { width: size * 3 + 2, height: size + 2 }, inset,
-        cameraProjection(layout, bounds, maximum), layout.nodePositions.values(), Math.max(layout.hitRadius, layout.radius + 15) + 4)
+      const { placement, projection: nextProjection } = mapViewportFit(layout, wideLayout, bounds, size, inset)
       surface!.dataset.mapToolbarPosition = placement?.corner ?? 'bottom-right'
       surface!.toggleAttribute('data-map-toolbar-vertical', placement?.vertical ?? false)
-      const nextProjection = cameraProjection(layout, bounds, maximum, placement ? 0 : size + 12)
       if (rect.width !== bounds.width || rect.height !== bounds.height || projection.scale !== nextProjection.scale) cancelZoom()
       rect = bounds
       projection = nextProjection

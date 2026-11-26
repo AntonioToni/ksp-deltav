@@ -8,7 +8,7 @@ import type { CSSProperties, KeyboardEvent } from 'react'
 import type { ManeuverEdge, NodeKind, PlanetPack, RouteResult } from '../types/planner'
 import { arrowPosition, connectionPoints, createMapLayout, hasKcalbelohSystemView, kcalbelohSystemViewId, maneuverPoints, packForMapRegion, pathFromPoints } from './mapLayout'
 import type { MapMode } from './mapLayout'
-import { mapModeForViewport } from './mapViewport'
+import { mapModeForViewport, phoneOverviewMode } from './mapViewport'
 import { getAerobrakingEdges } from '../utils/aerobraking'
 import type { AtmosphericAdjustment } from '../utils/atmosphericAssistance'
 import { createRouteFlow } from './routeFlow'
@@ -68,8 +68,17 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
   }
   const visiblePack = useMemo(() => packForMapRegion(pack, regionId), [pack, regionId])
   const wideLayout = useMemo(() => createMapLayout(visiblePack, 'wide'), [visiblePack])
-  const layout = useMemo(() => mode === 'wide' ? wideLayout : createMapLayout(visiblePack, mode), [visiblePack, mode, wideLayout])
-  const portrait = mode === 'portrait' || mode === 'phone'
+  const phoneOverviews = useMemo(() => wideLayout.presentation === 'overview' ? {
+    side: createMapLayout(visiblePack, 'phone'), stacked: createMapLayout(visiblePack, 'phone-stacked'),
+  } : undefined, [wideLayout, visiblePack])
+  const layout = useMemo(() => {
+    if (mode === 'wide') return wideLayout
+    if (phoneOverviews && mode === 'phone') return phoneOverviews.side
+    if (phoneOverviews && mode === 'phone-stacked') return phoneOverviews.stacked
+    return createMapLayout(visiblePack, mode)
+  }, [visiblePack, mode, wideLayout, phoneOverviews])
+  const phone = mode === 'phone' || mode === 'phone-stacked'
+  const portrait = mode === 'portrait' || phone
   const { viewport: container, svg, limit, zoomIn, zoomOut, fit } = useMapCamera(layout, wideLayout, regionId)
   const kcalbelohMap = layout.presentation === 'system' || layout.presentation === 'regional' || layout.presentation === 'overview'
   const isSystemOverview = hasSystemOverview && regionId === kcalbelohSystemViewId
@@ -81,11 +90,15 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
     const observer = new ResizeObserver(entries => {
       const bounds = entries[0]?.contentRect
       if (!bounds || !bounds.width || !bounds.height) return
-      setMode(mapModeForViewport(bounds.width, bounds.height, wideLayout, window.matchMedia('(orientation: portrait)').matches))
+      const next = mapModeForViewport(bounds.width, bounds.height, wideLayout, window.matchMedia('(orientation: portrait)').matches)
+      if (next !== 'phone' || !phoneOverviews) { setMode(next); return }
+      const toolbarButton = element.querySelector<HTMLElement>('[data-map-controls] button')
+      const inset = Number.parseFloat(getComputedStyle(element).getPropertyValue('--map-controls-inset'))
+      setMode(phoneOverviewMode(bounds.width, bounds.height, phoneOverviews.side, phoneOverviews.stacked, toolbarButton?.offsetWidth, inset))
     })
     observer.observe(element)
     return () => observer.disconnect()
-  }, [container, wideLayout])
+  }, [container, wideLayout, phoneOverviews])
   const bodyById = useMemo(() => new Map(pack.bodies.map(body => [body.id, body])), [pack])
   const waypointIndexes = useMemo(() => {
     const indexes = new Map<string, number[]>()
@@ -125,17 +138,21 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
     (!layout.backgroundPairs || layout.backgroundPairs.has(connectionKey(connection.from, connection.to)))
     && !visiblePack.maneuvers.some(edge => edge.id === `allowance:${connection.id}:forward` || edge.id === `allowance:${connection.id}:reverse`))
   const wormholeLabel = useMemo(() => {
-    if (mode !== 'phone' || layout.presentation !== 'overview') return
+    if (!phone || layout.presentation !== 'overview') return
     const [kerbol, kcalbeloh] = layout.panels ?? []
     const wormhole = visiblePack.unpricedConnections?.find(connection => connection.forwardKind === 'wormhole')
     const from = wormhole && nodeById.get(wormhole.from), to = wormhole && nodeById.get(wormhole.to)
     if (!kerbol || !kcalbeloh || !from || !to) return
-    const x = (kerbol.x + kerbol.width + kcalbeloh.x) / 2
+    const axis = mode === 'phone-stacked' ? 'y' : 'x'
+    const across = axis === 'x' ? 'y' : 'x'
+    const seam = axis === 'x' ? (kerbol.x + kerbol.width + kcalbeloh.x) / 2 : (kerbol.y + kerbol.height + kcalbeloh.y) / 2
     const points = connectionPoints(from, to, layout, visiblePack)
-    const crossing = points.findIndex((point, index) => index > 0 && (point.x - x) * (points[index - 1]!.x - x) < 0)
+    const crossing = points.findIndex((point, index) => index > 0 && (point[axis] - seam) * (points[index - 1]![axis] - seam) < 0)
     const a = points[crossing - 1], b = points[crossing]
-    if (a && b) return { x, y: a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x) - 9 }
-  }, [mode, layout, visiblePack, nodeById])
+    if (!a || !b) return
+    const value = a[across] + (b[across] - a[across]) * (seam - a[axis]) / (b[axis] - a[axis])
+    return axis === 'x' ? { x: seam, y: value - 9 } : { x: Math.min(layout.width - 75, Math.max(75, value + 76)), y: seam }
+  }, [phone, mode, layout, visiblePack, nodeById])
   const routeRegions = route?.status === 'success' ? route.nodeIds.flatMap(id => {
     const bodyId = nodeById.get(id)?.bodyId
     const region = regions.find(candidate => bodyId && candidate.bodyIds.includes(bodyId))
@@ -202,8 +219,10 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
         </TextField>
         {isCloseUp && <Button size="small" onClick={() => changeView(kcalbelohSystemViewId)} aria-description="Shows Kcalbeloh, Maelg, Sunorc and Aralc together" sx={{ flexShrink: 0, minWidth: 0, minHeight: { xs: 42, sm: 32 }, px: .75, fontSize: 12, textTransform: 'none', whiteSpace: 'nowrap' }}>System overview</Button>}
         <Typography role="status" sx={{ flexBasis: { xs: '100%', sm: 'auto' }, fontSize: 12, lineHeight: 1.4, color: 'text.secondary', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-          ...(hasSystemOverview && regionId === 'all' && {
-            [phoneStyles]: { flex: '1 1 0', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', whiteSpace: 'normal' },
+          ...(hasSystemOverview && !isCloseUp && {
+            [regionId === 'all' ? phoneStyles : `${phoneStyles} and (orientation: portrait)`]: {
+              flex: '1 1 0', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', whiteSpace: 'normal',
+            },
           }),
         }}>{regionSummary}</Typography>
       </Box>}
@@ -282,7 +301,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           if (!from || !to) return null
           const description = `Delta-V not supplied: ${connection.label}. Open Link allowances to add your estimate.`
           const interSystem = layout.presentation === 'overview' && layout.nodePanels?.get(connection.from) !== layout.nodePanels?.get(connection.to)
-          const wormhole = interSystem && mode === 'phone' && connection.forwardKind === 'wormhole'
+          const wormhole = interSystem && phone && connection.forwardKind === 'wormhole'
           return <Tooltip key={`unpriced-${connection.id}`} describeChild disableTouchListener disableInteractive title={<span>{description}</span>}>
             <path aria-description={description} d={pathFromPoints(connectionPoints(from, to, layout, visiblePack))} fill="none" stroke="#ddbf91" strokeWidth={wormhole ? 9 : kcalbelohMap || portrait ? 6 : 10} strokeOpacity={wormhole ? .95 : interSystem ? .65 : kcalbelohMap ? .45 : .6} strokeDasharray="14 12" strokeLinejoin="round" strokeLinecap="round" data-unpriced-id={connection.id} />
           </Tooltip>

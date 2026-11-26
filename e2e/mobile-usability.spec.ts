@@ -38,6 +38,8 @@ for (const viewport of [
       expect(origin.y - system.y - system.height).toBeGreaterThanOrEqual(5)
       expect(reserve.y - origin.y - origin.height).toBeLessThan(19)
       expect(stops.y - reserve.y - reserve.height).toBeGreaterThanOrEqual(16)
+      const breakdown = (await button(page, 'Show breakdown').boundingBox())!
+      expect(Math.abs(breakdown.y + breakdown.height / 2 - stops.y - stops.height / 2)).toBeLessThanOrEqual(5.5)
       const title = page.getByRole('heading', { name: 'KSP DeltaV Planner' })
       expect(await title.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
     }

@@ -1,7 +1,32 @@
 import type { MapLayout, MapMode } from './mapLayout'
 import type { CameraSize } from './mapCamera'
+import { cameraProjection, mapToolbarCorner } from './mapCamera'
 
 const shortMapRatio = 2.8
+
+export function phoneOverviewMode(width: number, height: number, side: MapLayout, stacked: MapLayout, buttonSize = 44, inset = 4): MapMode {
+  const viewport = { left: 0, top: 0, right: width, bottom: height, width, height } as DOMRectReadOnly
+  const fittedDiameter = (layout: MapLayout) => 2 * layout.radius * mapViewportFit(layout, layout, viewport, buttonSize, inset).projection.scale
+  // Favor the side-by-side fit in a near tie. Moving the toolbars a few pixels
+  // should not rearrange the map for an imperceptible increase in station size.
+  return fittedDiameter(stacked) > fittedDiameter(side) * 1.05 ? 'phone-stacked' : 'phone'
+}
+
+export function mapViewportFit(layout: MapLayout, wideLayout: MapLayout, viewport: DOMRectReadOnly, buttonSize: number, inset: number) {
+  const maximum = maximumFittedMapSize(layout, wideLayout, viewport)
+  const fit = cameraProjection(layout, viewport, maximum)
+  const toolbar = { width: buttonSize * 3 + 2, height: buttonSize + 2 }
+  const corner = mapToolbarCorner(viewport, toolbar, inset, fit, layout.nodePositions.values(), Math.max(layout.hitRadius, layout.radius + 15) + 4)
+  if (corner) return { placement: corner, projection: fit }
+  const bottom = cameraProjection(layout, viewport, maximum, buttonSize + 12)
+  // Short phone overviews can give up a strip at the side and keep the full
+  // map height when the toolbar cannot fit in any corner.
+  if (layout.presentation === 'overview' && layout.mode === 'portrait' && viewport.height >= toolbar.width + inset * 2) {
+    const right = cameraProjection(layout, viewport, maximum, 0, buttonSize + 12)
+    if (right.scale > bottom.scale) return { placement: { corner: 'bottom-right', vertical: true }, projection: right }
+  }
+  return { placement: null, projection: bottom }
+}
 
 // Keep a sparse map comfortable on large monitors without shrinking a dense
 // overview at ordinary desktop widths. The interchange remains larger than

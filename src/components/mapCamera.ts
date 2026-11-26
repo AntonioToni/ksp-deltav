@@ -19,12 +19,13 @@ export function boundCamera(camera: MapCamera, size: CameraSize): MapCamera {
 }
 
 /** Preserve the centered, capped fit while the SVG covers the whole viewport. */
-export function cameraProjection(size: CameraSize, rect: DOMRectReadOnly, maximum?: CameraSize, bottomInset = 0) {
+export function cameraProjection(size: CameraSize, rect: DOMRectReadOnly, maximum?: CameraSize, bottomInset = 0, rightInset = 0) {
+  const width = Math.max(0, rect.width - rightInset)
   const height = Math.max(0, rect.height - bottomInset)
-  const scale = Math.min(rect.width / size.width, height / size.height, maximum ? maximum.width / size.width : Infinity, maximum ? maximum.height / size.height : Infinity)
+  const scale = Math.min(width / size.width, height / size.height, maximum ? maximum.width / size.width : Infinity, maximum ? maximum.height / size.height : Infinity)
   return {
     scale,
-    x: rect.left + (rect.width - size.width * scale) / 2,
+    x: rect.left + (width - size.width * scale) / 2,
     y: rect.top + (height - size.height * scale) / 2,
   }
 }

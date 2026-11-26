@@ -279,6 +279,22 @@ for (const { config, ...viewport } of desktopCases) {
 }
 
 for (const config of configurations) {
+  test(`stacks the ${config.name} overview when the phone toolbar collapses`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 740 })
+    await page.addStyleTag({ content: '#root > :first-child { padding-top: 24px; padding-bottom: 20px; }' })
+    await configuration(page, config.name)
+    await view(page, 'All systems')
+    const map = overview(page)
+    await expect(map).toHaveAttribute('data-map-mode', 'phone')
+    await page.setViewportSize({ width: 390, height: 820 })
+    await expect(map).toHaveAttribute('data-map-mode', 'phone-stacked')
+    await expect(map.locator('[data-map-panel] text')).toHaveText(['Kerbol system', 'Kcalbeloh system'])
+    await expect(map.getByText('Wormhole', { exact: true })).toBeVisible()
+    await expect(map.locator('[data-node-id]')).toHaveCount(config.nodes)
+    await statesFit(page)
+    await pageFits(page)
+  })
+
   test(`fits a wider, selectable ${config.name} overview on a phone`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: config.id === 'stock' ? 375 : 390, height: config.id === 'stock' ? 680 : 740 })
     await page.addStyleTag({ content: '#root > :first-child { padding-top: 24px; padding-bottom: 20px; }' })

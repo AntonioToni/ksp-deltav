@@ -555,8 +555,8 @@ export default function App() {
             <Tooltip disableInteractive title={!startId || !endId ? 'Choose an origin and destination before swapping.' : 'Swap origin and destination, and reverse the stop order'}><span style={{ gridColumn: 2, gridRow: 1 }}><IconButton aria-label="Swap origin and destination" disabled={!startId || !endId} onClick={() => { setStartId(endId); setEndId(startId); setWaypointIds(ids => [...ids].reverse()); resetDetails() }} size="small" sx={{ color: startId && endId ? 'primary.main' : 'text.disabled', '&.Mui-disabled': { color: 'text.disabled' }, [phoneStyles]: { width: 44, height: 44 } }}><SwapHorizRounded sx={{ fontSize: 20 }} /></IconButton></span></Tooltip>
           </Box>
 
-          <Box sx={{ display: 'contents', [portraitDock]: { display: 'grid', gridArea: 'options', gridTemplateAreas: '"reserve" "actions"', rowGap: .75, alignSelf: 'start', pt: .5, minWidth: 0 } }}>
-            <Box sx={{ gridArea: 'reserve', minWidth: 0, px: .5, [phoneStyles]: { alignSelf: 'end' }, [narrowDock]: { px: 0 } }}>
+          <Box sx={{ display: 'contents', [portraitDock]: { display: 'grid', gridArea: 'options', gridTemplateAreas: '"reserve" "actions"', gridTemplateRows: '1fr 40px', rowGap: .75, pt: .5, minWidth: 0 } }}>
+            <Box sx={{ gridArea: 'reserve', minWidth: 0, px: .5, [phoneStyles]: { alignSelf: 'end' }, [portraitDock]: { alignSelf: 'start' }, [narrowDock]: { px: 0 } }}>
               <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: .25 }}>
                   <Typography component="label" htmlFor="delta-v-reserve-slider" sx={{ fontSize: 11, color: 'text.secondary', [narrowDock]: { whiteSpace: 'nowrap' } }}>Delta-V reserve</Typography>
@@ -608,7 +608,7 @@ export default function App() {
             }}>
               {budget ? budgetText : '—'} <Box component="span" sx={{ fontSize: '.55em', color: 'text.secondary' }}>m/s</Box>
             </Typography>
-            <Typography sx={{ minHeight: '2lh', fontSize: 11, lineHeight: 1.25, color: 'text.secondary', fontVariantNumeric: 'tabular-nums', [wideDock]: { minHeight: '1lh' }, '@container (max-width: 180px)': { minHeight: '2lh' } }}>
+            <Typography sx={{ minHeight: '2lh', fontSize: 11, lineHeight: 1.25, color: 'text.secondary', fontVariantNumeric: 'tabular-nums', [wideDock]: { minHeight: '1lh' }, '@container (max-width: 180px)': { minHeight: '2lh' }, [portraitDock]: { lineHeight: 1.15 } }}>
               {budget ? <><Box component="span" data-testid="route-base" sx={{ whiteSpace: 'nowrap' }}>{format.format(budget.baseDeltaV)} base</Box>{' '}<Box component="span" data-testid="route-margin" sx={{ whiteSpace: 'nowrap' }}>+ {format.format(budget.extraDeltaV)} reserve</Box></> : 'Select two states'}
             </Typography>
             <Button ref={breakdownToggle} size="small" aria-expanded={showBreakdown} aria-controls="maneuver-breakdown-panel"
@@ -619,9 +619,10 @@ export default function App() {
             </Button>
           </Box>
         </Box>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', columnGap: 1, rowGap: .25, px: { xs: 1.25, sm: 2.5 }, pb: .75, minHeight: 20, [phoneStyles]: { pb: .375 }, [portraitDock]: { pb: .25 }, [desktopDock]: { alignItems: 'center', px: desktopDockInset, pb: .25 } }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', columnGap: 1, rowGap: .25, px: { xs: 1.25, sm: 2.5 }, pb: .75, minHeight: 20, [phoneStyles]: { pb: .375 }, [portraitDock]: { pb: .125 }, [desktopDock]: { alignItems: 'center', px: desktopDockInset, pb: .25 } }}>
           <Box role={selection !== 'stop' && (hasAtmosphericLanding || route?.status === 'invalid') ? 'alert' : 'status'} aria-description={atmosphericComparison && selection !== 'stop' ? atmosphericComparison : undefined} sx={{ flex: '1 1 100%', minWidth: 0, minHeight: 43, '@media (max-height: 500px)': { minHeight: 38 },
             [phoneStyles]: { minHeight: 39 }, [narrowDock]: { minHeight: 43 },
+            [portraitDock]: { display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'flex-start' },
             color: selection === 'stop' ? '#92d5c6' : hasAtmosphericOptions ? '#92d5c6' : hasAtmosphericLanding ? 'secondary.main' : 'text.secondary', [wideDock]: { flex: '1 1 0' },
             [desktopDock]: { minHeight: '2lh', fontSize: 11, lineHeight: 1.2, display: 'flex', alignItems: 'baseline', alignContent: 'center', flexWrap: 'wrap', columnGap: 1 },
           }}>

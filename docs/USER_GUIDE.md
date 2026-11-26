@@ -174,6 +174,8 @@ Press and hold a maneuver row for its full label and estimate details. When the
 map is dense, zoom in before selecting a node or use **Map view** for a
 closer regional view. Stock, OPM and RSS use branching maps in phone portrait
 view. In **All systems**, Kerbol and Kcalbeloh have separate sets of branches.
+On phones, the overview can stack the systems when the taller viewport makes
+the fitted stations easier to see.
 The marked wormhole connects the two systems when wormholes are enabled.
 Choose **Kerbol system** or **Kcalbeloh system** for a closer look. Built-in
 pack source notices are in **Sources & assumptions**, available from the header
