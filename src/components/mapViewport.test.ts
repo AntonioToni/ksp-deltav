@@ -4,7 +4,15 @@ import { rssPack } from '../data/rss'
 import { stockPack } from '../data/stock'
 import { stockKcalbelohPack, opmKcalbelohPack } from '../data/kcalbeloh'
 import { createMapLayout, kcalbelohSystemViewId, packForMapRegion } from './mapLayout'
-import { mapModeForViewport, maximumMapSize } from './mapViewport'
+import { cameraProjection } from './mapCamera'
+import { mapModeForViewport, maximumFittedMapSize, maximumMapSize } from './mapViewport'
+
+function fittedWidth(pack: typeof stockPack, wide: ReturnType<typeof createMapLayout>, width: number, height: number) {
+  const layout = createMapLayout(pack, mapModeForViewport(width, height, wide))
+  const viewport = { left: 0, top: 0, width, height } as DOMRectReadOnly
+  const maximum = maximumFittedMapSize(layout, wide, viewport)
+  return layout.width * cameraProjection(layout, viewport, maximum).scale
+}
 
 describe('comfortable map sizing', () => {
   it.each([stockPack, opmPack, rssPack, stockKcalbelohPack, opmKcalbelohPack])('bounds ordinary nodes in every $id presentation', pack => {
@@ -25,6 +33,38 @@ describe('comfortable map sizing', () => {
         expect(createMapLayout(pack, mode).presentation).toBe('overview')
       } else {
         expect(mode).toBe('wide')
+      }
+    }
+  })
+
+  it.each([stockPack, opmPack, rssPack])('keeps the fitted $id width stable across the short-layout transition', pack => {
+    const wide = createMapLayout(pack)
+    const boundary = maximumMapSize(wide).width / 2.8
+    for (const width of [3440, 5120, 11520]) {
+      expect(mapModeForViewport(width, boundary + 1, wide)).toBe('wide')
+      expect(mapModeForViewport(width, boundary - 1, wide)).toBe('short')
+      const widths = [12, 4, 1, -1, -4, -12].map(offset => fittedWidth(pack, wide, width, boundary + offset))
+      for (const [index, value] of widths.entries()) {
+        if (index) expect(value).toBeLessThanOrEqual(widths[index - 1]! + 1e-9)
+      }
+      expect(widths[2]! - widths[3]!).toBeGreaterThan(0)
+      expect(widths[2]! - widths[3]!).toBeLessThan(3)
+    }
+  })
+
+  it.each([stockKcalbelohPack, opmKcalbelohPack])('preserves regular overview fits and bounds the $id reflow on wider screens', pack => {
+    const wide = createMapLayout(pack)
+    for (const width of [3440, 5120, 11520]) {
+      const height = 1200
+      const fitted = fittedWidth(pack, wide, width, height)
+      if (width === 3440) {
+        const layout = createMapLayout(pack, mapModeForViewport(width, height, wide))
+        const previous = Math.min(width, maximumMapSize(layout).width, height * layout.width / layout.height)
+        expect(fitted).toBeCloseTo(previous)
+      } else {
+        expect(fitted).toBeLessThanOrEqual(maximumMapSize(wide).width + 1e-9)
+        const boundary = width / wide.overviewSwitchRatio!
+        expect(fittedWidth(pack, wide, width, boundary - 1)).toBeLessThanOrEqual(fittedWidth(pack, wide, width, boundary + 1) + 1e-9)
       }
     }
   })

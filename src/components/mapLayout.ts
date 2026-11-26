@@ -691,7 +691,7 @@ function createRegionOverview(pack: PlanetPack, mode: MapMode): MapLayout | unde
     labels.push(...child.labels.map(label => ({ ...label, ...transform(label),
       fontSize: (label.fontSize ?? child.labelFontSize) * scale,
       ...(label.maxWidth ? { maxWidth: label.maxWidth * scale } : {}),
-      ...(label.body.id === 'kcalbeloh:kcalbeloh' ? { displayName: 'Kcalbeloh system' } : {}),
+      ...(label.body.id === 'kcalbeloh:kcalbeloh' ? { displayName: 'Kcalbeloh system', fontWeight: 600 } : {}),
     })))
     for (const edge of [...childPack.maneuvers, ...(childPack.unpricedConnections ?? [])]) {
       const pair = JSON.stringify([edge.from, edge.to].sort())
