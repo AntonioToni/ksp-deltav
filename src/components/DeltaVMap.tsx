@@ -1,6 +1,9 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useMemo, useState } from 'react'
 import { keyframes } from '@emotion/react'
-import { Box, Button, ListSubheader, MenuItem, TextField, Tooltip, Typography } from '@mui/material'
+import { Box, Button, IconButton, ListSubheader, MenuItem, TextField, Tooltip, Typography } from '@mui/material'
+import AddRounded from '@mui/icons-material/AddRounded'
+import RemoveRounded from '@mui/icons-material/RemoveRounded'
+import FitScreenRounded from '@mui/icons-material/FitScreenRounded'
 import type { CSSProperties, KeyboardEvent } from 'react'
 import type { ManeuverEdge, NodeKind, PlanetPack, RouteResult } from '../types/planner'
 import { arrowPosition, connectionPoints, createMapLayout, hasKcalbelohSystemView, kcalbelohSystemViewId, maneuverPoints, packForMapRegion, pathFromPoints } from './mapLayout'
@@ -10,6 +13,7 @@ import { getAerobrakingEdges } from '../utils/aerobraking'
 import type { AtmosphericAdjustment } from '../utils/atmosphericAssistance'
 import { createRouteFlow } from './routeFlow'
 import { surfaces } from '../theme'
+import { useMapCamera } from './useMapCamera'
 
 interface DeltaVMapProps {
   pack: PlanetPack
@@ -37,7 +41,6 @@ const routeTravel = keyframes`
 `
 
 export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoints, adjustments = noAdjustments, route, focusNodeId = null, onSelect }: DeltaVMapProps) {
-  const container = useRef<HTMLDivElement>(null)
   const [mode, setMode] = useState<MapMode>('wide')
   const [inspectedId, setInspectedId] = useState<string | null>(null)
   const [regionChoice, setRegionChoice] = useState(() => ({ packId: pack.id, focusNodeId, regionId: pack.mapRegions?.[0]?.id ?? 'all' }))
@@ -49,7 +52,10 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
   const localRegions = hasSystemOverview ? regions.filter(region => ['kcalbeloh', 'maelg', 'sunorc', 'aralc'].includes(region.id)) : []
   const focusedBodyId = focusNodeId ? nodeById.get(focusNodeId)?.bodyId : undefined
   const focusedRegion = regions.find(region => focusedBodyId && region.bodyIds.includes(focusedBodyId))
-  const focusedView = regionChoice.regionId === kcalbelohSystemViewId && localRegions.some(region => region.id === focusedRegion?.id)
+  const chosenRegion = regions.find(region => region.id === regionChoice.regionId)
+  const focusedView = regionChoice.regionId === 'all'
+    || focusedBodyId && chosenRegion?.bodyIds.includes(focusedBodyId)
+    || regionChoice.regionId === kcalbelohSystemViewId && localRegions.some(region => region.id === focusedRegion?.id)
     ? regionChoice.regionId : focusedRegion?.id
   // The selection key lets a manual view choice survive unrelated renders,
   // while an endpoint/stop selected outside this view can reveal its region.
@@ -62,6 +68,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
   const visiblePack = useMemo(() => packForMapRegion(pack, regionId), [pack, regionId])
   const wideLayout = useMemo(() => createMapLayout(visiblePack, 'wide'), [visiblePack])
   const layout = useMemo(() => mode === 'wide' ? wideLayout : createMapLayout(visiblePack, mode), [visiblePack, mode, wideLayout])
+  const { viewport: container, svg, limit, zoomIn, zoomOut, fit } = useMapCamera(layout, regionId)
   const maximumSize = maximumMapSize(layout)
   const kcalbelohMap = layout.presentation === 'system' || layout.presentation === 'regional' || layout.presentation === 'overview'
   const isSystemOverview = hasSystemOverview && regionId === kcalbelohSystemViewId
@@ -77,7 +84,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
     })
     observer.observe(element)
     return () => observer.disconnect()
-  }, [wideLayout])
+  }, [container, wideLayout])
   const bodyById = useMemo(() => new Map(pack.bodies.map(body => [body.id, body])), [pack])
   const waypointIndexes = useMemo(() => {
     const indexes = new Map<string, number[]>()
@@ -122,7 +129,8 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
     return region ? [region] : []
   }).filter((region, index, all) => region.id !== all[index - 1]?.id) : []
   const regionSummary = routeRegions.length ? `Route: ${routeRegions.map(region => region.label).join(' → ')}`
-    : kcalbelohMap ? 'Select destinations to reveal extra transfer connections.'
+    : layout.presentation === 'overview' ? 'Zoom in for details, or choose a system for a closer look.'
+      : kcalbelohMap ? 'Select destinations to reveal extra transfer connections.'
       : regionId === 'all' ? 'All systems · Choose a system for a closer look.' : 'Routes use the whole map, whichever view you choose.'
   const inspected = inspectedId ? visiblePack.nodes.find(node => node.id === inspectedId) : undefined
   const inspectedStops = inspected ? waypointIndexes.get(inspected.id) : undefined
@@ -182,9 +190,30 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
         {isCloseUp && <Button size="small" onClick={() => changeView(kcalbelohSystemViewId)} aria-description="Shows Kcalbeloh, Maelg, Sunorc and Aralc together" sx={{ flexShrink: 0, minWidth: 0, minHeight: 32, px: .75, fontSize: 12, textTransform: 'none', whiteSpace: 'nowrap' }}>System overview</Button>}
         <Typography role="status" sx={{ flexBasis: { xs: '100%', sm: 'auto' }, fontSize: 12, lineHeight: 1.4, color: 'text.secondary', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{regionSummary}</Typography>
       </Box>}
-      <Box ref={container} data-map-viewport="true" sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1, minWidth: 0, minHeight: 0, overflow: 'hidden' }}>
+      <Box ref={container} data-map-viewport="true" sx={{
+        position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1, minWidth: 0, minHeight: 0,
+        overflow: 'clip', touchAction: 'none', userSelect: 'none', cursor: 'grab',
+        '&[data-map-dragging]': { cursor: 'grabbing', '& svg, & svg *': { pointerEvents: 'none' } },
+        '&[data-map-dragging] + [data-map-inspected]': { visibility: 'hidden' },
+      }}>
+      <Box role="group" aria-label="Map navigation" data-map-controls="true" sx={{
+        position: 'absolute', zIndex: 1, right: 8, bottom: 8, display: 'flex', bgcolor: surfaces.inset, cursor: 'default',
+        border: '1px solid', borderColor: 'divider', borderRadius: 1,
+        '& .MuiIconButton-root': { width: { xs: 38, sm: 32 }, height: { xs: 38, sm: 32 }, borderRadius: .75 },
+      }}>
+        {[
+          { label: 'Zoom out', icon: RemoveRounded, action: zoomOut, disabled: limit === 'fit' },
+          { label: 'Zoom in', icon: AddRounded, action: zoomIn, disabled: limit === 'maximum' },
+          { label: 'Fit map to view', icon: FitScreenRounded, action: fit, disabled: false },
+        ].map(({ label, icon: Icon, action, disabled }) => <Tooltip key={label} title={label} disableInteractive>
+          <Box component="span" sx={{ display: 'inline-flex' }}>
+            <IconButton aria-label={label} disabled={disabled} onClick={action}><Icon sx={{ fontSize: 18 }} /></IconButton>
+          </Box>
+        </Tooltip>)}
+      </Box>
       <Box
         component="svg"
+        ref={svg}
         role="group"
         data-map-presentation={layout.presentation}
         aria-label={regions.length ? `${viewLabel} Delta-V state map` : `${pack.bodies.find(body => body.kind === 'star')?.name ?? pack.name} system Delta-V state map`}
@@ -211,7 +240,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           },
         }}
       >
-        <desc id={`${prefix}-map-description`}>Select a surface, orbit, reference or flyby point for your origin or destination. Lines show maneuvers between those points. Bright lines mark your route; triangular markers show where an atmosphere may help.</desc>
+        <desc id={`${prefix}-map-description`}>Select a surface, orbit, reference or flyby point for your mission. Use the map zoom buttons, scroll over the map, or pinch to zoom. Drag to pan. Bright lines mark your route. Triangles mark atmospheric assistance.</desc>
         {layout.presentation === 'overview' && layout.panels?.map(panel => <g key={panel.id} data-map-panel={panel.id} pointerEvents="none">
           {panel.heading && <text x={panel.heading.x} y={panel.heading.y} fill={panel.color} fontSize={28} fontWeight={600}>{panel.label}</text>}
         </g>)}
@@ -221,8 +250,9 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           const to = nodeById.get(connection.to)
           if (!from || !to) return null
           const description = `Delta-V not supplied: ${connection.label}. Open Link allowances to add your estimate.`
+          const interSystem = layout.presentation === 'overview' && layout.nodePanels?.get(connection.from) !== layout.nodePanels?.get(connection.to)
           return <Tooltip key={`unpriced-${connection.id}`} describeChild disableTouchListener disableInteractive title={<span>{description}</span>}>
-            <path aria-description={description} d={pathFromPoints(connectionPoints(from, to, layout, visiblePack))} fill="none" stroke="#ddbf91" strokeWidth={kcalbelohMap ? 6 : mode === 'portrait' ? 6 : 10} strokeOpacity={kcalbelohMap ? .45 : .6} strokeDasharray="14 12" strokeLinejoin="round" strokeLinecap="round" data-unpriced-id={connection.id} />
+            <path aria-description={description} d={pathFromPoints(connectionPoints(from, to, layout, visiblePack))} fill="none" stroke="#ddbf91" strokeWidth={kcalbelohMap ? 6 : mode === 'portrait' ? 6 : 10} strokeOpacity={interSystem ? .65 : kcalbelohMap ? .45 : .6} strokeDasharray="14 12" strokeLinejoin="round" strokeLinecap="round" data-unpriced-id={connection.id} />
           </Tooltip>
         })}
 
@@ -367,7 +397,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
         })}
       </Box>
       </Box>
-      {inspected && mode === 'wide' && <Box sx={{ position: 'absolute', left: 10, bottom: 5, pointerEvents: 'none', px: 1, py: 0.5, bgcolor: surfaces.overlay, border: '1px solid', borderColor: 'divider', borderRadius: 1, maxWidth: 'calc(100% - 20px)' }}>
+      {inspected && mode === 'wide' && <Box data-map-inspected="true" sx={{ position: 'absolute', left: 10, bottom: 5, pointerEvents: 'none', px: 1, py: 0.5, bgcolor: surfaces.overlay, border: '1px solid', borderColor: 'divider', borderRadius: 1, maxWidth: 'calc(100% - 135px)' }}>
         <Typography variant="caption" sx={{ color: '#d7dbe6', fontSize: { xs: 10, sm: 11 }, display: 'block' }}>{inspected.label}{inspected.altitudeKm === undefined ? '' : ` · ${inspected.altitudeKm} km`}{inspectedStops ? ` · ${inspectedStops.length === 1 ? 'Stop' : 'Stops'} ${inspectedStops.join(', ')}` : ''}</Typography>
       </Box>}
     </Box>

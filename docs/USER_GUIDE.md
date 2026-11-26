@@ -69,8 +69,8 @@ Detailed feature descriptions, instructions, and modeling caveats for
 - **Kerbalism science-rate estimates** for local links, interplanetary links and
   manually configured relay paths. See how antenna choices and Kerbalism's transmission efficiency affect
   science transmission, with editable antenna speed and minimum science rate.
-- **A responsive map** with keyboard and touch selection, a deep-blue starfield,
-  comfortable sizing on large screens, and no page or map scrolling.
+- **A responsive map** with keyboard and touch selection, zoom and pan controls,
+  and comfortable default framing on large screens.
 
 
 ## How to use it
@@ -155,6 +155,22 @@ remain usable for the session. Use **Export current pack** to save a copy or sta
 editing a new pack. See the [custom pack guide](CUSTOM_PACKS.md) for the format
 and a small working example.
 
+### Zoom and navigate the map
+
+Scroll the wheel or trackpad over the map to zoom around the pointer. The
+**Zoom in** and **Zoom out** buttons zoom around the center. Drag a zoomed map
+to pan. On touchscreens, drag with one finger or pinch with two, and tap a node
+to select it. The map controls are keyboard-accessible, and focusing an
+off-screen node brings it into view. Use **Fit map to view** to restore the
+current view's default framing. Ctrl-wheel and Cmd-wheel remain available for
+browser zoom.
+
+The camera stays in place during mission edits and when opening other planners.
+Switching packs or map regions restores the fitted view. Choosing a searched
+stop outside the current region can reveal its region. A stop already included
+in the current map keeps that view open. Resizing keeps the zoom level and can
+reposition the view around the nearest retained node when the layout reflows.
+
 With Kcalbeloh enabled, **Map view → Kcalbeloh system** brings Kcalbeloh, Maelg,
 Sunorc, and Aralc together in one continuous map. **Kerbol system** stays separate,
 while **All systems** includes both. Individual regional views remain available
@@ -176,8 +192,9 @@ allowances, endpoints, and stops are retained.
 
 The desktop **All systems** overview combines the familiar Kerbol map with the
 unified Kcalbeloh map. It adjusts their arrangement for the available screen
-shape and shows the actual wormhole connection when enabled. Regional views
-remain available for a closer look.
+shape and shows the actual wormhole connection when enabled. Zoom into either
+system while keeping the full route available, or select a regional view for a
+closer look at its planets and moons.
 
 Some Kcalbeloh connections have no published Delta-V budget. Open
 **Link allowances** from the Add-ons tab, or from the route status when a link is
