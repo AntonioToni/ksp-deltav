@@ -39,6 +39,7 @@ export interface MapLayout {
   nodeFontSize: number
   labelFontSize: number
   presentation: 'stock' | 'opm' | 'rss' | 'generated' | 'regional' | 'system' | 'overview' | 'branching'
+  homeTransfers?: ReadonlyMap<string, Point[]>
   bodyRails?: Map<string, number>
   backgroundPairs?: ReadonlySet<string>
   panels?: MapPanel[]
@@ -669,7 +670,7 @@ function createRegionOverview(pack: PlanetPack, mode: MapMode): MapLayout | unde
   // Translate and uniformly scale the real schematics. The narrower phone
   // composition reserves a gap for the wormhole and uses smaller state markers.
   const radius = phone ? 18 : 28
-  const primaryScale = phone ? 1 : radius / primary.radius
+  const primaryScale = phone ? .88 : radius / primary.radius
   const secondaryScale = stacked ? .56 : phone ? .64 : radius / secondary.radius
   const primaryWidth = primary.width * primaryScale
   const primaryHeight = primary.height * primaryScale
@@ -701,6 +702,7 @@ function createRegionOverview(pack: PlanetPack, mode: MapMode): MapLayout | unde
       nodePanels.set(nodeId, id)
     }
     labels.push(...child.labels.map(label => ({ ...label, ...transform(label),
+      x: transform(label).x - (stacked && label.body.id === 'kcalbeloh:sedah' ? 12 : 0),
       y: transform(label).y + (phone && (label.body.id === 'kcalbeloh:anehta'
         || (stacked && ['kcalbeloh:sunorc', 'kcalbeloh:simesystem'].includes(label.body.id))) ? 5 : 0),
       fontSize: (label.fontSize ?? child.labelFontSize) * scale,
@@ -911,7 +913,15 @@ export function connectionPoints(from: RouteNode, to: RouteNode, layout: MapLayo
   const a = layout.nodePositions.get(from.id)
   const b = layout.nodePositions.get(to.id)
   if (!a || !b) return []
-  if (layout.presentation === 'branching') return from.bodyId === to.bodyId ? [a, b] : regionalConnectionPoints(from, to, layout, pack)
+  if (layout.presentation === 'branching') {
+    if (from.bodyId === to.bodyId) return [a, b]
+    const forward = from.id === layout.hubId
+    if (forward || to.id === layout.hubId) {
+      const transfer = layout.homeTransfers?.get(forward ? to.id : from.id)
+      if (transfer) return forward ? transfer : transfer.toReversed()
+    }
+    return regionalConnectionPoints(from, to, layout, pack)
+  }
   if (layout.presentation === 'overview') {
     const fromPanel = layout.nodePanels!.get(from.id)!
     const toPanel = layout.nodePanels!.get(to.id)!

@@ -6,17 +6,25 @@ const shortMapRatio = 2.8
 
 export function phoneOverviewMode(width: number, height: number, side: MapLayout, stacked: MapLayout, buttonSize = 44, inset = 4): MapMode {
   const viewport = { left: 0, top: 0, right: width, bottom: height, width, height } as DOMRectReadOnly
-  const fittedDiameter = (layout: MapLayout) => 2 * layout.radius * mapViewportFit(layout, layout, viewport, buttonSize, inset).projection.scale
-  // Favor the side-by-side fit in a near tie. Moving the toolbars a few pixels
-  // should not rearrange the map for an imperceptible increase in station size.
-  return fittedDiameter(stacked) > fittedDiameter(side) * 1.05 ? 'phone-stacked' : 'phone'
+  const fitted = (layout: MapLayout) => {
+    const { scale } = mapViewportFit(layout, layout, viewport, buttonSize, inset).projection
+    return { diameter: 2 * layout.radius * scale, area: layout.width * layout.height * scale ** 2 }
+  }
+  const sideFit = fitted(side), stackFit = fitted(stacked)
+  // Prefer larger stations. Break a near tie with a substantial improvement
+  // in the occupied canvas, provided it keeps the stations at least as large.
+  return stackFit.diameter > sideFit.diameter * 1.05
+    || (stackFit.diameter >= sideFit.diameter && stackFit.area > sideFit.area * 1.15) ? 'phone-stacked' : 'phone'
 }
 
 export function mapViewportFit(layout: MapLayout, wideLayout: MapLayout, viewport: DOMRectReadOnly, buttonSize: number, inset: number) {
   const maximum = maximumFittedMapSize(layout, wideLayout, viewport)
   const fit = cameraProjection(layout, viewport, maximum)
   const toolbar = { width: buttonSize * 3 + 2, height: buttonSize + 2 }
-  const corner = mapToolbarCorner(viewport, toolbar, inset, fit, layout.nodePositions.values(), Math.max(layout.hitRadius, layout.radius + 15) + 4)
+  const headings = layout.presentation === 'overview' && layout.mode === 'portrait'
+    ? (layout.panels ?? []).flatMap(panel => panel.heading ? [{ x: panel.heading.x - 4, y: panel.heading.y - 29,
+      width: panel.label.length * 17 + 8, height: 37 }] : []) : []
+  const corner = mapToolbarCorner(viewport, toolbar, inset, fit, layout.nodePositions.values(), Math.max(layout.hitRadius, layout.radius + 15) + 4, headings)
   if (corner) return { placement: corner, projection: fit }
   const bottom = cameraProjection(layout, viewport, maximum, buttonSize + 12)
   // Short phone overviews can give up a strip at the side and keep the full

@@ -7,11 +7,12 @@ import FitScreenRounded from '@mui/icons-material/FitScreenRounded'
 import type { CSSProperties, KeyboardEvent } from 'react'
 import type { ManeuverEdge, NodeKind, PlanetPack, RouteResult } from '../types/planner'
 import { arrowPosition, connectionPoints, createMapLayout, hasKcalbelohSystemView, kcalbelohSystemViewId, maneuverPoints, packForMapRegion, pathFromPoints } from './mapLayout'
-import type { MapMode } from './mapLayout'
+import type { MapMode, Point } from './mapLayout'
 import { mapModeForViewport, phoneOverviewMode } from './mapViewport'
 import { getAerobrakingEdges } from '../utils/aerobraking'
 import type { AtmosphericAdjustment } from '../utils/atmosphericAssistance'
 import { createRouteFlow } from './routeFlow'
+import { mapUnderpasses } from './mapCrossings'
 import { surfaces } from '../theme'
 import { phoneStyles } from '../responsive'
 import { useMapCamera } from './useMapCamera'
@@ -134,9 +135,21 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
     }))
   }, [route, visiblePack, layout])
   const flowKey = JSON.stringify([mode, regionId, routeFlow.period, routeFlow.runs.map(run => [run.startDistance, run.path])])
-  const unpricedConnections = (visiblePack.unpricedConnections ?? []).filter(connection =>
+  const unpricedConnections = useMemo(() => (visiblePack.unpricedConnections ?? []).filter(connection =>
     (!layout.backgroundPairs || layout.backgroundPairs.has(connectionKey(connection.from, connection.to)))
-    && !visiblePack.maneuvers.some(edge => edge.id === `allowance:${connection.id}:forward` || edge.id === `allowance:${connection.id}:reverse`))
+    && !visiblePack.maneuvers.some(edge => edge.id === `allowance:${connection.id}:forward` || edge.id === `allowance:${connection.id}:reverse`)),
+    [layout.backgroundPairs, visiblePack])
+  const underpasses = useMemo(() => {
+    if (layout.presentation !== 'branching' && !(phone && layout.presentation === 'overview')) return new Map<string, Point[]>()
+    const bands = connectionGroups.map(([edge]) => ({ ...edge!, points: maneuverPoints(edge!, layout, visiblePack) }))
+    const dashed = unpricedConnections.flatMap(connection => {
+      const from = nodeById.get(connection.from), to = nodeById.get(connection.to)
+      return from && to ? [{ ...connection, points: connectionPoints(from, to, layout, visiblePack) }] : []
+    })
+    return mapUnderpasses([...dashed.filter(edge => edge.forwardKind !== 'wormhole'), ...bands,
+      ...dashed.filter(edge => edge.forwardKind === 'wormhole')], layout.radius + 10)
+  }, [layout, phone, unpricedConnections, nodeById, connectionGroups, visiblePack])
+  const crossingMask = (id: string) => underpasses.has(id) ? `url(#${prefix}-underpass-${id})` : undefined
   const wormholeLabel = useMemo(() => {
     if (!phone || layout.presentation !== 'overview') return
     const [kerbol, kcalbeloh] = layout.panels ?? []
@@ -290,7 +303,14 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           },
         }}
       >
-        <desc id={`${prefix}-map-description`}>Select a surface, orbit, reference or flyby point for your mission. Use the map zoom buttons, scroll over the map, or pinch to zoom. Drag to pan. Bright lines mark your route. Triangles mark atmospheric assistance.</desc>
+        <desc id={`${prefix}-map-description`}>Select a surface, orbit, reference or flyby point for your mission. Use the map zoom buttons, scroll over the map, or pinch to zoom. Drag to pan. Bright lines mark your route. Triangles mark atmospheric assistance.{underpasses.size > 0 ? ' Gaps at crossings indicate separate transfer lines.' : ''}</desc>
+        {underpasses.size > 0 && <defs>
+          {[...underpasses].map(([id, points]) => <mask key={id} id={`${prefix}-underpass-${id}`} maskUnits="userSpaceOnUse"
+            x={0} y={0} width={layout.width} height={layout.height} data-map-underpass={id}>
+            <rect width={layout.width} height={layout.height} fill="white" />
+            {points.map(({ x, y }, index) => <circle key={index} cx={x} cy={y} r={kcalbelohMap ? 12 : 9} fill="black" />)}
+          </mask>)}
+        </defs>}
         {layout.presentation === 'overview' && layout.panels?.map(panel => <g key={panel.id} data-map-panel={panel.id} pointerEvents="none">
           {panel.heading && <text x={panel.heading.x} y={panel.heading.y} fill={panel.color} fontSize={28} fontWeight={600}>{panel.label}</text>}
         </g>)}
@@ -320,7 +340,9 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
               strokeOpacity={routeEdges.size ? 0.25 : 0.46}
               strokeLinejoin="round"
               strokeLinecap="round"
+              mask={crossingMask(edge.id)}
               data-connection-id={edge.id}
+              data-from={edge.from} data-to={edge.to}
               data-assisted={assisted ? 'true' : undefined}
               aria-description={description}
             />
@@ -332,10 +354,10 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           const d = pathFromPoints(points)
           const color = edgeColor(edge)
           return <g key={edge.id}>
-            {kcalbelohMap && <path d={d} fill="none" stroke={surfaces.canvas} strokeWidth={portrait ? 18 : 27} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" data-route-separation="true" />}
+            {(kcalbelohMap || layout.presentation === 'branching') && <path d={d} fill="none" stroke={surfaces.canvas} strokeWidth={portrait ? 18 : 27} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" data-route-separation="true" />}
             <path d={d} fill="none" stroke={color} strokeWidth={portrait ? 20 : 29} strokeOpacity={0.04} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" />
             <Tooltip describeChild disableTouchListener disableInteractive title={<span>{edgeDescription(edge)}</span>}>
-              <path d={d} fill="none" stroke={color} strokeWidth={portrait ? 12 : 19} strokeOpacity={0.95} strokeLinejoin="round" strokeLinecap="round" data-edge-id={edge.id} data-route-edge="true" data-direct-transfer={edge.directTransfer ? 'true' : undefined} data-assisted={adjustments.has(edge.id) ? 'true' : undefined} aria-description={edgeDescription(edge)} />
+              <path d={d} fill="none" stroke={color} strokeWidth={portrait ? 12 : 19} strokeOpacity={0.95} strokeLinejoin="round" strokeLinecap="round" data-edge-id={edge.id} data-from={edge.from} data-to={edge.to} data-route-edge="true" data-direct-transfer={edge.directTransfer ? 'true' : undefined} data-assisted={adjustments.has(edge.id) ? 'true' : undefined} aria-description={edgeDescription(edge)} />
             </Tooltip>
             <path d={d} fill="none" stroke="#ffffff" strokeWidth={1.5} strokeOpacity={0.08} strokeLinejoin="round" pointerEvents="none" />
           </g>

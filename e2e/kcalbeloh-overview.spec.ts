@@ -291,6 +291,13 @@ for (const config of configurations) {
     await expect(map.locator('[data-map-panel] text')).toHaveText(['Kerbol system', 'Kcalbeloh system'])
     await expect(map.getByText('Wormhole', { exact: true })).toBeVisible()
     await expect(map.locator('[data-node-id]')).toHaveCount(config.nodes)
+    expect(await map.evaluate(svg => {
+      const toolbar = svg.parentElement!.querySelector('[data-map-controls]')!.getBoundingClientRect()
+      return [...svg.querySelectorAll('[data-map-panel] text')].some(text => {
+        const box = text.getBoundingClientRect()
+        return box.right > toolbar.left && box.left < toolbar.right && box.bottom > toolbar.top && box.top < toolbar.bottom
+      })
+    })).toBe(false)
     await statesFit(page)
     await pageFits(page)
   })

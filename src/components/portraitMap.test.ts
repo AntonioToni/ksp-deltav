@@ -5,12 +5,26 @@ import { stockPack } from '../data/stock'
 import { opmKcalbelohNoWormholesPack, opmKcalbelohPack, stockKcalbelohNoWormholesPack, stockKcalbelohPack } from '../data/kcalbeloh'
 import { connectionPoints, createMapLayout, packForMapRegion, type Point } from './mapLayout'
 import { mapModeForViewport, mapViewportFit, phoneOverviewMode } from './mapViewport'
+import { mapUnderpasses, segmentCrossing } from './mapCrossings'
 
 function distanceFromBand(point: Point, from: Point, to: Point) {
   const dx = to.x - from.x, dy = to.y - from.y
   const lengthSquared = dx * dx + dy * dy
   const fraction = lengthSquared ? Math.max(0, Math.min(1, ((point.x - from.x) * dx + (point.y - from.y) * dy) / lengthSquared)) : 0
   return Math.hypot(point.x - from.x - dx * fraction, point.y - from.y - dy * fraction)
+}
+
+function bandSegments(points: Point[]) {
+  return points.slice(1).map((end, index) => [points[index]!, end] as const)
+}
+
+function overlappingBands(a: Point, b: Point, c: Point, d: Point) {
+  const dx = b.x - a.x, dy = b.y - a.y
+  const length = Math.hypot(dx, dy)
+  if (!length || [c, d].some(point => Math.abs(dx * (point.y - a.y) - dy * (point.x - a.x)) / length > 1e-6)) return false
+  const project = (point: Point) => (dx * (point.x - a.x) + dy * (point.y - a.y)) / length
+  const from = project(c), to = project(d)
+  return Math.min(length, Math.max(from, to)) - Math.max(0, Math.min(from, to)) > 1e-6
 }
 
 describe('phone planetary schematics', () => {
@@ -28,6 +42,7 @@ describe('phone planetary schematics', () => {
     }
 
     const byId = new Map(pack.nodes.map(node => [node.id, node]))
+    expect(layout.nodePositions.get(layout.hubId!)!.y).toBeLessThan(layout.height / 3)
     let diagonals = 0
     for (const edge of pack.maneuvers.filter(edge => !edge.directTransfer)) {
       const from = byId.get(edge.from)!
@@ -49,6 +64,29 @@ describe('phone planetary schematics', () => {
       }
     }
     expect(diagonals).toBeGreaterThan(6)
+
+    const bands = new Map<string, { id: string; from: string; to: string; points: Point[] }>()
+    for (const edge of pack.maneuvers.filter(edge => !edge.directTransfer)) {
+      const pair = JSON.stringify([edge.from, edge.to].sort())
+      if (!bands.has(pair)) bands.set(pair, { ...edge, points: connectionPoints(byId.get(edge.from)!, byId.get(edge.to)!, layout, pack) })
+    }
+    const lines = [...bands.values()]
+    for (const [index, first] of lines.entries()) {
+      for (const second of lines.slice(index + 1)) {
+        if ([first.from, first.to].some(id => id === second.from || id === second.to)) continue
+        for (const [a, b] of bandSegments(first.points)) for (const [c, d] of bandSegments(second.points)) {
+          expect(overlappingBands(a, b, c, d) || Boolean(segmentCrossing(a, b, c, d)), `${first.id} vs ${second.id}`).toBe(false)
+        }
+      }
+    }
+  })
+
+  it('marks a crossing without cutting a real shared junction', () => {
+    const line = (id: string, ...points: Point[]) => ({ id, points })
+    const first = line('east', { x: 0, y: 50 }, { x: 100, y: 50 })
+    const second = line('north', { x: 50, y: 0 }, { x: 50, y: 100 })
+    const junction = line('south', { x: 100, y: 50 }, { x: 100, y: 100 })
+    expect([...mapUnderpasses([first, second, junction], 10)]).toEqual([['east', [{ x: 50, y: 50 }]]])
   })
 
   it.each([opmPack, rssPack])('uses $id branches when a portrait phone has a short map viewport', pack => {

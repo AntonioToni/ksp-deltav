@@ -56,6 +56,7 @@ export function interpolateMapCamera(from: MapCamera, to: MapCamera, progress: n
 export function mapToolbarCorner(
   viewport: DOMRectReadOnly, toolbar: CameraSize, inset: number,
   projection: ReturnType<typeof cameraProjection>, nodes: Iterable<CameraPoint>, hitRadius: number,
+  headings: (CameraPoint & CameraSize)[] = [],
 ) {
   const left = viewport.left + inset
   const top = viewport.top + inset
@@ -77,6 +78,14 @@ export function mapToolbarCorner(
     for (const candidate of candidates) {
       if (x + radius > candidate.x && x - radius < candidate.x + candidate.width
         && y + radius > candidate.y && y - radius < candidate.y + candidate.height) candidate.overlaps++
+    }
+  }
+  for (const heading of headings) {
+    const x = projection.x + heading.x * projection.scale
+    const y = projection.y + heading.y * projection.scale
+    for (const candidate of candidates) {
+      if (x + heading.width * projection.scale > candidate.x && x < candidate.x + candidate.width
+        && y + heading.height * projection.scale > candidate.y && y < candidate.y + candidate.height) candidate.overlaps++
     }
   }
   const clear = candidates.find(candidate => candidate.overlaps === 0 && candidate.y >= top && candidate.x >= left)

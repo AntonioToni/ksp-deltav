@@ -6,36 +6,37 @@ type Branch = readonly [column: number, row: number, direction: Direction]
 
 // Each entry places a body's transfer state and the direction of its local
 // orbit and landing band. The coordinates carry no mission or transfer data.
+const home = { kerbin: [8, 2, 'n'], mun: [5, 1, 'w'], minmus: [11, 1, 'e'] } as const
 const schematics = {
   stock: {
-    kerbin: [5, 5, 's'], moho: [3, 2, 'nw'], eve: [3, 4, 'w'], gilly: [2, 5, 'sw'],
-    mun: [3, 6, 's'], minmus: [6, 5, 's'], duna: [5, 8, 's'], ike: [6, 9, 'se'],
-    dres: [5, 2, 'n'], eeloo: [1, 7, 's'],
-    jool: [7, 2, 'e'], laythe: [9, 1, 'e'], vall: [10, 3, 's'],
-    tylo: [8, 4, 's'], bop: [7, 4, 's'], pol: [9, 6, 'se'],
+    ...home,
+    moho: [5, 4, 'w'], eve: [6, 6, 'w'], gilly: [3, 8, 'sw'], duna: [5, 11, 'w'], ike: [3, 13, 'w'],
+    dres: [10, 4, 'ne'], jool: [10, 7, 'e'], laythe: [13, 6, 'ne'], vall: [14, 8, 'e'],
+    tylo: [12, 9, 's'], bop: [11, 12, 'e'], pol: [15, 11, 's'], eeloo: [10, 14, 'e'],
   },
   opm: {
-    kerbin: [6, 3, 's'], moho: [3, 1, 'w'], eve: [3, 3, 'w'], gilly: [2, 4, 'sw'],
-    mun: [4, 5, 'w'], minmus: [5, 5, 's'], duna: [5, 8, 'w'], ike: [3, 9, 'sw'], dres: [2, 6, 'e'],
-    jool: [8, 1, 'e'], laythe: [11, 0, 'e'], vall: [12, 2, 'e'],
-    tylo: [10, 3, 'ne'], bop: [9, 3, 's'], pol: [11, 4, 'se'],
-    sarnus: [3, 12, 'e'], hale: [6, 9, 'ne'], ovok: [9, 12, 'e'],
-    eeloo: [6, 11, 'ne'], slate: [5, 14, 'e'], tekto: [4, 13, 'sw'],
-    urlum: [8, 6, 'e'], polta: [11, 7, 'e'], priax: [12, 8, 's'], wal: [10, 8, 's'], tal: [11, 11, 'e'],
-    neidon: [8, 13, 'e'], thatmo: [11, 13, 'e'], nissee: [11, 15, 'e'],
-    plock: [4, 16, 'w'], karen: [0, 13, 's'],
+    ...home,
+    moho: [5, 4, 'w'], eve: [6, 6, 'w'], gilly: [3, 8, 'sw'],
+    duna: [5, 10, 'w'], ike: [2, 12, 'w'], dres: [6, 12, 'w'],
+    // The outer families have their own bays on either side of the transfer lanes.
+    jool: [10, 4, 'e'], laythe: [13, 3, 'e'], vall: [14, 5, 'e'], tylo: [12, 6, 'e'],
+    bop: [10, 6, 's'], pol: [15, 7, 'se'],
+    sarnus: [6, 15, 'w'], hale: [3, 14, 'w'], ovok: [2, 16, 'w'],
+    eeloo: [4, 17, 'sw'], slate: [6, 19, 'w'], tekto: [2, 17, 'sw'],
+    urlum: [11, 10, 'e'], polta: [14, 9, 'e'], priax: [15, 11, 'e'], wal: [14, 12, 'e'], tal: [15, 13, 'e'],
+    neidon: [10, 14, 'se'], thatmo: [13, 15, 'e'], nissee: [13, 17, 'e'],
+    plock: [10, 19, 'e'], karen: [14, 18, 'e'],
   },
   rss: {
-    earth: [6, 3, 's'], mercury: [3, 0, 'w'], venus: [3, 2, 'w'], moon: [4, 4, 'w'],
-    mars: [4, 6, 'w'], phobos: [2, 7, 'sw'], deimos: [4, 7, 's'], vesta: [5, 1, 'e'], ceres: [5, 0, 'e'],
-    jupiter: [9, 2, 'e'], io: [11, 1, 'e'], europa: [12, 3, 'e'],
-    ganymede: [10, 4, 'ne'], callisto: [9, 4, 's'],
-    saturn: [8, 7, 'e'], mimas: [12, 5, 'e'], enceladus: [13, 6, 's'],
-    tethys: [11, 6, 's'], dione: [10, 8, 's'], rhea: [12, 9, 'e'],
-    titan: [11, 10, 'e'], iapetus: [13, 11, 's'],
-    uranus: [4, 11, 'w'], miranda: [2, 10, 'w'], ariel: [1, 12, 's'], umbriel: [2, 12, 's'],
-    titania: [5, 12, 's'], oberon: [4, 15, 'w'],
-    neptune: [7, 11, 'e'], triton: [9, 12, 'se'], pluto: [8, 15, 'w'], charon: [8, 16, 'w'],
+    earth: [8, 2, 'n'], moon: [5, 1, 'w'],
+    mercury: [5, 4, 'w'], venus: [6, 6, 'w'], mars: [5, 8, 'w'], phobos: [2, 9, 'w'], deimos: [4, 9, 'sw'],
+    vesta: [6, 11, 'w'], ceres: [5, 13, 'w'],
+    jupiter: [10, 4, 'e'], io: [12, 3, 'ne'], europa: [14, 4, 'e'], ganymede: [14, 6, 'e'], callisto: [11, 6, 'e'],
+    saturn: [10, 8, 'e'], mimas: [14, 7, 'e'], enceladus: [14, 9, 'e'], tethys: [12, 10, 'e'], dione: [10, 10, 's'],
+    rhea: [14, 11, 'e'], titan: [12, 12, 'e'], iapetus: [14, 8, 'e'],
+    uranus: [6, 16, 'w'], miranda: [3, 15, 'w'], ariel: [2, 17, 'w'], umbriel: [4, 18, 'w'],
+    titania: [5, 19, 'w'], oberon: [2, 16, 'w'],
+    neptune: [10, 15, 'e'], triton: [13, 16, 'e'], pluto: [10, 18, 'e'], charon: [14, 19, 'e'],
   },
 } satisfies Record<string, Record<string, Branch>>
 
@@ -92,6 +93,7 @@ export function createPortraitMap(pack: PlanetPack, hubId: string | undefined): 
     })
     const clear = candidates.filter(candidate => {
       const box = labelBounds(candidate)
+      if (box.top > 2.55 * pitch && box.left < 9.5 * pitch && box.right > 6.5 * pitch) return false
       return points.every(point => Math.hypot(Math.max(box.left - point.x, 0, point.x - box.right),
         Math.max(box.top - point.y, 0, point.y - box.bottom)) >= radius + 2)
         && labels.every(existing => {
@@ -112,6 +114,26 @@ export function createPortraitMap(pack: PlanetPack, hubId: string | undefined): 
   for (const point of points) { point.x -= left; point.y -= top }
   for (const label of labels) { label.x -= left; label.y -= top }
 
-  return { width: right - left, height: bottom - top, mode: 'portrait', presentation: 'branching', nodePositions, labels, hubId,
+  const origin = nodePositions.get(hubId)!
+  const destinations = new Set(pack.maneuvers.filter(edge => !edge.directTransfer && (edge.from === hubId || edge.to === hubId))
+    .map(edge => edge.from === hubId ? edge.to : edge.from))
+  const homeTransfers = new Map<string, Point[]>()
+  for (const side of [-1, 1]) {
+    const transfers = [...destinations].filter(id => {
+      const end = nodePositions.get(id)!
+      return end.y > origin.y && Math.sign(end.x - origin.x) === side
+    }).sort((a, b) => nodePositions.get(a)!.y - nodePositions.get(b)!.y)
+    for (const [index, id] of transfers.entries()) {
+      const end = nodePositions.get(id)!
+      // The nearest bay takes the outer lane. Farther branches stay in the
+      // middle until their own exit, clear of earlier planetary families.
+      const run = (1.46 - index * .23) * pitch
+      const lane = origin.x + side * run
+      const turn = .3 * pitch
+      homeTransfers.set(id, [origin, { x: lane, y: origin.y + run },
+        { x: lane, y: end.y - turn }, { x: lane + side * turn, y: end.y }, end])
+    }
+  }
+  return { width: right - left, height: bottom - top, mode: 'portrait', presentation: 'branching', nodePositions, labels, hubId, homeTransfers,
     radius, hitRadius, nodeFontSize: 17, labelFontSize }
 }
