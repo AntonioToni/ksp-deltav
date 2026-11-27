@@ -351,6 +351,34 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 900 
   })
 }
 
+test('keeps Advanced under a stationary pointer while the orbital envelope loads', async ({ page, hasTouch }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  // Hold the sampling timer until input has started, then let the chart render
+  // before release. Keyboard navigation can open the dialog with its clock paused.
+  await page.clock.install()
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60_000)))
+  await page.getByRole('button', { name: 'CommNet relay planner', exact: true }).press('Enter')
+  const dialog = planner(page)
+  await dialog.getByRole('tab', { name: 'Signals', exact: true }).press('Enter')
+  await expect(dialog.getByText('Calculating orbital configurations…', { exact: true })).toBeVisible()
+
+  const advanced = modeGroup(page).getByRole('button', { name: 'Advanced', exact: true })
+  const bounds = (await advanced.boundingBox())!
+  const point = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }
+  const touch = hasTouch ? await page.context().newCDPSession(page) : null
+  if (touch) await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] })
+  else {
+    await page.mouse.move(point.x, point.y)
+    await page.mouse.down()
+  }
+
+  await page.clock.resume()
+  await expect(metric(page, 'orbital-envelope-chart')).toBeVisible()
+  if (touch) await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  else await page.mouse.up()
+  await expect(advanced).toHaveAttribute('aria-pressed', 'true')
+})
+
 test('renders reference circles top-down and selects the same link with the slider or orbit track', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 900 })
   await openSignals(page)

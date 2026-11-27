@@ -54,8 +54,32 @@ const statuses = {
 const standardGrid = { left: 55, right: 636, top: 12, bottom: 164, width: 650 }
 const shortGrid = { ...standardGrid, bottom: 109 }
 const phoneGrid = { left: 48, right: 325, top: 12, bottom: 149, width: 336 }
+const compactDesktopQuery = '(min-width: 850px) and (max-height: 1000px)'
+const chartHeight = (grid: typeof standardGrid) => grid.bottom + 41
 const x = (alignment: number, grid: typeof standardGrid) => grid.left + (grid.right - grid.left) * alignment / 360
 const formatMetric = (metric: Metric, value: number) => metric === 'science' ? formatScienceRateBitsPerSecond(value) : signalStrengthText(value)
+
+export function PendingSignalEnvelope({ kerbalism }: { kerbalism: boolean }) {
+  // Reserve the chart aspect ratio and the space taken by its surrounding
+  // results and controls so they don't move the centered dialog on arrival.
+  return <Box sx={{ display: 'grid' }}>
+    <Box sx={signalPanel} role="status">
+      <SignalSection number={3}>Orbital signal envelope</SignalSection>
+      <Typography sx={{ mt: 1, fontSize: 13, color: 'text.secondary' }}>Calculating orbital configurations…</Typography>
+    </Box>
+    <Box aria-hidden sx={{
+      display: 'none', mx: '13px',
+      '@media (min-width: 850px)': {
+        display: 'block', aspectRatio: `${standardGrid.width} / ${chartHeight(standardGrid)}`,
+        mb: kerbalism ? '478px' : '447px',
+      },
+      [`@media ${compactDesktopQuery}`]: {
+        aspectRatio: `${shortGrid.width} / ${chartHeight(shortGrid)}`,
+        mb: kerbalism ? '470px' : '439px',
+      },
+    }} />
+  </Box>
+}
 
 interface Props {
   envelope: Extract<OrbitalEnvelope, { status: 'success' }>
@@ -72,7 +96,7 @@ interface Props {
 export default function SignalEnvelope({ envelope, maximumRangeM, exponent, science, scienceUnavailable, occlusionFactor, alignment, onAlignmentChange, alignmentLabel }: Props) {
   const [metric, setMetric] = useState<Metric>('signal')
   const gradient = useId()
-  const compactDesktop = useMediaQuery('(min-width: 850px) and (max-height: 1000px)')
+  const compactDesktop = useMediaQuery(compactDesktopQuery)
   const narrow = useMediaQuery(phone)
   const grid = narrow ? phoneGrid : compactDesktop ? shortGrid : standardGrid
   const evaluated = useMemo(() => {
@@ -152,7 +176,7 @@ export default function SignalEnvelope({ envelope, maximumRangeM, exponent, scie
         {envelope.geometry === 'circular' ? 'Circular reference orbits' : 'Estimated range across orbital configurations'} · before blockage
       </Typography>
       <Box component="svg" role="img" aria-label={`${metricLabel[activeMetric]} envelope before obstruction, from 0 to 360 degrees`} aria-describedby={`${gradient}-description`}
-        viewBox={`0 0 ${grid.width} ${grid.bottom + 41}`} data-testid="orbital-envelope-chart" data-metric={activeMetric}
+        viewBox={`0 0 ${grid.width} ${chartHeight(grid)}`} data-testid="orbital-envelope-chart" data-metric={activeMetric}
         onClick={event => {
           const bounds = event.currentTarget.getBoundingClientRect()
           const position = (event.clientX - bounds.left) * grid.width / bounds.width

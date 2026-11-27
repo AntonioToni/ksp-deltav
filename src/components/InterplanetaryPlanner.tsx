@@ -31,7 +31,7 @@ import SignalPositionControls from './SignalPositionControls'
 import OrbitalElementsEditor from './OrbitalElementsEditor'
 import ScienceRateField from './ScienceRateField'
 import UnavailableAntennaAlert from './UnavailableAntennaAlert'
-import SignalEnvelope, { SignalSection } from './SignalEnvelope'
+import SignalEnvelope, { PendingSignalEnvelope, SignalSection } from './SignalEnvelope'
 import { signalPanel } from './signalPanel'
 import { scheduleOrbitalEnvelope, scheduleOrbitalSampling, type OrbitalEnvelope } from '../utils/orbitalEnvelope'
 import { MAX_KERBALISM_RATE_BITS_PER_SECOND } from '../utils/kerbalismBitrate'
@@ -649,10 +649,7 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
             <SignalSection number={3}>Orbital signal envelope</SignalSection>
             <Typography sx={{ mt: 1, fontSize: 13 }}>{envelope.reason}</Typography>
             {!advanced && <Button size="small" onClick={onOpenAdvanced}>Open Advanced</Button>}
-          </Box> : !manualLink ? <Box sx={signalPanel} role="status">
-            <SignalSection number={3}>Orbital signal envelope</SignalSection>
-            <Typography sx={{ mt: 1, fontSize: 13, color: 'text.secondary' }}>Calculating orbital configurations…</Typography>
-          </Box> : null}
+          </Box> : !manualLink ? <PendingSignalEnvelope kerbalism={!!radio.kerbalism} /> : null}
         {!hasRelays && manualLink && maximumRangeM !== null && <><SignalSection number={2}>Expected link performance</SignalSection><Typography sx={{ fontSize: 13 }}>Manual link distance: {Number.isFinite(input.distanceM) ? distance(input.distanceM!) : 'Not supplied'}</Typography></>}
         {!hasRelays && manualLink && !firstMissing && !receiverNeedsRelay && <>{specificPerformance}
           <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Distance alone does not establish a clear path. Body blocking and orbital positions are unknown.</Typography>
