@@ -16,18 +16,15 @@ function storage() {
 }
 
 describe('Preview runtime protections and application storage', () => {
-  it('leaves production keys untouched and marks the production build eligible for analytics', async () => {
+  it('leaves production keys untouched', async () => {
     const context = await runtime()
-    expect(context.analyticsEnabled).toBe(true)
     expect(context.appStorageKey('ksp-deltav:relay-planner-mode')).toBe('ksp-deltav:relay-planner-mode')
   })
 
-  it('uses a separate namespace for every PR and never enables preview analytics', async () => {
+  it('uses a separate namespace for every PR', async () => {
     const first = await runtime('24')
-    expect(first.analyticsEnabled).toBe(false)
     expect(first.appStorageKey('key')).toBe('ksp-deltav:preview:pr-24:key')
     const second = await runtime('25')
-    expect(second.analyticsEnabled).toBe(false)
     expect(second.appStorageKey('key')).not.toBe(first.appStorageKey('key'))
   })
 

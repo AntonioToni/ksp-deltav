@@ -1,6 +1,68 @@
-# Production and pull request previews
+# Deployment and Cloudflare cutover
 
-The repository publishes one GitHub Pages site:
+## Current stage
+
+GitHub Pages remains the live application at <https://antoniotoni.github.io/ksp-deltav/>. Existing Pages builds, publishing and nested preview URLs remain available during review. The Cloudflare deploy and preview jobs require explicit repository variables and protected GitHub environments. The legacy redirect is outside the active workflows. **Keep those jobs disabled until the maintainer approves activation.**
+
+The target is one static Worker named `ksp-deltav` with canonical URL <https://ksp.antoniotoni.com/>. Wrangler is pinned in the lockfile. The Worker uses the Vite `dist/` directory, contains no application script or bindings, and serves static assets directly. On Workers Free, asset requests are free and unlimited. A version can contain 20,000 assets of up to 25 MiB each. Validation checks the packaged file count and size and logs the largest asset. [Cloudflare static asset billing and limits](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/) · [Workers limits](https://developers.cloudflare.com/workers/platform/limits/#static-assets)
+
+## Local validation
+
+```sh
+npm ci
+npm run lint
+npx tsc -b
+npm test
+npm run test:deployment
+VITE_DEPLOY_TARGET=cloudflare npm run build
+VITE_DEPLOY_TARGET=cloudflare npx playwright test --config=playwright.pages.config.ts --project=desktop
+VITE_DEPLOY_TARGET=cloudflare npx playwright test --config=playwright.pages.config.ts --project=mobile
+```
+
+Both production projects use the same root-path output and local Wrangler. Install Chromium with `npx playwright install chromium` if needed. For a root preview, use the same flags in both commands:
+
+```sh
+VITE_DEPLOY_TARGET=cloudflare VITE_PREVIEW_PR_NUMBER=24 npm run build
+VITE_DEPLOY_TARGET=cloudflare VITE_PREVIEW_PR_NUMBER=24 npx playwright test --config=playwright.preview.config.ts
+```
+
+`VITE_DEPLOY_TARGET=cloudflare` selects `/`. `VITE_PREVIEW_PR_NUMBER` identifies and isolates a preview. Those variables are public. `npm run dev` still uses `/` and the default production build remains compatible with Pages until retirement. The Wrangler dev server and `wrangler deploy --dry-run` require no deployment credentials for these static builds.
+
+## Approved first deployment
+
+1. In GitHub **Settings → Environments**, create `cloudflare-production` and `cloudflare-preview`. Permit deployments from `main` only and set reviewers where your GitHub plan supports them. Keep deployment variables unset while setting up.
+2. In Cloudflare **Account API tokens**, create a token with **Account → Workers Scripts → Edit** on the account that owns the Worker. This permission covers static asset uploads and Worker versions/deployments, and the native preview commands use it for creation, updates and deletion. The initial deployment also creates the Worker. The documented policy scopes tokens to an account. The documented token permissions do not provide a per-Worker or preview-only option. Separate production and preview tokens for independent revocation. Each token still needs the documented account capability. Use a separate Cloudflare account if a hard credential boundary is required. The preview workflow itself only invokes named native preview operations on the initialized parent. It never invokes `wrangler deploy`. [Cloudflare token and CI instructions](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/) · [Native Preview CI instructions](https://developers.cloudflare.com/workers/previews/examples/)
+3. Add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` as **environment secrets** in each matching environment. Use the appropriate token in each. No token belongs in Vite, source files, build archives, chat or PR comments. The manual custom-domain step does not require granting CI DNS edit or broad account access.
+4. After approval, set the GitHub repository Actions variable `CLOUDFLARE_PRODUCTION_ENABLED` to `true`. Dispatch **Deploy to Cloudflare Workers** from `main`. Keep Workers Builds and any other Cloudflare automatic production deploy disconnected. The first deploy uses the account’s existing `workers.dev` subdomain. It does not configure the custom domain.
+5. Confirm the build result, `deployment.json` source and build SHA, and the deployed version in Cloudflare. Use the initial Workers URL for staging checks. The gate runs lint, explicit TypeScript, unit and deployment tests, a build, and both complete Playwright projects. It hashes the output before the browser runs and packages it afterward. The protected job checks run and GitHub artifact identity, ZIP digest and safe layout, then rechecks latest `main` inside its deployment lock. It deploys the validated files without rebuilding. Failure before deploy leaves the previous version in place.
+6. After the first verified deploy, enable native Preview URLs in the Worker dashboard if necessary and set `CLOUDFLARE_PREVIEWS_ENABLED` to `true`. Wrangler may provision a missing Worker when asked to create a native preview. The publisher checks for the approved, existing parent first and ignores dashboard Preview Base bindings. Verify the first trusted PR preview, a subsequent update and cleanup before connecting the custom domain.
+
+## Native preview lifecycle
+
+Every PR targeting `main`, including forks, gets read-only validation and root-preview browser smoke tests. Only same-repository PRs upload candidate snapshots. The main-only publisher checks the workflow run, PR state, head and merge identity, archive digest and response policy. It treats the preview archive as static data. It never runs npm or Git from the PR. The job uses trusted configuration and scoped environment credentials. A close event supplies PR metadata only. Per-PR serialization and a current-state recheck prevent delayed events from replacing a newer head or deleting a reopened preview.
+
+Stable `pr-<number>` previews use separate HTTPS origins. A successful update verifies the public deployment receipt, HTTP headers and browser smoke checks before the bot adds or edits its Cloudflare preview comment. The comment records the published SHA. A failed build leaves an existing preview intact. If publishing or live verification fails, inspect the workflow before sharing the URL. The existing comment reports the last confirmed deployment. Rerun the build if the artifact expired, or dispatch **Publish Cloudflare Worker preview** from `main` with the PR number to reconcile the current state. Closing or merging the PR deletes its named preview and its history. Preview URLs are public review links. `noindex`, the restrictive CSP, and PR-local storage keys still apply. GitHub Pages preview comments remain separate during the transition.
+
+## Custom domain, privacy and storage
+
+After approving the deploy and previews, add `ksp.antoniotoni.com` via **Workers & Pages → ksp-deltav → Settings → Domains & Routes → Add → Custom Domain**. Cloudflare manages the host record and HTTPS. Verify that no conflicting record exists and leave unrelated DNS records alone. Check HTTPS, the canonical link, sitemap, sharing image and root assets. Treat the custom domain as the only public URL. Disable the production `workers.dev` alias once the domain is stable if the current Preview URL configuration allows it. Verify that later Wrangler deployments keep the custom domain and intended alias settings. Verify native preview hostnames again. Document and resolve any dashboard or Wrangler routing limitation at that stage. [Cloudflare custom domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)
+
+Use Cloudflare zone **Analytics & Logs → HTTP Traffic**, filtered to hostname `ksp.antoniotoni.com`, for aggregate requests and estimated visitors. Requests count asset loads, refreshes and bots. Sampling and estimates can affect the totals. Infrastructure analytics receive ordinary request metadata such as IP addresses and requested URLs even when a browser blocks analytics scripts. There are no app tracking events, analytics cookies, or persistent identifiers. Mission inputs and custom planet pack files stay in the browser. The **Sources & assumptions → Privacy** section describes the provider and storage behavior. Before cutover, verify provider terms and data processing arrangements, retention options, the appropriate lawful basis and local privacy disclosures. [Cloudflare privacy policy](https://www.cloudflare.com/privacypolicy/) · [Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/)
+
+Keep Web Analytics automatic injection disabled. Browser pageviews, referrers and performance metrics would require a separately reviewed production-only configuration. Review its payload and privacy implications before any decision. Infrastructure analytics alone meet the current requirement. After cutover, use an intentional manual production visit to verify the host-filtered dashboard. Automated checks use local builds or previews. The previous analytics account can be archived or disabled after successful cutover. Preserve historical data unless its owner approves deletion.
+
+The browser does not share local storage between `antoniotoni.github.io` and `ksp.antoniotoni.com`. The application stores imported custom packs (`ksp-deltav:custom-packs:v1`) and Basic/Advanced relay planner mode (`ksp-deltav:relay-planner-mode`). Missions, selected endpoints, camera state and ad hoc calculations are in memory. Before replacing the Pages app, tell users to open **Planet packs → Custom packs**, use each saved pack and choose **Export current pack**. On the new host, import each JSON in **Custom packs** and select Basic or Advanced again. Files stay local. Clearing old site data before exporting removes the recovery copy. Preview storage remains isolated by origin or namespace and is outside this migration.
+
+## Retire Pages only after verified cutover
+
+1. Verify the actual Cloudflare host, HTTPS, previews and cleanup, privacy configuration, recovery and export/import on both desktop and mobile. Announce the storage change in advance. Preserve the old application artifact, the deployed version reference, and the `pages-state` history before retiring Pages jobs. Download or archive the last release artifact if the 90-day Actions retention period may expire.
+2. In a separate approved cutover change, remove `.github/workflows/deploy-pages.yml`, `build-pr-preview.yml` and `publish-pages.yml`. Move `.github/cutover/legacy-pages.yml` into `.github/workflows/legacy-pages.yml` and leave GitHub Pages source set to **GitHub Actions**. Cancel or finish pending consolidated publisher runs before dispatching the redirect. The workflow publishes only the fixed HTML in `.github/cutover/legacy-site/`. It has a canonical, `noindex`, meta refresh and a visible link. The GitHub Pages response itself is HTTP 200. The page does not forward query strings or fragments. Keep the legacy URL and redirect workflow indefinitely.
+3. Make Cloudflare the default build target, update the GitHub repository homepage and public links, and remove the transitional nested path handling, tests and obsolete publisher machinery. Retain the shared archive safety checks used by the Cloudflare publisher. Existing Pages runtime and preview directories are removed by replacing the published site with the redirect-only artifact. Validate the fixed redirect URL with and without query/fragment input and confirm that the old URL serves no app assets.
+4. If a validation job fails, fix and rerun the current trusted `main`. Use the Cloudflare **Deployments** view or `npm exec -- wrangler rollback <version-id>` with an approved production token to recover to a known good version. Pause automatic deployment before deliberate rollback so a pending build cannot immediately undo it. Cloudflare rollback targets the 100 most recent versions, subject to retention. For cutover rollback, restore the preserved Pages application artifact and prior workflows as a separate approved action. The Pages origin still holds users’ browser storage until they clear that site’s data. [Cloudflare rollback](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/)
+
+## Transitional GitHub Pages workflow reference
+
+During the transition, the repository publishes one GitHub Pages site:
 
 | Build | URL |
 | --- | --- |
@@ -167,12 +229,7 @@ project-level file disallows the preview prefix. Crawlers normally read
 prevent indexing. The preview's HTML `noindex` directive is the relevant
 per-page protection; previews must not be treated as private content.
 
-The shared `analyticsEnabled` build gate is false for previews. GoatCounter also
-checks for the exact production origin and path before loading. Preview HTML
-uses a Content Security Policy that blocks fetch, XHR, and beacon connections,
-plus external scripts and images. Frames, workers, and form submissions are
-disabled. Local assets and Material UI styles remain available. See the
-[privacy guide](PRIVACY.md) for tracking and opt-out details.
+Preview HTML uses a Content Security Policy that blocks fetch, XHR, and beacon connections, plus external scripts and images. Frames, workers, and form submissions are disabled. Local assets and Material UI styles remain available. The application does not load a browser analytics script.
 
 App-owned browser storage keys are prefixed per PR, for example
 `ksp-deltav:preview:pr-24:ksp-deltav:relay-planner-mode`. Production keys are

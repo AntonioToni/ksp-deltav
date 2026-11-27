@@ -1,0 +1,163 @@
+import { join } from 'node:path'
+import { lstat, readFile, rename } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { artifactName, downloadSnapshot, project } from './cloudflare-build.mjs'
+import { eligibleRun, positiveInteger, SHA, trustedPullRequest } from './pages-core.mjs'
+
+const previewWorkflow = 'cloudflare-pr-build.yml'
+const marker = '<!-- ksp-deltav-cloudflare-preview -->'
+export const worker = 'ksp-deltav'
+
+function configuration(context) {
+  if (`${context.repo.owner}/${context.repo.repo}` !== project || context.ref !== 'refs/heads/main') throw new Error('Expected trusted main workflow code.')
+  return context.repo
+}
+
+export function sameRepository(pr, repository) {
+  return pr.base?.ref === 'main' && pr.base?.repo?.id === repository.id && pr.head?.repo?.id === repository.id
+    && pr.head.repo.full_name === repository.full_name
+}
+
+export function choosePreviewRun(runs, workflowId, repository, pr) {
+  if (!trustedPullRequest(pr, repository)) return undefined
+  return runs.filter(run => run.status === 'completed' && run.conclusion === 'success'
+    && eligibleRun(run, workflowId, repository, { kind: 'preview', sha: pr.head.sha, branch: pr.head.ref }))
+    .sort((a, b) => b.id - a.id || b.run_attempt - a.run_attempt)[0]
+}
+
+export async function requestNumber({ github, context, core }) {
+  const coordinates = configuration(context)
+  const event = context.payload
+  let number
+  if (context.eventName === 'pull_request_target' && event.action === 'closed'
+    && event.pull_request.head.repo?.full_name === project) number = event.pull_request.number
+  if (context.eventName === 'workflow_dispatch') number = Number(event.inputs.pr_number)
+  if (context.eventName === 'workflow_run') {
+    const run = event.workflow_run
+    const workflow = (await github.rest.actions.getWorkflow({ ...coordinates, workflow_id: previewWorkflow })).data
+    if (run.event !== 'pull_request' || run.workflow_id !== workflow.id || run.head_repository?.full_name !== project) return
+    const associated = (run.pull_requests ?? []).filter(pr => pr.base.ref === 'main')
+    if (associated.length === 1) number = associated[0].number
+    else {
+      const matching = await github.paginate(github.rest.pulls.list, { ...coordinates, head: `${coordinates.owner}:${run.head_branch}`, base: 'main', state: 'open' })
+      if (matching.length === 1) number = matching[0].number
+    }
+  }
+  if (positiveInteger(number)) core.setOutput('number', number)
+}
+
+export async function preparePreview({ github, context, core }, number) {
+  if (!positiveInteger(number)) throw new Error('Invalid PR number.')
+  const coordinates = configuration(context)
+  const repository = (await github.rest.repos.get(coordinates)).data
+  const parameters = { ...coordinates, pull_number: number }
+  const pr = (await github.rest.pulls.get(parameters)).data
+  if (!sameRepository(pr, repository)) return
+  if (pr.state === 'closed') { core.setOutput('cleanup', 'true'); return }
+  const workflow = (await github.rest.actions.getWorkflow({ ...coordinates, workflow_id: previewWorkflow })).data
+  const runs = await github.paginate(github.rest.actions.listWorkflowRuns, { ...coordinates, workflow_id: workflow.id,
+    head_sha: pr.head.sha, event: 'pull_request', status: 'success', per_page: 100 })
+  const run = choosePreviewRun(runs, workflow.id, repository, pr)
+  if (!run) { core.notice('No validated Cloudflare preview for the current PR head.'); return }
+  const identity = { kind: 'preview', sourceSha: pr.head.sha, runId: run.id, runAttempt: run.run_attempt, prNumber: number }
+  const artifacts = (await github.paginate(github.rest.actions.listWorkflowRunArtifacts, { ...coordinates, run_id: run.id, per_page: 100 }))
+    .filter(artifact => artifact.name === artifactName(identity) && !artifact.expired)
+  if (artifacts.length !== 1) throw new Error('Expected exactly one validated artifact from the current preview build.')
+  const destination = join(process.env.RUNNER_TEMP, 'cloudflare-preview')
+  const manifest = await downloadSnapshot(github, coordinates, artifacts[0], destination, identity)
+  if (!SHA.test(manifest.mergeSha) || manifest.buildSha !== manifest.mergeSha || !SHA.test(manifest.baseSha)) throw new Error('Invalid merge commit identity.')
+  const merge = (await github.rest.repos.getCommit({ ...coordinates, ref: manifest.mergeSha })).data
+  if (merge.parents.length !== 2 || merge.parents[0].sha !== manifest.baseSha || merge.parents[1].sha !== pr.head.sha) throw new Error('Preview merge commit does not contain the verified head.')
+  await placeAssets(destination)
+  core.setOutput('source', manifest.sourceSha)
+  core.setOutput('run_id', manifest.runId)
+}
+
+async function placeAssets(directory) {
+  // Workspace comes from trusted main and does not contain a build. Never merge
+  // archive content into the checkout or allow it to supply Wrangler settings.
+  await rename(join(directory, 'site'), 'dist')
+}
+
+export async function prepareProduction({ github, context, core }, inputs) {
+  const coordinates = configuration(context)
+  if (!['push', 'workflow_dispatch'].includes(context.eventName) || inputs.sha !== context.sha || !SHA.test(inputs.sha)) throw new Error('Invalid production run identity.')
+  const runId = Number(process.env.GITHUB_RUN_ID), runAttempt = Number(inputs.attempt)
+  const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, { ...coordinates, run_id: runId, per_page: 100 })
+  const artifact = artifacts.find(candidate => candidate.id === Number(inputs.artifactId))
+  if (!artifact) throw new Error('The validated production artifact is unavailable.')
+  const identity = { kind: 'production', sourceSha: inputs.sha, buildSha: inputs.sha, runId, runAttempt }
+  const directory = join(process.env.RUNNER_TEMP, 'cloudflare-production')
+  const manifest = await downloadSnapshot(github, coordinates, artifact, directory, identity)
+  await placeAssets(directory)
+  core.info(`Verified ${manifest.sourceSha} (${manifest.siteDigest}).`)
+}
+
+export async function isCurrent({ github, context }, kind, sha, number) {
+  const coordinates = configuration(context)
+  if (kind === 'production') return (await github.rest.repos.getBranch({ ...coordinates, branch: 'main' })).data.commit.sha === sha
+  if (!positiveInteger(number)) throw new Error('Invalid PR number.')
+  const repository = (await github.rest.repos.get(coordinates)).data
+  const pr = (await github.rest.pulls.get({ ...coordinates, pull_number: number })).data
+  return sameRepository(pr, repository) && (kind === 'cleanup' ? pr.state === 'closed' : pr.state === 'open' && pr.head.sha === sha)
+}
+
+export function previewUrl(output) {
+  const { preview } = JSON.parse(output)
+  const url = new URL(preview?.urls?.[0])
+  if (url.protocol !== 'https:' || !url.hostname.endsWith('.workers.dev') || url.pathname !== '/'
+    || url.username || url.password || url.port || url.search || url.hash) throw new Error('Unexpected native preview URL.')
+  return url.href
+}
+
+export async function previewCommand(number, source, cleanup = false) {
+  if (!positiveInteger(number) || !cleanup && !SHA.test(source ?? '')) throw new Error('Invalid preview identity.')
+  const { CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token } = process.env
+  if (!/^[a-f0-9]{32}$/.test(account ?? '') || !token) throw new Error('Cloudflare environment credentials are missing.')
+  // Wrangler can provision a parent Worker on preview creation. Check that the
+  // approved parent exists first, and ignore dashboard preview base settings.
+  const endpoint = `https://api.cloudflare.com/client/v4/accounts/${account}/workers/workers/${worker}`
+  const headers = { Authorization: `Bearer ${token}` }
+  const get = path => fetch(path, { headers, redirect: 'error', signal: AbortSignal.timeout(15_000) })
+  const parent = await get(endpoint)
+  if (!parent.ok || !(await parent.json()).success) throw new Error('Cloudflare parent Worker is missing or inaccessible. Confirm the approved bootstrap first.')
+  const name = `pr-${number}`
+  if (cleanup) {
+    const response = await get(`${endpoint}/previews/${name}`)
+    if (!response.ok) {
+      const body = await response.json()
+      if (body.errors?.length && body.errors.every(error => error.code === 10025)) return
+      throw new Error(`Preview cleanup lookup failed (${response.status}).`)
+    }
+    execFileSync('node_modules/.bin/wrangler', ['preview', 'delete', '--worker-name', worker, '--name', name, '--skip-confirmation'], { stdio: 'inherit' })
+    return
+  }
+  if (!(await lstat('dist/deployment.json')).isFile()) throw new Error('Missing validated deployment receipt.')
+  const output = execFileSync('node_modules/.bin/wrangler', ['preview', '--worker-name', worker, '--name', name, '--tag', source,
+    '--message', `PR ${number} source ${source}`, '--ignore-base-config', '--json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] })
+  return previewUrl(output)
+}
+
+export async function verifyLivePreview(url) {
+  const expected = JSON.parse(await readFile('dist/deployment.json', 'utf8'))
+  const response = await fetch(new URL('deployment.json', url), { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15_000) })
+  if (!response.ok || !/noindex/i.test(response.headers.get('x-robots-tag') ?? '')
+    || !/connect-src 'none'/.test(response.headers.get('content-security-policy') ?? '')
+    || JSON.stringify(await response.json()) !== JSON.stringify(expected)) throw new Error('Preview receipt or response headers do not match the validated artifact.')
+}
+
+export async function updatePreviewComment({ github, context }, number, published) {
+  const coordinates = configuration(context)
+  const parameters = { ...coordinates, issue_number: number }
+  const comments = await github.paginate(github.rest.issues.listComments, { ...parameters, per_page: 100 })
+  const owned = comments.filter(comment => comment.user?.login === 'github-actions[bot]' && comment.body?.includes(marker))
+  if (!published && owned.length === 0) return
+  const body = [marker, '### Cloudflare Worker Preview', '', published
+    ? `[Preview · PR #${number}](${published.url})\n\nPublished and smoke tested commit \`${published.sha}\`. [Build](https://github.com/${project}/actions/runs/${published.runId})`
+    : 'Removed because this pull request is closed.'].join('\n')
+  if (owned.length === 0) await github.rest.issues.createComment({ ...parameters, body })
+  else {
+    if (owned[0].body !== body) await github.rest.issues.updateComment({ ...coordinates, comment_id: owned[0].id, body })
+    for (const duplicate of owned.slice(1)) await github.rest.issues.deleteComment({ ...coordinates, comment_id: duplicate.id })
+  }
+}

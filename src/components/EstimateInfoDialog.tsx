@@ -8,6 +8,7 @@ import type { PlanetPack } from '../types/planner'
 import type { DeltaVBudget } from '../utils/budget'
 import type { BudgetBasisSummary } from '../utils/estimateBasis'
 import { basisColors } from './estimatePresentation'
+import { deployment } from '../build/runtime'
 
 export type EstimateSection = 'mission' | 'sources'
 const format = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 })
@@ -78,6 +79,13 @@ function Content({ initialSection, pack, customPack, groups, budget, notices, de
         </Box>)}</Stack>
         <Typography component="h3" sx={{ fontSize: 13, fontWeight: 600 }}>Pack assumptions</Typography>
         <Box component="ul" sx={{ pl: 2.25, my: .75, '& li': { fontSize: 12, lineHeight: 1.5, mb: .75, overflowWrap: 'anywhere' } }}>{pack.assumptions.map((assumption, index) => <li key={index}>{assumption}</li>)}</Box>
+        <Typography component="h3" sx={{ fontSize: 13, fontWeight: 600, mt: 1.5 }}>Privacy</Typography>
+        <Stack spacing={.75} sx={{ mt: .75, '& .MuiTypography-root': { fontSize: 12, lineHeight: 1.5, color: 'text.secondary' } }}>
+          {deployment.target === 'cloudflare' ? <Typography>Cloudflare processes request data such as IP addresses and requested URLs to deliver and protect the site and report aggregate traffic. Request counts include assets and bots and can differ from pageviews. See <Link href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noreferrer">Cloudflare’s privacy policy</Link>.</Typography>
+            : <Typography>This build is served by GitHub Pages. GitHub processes ordinary hosting requests. See <Link href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noreferrer">GitHub’s privacy statement</Link>.</Typography>}
+          <Typography>The planner uses no browser analytics or tracking cookies. Mission inputs and imported packs are processed in your browser. Imported packs and the relay planner mode are saved in local storage for this site. Export packs before clearing site data or moving hosts.</Typography>
+          <Typography>For questions about request data or applicable privacy rights, contact the <Link href="https://github.com/AntonioToni" target="_blank" rel="noreferrer">site maintainer</Link> without posting personal details publicly.</Typography>
+        </Stack>
       </Box>}
     </DialogContent>
   </>
@@ -87,8 +95,7 @@ export default function EstimateInfoDialog(props: Props) {
   return <Dialog open={props.open} onClose={props.onClose} maxWidth="sm" fullWidth aria-labelledby="model-info-heading" sx={{ '& .MuiDialog-paper': { m: 1, width: 'calc(100% - 16px)', maxHeight: 'calc(100dvh - 16px)' } }}>
     <DialogTitle id="model-info-heading" sx={{ px: 1.5, py: 1, fontSize: 16 }}>About these estimates</DialogTitle>
     <Content key={`${props.pack.id}:${props.open}:${props.initialSection}`} {...props} />
-    <DialogActions sx={{ px: 1.5, py: .75, flexShrink: 0, justifyContent: 'space-between' }}>
-      <Link href="https://github.com/AntonioToni/ksp-deltav/blob/main/docs/PRIVACY.md" target="_blank" rel="noreferrer" sx={{ fontSize: 12 }}>Privacy & analytics</Link>
+    <DialogActions sx={{ px: 1.5, py: .75, flexShrink: 0 }}>
       <Button variant="contained" onClick={props.onClose} sx={{ minHeight: 36, px: 2, fontSize: 12 }}>Close</Button>
     </DialogActions>
   </Dialog>

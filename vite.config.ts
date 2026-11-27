@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
-import { deploymentHtml, deploymentRobots, resolveDeploymentContext, type DeploymentContext } from './src/build/deployment.ts'
+import { deploymentHeaders, deploymentHtml, deploymentRobots, resolveDeploymentContext, type DeploymentContext } from './src/build/deployment.ts'
 
 const socialPreviewSource = new URL('./docs/assets/planner-preview.png', import.meta.url)
 
@@ -37,11 +37,21 @@ function socialPreview(): Plugin {
 }
 
 function deploymentAssets(context: DeploymentContext): Plugin {
+  const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${context.canonicalUrl}</loc></url></urlset>\n`
   return {
     name: 'planner-deployment-context',
     transformIndexHtml: { order: 'pre', handler: html => deploymentHtml(html, context) },
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'robots.txt', source: deploymentRobots(context) })
+      if (!context.isPreview) this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap })
+      if (context.target === 'cloudflare') this.emitFile({ type: 'asset', fileName: '_headers', source: deploymentHeaders(context) })
+    },
+    configureServer(server) {
+      server.middlewares.use((request, response, next) => {
+        if (context.isPreview || request.url?.split('?')[0] !== '/sitemap.xml') return next()
+        response.setHeader('Content-Type', 'application/xml; charset=UTF-8')
+        response.end(request.method === 'HEAD' ? undefined : sitemap)
+      })
     },
   }
 }
@@ -52,6 +62,7 @@ export default defineConfig(({ command, isPreview, mode }) => {
   const environment = loadEnv(mode, process.cwd(), 'VITE_')
   const context = resolveDeploymentContext({
     basePath: environment.VITE_BASE_PATH,
+    target: environment.VITE_DEPLOY_TARGET,
     previewPRNumber: environment.VITE_PREVIEW_PR_NUMBER,
     production: command === 'build' || isPreview,
   })

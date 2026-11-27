@@ -1,0 +1,37 @@
+# After approved cutover, move this file to .github/workflows/legacy-pages.yml.
+name: Publish legacy GitHub Pages redirect
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/cutover/legacy-site/**, .github/workflows/legacy-pages.yml]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  redirect:
+    if: github.repository == 'AntonioToni/ksp-deltav' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: .github/cutover/legacy-site/
+      - uses: actions/deploy-pages@v5
+        id: deploy
