@@ -145,7 +145,8 @@ export default function App() {
   const [breakdownLeg, setBreakdownLeg] = useState<'outbound' | 'return'>('outbound')
   const [breakdownStage, setBreakdownStage] = useState(0)
   const [breakdownPage, setBreakdownPage] = useState(0)
-  const [showBreakdown, setShowBreakdown] = useState(false)
+  const [breakdown, setBreakdown] = useState<'closed' | 'open' | 'selecting-endpoint'>('closed')
+  const showBreakdown = breakdown === 'open'
   const [showInfo, setShowInfo] = useState(false)
   const [infoSection, setInfoSection] = useState<EstimateSection>('sources')
   const [breakdownAnchor, setBreakdownAnchor] = useState<HTMLDivElement | null>(null)
@@ -251,7 +252,7 @@ export default function App() {
 
   function openInfo(section: EstimateSection) {
     setInfoSection(section)
-    setShowBreakdown(false)
+    setBreakdown('closed')
     setShowInfo(true)
   }
 
@@ -266,27 +267,27 @@ export default function App() {
     setAtmosphereBodyId(bodyId)
     setShowStops(false)
     setShowPacks(false)
-    setShowBreakdown(false)
+    setBreakdown('closed')
     setShowInfo(false)
     setShowAtmosphere(true)
   }
 
   useEffect(() => {
-    if (!showBreakdown && selection !== 'stop') return
+    if (breakdown === 'closed' && selection !== 'stop') return
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         if (selection === 'stop') {
           setSelection(previousSelection.current)
           setShowStops(true)
         } else {
-          setShowBreakdown(false)
+          setBreakdown(breakdown === 'selecting-endpoint' ? 'open' : 'closed')
           breakdownToggle.current?.focus()
         }
       }
     }
     window.addEventListener('keydown', closeOnEscape)
     return () => window.removeEventListener('keydown', closeOnEscape)
-  }, [showBreakdown, selection])
+  }, [breakdown, selection])
 
   function resetDetails() {
     setBreakdownLeg('outbound')
@@ -305,7 +306,7 @@ export default function App() {
     if (selection !== 'stop') previousSelection.current = selection
     setSelection('stop')
     setShowStops(false)
-    setShowBreakdown(false)
+    setBreakdown('closed')
   }
 
   function selectNode(id: string) {
@@ -319,6 +320,7 @@ export default function App() {
       setShowStops(true)
       return
     }
+    if (breakdown === 'selecting-endpoint') setBreakdown('open')
     if (selection === 'start') {
       setStartId(id)
       setSelection('end')
@@ -346,7 +348,7 @@ export default function App() {
     setAtmosphericPlan(options => reconcileAtmosphericPlan(nextPack, options, !customPacks.some(candidate => candidate.id === nextPack.id)))
     setSelection(nextStart === null ? 'start' : nextEnd === null || selection === 'stop' ? 'end' : selection)
     setShowStops(false)
-    setShowBreakdown(false)
+    setBreakdown('closed')
     setShowAtmosphere(false)
     setShowRelays(false)
     setShowAllowances(false)
@@ -394,7 +396,7 @@ export default function App() {
     setShowRelays(false)
     setMissionMode('one-way')
     resetDetails()
-    setShowBreakdown(false)
+    setBreakdown('closed')
   }
 
   const arrivalNotice = primaryAtmosphericContext ? `${primaryAtmosphericContext.label}.${atmosphericContexts.length > 1 ? ` +${atmosphericContexts.length - 1} other ${atmosphericContexts.length === 2 ? 'body' : 'bodies'}.` : ''}` : null
@@ -452,7 +454,7 @@ export default function App() {
               if (selection === 'stop') setSelection(previousSelection.current)
               setShowStops(false)
               setShowPacks(false)
-              setShowBreakdown(false)
+              setBreakdown('closed')
               setShowAtmosphere(false)
               setShowInfo(false)
               recordPlannerUse('relays-opened')
@@ -515,7 +517,7 @@ export default function App() {
                   <ToggleButton value="custom" aria-label="Custom planet packs" aria-haspopup="dialog" aria-expanded={showPacks} onClick={() => {
                     if (selection === 'stop') setSelection(previousSelection.current)
                     setShowStops(false)
-                    setShowBreakdown(false)
+                    setBreakdown('closed')
                     setShowPacks(true)
                   }} sx={{ flex: '0 0 28px !important', [phoneStyles]: { flex: '0 0 32px !important' } }}><ExtensionOutlined sx={{ fontSize: 17 }} /></ToggleButton>
                 </Tooltip>
@@ -538,7 +540,11 @@ export default function App() {
               const active = selection === endpoint
               return <Box key={endpoint} sx={{ gridColumn: index === 0 ? 1 : 3, gridRow: 1, minWidth: 0 }}>
                 <Tooltip describeChild placement="top" disableInteractive title={nodeId ? <span>{nodesById.get(nodeId)?.label}</span> : ''}>
-                  <Button fullWidth variant="outlined" color={color} aria-label={`Choose ${label.toLowerCase()}`} aria-describedby={`${endpoint}-state`} aria-pressed={selection === endpoint} onClick={() => setSelection(endpoint)} sx={{
+                  <Button fullWidth variant="outlined" color={color} aria-label={`Choose ${label.toLowerCase()}`} aria-describedby={`${endpoint}-state`} aria-pressed={selection === endpoint} onClick={() => {
+                    setSelection(endpoint)
+                    // On phones the open panel can cover the endpoint the user needs to pick.
+                    if (phoneBreakdown && showBreakdown) setBreakdown('selecting-endpoint')
+                  }} sx={{
                     px: 1, py: .75, minHeight: 44, justifyContent: 'flex-start', textAlign: 'left', borderRadius: 1.25, overflow: 'hidden',
                     [portraitDock]: { py: .5 },
                     borderColor: active ? `${color}.main` : 'divider',
@@ -585,7 +591,7 @@ export default function App() {
                 startIcon={<AltRouteRounded />} onClick={() => {
                   recordPlannerUse('mission-stops-opened')
                   if (selection === 'stop') setSelection(previousSelection.current)
-                  setShowBreakdown(false)
+                  setBreakdown('closed')
                   setShowStops(true)
                 }} sx={{ ...routeAction, color: waypointIds.length ? 'success.main' : 'text.secondary', borderColor: 'divider' }}>
                 {selection === 'stop' ? 'Cancel' : <>Stops (<Box component="span" data-testid={waypointIds.length > 0 ? 'stop-count' : undefined}>{waypointIds.length}</Box>)</>}
@@ -616,7 +622,7 @@ export default function App() {
             </Typography>
             <Button ref={breakdownToggle} size="small" aria-expanded={showBreakdown} aria-controls="maneuver-breakdown-panel"
               endIcon={<ExpandMoreRounded sx={{ fontSize: '16px !important', transform: showBreakdown ? 'rotate(180deg)' : undefined }} />}
-              onClick={() => { if (!showBreakdown) recordPlannerUse('mission-breakdown-opened'); setShowBreakdown(!showBreakdown) }}
+              onClick={() => { if (!showBreakdown) recordPlannerUse('mission-breakdown-opened'); setBreakdown(showBreakdown ? 'closed' : 'open') }}
               sx={{ minHeight: 28, px: .5, py: 0, fontSize: 12, whiteSpace: 'nowrap', [phoneStyles]: { minHeight: 32 }, [portraitDock]: { minHeight: 30 }, '& .MuiButton-endIcon': { ml: .25, mr: 0 } }}>
               {showBreakdown ? 'Hide breakdown' : 'Show breakdown'}
             </Button>
@@ -674,7 +680,7 @@ export default function App() {
                 <Typography component="output" data-testid="stage-position" aria-label={`Stage ${stageIndex + 1} of ${stages.length}`} sx={{ fontSize: 11, whiteSpace: 'nowrap', color: '#92d5c6', fontVariantNumeric: 'tabular-nums' }}>{stageIndex + 1} / {stages.length}</Typography>
                 <IconButton aria-label="Next stage" disabled={stageIndex === stages.length - 1} onClick={() => { setBreakdownStage(stageIndex + 1); setBreakdownPage(0) }} size="small" sx={{ p: .25 }}><ChevronRightRounded sx={{ fontSize: 16 }} /></IconButton>
               </>}
-              <IconButton aria-label="Close breakdown" size="small" onClick={() => { setShowBreakdown(false); breakdownToggle.current?.focus() }} sx={{ [compactBreakdown]: { p: .25 } }}><CloseRounded sx={{ fontSize: 16 }} /></IconButton>
+              <IconButton aria-label="Close breakdown" size="small" onClick={() => { setBreakdown('closed'); breakdownToggle.current?.focus() }} sx={{ [compactBreakdown]: { p: .25 } }}><CloseRounded sx={{ fontSize: 16 }} /></IconButton>
             </Stack>
           </Box>
           {route?.status === 'success' && activeLeg && budget ? <>
