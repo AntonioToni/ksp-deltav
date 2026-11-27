@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { writeFileSync } from 'node:fs'
 import { mkdtemp, mkdir, readFile, rm, truncate, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { artifactName, assetLimit, downloadSnapshot, inspectSite, verifySite } from './cloudflare-build.mjs'
-import { choosePreviewRun, isCurrent, previewUrl, sameRepository } from './cloudflare-ci.mjs'
+import { choosePreviewRun, deployProductionVersion, isCurrent, previewUrl, productionOrigin, sameRepository, uploadedVersion, verifyProductionReceipt } from './cloudflare-ci.mjs'
 import { deploymentHeaders, resolveDeploymentContext } from '../../src/build/deployment.ts'
 
 const current = 'a'.repeat(40), prior = 'b'.repeat(40)
@@ -108,6 +109,79 @@ test('accepts only isolated Worker Preview origins', () => {
   for (const url of ['https://ksp.antoniotoni.com/', 'https://workers.dev/', 'https://p.workers.dev/some/path', 'https://p.workers.dev/?mission=1', 'http://p.workers.dev/']) {
     assert.throws(() => previewUrl(wranglerOutput(url)), /Unexpected native preview URL/)
   }
+})
+
+const versionId = 'bbaa1234-1234-1234-1234-123456789abc'
+const wranglerVersion = { type: 'version-upload', version: 1, worker_name: 'ksp-deltav', version_id: versionId }
+
+test('selects just the version uploaded for the expected Worker', () => {
+  const entry = JSON.stringify(wranglerVersion)
+  assert.equal(uploadedVersion(`${JSON.stringify({ type: 'other' })}\n${entry}\n`), versionId)
+  for (const output of [`${entry}\n${entry}`, JSON.stringify({ ...wranglerVersion, worker_name: 'other-worker' }),
+    JSON.stringify({ ...wranglerVersion, version_id: '--dry-run' })]) {
+    assert.throws(() => uploadedVersion(output), /version ID/)
+  }
+})
+
+test('uses only the uploaded version, and leaves traffic alone if paused or stale after upload', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'cloudflare-version-test-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const context = { repo: { owner: 'AntonioToni', repo: 'ksp-deltav' }, ref: 'refs/heads/main', sha: current }
+  const environment = { RUNNER_TEMP: dir, GITHUB_RUN_ID: '12', CLOUDFLARE_PRODUCTION_URL: 'https://ksp.antoniotoni.com/' }
+  for (const scenario of ['paused before upload', 'paused after upload', 'main advanced', 'active']) {
+    let state = scenario === 'paused before upload' ? 'disabled_manually' : 'active'
+    let latest = current
+    const calls = [], outputs = []
+    const github = { rest: { actions: { getWorkflow: async ({ workflow_id }) => {
+      assert.equal(workflow_id, 'cloudflare-production.yml')
+      return { data: { state } }
+    } }, repos: { getBranch: async () => ({ data: { commit: { sha: latest } } }) } } }
+    const core = { notice() {}, info() {}, setOutput: (...args) => outputs.push(args) }
+    const execute = (binary, args, { env }) => {
+      assert.equal(binary, 'node_modules/.bin/wrangler')
+      assert.equal(args[0], 'versions')
+      calls.push(args)
+      if (args[1] === 'upload') {
+        writeFileSync(env.WRANGLER_OUTPUT_FILE_PATH, JSON.stringify(wranglerVersion))
+        if (scenario === 'paused after upload') state = 'disabled_manually'
+        if (scenario === 'main advanced') latest = prior
+      }
+    }
+    await deployProductionVersion({ github, context, core }, { execute, environment })
+    assert.deepEqual(calls.map(args => args[1]), scenario === 'paused before upload' ? [] : scenario === 'active' ? ['upload', 'deploy'] : ['upload'])
+    if (scenario === 'active') {
+      assert.equal(calls[1][2], `${versionId}@100%`)
+      assert.deepEqual(outputs, [['url', environment.CLOUDFLARE_PRODUCTION_URL]])
+    } else assert.deepEqual(outputs, [])
+  }
+})
+
+test('verifies the live receipt against the exact validated bytes at the production or bootstrap origin', async () => {
+  const origin = 'https://ksp.antoniotoni.com/'
+  assert.equal(productionOrigin('https://ksp-deltav.account.workers.dev/'), 'https://ksp-deltav.account.workers.dev/')
+  for (const candidate of ['', 'https://pr-9-ksp-deltav.account.workers.dev/', `${origin}other/`, 'http://ksp.antoniotoni.com/']) {
+    assert.throws(() => productionOrigin(candidate), /CLOUDFLARE_PRODUCTION_URL/)
+  }
+  const expected = `${JSON.stringify({ sourceSha: current, siteDigest: prior })}\n`
+  await verifyProductionReceipt(origin, expected, async (url, options) => {
+    assert.equal(url.href, `${origin}deployment.json`)
+    assert.equal(options.redirect, 'error')
+    return new Response(expected)
+  })
+  await assert.rejects(verifyProductionReceipt(origin, expected, async () => new Response(expected.replace(current, prior))), /differs/)
+  await assert.rejects(verifyProductionReceipt(origin, expected, async () => new Response(expected, { status: 404 })), /differs/)
+})
+
+test('keeps staging usable without declaring an app script or managed routes', async () => {
+  const config = JSON.parse(await readFile(new URL('../../wrangler.jsonc', import.meta.url), 'utf8'))
+  assert.equal(config.name, 'ksp-deltav')
+  assert.equal(config.workers_dev, true)
+  assert.equal(config.preview_urls, true)
+  assert.deepEqual(config.previews, {})
+  assert.deepEqual(config.assets, { directory: './dist' })
+  assert.equal(config.main, undefined)
+  assert.equal(config.routes, undefined)
+  assert.equal(config.route, undefined)
 })
 
 test('keeps the legacy redirect inert until cutover and uses a fixed canonical destination', async () => {

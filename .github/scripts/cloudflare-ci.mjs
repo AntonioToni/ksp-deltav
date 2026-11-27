@@ -1,10 +1,12 @@
 import { join } from 'node:path'
-import { lstat, readFile, rename } from 'node:fs/promises'
+import { lstat, mkdtemp, readFile, rename } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { artifactName, downloadSnapshot, project } from './cloudflare-build.mjs'
 import { eligibleRun, positiveInteger, SHA, trustedPullRequest } from './pages-core.mjs'
+import { cloudflareUrl } from '../../src/build/deployment.ts'
 
 const previewWorkflow = 'cloudflare-pr-build.yml'
+const productionWorkflow = 'cloudflare-production.yml'
 const marker = '<!-- ksp-deltav-cloudflare-preview -->'
 export const worker = 'ksp-deltav'
 
@@ -100,6 +102,59 @@ export async function isCurrent({ github, context }, kind, sha, number) {
   const repository = (await github.rest.repos.get(coordinates)).data
   const pr = (await github.rest.pulls.get({ ...coordinates, pull_number: number })).data
   return sameRepository(pr, repository) && (kind === 'cleanup' ? pr.state === 'closed' : pr.state === 'open' && pr.head.sha === sha)
+}
+
+export async function productionMayDeploy({ github, context }, sha) {
+  const coordinates = configuration(context)
+  // Repository variables can be captured when a run is queued. Read the
+  // workflow's current state through Actions Read at the traffic switch.
+  const workflow = (await github.rest.actions.getWorkflow({ ...coordinates, workflow_id: productionWorkflow })).data
+  return workflow.state === 'active' && await isCurrent({ github, context }, 'production', sha)
+}
+
+export function productionOrigin(value) {
+  if (value === cloudflareUrl) return value
+  if (/^https:\/\/ksp-deltav\.[a-z0-9-]+\.workers\.dev\/$/.test(value ?? '')) return value
+  throw new Error('CLOUDFLARE_PRODUCTION_URL must be the canonical domain or the exact bootstrap Worker origin, ending in /.')
+}
+
+export function uploadedVersion(output) {
+  const records = output.trim().split('\n').map(line => JSON.parse(line))
+    .filter(record => record.type === 'version-upload')
+  if (records.length !== 1 || records[0].worker_name !== worker
+    || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(records[0].version_id ?? '')) {
+    throw new Error('Wrangler did not report one version ID for the expected Worker.')
+  }
+  return records[0].version_id
+}
+
+export async function deployProductionVersion({ github, context, core }, { execute = execFileSync, environment = process.env } = {}) {
+  if (!SHA.test(context.sha)) throw new Error('Invalid source SHA.')
+  const { RUNNER_TEMP, GITHUB_RUN_ID, CLOUDFLARE_PRODUCTION_URL } = environment
+  const url = productionOrigin(CLOUDFLARE_PRODUCTION_URL)
+  if (!await productionMayDeploy({ github, context }, context.sha)) {
+    core.notice('Production workflow is paused or main has advanced. Skipping upload.')
+    return
+  }
+  const directory = await mkdtemp(join(RUNNER_TEMP, 'wrangler-version-'))
+  const output = join(directory, 'output.jsonl')
+  const message = `Validated main ${context.sha} (Actions run ${GITHUB_RUN_ID})`
+  const run = (args, env = environment) => execute('node_modules/.bin/wrangler', args, { env, stdio: 'inherit' })
+  run(['versions', 'upload', '--name', worker, '--message', message], { ...environment, WRANGLER_OUTPUT_FILE_PATH: output })
+  const version = uploadedVersion(await readFile(output, 'utf8'))
+  if (!await productionMayDeploy({ github, context }, context.sha)) {
+    core.notice(`Production workflow is paused or main has advanced. Version ${version} was uploaded without switching traffic.`)
+    return
+  }
+  run(['versions', 'deploy', `${version}@100%`, '--name', worker, '--message', message, '--yes'])
+  core.setOutput('url', url)
+  core.info(`Cloudflare switched production traffic to ${version}. The public receipt will be checked next.`)
+}
+
+export async function verifyProductionReceipt(origin, expected, request = fetch) {
+  const url = new URL('deployment.json', productionOrigin(origin))
+  const response = await request(url, { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(10_000) })
+  if (!response.ok || await response.text() !== expected) throw new Error('Live production receipt differs from the validated artifact.')
 }
 
 export function previewUrl(output) {
