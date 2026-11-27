@@ -46,10 +46,12 @@ test('exposes modern parking altitudes above the affected atmospheres', async ({
   await expect(page.locator('[data-node-id]')).toHaveCount(96)
 })
 
-test('explains the analytic model and the atmospheric allowances behind the visible notice', async ({ page }) => {
-  await button(page, 'Calculated estimates').click()
+test('explains the analytic model and the atmospheric allowances behind the source notice', async ({ page }) => {
+  const phone = page.viewportSize()!.width < 600
+  await button(page, phone ? 'Model assumptions and data sources' : 'Calculated estimates').click()
   const info = page.getByRole('dialog', { name: 'About these estimates', exact: true })
   await expect(info).toBeVisible()
+  if (phone) await expect(info.getByText('Calculated estimates', { exact: true })).toBeVisible()
   await expect(info).toContainText('OPM 2.2.12')
   await expect(info).toContainText("Thatmo's backward orbit")
   await expect(info).toContainText('half the nominal sphere-of-influence radius')

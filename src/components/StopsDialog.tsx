@@ -4,6 +4,7 @@ import {
   IconButton, Stack, TextField, Tooltip, Typography,
 } from '@mui/material'
 import { surfaces } from '../theme'
+import { phoneStyles } from '../responsive'
 import ArrowUpwardRounded from '@mui/icons-material/ArrowUpwardRounded'
 import ArrowDownwardRounded from '@mui/icons-material/ArrowDownwardRounded'
 import CloseRounded from '@mui/icons-material/CloseRounded'
@@ -24,6 +25,7 @@ interface StopsDialogProps {
 
 const maxStops = 4
 const landscape = '@media (min-width: 600px) and (max-height: 500px)'
+const stopAction = { p: .5, width: 32, height: 32, [phoneStyles]: { width: 40, height: 40 } } as const
 
 function StopsContent({ pack, waypointIds, startId, endId, onChange, onSelectOnMap }: Omit<StopsDialogProps, 'open' | 'onClose'>) {
   const [selected, setSelected] = useState<RouteNode | null>(null)
@@ -73,17 +75,17 @@ function StopsContent({ pack, waypointIds, startId, endId, onChange, onSelectOnM
               <Stack direction="row" spacing={0}>
                 <Tooltip title={<span>{index === 0 ? 'Already the first stop' : 'Move up'}</span>} describeChild disableInteractive>
                   <Box component="span" sx={{ display: 'inline-flex' }}>
-                    <IconButton size="small" aria-label={`Move stop ${index + 1} up`} disabled={index === 0} onClick={() => move(index, -1)} sx={{ p: .5, width: 32, height: 32 }}><ArrowUpwardRounded sx={{ fontSize: 16 }} /></IconButton>
+                    <IconButton size="small" aria-label={`Move stop ${index + 1} up`} disabled={index === 0} onClick={() => move(index, -1)} sx={stopAction}><ArrowUpwardRounded sx={{ fontSize: 16 }} /></IconButton>
                   </Box>
                 </Tooltip>
                 <Tooltip title={<span>{index === waypointIds.length - 1 ? 'Already the last stop' : 'Move down'}</span>} describeChild disableInteractive>
                   <Box component="span" sx={{ display: 'inline-flex' }}>
-                    <IconButton size="small" aria-label={`Move stop ${index + 1} down`} disabled={index === waypointIds.length - 1} onClick={() => move(index, 1)} sx={{ p: .5, width: 32, height: 32 }}><ArrowDownwardRounded sx={{ fontSize: 16 }} /></IconButton>
+                    <IconButton size="small" aria-label={`Move stop ${index + 1} down`} disabled={index === waypointIds.length - 1} onClick={() => move(index, 1)} sx={stopAction}><ArrowDownwardRounded sx={{ fontSize: 16 }} /></IconButton>
                   </Box>
                 </Tooltip>
                 <Tooltip title={<span>Remove stop</span>} describeChild disableInteractive>
                   <Box component="span" sx={{ display: 'inline-flex' }}>
-                    <IconButton size="small" aria-label={`Remove stop ${index + 1}`} onClick={() => onChange(waypointIds.filter((_, row) => row !== index))} sx={{ p: .5, width: 32, height: 32, '&:hover': { color: '#f0b9aa', bgcolor: '#d98b7520' } }}><CloseRounded sx={{ fontSize: 16 }} /></IconButton>
+                    <IconButton size="small" aria-label={`Remove stop ${index + 1}`} onClick={() => onChange(waypointIds.filter((_, row) => row !== index))} sx={{ ...stopAction, '&:hover': { color: '#f0b9aa', bgcolor: '#d98b7520' } }}><CloseRounded sx={{ fontSize: 16 }} /></IconButton>
                   </Box>
                 </Tooltip>
               </Stack>
@@ -94,7 +96,7 @@ function StopsContent({ pack, waypointIds, startId, endId, onChange, onSelectOnM
       <Box sx={{ minWidth: 0 }}>
         <Stack direction="row" spacing={.75} sx={{ alignItems: 'center' }}>
           <Autocomplete<RouteNode> fullWidth size="small" options={pack.nodes} value={selected} onChange={(_, value) => setSelected(value)} getOptionLabel={option => option.label} getOptionKey={option => option.id} isOptionEqualToValue={(option, value) => option.id === value.id} disabled={atLimit} renderInput={params => <TextField {...params} label="Choose a stop" />} sx={{ minWidth: 0, '& .MuiInputBase-root': { fontSize: 12 }, '& .MuiInputLabel-root': { fontSize: 12 } }} slotProps={{ listbox: { sx: { fontSize: 12 } } }} />
-          <Button size="small" variant="outlined" aria-label="Add stop" disabled={!selected || atLimit} onClick={add} sx={{ minWidth: 36, minHeight: 36, px: .5 }}><AddRounded sx={{ fontSize: 20 }} /></Button>
+          <Button size="small" variant="outlined" aria-label="Add stop" disabled={!selected || atLimit} onClick={add} sx={{ minWidth: 36, minHeight: 36, px: .5, [phoneStyles]: { minWidth: 44, minHeight: 44 } }}><AddRounded sx={{ fontSize: 20 }} /></Button>
         </Stack>
         <Button size="small" startIcon={<TouchAppRounded sx={{ fontSize: '17px !important' }} />} disabled={atLimit} onClick={onSelectOnMap} sx={{ fontSize: 12, minHeight: 32, mt: .5, px: .5 }}>Select stop on map</Button>
         {atLimit && <Typography role="status" sx={{ fontSize: 11, color: 'text.secondary', mt: .25 }}>All four stops are in use.</Typography>}

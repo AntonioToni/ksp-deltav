@@ -5,6 +5,7 @@ import { pathPercent, pathRate } from '../utils/formatPathMetrics'
 import type { PathRadio, PathSelectionMode } from '../utils/signalPath'
 import { SignalSection } from './SignalEnvelope'
 import SignalAlignmentMetrics, { AlignmentText } from './SignalAlignmentMetrics'
+import { phone } from '../responsive'
 import { signalPanel } from './signalPanel'
 import SignalPathComparison from './SignalPathComparison'
 
@@ -73,8 +74,8 @@ const blockageMessages = [
   'Every sampled configuration at this alignment had blockage.',
   'Some sampled configurations at this alignment had blockage.',
 ]
-const grid = { left: 49, right: 626, top: 12, bottom: 162, width: 640, height: 203 }
-const x = (angle: number) => grid.left + angle / 360 * (grid.right - grid.left)
+const standardGrid = { left: 49, right: 626, top: 12, bottom: 162, width: 640, height: 203 }
+const phoneGrid = { left: 40, right: 325, top: 12, bottom: 149, width: 336, height: 190 }
 const colors = { band: '#92d5c6', direct: '#82b9ea', block: '#e7bd7b' }
 const label = { signal: 'Signal', efficiency: 'Efficiency', science: 'Science' }
 
@@ -84,6 +85,9 @@ export default function SignalPathEnvelope({ envelope, radio, mode, alignment, o
 }) {
   const [selectedMetric, setMetric] = useState<PathMetric>('signal')
   const gradient = useId()
+  const narrow = useMediaQuery(phone)
+  const grid = narrow ? phoneGrid : standardGrid
+  const x = (angle: number) => grid.left + angle / 360 * (grid.right - grid.left)
   const best = mode === 'best'
   const field = best ? 'best' : 'route'
   const route = envelope.total[field]
@@ -177,10 +181,10 @@ export default function SignalPathEnvelope({ envelope, radio, mode, alignment, o
       </Typography>
       <Box component="svg" viewBox={`0 0 ${grid.width} ${grid.height}`} role="img" aria-label={`${label[metric]} envelope · ${scope >= 0 ? radio.hops[scope]!.name : best ? 'Best available path' : 'Forced relay path'}`} aria-describedby={`${gradient}-description`}
         data-testid="signal-path-envelope-chart" data-metric={metric} data-scope={scope} data-path-mode={mode}
-        onPointerDown={event => {
+        onClick={event => {
           const bounds = event.currentTarget.getBoundingClientRect()
           onAlignment(Math.round(Math.max(0, Math.min(360, ((event.clientX - bounds.left) / bounds.width * grid.width - grid.left) * 360 / (grid.right - grid.left)))))
-        }} sx={{ display: 'block', width: '100%', fontSize: { xs: 20, sm: 13 }, cursor: 'crosshair', touchAction: 'pan-y' }}>
+        }} sx={{ display: 'block', width: '100%', fontSize: narrow ? 13.5 : 13, cursor: 'crosshair', touchAction: 'pan-y' }}>
         <desc id={`${gradient}-description`}>Sampled performance at the shared connection alignment. Use Explore orbital alignment to choose an angle with the keyboard.</desc>
         <defs><linearGradient id={gradient} x2="0" y2="1"><stop stopColor={colors.band} stopOpacity=".34" /><stop offset="100%" stopColor={colors.band} stopOpacity=".1" /></linearGradient></defs>
         {[0, .25, .5, .75, 1].map(t => <g key={t}>
@@ -189,7 +193,7 @@ export default function SignalPathEnvelope({ envelope, radio, mode, alignment, o
         </g>)}
         {[0, 90, 180, 270, 360].map(angle => <g key={angle}>
           <line x1={x(angle)} x2={x(angle)} y1={grid.top} y2={grid.bottom} stroke="#304259" strokeDasharray="3 5" />
-          <text x={x(angle)} y={grid.bottom + 15} textAnchor={angle === 360 ? 'end' : angle === 0 ? 'start' : 'middle'} fill="#a8bad0">{angle}°</text>
+          <text data-alignment-tick={angle} x={x(angle)} y={grid.bottom + 15} textAnchor={angle === 360 ? 'end' : angle === 0 ? 'start' : 'middle'} fill="#a8bad0">{angle}°</text>
           {angle % 180 === 0 && <text x={x(angle)} y={grid.bottom + 34} textAnchor={angle === 360 ? 'end' : angle === 0 ? 'start' : 'middle'} fill="#a8bad0">{angle === 180 ? 'Opposite sides' : 'Same side'}</text>}
         </g>)}
         {blocks.map(({ start, end }) => <rect key={start} x={x(Math.max(0, start - .5))} y={grid.top}

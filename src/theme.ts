@@ -1,4 +1,5 @@
 import { alpha, createTheme } from '@mui/material/styles'
+import { phoneStyles } from './responsive'
 
 export const surfaces = {
   canvas: '#080d17',
@@ -48,13 +49,22 @@ export const theme = createTheme({
     MuiPaper: { defaultProps: { elevation: 0 }, styleOverrides: {
       root: { backgroundImage: 'none', border: `1px solid ${surfaces.border}` },
     } },
+    MuiDialogActions: { styleOverrides: { root: {
+      [phoneStyles]: { '& .MuiButton-root': { minHeight: 44 } },
+    } } },
+    MuiDialogTitle: { styleOverrides: { root: {
+      [phoneStyles]: { '& .MuiIconButton-root': { minWidth: 44, minHeight: 44 } },
+    } } },
+    MuiDialogContent: { styleOverrides: { root: {
+      [phoneStyles]: { overscrollBehaviorY: 'contain', '& input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), & textarea': { fontSize: 16 } },
+    } } },
     MuiMenu: { styleOverrides: {
       paper: { backgroundColor: surfaces.overlay, boxShadow: '0 5px 16px #0005' },
       list: { paddingBlock: 4 },
     } },
     MuiDialog: { styleOverrides: { paper: { borderRadius: 14 } } },
     MuiMenuItem: { styleOverrides: {
-      root: { '&.Mui-selected': { backgroundColor: surfaces.selected, boxShadow: 'inset 2px 0 #72c7f0' } },
+      root: { [phoneStyles]: { minHeight: 44 }, '&.Mui-selected': { backgroundColor: surfaces.selected, boxShadow: 'inset 2px 0 #72c7f0' } },
     } },
     MuiButtonBase: { styleOverrides: {
       root: { '&.Mui-focusVisible': { ...focus, zIndex: 1 }, '@media (prefers-reduced-motion: reduce)': { transition: 'none' } },

@@ -69,6 +69,7 @@ function Content({ initialSection, pack, customPack, groups, budget, notices, de
         </> : <Typography sx={{ fontSize: 13, lineHeight: 1.5 }}>Choose an origin and destination with a route between them to inspect the budget. Sources & assumptions explains the active pack.</Typography>}
       </Box> : <Box role="tabpanel" id="estimate-sources-panel" aria-labelledby="estimate-sources-tab">
         <Typography sx={{ fontSize: 13, lineHeight: 1.5, mb: 1.25 }}>{pack.description}</Typography>
+        {!customPack && pack.dataNotice && <Typography sx={{ display: { xs: 'block', sm: 'none' }, mb: 1.25, fontSize: 12, color: 'secondary.main', overflowWrap: 'anywhere' }}>{pack.dataNotice}</Typography>}
         {customPack && <Typography sx={{ fontSize: 12, lineHeight: 1.5, mb: 1.25, color: 'secondary.main' }}>Custom pack · The pack author supplies its Delta-V figures and source information.</Typography>}
         <Typography sx={{ fontSize: 12, lineHeight: 1.5, color: 'text.secondary', mb: 1.25 }}>Map figures come from published Delta-V maps. Calculated estimates use simplified orbits. Both are planning guides, rather than predictions for a particular craft or launch date. This mission shows which figures your budget uses.</Typography>
         <Stack spacing={1} sx={{ mb: 1.5 }}>{pack.sources.map(source => <Box key={source.id}>

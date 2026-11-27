@@ -43,6 +43,7 @@ import { atmosphericRouteContexts } from './utils/atmosphericContext'
 import { deployment } from './build/runtime'
 import { trackAnalyticsEvent, type AnalyticsEvent, type SystemEvent } from './build/analytics'
 import { surfaces } from './theme'
+import { phone, phoneStyles, shortLandscape } from './responsive'
 
 const format = new Intl.NumberFormat('en-US')
 function systemEvent(packId: string): SystemEvent {
@@ -63,17 +64,27 @@ const selectorGroupStyles = {
   '& .MuiToggleButtonGroup-grouped': { flex: 1, minWidth: 0, m: 0, border: '1px solid transparent', borderRadius: '10px !important' },
   '& .MuiToggleButton-root': {
     minHeight: 32, px: .25, py: .5, gap: .75, fontSize: 12, lineHeight: 1.2, fontWeight: 500, whiteSpace: 'nowrap',
+    [phoneStyles]: { minHeight: 40, whiteSpace: 'normal' },
   },
 } as const
 
 const wideDock = '@media (min-width: 700px), (min-width: 600px) and (max-height: 500px)'
 const narrowDock = '@media (max-width: 359px)'
 const desktopDock = '@media (min-width: 900px)'
+const portraitDock = `${phoneStyles} and (orientation: portrait)`
+const landscapeStyles = `@media ${shortLandscape}`
 const desktopDockInset = 'max(20px, (100% - 1440px) / 2)'
 const headerButton = {
   minWidth: 30, minHeight: 30, px: { xs: .5, sm: 1 }, gap: .5, borderRadius: '999px', whiteSpace: 'nowrap',
   color: 'text.secondary', border: '1px solid', borderColor: 'divider',
   '&:hover': { color: 'text.primary', bgcolor: surfaces.control, borderColor: surfaces.controlBorder },
+  [phoneStyles]: {
+    minWidth: 44, minHeight: 44, borderColor: 'transparent', bgcolor: 'transparent', px: .65, isolation: 'isolate',
+    '&::before': { content: '""', position: 'absolute', inset: '5px 0', border: '1px solid', borderColor: 'divider', borderRadius: '999px', pointerEvents: 'none' },
+    '&:hover': { borderColor: 'transparent', bgcolor: 'transparent', '&::before': { borderColor: surfaces.controlBorder } },
+    '&[data-assistance-state="custom"]::before': { bgcolor: surfaces.selected, zIndex: -1 },
+  },
+  [narrowDock]: { px: .375, gap: .25 },
 } as const
 
 const routeStatusText = {
@@ -90,6 +101,7 @@ const routeAction = {
 
 export default function App() {
   const compactDetails = useMediaQuery('(max-width: 699px), (max-height: 750px)')
+  const phoneBreakdown = useMediaQuery(phone)
   const [customPackState, setCustomPackState] = useState(() => {
     try { return readCustomPacks(window.localStorage) }
     catch { return { packs: [] as PlanetPack[], warning: 'Browser storage is unavailable. Imported packs will work for this session; export a copy to keep them.' } }
@@ -133,7 +145,8 @@ export default function App() {
   const [breakdownLeg, setBreakdownLeg] = useState<'outbound' | 'return'>('outbound')
   const [breakdownStage, setBreakdownStage] = useState(0)
   const [breakdownPage, setBreakdownPage] = useState(0)
-  const [showBreakdown, setShowBreakdown] = useState(false)
+  const [breakdown, setBreakdown] = useState<'closed' | 'open' | 'selecting-endpoint'>('closed')
+  const showBreakdown = breakdown === 'open'
   const [showInfo, setShowInfo] = useState(false)
   const [infoSection, setInfoSection] = useState<EstimateSection>('sources')
   const [breakdownAnchor, setBreakdownAnchor] = useState<HTMLDivElement | null>(null)
@@ -239,7 +252,7 @@ export default function App() {
 
   function openInfo(section: EstimateSection) {
     setInfoSection(section)
-    setShowBreakdown(false)
+    setBreakdown('closed')
     setShowInfo(true)
   }
 
@@ -254,27 +267,27 @@ export default function App() {
     setAtmosphereBodyId(bodyId)
     setShowStops(false)
     setShowPacks(false)
-    setShowBreakdown(false)
+    setBreakdown('closed')
     setShowInfo(false)
     setShowAtmosphere(true)
   }
 
   useEffect(() => {
-    if (!showBreakdown && selection !== 'stop') return
+    if (breakdown === 'closed' && selection !== 'stop') return
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         if (selection === 'stop') {
           setSelection(previousSelection.current)
           setShowStops(true)
         } else {
-          setShowBreakdown(false)
+          setBreakdown(breakdown === 'selecting-endpoint' ? 'open' : 'closed')
           breakdownToggle.current?.focus()
         }
       }
     }
     window.addEventListener('keydown', closeOnEscape)
     return () => window.removeEventListener('keydown', closeOnEscape)
-  }, [showBreakdown, selection])
+  }, [breakdown, selection])
 
   function resetDetails() {
     setBreakdownLeg('outbound')
@@ -293,7 +306,7 @@ export default function App() {
     if (selection !== 'stop') previousSelection.current = selection
     setSelection('stop')
     setShowStops(false)
-    setShowBreakdown(false)
+    setBreakdown('closed')
   }
 
   function selectNode(id: string) {
@@ -307,6 +320,7 @@ export default function App() {
       setShowStops(true)
       return
     }
+    if (breakdown === 'selecting-endpoint') setBreakdown('open')
     if (selection === 'start') {
       setStartId(id)
       setSelection('end')
@@ -334,7 +348,7 @@ export default function App() {
     setAtmosphericPlan(options => reconcileAtmosphericPlan(nextPack, options, !customPacks.some(candidate => candidate.id === nextPack.id)))
     setSelection(nextStart === null ? 'start' : nextEnd === null || selection === 'stop' ? 'end' : selection)
     setShowStops(false)
-    setShowBreakdown(false)
+    setBreakdown('closed')
     setShowAtmosphere(false)
     setShowRelays(false)
     setShowAllowances(false)
@@ -382,7 +396,7 @@ export default function App() {
     setShowRelays(false)
     setMissionMode('one-way')
     resetDetails()
-    setShowBreakdown(false)
+    setBreakdown('closed')
   }
 
   const arrivalNotice = primaryAtmosphericContext ? `${primaryAtmosphericContext.label}.${atmosphericContexts.length > 1 ? ` +${atmosphericContexts.length - 1} other ${atmosphericContexts.length === 2 ? 'body' : 'bodies'}.` : ''}` : null
@@ -403,28 +417,35 @@ export default function App() {
     : routeStatus
 
   return (
-    <Box sx={{ width: '100%', height: '100dvh', display: 'grid', gridTemplateRows: '44px minmax(0, 1fr) auto', overflow: 'hidden', '@media (max-height: 500px)': { gridTemplateRows: '34px minmax(0, 1fr) auto' } }}>
+    <Box sx={{ width: '100%', height: '100dvh', display: 'grid', gridTemplateRows: '44px minmax(0, 1fr) auto', overflow: 'hidden', '@media (max-height: 500px)': { gridTemplateRows: '34px minmax(0, 1fr) auto' },
+      [phoneStyles]: { gridTemplateRows: '48px minmax(0, 1fr) auto' },
+      [landscapeStyles]: { gridTemplateRows: '40px minmax(0, 1fr) auto' },
+      pt: 'env(safe-area-inset-top)', pb: 'env(safe-area-inset-bottom)',
+      pl: 'env(safe-area-inset-left)', pr: 'env(safe-area-inset-right)' }}>
       <Box component="header" sx={{ minWidth: 0, borderBottom: '1px solid', borderColor: 'divider', bgcolor: surfaces.header }}>
-        <Box sx={{ width: '100%', maxWidth: 1800, height: '100%', mx: 'auto', minWidth: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: { xs: 1.25, sm: 2.5 }, gap: 1 }}>
-        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0, flex: '1 1 auto' }}>
-          <RocketLaunchRounded sx={{ color: 'primary.main', fontSize: 21, flexShrink: 0 }} />
+        <Box sx={{ width: '100%', maxWidth: 1800, height: '100%', mx: 'auto', minWidth: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: { xs: 1.25, sm: 2.5 }, gap: 1, [phoneStyles]: { px: .75, gap: .5 } }}>
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0, flex: '1 1 auto',
+          [phoneStyles]: { '& > :not(style) ~ :not(style)': { ml: 0 } },
+        }}>
+          <RocketLaunchRounded sx={{ color: 'primary.main', fontSize: 21, flexShrink: 0, [phoneStyles]: { display: 'none' } }} />
           <Box sx={{ minWidth: 0 }}>
-            <Typography component="h1" sx={{ minWidth: 0, fontWeight: 700, fontSize: { xs: 14, sm: 16 }, letterSpacing: '-.015em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>KSP DeltaV Planner</Typography>
+            <Typography component="h1" sx={{ minWidth: 0, fontWeight: 700, fontSize: { xs: 14, sm: 16 }, letterSpacing: '-.015em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+              [phoneStyles]: { whiteSpace: 'normal', lineHeight: 1.15, fontSize: 13 } }}><Box component="span" sx={{ whiteSpace: 'nowrap' }}>KSP DeltaV</Box> Planner</Typography>
             {deployment.isPreview && <Typography component="span" data-testid="preview-build-badge" sx={{ display: 'block', fontSize: 10, lineHeight: 1.1, color: '#e7bd7b', whiteSpace: 'nowrap' }}>Preview · PR #{deployment.previewPRNumber}</Typography>}
           </Box>
         </Stack>
-        <Stack direction="row" spacing={{ xs: .5, sm: 1 }} sx={{ alignItems: 'center', minWidth: 0, flexShrink: 0 }}>
+        <Stack direction="row" spacing={{ xs: .5, sm: 1 }} sx={{ alignItems: 'center', minWidth: 0, flexShrink: 0, [phoneStyles]: { '& > :not(style) ~ :not(style)': { ml: .25 } } }}>
           <Tooltip disableInteractive title={`${assistanceState === 'default' ? 'Using the built-in Kerbin landing default.' : assistanceState === 'custom' ? 'Using your landing or capture choices.' : 'Using reference arrival budgets.'} Choose atmospheric landing, a custom engine-burn budget, or atmospheric orbital capture. Only supported arrival maneuvers change.`}>
             <Box role="note" aria-label="Aerobraking legend">
             <Button aria-label="Landing & Capture" aria-haspopup="dialog" aria-expanded={showAtmosphere} data-assistance-state={assistanceState} onClick={() => openAtmosphere()} sx={{ ...headerButton, color: assistanceState === 'custom' ? 'primary.light' : 'text.primary', bgcolor: assistanceState === 'custom' ? surfaces.selected : undefined }}>
               <ParaglidingRounded sx={{ fontSize: 17 }} />
-              <Typography component="span" sx={{ fontSize: 10, lineHeight: 1.4 }}>
+              <Typography component="span" sx={{ fontSize: 10, lineHeight: 1.4, [phoneStyles]: { fontSize: 11 } }}>
                 <Box component="span" sx={{ display: { xs: 'none', md: 'inline' } }}>Landing &amp; Capture</Box>
-                <Box component="span" sx={{ display: 'none', '@media (min-width: 360px) and (max-width: 899px)': { display: 'inline' } }}>Landing</Box>
+                <Box component="span" sx={{ display: 'inline', '@media (min-width: 900px)': { display: 'none' } }}>Landing</Box>
               </Typography>
-              <Box component="span" sx={{ width: 5, height: 5, borderRadius: '50%', bgcolor: assistanceState === 'custom' ? '#73c8fa' : assistanceState === 'default' ? '#92d5c6' : '#7c899f', flexShrink: 0 }} />
+              <Box component="span" sx={{ width: 5, height: 5, borderRadius: '50%', bgcolor: assistanceState === 'custom' ? '#73c8fa' : assistanceState === 'default' ? '#92d5c6' : '#7c899f', flexShrink: 0, [phoneStyles]: { width: 4, height: 4 } }} />
               <Box component="span" sx={{ display: 'none', '@media (min-width: 1100px)': { display: 'inline' }, fontSize: 9, color: 'text.secondary' }}>{assistanceState === 'default' ? 'Default' : assistanceState === 'custom' ? 'Custom' : 'Reference'}</Box>
-              <ExpandMoreRounded sx={{ fontSize: 14 }} />
+              <ExpandMoreRounded sx={{ fontSize: 14, [phoneStyles]: { display: 'none' } }} />
             </Button>
             </Box>
           </Tooltip>
@@ -433,14 +454,14 @@ export default function App() {
               if (selection === 'stop') setSelection(previousSelection.current)
               setShowStops(false)
               setShowPacks(false)
-              setShowBreakdown(false)
+              setBreakdown('closed')
               setShowAtmosphere(false)
               setShowInfo(false)
               recordPlannerUse('relays-opened')
               setShowRelays(true)
             }} sx={{ ...headerButton, color: 'primary.main' }}>
               <SatelliteAltRounded sx={{ fontSize: 17 }} />
-              <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' }, fontSize: 10 }}>Relays</Box>
+              <Box component="span" sx={{ fontSize: 10, lineHeight: 1.4, [phoneStyles]: { fontSize: 11 } }}>Relays</Box>
             </Button>
           </Tooltip>
           <Tooltip disableInteractive title="GitHub project (opens in a new tab)">
@@ -450,7 +471,7 @@ export default function App() {
             </Button>
           </Tooltip>
           <Typography variant="caption" color="text.secondary" aria-description={pack.name} sx={{ display: { xs: 'none', sm: 'block' }, minWidth: 0, fontSize: 10, letterSpacing: '.1em', whiteSpace: 'nowrap', maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis' }}>{pack.shortName ?? pack.name} · KSP 1</Typography>
-          <Tooltip disableInteractive title="Model assumptions and data sources"><IconButton aria-label="Model assumptions and data sources" size="small" onClick={() => openInfo('sources')}><InfoOutlined sx={{ fontSize: 19 }} /></IconButton></Tooltip>
+          <Tooltip disableInteractive title="Model assumptions and data sources"><IconButton aria-label="Model assumptions and data sources" size="small" sx={{ [phoneStyles]: { width: 44, height: 44 } }} onClick={() => openInfo('sources')}><InfoOutlined sx={{ fontSize: 19 }} /></IconButton></Tooltip>
         </Stack>
         </Box>
       </Box>
@@ -467,6 +488,8 @@ export default function App() {
           gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
           gridTemplateAreas: '"selectors selectors" "mission mission" "reserve budget" "actions budget"',
           px: { xs: 1.25, sm: 2.5 }, pt: { xs: 1, sm: 1.25 }, pb: .375,
+          // Reserve two rows for the budget and keep its spare height out of the action buttons.
+          [phoneStyles]: { columnGap: 1.25, rowGap: .5, pt: .5, pb: .25, gridTemplateRows: 'auto auto auto 44px' },
           [narrowDock]: { gridTemplateColumns: 'minmax(0, .55fr) minmax(0, .45fr)' },
           [wideDock]: {
             gridTemplateColumns: 'minmax(0, 1.45fr) minmax(75px, .72fr) minmax(125px, .72fr) auto',
@@ -480,6 +503,8 @@ export default function App() {
           },
           [compactBreakdown]: { pt: .25, pb: .125, rowGap: .5 },
           '@media (max-height: 500px)': { pt: .25, columnGap: 1.5 },
+          [portraitDock]: { rowGap: .625, pt: .25, pb: .375, gridTemplateRows: 'auto auto auto',
+            gridTemplateAreas: '"selectors selectors" "mission mission" "options budget"' },
         }}>
           <Box sx={{ gridArea: 'selectors', display: 'grid', gridTemplateColumns: 'minmax(0, .78fr) minmax(0, 1fr)', gap: { xs: .75, sm: 1.5 }, width: '100%', maxWidth: 560, minWidth: 0, [desktopDock]: { alignSelf: 'end' } }}>
             <Box sx={{ minWidth: 0 }}>
@@ -492,9 +517,9 @@ export default function App() {
                   <ToggleButton value="custom" aria-label="Custom planet packs" aria-haspopup="dialog" aria-expanded={showPacks} onClick={() => {
                     if (selection === 'stop') setSelection(previousSelection.current)
                     setShowStops(false)
-                    setShowBreakdown(false)
+                    setBreakdown('closed')
                     setShowPacks(true)
-                  }} sx={{ flex: '0 0 28px !important' }}><ExtensionOutlined sx={{ fontSize: 17 }} /></ToggleButton>
+                  }} sx={{ flex: '0 0 28px !important', [phoneStyles]: { flex: '0 0 32px !important' } }}><ExtensionOutlined sx={{ fontSize: 17 }} /></ToggleButton>
                 </Tooltip>
               </ToggleButtonGroup>
             </Box>
@@ -507,7 +532,7 @@ export default function App() {
               </ToggleButtonGroup>
             </Box>
           </Box>
-          <Box sx={{ gridArea: 'mission', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 30px minmax(0, 1fr)', gap: .5, alignItems: 'center', minWidth: 0 }}>
+          <Box sx={{ gridArea: 'mission', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 30px minmax(0, 1fr)', gap: .5, alignItems: 'center', minWidth: 0, [phoneStyles]: { gridTemplateColumns: 'minmax(0, 1fr) 44px minmax(0, 1fr)' } }}>
             {(['start', 'end'] as const).map((endpoint, index) => {
               const nodeId = endpoint === 'start' ? startId : endId
               const color = endpoint === 'start' ? 'primary' : 'secondary'
@@ -515,83 +540,104 @@ export default function App() {
               const active = selection === endpoint
               return <Box key={endpoint} sx={{ gridColumn: index === 0 ? 1 : 3, gridRow: 1, minWidth: 0 }}>
                 <Tooltip describeChild placement="top" disableInteractive title={nodeId ? <span>{nodesById.get(nodeId)?.label}</span> : ''}>
-                  <Button fullWidth variant="outlined" color={color} aria-label={`Choose ${label.toLowerCase()}`} aria-describedby={`${endpoint}-state`} aria-pressed={selection === endpoint} onClick={() => setSelection(endpoint)} sx={{
+                  <Button fullWidth variant="outlined" color={color} aria-label={`Choose ${label.toLowerCase()}`} aria-describedby={`${endpoint}-state`} aria-pressed={selection === endpoint} onClick={() => {
+                    setSelection(endpoint)
+                    // On phones the open panel can cover the endpoint the user needs to pick.
+                    if (phoneBreakdown && showBreakdown) setBreakdown('selecting-endpoint')
+                  }} sx={{
                     px: 1, py: .75, minHeight: 44, justifyContent: 'flex-start', textAlign: 'left', borderRadius: 1.25, overflow: 'hidden',
+                    [portraitDock]: { py: .5 },
                     borderColor: active ? `${color}.main` : 'divider',
                     bgcolor: active ? surfaces.selected : surfaces.inset,
                   }}>
                     <Box sx={{ minWidth: 0 }}>
                       <Typography component="span" sx={{ display: 'block', fontSize: 10, letterSpacing: '.08em', textTransform: 'uppercase', lineHeight: 1.2, opacity: .9, whiteSpace: 'nowrap', '@media (min-width: 700px) and (max-width: 899px), (max-height: 500px) and (max-width: 699px)': { fontSize: 9, letterSpacing: '.04em' } }}>{endpoint === 'start' ? 'A' : 'B'} · {label}</Typography>
-                      <Typography component="span" id={`${endpoint}-state`} sx={{ display: 'block', fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', mt: .25 }}>{nodeId ? nodesById.get(nodeId)?.label : `Select ${label.toLowerCase()}`}</Typography>
+                      <Typography component="span" id={`${endpoint}-state`} sx={{ display: 'block', fontSize: 12, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', mt: .25, [phoneStyles]: { fontSize: 13 } }}>{nodeId ? nodesById.get(nodeId)?.label : `Select ${label.toLowerCase()}`}</Typography>
                     </Box>
                   </Button>
                 </Tooltip>
               </Box>
             })}
-            <Tooltip disableInteractive title={!startId || !endId ? 'Choose an origin and destination before swapping.' : 'Swap origin and destination, and reverse the stop order'}><span style={{ gridColumn: 2, gridRow: 1 }}><IconButton aria-label="Swap origin and destination" disabled={!startId || !endId} onClick={() => { setStartId(endId); setEndId(startId); setWaypointIds(ids => [...ids].reverse()); resetDetails() }} size="small" sx={{ color: startId && endId ? 'primary.main' : 'text.disabled', '&.Mui-disabled': { color: 'text.disabled' } }}><SwapHorizRounded sx={{ fontSize: 20 }} /></IconButton></span></Tooltip>
+            <Tooltip disableInteractive title={!startId || !endId ? 'Choose an origin and destination before swapping.' : 'Swap origin and destination, and reverse the stop order'}><span style={{ gridColumn: 2, gridRow: 1 }}><IconButton aria-label="Swap origin and destination" disabled={!startId || !endId} onClick={() => { setStartId(endId); setEndId(startId); setWaypointIds(ids => [...ids].reverse()); resetDetails() }} size="small" sx={{ color: startId && endId ? 'primary.main' : 'text.disabled', '&.Mui-disabled': { color: 'text.disabled' }, [phoneStyles]: { width: 44, height: 44 } }}><SwapHorizRounded sx={{ fontSize: 20 }} /></IconButton></span></Tooltip>
           </Box>
 
-          <Box sx={{ gridArea: 'reserve', minWidth: 0, px: .5, [narrowDock]: { px: 0 } }}>
-            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: .25 }}>
-                <Typography component="label" htmlFor="delta-v-reserve-slider" sx={{ fontSize: 11, color: 'text.secondary', [narrowDock]: { whiteSpace: 'nowrap' } }}>Delta-V reserve</Typography>
-                <ClickAwayListener onClickAway={() => setShowReserveHelp(false)}>
-                  <Box component="span" sx={{ display: 'inline-flex' }}>
-                    <Tooltip describeChild disableInteractive open={showReserveHelp} onOpen={() => setShowReserveHelp(true)} onClose={() => setShowReserveHelp(false)} enterTouchDelay={0} leaveTouchDelay={3000} title={<span>Adds extra Delta-V to the full mission budget. For example, 20% adds 20% more m/s; it does not mean 20% more fuel mass.</span>}>
-                      <IconButton aria-label="About Delta-V reserve" aria-expanded={showReserveHelp} onClick={() => setShowReserveHelp(true)} size="small" sx={{ width: 20, height: 20, p: 0 }}><InfoOutlined sx={{ fontSize: 13 }} /></IconButton>
-                    </Tooltip>
-                  </Box>
-                </ClickAwayListener>
-              </Box>
-              <Typography sx={{ fontSize: 12, fontWeight: 500, color: 'primary.main', fontVariantNumeric: 'tabular-nums' }}>+{redundancy}%</Typography>
+          <Box sx={{ display: 'contents', [portraitDock]: { display: 'grid', gridArea: 'options', gridTemplateAreas: '"reserve" "actions"', gridTemplateRows: '1fr 40px', rowGap: .75, pt: .25, minWidth: 0 } }}>
+            <Box sx={{ gridArea: 'reserve', minWidth: 0, px: .5, [phoneStyles]: { alignSelf: 'end' }, [portraitDock]: { alignSelf: 'center' }, [narrowDock]: { px: 0 } }}>
+              <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: .25 }}>
+                  <Typography component="label" htmlFor="delta-v-reserve-slider" sx={{ fontSize: 11, color: 'text.secondary', [narrowDock]: { whiteSpace: 'nowrap' } }}>Delta-V reserve</Typography>
+                  <ClickAwayListener onClickAway={() => setShowReserveHelp(false)}>
+                    <Box component="span" sx={{ display: 'inline-flex' }}>
+                      <Tooltip describeChild disableInteractive open={showReserveHelp} onOpen={() => setShowReserveHelp(true)} onClose={() => setShowReserveHelp(false)} enterTouchDelay={0} leaveTouchDelay={3000} title={<span>Adds extra Delta-V to the full mission budget. For example, 20% adds 20% more m/s; it does not mean 20% more fuel mass.</span>}>
+                        <IconButton aria-label="About Delta-V reserve" aria-expanded={showReserveHelp} onClick={() => setShowReserveHelp(true)} size="small" sx={{ width: 20, height: 20, p: 0 }}><InfoOutlined sx={{ fontSize: 13 }} /></IconButton>
+                      </Tooltip>
+                    </Box>
+                  </ClickAwayListener>
+                </Box>
+                <Typography sx={{ fontSize: 12, fontWeight: 500, color: 'primary.main', fontVariantNumeric: 'tabular-nums' }}>+{redundancy}%</Typography>
+              </Stack>
+              <Slider id="delta-v-reserve-slider" aria-label="Delta-V reserve" min={0} max={100} step={5} value={redundancy} onChange={(_, value) => { if (typeof value === 'number') setRedundancy(value) }} getAriaValueText={value => `${value}% reserve`} valueLabelDisplay="auto" valueLabelFormat={value => `+${value}%`} size="small" sx={{ display: 'block', width: 'calc(100% - 12px)', mx: '6px', py: 1.5, [portraitDock]: { py: 1 }, '& .MuiSlider-thumb': { width: 13, height: 13 } }} />
+            </Box>
+
+            <Stack sx={{ gridArea: 'actions', gap: .5, alignItems: { xs: 'flex-start', sm: 'stretch' }, justifyContent: 'center',
+              [desktopDock]: { flexDirection: 'row', alignSelf: 'end', '& > button': { flex: 1, minHeight: 34 } },
+              [phoneStyles]: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', alignItems: 'stretch',
+                '& > button': { minWidth: 0, minHeight: 44, px: .25, fontSize: 11, whiteSpace: 'normal' },
+                '& .MuiButton-startIcon': { display: 'none' },
+              },
+              [portraitDock]: { '& > button': { minHeight: 40 } },
+            }}>
+              <Button variant="outlined" aria-label={selection === 'stop' ? 'Cancel stop selection' : `Stops (${waypointIds.length})`} aria-haspopup="dialog" aria-expanded={showStops}
+                startIcon={<AltRouteRounded />} onClick={() => {
+                  recordPlannerUse('mission-stops-opened')
+                  if (selection === 'stop') setSelection(previousSelection.current)
+                  setBreakdown('closed')
+                  setShowStops(true)
+                }} sx={{ ...routeAction, color: waypointIds.length ? 'success.main' : 'text.secondary', borderColor: 'divider' }}>
+                {selection === 'stop' ? 'Cancel' : <>Stops (<Box component="span" data-testid={waypointIds.length > 0 ? 'stop-count' : undefined}>{waypointIds.length}</Box>)</>}
+              </Button>
+              <Button variant="outlined" startIcon={<RestartAltRounded />} onClick={reset}
+                sx={{ ...routeAction, color: 'error.main', borderColor: '#ee9a9260', '&:hover': { bgcolor: '#ee9a9214', borderColor: 'error.main' } }}>Clear route</Button>
             </Stack>
-            <Slider id="delta-v-reserve-slider" aria-label="Delta-V reserve" min={0} max={100} step={5} value={redundancy} onChange={(_, value) => { if (typeof value === 'number') setRedundancy(value) }} getAriaValueText={value => `${value}% reserve`} valueLabelDisplay="auto" valueLabelFormat={value => `+${value}%`} size="small" sx={{ display: 'block', width: 'calc(100% - 12px)', mx: '6px', py: 1.5, '& .MuiSlider-thumb': { width: 13, height: 13 } }} />
           </Box>
 
-          <Box sx={{ gridArea: 'budget', minWidth: 0, containerType: 'inline-size', alignSelf: 'center', textAlign: 'center' }}>
-            <Button aria-label="Budget assumptions" aria-haspopup="dialog" onClick={() => openInfo('mission')} sx={{ minHeight: 22, minWidth: 0, maxWidth: '100%', p: 0, gap: .5, color: 'text.secondary', fontSize: 10, letterSpacing: '.05em', textTransform: 'uppercase' }}>
+          <Box sx={{ gridArea: 'budget', minWidth: 0, containerType: 'inline-size', alignSelf: 'center', textAlign: 'center',
+            [portraitDock]: { display: 'grid', justifyItems: 'center' },
+          }}>
+            <Button aria-label="Budget assumptions" aria-haspopup="dialog" onClick={() => openInfo('mission')} sx={{ minHeight: 22, minWidth: 0, maxWidth: '100%', p: 0, gap: .5, color: 'text.secondary', fontSize: 10, letterSpacing: '.05em', textTransform: 'uppercase', [portraitDock]: { minHeight: 20 } }}>
               <Box component="span" sx={{ whiteSpace: 'nowrap' }}>{roundTrip ? 'Round-trip budget' : returnOnly ? 'Return-only budget' : 'Delta-V budget'}</Box><InfoOutlined sx={{ fontSize: 13, flexShrink: 0 }} />
             </Button>
             <Typography component={budget ? 'output' : 'div'} data-testid={budget ? 'route-total' : undefined} sx={{
               display: 'block', minHeight: 35.2, fontSize: budget ? `min(32px, ${100 / budgetTextWidth}cqi)` : 32,
               color: budget ? 'primary.main' : 'text.secondary', lineHeight: '35.2px', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums', fontWeight: 700, letterSpacing: '-.025em',
+              [phoneStyles]: { minHeight: 30, lineHeight: '30px' },
+              [portraitDock]: { width: '100%' },
               '@container (max-width: 170px)': { fontSize: budget ? `min(25px, ${100 / budgetTextWidth}cqi)` : 25 },
               [compactBreakdown]: { minHeight: 28, lineHeight: '28px' },
             }}>
-              {budget ? budgetText : '—'} <Box component="span" sx={{ fontSize: '.55em', color: 'text.secondary' }}>m/s</Box>
+              {budget ? budgetText : '—'} <Box component="span" sx={{ fontSize: '.55em', color: 'text.secondary', [portraitDock]: { lineHeight: 1 } }}>m/s</Box>
             </Typography>
-            <Typography sx={{ minHeight: '2lh', fontSize: 11, lineHeight: 1.25, color: 'text.secondary', fontVariantNumeric: 'tabular-nums', [wideDock]: { minHeight: '1lh' }, '@container (max-width: 180px)': { minHeight: '2lh' } }}>
+            <Typography sx={{ minHeight: '2lh', fontSize: 11, lineHeight: 1.25, color: 'text.secondary', fontVariantNumeric: 'tabular-nums', [wideDock]: { minHeight: '1lh' }, '@container (max-width: 180px)': { minHeight: '2lh' }, [portraitDock]: { lineHeight: 1.15, width: '100%', alignContent: 'center' } }}>
               {budget ? <><Box component="span" data-testid="route-base" sx={{ whiteSpace: 'nowrap' }}>{format.format(budget.baseDeltaV)} base</Box>{' '}<Box component="span" data-testid="route-margin" sx={{ whiteSpace: 'nowrap' }}>+ {format.format(budget.extraDeltaV)} reserve</Box></> : 'Select two states'}
             </Typography>
             <Button ref={breakdownToggle} size="small" aria-expanded={showBreakdown} aria-controls="maneuver-breakdown-panel"
               endIcon={<ExpandMoreRounded sx={{ fontSize: '16px !important', transform: showBreakdown ? 'rotate(180deg)' : undefined }} />}
-              onClick={() => { if (!showBreakdown) recordPlannerUse('mission-breakdown-opened'); setShowBreakdown(!showBreakdown) }}
-              sx={{ minHeight: 28, px: .5, py: 0, fontSize: 12, whiteSpace: 'nowrap', '& .MuiButton-endIcon': { ml: .25, mr: 0 } }}>
+              onClick={() => { if (!showBreakdown) recordPlannerUse('mission-breakdown-opened'); setBreakdown(showBreakdown ? 'closed' : 'open') }}
+              sx={{ minHeight: 28, px: .5, py: 0, fontSize: 12, whiteSpace: 'nowrap', [phoneStyles]: { minHeight: 32 }, [portraitDock]: { minHeight: 30 }, '& .MuiButton-endIcon': { ml: .25, mr: 0 } }}>
               {showBreakdown ? 'Hide breakdown' : 'Show breakdown'}
             </Button>
           </Box>
-
-          <Stack sx={{ gridArea: 'actions', gap: .5, alignItems: { xs: 'flex-start', sm: 'stretch' }, justifyContent: 'center',
-            [desktopDock]: { flexDirection: 'row', alignSelf: 'end', '& > button': { flex: 1, minHeight: 34 } },
-          }}>
-            <Button variant="outlined" aria-label={selection === 'stop' ? 'Cancel stop selection' : `Stops (${waypointIds.length})`} aria-haspopup="dialog" aria-expanded={showStops}
-              startIcon={<AltRouteRounded />} onClick={() => {
-                recordPlannerUse('mission-stops-opened')
-                if (selection === 'stop') setSelection(previousSelection.current)
-                setShowBreakdown(false)
-                setShowStops(true)
-              }} sx={{ ...routeAction, color: waypointIds.length ? 'success.main' : 'text.secondary', borderColor: 'divider' }}>
-              {selection === 'stop' ? 'Cancel' : <>Stops (<Box component="span" data-testid={waypointIds.length > 0 ? 'stop-count' : undefined}>{waypointIds.length}</Box>)</>}
-            </Button>
-            <Button variant="outlined" startIcon={<RestartAltRounded />} onClick={reset}
-              sx={{ ...routeAction, color: 'error.main', borderColor: '#ee9a9260', '&:hover': { bgcolor: '#ee9a9214', borderColor: 'error.main' } }}>Clear route</Button>
-          </Stack>
         </Box>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', columnGap: 1, rowGap: .25, px: { xs: 1.25, sm: 2.5 }, pb: .75, minHeight: 20, [desktopDock]: { alignItems: 'center', px: desktopDockInset, pb: .25 } }}>
-          <Box role={selection !== 'stop' && (hasAtmosphericLanding || route?.status === 'invalid') ? 'alert' : 'status'} aria-description={atmosphericComparison && selection !== 'stop' ? atmosphericComparison : undefined} sx={{ flex: '1 1 100%', minWidth: 0, minHeight: 43, '@media (max-height: 500px)': { minHeight: 38 }, color: selection === 'stop' ? '#92d5c6' : hasAtmosphericOptions ? '#92d5c6' : hasAtmosphericLanding ? 'secondary.main' : 'text.secondary', [wideDock]: { flex: '1 1 0' },
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', columnGap: 1, rowGap: .25, px: { xs: 1.25, sm: 2.5 }, pb: .75, minHeight: 20, [phoneStyles]: { pb: .375 }, [portraitDock]: { pb: .125 }, [desktopDock]: { alignItems: 'center', px: desktopDockInset, pb: .25 } }}>
+          <Box role={selection !== 'stop' && (hasAtmosphericLanding || route?.status === 'invalid') ? 'alert' : 'status'} aria-description={atmosphericComparison && selection !== 'stop' ? atmosphericComparison : undefined} sx={{ flex: '1 1 100%', minWidth: 0, minHeight: 43, '@media (max-height: 500px)': { minHeight: 38 },
+            [phoneStyles]: { minHeight: 39 }, [narrowDock]: { minHeight: 43 },
+            [portraitDock]: { display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'flex-start',
+              '@media (max-width: 359px)': { fontSize: 11, lineHeight: 1.35, minHeight: '3lh' },
+            },
+            color: selection === 'stop' ? '#92d5c6' : hasAtmosphericOptions ? '#92d5c6' : hasAtmosphericLanding ? 'secondary.main' : 'text.secondary', [wideDock]: { flex: '1 1 0' },
             [desktopDock]: { minHeight: '2lh', fontSize: 11, lineHeight: 1.2, display: 'flex', alignItems: 'baseline', alignContent: 'center', flexWrap: 'wrap', columnGap: 1 },
           }}>
-            {primaryAtmosphericContext && selection !== 'stop' ? <Button aria-label={`Edit landing and capture at ${primaryAtmosphericContext.body.name}`} onClick={() => openAtmosphere(primaryAtmosphericContext.body.id)} aria-description={atmosphericContexts.map(context => context.label).join('; ')} sx={{ minWidth: 0, maxWidth: '100%', minHeight: 26, px: 0, py: 0, gap: .75, textAlign: 'left', justifyContent: 'flex-start', color: 'inherit', '&:hover': { bgcolor: '#73c8fa0a' }, '@media (max-height: 500px)': { minHeight: 22 }, [desktopDock]: { minHeight: '1lh', fontSize: 11, lineHeight: 1.2 } }}>
+            {primaryAtmosphericContext && selection !== 'stop' ? <Button aria-label={`Edit landing and capture at ${primaryAtmosphericContext.body.name}`} onClick={() => openAtmosphere(primaryAtmosphericContext.body.id)} aria-description={atmosphericContexts.map(context => context.label).join('; ')} sx={{ minWidth: 0, maxWidth: '100%', minHeight: 26, px: 0, py: 0, gap: .75, [phoneStyles]: { minHeight: 24 }, textAlign: 'left', justifyContent: 'flex-start', color: 'inherit', '&:hover': { bgcolor: '#73c8fa0a' }, '@media (max-height: 500px)': { minHeight: 22 }, [desktopDock]: { minHeight: '1lh', fontSize: 11, lineHeight: 1.2 } }}>
               <Typography component="span" data-testid="route-status" sx={routeStatusText}>{status}</Typography>
               <Box component="span" sx={{ flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: .25, color: 'primary.main', fontSize: 10 }}>Edit<EditOutlined sx={{ fontSize: 13 }} /></Box>
             </Button> : <Typography data-testid="route-status" sx={routeStatusText}>{status}</Typography>}
@@ -600,15 +646,33 @@ export default function App() {
             </Typography>}
           </Box>
           {needsLinkAllowances ? <Button size="small" color="secondary" onClick={() => setShowAllowances(true)} sx={{ minHeight: 20, minWidth: 0, px: .25, py: 0, fontSize: 11, whiteSpace: 'nowrap' }}>Link allowances</Button>
-            : pack.dataNotice && <Button size="small" color="secondary" onClick={() => openInfo('sources')} aria-description={pack.dataNotice} sx={{ minHeight: 18, minWidth: 0, maxWidth: isCustomPack ? '40%' : pack.mapRegions ? '45%' : undefined, flexShrink: 0, p: 0, fontSize: 10, lineHeight: 1.5 }}><Box component="span" sx={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{pack.dataNotice}</Box></Button>}
+            : pack.dataNotice && <Button size="small" color="secondary" onClick={() => openInfo('sources')} aria-description={pack.dataNotice} sx={{ minHeight: 18, minWidth: 0, maxWidth: isCustomPack ? '40%' : pack.mapRegions ? '45%' : undefined, flexShrink: 0, p: 0, fontSize: 10, lineHeight: 1.5, [phoneStyles]: { display: isCustomPack ? undefined : 'none' } }}><Box component="span" sx={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{pack.dataNotice}</Box></Button>}
           <Typography sx={{ display: { xs: 'none', md: 'block' }, fontSize: 10, color: 'text.secondary', whiteSpace: 'nowrap' }}>Estimates in m/s · {redundancy}% reserve · Map not to scale</Typography>
         </Box>
         </Box>
       </Box>
 
-      <Popper role="presentation" open={showBreakdown} anchorEl={breakdownPosition} placement="top-end" popperOptions={{ strategy: 'fixed' }} modifiers={[{ name: 'offset', options: { offset: [0, 8] } }, { name: 'preventOverflow', options: { padding: 8 } }]} sx={{ zIndex: 1200 }}>
-        <Paper id="maneuver-breakdown-panel" role="region" aria-label="Maneuver breakdown panel" sx={{ width: 'min(320px, calc(100vw - 16px))', borderRadius: 1.5, overflow: 'hidden', boxShadow: '0 6px 18px #0005', bgcolor: surfaces.overlay, '@media (max-height: 500px)': { width: 'min(520px, calc(100vw - 16px))' } }}>
-          <Box sx={{ px: 1.5, py: .5, display: 'flex', justifyContent: 'space-between', alignItems: 'center', bgcolor: surfaces.panel, boxShadow: `inset 0 -1px 0 ${surfaces.border}`, [compactBreakdown]: { py: 0 } }}>
+      <Popper role="presentation" open={showBreakdown} anchorEl={breakdownPosition} placement="top-end" popperOptions={{ strategy: 'fixed' }} modifiers={[
+        { name: 'offset', options: { offset: [0, 8] } },
+        { name: 'preventOverflow', options: { padding: 8 } },
+        { name: 'flip', enabled: !phoneBreakdown },
+        {
+          name: 'sizeAboveDock', enabled: phoneBreakdown, phase: 'beforeRead',
+          fn: ({ state }) => {
+            // Recalculate only when Popper measures the open panel. Keep the
+            // dock usable even if the current maneuver page needs to scroll.
+            state.elements.popper.style.setProperty('--breakdown-height', `${Math.max(0, state.rects.reference.y - 16)}px`)
+            state.rects.popper.height = state.elements.popper.offsetHeight
+          },
+        },
+      ]} sx={{ zIndex: 1200 }}>
+        <Paper id="maneuver-breakdown-panel" role="region" aria-label="Maneuver breakdown panel" sx={{ width: 'min(320px, calc(100vw - 16px))', borderRadius: 1.5, overflow: 'hidden', boxShadow: '0 6px 18px #0005', bgcolor: surfaces.overlay,
+          [phoneStyles]: { width: 'min(420px, calc(100vw - 16px))', maxHeight: 'var(--breakdown-height)', overflowY: 'auto', overscrollBehaviorY: 'contain' },
+          '@media (max-height: 500px)': { width: 'min(520px, calc(100vw - 16px))' },
+        }}>
+          <Box sx={{ px: 1.5, py: .5, display: 'flex', justifyContent: 'space-between', alignItems: 'center', bgcolor: surfaces.panel, boxShadow: `inset 0 -1px 0 ${surfaces.border}`, [compactBreakdown]: { py: 0 },
+            [phoneStyles]: { position: 'sticky', top: 0, zIndex: 1, '& .MuiIconButton-root': { width: 34, height: 34 } },
+          }}>
             <Typography sx={{ fontSize: 12, fontWeight: 600 }}>Maneuver breakdown</Typography>
             <Stack direction="row" sx={{ alignItems: 'center', gap: .25 }}>
               {stages.length > 1 && <>
@@ -616,7 +680,7 @@ export default function App() {
                 <Typography component="output" data-testid="stage-position" aria-label={`Stage ${stageIndex + 1} of ${stages.length}`} sx={{ fontSize: 11, whiteSpace: 'nowrap', color: '#92d5c6', fontVariantNumeric: 'tabular-nums' }}>{stageIndex + 1} / {stages.length}</Typography>
                 <IconButton aria-label="Next stage" disabled={stageIndex === stages.length - 1} onClick={() => { setBreakdownStage(stageIndex + 1); setBreakdownPage(0) }} size="small" sx={{ p: .25 }}><ChevronRightRounded sx={{ fontSize: 16 }} /></IconButton>
               </>}
-              <IconButton aria-label="Close breakdown" size="small" onClick={() => { setShowBreakdown(false); breakdownToggle.current?.focus() }} sx={{ [compactBreakdown]: { p: .25 } }}><CloseRounded sx={{ fontSize: 16 }} /></IconButton>
+              <IconButton aria-label="Close breakdown" size="small" onClick={() => { setBreakdown('closed'); breakdownToggle.current?.focus() }} sx={{ [compactBreakdown]: { p: .25 } }}><CloseRounded sx={{ fontSize: 16 }} /></IconButton>
             </Stack>
           </Box>
           {route?.status === 'success' && activeLeg && budget ? <>
@@ -635,7 +699,7 @@ export default function App() {
             <Box component="ol" aria-label="Maneuver breakdown" sx={{ listStyle: 'none', m: 0, p: 0, '@media (max-height: 500px)': { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } }}>
               {visibleManeuvers.map(({ edge }, index) => {
                 const description = `${edge.label}: ${format.format(edge.deltaV)} m/s · ${basisByEdge.get(edge.id)?.label}. ${basisByEdge.get(edge.id)?.description}${adjustments.has(edge.id) ? ` Original figure ${format.format(adjustments.get(edge.id)!.originalDeltaV)} m/s.` : ''}`
-                return <Tooltip key={`${edge.id}:${pageStart + index}`} describeChild disableInteractive title={<span>{description}</span>}>
+                return <Tooltip key={`${edge.id}:${pageStart + index}`} describeChild disableInteractive enterTouchDelay={350} leaveTouchDelay={3000} title={<span>{description}</span>}>
                   <Box component="li" tabIndex={0} aria-description={description} data-budget-basis={basisByEdge.get(edge.id)?.kind} data-assisted={adjustments.has(edge.id) ? 'true' : undefined} sx={{ display: 'flex', alignItems: 'center', gap: .75, px: 1.5, py: .45, bgcolor: index % 2 === 0 ? '#ffffff05' : undefined, minWidth: 0, '&:focus-visible': { outline: `2px solid ${surfaces.focus}`, outlineOffset: -2 }, [compactBreakdown]: { py: 0, '& .MuiTypography-root': { fontSize: 10, lineHeight: 1.25 } } }}>
                     <Box component="span" sx={{ width: 5, height: 5, flexShrink: 0, borderRadius: '50%', bgcolor: bodiesById.get(nodesById.get(edge.to)?.bodyId ?? '')?.color ?? 'primary.main' }} />
                     <Typography sx={{ flex: 1, fontSize: 11, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nodesById.get(edge.to)?.label}</Typography>
@@ -646,7 +710,7 @@ export default function App() {
                 </Tooltip>
               })}
             </Box>
-            {pageCount > 1 && <Stack direction="row" sx={{ px: 1.5, py: .25, gap: .75, alignItems: 'center', justifyContent: 'flex-end', borderTop: '1px solid', borderColor: 'divider' }}>
+            {pageCount > 1 && <Stack direction="row" sx={{ px: 1.5, py: .25, gap: .75, alignItems: 'center', justifyContent: 'flex-end', borderTop: '1px solid', borderColor: 'divider', [phoneStyles]: { '& .MuiIconButton-root': { width: 32, height: 32 } } }}>
               <Typography component="output" data-testid="maneuver-position" aria-live="polite" sx={{ mr: 'auto', fontSize: 10, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{pageStart + 1}–{pageStart + visibleManeuvers.length} of {activeLeg.legs.length}</Typography>
               <IconButton aria-label="Previous maneuvers" disabled={pageIndex === 0} onClick={() => setBreakdownPage(pageIndex - 1)} size="small" sx={{ p: .25 }}><ChevronLeftRounded sx={{ fontSize: 16 }} /></IconButton>
               <IconButton aria-label="Next maneuvers" disabled={pageIndex === pageCount - 1} onClick={() => setBreakdownPage(pageIndex + 1)} size="small" sx={{ p: .25 }}><ChevronRightRounded sx={{ fontSize: 16 }} /></IconButton>

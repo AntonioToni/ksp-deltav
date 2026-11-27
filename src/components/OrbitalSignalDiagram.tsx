@@ -192,9 +192,10 @@ export default function OrbitalSignalDiagram({ input, sweep, nameA, nameB, color
         data-testid="signals-strength-chart" data-signal-damping-exponent={kerbalism ? input.dampingExponent : undefined} data-signal-position-mode={input.positionMode}
         data-signal-interval-start={sweep.interval.start} data-signal-interval-end={sweep.interval.end} data-signal-interval-kind={sweep.interval.kind}
         viewBox={`0 0 ${width} ${chartHeight}`} preserveAspectRatio="xMidYMid meet" tabIndex={onPhaseChange || onTimeChange ? 0 : undefined}
-        onPointerDown={onPhaseChange || onTimeChange ? event => {
-          const bounds = event.currentTarget.getBoundingClientRect()
-          const x = (event.clientX - bounds.left) / bounds.width * width
+        onClick={onPhaseChange || onTimeChange ? event => {
+          const transform = event.currentTarget.getScreenCTM()
+          if (!transform) return
+          const { x } = new DOMPoint(event.clientX, event.clientY).matrixTransform(transform.inverse())
           chooseParameter(sweep.interval.start + Math.max(0, Math.min(1, (x - plot.left) / (plot.right - plot.left))) * parameterSpan)
         } : undefined}
         onKeyDown={event => {
@@ -203,7 +204,7 @@ export default function OrbitalSignalDiagram({ input, sweep, nameA, nameB, color
           event.preventDefault()
           chooseParameter(Math.max(sweep.interval.start, Math.min(sweep.interval.end, currentParameter + (event.key === 'ArrowRight' ? 1 : -1) * (phaseMode ? 1 : parameterSpan / 360))))
         }}
-        sx={{ display: 'block', width: '100%', height: chartHeight, cursor: onPhaseChange || onTimeChange ? 'crosshair' : undefined }}>
+        sx={{ display: 'block', width: '100%', height: chartHeight, cursor: onPhaseChange || onTimeChange ? 'crosshair' : undefined, touchAction: 'pan-y' }}>
         <desc id={`${prefix}-chart-description`}>{`The green curve shows raw CommNet signal strength including three-dimensional body blocking.${kerbalism ? ' The blue curve shows Kerbalism transmission efficiency S^k with the same blocking. Damping changes science rate, not raw signal strength or maximum range.' : ''} Shaded intervals are blocked. Out-of-range positions have zero raw strength. The marker shows ${positionLabel}. ${currentSummary} ${sweep.scopeLabel}. ${phaseMode ? 'The horizontal axis is relative phase in degrees, not a date.' : `The horizontal axis is time in ${number.format(calendarDayS / 3600)}-hour days from the displayed interval start.`}`}</desc>
         <defs><clipPath id={`${prefix}-plot-clip`}><rect x={plot.left} y={plot.top} width={plot.right - plot.left} height={plot.bottom - plot.top} /></clipPath></defs>
         {[0, .5, 1].map(value => <g key={value}>

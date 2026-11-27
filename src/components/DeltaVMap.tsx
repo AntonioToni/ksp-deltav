@@ -7,12 +7,14 @@ import FitScreenRounded from '@mui/icons-material/FitScreenRounded'
 import type { CSSProperties, KeyboardEvent } from 'react'
 import type { ManeuverEdge, NodeKind, PlanetPack, RouteResult } from '../types/planner'
 import { arrowPosition, connectionPoints, createMapLayout, hasKcalbelohSystemView, kcalbelohSystemViewId, maneuverPoints, packForMapRegion, pathFromPoints } from './mapLayout'
-import type { MapMode } from './mapLayout'
-import { mapModeForViewport } from './mapViewport'
+import type { MapMode, Point } from './mapLayout'
+import { mapModeForViewport, phoneOverviewMode } from './mapViewport'
 import { getAerobrakingEdges } from '../utils/aerobraking'
 import type { AtmosphericAdjustment } from '../utils/atmosphericAssistance'
 import { createRouteFlow } from './routeFlow'
+import { mapUnderpasses } from './mapCrossings'
 import { surfaces } from '../theme'
+import { phoneStyles } from '../responsive'
 import { useMapCamera } from './useMapCamera'
 
 interface DeltaVMapProps {
@@ -67,7 +69,17 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
   }
   const visiblePack = useMemo(() => packForMapRegion(pack, regionId), [pack, regionId])
   const wideLayout = useMemo(() => createMapLayout(visiblePack, 'wide'), [visiblePack])
-  const layout = useMemo(() => mode === 'wide' ? wideLayout : createMapLayout(visiblePack, mode), [visiblePack, mode, wideLayout])
+  const phoneOverviews = useMemo(() => wideLayout.presentation === 'overview' ? {
+    side: createMapLayout(visiblePack, 'phone'), stacked: createMapLayout(visiblePack, 'phone-stacked'),
+  } : undefined, [wideLayout, visiblePack])
+  const layout = useMemo(() => {
+    if (mode === 'wide') return wideLayout
+    if (phoneOverviews && mode === 'phone') return phoneOverviews.side
+    if (phoneOverviews && mode === 'phone-stacked') return phoneOverviews.stacked
+    return createMapLayout(visiblePack, mode)
+  }, [visiblePack, mode, wideLayout, phoneOverviews])
+  const phone = mode === 'phone' || mode === 'phone-stacked'
+  const portrait = mode === 'portrait' || phone
   const { viewport: container, svg, limit, zoomIn, zoomOut, fit } = useMapCamera(layout, wideLayout, regionId)
   const kcalbelohMap = layout.presentation === 'system' || layout.presentation === 'regional' || layout.presentation === 'overview'
   const isSystemOverview = hasSystemOverview && regionId === kcalbelohSystemViewId
@@ -79,11 +91,15 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
     const observer = new ResizeObserver(entries => {
       const bounds = entries[0]?.contentRect
       if (!bounds || !bounds.width || !bounds.height) return
-      setMode(mapModeForViewport(bounds.width, bounds.height, wideLayout))
+      const next = mapModeForViewport(bounds.width, bounds.height, wideLayout, window.matchMedia('(orientation: portrait)').matches)
+      if (next !== 'phone' || !phoneOverviews) { setMode(next); return }
+      const toolbarButton = element.querySelector<HTMLElement>('[data-map-controls] button')
+      const inset = Number.parseFloat(getComputedStyle(element).getPropertyValue('--map-controls-inset'))
+      setMode(phoneOverviewMode(bounds.width, bounds.height, phoneOverviews.side, phoneOverviews.stacked, toolbarButton?.offsetWidth, inset))
     })
     observer.observe(element)
     return () => observer.disconnect()
-  }, [container, wideLayout])
+  }, [container, wideLayout, phoneOverviews])
   const bodyById = useMemo(() => new Map(pack.bodies.map(body => [body.id, body])), [pack])
   const waypointIndexes = useMemo(() => {
     const indexes = new Map<string, number[]>()
@@ -119,9 +135,42 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
     }))
   }, [route, visiblePack, layout])
   const flowKey = JSON.stringify([mode, regionId, routeFlow.period, routeFlow.runs.map(run => [run.startDistance, run.path])])
-  const unpricedConnections = (visiblePack.unpricedConnections ?? []).filter(connection =>
+  const unpricedConnections = useMemo(() => (visiblePack.unpricedConnections ?? []).filter(connection =>
     (!layout.backgroundPairs || layout.backgroundPairs.has(connectionKey(connection.from, connection.to)))
-    && !visiblePack.maneuvers.some(edge => edge.id === `allowance:${connection.id}:forward` || edge.id === `allowance:${connection.id}:reverse`))
+    && !visiblePack.maneuvers.some(edge => edge.id === `allowance:${connection.id}:forward` || edge.id === `allowance:${connection.id}:reverse`)),
+    [layout.backgroundPairs, visiblePack])
+  const underpassRadius = kcalbelohMap ? 12 : 9
+  const underpasses = useMemo(() => {
+    if (layout.presentation !== 'branching' && !(phone && layout.presentation === 'overview')) return new Map<string, Point[]>()
+    const bands = connectionGroups.map(([edge]) => ({ ...edge!, points: maneuverPoints(edge!, layout, visiblePack) }))
+    const dashed = unpricedConnections.flatMap(connection => {
+      const from = nodeById.get(connection.from), to = nodeById.get(connection.to)
+      return from && to ? [{ ...connection, points: connectionPoints(from, to, layout, visiblePack) }] : []
+    })
+    const home = layout.hubId ? layout.nodePositions.get(layout.hubId) : undefined
+    // The rising lanes share the departure fan. Keep even the edges of mask
+    // cutouts clear of that interchange, including when it is scaled in All systems.
+    const sharedDeparture = home && layout.homeDepartureRadius ? { center: home, radius: layout.homeDepartureRadius + underpassRadius } : undefined
+    return mapUnderpasses([...dashed.filter(edge => edge.forwardKind !== 'wormhole'), ...bands,
+      ...dashed.filter(edge => edge.forwardKind === 'wormhole')], layout.radius + 10, sharedDeparture)
+  }, [layout, phone, unpricedConnections, nodeById, connectionGroups, visiblePack, underpassRadius])
+  const crossingMask = (id: string) => underpasses.has(id) ? `url(#${prefix}-underpass-${id})` : undefined
+  const wormholeLabel = useMemo(() => {
+    if (!phone || layout.presentation !== 'overview') return
+    const [kerbol, kcalbeloh] = layout.panels ?? []
+    const wormhole = visiblePack.unpricedConnections?.find(connection => connection.forwardKind === 'wormhole')
+    const from = wormhole && nodeById.get(wormhole.from), to = wormhole && nodeById.get(wormhole.to)
+    if (!kerbol || !kcalbeloh || !from || !to) return
+    const axis = mode === 'phone-stacked' ? 'y' : 'x'
+    const across = axis === 'x' ? 'y' : 'x'
+    const seam = axis === 'x' ? (kerbol.x + kerbol.width + kcalbeloh.x) / 2 : (kerbol.y + kerbol.height + kcalbeloh.y) / 2
+    const points = connectionPoints(from, to, layout, visiblePack)
+    const crossing = points.findIndex((point, index) => index > 0 && (point[axis] - seam) * (points[index - 1]![axis] - seam) < 0)
+    const a = points[crossing - 1], b = points[crossing]
+    if (!a || !b) return
+    const value = a[across] + (b[across] - a[across]) * (seam - a[axis]) / (b[axis] - a[axis])
+    return axis === 'x' ? { x: seam, y: value - 9 } : { x: Math.min(layout.width - 75, Math.max(75, value + 76)), y: seam }
+  }, [phone, mode, layout, visiblePack, nodeById])
   const routeRegions = route?.status === 'success' ? route.nodeIds.flatMap(id => {
     const bodyId = nodeById.get(id)?.bodyId
     const region = regions.find(candidate => bodyId && candidate.bodyIds.includes(bodyId))
@@ -173,7 +222,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
   return (
     <Box data-map-region={regions.length ? regionId : undefined} sx={{ position: 'relative', display: 'flex', flexDirection: 'column', width: '100%', height: '100%', minWidth: 0, minHeight: 0, overflow: 'hidden' }} onMouseLeave={() => setInspectedId(null)}>
       {regions.length > 0 && <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: { xs: 'wrap', sm: 'nowrap' }, columnGap: 1, rowGap: .5, px: 1, pt: 1.25, pb: .25, width: '100%', maxWidth: 1800, mx: 'auto', minWidth: 0, flexShrink: 0 }}>
-        <TextField select size="small" label="Map view" value={regionId} onChange={event => changeView(event.target.value)} sx={{ width: { xs: 170, sm: 220 }, flexShrink: 0, '& .MuiInputBase-root': { fontSize: 13, minHeight: 36, bgcolor: surfaces.inset }, '& .MuiInputLabel-root': { fontSize: 13 }, '& .MuiSelect-select': { py: .75 } }}>
+        <TextField select size="small" label="Map view" value={regionId} onChange={event => changeView(event.target.value)} sx={{ width: { xs: 170, sm: 220 }, flexShrink: 0, '& .MuiInputBase-root': { fontSize: 13, minHeight: { xs: 42, sm: 36 }, bgcolor: surfaces.inset }, '& .MuiInputLabel-root': { fontSize: 13 }, '& .MuiSelect-select': { py: .75 } }}>
           {hasSystemOverview ? [
             <ListSubheader key="overviews" sx={{ fontSize: 12, lineHeight: '28px' }}>Overview</ListSubheader>,
             ...regions.filter(region => !localRegions.includes(region)).map(region => <MenuItem key={region.id} value={region.id} sx={{ fontSize: 13 }}>{region.label}</MenuItem>),
@@ -186,23 +235,36 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
             <MenuItem key="all" value="all" sx={{ fontSize: 13 }}>All systems</MenuItem>,
           ]}
         </TextField>
-        {isCloseUp && <Button size="small" onClick={() => changeView(kcalbelohSystemViewId)} aria-description="Shows Kcalbeloh, Maelg, Sunorc and Aralc together" sx={{ flexShrink: 0, minWidth: 0, minHeight: 32, px: .75, fontSize: 12, textTransform: 'none', whiteSpace: 'nowrap' }}>System overview</Button>}
-        <Typography role="status" sx={{ flexBasis: { xs: '100%', sm: 'auto' }, fontSize: 12, lineHeight: 1.4, color: 'text.secondary', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{regionSummary}</Typography>
+        {isCloseUp && <Button size="small" onClick={() => changeView(kcalbelohSystemViewId)} aria-description="Shows Kcalbeloh, Maelg, Sunorc and Aralc together" sx={{ flexShrink: 0, minWidth: 0, minHeight: { xs: 42, sm: 32 }, px: .75, fontSize: 12, textTransform: 'none', whiteSpace: 'nowrap' }}>System overview</Button>}
+        <Typography role="status" sx={{ flexBasis: { xs: '100%', sm: 'auto' }, fontSize: 12, lineHeight: 1.4, color: 'text.secondary', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+          ...(hasSystemOverview && !isCloseUp && {
+            [regionId === 'all' ? phoneStyles : `${phoneStyles} and (orientation: portrait)`]: {
+              flex: '1 1 0', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', whiteSpace: 'normal',
+            },
+          }),
+        }}>{regionSummary}</Typography>
       </Box>}
       <Box ref={container} data-map-viewport="true" sx={{
         position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1, minWidth: 0, minHeight: 0,
         overflow: 'clip', touchAction: 'none', userSelect: 'none', cursor: 'grab',
-        '&[data-map-toolbar-position$="-left"] [data-map-controls]': { left: 8, right: 'auto' },
-        '&[data-map-toolbar-position^="top-"] [data-map-controls]': { top: 8, bottom: 'auto' },
-        '&[data-map-toolbar-vertical] [data-map-controls]': { flexDirection: 'column' },
+        '--map-controls-inset': '8px',
+        [phoneStyles]: { '--map-controls-inset': '4px' },
+        '&[data-map-toolbar-position$="-left"] [data-map-controls]': { left: 'var(--map-controls-inset)', right: 'auto' },
+        '&[data-map-toolbar-position^="top-"] [data-map-controls]': { top: 'var(--map-controls-inset)', bottom: 'auto' },
+        '&[data-map-toolbar-vertical] [data-map-controls]': { flexDirection: 'column', [phoneStyles]: { '&::before': { inset: '1px 4px' } } },
         '&[data-map-toolbar-position="bottom-left"] + [data-map-inspected]': { left: 'auto', right: 10 },
         '&[data-map-dragging]': { cursor: 'grabbing', '& svg, & svg *': { pointerEvents: 'none' } },
         '&[data-map-dragging] + [data-map-inspected]': { visibility: 'hidden' },
       }}>
       <Box role="group" aria-label="Map navigation" data-map-controls="true" sx={{
-        position: 'absolute', zIndex: 1, right: 8, bottom: 8, display: 'flex', bgcolor: surfaces.inset, cursor: 'default',
+        position: 'absolute', zIndex: 1, right: 'var(--map-controls-inset)', bottom: 'var(--map-controls-inset)', display: 'flex', bgcolor: surfaces.inset, cursor: 'default',
         border: '1px solid', borderColor: 'divider', borderRadius: 1,
-        '& .MuiIconButton-root': { width: { xs: 38, sm: 32 }, height: { xs: 38, sm: 32 }, borderRadius: .75 },
+        [phoneStyles]: {
+          bgcolor: 'transparent', borderColor: 'transparent',
+          '&::before': { content: '""', position: 'absolute', inset: '4px 1px', zIndex: -1, pointerEvents: 'none', bgcolor: surfaces.inset,
+            opacity: .85, border: '1px solid', borderColor: 'divider', borderRadius: 1 },
+        },
+        '& .MuiIconButton-root': { width: { xs: 44, sm: 32 }, height: { xs: 44, sm: 32 }, borderRadius: .75 },
       }}>
         {[
           { label: 'Zoom out', icon: RemoveRounded, action: zoomOut, disabled: limit === 'fit' },
@@ -219,6 +281,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
         ref={svg}
         role="group"
         data-map-presentation={layout.presentation}
+        data-map-mode={mode}
         data-map-layout-width={layout.width}
         data-map-layout-height={layout.height}
         aria-label={regions.length ? `${viewLabel} Delta-V state map` : `${pack.bodies.find(body => body.kind === 'star')?.name ?? pack.name} system Delta-V state map`}
@@ -245,7 +308,14 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           },
         }}
       >
-        <desc id={`${prefix}-map-description`}>Select a surface, orbit, reference or flyby point for your mission. Use the map zoom buttons, scroll over the map, or pinch to zoom. Drag to pan. Bright lines mark your route. Triangles mark atmospheric assistance.</desc>
+        <desc id={`${prefix}-map-description`}>Select a surface, orbit, reference or flyby point for your mission. Use the map zoom buttons, scroll over the map, or pinch to zoom. Drag to pan. Bright lines mark your route. Triangles mark atmospheric assistance.{underpasses.size > 0 ? ' Gaps at crossings indicate separate transfer lines.' : ''}</desc>
+        {underpasses.size > 0 && <defs>
+          {[...underpasses].map(([id, points]) => <mask key={id} id={`${prefix}-underpass-${id}`} maskUnits="userSpaceOnUse"
+            x={0} y={0} width={layout.width} height={layout.height} data-map-underpass={id}>
+            <rect width={layout.width} height={layout.height} fill="white" />
+            {points.map(({ x, y }, index) => <circle key={index} cx={x} cy={y} r={underpassRadius} fill="black" />)}
+          </mask>)}
+        </defs>}
         {layout.presentation === 'overview' && layout.panels?.map(panel => <g key={panel.id} data-map-panel={panel.id} pointerEvents="none">
           {panel.heading && <text x={panel.heading.x} y={panel.heading.y} fill={panel.color} fontSize={28} fontWeight={600}>{panel.label}</text>}
         </g>)}
@@ -256,8 +326,9 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           if (!from || !to) return null
           const description = `Delta-V not supplied: ${connection.label}. Open Link allowances to add your estimate.`
           const interSystem = layout.presentation === 'overview' && layout.nodePanels?.get(connection.from) !== layout.nodePanels?.get(connection.to)
+          const wormhole = interSystem && phone && connection.forwardKind === 'wormhole'
           return <Tooltip key={`unpriced-${connection.id}`} describeChild disableTouchListener disableInteractive title={<span>{description}</span>}>
-            <path aria-description={description} d={pathFromPoints(connectionPoints(from, to, layout, visiblePack))} fill="none" stroke="#ddbf91" strokeWidth={kcalbelohMap ? 6 : mode === 'portrait' ? 6 : 10} strokeOpacity={interSystem ? .65 : kcalbelohMap ? .45 : .6} strokeDasharray="14 12" strokeLinejoin="round" strokeLinecap="round" data-unpriced-id={connection.id} />
+            <path aria-description={description} d={pathFromPoints(connectionPoints(from, to, layout, visiblePack))} fill="none" stroke="#ddbf91" strokeWidth={wormhole ? 9 : kcalbelohMap || portrait ? 6 : 10} strokeOpacity={wormhole ? .95 : interSystem ? .65 : kcalbelohMap ? .45 : .6} strokeDasharray="14 12" strokeLinejoin="round" strokeLinecap="round" data-unpriced-id={connection.id} />
           </Tooltip>
         })}
 
@@ -270,11 +341,13 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
               d={pathFromPoints(pointsFor(edge))}
               fill="none"
               stroke={edgeColor(edge)}
-              strokeWidth={kcalbelohMap ? 12.3 : mode === 'portrait' ? 8 : 13.2}
+              strokeWidth={kcalbelohMap ? 12.3 : portrait ? 8 : 13.2}
               strokeOpacity={routeEdges.size ? 0.25 : 0.46}
               strokeLinejoin="round"
               strokeLinecap="round"
+              mask={crossingMask(edge.id)}
               data-connection-id={edge.id}
+              data-from={edge.from} data-to={edge.to}
               data-assisted={assisted ? 'true' : undefined}
               aria-description={description}
             />
@@ -286,10 +359,10 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           const d = pathFromPoints(points)
           const color = edgeColor(edge)
           return <g key={edge.id}>
-            {kcalbelohMap && <path d={d} fill="none" stroke={surfaces.canvas} strokeWidth={mode === 'portrait' ? 18 : 27} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" data-route-separation="true" />}
-            <path d={d} fill="none" stroke={color} strokeWidth={mode === 'portrait' ? 20 : 29} strokeOpacity={0.04} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" />
+            {(kcalbelohMap || layout.presentation === 'branching') && <path d={d} fill="none" stroke={surfaces.canvas} strokeWidth={portrait ? 18 : 27} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" data-route-separation="true" />}
+            <path d={d} fill="none" stroke={color} strokeWidth={portrait ? 20 : 29} strokeOpacity={0.04} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" />
             <Tooltip describeChild disableTouchListener disableInteractive title={<span>{edgeDescription(edge)}</span>}>
-              <path d={d} fill="none" stroke={color} strokeWidth={mode === 'portrait' ? 12 : 19} strokeOpacity={0.95} strokeLinejoin="round" strokeLinecap="round" data-edge-id={edge.id} data-route-edge="true" data-direct-transfer={edge.directTransfer ? 'true' : undefined} data-assisted={adjustments.has(edge.id) ? 'true' : undefined} aria-description={edgeDescription(edge)} />
+              <path d={d} fill="none" stroke={color} strokeWidth={portrait ? 12 : 19} strokeOpacity={0.95} strokeLinejoin="round" strokeLinecap="round" data-edge-id={edge.id} data-from={edge.from} data-to={edge.to} data-route-edge="true" data-direct-transfer={edge.directTransfer ? 'true' : undefined} data-assisted={adjustments.has(edge.id) ? 'true' : undefined} aria-description={edgeDescription(edge)} />
             </Tooltip>
             <path d={d} fill="none" stroke="#ffffff" strokeWidth={1.5} strokeOpacity={0.08} strokeLinejoin="round" pointerEvents="none" />
           </g>
@@ -340,6 +413,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           </Tooltip>
         })}
 
+        {wormholeLabel && <text {...wormholeLabel} textAnchor="middle" fill="#efd09e" stroke={surfaces.canvas} strokeWidth={4} paintOrder="stroke" fontSize={24} fontWeight={600} pointerEvents="none">Wormhole</text>}
         {layout.labels.map(({ body, x, y, anchor, maxWidth, displayName, fontSize = layout.labelFontSize, fontWeight = 500 }) => <text
           key={body.id} x={x} y={y} textAnchor={anchor}
           data-body-label={body.id}
@@ -361,7 +435,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           const body = bodyById.get(node.bodyId)
           const color = end ? destinationColor : start ? originColor : stop ? waypointColor : body?.color ?? '#a7aaba'
           const fill = selected ? color : routeNodes.has(node.id) ? '#354355' : surfaces.inset
-          const hub = node.id === layout.hubId && mode !== 'portrait'
+          const hub = node.id === layout.hubId && layout.mode !== 'portrait'
           const radius = hub ? layout.radius + 9 : layout.radius
           const description = [
             node.altitudeKm === undefined ? undefined : `${node.altitudeKm} km`,

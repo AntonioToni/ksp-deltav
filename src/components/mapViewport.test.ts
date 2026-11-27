@@ -71,7 +71,7 @@ describe('comfortable map sizing', () => {
 
   it('keeps compact layouts when screen dimensions require them', () => {
     const wide = createMapLayout(stockPack)
-    expect(mapModeForViewport(320, 350, wide)).toBe('portrait')
+    expect(mapModeForViewport(320, 350, wide)).toBe('phone')
     expect(mapModeForViewport(700, 900, wide)).toBe('portrait')
     expect(mapModeForViewport(844, 170, wide)).toBe('short')
     expect(mapModeForViewport(1440, 450, wide)).toBe('short')
@@ -117,12 +117,12 @@ describe('comfortable map sizing', () => {
       expect(layout.panelContents?.get(kcalbelohSystemViewId)?.layout.presentation).toBe('system')
       expect(layout.nodePositions.size).toBe(pack.nodes.length)
     }
-    expect(mapModeForViewport(375, 500, allSystems)).toBe('portrait')
+    expect(mapModeForViewport(375, 500, allSystems)).toBe('phone')
   })
 
   it.each([stockKcalbelohPack, opmKcalbelohPack])('preserves the compact mobile landscape schematic for $id', pack => {
     const overview = createMapLayout(pack)
-    expect(mapModeForViewport(375, 500, overview)).toBe('portrait')
+    expect(mapModeForViewport(375, 500, overview)).toBe('phone')
     expect(mapModeForViewport(667, 120, overview)).toBe('compact')
     const compact = createMapLayout(pack, 'compact')
     expect(compact.presentation).toBe('generated')

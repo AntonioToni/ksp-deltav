@@ -279,6 +279,82 @@ for (const { config, ...viewport } of desktopCases) {
 }
 
 for (const config of configurations) {
+  test(`stacks the ${config.name} overview when the phone toolbar collapses`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 740 })
+    await page.addStyleTag({ content: '#root > :first-child { padding-top: 24px; padding-bottom: 20px; }' })
+    await configuration(page, config.name)
+    await view(page, 'All systems')
+    const map = overview(page)
+    await expect(map).toHaveAttribute('data-map-mode', 'phone')
+    await page.setViewportSize({ width: 390, height: 820 })
+    await expect(map).toHaveAttribute('data-map-mode', 'phone-stacked')
+    await expect(map.locator('[data-map-panel] text')).toHaveText(['Kerbol system', 'Kcalbeloh system'])
+    await expect(map.getByText('Wormhole', { exact: true })).toBeVisible()
+    await expect(map.locator('[data-node-id]')).toHaveCount(config.nodes)
+    expect(await map.evaluate(svg => {
+      const toolbar = svg.parentElement!.querySelector('[data-map-controls]')!.getBoundingClientRect()
+      return [...svg.querySelectorAll('[data-map-panel] text')].some(text => {
+        const box = text.getBoundingClientRect()
+        return box.right > toolbar.left && box.left < toolbar.right && box.bottom > toolbar.top && box.top < toolbar.bottom
+      })
+    })).toBe(false)
+    await statesFit(page)
+    await pageFits(page)
+  })
+
+  test(`fits a wider, selectable ${config.name} overview on a phone`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: config.id === 'stock' ? 375 : 390, height: config.id === 'stock' ? 680 : 740 })
+    await page.addStyleTag({ content: '#root > :first-child { padding-top: 24px; padding-bottom: 20px; }' })
+    await configuration(page, config.name)
+    await view(page, 'All systems')
+    const map = overview(page)
+    await expect(map).toHaveAttribute('data-map-mode', 'phone')
+    await expect(map.locator('[data-map-panel] text')).toHaveText(['Kerbol system', 'Kcalbeloh system'])
+    await expect(map.getByText('Wormhole', { exact: true })).toBeVisible()
+    await expect(map.locator('[data-node-id]')).toHaveCount(config.nodes)
+    const geometry = await map.evaluate(element => {
+      const svg = element as SVGSVGElement
+      const viewport = svg.getBoundingClientRect()
+      const occupiedWidth = Number(svg.dataset.mapLayoutWidth) * svg.getScreenCTM()!.a
+      const hitAreas = [...svg.querySelectorAll('[data-node-id] > rect')].map(rect => rect.getBoundingClientRect())
+      return {
+        widthFraction: occupiedWidth / viewport.width,
+        clipped: hitAreas.some(box => box.left < viewport.left - 1 || box.right > viewport.right + 1
+          || box.top < viewport.top - 1 || box.bottom > viewport.bottom + 1),
+        overlaps: hitAreas.some((box, index) => hitAreas.slice(index + 1).some(other =>
+          Math.min(box.right, other.right) - Math.max(box.left, other.left) > .1
+          && Math.min(box.bottom, other.bottom) - Math.max(box.top, other.top) > .1)),
+      }
+    })
+    expect(geometry.widthFraction).toBeGreaterThan(.8)
+    expect(geometry.clipped).toBe(false)
+    expect(geometry.overlaps).toBe(false)
+    const start = state(page, 'stock:kerbin:surface')
+    const finish = state(page, 'kcalbeloh:sera:surface')
+    await expect(map.locator('[data-unpriced-id="kcalbeloh:wormhole"]')).toHaveAttribute('d', /L/)
+    for (const node of [start, finish]) {
+      if (testInfo.project.use.hasTouch) await node.tap()
+      else await node.click()
+      await expect(node).toHaveAttribute('aria-pressed', 'true')
+    }
+    await button(page, 'Link allowances').click()
+    const editor = page.getByRole('dialog', { name: 'Link allowances', exact: true })
+    await editor.getByRole('spinbutton', { name: `Forward allowance for ${config.gateway} low orbit ↔ Sera low orbit via wormhole` }).fill('1000')
+    await editor.getByRole('button', { name: 'Apply', exact: true }).click()
+    await expect(page.getByTestId('route-total')).toHaveText(config.outbound)
+    await expect(map.locator('[data-edge-id="allowance:kcalbeloh:wormhole:forward"]')).toHaveCount(1)
+    const fitted = await map.getAttribute('viewBox')
+    await button(page, 'Zoom in').click()
+    await expect(map).not.toHaveAttribute('viewBox', fitted!)
+    await button(page, 'Fit map to view').click()
+    await expect(map).toHaveAttribute('viewBox', fitted!)
+    await expect(page.getByTestId('route-total')).toHaveText(config.outbound)
+    await pageFits(page)
+    await view(page, 'Kerbol system')
+    await expect(page.getByRole('group', { name: 'Kerbol system Delta-V state map', exact: true })).toHaveAttribute('data-map-presentation', 'branching')
+    await expect(page.getByTestId('route-total')).toHaveText(config.outbound)
+  })
+
   test(`keeps ${config.name} cross-system routes unavailable until their directional allowances are entered`, async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 })
     await configuration(page, config.name)
@@ -339,9 +415,9 @@ for (const config of configurations) {
       await configuration(page, config.name)
       await view(page, 'All systems')
       await expect(overview(page)).toBeVisible()
-      await expect(overview(page)).not.toHaveAttribute('data-map-presentation', 'overview')
       await expect(page.locator('[data-node-id]')).toHaveCount(config.nodes)
-      await expect(page.locator('[data-map-panel]')).toHaveCount(0)
+      await expect(overview(page)).toHaveAttribute('data-map-presentation', viewport.width === 320 ? 'overview' : 'generated')
+      await expect(page.locator('[data-map-panel]')).toHaveCount(viewport.width === 320 ? 2 : 0)
       await statesFit(page)
       await pageFits(page)
       await view(page, 'Sunorc')

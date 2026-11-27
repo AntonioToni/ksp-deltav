@@ -1,10 +1,11 @@
 import { useMemo } from 'react'
-import { Alert, Box, Slider, Stack, Typography } from '@mui/material'
+import { Alert, Box, Slider, Stack, Typography, useMediaQuery } from '@mui/material'
 import type { OrbitalSignalInput } from '../types/orbital'
 import { prepareOrbitalPath, type DatedPathSample } from '../utils/orbitalSignals'
 import { chooseBestPath, combineSignalPath, evaluatePathHop, type PathRadio, type PathSelectionMode } from '../utils/signalPath'
 import type { CalendarKind } from '../utils/gameTime'
 import { pathPercent, pathRate } from '../utils/formatPathMetrics'
+import { phone } from '../responsive'
 import { signalPanel } from './signalPanel'
 
 function evaluate(sample: Extract<DatedPathSample, { status: 'success' }>, radio: PathRadio) {
@@ -33,6 +34,7 @@ export default function SignalPathSimulation({ input, pathIds, radio, mode, date
     const { start, end } = geometryAt.interval
     return Array.from({ length: 241 }, (_, index) => geometryAt.sample(start + index / 240 * (end - start)))
   }, [geometryAt])
+  const narrow = useMediaQuery(phone)
   const chart = useMemo(() => samples.map(sample => sample.status === 'success' ? evaluate(sample, radio) : null), [samples, radio])
   if (geometryAt.status !== 'success' || selected?.status !== 'success') return <Alert severity="info" sx={{ fontSize: 12 }}>
     {mode === 'best' && 'Path comparison unavailable. '}
@@ -46,7 +48,8 @@ export default function SignalPathSimulation({ input, pathIds, radio, mode, date
   const chartLabel = best ? 'Best available signal' : 'Route signal'
   const bounds = geometryAt.interval
   const start = bounds.start, end = bounds.end
-  const x = (index: number) => 45 + index / 240 * 521
+  const chartWidth = narrow ? 336 : 580
+  const x = (index: number) => 45 + index / 240 * (chartWidth - 59)
   const y = (value: number) => 124 - value * 112
   const path = (directOnly: boolean) => chart.map((sample, index) => {
     if (!sample) return ''
@@ -92,17 +95,17 @@ export default function SignalPathSimulation({ input, pathIds, radio, mode, date
       <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{isDate
         ? `${((end - start) / (calendar === 'kerbin' ? 21600 : 86400)).toPrecision(4)} ${calendar === 'kerbin' ? 'Kerbin' : 'Earth'} days · ${bounds.label}`
         : 'Sender fixed at its reference angle. Other relay positions use the same reference UT.'}</Typography>
-      <Box component="svg" viewBox="0 0 580 155" role="img" aria-label={`${isDate ? 'Dated' : 'Relative-phase'} ${best ? 'best available' : 'route'} and direct signal chart`}
-        data-testid="signal-path-simulation-chart" sx={{ display: 'block', width: '100%', fontSize: { xs: 18, sm: 13 } }}>
+      <Box component="svg" viewBox={`0 0 ${chartWidth} 155`} role="img" aria-label={`${isDate ? 'Dated' : 'Relative-phase'} ${best ? 'best available' : 'route'} and direct signal chart`}
+        data-testid="signal-path-simulation-chart" sx={{ display: 'block', width: '100%', fontSize: 13 }}>
         {[0, .5, 1].map(fraction => <g key={fraction}>
-          <line x1={45} x2={566} y1={y(fraction)} y2={y(fraction)} stroke="#304259" />
+          <line x1={45} x2={x(240)} y1={y(fraction)} y2={y(fraction)} stroke="#304259" />
           <text x={38} y={y(fraction) + 4} textAnchor="end" fill="#a8bad0">{pathPercent(fraction)}</text>
         </g>)}
         <path d={path(false)} fill="none" stroke="#92d5c6" strokeWidth={2} />
         <path d={path(true)} fill="none" stroke="#82b9ea" strokeWidth={1.5} strokeDasharray="5 4" />
         {parameter >= start && parameter <= end && <circle cx={x((parameter - start) / (end - start) * 240)} cy={y(performance.signal)} r={4} fill="#92d5c6" />}
         <text x={45} y={146} fill="#a8bad0">{isDate ? formatTime(start) : '0°'}</text>
-        <text x={566} y={146} fill="#a8bad0" textAnchor="end">{isDate ? formatTime(end) : '360°'}</text>
+        <text x={x(240)} y={146} fill="#a8bad0" textAnchor="end">{isDate ? formatTime(end) : '360°'}</text>
       </Box>
       <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{best ? 'Best available' : 'Route'} · dashed direct link · includes modeled blockage</Typography>
       <Slider aria-label={timelineLabel} min={start} max={end} value={Math.min(end, Math.max(start, parameter))}

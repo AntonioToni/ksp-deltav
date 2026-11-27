@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import {
   Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle,
   IconButton, InputAdornment, Link, MenuItem, Stack, Tab, Tabs, TextField,
-  ToggleButton, ToggleButtonGroup, Tooltip, Typography,
+  ToggleButton, ToggleButtonGroup, Tooltip, Typography, useMediaQuery,
 } from '@mui/material'
 import CloseRounded from '@mui/icons-material/CloseRounded'
 import { trackAnalyticsEvent } from '../build/analytics'
@@ -27,6 +27,7 @@ import RelayBodyReference from './RelayBodyReference'
 import AntennaArrayDialog from './AntennaArrayDialog'
 import RelayDiagram from './RelayDiagram'
 import { relayStatusColor } from '../theme'
+import { phoneSheet, phoneSheetQuery, phoneStyles, shortLandscape } from '../responsive'
 import { NetworkLinkPerformance, NetworkOverview, NetworkStatus, NetworkSurfaceAtRotation } from './RelayNetworkResults'
 import RelayNetworkAssumptions, { NetworkDetails } from './RelayNetworkAssumptions'
 import { SignalSection } from './SignalEnvelope'
@@ -378,6 +379,9 @@ function RelayContent({ pack, initialBodyId, onClose }: Omit<RelayPlannerDialogP
     || numeric(customEdit.rate) >= 0 && numeric(customEdit.rate) <= MAX_KERBALISM_RATE_BITS_PER_SECOND
   const customValid = customPowerValid && customRateValid
   const customRoleName = customEdit?.role === 'relay' ? 'Relay' : 'Surface'
+  const isPhoneSheet = useMediaQuery(phoneSheetQuery)
+  const tabScroll = useRef<HTMLDivElement>(null)
+  const networkResults = useRef<HTMLDivElement>(null)
   const coverage = success?.equatorialCoverageFraction === null ? 'No surface' : success ? `${number.format(success.equatorialCoverageFraction! < 1 ? Math.min(99.9, success.equatorialCoverageFraction! * 100) : 100)}%` : '—'
 
   function antennaField(label: string, value: string, setValue: (value: string) => void, options: readonly { id: string; name: string; power: number }[], role?: AntennaArrayRole) {
@@ -422,28 +426,45 @@ function RelayContent({ pack, initialBodyId, onClose }: Omit<RelayPlannerDialogP
     </Alert>
 
   return <>
-    <DialogTitle id="relay-planner-title-row" sx={{ px: 1.5, py: .5, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: .75, fontSize: 16, lineHeight: 1.5 }}>
+    <DialogTitle id="relay-planner-title-row" sx={{ px: 1.5, py: .5, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: .75, fontSize: 16, lineHeight: 1.5,
+      [phoneSheet]: { flexWrap: 'nowrap', flexShrink: 0, lineHeight: 1.2, gap: .5 },
+      [`@media ${shortLandscape}`]: { py: .25 },
+    }}>
       <Box component="span" id="relay-planner-heading" sx={{ flex: 1, minWidth: 0 }}>CommNet relay planner</Box>
-      <Box sx={{ order: { xs: 2, sm: 1 }, flexBasis: { xs: '100%', sm: 'auto' }, display: 'flex', justifyContent: 'flex-end' }}>
-        <ToggleButtonGroup exclusive size="small" aria-label="Relay planner mode" value={mode} onChange={(_, value: RelayMode | null) => { if (value) changeMode(value) }} sx={{ '& .MuiToggleButton-root': { minHeight: 32, px: 1.25, py: .5, fontSize: 12, textTransform: 'none' } }}>
+      <Box sx={{ order: { xs: 2, sm: 1 }, flexBasis: { xs: '100%', sm: 'auto' }, display: 'flex', justifyContent: 'flex-end',
+        [phoneSheet]: { order: 1, flex: '0 0 auto' } }}>
+        <ToggleButtonGroup exclusive size="small" aria-label="Relay planner mode" value={mode} onChange={(_, value: RelayMode | null) => { if (value) changeMode(value) }} sx={{ '& .MuiToggleButton-root': { minHeight: 32, px: 1.25, py: .5, fontSize: 12, textTransform: 'none', [phoneStyles]: { minHeight: 40, px: .85 } } }}>
           <ToggleButton value="basic">Basic</ToggleButton><ToggleButton value="advanced">Advanced</ToggleButton>
         </ToggleButtonGroup>
       </Box>
-      <IconButton aria-label="Close relay planner" size="small" onClick={onClose} sx={{ order: { xs: 1, sm: 2 } }}><CloseRounded sx={{ fontSize: 19 }} /></IconButton>
+      <IconButton aria-label="Close relay planner" size="small" onClick={onClose} sx={{ order: { xs: 1, sm: 2 }, [phoneSheet]: { order: 2, width: 44, height: 44, flexShrink: 0 }, [`@media ${shortLandscape}`]: { height: 36 } }}><CloseRounded sx={{ fontSize: 19 }} /></IconButton>
     </DialogTitle>
-    <Tabs value={tab} onChange={(_, value: typeof tab) => { setTab(value); if (value === 'signals') setSignalsOpened(true) }} aria-label="Relay planner sections" variant="fullWidth" sx={{ px: 1.5, minHeight: { xs: 40, sm: 32 }, flexShrink: 0, borderBottom: '1px solid', borderColor: 'divider', '& .MuiTab-root': { minHeight: { xs: 40, sm: 32 }, minWidth: 0, py: .5, px: 1, fontSize: 12, textTransform: 'none' } }}>
+    <Tabs value={tab} onChange={(_, value: typeof tab) => { setTab(value); if (isPhoneSheet) tabScroll.current?.scrollTo(0, 0); if (value === 'signals') setSignalsOpened(true) }} aria-label="Relay planner sections" variant="fullWidth" sx={{ px: 1.5, minHeight: { xs: 40, sm: 32 }, flexShrink: 0, borderBottom: '1px solid', borderColor: 'divider', '& .MuiTab-root': { minHeight: { xs: 44, sm: 32 }, [`@media ${shortLandscape}`]: { minHeight: 38 }, minWidth: 0, py: .5, px: 1, fontSize: 12, textTransform: 'none' } }}>
       <Tab id="relay-network-tab" aria-controls="relay-network-panel" value="network" label="Network" disabled={!body} onClick={() => trackAnalyticsEvent('relays-network')} />
       <Tab id="relay-deployment-tab" aria-controls="relay-deployment-panel" value="deployment" label="Deployment" disabled={!body} onClick={() => trackAnalyticsEvent('relays-deployment')} />
       <Tab id="relay-body-tab" aria-controls="relay-body-panel" value="body" label="Body data" disabled={!body} onClick={() => trackAnalyticsEvent('relays-body-data')} />
       <Tab id="relay-signals-tab" aria-controls="relay-signals-panel" value="signals" label="Signals" onClick={() => trackAnalyticsEvent('relays-signals')} />
     </Tabs>
-    <DialogContent sx={{ p: 1.5, minWidth: 0, minHeight: 0, overflowY: 'auto', [compact]: { pb: 1 } }}>
+    <DialogContent ref={tabScroll} sx={{ p: 1.5, minWidth: 0, minHeight: 0, overflowY: 'auto', [compact]: { pb: 1 },
+      [phoneStyles]: {
+        px: 1.25, scrollPaddingBlock: 8,
+        '& .MuiInputBase-root': { minHeight: 44 },
+        '& summary': { minHeight: 40, alignContent: 'center' },
+      },
+    }}>
       <Box role="tabpanel" id="relay-signals-panel" aria-labelledby="relay-signals-tab" hidden={tab !== 'signals'} sx={{ display: tab === 'signals' ? 'block' : 'none', minWidth: 0 }}>
         {signalsOpened && <InterplanetaryPlanner pack={pack} initialBodyId={initialBodyId} radioId={radioId} onRadioChange={setRadioId} dsnModifier={dsnModifier} onDsnModifierChange={setDsnModifier} rangeMultiplier={rangeMultiplier} onRangeMultiplierChange={setRangeMultiplier} dampingExponent={dampingExponent} dampingControls={dampingControls} antennaSpeed={numeric(antennaSpeed)} minimumBitsPerSecond={numeric(minimumBitsPerSecond)} rateControls={rateControls} mode={mode} onOpenAdvanced={() => openAdvanced('signals')} advancedRadioSettingsActive={advancedRadioSettingsActive} />}
       </Box>
       {tab === 'network' && body && <Stack role="tabpanel" id="relay-network-panel" aria-labelledby="relay-network-tab" spacing={1.5} sx={{ minWidth: 0 }}>
         <Box>
-          <Typography component="h3" sx={{ fontSize: 17, fontWeight: 650 }}>Relay network</Typography>
+          <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: .5 }}>
+            <Typography component="h3" sx={{ fontSize: 17, fontWeight: 650 }}>Relay network</Typography>
+            <Button size="small" onClick={() => {
+              networkResults.current?.focus({ preventScroll: true })
+              networkResults.current?.scrollIntoView({ block: 'start' })
+            }}
+              sx={{ display: 'none', [phoneStyles]: { display: 'inline-flex', fontSize: 12 } }}>View results</Button>
+          </Stack>
           <Typography sx={{ mt: .25, fontSize: 13, color: 'text.secondary' }}>Design an equatorial relay constellation around a body.</Typography>
         </Box>
         <Box sx={{ display: 'grid', gap: 1.5, alignItems: 'start', gridTemplateColumns: 'minmax(0, 1fr)',
@@ -472,7 +493,7 @@ function RelayContent({ pack, initialBodyId, onClose }: Omit<RelayPlannerDialogP
             <NetworkOverview result={success} coverage={coverage} distance={success ? distance(success.neighborDistanceM) : ''}
               period={success ? duration(success.orbitalPeriodS) : ''} dsn={advanced && success ? range(success.dsnRangeM) : undefined} home={homeName} />
           </Stack>
-          <Stack spacing={1.1} sx={{ minWidth: 0 }}>
+          <Stack component="section" ref={networkResults} tabIndex={-1} aria-label="Network results" spacing={1.1} sx={{ minWidth: 0 }}>
             {!dsnSettingsValid && <DsnModifierWarning onEdit={!advanced ? () => openAdvanced('network') : undefined} />}
             {success ? <>
               <NetworkStatus result={success} />
@@ -664,7 +685,13 @@ function RelayContent({ pack, initialBodyId, onClose }: Omit<RelayPlannerDialogP
 export default function RelayPlannerDialog({ open, pack, initialBodyId, onClose }: RelayPlannerDialogProps) {
   const [opened, setOpened] = useState(open)
   if (open && !opened) setOpened(true)
-  return <Dialog open={open} onClose={onClose} keepMounted fullWidth maxWidth="lg" aria-labelledby="relay-planner-heading" sx={{ '& .MuiDialog-paper': { m: 1, width: 'calc(100% - 16px)', maxWidth: 1050, maxHeight: 'calc(100dvh - 16px)' } }}>
+  return <Dialog open={open} onClose={onClose} keepMounted fullWidth maxWidth="lg" aria-labelledby="relay-planner-heading" sx={{ '& .MuiDialog-paper': { m: 1, width: 'calc(100% - 16px)', maxWidth: 1050, maxHeight: 'calc(100dvh - 16px)',
+    [phoneSheet]: {
+      m: 0, width: '100%', height: '100dvh', maxHeight: '100dvh', borderRadius: 0, border: 0,
+      pt: 'env(safe-area-inset-top)', pb: 'env(safe-area-inset-bottom)',
+      pl: 'env(safe-area-inset-left)', pr: 'env(safe-area-inset-right)',
+    },
+  } }}>
     {opened && <RelayContent pack={pack} initialBodyId={initialBodyId} onClose={onClose} />}
   </Dialog>
 }

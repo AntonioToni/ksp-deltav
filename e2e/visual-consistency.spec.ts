@@ -31,6 +31,8 @@ for (const { viewport, fallbackFont } of [
   { viewport: { width: 1920, height: 980 } },
   { viewport: { width: 320, height: 568 } },
   { viewport: { width: 320, height: 568 }, fallbackFont: true },
+  { viewport: { width: 375, height: 812 } },
+  { viewport: { width: 390, height: 844 } },
   { viewport: { width: 667, height: 375 } },
 ]) {
   test(`keeps the mission dock and map stable across route changes at ${viewport.width}px${fallbackFont ? ' with fallback fonts' : ''}`, async ({ page }) => {
@@ -95,6 +97,49 @@ for (const { viewport, fallbackFont } of [
     await unchanged()
   })
 }
+
+test('keeps the 320px fallback-font dock stable with a long RSS mission and stops', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.route(/\.woff2?$/, route => route.abort())
+  await page.goto('./')
+  await page.evaluate(() => document.fonts.ready)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('RSS').click()
+  const height = async () => Promise.all([
+    page.getByRole('contentinfo').evaluate(el => el.getBoundingClientRect().height),
+    page.locator('[data-map-viewport]').evaluate(el => el.getBoundingClientRect().height),
+  ])
+  const initial = await height()
+  for (const id of ['rss:earth:surface', 'rss:mercury:elliptical']) {
+    await page.locator(`[data-node-id="${id}"]`).press('Enter')
+    expect(await height()).toEqual(initial)
+  }
+  await expect(button('Choose destination')).toHaveAccessibleDescription('Mercury elliptical capture orbit')
+  await button('Stops (0)').click()
+  const editor = page.getByRole('dialog', { name: 'Mission stops' })
+  await editor.getByRole('combobox', { name: 'Choose a stop', exact: true }).fill('Ganymede low orbit')
+  await page.getByRole('option', { name: 'Ganymede low orbit', exact: true }).click()
+  await editor.getByRole('button', { name: 'Add stop', exact: true }).click()
+  await editor.getByRole('button', { name: 'Done', exact: true }).click()
+  await expect(button('Stops (1)')).toBeVisible()
+  const reserve = page.getByRole('slider', { name: 'Delta-V reserve' })
+  for (const trip of ['One way', 'Round trip', 'Return only']) {
+    await button(trip).click()
+    for (const key of ['Home', 'End']) {
+      await reserve.press(key)
+      const total = page.getByTestId('route-total')
+      await expect(total).toHaveText(/\d[\d,]+ m\/s/)
+      expect(Number((await total.innerText()).replace(/[^\d]/g, ''))).toBeGreaterThan(20_000)
+      expect(await height()).toEqual(initial)
+      await expect(page.getByTestId('route-base')).toBeInViewport({ ratio: 1 })
+      await expect(page.getByTestId('route-margin')).toBeInViewport({ ratio: 1 })
+    }
+  }
+  await button('Swap origin and destination').click()
+  expect(await height()).toEqual(initial)
+  await button('Clear route').click()
+  expect(await height()).toEqual(initial)
+})
 
 for (const viewport of [{ width: 1920, height: 1080 }, { width: 2560, height: 1440 }]) {
   test(`highlights map node hover without moving it at ${viewport.width}×${viewport.height}`, async ({ page }) => {
