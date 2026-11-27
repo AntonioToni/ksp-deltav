@@ -17,7 +17,7 @@ export function segmentCrossing(a: Point, b: Point, c: Point, d: Point): Point |
 }
 
 /** Cut the lower band at a crossing while leaving both real paths intact. */
-export function mapUnderpasses(bands: Band[], stationClearance: number): Map<string, Point[]> {
+export function mapUnderpasses(bands: Band[], stationClearance: number, sharedDeparture?: { center: Point; radius: number }): Map<string, Point[]> {
   const gaps = new Map<string, Point[]>()
   const near = (a: Point, b: Point, distance: number) => Math.hypot(a.x - b.x, a.y - b.y) < distance
   for (const [index, band] of bands.entries()) {
@@ -27,6 +27,7 @@ export function mapUnderpasses(bands: Band[], stationClearance: number): Map<str
       for (const [i, b] of band.points.slice(1).entries()) for (const [j, d] of upper.points.slice(1).entries()) {
         const point = segmentCrossing(band.points[i]!, b, upper.points[j]!, d)
         if (point && junctions.every(end => !end || !near(point, end, stationClearance))
+          && (!sharedDeparture || !near(point, sharedDeparture.center, sharedDeparture.radius))
           && points.every(existing => !near(point, existing, 2))) points.push(point)
       }
     }

@@ -80,3 +80,68 @@ for (const { name, from, to, count, budget } of routes) {
     await expect(page.getByTestId('route-total')).toHaveText(budget)
   })
 }
+
+const departures = [
+  { pack: 'Stock', home: 'stock:kerbin', destination: 'stock:duna:surface' },
+  { pack: 'OPM', home: 'stock:kerbin', destination: 'opm:tal:surface' },
+  { pack: 'RSS', home: 'rss:earth', destination: 'rss:mars:surface' },
+  { pack: 'Stock + Kcalbeloh', home: 'stock:kerbin', destination: 'stock:duna:surface', overview: true },
+  { pack: 'OPM + Kcalbeloh', home: 'stock:kerbin', destination: 'opm:tal:surface', overview: true },
+]
+
+for (const { pack, home, destination, overview } of departures) {
+  test(`keeps the ${pack} home departure continuous at high zoom`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 820 })
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto('./')
+    await page.addStyleTag({ content: '#root > :first-child { padding-top: 24px; padding-bottom: 20px; }' })
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    const activate = (element: ReturnType<typeof button>) => testInfo.project.use.hasTouch ? element.tap() : element.click()
+    if (overview) {
+      await activate(button('Custom planet packs'))
+      await activate(page.getByRole('tab', { name: 'Add-ons' }))
+      await activate(button(`Use ${pack}`))
+      await activate(page.getByRole('combobox', { name: 'Map view' }))
+      await activate(page.getByRole('option', { name: 'All systems', exact: true }))
+    } else await activate(button(pack))
+
+    const map = page.locator('svg[data-map-presentation]')
+    const state = (id: string) => map.locator(`[data-node-id="${id}"]`)
+    const hub = `${home}:encounter`
+    await expect(map).toHaveAttribute('data-map-presentation', overview ? 'overview' : 'branching')
+    await activate(state(`${home}:surface`))
+    await activate(state(destination))
+    await expect(state(destination)).toHaveAttribute('aria-pressed', 'true')
+    const route = map.locator(`[data-route-edge][data-from="${hub}"]`)
+    await expect(route).toHaveCount(1)
+
+    const fittedWidth = await map.evaluate(svg => (svg as SVGSVGElement).viewBox.baseVal.width)
+    const center = await state(hub).evaluate(station => {
+      const matrix = (station as unknown as SVGGElement).getScreenCTM()!
+      return { x: matrix.e, y: matrix.f }
+    })
+    await page.mouse.move(center.x, center.y)
+    for (let step = 1; step <= 3; step += 1) {
+      // A large input reaches the same camera delta cap at both project pixel ratios.
+      await page.mouse.wheel(0, -1000)
+      await expect.poll(() => map.evaluate(svg => (svg as SVGSVGElement).viewBox.baseVal.width)).toBeLessThan(fittedWidth / 1.5 ** step)
+    }
+    const geometry = await map.evaluate((element, { hub, home }) => {
+      const svg = element as SVGSVGElement
+      const at = (id: string) => svg.querySelector<SVGGElement>(`[data-node-id="${id}"]`)!.transform.baseVal.getItem(0).matrix
+      const surface = at(`${home}:surface`), orbit = at(`${home}:orbit`), departure = at(hub)
+      const bands = [...svg.querySelectorAll<SVGPathElement>('[data-connection-id]')]
+        .filter(path => path.dataset.from === hub || path.dataset.to === hub)
+      const fan = Math.SQRT2 * 1.46 * (surface.f - orbit.f)
+      const intrusions = [...svg.querySelectorAll<SVGCircleElement>('[data-map-underpass] circle')].filter(circle =>
+        Math.hypot(circle.cx.baseVal.value - departure.e, circle.cy.baseVal.value - departure.f) < fan + circle.r.baseVal.value - .01)
+      return { upright: surface.f > orbit.f && orbit.f > departure.f, bands: bands.length, intrusions: intrusions.length }
+    }, { hub, home })
+    expect(geometry.upright).toBe(true)
+    expect(geometry.bands).toBeGreaterThan(4)
+    expect(geometry.intrusions).toBe(0)
+    await expect(route).toHaveAttribute('d', /L/)
+    await activate(button('Fit map to view'))
+    await expect.poll(() => map.evaluate(svg => (svg as SVGSVGElement).viewBox.baseVal.width)).toBe(fittedWidth)
+  })
+}

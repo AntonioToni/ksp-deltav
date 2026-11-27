@@ -40,6 +40,7 @@ export interface MapLayout {
   labelFontSize: number
   presentation: 'stock' | 'opm' | 'rss' | 'generated' | 'regional' | 'system' | 'overview' | 'branching'
   homeTransfers?: ReadonlyMap<string, Point[]>
+  homeDepartureRadius?: number
   bodyRails?: Map<string, number>
   backgroundPairs?: ReadonlySet<string>
   panels?: MapPanel[]
@@ -725,6 +726,7 @@ function createRegionOverview(pack: PlanetPack, mode: MapMode): MapLayout | unde
     mode: phone ? 'portrait' : mode, nodePositions, labels, radius, hitRadius: phone ? 24 : 34, hubId: findHub(pack),
     nodeFontSize: phone ? 15 : mode === 'short' ? 23 : 21, labelFontSize: 24,
     presentation: 'overview', panels, nodePanels, panelContents, backgroundPairs,
+    ...(primary.homeDepartureRadius && { homeDepartureRadius: primary.homeDepartureRadius * primaryScale }),
     overviewSwitchRatio: (primaryWidth + secondaryWidth + 264) / (primaryHeight * .78 + secondaryHeight + 108),
   }
 }

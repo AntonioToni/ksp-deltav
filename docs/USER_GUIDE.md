@@ -173,9 +173,10 @@ a maneuver page is taller than the available space, scroll inside the panel.
 Press and hold a maneuver row for its full label and estimate details. When the
 map is dense, zoom in before selecting a node or use **Map view** for a
 closer regional view. Stock, OPM and RSS use branching maps in phone portrait
-view. Find Kerbin or Earth and its moons near the top, with separate transfer
-lanes to the other planetary families. A gap where lines cross marks two
-separate routes. In **All systems**, Kerbol and Kcalbeloh have separate sets of branches.
+view. Start at Kerbin or Earth near the bottom. The moons branch sideways from
+low orbit, and interplanetary transfer lanes run upward from the flyby junction.
+Away from the shared departure, a gap where lines cross marks separate routes.
+In **All systems**, Kerbol and Kcalbeloh have separate sets of branches.
 On phones, the overview can stack the systems when the taller viewport makes
 the fitted stations easier to see.
 The marked wormhole connects the two systems when wormholes are enabled.

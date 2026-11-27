@@ -2,37 +2,37 @@ import type { NodeKind, PlanetPack } from '../types/planner'
 import type { BodyLabel, MapLayout, Point } from './mapLayout'
 
 type Direction = 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'nw'
-type Branch = readonly [column: number, row: number, direction: Direction]
+type Branch = readonly [column: number, elevation: number, direction: Direction]
 
 // Each entry places a body's transfer state and the direction of its local
-// orbit and landing band. The coordinates carry no mission or transfer data.
-const home = { kerbin: [8, 2, 'n'], mun: [5, 1, 'w'], minmus: [11, 1, 'e'] } as const
+// orbit and landing band. Elevation increases upward from the home surface.
+const home = { kerbin: [8, 2, 's'], mun: [5, 1, 'w'], minmus: [11, 1, 'e'] } as const
 const schematics = {
   stock: {
     ...home,
-    moho: [5, 4, 'w'], eve: [6, 6, 'w'], gilly: [3, 8, 'sw'], duna: [5, 11, 'w'], ike: [3, 13, 'w'],
-    dres: [10, 4, 'ne'], jool: [10, 7, 'e'], laythe: [13, 6, 'ne'], vall: [14, 8, 'e'],
-    tylo: [12, 9, 's'], bop: [11, 12, 'e'], pol: [15, 11, 's'], eeloo: [10, 14, 'e'],
+    moho: [5, 4, 'w'], eve: [6, 6, 'w'], gilly: [3, 8, 'nw'], duna: [5, 11, 'w'], ike: [3, 13, 'w'],
+    dres: [10, 4, 'se'], jool: [10, 7, 'e'], laythe: [13, 6, 'se'], vall: [14, 8, 'e'],
+    tylo: [12, 9, 'n'], bop: [11, 12, 'e'], pol: [15, 11, 'n'], eeloo: [10, 14, 'e'],
   },
   opm: {
     ...home,
-    moho: [5, 4, 'w'], eve: [6, 6, 'w'], gilly: [3, 8, 'sw'],
+    moho: [5, 4, 'w'], eve: [6, 6, 'w'], gilly: [3, 8, 'nw'],
     duna: [5, 10, 'w'], ike: [2, 12, 'w'], dres: [6, 12, 'w'],
     // The outer families have their own bays on either side of the transfer lanes.
     jool: [10, 4, 'e'], laythe: [13, 3, 'e'], vall: [14, 5, 'e'], tylo: [12, 6, 'e'],
-    bop: [10, 6, 's'], pol: [15, 7, 'se'],
+    bop: [10, 6, 'n'], pol: [15, 7, 'ne'],
     sarnus: [6, 15, 'w'], hale: [3, 14, 'w'], ovok: [2, 16, 'w'],
-    eeloo: [4, 17, 'sw'], slate: [6, 19, 'w'], tekto: [2, 17, 'sw'],
+    eeloo: [4, 17, 'nw'], slate: [6, 19, 'w'], tekto: [2, 17, 'nw'],
     urlum: [11, 10, 'e'], polta: [14, 9, 'e'], priax: [15, 11, 'e'], wal: [14, 12, 'e'], tal: [15, 13, 'e'],
-    neidon: [10, 14, 'se'], thatmo: [13, 15, 'e'], nissee: [13, 17, 'e'],
+    neidon: [10, 14, 'ne'], thatmo: [13, 15, 'e'], nissee: [13, 17, 'e'],
     plock: [10, 19, 'e'], karen: [14, 18, 'e'],
   },
   rss: {
-    earth: [8, 2, 'n'], moon: [5, 1, 'w'],
-    mercury: [5, 4, 'w'], venus: [6, 6, 'w'], mars: [5, 8, 'w'], phobos: [2, 9, 'w'], deimos: [4, 9, 'sw'],
+    earth: [8, 2, 's'], moon: [5, 1, 'w'],
+    mercury: [5, 4, 'w'], venus: [6, 6, 'w'], mars: [5, 8, 'w'], phobos: [2, 9, 'w'], deimos: [4, 9, 'nw'],
     vesta: [6, 11, 'w'], ceres: [5, 13, 'w'],
-    jupiter: [10, 4, 'e'], io: [12, 3, 'ne'], europa: [14, 4, 'e'], ganymede: [14, 6, 'e'], callisto: [11, 6, 'e'],
-    saturn: [10, 8, 'e'], mimas: [14, 7, 'e'], enceladus: [14, 9, 'e'], tethys: [12, 10, 'e'], dione: [10, 10, 's'],
+    jupiter: [10, 4, 'e'], io: [12, 3, 'se'], europa: [14, 4, 'e'], ganymede: [14, 6, 'e'], callisto: [11, 6, 'e'],
+    saturn: [10, 8, 'e'], mimas: [14, 7, 'e'], enceladus: [14, 9, 'e'], tethys: [12, 10, 'e'], dione: [10, 10, 'n'],
     rhea: [14, 11, 'e'], titan: [12, 12, 'e'], iapetus: [14, 8, 'e'],
     uranus: [6, 16, 'w'], miranda: [3, 15, 'w'], ariel: [2, 17, 'w'], umbriel: [4, 18, 'w'],
     titania: [5, 19, 'w'], oberon: [2, 16, 'w'],
@@ -67,10 +67,10 @@ export function createPortraitMap(pack: PlanetPack, hubId: string | undefined): 
     if (!nodes.length) continue
     const branch = schematic[body.id.split(':').at(-1)!]
     if (!branch || nodes.some(node => !stateOrder.includes(node.kind))) return
-    const [column, row, direction] = branch
+    const [column, elevation, direction] = branch
     const step = directions[direction]
     nodes.sort((a, b) => stateOrder.indexOf(a.kind) - stateOrder.indexOf(b.kind))
-    nodes.forEach((node, i) => nodePositions.set(node.id, { x: (column + i * step.x) * pitch, y: (row + i * step.y) * pitch }))
+    nodes.forEach((node, i) => nodePositions.set(node.id, { x: (column + i * step.x) * pitch, y: (-elevation + i * step.y) * pitch }))
     branches.push({ body, points: nodes.map(node => nodePositions.get(node.id)!).reverse(), direction: step })
   }
 
@@ -93,7 +93,7 @@ export function createPortraitMap(pack: PlanetPack, hubId: string | undefined): 
     })
     const clear = candidates.filter(candidate => {
       const box = labelBounds(candidate)
-      if (box.top > 2.55 * pitch && box.left < 9.5 * pitch && box.right > 6.5 * pitch) return false
+      if (box.bottom < -2.55 * pitch && box.left < 9.5 * pitch && box.right > 6.5 * pitch) return false
       return points.every(point => Math.hypot(Math.max(box.left - point.x, 0, point.x - box.right),
         Math.max(box.top - point.y, 0, point.y - box.bottom)) >= radius + 2)
         && labels.every(existing => {
@@ -118,22 +118,23 @@ export function createPortraitMap(pack: PlanetPack, hubId: string | undefined): 
   const destinations = new Set(pack.maneuvers.filter(edge => !edge.directTransfer && (edge.from === hubId || edge.to === hubId))
     .map(edge => edge.from === hubId ? edge.to : edge.from))
   const homeTransfers = new Map<string, Point[]>()
+  const outerDeparture = 1.46 * pitch
   for (const side of [-1, 1]) {
     const transfers = [...destinations].filter(id => {
       const end = nodePositions.get(id)!
-      return end.y > origin.y && Math.sign(end.x - origin.x) === side
-    }).sort((a, b) => nodePositions.get(a)!.y - nodePositions.get(b)!.y)
+      return end.y < origin.y && Math.sign(end.x - origin.x) === side
+    }).sort((a, b) => nodePositions.get(b)!.y - nodePositions.get(a)!.y)
     for (const [index, id] of transfers.entries()) {
       const end = nodePositions.get(id)!
       // The nearest bay takes the outer lane. Farther branches stay in the
       // middle until their own exit, clear of earlier planetary families.
-      const run = (1.46 - index * .23) * pitch
+      const run = outerDeparture - index * .23 * pitch
       const lane = origin.x + side * run
       const turn = .3 * pitch
-      homeTransfers.set(id, [origin, { x: lane, y: origin.y + run },
-        { x: lane, y: end.y - turn }, { x: lane + side * turn, y: end.y }, end])
+      homeTransfers.set(id, [origin, { x: lane, y: origin.y - run },
+        { x: lane, y: end.y + turn }, { x: lane + side * turn, y: end.y }, end])
     }
   }
   return { width: right - left, height: bottom - top, mode: 'portrait', presentation: 'branching', nodePositions, labels, hubId, homeTransfers,
-    radius, hitRadius, nodeFontSize: 17, labelFontSize }
+    homeDepartureRadius: Math.SQRT2 * outerDeparture, radius, hitRadius, nodeFontSize: 17, labelFontSize }
 }

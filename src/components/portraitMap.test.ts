@@ -42,7 +42,29 @@ describe('phone planetary schematics', () => {
     }
 
     const byId = new Map(pack.nodes.map(node => [node.id, node]))
-    expect(layout.nodePositions.get(layout.hubId!)!.y).toBeLessThan(layout.height / 3)
+    const home = pack.transferHubBodyId!
+    const surface = layout.nodePositions.get(`${home}:surface`)!
+    const orbit = layout.nodePositions.get(`${home}:orbit`)!
+    const departure = layout.nodePositions.get(layout.hubId!)!
+    expect(surface.y).toBeGreaterThan(layout.height * 2 / 3)
+    expect(surface.x).toBe(orbit.x)
+    expect(orbit.x).toBe(departure.x)
+    expect(surface.y).toBeGreaterThan(orbit.y)
+    expect(orbit.y).toBeGreaterThan(departure.y)
+    const moon = layout.nodePositions.get(pack.id === 'rss' ? 'rss:moon:orbit' : 'stock:mun:orbit')!
+    expect(moon.y).toBe(orbit.y)
+    expect(moon.x).toBeLessThan(orbit.x)
+    if (pack.id !== 'rss') {
+      const minmus = layout.nodePositions.get('stock:minmus:orbit')!
+      expect(minmus.y).toBe(orbit.y)
+      expect(minmus.x).toBeGreaterThan(orbit.x)
+    }
+    expect(layout.homeTransfers!.size).toBeGreaterThan(4)
+    for (const points of layout.homeTransfers!.values()) {
+      expect(points[0]).toEqual(departure)
+      expect(points[1]!.y).toBeLessThan(departure.y)
+      expect(points.at(-1)!.y).toBeLessThan(departure.y)
+    }
     let diagonals = 0
     for (const edge of pack.maneuvers.filter(edge => !edge.directTransfer)) {
       const from = byId.get(edge.from)!
@@ -89,6 +111,16 @@ describe('phone planetary schematics', () => {
     expect([...mapUnderpasses([first, second, junction], 10)]).toEqual([['east', [{ x: 50, y: 50 }]]])
   })
 
+  it('keeps the shared departure intact while marking an independent crossing farther out', () => {
+    const center = { x: 0, y: 50 }
+    const branch = { id: 'branch', points: [center, { x: 40, y: 50 }, { x: 80, y: 90 }] }
+    const trunk = { id: 'trunk', points: [center, { x: 120, y: 50 }] }
+    const crossing = { id: 'crossing', points: [{ x: 90, y: 0 }, { x: 90, y: 100 }] }
+    const bands = [branch, trunk, crossing]
+    expect(mapUnderpasses(bands, 10).get(branch.id)).toEqual([{ x: 40, y: 50 }])
+    expect([...mapUnderpasses(bands, 10, { center, radius: 60 })]).toEqual([['trunk', [{ x: 90, y: 50 }]]])
+  })
+
   it.each([opmPack, rssPack])('uses $id branches when a portrait phone has a short map viewport', pack => {
     const wide = createMapLayout(pack)
     expect(mapModeForViewport(320, 252, wide)).toBe('phone')
@@ -105,6 +137,15 @@ describe('phone planetary schematics', () => {
     expect([...layout.nodePositions.keys()].sort()).toEqual(pack.nodes.map(node => node.id).sort())
     const kerbol = createMapLayout(packForMapRegion(pack, 'kerbol'), 'phone')
     expect(kerbol.presentation).toBe('branching')
+    for (const overview of [layout, createMapLayout(pack, 'phone-stacked')]) {
+      const surface = overview.nodePositions.get('stock:kerbin:surface')!
+      const orbit = overview.nodePositions.get('stock:kerbin:orbit')!
+      const departure = overview.nodePositions.get(overview.hubId!)!
+      expect(surface.y).toBeGreaterThan(orbit.y)
+      expect(orbit.y).toBeGreaterThan(departure.y)
+      const panelScale = (surface.y - orbit.y) / (kerbol.nodePositions.get('stock:kerbin:surface')!.y - kerbol.nodePositions.get('stock:kerbin:orbit')!.y)
+      expect(overview.homeDepartureRadius).toBeCloseTo(kerbol.homeDepartureRadius! * panelScale)
+    }
     const nodes = new Map(pack.nodes.map(node => [node.id, node]))
     const crossesSystems = (edge: { from: string; to: string }) => layout.nodePanels!.get(edge.from) !== layout.nodePanels!.get(edge.to)
     expect(pack.maneuvers.filter(crossesSystems)).toEqual([])

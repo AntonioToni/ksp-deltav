@@ -139,6 +139,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
     (!layout.backgroundPairs || layout.backgroundPairs.has(connectionKey(connection.from, connection.to)))
     && !visiblePack.maneuvers.some(edge => edge.id === `allowance:${connection.id}:forward` || edge.id === `allowance:${connection.id}:reverse`)),
     [layout.backgroundPairs, visiblePack])
+  const underpassRadius = kcalbelohMap ? 12 : 9
   const underpasses = useMemo(() => {
     if (layout.presentation !== 'branching' && !(phone && layout.presentation === 'overview')) return new Map<string, Point[]>()
     const bands = connectionGroups.map(([edge]) => ({ ...edge!, points: maneuverPoints(edge!, layout, visiblePack) }))
@@ -146,9 +147,13 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
       const from = nodeById.get(connection.from), to = nodeById.get(connection.to)
       return from && to ? [{ ...connection, points: connectionPoints(from, to, layout, visiblePack) }] : []
     })
+    const home = layout.hubId ? layout.nodePositions.get(layout.hubId) : undefined
+    // The rising lanes share the departure fan. Keep even the edges of mask
+    // cutouts clear of that interchange, including when it is scaled in All systems.
+    const sharedDeparture = home && layout.homeDepartureRadius ? { center: home, radius: layout.homeDepartureRadius + underpassRadius } : undefined
     return mapUnderpasses([...dashed.filter(edge => edge.forwardKind !== 'wormhole'), ...bands,
-      ...dashed.filter(edge => edge.forwardKind === 'wormhole')], layout.radius + 10)
-  }, [layout, phone, unpricedConnections, nodeById, connectionGroups, visiblePack])
+      ...dashed.filter(edge => edge.forwardKind === 'wormhole')], layout.radius + 10, sharedDeparture)
+  }, [layout, phone, unpricedConnections, nodeById, connectionGroups, visiblePack, underpassRadius])
   const crossingMask = (id: string) => underpasses.has(id) ? `url(#${prefix}-underpass-${id})` : undefined
   const wormholeLabel = useMemo(() => {
     if (!phone || layout.presentation !== 'overview') return
@@ -308,7 +313,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           {[...underpasses].map(([id, points]) => <mask key={id} id={`${prefix}-underpass-${id}`} maskUnits="userSpaceOnUse"
             x={0} y={0} width={layout.width} height={layout.height} data-map-underpass={id}>
             <rect width={layout.width} height={layout.height} fill="white" />
-            {points.map(({ x, y }, index) => <circle key={index} cx={x} cy={y} r={kcalbelohMap ? 12 : 9} fill="black" />)}
+            {points.map(({ x, y }, index) => <circle key={index} cx={x} cy={y} r={underpassRadius} fill="black" />)}
           </mask>)}
         </defs>}
         {layout.presentation === 'overview' && layout.panels?.map(panel => <g key={panel.id} data-map-panel={panel.id} pointerEvents="none">
