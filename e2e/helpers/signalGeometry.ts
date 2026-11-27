@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 
 /** Preserve the established circular numerical fixtures now that Actual is the
  * normal UI default. This is an explicit UI choice, not a hidden test override.
@@ -19,10 +19,21 @@ export async function selectCircularSignalReference(page: Page) {
   if (wasBasic) await basic.click()
 }
 
-/** Specific-position fixtures now live in the expanded Advanced simulation. */
-export async function openSignalSimulation(page: Page) {
-  const summary = page.locator('#relay-signals-panel summary:visible').filter({ hasText: 'Simulate specific orbital positions' })
-  if (await summary.count() && !await summary.evaluate(element => element.parentElement?.hasAttribute('open'))) await summary.click()
+/** Open the Advanced simulation. Generic tab helpers may be in Basic or on another tab. */
+export async function openSignalSimulation(page: Page, { ifAvailable = false } = {}) {
+  const dialog = page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })
+  const advanced = dialog.getByRole('group', { name: 'Relay planner mode', exact: true }).getByRole('button', { name: 'Advanced', exact: true })
+  if (ifAvailable && (await advanced.getAttribute('aria-pressed') !== 'true'
+    || !await dialog.getByRole('tab', { name: 'Signals', exact: true, selected: true }).isVisible())) return
+
+  await expect(advanced).toHaveAttribute('aria-pressed', 'true')
+  const signals = dialog.getByRole('tabpanel', { name: 'Signals', exact: true }).getByTestId('interplanetary-planner')
+  if (await signals.getAttribute('data-signal-geometry') === 'manual-distance') return
+
+  const simulation = signals.getByTestId('signal-simulation')
+  await expect(simulation.locator('summary')).toBeVisible()
+  if (!await simulation.evaluate(element => (element as HTMLDetailsElement).open)) await simulation.locator('summary').click()
+  await expect(simulation).toHaveJSProperty('open', true)
 }
 
 export async function chooseSignalAntennaOption(page: Page, option: string) {
