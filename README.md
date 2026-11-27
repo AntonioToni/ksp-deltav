@@ -10,7 +10,7 @@ Supports **Stock**, **Outer Planets Mod (OPM)**, **Real Solar System (RSS)**,
 **Stock/OPM + Kcalbeloh**, and custom JSON planet packs.
 
 **[Open the planner](https://antoniotoni.github.io/ksp-deltav/)** ·
-[User guide](docs/USER_GUIDE.md) · [Privacy](docs/PRIVACY.md) · [Report an issue](https://github.com/AntonioToni/ksp-deltav/issues)
+[User guide](docs/USER_GUIDE.md) · [Report an issue](https://github.com/AntonioToni/ksp-deltav/issues)
 
 ## Highlights
 
@@ -75,7 +75,7 @@ difficulty. See [Data and assumptions](docs/DATA.md),
 | [Custom planet packs](docs/CUSTOM_PACKS.md) | JSON import/export, format, and examples |
 | [Validation record](docs/VALIDATION.md) | Numerical checks and known accuracy limits |
 | [Developer guide](docs/DEVELOPMENT.md) | Architecture, development, and testing |
-| [Deployment guide](docs/DEPLOYMENT.md) | GitHub Pages and pull request previews |
+| [Deployment guide](docs/DEPLOYMENT.md) | Cloudflare migration, Pages transition and previews |
 | [Changelog](CHANGELOG.md) | Release history |
 
 ## Run locally
@@ -99,7 +99,7 @@ npm run preview
 
 For testing, browser setup, project structure, and deployment instructions, see
 the [developer guide](docs/DEVELOPMENT.md). The [deployment guide](docs/DEPLOYMENT.md)
-explains the shared GitHub Pages production site and trusted pull request previews.
+explains the Cloudflare root build, the transition from GitHub Pages, and preview validation. The live planner stays on GitHub Pages until cutover approval.
 
 ## Roadmap and feedback
 

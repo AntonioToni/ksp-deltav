@@ -140,9 +140,7 @@ Keep each PR focused on one issue or coherent change. In the description:
 - Provide screenshots for UI changes or reference comparisons for numerical
   changes.
 
-Same-repository PRs can receive an automated GitHub Pages preview; fork PRs do
-not receive a trusted deployed preview automatically. See the
-[deployment guide](docs/DEPLOYMENT.md) for details.
+Cloudflare root-preview validation runs with read-only access for all PRs. Native previews are published for eligible same-repository branches after the maintainer enables Cloudflare. GitHub Pages previews remain available during the transition. See the [deployment guide](docs/DEPLOYMENT.md).
 
 A maintainer will review the proposed changes before merging. Be open to
 feedback and follow-up changes; inclusion in a particular release is not

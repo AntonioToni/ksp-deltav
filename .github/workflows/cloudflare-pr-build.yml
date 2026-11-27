@@ -1,0 +1,55 @@
+name: Validate Cloudflare preview build
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-preview-build-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      VITE_DEPLOY_TARGET: cloudflare
+      WRANGLER_SEND_METRICS: false
+      CF_SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc -b
+      - run: npm test
+      - run: npm run test:deployment
+      - run: npx playwright install --with-deps chromium
+      - name: Build and smoke test the root preview
+        env:
+          VITE_PREVIEW_PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          npm run build
+          node .github/scripts/cloudflare-build.mjs stamp preview
+          npx playwright test --config=playwright.preview.config.ts
+      - if: github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          VITE_PREVIEW_PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node .github/scripts/cloudflare-build.mjs package preview
+      - if: github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/upload-artifact@v6
+        with:
+          name: cloudflare-preview-pr-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.run_attempt }}
+          path: cloudflare-build-artifact/
+          retention-days: 30
+          if-no-files-found: error

@@ -5,7 +5,6 @@ import '@fontsource/roboto/latin-400.css';
 import '@fontsource/roboto/latin-500.css';
 import '@fontsource/roboto/latin-700.css';
 import App from './App';
-import { initializeAnalytics } from './build/analytics';
 
 import { theme } from './theme';
 
@@ -17,5 +16,3 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     </ThemeProvider>
   </React.StrictMode>
 );
-
-initializeAnalytics();

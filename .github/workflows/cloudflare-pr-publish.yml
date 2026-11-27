@@ -1,0 +1,122 @@
+name: Publish Cloudflare Worker preview
+
+on:
+  workflow_run:
+    workflows: [Validate Cloudflare preview build]
+    types: [completed]
+  # A close event supplies PR metadata only. All code and dependencies run
+  # from main. The downloaded ZIP contains only validated static data.
+  pull_request_target:
+    branches: [main]
+    types: [closed]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Reconcile one PR's preview with its current state
+        type: number
+        required: true
+
+permissions: {}
+
+jobs:
+  request:
+    if: github.repository == 'AntonioToni/ksp-deltav' && github.ref == 'refs/heads/main' && vars.CLOUDFLARE_PREVIEWS_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      number: ${{ steps.resolve.outputs.number }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/github-script@v8
+        id: resolve
+        with:
+          script: |
+            const { requestNumber } = await import('${{ github.workspace }}/.github/scripts/cloudflare-ci.mjs');
+            await requestNumber({ github, context, core });
+
+  reconcile:
+    needs: request
+    if: needs.request.outputs.number != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      # Each queued operation reconciles the current PR, even if GitHub
+      # replaces a waiting job or workflow events arrive out of order.
+      group: cloudflare-preview-pr-${{ needs.request.outputs.number }}
+      cancel-in-progress: false
+    environment: cloudflare-preview
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+    env:
+      CF_PR: ${{ needs.request.outputs.number }}
+      WRANGLER_SEND_METRICS: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: actions/github-script@v8
+        id: snapshot
+        name: Verify the current PR and archive provenance
+        with:
+          script: |
+            const { preparePreview } = await import('${{ github.workspace }}/.github/scripts/cloudflare-ci.mjs');
+            await preparePreview({ github, context, core }, Number(process.env.CF_PR));
+      - run: npm ci
+        if: steps.snapshot.outputs.cleanup == 'true' || steps.snapshot.outputs.source != ''
+      - uses: actions/github-script@v8
+        id: deployment
+        name: Recheck the current PR and update its native preview
+        if: steps.snapshot.outputs.cleanup == 'true' || steps.snapshot.outputs.source != ''
+        env:
+          CF_SOURCE: ${{ steps.snapshot.outputs.source }}
+          CF_CLEANUP: ${{ steps.snapshot.outputs.cleanup }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        with:
+          script: |
+            const { isCurrent, previewCommand } = await import('${{ github.workspace }}/.github/scripts/cloudflare-ci.mjs');
+            const number = Number(process.env.CF_PR);
+            const cleanup = process.env.CF_CLEANUP === 'true';
+            const sha = process.env.CF_SOURCE;
+            if (!await isCurrent({ github, context }, cleanup ? 'cleanup' : 'preview', sha, number)) return;
+            const url = await previewCommand(number, sha, cleanup);
+            if (cleanup) core.setOutput('removed', true);
+            else core.setOutput('url', url);
+      - name: Verify the published snapshot and run live browser smoke checks
+        if: steps.deployment.outputs.url != ''
+        env:
+          CLOUDFLARE_PREVIEW_URL: ${{ steps.deployment.outputs.url }}
+          VITE_DEPLOY_TARGET: cloudflare
+          VITE_PREVIEW_PR_NUMBER: ${{ needs.request.outputs.number }}
+        run: |
+          node --input-type=module -e 'import { verifyLivePreview } from "./.github/scripts/cloudflare-ci.mjs"; await verifyLivePreview(process.env.CLOUDFLARE_PREVIEW_URL)'
+          npx playwright install --with-deps chromium
+          npx playwright test --config=playwright.preview.config.ts
+      - uses: actions/github-script@v8
+        name: Update the single preview status comment
+        if: steps.deployment.outputs.url != '' || steps.deployment.outputs.removed == 'true'
+        env:
+          CF_SOURCE: ${{ steps.snapshot.outputs.source }}
+          CF_BUILD_RUN: ${{ steps.snapshot.outputs.run_id }}
+          CF_URL: ${{ steps.deployment.outputs.url }}
+        with:
+          script: |
+            const { isCurrent, updatePreviewComment } = await import('${{ github.workspace }}/.github/scripts/cloudflare-ci.mjs');
+            const number = Number(process.env.CF_PR);
+            const { CF_URL: url, CF_SOURCE: sha, CF_BUILD_RUN: runId } = process.env;
+            if (await isCurrent({ github, context }, url ? 'preview' : 'cleanup', sha, number)) {
+              await updatePreviewComment({ github, context }, number, url ? { url, sha, runId } : null);
+            }

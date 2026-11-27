@@ -1,0 +1,121 @@
+name: Deploy to Cloudflare Workers
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  VITE_DEPLOY_TARGET: cloudflare
+  WRANGLER_SEND_METRICS: false
+
+jobs:
+  validate:
+    if: github.repository == 'AntonioToni/ksp-deltav' && github.ref == 'refs/heads/main' && vars.CLOUDFLARE_PRODUCTION_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      attempt: ${{ steps.identity.outputs.attempt }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc -b
+      - run: npm test
+      - run: npm run test:deployment
+      - run: npm run build
+      - name: Stamp and hash the snapshot before browser validation
+        run: node .github/scripts/cloudflare-build.mjs stamp production
+        env:
+          CF_SOURCE_SHA: ${{ github.sha }}
+      - run: npx playwright install --with-deps chromium
+      - name: Test the same static snapshot in both browser projects
+        run: |
+          npx playwright test --config=playwright.pages.config.ts --project=desktop
+          npx playwright test --config=playwright.pages.config.ts --project=mobile
+      - id: identity
+        name: Verify and package the browser-tested snapshot
+        run: |
+          node .github/scripts/cloudflare-build.mjs package production
+          echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+        env:
+          CF_SOURCE_SHA: ${{ github.sha }}
+      - uses: actions/upload-artifact@v6
+        id: upload
+        with:
+          name: cloudflare-production-${{ github.sha }}-${{ github.run_attempt }}
+          path: cloudflare-build-artifact/
+          retention-days: 90
+          if-no-files-found: error
+
+  deploy:
+    needs: validate
+    if: vars.CLOUDFLARE_PRODUCTION_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: cloudflare-production
+      cancel-in-progress: false
+    permissions:
+      actions: read
+      contents: read
+    environment: cloudflare-production
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: npm ci
+      - uses: actions/github-script@v8
+        name: Verify and extract the exact validated artifact
+        env:
+          CF_ARTIFACT: ${{ needs.validate.outputs.artifact }}
+          CF_ATTEMPT: ${{ needs.validate.outputs.attempt }}
+        with:
+          script: |
+            const { prepareProduction } = await import('${{ github.workspace }}/.github/scripts/cloudflare-ci.mjs');
+            await prepareProduction({ github, context, core }, { sha: context.sha, artifactId: process.env.CF_ARTIFACT, attempt: process.env.CF_ATTEMPT });
+      - uses: actions/github-script@v8
+        id: deployment
+        name: Deploy the validated version without changing routes
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_PRODUCTION_URL: ${{ vars.CLOUDFLARE_PRODUCTION_URL }}
+        with:
+          script: |
+            const { deployProductionVersion } = await import('${{ github.workspace }}/.github/scripts/cloudflare-ci.mjs');
+            await deployProductionVersion({ github, context, core });
+      - name: Verify the live production receipt against the validated artifact
+        if: steps.deployment.outputs.url != ''
+        env:
+          CF_DEPLOYED_URL: ${{ steps.deployment.outputs.url }}
+        run: |
+          node --input-type=module <<'JS'
+          import { setTimeout } from 'node:timers/promises'
+          import { readFile } from 'node:fs/promises'
+          import { verifyProductionReceipt } from './.github/scripts/cloudflare-ci.mjs'
+          const expected = await readFile('dist/deployment.json', 'utf8')
+          for (let attempt = 1; ; attempt++) {
+            try {
+              await verifyProductionReceipt(process.env.CF_DEPLOYED_URL, expected)
+              console.log(`Verified live source and asset digest against the artifact: ${expected.trim()}`)
+              break
+            } catch (error) {
+              if (attempt === 4) throw error
+              await setTimeout(5000)
+            }
+          }
+          JS

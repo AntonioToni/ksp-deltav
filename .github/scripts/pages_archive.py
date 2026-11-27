@@ -47,7 +47,7 @@ def _json_object(pairs: list[tuple[str, object]]) -> dict:
     return result
 
 
-def _manifest(data: bytes) -> dict:
+def _manifest(data: bytes, cloudflare: bool = False) -> dict:
     if len(data) > MAX_MANIFEST_BYTES:
         raise ArtifactError("Build manifest is too large.")
     try:
@@ -72,6 +72,10 @@ def _manifest(data: bytes) -> dict:
         expected_base = f'/ksp-deltav/previews/pr-{manifest["prNumber"]}/'
     else:
         expected_base = "/ksp-deltav/"
+    if cloudflare:
+        if manifest.get("provider") != "cloudflare":
+            raise ArtifactError("Expected a Cloudflare build artifact.")
+        expected_base = "/"
     if manifest.get("basePath") != expected_base:
         raise ArtifactError("Build base path does not match its deployment identity.")
     return manifest
@@ -211,7 +215,7 @@ def _bounded_directory(archive_path: Path, max_files: int) -> None:
 
 
 def extract_artifact(zip_path: str | Path, destination: str | Path, *, max_bytes: int = MAX_BYTES,
-                     max_files: int = MAX_FILES) -> dict:
+                     max_files: int = MAX_FILES, cloudflare: bool = False) -> dict:
     """Atomically extract a bounded regular-file artifact into a new/empty path."""
     if not _positive_integer(max_bytes) or not _positive_integer(max_files):
         raise ArtifactError("Extraction limits must be positive safe integers.")
@@ -282,7 +286,7 @@ def extract_artifact(zip_path: str | Path, destination: str | Path, *, max_bytes
         manifest_path = staging / "build.json"
         if not manifest_path.is_file() or not (staging / "site" / "index.html").is_file():
             raise ArtifactError("Artifact needs build.json and site/index.html.")
-        manifest = _manifest(manifest_path.read_bytes())
+        manifest = _manifest(manifest_path.read_bytes(), cloudflare)
         if manifest["kind"] == "preview":
             _preview_html(staging / "site" / "index.html", manifest["prNumber"])
         os.replace(staging, target)
@@ -295,11 +299,11 @@ def extract_artifact(zip_path: str | Path, destination: str | Path, *, max_bytes
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        print("Usage: pages_archive.py ARTIFACT.zip DESTINATION", file=sys.stderr)
+    if len(sys.argv) not in {3, 4} or len(sys.argv) == 4 and sys.argv[3] != "--cloudflare":
+        print("Usage: pages_archive.py ARTIFACT.zip DESTINATION [--cloudflare]", file=sys.stderr)
         sys.exit(2)
     try:
-        print(json.dumps(extract_artifact(sys.argv[1], sys.argv[2]), separators=(",", ":")))
+        print(json.dumps(extract_artifact(sys.argv[1], sys.argv[2], cloudflare=len(sys.argv) == 4), separators=(",", ":")))
     except (ArtifactError, ValueError) as error:
         print(f"Artifact rejected: {error}", file=sys.stderr)
         sys.exit(1)

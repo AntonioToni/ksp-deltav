@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import type { PlanetPack } from '../src/types/planner'
 
+const cloudflare = process.env.VITE_DEPLOY_TARGET === 'cloudflare'
+const canonical = cloudflare ? 'https://ksp.antoniotoni.com/' : 'https://antoniotoni.github.io/ksp-deltav/'
 const prNumber = process.env.VITE_PREVIEW_PR_NUMBER?.trim() ?? ''
 const preview = /^[1-9]\d*$/.test(prNumber)
 const storagePrefix = preview ? `ksp-deltav:preview:pr-${prNumber}:` : ''
@@ -46,6 +48,14 @@ function storagePack(id: string, name: string): PlanetPack {
 test('serves the expected production or preview indexing policy in the initial HTML', async ({ request, page }) => {
   const response = await request.get('./')
   await expect(response).toBeOK()
+  if (cloudflare) {
+    expect(response.headers()['x-content-type-options']).toBe('nosniff')
+    if (preview) {
+      expect(response.headers()['x-robots-tag']).toContain('noindex')
+      expect(response.headers()['content-security-policy']).toContain("frame-ancestors 'none'")
+      expect(response.headers()['cache-control']).toContain('no-store')
+    }
+  }
   const html = await response.text()
   await page.goto('./')
   const robots = page.locator('head meta[name="robots"]')
@@ -61,15 +71,22 @@ test('serves the expected production or preview indexing policy in the initial H
     await expect(robots).toHaveAttribute('content', /^index, follow/)
     await expect(page.getByTestId('preview-build-badge')).toHaveCount(0)
   }
-  await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute('href', 'https://antoniotoni.github.io/ksp-deltav/')
+  await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute('href', canonical)
+  if (cloudflare) await expect(page.locator('meta[name="ksp-deployment"]')).toHaveAttribute('content', preview ? 'cloudflare-preview' : 'cloudflare-production')
   const robotsResponse = await request.get('robots.txt')
   await expect(robotsResponse).toBeOK()
   const rules = await robotsResponse.text()
   expect(rules).toMatch(/User-agent:\s*\*/i)
-  expect(rules).toMatch(preview ? /^Disallow:\s*\/\s*$/m : /^Disallow:\s*\/ksp-deltav\/previews\/\s*$/m)
+  if (preview) expect(rules).toMatch(/^Disallow:\s*\/\s*$/m)
+  else if (cloudflare) {
+    expect(rules).toContain(`Sitemap: ${canonical}sitemap.xml`)
+    const sitemap = await request.get('sitemap.xml')
+    await expect(sitemap).toBeOK()
+    expect(await sitemap.text()).toContain(`<loc>${canonical}</loc>`)
+  } else expect(rules).toMatch(/^Disallow:\s*\/ksp-deltav\/previews\/\s*$/m)
 })
 
-test('loads JavaScript, CSS, fonts, favicon and artwork below the configured Pages path', async ({ page, request, baseURL }) => {
+test('loads JavaScript, CSS, fonts, favicon and artwork below the configured deployment path', async ({ page, request, baseURL }) => {
   if (!baseURL) throw new Error('Deployment asset checks require baseURL.')
   const base = new URL(baseURL)
   const loaded: { url: string; type: string; status: number }[] = []
@@ -205,9 +222,9 @@ test('enforces preview analytics restrictions for outbound scripts and both remo
   expect(escapedRequests).toEqual([])
 })
 
-test('keeps GoatCounter inactive during use of a local production build or PR preview', async ({ page }) => {
+test('does not load browser analytics during planner use', async ({ page }) => {
   const attempted: string[] = []
-  await page.route(/https:\/\/(gc\.zgo\.at|ksp-deltav\.goatcounter\.com)\//, route => {
+  await page.route(/(gc\.zgo\.at|goatcounter\.com|cloudflareinsights\.com|\/cdn-cgi\/rum)/, route => {
     attempted.push(route.request().url())
     return route.abort()
   })
@@ -215,6 +232,11 @@ test('keeps GoatCounter inactive during use of a local production build or PR pr
   await page.getByRole('button', { name: 'CommNet relay planner', exact: true }).click()
   await relayDialog(page).getByRole('tab', { name: 'Signals', exact: true }).click()
   await expect(relayDialog(page).getByRole('tab', { name: 'Signals', exact: true })).toHaveAttribute('aria-selected', 'true')
-  await expect(page.locator('script[data-goatcounter]')).toHaveCount(0)
+  await expect(page.locator('script[data-goatcounter], script[data-cf-beacon]')).toHaveCount(0)
+  await relayDialog(page).getByRole('button', { name: 'Close', exact: true }).click()
+  await page.getByRole('button', { name: 'Model assumptions and data sources', exact: true }).click()
+  const assumptions = page.getByRole('tabpanel', { name: 'Sources & assumptions' })
+  await expect(assumptions.getByRole('heading', { name: 'Privacy', exact: true })).toBeVisible()
+  if (cloudflare) await expect(assumptions.getByRole('link', { name: 'Cloudflare’s privacy policy' })).toHaveAttribute('href', 'https://www.cloudflare.com/privacypolicy/')
   expect(attempted).toEqual([])
 })
