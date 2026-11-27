@@ -44,7 +44,7 @@ async function section(page: Page, name: 'Network' | 'Deployment' | 'Body data' 
   await planner(page).getByRole('tab', { name, exact: true }).click()
   if (name === 'Signals') {
     await selectCircularSignalReference(page)
-    await openSignalSimulation(page)
+    await openSignalSimulation(page, { ifAvailable: true })
   }
 }
 

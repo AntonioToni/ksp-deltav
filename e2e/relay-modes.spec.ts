@@ -36,7 +36,7 @@ async function section(page: Page, name: 'Network' | 'Deployment' | 'Body data' 
 async function setMode(page: Page, mode: 'Basic' | 'Advanced') {
   await modeButton(page, mode).click()
   await expect(modeButton(page, mode)).toHaveAttribute('aria-pressed', 'true')
-  if (mode === 'Advanced') await openSignalSimulation(page)
+  if (mode === 'Advanced') await openSignalSimulation(page, { ifAvailable: true })
 }
 
 async function choose(page: Page, label: string, value: string) {

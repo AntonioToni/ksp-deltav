@@ -28,6 +28,8 @@ VITE_DEPLOY_TARGET=cloudflare VITE_PREVIEW_PR_NUMBER=24 npx playwright test --co
 
 `VITE_DEPLOY_TARGET=cloudflare` selects `/`. `VITE_PREVIEW_PR_NUMBER` identifies and isolates a preview. Those variables are public. `npm run dev` still uses `/` and the default production build remains compatible with Pages until retirement. The Wrangler dev server and `wrangler deploy --dry-run` require no deployment credentials for these static builds.
 
+If the production browser step fails, GitHub Actions retains Playwright traces and error contexts for seven days. The tests run against the local static build in the credential-free validation job. GitHub stores the diagnostics separately from the validated site artifact.
+
 ## Approved bootstrap and credentials
 
 1. In GitHub **Settings → Environments**, create `cloudflare-production` and `cloudflare-preview`. Restrict deployment to `main` and set reviewers where supported. Keep both deployment variables off until the maintainer approves their respective stages. Keep Workers Builds disconnected so it cannot deploy around the GitHub gate.
