@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
-  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Fade, InputAdornment, ListSubheader, MenuItem,
+  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, InputAdornment, ListSubheader, MenuItem,
   IconButton, Stack, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
 } from '@mui/material'
 import AddRounded from '@mui/icons-material/AddRounded'
@@ -340,8 +340,6 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
         onChange={event => { if (!['array', 'custom'].includes(event.target.value)) setDraft(endpoint, { selection: event.target.value }) }} sx={fieldStyles}
         helperText={<Box component="span" data-testid={`signal-power-${endpoint}`}>{unavailable ? 'Unavailable in this setup' : unavailableArray ? 'Edit array or restore its radio setup' : resolved.status === 'needs-relay' ? 'Relay receiver required' : Number.isFinite(value) && value > 0 ? send?.status === 'success' && send.power !== value ? `Receive ${distance(value)} · Send ${distance(send.power)}` : `Effective power ${distance(value)}` : 'Enter effective power'}</Box>}
         slotProps={{ select: {
-          // Keep option hit targets stationary while the antenna menu opens.
-          MenuProps: { slots: { transition: Fade }, transitionDuration: 150 },
           renderValue: () => unavailable ? `${unavailableName} (unavailable)` : draft.selection === 'array' ? `Array (${array?.status === 'success' ? array.totalCount : '—'})`
             : draft.selection === 'custom' ? 'Custom antenna' : draft.selection.startsWith('dsn:') ? dsnLevels.find(level => level.id === draft.selection.slice(4))?.name
               : radio.vesselAntennas.find(antenna => antenna.id === draft.selection)?.name,

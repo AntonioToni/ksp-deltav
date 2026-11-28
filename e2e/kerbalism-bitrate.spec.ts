@@ -1,6 +1,7 @@
 import { customNetworkField, openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
 import { preferAdvancedRelayMode } from './helpers/relayMode'
 import { chooseSignalAntennaOption, openSignalSimulation, selectCircularSignalReference } from './helpers/signalGeometry'
+import { selectDuringMenuTransition } from './helpers/stationaryMenu'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 const kerbalism = 'Kerbalism + CommNet'
@@ -376,6 +377,39 @@ test('shares science settings across tabs and profiles while preserving the miss
   }
   await expect(metric(page, 'relay-neighbor-rate')).toHaveText('183.197 B/s')
   await expect(metric(page, 'relay-station-rate')).toHaveText('61.692 B/s')
+})
+
+test('opens the Network surface editor during the antenna menu transition', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await openPlanner(page)
+  await choose(page, 'Radio setup', kerbalism)
+  const relayEditor = await openCustomNetworkAntenna(page, 'Relay')
+  await customNetworkField(relayEditor, 'Relay power').fill('1000000000')
+  await customNetworkField(relayEditor, 'Relay full-strength rate').fill('4500')
+  await saveCustomNetworkAntenna(relayEditor)
+
+  const picker = combo(page, 'Surface antenna')
+  const option = page.getByRole('option', { name: 'Custom antenna…', exact: true })
+  await selectDuringMenuTransition(picker, option)
+  const editor = page.getByRole('dialog', { name: 'Custom antenna · Surface', exact: true })
+  await expect(editor).toBeVisible()
+})
+
+test('keeps Deployment body options selectable during the menu transition', async ({ page, hasTouch }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await openPlanner(page)
+  await planner(page).getByRole('tab', { name: 'Deployment', exact: true }).click()
+  const picker = combo(page, 'Relay body')
+  const option = page.getByRole('option', { name: 'Duna', exact: true })
+  await selectDuringMenuTransition(picker, option, hasTouch ? 'touch' : 'mouse')
+  await expect(picker).toHaveText('Duna')
+
+  await picker.press('Enter')
+  const listbox = page.getByRole('listbox', { name: 'Relay body', exact: true })
+  await expect(option).toBeFocused()
+  await option.press('Escape')
+  await expect(listbox).toBeHidden()
+  await expect(picker).toBeFocused()
 })
 
 for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }, { width: 1920, height: 1080 }]) {

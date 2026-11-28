@@ -1,9 +1,10 @@
 import { useMemo, useRef, useState } from 'react'
 import {
-  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle,
-  IconButton, InputAdornment, Link, MenuItem, Stack, Tab, Tabs, TextField,
+  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Fade,
+  IconButton, InputAdornment, Link, MenuItem, Stack, Tab, Tabs, TextField, ThemeProvider,
   ToggleButton, ToggleButtonGroup, Tooltip, Typography, useMediaQuery,
 } from '@mui/material'
+import type { Theme } from '@mui/material/styles'
 import CloseRounded from '@mui/icons-material/CloseRounded'
 import type { CelestialBody, PlanetPack } from '../types/planner'
 import {
@@ -680,6 +681,25 @@ function RelayContent({ pack, initialBodyId, onClose }: Omit<RelayPlannerDialogP
   </>
 }
 
+function relayPlannerTheme(theme: Theme): Theme {
+  const menu = theme.components?.MuiMenu
+  return {
+    ...theme,
+    components: {
+      ...theme.components,
+      MuiMenu: {
+        ...menu,
+        defaultProps: {
+          ...menu?.defaultProps,
+          // Keep option hit targets stationary while planner menus open.
+          slots: { ...menu?.defaultProps?.slots, transition: Fade },
+          transitionDuration: 150,
+        },
+      },
+    },
+  }
+}
+
 /** Mount the editable session on its first opening, then preserve it while closed. */
 export default function RelayPlannerDialog({ open, pack, initialBodyId, onClose }: RelayPlannerDialogProps) {
   const [opened, setOpened] = useState(open)
@@ -691,6 +711,8 @@ export default function RelayPlannerDialog({ open, pack, initialBodyId, onClose 
       pl: 'env(safe-area-inset-left)', pr: 'env(safe-area-inset-right)',
     },
   } }}>
-    {opened && <RelayContent pack={pack} initialBodyId={initialBodyId} onClose={onClose} />}
+    {opened && <ThemeProvider theme={relayPlannerTheme}>
+      <RelayContent pack={pack} initialBodyId={initialBodyId} onClose={onClose} />
+    </ThemeProvider>}
   </Dialog>
 }
