@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { openSignalSimulation } from './helpers/signalGeometry'
 import { expectMetricBesideHeading } from './helpers/envelopeHeading'
+import { selectDuringMenuTransition } from './helpers/stationaryMenu'
 
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })
 const chart = (page: Page) => dialog(page).getByTestId('orbital-envelope-chart')
@@ -113,24 +114,7 @@ test('keeps Custom antenna under a stationary pointer while its reopened menu an
   await custom.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(menu).toBeHidden()
 
-  // Keep the actual CSS transition available for explicit control.
-  await page.addStyleTag({ content: '.MuiMenu-paper { transition-duration: 60s !important }' })
-  await picker.click()
-  await expect.poll(() => menu.evaluate(paper => paper.getAnimations().length)).toBeGreaterThan(0)
-  await menu.evaluate(paper => {
-    for (const animation of paper.getAnimations()) {
-      animation.pause()
-      animation.currentTime = Number(animation.effect!.getComputedTiming().endTime) / 2
-    }
-  })
-  const bounds = (await customOption.boundingBox())!
-  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
-  await page.mouse.down()
-  await menu.evaluate(async paper => {
-    for (const animation of paper.getAnimations()) animation.finish()
-    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
-  })
-  await page.mouse.up()
+  await selectDuringMenuTransition(picker, customOption)
   await expect(custom).toBeVisible()
 })
 
