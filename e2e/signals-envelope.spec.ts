@@ -99,6 +99,41 @@ test('edits array and custom antennas in Basic with draft validation, cancellati
   await expect(endpoint(page, 'a')).toHaveText('Custom antenna')
 })
 
+test('keeps Custom antenna under a stationary pointer while its reopened menu animates', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await openSignals(page)
+  await dialog(page).getByRole('combobox', { name: 'Radio setup' }).click()
+  await option(page, 'Probes Before Crew + Kerbalism')
+  const picker = endpoint(page, 'a')
+  const customOption = page.getByRole('option', { name: 'Custom antenna…', exact: true })
+  const custom = page.getByRole('dialog', { name: /^Custom antenna/ })
+  const menu = page.locator('.MuiMenu-paper').filter({ has: page.locator('[data-value="custom"]') })
+  await picker.press('Enter')
+  await customOption.press('Enter')
+  await custom.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(menu).toBeHidden()
+
+  // Keep the actual CSS transition available for explicit control.
+  await page.addStyleTag({ content: '.MuiMenu-paper { transition-duration: 60s !important }' })
+  await picker.click()
+  await expect.poll(() => menu.evaluate(paper => paper.getAnimations().length)).toBeGreaterThan(0)
+  await menu.evaluate(paper => {
+    for (const animation of paper.getAnimations()) {
+      animation.pause()
+      animation.currentTime = Number(animation.effect!.getComputedTiming().endTime) / 2
+    }
+  })
+  const bounds = (await customOption.boundingBox())!
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
+  await page.mouse.down()
+  await menu.evaluate(async paper => {
+    for (const animation of paper.getAnimations()) animation.finish()
+    await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+  })
+  await page.mouse.up()
+  await expect(custom).toBeVisible()
+})
+
 for (const viewport of [{ width: 1920, height: 980 }, { width: 2560, height: 1340 }, { width: 1280, height: 720 }, { width: 375, height: 780 }]) {
   test(`fits planning essentials at ${viewport.width}×${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport)
