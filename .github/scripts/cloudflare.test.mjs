@@ -232,10 +232,10 @@ test('verifies the live receipt against the exact validated bytes at the product
   await assert.rejects(verifyProductionReceipt(origin, expected, async () => new Response(expected, { status: 404 })), /differs/)
 })
 
-test('keeps staging usable without declaring an app script or managed routes', async () => {
+test('keeps the production alias disabled and previews enabled without declaring an app script or managed routes', async () => {
   const config = JSON.parse(await readFile(new URL('../../wrangler.jsonc', import.meta.url), 'utf8'))
   assert.equal(config.name, 'ksp-deltav')
-  assert.equal(config.workers_dev, true)
+  assert.equal(config.workers_dev, false)
   assert.equal(config.preview_urls, true)
   assert.deepEqual(config.previews, {})
   assert.deepEqual(config.assets, { directory: './dist' })
