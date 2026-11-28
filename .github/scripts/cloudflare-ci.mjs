@@ -157,12 +157,25 @@ export async function verifyProductionReceipt(origin, expected, request = fetch)
   if (!response.ok || await response.text() !== expected) throw new Error('Live production receipt differs from the validated artifact.')
 }
 
-export function previewUrl(output) {
-  const { preview } = JSON.parse(output)
-  const url = new URL(preview?.urls?.[0])
-  if (url.protocol !== 'https:' || !url.hostname.endsWith('.workers.dev') || url.pathname !== '/'
-    || url.username || url.password || url.port || url.search || url.hash) throw new Error('Unexpected native preview URL.')
-  return url.href
+export function previewUrl(output, name) {
+  let records
+  try {
+    records = output.trim().split('\n').map(line => JSON.parse(line))
+  } catch {
+    throw new Error('Invalid Wrangler preview output file. Expected JSON Lines.')
+  }
+  if (records.some(record => typeof record?.type !== 'string')) throw new Error('Invalid Wrangler preview output record.')
+  const previews = records.filter(record => record?.type === 'preview')
+  if (previews.length !== 1 || previews[0].version !== 1
+    || previews[0].worker_name !== worker || previews[0].preview_name !== name) {
+    throw new Error('Wrangler did not report one preview for the expected Worker and PR.')
+  }
+  const urls = previews[0].preview_urls
+  const url = Array.isArray(urls) && urls.length === 1 ? urls[0] : null
+  const prefix = `https://${name}-${worker}.`
+  if (typeof url !== 'string' || !url.startsWith(prefix)
+    || !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.workers\.dev\/?$/.test(url.slice(prefix.length))) throw new Error('Unexpected native preview URL.')
+  return new URL(url).href
 }
 
 export async function previewCommand(number, source, cleanup = false) {
@@ -188,9 +201,16 @@ export async function previewCommand(number, source, cleanup = false) {
     return
   }
   if (!(await lstat('dist/deployment.json')).isFile()) throw new Error('Missing validated deployment receipt.')
-  const output = execFileSync('node_modules/.bin/wrangler', ['preview', '--worker-name', worker, '--name', name, '--tag', source,
-    '--message', `PR ${number} source ${source}`, '--ignore-base-config', '--json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] })
-  return previewUrl(output)
+  const directory = await mkdtemp(join(process.env.RUNNER_TEMP, 'wrangler-preview-'))
+  const output = join(directory, 'output.jsonl')
+  // Wrangler's JSON flag still allows asset progress on stdout. Read the
+  // dedicated file, which receives its preview record after deployment.
+  execFileSync('node_modules/.bin/wrangler', ['preview', '--worker-name', worker, '--name', name, '--tag', source,
+    '--message', `PR ${number} source ${source}`, '--ignore-base-config', '--json'], {
+    env: { ...process.env, WRANGLER_OUTPUT_FILE_PATH: output },
+    stdio: ['ignore', 'ignore', 'inherit'],
+  })
+  return previewUrl(await readFile(output, 'utf8'), name)
 }
 
 export async function verifyLivePreview(url) {
