@@ -1,0 +1,87 @@
+name: Probe disposable Cloudflare preview URLs
+
+on:
+  push:
+    branches: [test/native-cloudflare-preview-retest]
+
+permissions: {}
+
+jobs:
+  probe:
+    if: github.repository == 'AntonioToni/ksp-deltav'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PREVIEW_ORIGIN: https://pr-45-ksp-deltav.antonio-gaming10.workers.dev/
+      CLOSED_PR_ORIGIN: https://pr-44-ksp-deltav.antonio-gaming10.workers.dev/
+      EXPECTED_SHA: ${{ github.sha }}
+    steps:
+      - name: Verify PR 44 no longer serves the site
+        run: |
+          for path in '' deployment.json; do
+            status=$(curl --silent --show-error --max-time 10 -o /dev/null -w '%{http_code}' "${CLOSED_PR_ORIGIN}${path}")
+            echo "PR 44 /${path} HTTP ${status}"
+            [[ "$status" == 404 || "$status" == 410 ]]
+          done
+          echo "::notice::PR 44 root and receipt no longer served"
+
+      - name: Verify the updated public receipt and HTML marker
+        run: |
+          node --input-type=module <<'JS'
+          import { setTimeout } from 'node:timers/promises'
+          const origin = new URL(process.env.PREVIEW_ORIGIN)
+          const sha = process.env.EXPECTED_SHA
+          const options = () => ({ redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(8000) })
+          const deadline = Date.now() + 5 * 60_000
+          let observed = 'No HTTP response'
+          while (Date.now() < deadline) {
+            try {
+              const [receipt, page] = await Promise.all([fetch(new URL('deployment.json', origin), options()), fetch(origin, options())])
+              observed = `Receipt HTTP ${receipt.status}, root HTTP ${page.status}`
+              if (receipt.ok && page.ok) {
+                const data = await receipt.json()
+                observed = `Source SHA ${data.sourceSha}`
+                if (data.kind === 'preview' && data.prNumber === 45 && data.sourceSha === sha
+                  && /noindex/i.test(page.headers.get('x-robots-tag') ?? '')
+                  && /connect-src 'none'/.test(page.headers.get('content-security-policy') ?? '')
+                  && (await page.text()).includes('name="ksp-native-preview-retest" content="updated"')) {
+                  console.log(`::notice::Public receipt and updated marker verified for ${sha}`)
+                  process.exit(0)
+                }
+              }
+            } catch (error) {
+              observed = error.message
+            }
+            await setTimeout(5000)
+          }
+          throw new Error(`Updated public preview was not verified: ${observed}`)
+          JS
+
+      - name: Verify the public preview disappears after automatic cleanup
+        run: |
+          node --input-type=module <<'JS'
+          import { setTimeout } from 'node:timers/promises'
+          const origin = new URL(process.env.PREVIEW_ORIGIN)
+          const unavailable = new Set([404, 410])
+          const deadline = Date.now() + 6 * 60_000
+          let observed = 'No HTTP response'
+          const status = async url => {
+            try {
+              const response = await fetch(url, { redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(8000) })
+              await response.body?.cancel()
+              return response.status
+            } catch (error) {
+              return error.cause?.code ?? error.name
+            }
+          }
+          while (Date.now() < deadline) {
+            const [root, receipt] = await Promise.all([status(origin), status(new URL('deployment.json', origin))])
+            observed = `root ${root}, receipt ${receipt}`
+            if (unavailable.has(root) && unavailable.has(receipt)) {
+              console.log(`::notice::PR 45 public preview unavailable after close: ${observed}`)
+              process.exit(0)
+            }
+            await setTimeout(5000)
+          }
+          throw new Error(`Public preview removal not verified: ${observed}`)
+          JS
