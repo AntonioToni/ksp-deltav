@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises'
-import { positiveInteger } from './pages-core.mjs'
+import { positiveInteger } from './deployment-core.mjs'
 
 // Match deploy-pages v5.0.1's DefaultArtifactClient.listArtifacts() lookup,
 // including the unfiltered list so duplicate names cannot be hidden.

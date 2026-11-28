@@ -4,7 +4,7 @@ import { cp, lstat, mkdir, readFile, readdir, writeFile } from 'node:fs/promises
 import { join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { deploymentHeaders, resolveDeploymentContext } from '../../src/build/deployment.ts'
-import { positiveInteger, SHA } from './pages-core.mjs'
+import { positiveInteger, SHA } from './deployment-core.mjs'
 
 export const project = 'AntonioToni/ksp-deltav'
 export const assetLimit = 25 * 1024 * 1024
@@ -58,7 +58,7 @@ export async function downloadSnapshot(github, coordinates, artifact, directory,
   if (bytes.length > archiveLimit || `sha256:${digest(bytes)}` !== artifact.digest) throw new Error('Cloudflare artifact checksum mismatch.')
   const archive = `${directory}.zip`
   await writeFile(archive, bytes, { flag: 'wx' })
-  const manifest = JSON.parse(execFileSync('python3', [fileURLToPath(new URL('./pages_archive.py', import.meta.url)), archive, directory, '--cloudflare'], { encoding: 'utf8', maxBuffer: 1024 * 1024 }))
+  const manifest = JSON.parse(execFileSync('python3', [fileURLToPath(new URL('./deployment_archive.py', import.meta.url)), archive, directory], { encoding: 'utf8', maxBuffer: 1024 * 1024 }))
   for (const [field, value] of Object.entries(expected)) {
     if (manifest[field] !== value) throw new Error(`Cloudflare artifact provenance mismatch for ${field}.`)
   }

@@ -244,13 +244,18 @@ test('keeps the production alias disabled and previews enabled without declaring
   assert.equal(config.route, undefined)
 })
 
-test('keeps the legacy redirect inert until cutover and uses a fixed canonical destination', async () => {
+test('publishes only the fixed legacy redirect through a manual protected workflow', async () => {
   const html = await readFile(new URL('../cutover/legacy-site/index.html', import.meta.url), 'utf8')
   assert.match(html, /http-equiv="refresh" content="0; url=https:\/\/ksp\.antoniotoni\.com\/"/)
   assert.match(html, /rel="canonical" href="https:\/\/ksp\.antoniotoni\.com\/"/)
   assert.match(html, /name="robots" content="noindex, follow"/)
   assert.match(html, /<a href="https:\/\/ksp\.antoniotoni\.com\/"/)
   assert.doesNotMatch(html, /<script|location\.|http-equiv="location"/i)
-  const template = await readFile(new URL('../cutover/legacy-pages.yml', import.meta.url), 'utf8')
+  const template = await readFile(new URL('../workflows/legacy-pages.yml', import.meta.url), 'utf8')
   assert.match(template, /path: \.github\/cutover\/legacy-site\//)
+  assert.match(template, /on:\n  workflow_dispatch:\n/)
+  assert.match(template, /name: github-pages/)
+  assert.match(template, /waitForPagesArtifact/)
+  assert.match(template, /deployPages/)
+  assert.doesNotMatch(template, /pull_request|workflow_run|\bpush:|npm |pages-publish|pages-state|contents: write/)
 })
