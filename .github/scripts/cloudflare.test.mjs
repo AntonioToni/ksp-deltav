@@ -103,11 +103,71 @@ test('checks latest main and PR state before serialized deployment or cleanup', 
   await assert.rejects(isCurrent({ github, context: { ...context, ref: 'refs/heads/feature' } }, 'production', current), /trusted main/)
 })
 
-test('accepts only isolated Worker Preview origins', () => {
-  const wranglerOutput = url => JSON.stringify({ preview: { urls: [url] } })
-  assert.equal(previewUrl(wranglerOutput('https://pr-9-ksp-deltav.account.workers.dev')), 'https://pr-9-ksp-deltav.account.workers.dev/')
-  for (const url of ['https://ksp.antoniotoni.com/', 'https://workers.dev/', 'https://p.workers.dev/some/path', 'https://p.workers.dev/?mission=1', 'http://p.workers.dev/']) {
-    assert.throws(() => previewUrl(wranglerOutput(url)), /Unexpected native preview URL/)
+const previewName = 'pr-9'
+const nativePreview = 'https://pr-9-ksp-deltav.account.workers.dev'
+const previewRecord = { type: 'preview', version: 1, worker_name: 'ksp-deltav', preview_id: 'preview-id',
+  preview_name: previewName, preview_slug: previewName, preview_urls: [nativePreview], deployment_id: 'deployment-id' }
+const sessionRecord = { type: 'wrangler-session', version: 1, wrangler_version: '4.168.0' }
+const lines = (...records) => records.map(record => JSON.stringify(record)).join('\n') + '\n'
+
+test('reads the pinned Wrangler preview record from a multiline JSON Lines file', () => {
+  assert.equal(previewUrl(lines(sessionRecord, previewRecord), previewName), `${nativePreview}/`)
+  assert.equal(previewUrl(lines(sessionRecord, previewRecord).replaceAll('\n', '\r\n'), previewName), `${nativePreview}/`)
+})
+
+test('reads the preview output file even when Wrangler prints progress and multiline JSON to stdout', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'cloudflare-preview-test-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  await mkdir(join(directory, 'node_modules', '.bin'), { recursive: true })
+  await mkdir(join(directory, 'dist'))
+  await writeFile(join(directory, 'dist', 'deployment.json'), '{}')
+  const stdout = [
+    '🌀 Building list of assets...',
+    '✨ Read 16 files from the assets directory /runner/dist',
+    '🌀 Starting asset upload...',
+    '🌀 Found 2 new or modified static assets to upload. Proceeding with upload...',
+    '+ index.html', '+ deployment.json', 'Uploaded 2 of 2 assets',
+    JSON.stringify({ preview: { urls: ['https://ignored.workers.dev'] }, deployment: { env: {} } }, null, 2),
+  ].join('\n')
+  await writeFile(join(directory, 'node_modules', '.bin', 'wrangler'), `#!/usr/bin/env node
+    const { writeFileSync } = require('node:fs')
+    writeFileSync(process.env.WRANGLER_OUTPUT_FILE_PATH, ${JSON.stringify(lines(sessionRecord, previewRecord))}, { flag: 'wx' })
+    console.log(${JSON.stringify(stdout)})
+  `, { mode: 0o700 })
+  const result = execFileSync(process.execPath, ['--input-type=module', '-e', `
+    import { previewCommand } from ${JSON.stringify(new URL('./cloudflare-ci.mjs', import.meta.url).href)}
+    globalThis.fetch = async () => Response.json({ success: true })
+    console.log(await previewCommand(9, ${JSON.stringify(current)}))
+  `], { cwd: directory, encoding: 'utf8', env: { ...process.env, RUNNER_TEMP: directory,
+    CLOUDFLARE_API_TOKEN: 'fixture-token', CLOUDFLARE_ACCOUNT_ID: '0'.repeat(32) } })
+  assert.equal(result.trim(), `${nativePreview}/`)
+})
+
+test('rejects missing, malformed or competing Wrangler preview records', () => {
+  for (const output of ['', '🌀 Building list of assets...', '{"broken":', JSON.stringify(previewRecord, null, 2)]) {
+    assert.throws(() => previewUrl(output, previewName), /Invalid Wrangler preview output file/)
+  }
+  assert.throws(() => previewUrl(lines(sessionRecord, null, previewRecord), previewName), /Invalid Wrangler preview output record/)
+  for (const output of [lines(sessionRecord), lines(previewRecord, previewRecord),
+    lines({ ...previewRecord, version: 2 }), lines({ ...previewRecord, worker_name: 'other-worker' }),
+    lines({ ...previewRecord, preview_name: 'pr-8' })]) {
+    assert.throws(() => previewUrl(output, previewName), /one preview for the expected Worker and PR/)
+  }
+})
+
+test('requires one origin for the current PR and Worker on workers.dev', () => {
+  const address = `${nativePreview}/`
+  const output = urls => lines({ ...previewRecord, preview_urls: urls })
+  assert.equal(previewUrl(output([address]), previewName), address)
+  const urls = [
+    'https://ksp.antoniotoni.com/', 'https://workers.dev/', 'https://ksp-deltav.account.workers.dev/',
+    'https://pr-8-ksp-deltav.account.workers.dev/', 'https://pr-9-other.account.workers.dev/',
+    'https://pr-9-ksp-deltav.account.workers.dev.example/', nativePreview.replace('https:', 'http:'),
+    `${nativePreview}/some/path`, `${nativePreview}/path/..`, `${nativePreview}/?mission=1`, `${nativePreview}/#`,
+    `${nativePreview}:8443/`, `${nativePreview}:443/`, nativePreview.replace('https://', 'https://user:password@'),
+  ]
+  for (const value of [[], [address, address], [address, urls[0]], ...urls.map(url => [url]), [null], address]) {
+    assert.throws(() => previewUrl(output(value), previewName), /Unexpected native preview URL/)
   }
 })
 
