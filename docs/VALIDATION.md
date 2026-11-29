@@ -671,7 +671,7 @@ Kcalbeloh orbit facts. Its common-parent catalog contains **7 Stock**, **10 OPM*
 The Kcalbeloh contribution comprises four planets around Kcalbeloh, two around
 Maelg, four around Sunorc, and three around Aralc-A. Moons, wormholes,
 binary-center children, singleton centers, and cross-star pairs are not inferred
-as same-center planetary links. Unknown custom packs use manual geometry.
+as same-center planetary links. Unknown custom packs can supply Advanced orbital overrides or use manual geometry.
 
 The added central-radius references are **261,600,000 m for Kerbol**, converted
 from the pinned KSPTOT Sun record's 261,600 km, and **696,342,000 m for the RSS
@@ -723,6 +723,27 @@ mission and workspace inputs. Views at **320 × 568**, **667 × 375**, and
 **2560 × 1440** keep controls and plots accessible without page overflow; narrow
 layouts use the dialog's internal scroll. The phase control and its current
 distance/signal labels and values fit together on the phone layout.
+
+Hierarchical geometry fixtures use circular radii of 10 m and 30 m and a
+2 m moon orbit. With moon eccentricity 0.25 the radial arithmetic gives
+17.5–42.5 m from the inner planet to the moon and 1.5–2.5 m for the parent
+link. A shared phase fixture at 90° places the parent at (0, 30, 0) m and
+its moon at (0, 32, 0) m, so moving the parent leaves the local hop at 2 m.
+The reversed path and the separate moon sweep check the same positions,
+range and known blockage. The dated fixture spans a 1,000 s outer period
+with a 1 s moon period and checks an exact 12.5 s sample independently.
+
+Catalog checks cover Kerbin–Ike, Duna–Ike, Kerbin–Duna–Ike, the reverse path
+to Kerbin DSN, Kerbin–Jool–Laythe, Mun–Kerbin–Duna–Ike, Mun–Vall, RSS
+Earth–Mars–Phobos, and Kcalbeloh Suluco–Tot and Tot–Suluco–Sera–Dipuc. Partial inputs test missing
+radius, shape or epoch, cycles and disconnected hierarchies. Radio fixtures
+check zero out-of-range signal, modeled obstruction, unknown local visibility,
+missing rate data and separate weakest-signal and slowest-rate hops.
+
+Targeted Chromium checks passed on desktop and mobile for Basic cross-parent
+hop output, Duna and Ike sweep selection, shared date simulation, reversal to
+Kerbin DSN, custom-pack recovery, and existing same-parent and circular
+controls. The full browser regression suites run in GitHub Actions.
 
 The feature does not certify endpoint-local visibility, other-body obstruction,
 a dated trajectory, deployed hardware, relay forwarding, control capability,

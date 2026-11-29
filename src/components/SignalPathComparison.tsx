@@ -3,7 +3,7 @@ import CheckCircleOutlineRounded from '@mui/icons-material/CheckCircleOutlineRou
 import InfoOutlined from '@mui/icons-material/InfoOutlined'
 import type { MetricRange, PathBounds, PathEnvelopeSlice } from '../utils/orbitalPathEnvelope'
 import { pathPercent, pathRate } from '../utils/formatPathMetrics'
-import { signalPanel } from './signalPanel'
+import { signalComparisonPanel, signalComparisonTable } from './signalPanel'
 import { AlignmentText } from './SignalAlignmentMetrics'
 
 function rangeText(range: MetricRange | null, format: (value: number) => string) {
@@ -44,7 +44,7 @@ function ComparisonTable({ direct, selected, best, kerbalism, actual = false }: 
   ] as const
 
   return <Table size="small" aria-label={actual ? 'Performance after modeled blockage' : 'Potential performance before blockage'}
-    sx={{ tableLayout: 'fixed', '& th, & td': { px: .65, py: .55, fontSize: { xs: 12, sm: 13 }, overflowWrap: 'anywhere', fontVariantNumeric: 'tabular-nums' } }}>
+    sx={signalComparisonTable}>
     <TableHead><TableRow>
       <TableCell scope="col" sx={{ width: '32%' }}>Metric</TableCell>
       <TableCell scope="col" align="right">Direct</TableCell>
@@ -76,7 +76,7 @@ export default function SignalPathComparison({ total, chosen, alignment, best, k
   const blockage = (bounds: PathBounds) => bounds.blocked ? 'sampled' : centerKnown ? 'not detected' : 'unknown'
   const blockageSummary = (angle: number, direct: string, relay: string) => `At ${angle}° · Direct blockage ${direct} · Relay blockage ${relay}`
   const interruptionSummary = (angle: number, status: string) => `Neither alternative usable at ${angle}° · ${status}`
-  return <Box component="details" data-testid="signal-direct-comparison" sx={{ ...signalPanel, py: .75, '& summary': { cursor: 'pointer', color: 'primary.light', py: .4, fontSize: 13 } }}>
+  return <Box component="details" data-testid="signal-direct-comparison" sx={signalComparisonPanel}>
     <Box component="summary">
       Compare connection paths <Box component="span" sx={{ color: 'text.secondary', ml: .75 }}>· Direct {rangeText(total.direct.signal, pathPercent)}</Box>
     </Box>

@@ -285,15 +285,16 @@ test('keeps OPM reparenting correct and starts fresh Signals state after a pack 
   await expect(page.getByRole('option', { name: 'Eeloo', exact: true })).toHaveCount(1)
   await page.getByRole('option', { name: 'Sarnus', exact: true }).and(selectableOptions(page)).click()
   await expect(combo(page, 'Planet A')).toHaveText('Sarnus')
-  await expect(metric(page, 'signal-distance')).not.toHaveText('—')
-  await combo(page, 'Planet B').click()
-  // Eeloo is Sarnus's moon, not a sibling planet orbiting Kerbol.
-  await expect(page.getByRole('option', { name: 'Eeloo', exact: true })).toHaveCount(0)
-  await page.keyboard.press('Escape')
+  await choose(page, 'Planet B', 'Eeloo')
+  await expect(combo(page, 'Orbit to sweep')).toHaveText('Eeloo around Sarnus')
+  const orbit = metric(page, 'signals-orbit-diagram')
+  await expect(orbit.locator('[data-signal-orbit-body="stock:eeloo"]')).toHaveAttribute('data-signal-orbit-parent', 'opm:sarnus')
+  await expect(metric(page, 'signal-distance')).toHaveText('19.106 Mm')
+  await expect(metric(page, 'signal-link-status')).toContainText('local visibility unknown')
 })
 
 for (const pack of ['Stock + Kcalbeloh', 'OPM + Kcalbeloh']) {
-  test(`keeps reference pairs in one physical center in ${pack}`, async ({ page }) => {
+  test(`uses physical parents for cross-parent and sibling reference pairs in ${pack}`, async ({ page }) => {
     await configuration(page, pack)
     await openSignals(page)
     await combo(page, 'Planet A').click()
@@ -302,22 +303,23 @@ for (const pack of ['Stock + Kcalbeloh', 'OPM + Kcalbeloh']) {
       await expect(page.getByRole('option', { name: excluded, exact: true }).and(selectableOptions(page))).toHaveCount(0)
     }
     await page.getByRole('option', { name: 'Onrefni', exact: true }).click()
-    await combo(page, 'Planet B').click()
-    await expect(page.getByRole('option')).toHaveText(['Rouqea', 'Iomena', 'Uleg'])
-    await page.getByRole('option', { name: 'Rouqea', exact: true }).click()
-    await planner(page).getByRole('button', { name: 'Opposite', exact: true }).click()
-    await expect(metric(page, 'signal-link-status')).toHaveText('Blocked by Kcalbeloh')
-    await choose(page, 'Planet A', 'Mehtna')
-    await expect(combo(page, 'Planet B')).toHaveText('Meiuqer')
-    await combo(page, 'Planet B').click()
-    await expect(page.getByRole('option')).toHaveText(['Meiuqer'])
-    await page.getByRole('option', { name: 'Meiuqer', exact: true }).click()
-    await expect(metric(page, 'signal-link-status')).toHaveText('Blocked by Maelg')
-    await choose(page, 'Planet A', 'Suluco')
-    await combo(page, 'Planet B').click()
-    await expect(page.getByRole('option')).toHaveText(['Sedah', 'Sera', 'Noi'])
-    await page.getByRole('option', { name: 'Sera', exact: true }).click()
-    await expect(metric(page, 'signal-link-status')).toHaveText('Blocked by Sunorc')
+    await choose(page, 'Planet B', 'Tot')
+    await expect(combo(page, 'Orbit to sweep')).toHaveText('Tot around Suluco')
+    const orbit = metric(page, 'signals-orbit-diagram')
+    await expect(orbit.locator('[data-signal-orbit-body="kcalbeloh:tot"]')).toHaveAttribute('data-signal-orbit-parent', 'kcalbeloh:suluco')
+    await expect(orbit.locator('[data-signal-orbit-body="kcalbeloh:suluco"]')).toHaveAttribute('data-signal-orbit-parent', 'kcalbeloh:sunorc')
+    await expect(metric(page, 'signal-hierarchical-bounds')).toContainText('Onrefni → Tot')
+    for (const [first, second, bodyId, parentId, center] of [
+      ['Onrefni', 'Rouqea', 'rouqea', 'kcalbeloh', 'Kcalbeloh'],
+      ['Mehtna', 'Meiuqer', 'meiuqer', 'maelg', 'Maelg'],
+      ['Suluco', 'Sera', 'sera', 'sunorc', 'Sunorc'],
+    ] as const) {
+      await choose(page, 'Planet A', first)
+      await choose(page, 'Planet B', second)
+      await planner(page).getByRole('button', { name: 'Opposite', exact: true }).click()
+      await expect(metric(page, 'signal-link-status')).toHaveText(`Blocked by ${center}`)
+      await expect(orbit.locator(`[data-signal-orbit-body="kcalbeloh:${bodyId}"]`)).toHaveAttribute('data-signal-orbit-parent', `kcalbeloh:${parentId}`)
+    }
   })
 }
 
@@ -358,6 +360,8 @@ test('preserves mission and local relay inputs across Signals tabs and reopening
   await choose(page, 'Relay body', 'Kerbin')
   await field(page, 'Orbit altitude').fill('900')
   await section(page, 'Signals')
+  await expect(combo(page, 'Planet B')).toHaveText('Mun')
+  await choose(page, 'Planet B', 'Duna')
   await planner(page).getByRole('button', { name: 'Closest', exact: true }).click()
   await choose(page, 'Antenna A', 'Custom power')
   await field(page, 'Power A').fill('100000000000')
@@ -369,6 +373,7 @@ test('preserves mission and local relay inputs across Signals tabs and reopening
   await section(page, 'Body data')
   await expect(field(page, 'Range multiplier')).toHaveValue('2')
   await section(page, 'Signals')
+  await expect(combo(page, 'Planet B')).toHaveText('Duna')
   await expect(phase(page)).toHaveAttribute('aria-valuenow', '0')
   await expect(field(page, 'Power A')).toHaveValue('100000000000')
   await closePlanner(page)

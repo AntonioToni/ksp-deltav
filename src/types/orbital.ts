@@ -35,6 +35,9 @@ export interface OrbitalSignalInput {
   positionMode: OrbitalPositionMode
   phaseDeg: number
   referenceTrueAnomalyDeg?: number
+  /** Explicit hierarchy sweep uses this body's absolute local true anomaly. */
+  sweepBodyId?: string
+  fixedTrueAnomaliesDeg?: Readonly<Record<string, number>>
   utS?: number
   distanceM?: number
   powerA: number
@@ -71,6 +74,8 @@ export interface OrbitalSignalSuccess {
   bodyPositions: Record<string, Vector3>
   orbitPaths: OrbitalTrack[]
   occluded: boolean
+  /** A link endpoint is a parent body centre, with no local craft position. */
+  localVisibilityUnknown?: boolean
   /** null means blocking is unknown (manual distance) or no occluder is known. */
   minimumClearanceM: number | null
   blockingBodyIds: string[]
@@ -92,6 +97,7 @@ export interface OrbitalSweepInterval {
   end: number
   kind: 'phase' | 'synodic' | 'orbital-period' | 'fixed-time'
   label: string
+  overview?: true
 }
 
 export interface OrbitalSignalSweep {

@@ -46,7 +46,7 @@ export default function SignalAssumptions({ hasRelays, kerbalism, alignment, not
       </Topic>}
       <Topic title="In-game date and orbital simulation">
         <Typography>In-game date uses universal time (UT) to propagate each body from its pinned epoch. The Kerbin calendar has 426 six-hour days per year. RSS uses the Gregorian calendar from 1951-01-01 TAI. Use UT if your installation changes the calendar.</Typography>
-        <Typography>Relative phase holds {hasRelays ? 'the transmitter' : 'technical endpoint A'} at its reference true anomaly and advances {hasRelays ? 'the receiver' : 'endpoint B'} by the selected angle. Each true anomaly is measured from its own periapsis. Ancestors and intermediate relays stay at the reference UT.</Typography>
+        <Typography>Relative phase holds {hasRelays ? 'the transmitter' : 'technical endpoint A'} at its reference true anomaly and advances {hasRelays ? 'the receiver' : 'endpoint B'} by the selected angle. Each true anomaly is measured from its own periapsis. Ancestors and intermediate relays stay at the reference UT. For cross-parent routes, choose the planet or moon to move and fix the remaining local orbits at the reference UT or at entered angles.</Typography>
         <Typography>The dated graph covers the stated window. Closest and farthest in the single-link graph refer to that window. Graph navigation keeps the window fixed, and entering a new date starts a new window.</Typography>
         <Typography>Circular reference orbits omit eccentricity and inclination. Manual orbits use coplanar radii. Manual link distance evaluates an entered separation. Missing orbital shapes can trigger a stated circular fallback. Dated positions require known phase and epoch.</Typography>
       </Topic>
@@ -54,7 +54,7 @@ export default function SignalAssumptions({ hasRelays, kerbalism, alignment, not
         <Box component="ul" sx={{ my: 0, pl: 2.25, lineHeight: 1.5, '& li + li': { mt: .4 } }}>
           <li>The orbital envelope checks shared-parent blockage. Actual simulation checks additional bodies with known positions and radii. Circular and manual orbit models check only the shared center.</li>
           <li>Body centers represent the endpoints. Spacecraft altitudes and local horizons need explicit positions, and bodies with missing geometry are outside blockage checks.</li>
-          <li>The envelope requires a supported shared parent and orbital shapes. Some cross-parent routes can use dated simulation. Sampling can miss brief blockage or unsampled extrema.</li>
+          <li>Sampled envelopes need supported sibling orbits. Conservative bounds for other links use known radial limits before blockage. The hop extrema may occur at different positions.</li>
           <li>Powered, deployed and working antennas are assumed. RealAntennas, RemoteTech, plasma blackouts, storms, and hardware failures are outside the model.</li>
           <li>Poor performance warnings use thresholds of 5% signal or 1 B/s of science data.</li>
         </Box>

@@ -227,14 +227,45 @@ neither visibility nor a complete path home. Other bodies, local horizons and
 spacecraft altitude are outside the envelope blockage check. The Advanced
 simulation checks supported bodies at its modeled positions.
 
-Sibling planets or moons can share an alignment frame. Non-sibling bodies,
-the linked Simetra/Simeht binary phases, eccentricities above 0.95, and nearly
-polar orbits (absolute cosine of inclination below 0.1) have no envelope.
-These limits keep the projection well defined and sampling bounded. Missing
-shape data shows an unavailable message. **Circular reference orbits** uses
-known radii with an explicit circular model. **Manual orbits** can model a
-user-defined shared center. Date simulation can use hierarchical paths even
-when there is no envelope.
+Sibling planets or moons can share an alignment frame. The sampled alignment
+envelope needs supported shapes and excludes the linked Simetra/Simeht binary
+phases, eccentricities above 0.95, and nearly polar orbits. These limits keep
+the projection well defined and sampling bounded. When sampling is unavailable,
+Basic can still show **Conservative orbital bounds** from known radial data.
+
+### Conservative bounds across orbital parents
+
+The planner finds the closest common ancestor for each link. Shared motion
+above it cancels. Each remaining parent-relative displacement has a length from
+periapsis `a(1 − e)` to apoapsis `a(1 + e)`. The upper separation bound sums
+the apoapsis radii. For the lower bound, subtract the other apoapsis radii from
+each periapsis radius and take the largest result or zero. This ignores angular
+constraints, so the bounds can be wider than attainable separations. They need
+a known semi-major axis and eccentricity, but no epoch, inclination, or phase.
+**Circular reference orbits** uses the known radii and explicitly sets
+eccentricity to zero for the circular model.
+
+For example, **Duna → Ike** uses Ike’s distance from Duna. Duna’s motion
+around Kerbol cancels. **Kerbin → Ike** retains the Kerbin and Duna solar
+orbits and Ike’s local orbit. For **Kerbin → Duna → Ike**, Basic shows bounds
+for both hops, plus bounds for the direct link in **Best available path**.
+Valid hops remain visible when another hop lacks the necessary data.
+
+Range, raw signal, efficiency and science-rate bounds use the same radio
+models as the sampled envelope. Combining the hop lower and upper bounds
+brackets the relay chain’s distance-based performance. The individual hop
+extremes need not happen together. The combined bounds do not rank the
+alternatives or show guaranteed connectivity, even with positive lower
+signal. They are before blockage. A link whose entire interval exceeds the
+antenna range has zero potential in this geometry. Use **Advanced** to
+compare direct and relay alternatives at the same selected positions.
+
+The Basic link cards pair the lower signal bound with the upper separation
+bound, and vice versa. The distance bar marks the antenna limit; the signal
+bar uses a 0–100% scale. The relay comparison lists direct and configured-chain
+bounds side by side. Each hop shows its own distance, range and signal interval
+and identifies the weakest lower signal bound and, with Kerbalism, the slowest
+lower science-rate bound when known.
 
 Radio setup, damping, antenna speed, minimum rate, range multiplier, and PBC
 DSN modifier retain their existing shared behavior with Network. Arrays combine
@@ -327,25 +358,33 @@ never visit some sampled alignments. The envelope checks blockage by the shared 
 bodies are outside those samples.
 A path with no sampled positive connection may still have an unsampled one.
 
-The envelope requires a shared parent, complete supported orbital shapes and
-distinct bodies at each hop and at the route ends. Cross-parent paths or linked
-binary orbits can use **Advanced → Simulate specific orbital positions** when
-orbital times and shapes are available. In-game date propagates one hierarchy
-at the selected UT and checks each hop for modeled obstruction. Best available
-path selects among usable alternatives at each time sample. If the shared
-geometry is unavailable, the comparison reports that explicitly. The graph
-samples a bounded interval up to the longest relevant period, eight times
-the shortest relevant period, or 365 Earth days, whichever is shorter.
-Short blocking events can fall between timeline samples. The exact selected
-date is evaluated separately. In relative phase, the transmitter stays at
-its reference angle, the receiver sweeps, and relays and ancestors use the
-reference UT. The two-endpoint manual geometry modes lack intermediate craft
-positions or distances.
+The sampled route envelope requires a shared parent, supported orbital
+shapes, and distinct bodies at each hop and at the route ends. Otherwise,
+Basic shows conservative per-hop bounds where the radial data support them.
+The two-endpoint manual modes lack intermediate craft positions or distances.
+
+Open **Advanced → Simulate specific orbital positions** to compare a
+cross-parent chain at common positions. In **Relative phase**, choose
+**Duna around Kerbol** to move Duna and carry Ike with it, or **Ike around
+Duna** to explore the local moon orbit with Duna held fixed. The slider is
+the selected orbit’s true anomaly from periapsis. All other local orbits
+stay at the reference UT or at the angles entered in **Set fixed orbital
+angles**. For the original sibling sweep the transmitter and receiver keep
+their existing reference-angle behavior. Simetra and Simeht need their
+shared clock when their coupled orbits contribute to the link.
+
+**In-game date** propagates one hierarchy at a shared UT. Every hop and the
+direct link use the same position table in either mode. **Best available
+path** ranks the modeled candidates according to raw signal after range and
+modeled obstruction. **Forced relay path** uses the complete configured
+chain. A parent-body endpoint is a centre reference; the planner reports
+unknown local visibility when the model cannot place a craft above its
+surface. The simulation can still report obstruction by other modeled bodies.
 
 ### Relative phase: a selected configuration
 
-An angle alone cannot identify two positions on eccentric orbits. The planner
-therefore holds A at a deterministic reference position, initially its
+For a shared-parent link, the planner holds A at a deterministic reference
+position, initially its
 **periapsis** (true anomaly 0°), and sweeps B around its own orbit. The slider is
 the difference between their true anomalies, each measured from that body's
 own periapsis:
@@ -357,10 +396,8 @@ true anomaly B = reference position A + relative phase, wrapped to 0–360°
 
 The orbit orientations and inclinations are retained. The slider is not the
 angle between the two sky directions, a transfer-window phase angle, or an
-in-game date. Advanced lets you adjust A's reference position. When a hierarchy
-contains intermediate parents, their positions are held at the reference UT
-while the selected endpoint orbits are explored. This is one chosen orbital
-configuration, not a prediction that all its positions occur simultaneously.
+in-game date. Advanced lets you adjust A's reference position. For a
+cross-parent link, choose which orbit to sweep as described above.
 
 The graph's horizontal axis spans the selected 0–360° sweep. Its current-position
 marker follows the slider. Changing A's reference position changes the sweep
@@ -390,8 +427,13 @@ The caption states the displayed interval; the selected date is marked on the
 curve. The endpoints of this window are not universal limits on all future
 planetary alignments.
 
-Very long windows are capped at 16 periods of the shortest relevant endpoint
-or ancestor orbit; the graph caption identifies the shorter window. Dense
+Hierarchical links and routes use a 241-sample overview of the longest
+relevant orbit. This keeps planetary variation visible even when a moon
+period is short. Short-period motion and brief eclipses can fall between
+samples. The exact selected UT is evaluated separately, and Relative phase
+can explore a moon’s local orbit in more detail. Very long single-link
+sibling windows remain capped at 16 periods of the shortest relevant orbit;
+the graph caption identifies the shorter window. Dense
 occultations in some moon-heavy systems can still exceed the finite sampling
 budget. In that case the planner explicitly withholds the graph rather than
 drawing a falsely clear link. The selected-position result remains available;

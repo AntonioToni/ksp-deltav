@@ -5,7 +5,7 @@ import type {
 } from '../types/orbital'
 import { commNetSignalStrength, kerbalismDampedStrength, MAX_DAMPING_EXPONENT } from './signalStrength'
 import {
-  addVectors, deriveOrbitalPeriod, findCommonAncestor, normalizeDegrees,
+  addVectors, deriveOrbitalPeriod, normalizeDegrees, orbitalLineage, sharedOrbitalFrame,
   orbitalPositionAtTrueAnomaly, orbitalPositionAtUT, pointToSegmentDistance,
   subtractVectors, trueAnomalyAtUT, vectorDistance,
 } from './orbitalGeometry'
@@ -81,31 +81,34 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[]): E
   const byId = new Map(input.bodies.map(body => [body.id, body]))
   if (byId.size !== input.bodies.length || !byId.has(input.bodyAId) || !byId.has(input.bodyBId)) return { status: 'invalid', errors: ['Choose two bodies with known orbital identities.'] }
   if (input.bodyAId === input.bodyBId) return { status: 'invalid', errors: ['Choose two different bodies, or enter a manual link distance for craft near the same body.'] }
+  const lineages = new Map<string, string[]>()
   const lineage = (id: string) => {
-    const result: string[] = []
-    while (byId.has(id)) {
-      if (result.includes(id)) throw new Error('The selected planetary hierarchy contains a cycle.')
-      result.push(id)
-      const parent = byId.get(id)!.parentBodyId
-      if (parent === null) break
-      id = parent
-    }
+    const existing = lineages.get(id)
+    if (existing) return existing
+    const result = orbitalLineage(byId, id)
+    lineages.set(id, result)
     return result
   }
-  let aLine: string[]
-  let bLine: string[]
-  try { aLine = lineage(input.bodyAId); bLine = lineage(input.bodyBId) }
+  let lines: string[][]
+  try { lines = (path ?? [input.bodyAId, input.bodyBId]).map(lineage) }
   catch (error) { return { status: 'invalid', errors: [(error as Error).message] } }
-  const lines = [aLine, bLine]
-  if (path) {
-    try { for (const id of path.slice(1, -1)) lines.push(lineage(id)) }
-    catch (error) { return { status: 'invalid', errors: [(error as Error).message] } }
+  const frame = sharedOrbitalFrame(lines)
+  if (!frame) return { status: 'invalid', errors: [path ? 'These bodies have no verified shared orbital reference frame for the route.' : 'These bodies have no verified shared orbital reference frame. Use Manual link distance for this link.'] }
+  const { centerId, edges } = frame
+  const required = new Set(edges.flat())
+  const aLine = lines[0]!, bLine = lines.at(-1)!
+  const phased = input.positionMode === 'phase'
+  const explicitSweep = phased ? input.sweepBodyId : undefined
+  const sweepId = explicitSweep ?? (input.bodyBId === centerId ? input.bodyAId : input.bodyBId)
+  const fixed = explicitSweep ? input.fixedTrueAnomaliesDeg ?? {} : {}
+  const manualPhase = (id: string) => phased && (id === sweepId
+    || (explicitSweep ? Object.hasOwn(fixed, id) : id === input.bodyAId))
+  if (phased && !required.has(sweepId)) return { status: 'invalid', errors: ['Choose an orbit that contributes to these positions.'] }
+  if ([...required].some(id => manualPhase(id) && byId.get(id)?.parentBodyId === 'kcalbeloh:simesystem')) {
+    return { status: 'invalid', errors: ['The linked Simetra and Simeht orbits need In-game date to preserve their shared timing.'] }
   }
-  const centerId = path ? aLine.find(id => lines.every(line => line.includes(id))) ?? null
-    : findCommonAncestor(input.bodies, input.bodyAId, input.bodyBId)
-  if (centerId === null) return { status: 'invalid', errors: [path ? 'These bodies have no verified shared orbital reference frame for the route.' : 'These bodies have no verified shared orbital reference frame. Use Manual link distance for this link.'] }
-  if (input.positionMode === 'phase' && input.bodyBId === centerId) return { status: 'invalid', errors: ['Body B is the shared parent and cannot sweep an orbit in this frame. Swap the endpoints or use In-game date.'] }
-  const required = new Set(lines.flatMap(line => line.slice(0, line.indexOf(centerId))))
+  if (Object.values(fixed).some(value => !Number.isFinite(value))) return { status: 'invalid', errors: ['Enter finite fixed orbital angles or leave them blank to use the reference UT.'] }
+  const layered = (path ?? [input.bodyAId, input.bodyBId]).some(id => byId.get(id)?.parentBodyId !== centerId)
   const spatialMissing = (body: OrbitalBody) => {
     const orbit = body.orbit ?? {}
     const missing: string[] = []
@@ -127,9 +130,9 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[]): E
   for (const id of required) {
     const body = byId.get(id)!
     if (!finitePositive(body.orbit?.semiMajorAxisM) || body.orbit.semiMajorAxisM > MAX_ORBIT_AXIS_M) errors.push(`${nameOf(body)} needs a semi-major axis greater than 0 and no more than 10,000,000 Gm. Enter orbital data or use Manual link distance.`)
-    const needsTimedPosition = input.positionMode === 'date' || id !== input.bodyAId && id !== input.bodyBId
+    const needsTimedPosition = !manualPhase(id)
     const timing = needsTimedPosition ? timingMissing(body) : []
-    if (input.positionMode === 'date' && timing.length) errors.push(`${nameOf(body)} is missing ${timing.join(', ')}. Enter the missing data in Advanced mode or use Relative phase.`)
+    if (input.positionMode === 'date' && timing.length) errors.push(`${nameOf(body)} is missing ${timing.join(', ')}. Enter the missing data in Advanced mode or use Relative phase with fixed angles.`)
     if (input.geometry === 'actual') {
       const missing = [...spatialMissing(body), ...timing]
       if (missing.length) fallbackReasons.push(`${nameOf(body)}: missing ${[...new Set(missing)].join(', ')}; using circular reference geometry.`)
@@ -137,9 +140,9 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[]): E
   }
   if (errors.length) return { status: 'invalid', errors }
   if (path && fallbackReasons.length) return { status: 'invalid', errors: ['The route needs complete orbital data. ' + fallbackReasons[0]!.split(';')[0] + '. Try Circular reference orbits or fill in the missing data.'] }
-  if (path && input.positionMode === 'phase') {
+  if ((path || explicitSweep) && phased) {
     for (const id of required) {
-      if (id === input.bodyAId || id === input.bodyBId) continue
+      if (manualPhase(id)) continue
       const missing = timingMissing(byId.get(id)!)
       if (missing.length) return { status: 'invalid', errors: [`${nameOf(byId.get(id)!)} needs ${missing.join(', ')} to hold its position at the reference UT.`] }
     }
@@ -149,7 +152,7 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[]): E
   const orbitFor = (body: OrbitalBody): OrbitalElements | null => {
     if (resolved.has(body.id)) return resolved.get(body.id)!
     const orbit = body.orbit ?? {}
-    const timed = input.positionMode === 'date' || body.id !== input.bodyAId && body.id !== input.bodyBId
+    const timed = !manualPhase(body.id)
     if (!finitePositive(orbit.semiMajorAxisM) || orbit.semiMajorAxisM > MAX_ORBIT_AXIS_M || actual && spatialMissing(body).length
       || timed && input.positionMode === 'date' && timingMissing(body).length
       || actual && timed && timingMissing(body).length) { resolved.set(body.id, null); return null }
@@ -173,13 +176,15 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[]): E
   const localPosition = (body: OrbitalBody, parameter: number) => {
     const orbit = orbitFor(body)
     if (!orbit) return null
-    if (input.positionMode === 'phase' && (body.id === input.bodyAId || body.id === input.bodyBId)) {
-      return orbitalPositionAtTrueAnomaly(orbit, reference + (body.id === input.bodyBId ? parameter : 0))
+    if (manualPhase(body.id)) {
+      const angle = body.id === sweepId ? parameter + (explicitSweep ? 0 : reference)
+        : explicitSweep ? fixed[body.id]! : reference
+      return orbitalPositionAtTrueAnomaly(orbit, angle)
     }
     if (!finitePositive(orbit.periodS)) return orbitalPositionAtTrueAnomaly(orbit, orbit.meanAnomalyAtEpochRad * degreesPerRadian)
     return orbitalPositionAtUT(orbit, input.positionMode === 'date' ? parameter : utS)
   }
-  const interval = displayInterval(input, centerId, byId, required, periodFor, !!path)
+  const interval = displayInterval(input, centerId, byId, required, periodFor, !!path, layered)
   const relativeSpeedBound = (bodyId: string, referenceId: string): number => {
     let first: string[]
     let second: string[]
@@ -193,8 +198,8 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[]): E
       const orbit = orbitFor(body)
       if (!orbit) return Infinity
       if (input.positionMode === 'phase') {
-        // Only B's local true anomaly changes during a relative-phase sweep.
-        return sum + (id === input.bodyBId ? orbit.semiMajorAxisM * (1 + orbit.eccentricity) / (1 - orbit.eccentricity) * Math.PI / 180 : 0)
+        // Only the selected local true anomaly changes during a phase sweep.
+        return sum + (id === sweepId ? orbit.semiMajorAxisM * (1 + orbit.eccentricity) / (1 - orbit.eccentricity) * Math.PI / 180 : 0)
       }
       if (!finitePositive(orbit.periodS)) return Infinity
       return sum + 2 * Math.PI / orbit.periodS * orbit.semiMajorAxisM * Math.sqrt((1 + orbit.eccentricity) / (1 - orbit.eccentricity))
@@ -235,6 +240,9 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[]): E
     if (!pointA || !pointB || !Object.values(pointA).every(Number.isFinite) || !Object.values(pointB).every(Number.isFinite)) {
     return { status: 'invalid', errors: ['The selected orbit data cannot produce finite positions in a shared reference frame.'] as string[] } as const
     }
+    // A centre endpoint gives no craft altitude or local horizon for a
+    // parent/descendant link. Other bodies can still block the modelled segment.
+    const localVisibilityUnknown = lineage(aId).includes(bId) || lineage(bId).includes(aId)
     let minimumClearanceM: number | null = null
     const blockingBodyIds: string[] = []
     let onLimb = false
@@ -257,12 +265,12 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[]): E
       if (Math.abs(clearance) <= epsilon) onLimb = true
       if (clearance < -epsilon) blockingBodyIds.push(body.id)
     }
-    return { status: 'success', pointA, pointB, minimumClearanceM, blockingBodyIds, onLimb, occluderClearancesM, uncheckedBodyIds } as const
+    return { status: 'success', pointA, pointB, minimumClearanceM, blockingBodyIds, onLimb, occluderClearancesM, uncheckedBodyIds, localVisibilityUnknown } as const
   }
   const getPathSegment = (aId: string, bId: string, positions: Record<string, Vector3>) => {
     const link = checkBlockers(aId, bId, positions)
     if (link.status === 'invalid') return link
-    return { status: 'success', distanceM: vectorDistance(link.pointA, link.pointB), blockers: link.blockingBodyIds, unchecked: link.uncheckedBodyIds.length } as const
+    return { status: 'success', distanceM: vectorDistance(link.pointA, link.pointB), blockers: link.blockingBodyIds, unchecked: link.uncheckedBodyIds.length, localVisibilityUnknown: link.localVisibilityUnknown } as const
   }
   return {
     interval, relativeSpeedBound,
@@ -279,7 +287,7 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[]): E
       const positions = positionsAt(parameter, occluderId ? pathForOccluder(occluderId) : undefined)
       const blockers = checkBlockers(input.bodyAId, input.bodyBId, positions, occluderId)
       if (blockers.status === 'invalid') return blockers
-      const { pointA, pointB, minimumClearanceM, blockingBodyIds, onLimb, occluderClearancesM, uncheckedBodyIds } = blockers
+      const { pointA, pointB, minimumClearanceM, blockingBodyIds, onLimb, occluderClearancesM, uncheckedBodyIds, localVisibilityUnknown } = blockers
       const orbitPaths: OrbitalTrack[] = []
       if (detailed) for (const id of required) {
         const body = byId.get(id)!
@@ -299,22 +307,31 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[]): E
         phaseDeg: normalizeDegrees(input.positionMode === 'date' ? anomalyAtDate(input.bodyBId) - anomalyAtDate(input.bodyAId) : parameter), utS: input.positionMode === 'date' ? parameter : utS,
         ...radioResult(input, distanceM, blockingBodyIds, onLimb),
         pointA, pointB, centerId, bodyPositions: detailed || includePositions ? positions : {}, orbitPaths, minimumClearanceM,
-        blockingBodyIds, occluderClearancesM, fallbackReasons, uncheckedBodyIds,
+        blockingBodyIds, occluderClearancesM, fallbackReasons, uncheckedBodyIds, localVisibilityUnknown,
       }
     },
   }
 }
 
-function displayInterval(input: OrbitalSignalInput, centerId: string, bodies: Map<string, OrbitalBody>, required: Set<string>, periodFor: (body: OrbitalBody) => number, path = false): OrbitalSweepInterval {
-  if (input.positionMode === 'phase') return { start: 0, end: 360, kind: 'phase', label: 'Selected orbital sweep: 0°–360° true-anomaly difference; body A stays at its reference position.' }
+function displayInterval(input: OrbitalSignalInput, centerId: string, bodies: Map<string, OrbitalBody>, required: Set<string>, periodFor: (body: OrbitalBody) => number, path = false, layered = false): OrbitalSweepInterval {
+  if (input.positionMode === 'phase') return { start: 0, end: 360, kind: 'phase', label: input.sweepBodyId ? 'One revolution of the selected orbit; other local orbital angles are held fixed.'
+    : 'Selected orbital sweep: 0°–360° relative phase.' }
   const a = bodies.get(input.bodyAId)!
   const b = bodies.get(input.bodyBId)!
   const periods = [...required].map(id => periodFor(bodies.get(id)!)).filter(finitePositive)
   const shortest = periods.length ? Math.min(...periods) : NaN
   const longest = periods.length ? Math.max(...periods) : NaN
+  if (layered) {
+    const duration = finitePositive(longest) ? longest : 426 * 21_600
+    const selected = input.utS ?? 0
+    const start = selected >= 0 ? Math.max(0, selected - duration / 2) : selected - duration / 2
+    return { start, end: start + duration, kind: 'fixed-time', overview: true,
+      label: 'Hierarchy overview · one longest relevant orbit; short-period motion and eclipses may fall between samples' }
+  }
   if (path) {
     const duration = Math.min(longest, shortest * 8, 365 * 86_400)
-    const start = Math.max(0, (input.utS ?? 0) - duration / 2)
+    const selected = input.utS ?? 0
+    const start = selected >= 0 ? Math.max(0, selected - duration / 2) : selected - duration / 2
     return { start, end: start + duration, kind: 'fixed-time', label: 'Bounded window · up to the longest relevant orbit, eight shortest orbits, or 365 Earth days' }
   }
   const first = periodFor(a)
@@ -387,6 +404,13 @@ function calculateSweep(input: OrbitalSignalInput): OrbitalSignalSweepResult {
   if (input.geometry === 'manual-distance') {
     const sample = { ...current, parameter: 0 }
     return { status: 'success', current, samples: [], closest: sample, farthest: sample, interval, scopeLabel: 'Manual distance only; no positional sweep or blockage estimate.' }
+  }
+  if (interval.overview) {
+    const samples = Array.from({ length: 241 }, (_, index) => at(interval.start + index / 240 * (interval.end - interval.start)))
+    const closest = samples.reduce((best, sample) => sample.distanceM < best.distanceM ? sample : best)
+    const farthest = samples.reduce((best, sample) => sample.distanceM > best.distanceM ? sample : best)
+    return { status: 'success', current, samples, closest, farthest, interval,
+      scopeLabel: 'Closest/farthest among the displayed samples. The selected date is evaluated separately. Short-period extrema and eclipses may be missed.' }
   }
   const steps = input.positionMode === 'phase' ? 180 : 512
   const coarse = Array.from({ length: steps + 1 }, (_, index) => at(interval.start + index / steps * (interval.end - interval.start), true))
@@ -501,6 +525,7 @@ interface PathSegment {
   distanceM: number
   blockers: string[]
   unchecked: number
+  localVisibilityUnknown: boolean
 }
 
 export type DatedPathSample = { status: 'success'; links: PathSegment[]; direct: PathSegment; positions: Record<string, Vector3> }

@@ -58,7 +58,8 @@ Detailed feature descriptions, instructions, and modeling caveats for
   Switching views keeps the active setup and uses the same calculations.
 - **Interplanetary signal planning** for direct links and manual relay paths, using verified
   elliptical and inclined orbits by default. Compare the estimated orbital signal
-  envelope or simulate a specific alignment or game date in Advanced.
+  envelope or conservative cross-parent bounds, or simulate a selected orbit
+  or game date in Advanced.
   Planet and moon presets cover Stock, OPM, RSS, and default Kcalbeloh combinations.
   Advanced retains circular references and offers exact manual link distances.
 - **Mixed antenna arrays** with separate relay, surface-client, and interplanetary
@@ -325,8 +326,19 @@ expand **Individual links** first. **Compare connection paths** shows separate
 tables for potential and after-blockage performance at shared positions. The DSN stays at the
 receiving end of the path.
 
-Choose **Advanced → Simulate specific orbital positions** for the fixed-body
-phase sweep or an in-game date and UT. The simulation remains separate from the
+For a cross-parent or parent–moon link, read **Conservative orbital bounds**
+instead of the alignment chart. For **Kerbin → Duna → Ike**, the cards show
+each hop’s potential and the antenna range. Even a positive lower estimate
+does not tell you whether the path is clear. Hop extremes can occur at
+different positions.
+
+Choose **Advanced → Simulate specific orbital positions** for a phase sweep
+or an in-game date and UT. For the same route, select **Duna around Kerbol**
+to move Duna and Ike together, or **Ike around Duna** to move Ike locally.
+The other orbits stay at their reference UT or fixed angles. The date graph
+shows the longer-term variation and can miss short moon motion between
+samples. A parent–moon link reports unknown local visibility because the
+planner uses body centres and has no local craft altitude. The simulation remains separate from the
 envelope. Actual orbits use a tilted view to show inclination. Circular
 reference geometry and manual circular orbits use a top-down view. Advanced
 also offers orbital overrides and exact manual distance. The [signal guide](RELAYS.md#interplanetary-signals)

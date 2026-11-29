@@ -57,9 +57,10 @@ export default function OrbitalSignalDiagram({ input, sweep, nameA, nameB, color
   const blockerNames = result.blockingBodyIds.map(bodyName).join(', ')
   const linkDescription = result.linkStatus === 'blocked' ? `blocked by ${blockerNames || 'a body'}`
     : result.linkStatus === 'out-of-range' ? 'out of antenna range'
-      : result.linkStatus === 'marginal' ? 'at an antenna-range or body-limb boundary' : 'available'
+      : result.localVisibilityUnknown ? 'within modelled antenna range with local visibility unknown'
+        : result.linkStatus === 'marginal' ? 'at an antenna-range or body-limb boundary' : 'available'
   const currentSummary = `Signal strength is ${formatStrength(result.signalStrength)} (raw CommNet).${kerbalism ? ` Transmission efficiency is ${formatStrength(result.dampedStrength)}.` : ''}`
-  const positionLabel = phaseMode ? `${number.format(input.phaseDeg)}° relative phase` : formatTime(result.utS)
+  const positionLabel = phaseMode ? `${number.format(input.phaseDeg)}° ${input.sweepBodyId ? 'from periapsis' : 'relative phase'}` : formatTime(result.utS)
   const legend = [{ color: '#92d5c6', label: 'Signal strength' }, ...(kerbalism ? [{ color: '#8cbde7', label: 'Transmission efficiency' }] : [])]
   const card = { minWidth: 0, border: '1px solid', borderColor: 'divider', borderRadius: 1.25, bgcolor: '#080f2145', overflow: 'hidden' } as const
 
@@ -136,12 +137,15 @@ export default function OrbitalSignalDiagram({ input, sweep, nameA, nameB, color
           const screenTransform = event.currentTarget.getScreenCTM()
           if (!screenTransform) return
           const clicked = new DOMPoint(event.clientX, event.clientY).matrixTransform(screenTransform.inverse())
-          const nearest = sweep.samples.filter(sample => sample.pointB).map(sample => ({ sample, projected: point(sample.pointB!) }))
+          const nearest = sweep.samples.flatMap(sample => {
+            const position = input.sweepBodyId ? sample.bodyPositions[input.sweepBodyId] : sample.pointB
+            return position ? [{ sample, projected: point(position) }] : []
+          })
             .sort((left, right) => Math.hypot(left.projected.x - clicked.x, left.projected.y - clicked.y) - Math.hypot(right.projected.x - clicked.x, right.projected.y - clicked.y))[0]
           if (nearest && Math.hypot(nearest.projected.x - clicked.x, nearest.projected.y - clicked.y) <= 20) chooseParameter(nearest.sample.parameter)
         } : undefined}
         sx={{ display: 'block', width: '100%', height: orbitHeight, cursor: phaseMode && onPhaseChange ? 'crosshair' : undefined }}>
-        <desc id={`${prefix}-orbit-description`}>{`${projectionDescription} The reference is ${focusName}. ${positionLabel}. The arrow points ${receivingEndpoint === 'a' ? 'from B to A' : 'from A to B'}; the link is ${linkDescription}. ${currentSummary} All paths use one common scale. Body and vessel markers are enlarged for visibility. Visual overlap in this projection does not establish a blocked link: availability is calculated in three dimensions. ${phaseMode ? 'Planet A is held at its chosen reference position while B moves along its orbit. Use the Planet positions slider or click near B’s orbit to choose a position.' : 'Positions are calculated at the selected universal game time. Local orbit paths keep their parents fixed at that time.'}`}</desc>
+        <desc id={`${prefix}-orbit-description`}>{`${projectionDescription} The reference is ${focusName}. ${positionLabel}. The arrow points ${receivingEndpoint === 'a' ? 'from B to A' : 'from A to B'}; the link is ${linkDescription}. ${currentSummary} All paths use one common scale. Body and vessel markers are enlarged for visibility. Visual overlap in this projection does not establish a blocked link: availability is calculated in three dimensions. ${phaseMode ? input.sweepBodyId ? sweep.interval.label : 'Planet A is held at its chosen reference position while B moves along its orbit. Use the Planet positions slider or click near B’s orbit to choose a position.' : 'Positions are calculated at the selected universal game time. Local orbit paths keep their parents fixed at that time.'}`}</desc>
         <defs><marker id={`${prefix}-receive-arrow`} markerWidth={6} markerHeight={6} refX={8} refY={3} orient="auto" markerUnits="strokeWidth"><path d="M 0 0 L 6 3 L 0 6 Z" fill={colors[result.linkStatus]} /></marker></defs>
         {result.orbitPaths.map(track => <path key={track.bodyId} d={orbitPath(track.points)} fill="none"
           stroke={track.bodyId === input.bodyAId ? colorA : track.bodyId === input.bodyBId ? colorB : '#9fb2cd'} strokeOpacity={track.bodyId === input.bodyAId || track.bodyId === input.bodyBId ? .55 : .25} strokeWidth={1}
@@ -188,7 +192,7 @@ export default function OrbitalSignalDiagram({ input, sweep, nameA, nameB, color
         {phaseMode ? 'Signal strength over the selected orbital sweep' : sweep.interval.label} · includes body blocking
       </Typography>
       {!phaseMode && <Typography sx={{ px: 1, pt: .25, fontSize: 11, lineHeight: 1.35, color: 'text.secondary', overflowWrap: 'anywhere' }}>{formatTime(sweep.interval.start)} – {formatTime(sweep.interval.end)}</Typography>}
-      <Box component="svg" role="img" aria-label={phaseMode ? 'Signal strength by relative phase' : 'Signal strength by in-game time'} aria-describedby={`${prefix}-chart-description`}
+      <Box component="svg" role="img" aria-label={phaseMode ? input.sweepBodyId ? 'Signal strength by position in selected orbit' : 'Signal strength by relative phase' : 'Signal strength by in-game time'} aria-describedby={`${prefix}-chart-description`}
         data-testid="signals-strength-chart" data-signal-damping-exponent={kerbalism ? input.dampingExponent : undefined} data-signal-position-mode={input.positionMode}
         data-signal-interval-start={sweep.interval.start} data-signal-interval-end={sweep.interval.end} data-signal-interval-kind={sweep.interval.kind}
         viewBox={`0 0 ${width} ${chartHeight}`} preserveAspectRatio="xMidYMid meet" tabIndex={onPhaseChange || onTimeChange ? 0 : undefined}
@@ -205,7 +209,7 @@ export default function OrbitalSignalDiagram({ input, sweep, nameA, nameB, color
           chooseParameter(Math.max(sweep.interval.start, Math.min(sweep.interval.end, currentParameter + (event.key === 'ArrowRight' ? 1 : -1) * (phaseMode ? 1 : parameterSpan / 360))))
         }}
         sx={{ display: 'block', width: '100%', height: chartHeight, cursor: onPhaseChange || onTimeChange ? 'crosshair' : undefined, touchAction: 'pan-y' }}>
-        <desc id={`${prefix}-chart-description`}>{`The green curve shows raw CommNet signal strength including three-dimensional body blocking.${kerbalism ? ' The blue curve shows Kerbalism transmission efficiency S^k with the same blocking. Damping changes science rate, not raw signal strength or maximum range.' : ''} Shaded intervals are blocked. Out-of-range positions have zero raw strength. The marker shows ${positionLabel}. ${currentSummary} ${sweep.scopeLabel}. ${phaseMode ? 'The horizontal axis is relative phase in degrees, not a date.' : `The horizontal axis is time in ${number.format(calendarDayS / 3600)}-hour days from the displayed interval start.`}`}</desc>
+        <desc id={`${prefix}-chart-description`}>{`The green curve shows raw CommNet signal strength including three-dimensional body blocking.${kerbalism ? ' The blue curve shows Kerbalism transmission efficiency S^k with the same blocking. Damping changes science rate, not raw signal strength or maximum range.' : ''} Shaded intervals are blocked. Out-of-range positions have zero raw strength. The marker shows ${positionLabel}. ${currentSummary} ${sweep.scopeLabel}. ${phaseMode ? input.sweepBodyId ? 'The horizontal axis shows degrees from the selected orbit’s periapsis.' : 'The horizontal axis is relative phase in degrees, not a date.' : `The horizontal axis is time in ${number.format(calendarDayS / 3600)}-hour days from the displayed interval start.`}`}</desc>
         <defs><clipPath id={`${prefix}-plot-clip`}><rect x={plot.left} y={plot.top} width={plot.right - plot.left} height={plot.bottom - plot.top} /></clipPath></defs>
         {[0, .5, 1].map(value => <g key={value}>
           <line x1={plot.left} x2={plot.right} y1={chartY(value)} y2={chartY(value)} stroke="#677f9e" strokeOpacity={.25} strokeWidth={1} />

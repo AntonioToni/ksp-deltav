@@ -37,6 +37,8 @@ import { scheduleOrbitalEnvelope, scheduleOrbitalSampling, type OrbitalEnvelope 
 import { MAX_KERBALISM_RATE_BITS_PER_SECOND } from '../utils/kerbalismBitrate'
 import DsnModifierControls, { DsnModifierWarning } from './DsnModifierControls'
 import SignalPathEnvelope, { PathHopRanges } from './SignalPathEnvelope'
+import HierarchicalSignalBounds from './HierarchicalSignalBounds'
+import { boundOrbitalSeparation, hierarchySweepOrbits } from '../utils/hierarchicalSignals'
 import SignalPathSimulation from './SignalPathSimulation'
 import { PathFindings } from './SignalPathComparison'
 import SignalAssumptions from './SignalAssumptions'
@@ -120,7 +122,8 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
   const firstB = candidates.find(body => body.id === initialBodyId && body.id !== firstA?.id)
     ?? candidates.find(body => ['stock:duna', 'rss:mars'].includes(body.id))
     ?? candidates.find(body => body.id !== firstA?.id)
-  const [geometry, setGeometry] = useState<'actual' | 'reference' | 'manual' | 'manual-distance'>(firstA?.orbit?.semiMajorAxisM && firstB?.orbit?.semiMajorAxisM ? 'actual' : 'manual')
+  const hasReferenceOrbits = candidates.some(body => body.orbit?.semiMajorAxisM)
+  const [geometry, setGeometry] = useState<'actual' | 'reference' | 'manual' | 'manual-distance'>(hasReferenceOrbits ? 'actual' : 'manual')
   const [aId, setAId] = useState(firstA?.id ?? '')
   const [bId, setBId] = useState(firstB?.id ?? '')
   const [manual, setManual] = useState({ a: '', b: '', center: '', initialized: false })
@@ -140,6 +143,8 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
   const [ut, setUT] = useState('0')
   const [windowUT, setWindowUT] = useState('0')
   const [referenceAngle, setReferenceAngle] = useState('0')
+  const [sweepBodyId, setSweepBodyId] = useState('')
+  const [fixedAngles, setFixedAngles] = useState<Record<string, string>>({})
   const [orbitalDrafts, setOrbitalDrafts] = useState<OrbitalOverrideDrafts>({})
   const [orbitalEditorSelection, setOrbitalEditorSelection] = useState('a')
   const [occlusionFactor, setOcclusionFactor] = useState('1')
@@ -152,7 +157,7 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
   const dsnSettingsValid = dsnLevels.every(level => Number.isFinite(level.power) && level.power > 0)
   const overridden = useMemo(() => applyOrbitalOverrides(catalog.bodies, orbitalDrafts), [catalog.bodies, orbitalDrafts])
   const orbitA = overridden.bodies.find(body => body.id === aId) ?? firstA
-  const bOptions = candidates.filter(body => body.id !== orbitA?.id && (geometry !== 'reference' || body.parentBodyId === orbitA?.parentBodyId))
+  const bOptions = candidates.filter(body => body.id !== orbitA?.id)
   const orbitB = overridden.bodies.find(body => body.id === bId && bOptions.some(option => option.id === body.id))
     ?? overridden.bodies.find(body => body.id === bOptions[0]?.id)
   const reference = geometry === 'actual' || geometry === 'reference'
@@ -174,6 +179,15 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
   // preserve the sweep memo independently of later calculation-helper calls.
   const selectedAId = geometry === 'manual' ? 'manual:a' : String(orbitA?.id ?? '')
   const selectedBId = geometry === 'manual' ? 'manual:b' : String(orbitB?.id ?? '')
+  const senderId = receivingEndpoint === 'a' ? selectedBId : selectedAId
+  const receiverId = receivingEndpoint === 'a' ? selectedAId : selectedBId
+  const pathIds = useMemo(() => [senderId, ...relays.map(relay => relay.bodyId), receiverId], [senderId, relays, receiverId])
+  const sweepOrbits = useMemo(() => reference
+    ? hierarchySweepOrbits(bodies, hasRelays ? pathIds : [selectedAId, selectedBId]) : [],
+  [reference, bodies, hasRelays, pathIds, selectedAId, selectedBId])
+  const sweepOrbit = sweepOrbits.find(orbit => orbit.id === sweepBodyId) ?? sweepOrbits[0]
+  const fixedTrueAnomaliesDeg = useMemo(() => Object.fromEntries(sweepOrbits.flatMap(({ id }) =>
+    id !== sweepOrbit?.id && fixedAngles[id]?.trim() ? [[id, numeric(fixedAngles[id]!)]] : [])), [sweepOrbits, sweepOrbit, fixedAngles])
   const powerA = endpointA.status === 'success' ? Number(endpointA.power) : NaN
   const powerB = endpointB.status === 'success' ? Number(endpointB.power) : NaN
   const numericRange = numeric(rangeMultiplier)
@@ -184,9 +198,9 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
   const baseInput = useMemo(() => ({
     bodies, bodyAId: selectedAId, bodyBId: selectedBId,
     geometry: geometry === 'reference' || geometry === 'manual' ? 'circular' as const : geometry,
-    referenceTrueAnomalyDeg: numericReference, distanceM: numericDistance,
+    referenceTrueAnomalyDeg: sweepOrbit ? 0 : numericReference, sweepBodyId: sweepOrbit?.id, fixedTrueAnomaliesDeg, distanceM: numericDistance,
     powerA, powerB, rangeMultiplier: numericRange, occlusionFactor: geometry === 'manual-distance' ? 1 : numericOcclusion, dampingExponent: exponent,
-  }), [bodies, selectedAId, selectedBId, geometry, numericReference, numericDistance, powerA, powerB, numericRange, numericOcclusion, exponent])
+  }), [bodies, selectedAId, selectedBId, geometry, numericReference, sweepOrbit, fixedTrueAnomaliesDeg, numericDistance, powerA, powerB, numericRange, numericOcclusion, exponent])
   const input: OrbitalSignalInput = { ...baseInput, positionMode: effectivePositionMode, phaseDeg: phase, utS: numeric(ut) }
   const sweepUT = effectivePositionMode === 'date' ? numeric(windowUT) : numeric(ut)
   const sweepInput = useMemo<OrbitalSignalInput>(() => ({ ...baseInput, positionMode: effectivePositionMode, phaseDeg: 0, utS: sweepUT }), [baseInput, effectivePositionMode, sweepUT])
@@ -262,7 +276,6 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
   })
   const firstMissing = missingEndpoints[0]
   const restoreRadio = getRadioProfile(getKerbalismRadioProfileId(radioId))
-  const manualRequired = !firstA?.orbit || !firstB?.orbit
   const advancedSettingsActive = geometry !== 'actual' || Object.keys(orbitalDrafts).length > 0 || numeric(referenceAngle) !== 0
     || effectivePositionMode === 'phase' && numeric(ut) !== 0 || numeric(rangeMultiplier) !== 1 || numeric(occlusionFactor) !== 1
     || radio.pbc === true && numeric(dsnModifier) !== 1 && [aDraft.selection, bDraft.selection].some(selection => selection.startsWith('dsn:'))
@@ -284,10 +297,6 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
         : envelope?.status === 'success' ? envelope.slices[alignment]?.closest.distanceM : undefined
       if (initialDistance !== undefined) setManualDistance(String(initialDistance / 1e9))
     }
-    if (next === 'reference' && orbitB?.parentBodyId !== orbitA?.parentBodyId) {
-      const sibling = candidates.find(body => body.id !== orbitA?.id && body.parentBodyId === orbitA?.parentBodyId)
-      if (sibling) setBId(sibling.id)
-    }
     if (next === 'actual' || next === 'reference') {
       if (orbitA?.id !== pack.transferHubBodyId && aDraft.selection.startsWith('dsn:')) setDraft('a', { selection: 'ra-100' })
       if (orbitB?.id !== pack.transferHubBodyId && bDraft.selection.startsWith('dsn:')) setDraft('b', { selection: 'ra-100' })
@@ -298,9 +307,8 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
   function changeBody(endpoint: 'a' | 'b', id: string) {
     setScope(-1)
     if (endpoint === 'a') {
-      const next = candidates.find(body => body.id === id)!
-      const other = candidates.find(body => body.id === bId && body.id !== id && (geometry !== 'reference' || body.parentBodyId === next.parentBodyId))
-        ?? candidates.find(body => body.id !== id && (geometry !== 'reference' || body.parentBodyId === next.parentBodyId))
+      const other = candidates.find(body => body.id === bId && body.id !== id)
+        ?? candidates.find(body => body.id !== id)
       setAId(id)
       setBId(other?.id ?? '')
       if (id !== pack.transferHubBodyId && aDraft.selection.startsWith('dsn:')) setDraft('a', { selection: 'ra-100' })
@@ -316,8 +324,11 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
     setADraft(bDraft); setBDraft(aDraft)
     setReceivingEndpoint(previous => previous === 'a' ? 'b' : 'a')
     setManual(previous => ({ ...previous, a: previous.b, b: previous.a }))
-    if (geometry === 'actual') setReferenceAngle(String(normalizeDegrees(numeric(referenceAngle) + phase)))
-    setPhase(value => (360 - value) % 360)
+    if (sweepOrbit) setSweepBodyId(sweepOrbit.id)
+    else {
+      if (geometry === 'actual') setReferenceAngle(String(normalizeDegrees(numeric(referenceAngle) + phase)))
+      setPhase(value => (360 - value) % 360)
+    }
     setAlignment(value => (360 - value) % 360)
   }
 
@@ -358,7 +369,8 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
 
   const colors = { available: 'success.main', marginal: 'warning.main', blocked: 'error.main', 'out-of-range': 'error.main' }
   const blockers = (ids: readonly string[]) => ids.map(id => bodies.find(body => body.id === id)?.name ?? id).join(', ')
-  const status = success ? manualLink
+  const status = success && success.localVisibilityUnknown && !success.occluded && success.linkStatus !== 'out-of-range'
+    ? 'Within modelled antenna range · local visibility unknown' : success ? manualLink
     ? success.linkStatus === 'out-of-range' ? 'Out of antenna range · blocking unknown' : 'Within antenna range · blocking unknown'
     : ({ available: 'Link available', marginal: 'Link at boundary', blocked: `Blocked by ${blockers(success.blockingBodyIds) || names.center}`, 'out-of-range': 'Out of antenna range' } as const)[success.linkStatus] : ''
   const editingDraft = editingArray !== null ? draftFor(editingArray) : defaultLoadout
@@ -382,13 +394,16 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
   }
   function availability(sample: OrbitalSignalSample) {
     return sample.occluded ? `Blocked by ${blockers(sample.blockingBodyIds) || names.center} · actual signal 0%${radio.kerbalism ? ', science rate 0 B/s' : ''}`
-      : sample.linkStatus === 'out-of-range' ? 'Out of antenna range' : 'Direct link available at these positions'
+      : sample.linkStatus === 'out-of-range' ? 'Out of antenna range'
+        : sample.localVisibilityUnknown ? 'Within modelled antenna range · local visibility unknown' : 'Direct link available at these positions'
   }
   const phaseControl = !manualLink && <SignalPositionControls mode={effectivePositionMode}
     onModeChange={value => { setPositionMode(value); if (value === 'date') setWindowUT(ut) }}
     phase={phase} onPhaseChange={setPhase} ut={ut} onUTChange={changeTime} onNavigateUT={setUT}
     calendar={catalog.calendar} advanced={advanced} referenceAngle={referenceAngle} onReferenceAngleChange={setReferenceAngle}
-    sweep={sweep} path={hasRelays} nameA={hasRelays ? names[receivingEndpoint === 'a' ? 'b' : 'a'] : names.a} circular={geometry === 'reference' || geometry === 'manual'} manualOrbits={geometry === 'manual'} />
+    sweep={sweep} path={hasRelays}
+    hierarchy={sweepOrbit ? { options: sweepOrbits, selected: sweepOrbit.id, onSelect: setSweepBodyId, angles: fixedAngles,
+      onAngle: (id, value) => setFixedAngles(previous => ({ ...previous, [id]: value })) } : undefined} nameA={hasRelays ? names[receivingEndpoint === 'a' ? 'b' : 'a'] : names.a} circular={geometry === 'reference' || geometry === 'manual'} manualOrbits={geometry === 'manual'} />
   const swapControl = <Tooltip title="Swap bodies and antennas between endpoint slots, keeping the link direction and DSN">
     <Button aria-label="Swap signal endpoints" size="small" onClick={swap} startIcon={<SwapHorizRounded />} sx={{ textTransform: 'none', minHeight: 32 }}>Swap endpoints</Button>
   </Tooltip>
@@ -413,9 +428,6 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
   const planningError = geometryErrors[0] ?? (!manualLink && !validOcclusion ? 'Occlusion factor must be greater than 0 and no more than 1.' : undefined)
     ?? (radioCheck.status === 'invalid' ? radioCheck.errors[0] : undefined)
   const canEditPlanningError = !advanced && !!planningError
-  const senderId = receivingEndpoint === 'a' ? selectedBId : selectedAId
-  const receiverId = receivingEndpoint === 'a' ? selectedAId : selectedBId
-  const pathIds = useMemo(() => [senderId, ...relays.map(relay => relay.bodyId), receiverId], [senderId, relays, receiverId])
   const receiverDraft = receivingEndpoint === 'a' ? aDraft : bDraft
   const pathRadio = useMemo(() => {
     if (!hasRelays) return null
@@ -439,6 +451,15 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
       result => setPathResult({ input: pathInput, envelope: result }))
   }, [pathInput])
   const pathEnvelope = pathResult?.input === pathInput ? pathResult?.envelope : undefined
+  const separation = useMemo(() => reference ? {
+    hops: pathIds.slice(1).map((id, index) => boundOrbitalSeparation(bodies, pathIds[index]!, id, circularEnvelope)),
+    direct: boundOrbitalSeparation(bodies, senderId, receiverId, circularEnvelope),
+  } : null, [reference, pathIds, bodies, circularEnvelope, senderId, receiverId])
+  const showDirectBounds = !hasRelays && envelope?.status === 'unavailable' && separation !== null && maximumRangeM !== null
+    && !planningError && !firstMissing && !receiverNeedsRelay
+  const showFullRate = radio.kerbalism && maximumRangeM !== null
+  const fallbackRadio = radio.kerbalism ? { exponent: dampingExponent, speed: antennaSpeed, minimumRate: minimumBitsPerSecond } : undefined
+  const boundsAction = advanced ? undefined : onOpenAdvanced
   const senderIsDsn = senderDraft.selection.startsWith('dsn:')
   const canReverse = !receiverDraft.selection.startsWith('dsn:') && (senderIsDsn
     || resolveSignalEndpointPower(senderDraft, 'receiver', radio.vesselAntennas, dsnLevels).status === 'success')
@@ -484,8 +505,11 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
   function reversePath() {
     setReceivingEndpoint(previous => previous === 'a' ? 'b' : 'a')
     setRelays(previous => previous.toReversed())
-    if (geometry === 'actual') setReferenceAngle(String(normalizeDegrees(numericReference + phase)))
-    setPhase(previous => (360 - previous) % 360)
+    if (sweepOrbit) setSweepBodyId(sweepOrbit.id)
+    else {
+      if (geometry === 'actual') setReferenceAngle(String(normalizeDegrees(numericReference + phase)))
+      setPhase(previous => (360 - previous) % 360)
+    }
     setAlignment(previous => (360 - previous) % 360)
     setScope(-1)
   }
@@ -531,7 +555,7 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
   </Stack>
 
   const specificPerformance = success ? <>
-    <Typography role="status" data-testid="signal-link-status" sx={{ fontSize: 12, fontWeight: 500, color: colors[success.linkStatus] }}>{status}</Typography>
+    <Typography role="status" data-testid="signal-link-status" sx={{ fontSize: 12, fontWeight: 500, color: success.localVisibilityUnknown && success.linkStatus === 'available' ? 'warning.light' : colors[success.linkStatus] }}>{status}</Typography>
     <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: .75 }}>
       <Metric label="Separation at selected positions" value={distance(success.distanceM)} testId="signal-distance" />
       <Metric label="Signal strength" value={strength(success.signalStrength)} testId="signal-strength" color={colors[success.linkStatus]} description={manualLink ? 'Distance-based CommNet strength; body blocking cannot be determined from distance alone.' : 'Raw CommNet signal strength for the selected 3D positions, including blocking by bodies with known positions. Kerbalism damping does not change this value.'}
@@ -539,7 +563,7 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
     </Box>
     {radio.kerbalism && <>
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: .75 }}>
-        <Metric label={`Science rate · ${scienceDirection}`} value={rate ? formatScienceRateBitsPerSecond(rate.rateBitsPerSecond) : ratePlaceholder} testId="signal-science-rate" color="primary.main" description="Science transmitted per second on this hop, after Antenna speed, transmission efficiency, and any configured minimum. Displayed in decimal bytes per second." />
+        <Metric label={`${success.localVisibilityUnknown ? 'Potential science rate' : 'Science rate'} · ${scienceDirection}`} value={rate ? formatScienceRateBitsPerSecond(rate.rateBitsPerSecond) : ratePlaceholder} testId="signal-science-rate" color="primary.main" description="Science transmitted per second on this hop, after Antenna speed, transmission efficiency, and any configured minimum. Displayed in decimal bytes per second." />
       </Box>
       {rate?.floorApplied && <Typography data-testid="signal-rate-floor" sx={{ fontSize: 12, color: 'secondary.main', lineHeight: 1.4 }}>The calculated rate is below your minimum; using {formatScienceRateBitsPerSecond(minimumBitsPerSecond)}. Disconnected links stay at zero.</Typography>}
       <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>
@@ -589,9 +613,9 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
             <MenuItem value="a" sx={{ fontSize: 13 }}>A · {names.a}</MenuItem>
             <MenuItem value="b" sx={{ fontSize: 13 }}>B · {names.b}</MenuItem>
           </TextField>}
-          {!hasRelays && <Stack spacing={.5} sx={{ pt: 1, borderTop: '1px solid', borderColor: 'divider' }}>
-            {summaryRow('Maximum antenna range', maximumRangeM === null ? '—' : <output data-testid="signal-range">{distance(maximumRangeM)}</output>)}
-            {radio.kerbalism && maximumRangeM !== null && summaryRow('Full-strength sender rate', <output data-testid="signal-full-strength-rate">{fullRate?.status === 'success' ? formatScienceRateBitsPerSecond(fullRate.fullStrengthBitsPerSecond) : ratePlaceholder}</output>)}
+          {!hasRelays && (!showDirectBounds || showFullRate) && <Stack spacing={.5} sx={{ pt: 1, borderTop: '1px solid', borderColor: 'divider' }}>
+            {!showDirectBounds && summaryRow('Maximum antenna range', maximumRangeM === null ? '—' : <output data-testid="signal-range">{distance(maximumRangeM)}</output>)}
+            {showFullRate && summaryRow('Full-strength sender rate', <output data-testid="signal-full-strength-rate">{fullRate?.status === 'success' ? formatScienceRateBitsPerSecond(fullRate.fullStrengthBitsPerSecond) : ratePlaceholder}</output>)}
           </Stack>}
         </Stack>
         <Stack spacing={.65} sx={signalPanel}>
@@ -610,14 +634,14 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
           {hasRelays ? <>
             {summaryRow('Relay-chain hops', relays.length + 1)}
             {radio.kerbalism && fullRate?.status === 'success' && summaryRow('Full-strength sender rate', formatScienceRateBitsPerSecond(fullRate.fullStrengthBitsPerSecond))}
-            <PathHopRanges bounds={pathEnvelope?.status === 'success' ? pathEnvelope.slices[alignment]!.hops : undefined}
-              totals={pathEnvelope?.status === 'success' ? pathEnvelope.total.hops : undefined}
-              hopNames={pathRadio?.status === 'success' ? pathRadio.hops.map(hop => hop.name) : []}
-              alignment={alignment} scope={scope} onScope={setScope} expanded={linksExpanded} onExpand={setLinksExpanded} />
+            {pathEnvelope?.status === 'success' && pathRadio?.status === 'success' && <PathHopRanges
+              bounds={pathEnvelope.slices[alignment]!.hops} totals={pathEnvelope.total.hops}
+              hopNames={pathRadio.hops.map(hop => hop.name)}
+              alignment={alignment} scope={scope} onScope={setScope} expanded={linksExpanded} onExpand={setLinksExpanded} />}
           </> : <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Evaluate each hop separately when planning a relay network.</Typography>}
         </Stack>
         {!advanced && advancedSettingsActive && <AdvancedSettingsNotice onOpen={onOpenAdvanced}
-          message={!reference && manualRequired ? 'Reference orbits are unavailable for this pair. Enter orbital data or an exact link distance in Advanced mode.' : undefined} />}
+          message={!hasReferenceOrbits ? 'Reference orbits are unavailable for this pair. Enter manual orbit radii or choose Manual link distance in Advanced mode.' : undefined} />}
         {!advanced && geometry === 'manual' && <Box data-testid="signal-manual-summary" sx={signalPanel}>
           <Typography sx={{ fontSize: 13, fontWeight: 600 }}>Manual orbit geometry is active</Typography>
           <Typography sx={{ mt: .5, fontSize: 12, color: 'text.secondary' }}>Orbit radii: {Number.isFinite(numeric(manual.a)) ? distance(numeric(manual.a) * 1e9) : 'Not supplied'} / {Number.isFinite(numeric(manual.b)) ? distance(numeric(manual.b) * 1e9) : 'Not supplied'}. Central body radius: {Number.isFinite(numeric(manual.center)) ? distance(numeric(manual.center) * 1000) : 'Not supplied'}.</Typography>
@@ -628,6 +652,12 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
           {!advanced && <Button size="small" onClick={onOpenAdvanced}>Open Advanced</Button>}
         </Alert> : pathEnvelope?.status === 'success' && pathRadio?.status === 'success'
           ? <SignalPathEnvelope envelope={pathEnvelope} radio={pathRadio} mode={pathMode} alignment={alignment} onAlignment={setAlignment} scope={scope} onScope={setScope} />
+          : pathEnvelope?.status === 'unavailable' && pathRadio?.status === 'success' && separation
+            ? <HierarchicalSignalBounds links={pathRadio.hops.map((hop, index) => ({ hop, separation: separation.hops[index]! }))}
+                direct={bestPathMode ? { hop: pathRadio.direct, separation: separation.direct } : undefined}
+                unavailableRoute={senderId === receiverId || pathIds.some((id, index) => id === pathIds[index - 1])
+                  ? pathEnvelope.reason : undefined}
+                kerbalism={pathRadio.kerbalism} formatDistance={distance} onOpenAdvanced={boundsAction} />
           : <Box sx={signalPanel} role="status">
             <SignalSection number={3}>Orbital signal envelope</SignalSection>
             <Typography sx={{ mt: .75, fontSize: 13 }}>{pathEnvelope?.status === 'unavailable' ? `${bestPathMode ? 'Path comparison unavailable. ' : ''}${pathEnvelope.reason}` : 'Sampling shared orbital configurations…'}</Typography>
@@ -647,6 +677,11 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
           exponent={radio.kerbalism ? dampingExponent : undefined} science={fullRate?.status === 'success' ? scienceSettings : undefined}
           scienceUnavailable={radio.kerbalism && fullRate?.status !== 'success' ? ratePlaceholder : undefined}
           occlusionFactor={numericOcclusion} alignment={alignment} onAlignmentChange={setAlignment} alignmentLabel={alignmentLabel} />
+          : showDirectBounds
+            ? <HierarchicalSignalBounds links={[{ hop: {
+                name: `${nameFor(senderId)} → ${nameFor(receiverId)}`, maximumRangeM,
+                baseRate: senderBaseRate?.status === 'success' ? senderBaseRate.baseRateBitsPerSecond : null,
+              }, separation: separation.direct }]} kerbalism={fallbackRadio} formatDistance={distance} onOpenAdvanced={boundsAction} />
           : envelope?.status === 'unavailable' ? <Box sx={signalPanel}>
             <SignalSection number={3}>Orbital signal envelope</SignalSection>
             <Typography sx={{ mt: 1, fontSize: 13 }}>{envelope.reason}</Typography>
