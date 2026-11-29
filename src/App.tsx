@@ -87,7 +87,6 @@ const routeAction = {
 } as const
 
 export default function App() {
-  const starfield = useRef<HTMLDivElement>(null)
   const compactDetails = useMediaQuery('(max-width: 699px), (max-height: 750px)')
   const phoneBreakdown = useMediaQuery(phone)
   const [customPackState, setCustomPackState] = useState(() => {
@@ -440,8 +439,8 @@ export default function App() {
       </Box>
 
       <Box component="main" aria-label="Interactive Delta-V map" sx={{ minHeight: 0, minWidth: 0, overflow: 'hidden', position: 'relative' }}>
-        <SpaceBackground starfield={starfield} />
-        <DeltaVMap key={pack.id} starfield={starfield} pack={displayPack} startId={startId} endId={endId} waypointIds={waypointIds} focusNodeId={mapFocusNodeId} route={route} adjustments={adjustments} onSelect={selectNode} />
+        <SpaceBackground />
+        <DeltaVMap key={pack.id} pack={displayPack} startId={startId} endId={endId} waypointIds={waypointIds} focusNodeId={mapFocusNodeId} route={route} adjustments={adjustments} onSelect={selectNode} />
       </Box>
 
       <Box component="footer" sx={{ bgcolor: 'background.paper', borderTop: '1px solid', borderColor: 'divider', minWidth: 0 }}>

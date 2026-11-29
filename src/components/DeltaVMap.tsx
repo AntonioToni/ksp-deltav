@@ -4,7 +4,7 @@ import { Box, Button, IconButton, ListSubheader, MenuItem, TextField, Tooltip, T
 import AddRounded from '@mui/icons-material/AddRounded'
 import RemoveRounded from '@mui/icons-material/RemoveRounded'
 import FitScreenRounded from '@mui/icons-material/FitScreenRounded'
-import type { CSSProperties, KeyboardEvent, RefObject } from 'react'
+import type { CSSProperties, KeyboardEvent } from 'react'
 import type { ManeuverEdge, NodeKind, PlanetPack, RouteResult } from '../types/planner'
 import { arrowPosition, connectionPoints, createMapLayout, hasKcalbelohSystemView, kcalbelohSystemViewId, maneuverPoints, packForMapRegion, pathFromPoints } from './mapLayout'
 import type { MapMode, Point } from './mapLayout'
@@ -18,7 +18,6 @@ import { phoneStyles } from '../responsive'
 import { useMapCamera } from './useMapCamera'
 
 interface DeltaVMapProps {
-  starfield: RefObject<HTMLDivElement | null>
   pack: PlanetPack
   startId: string | null
   endId: string | null
@@ -43,7 +42,7 @@ const routeTravel = keyframes`
   to { stroke-dashoffset: var(--route-flow-to); }
 `
 
-export default function DeltaVMap({ starfield, pack, startId, endId, waypointIds = noWaypoints, adjustments = noAdjustments, route, focusNodeId = null, onSelect }: DeltaVMapProps) {
+export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoints, adjustments = noAdjustments, route, focusNodeId = null, onSelect }: DeltaVMapProps) {
   const [mode, setMode] = useState<MapMode>('wide')
   const [inspectedId, setInspectedId] = useState<string | null>(null)
   const [regionChoice, setRegionChoice] = useState(() => ({ packId: pack.id, focusNodeId, regionId: pack.mapRegions?.[0]?.id ?? 'all' }))
@@ -81,7 +80,7 @@ export default function DeltaVMap({ starfield, pack, startId, endId, waypointIds
   }, [visiblePack, mode, wideLayout, phoneOverviews])
   const phone = mode === 'phone' || mode === 'phone-stacked'
   const portrait = mode === 'portrait' || phone
-  const { viewport: container, svg, limit, zoomIn, zoomOut, fit } = useMapCamera(layout, wideLayout, regionId, starfield)
+  const { viewport: container, svg, limit, zoomIn, zoomOut, fit } = useMapCamera(layout, wideLayout, regionId)
   const kcalbelohMap = layout.presentation === 'system' || layout.presentation === 'regional' || layout.presentation === 'overview'
   const isSystemOverview = hasSystemOverview && regionId === kcalbelohSystemViewId
   const isCloseUp = localRegions.some(region => region.id === regionId)

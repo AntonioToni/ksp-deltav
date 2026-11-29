@@ -1,5 +1,4 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
-import type { RefObject } from 'react'
 import type { MapLayout } from './mapLayout'
 import { mapViewportFit, maximumFittedMapSize } from './mapViewport'
 import { boundCamera, cameraProjection, cameraViewBox, fitCamera, interpolateMapCamera, maximumZoom, moveCamera, revealCameraPoint, zoomStep } from './mapCamera'
@@ -11,7 +10,7 @@ const point = (event: MouseEvent): CameraPoint => ({ x: event.clientX, y: event.
 const distance = (a: CameraPoint, b: CameraPoint) => Math.hypot(a.x - b.x, a.y - b.y)
 const center = (a: CameraPoint, b: CameraPoint) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 
-export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId: string, starfield: RefObject<HTMLDivElement | null>) {
+export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId: string) {
   const viewport = useRef<HTMLDivElement>(null)
   const svg = useRef<SVGSVGElement>(null)
   const camera = useRef(fitCamera)
@@ -52,41 +51,17 @@ export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId:
       }, layout)
     }
 
-    const stars = starfield.current
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
     const toolbarButton = surface.querySelector<HTMLElement>('[data-map-controls] button')
     let rect = map.getBoundingClientRect()
     let projection = cameraProjection(layout, rect, maximumFittedMapSize(layout, wideLayout, rect))
     let frame = 0
     let animation: { from: MapCamera; to: MapCamera; startedAt: number } | undefined
-    let starTransform: string | undefined
-    function drawStarfield(current: MapCamera) {
-      if (!stars) return
-      let transform = ''
-      if (!motion.matches && current.zoom > 1) {
-        // Project the map centre relative to fit. A centred zoom only scales
-        // the stars, while pans and off-centre zooms move them with the map.
-        const offset = (span: number, position: number, viewportSpan: number) => {
-          const pixels = (span / 2 * (current.zoom - 1) - position * current.zoom) * projection.scale
-          const limit = viewportSpan * .1
-          return Math.max(-limit, Math.min(limit, pixels * .15))
-        }
-        const x = offset(layout.width, current.x, rect.width)
-        const y = offset(layout.height, current.y, rect.height)
-        const scale = 1 + .01 * (current.zoom - 1)
-        transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`
-      }
-      if (transform !== starTransform) {
-        stars.style.transform = transform
-        starTransform = transform
-      }
-    }
     function draw() {
       if (projection.scale <= 0) return
       const current = camera.current
       const { x, y, width, height } = cameraViewBox(current, rect, projection)
       map!.setAttribute('viewBox', `${x} ${y} ${width} ${height}`)
-      drawStarfield(current)
       const nextLimit = current.zoom === 1 ? 'fit' : current.zoom === maximumZoom ? 'maximum' : 'between'
       if (surface!.dataset.mapZoomLimit !== nextLimit) {
         surface!.dataset.mapZoomLimit = nextLimit
@@ -138,7 +113,6 @@ export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId:
     }
     function motionChanged() {
       if (motion.matches && animation) update(animation.to)
-      drawStarfield(camera.current)
     }
     controls.current = {
       zoom(factor) {
@@ -272,7 +246,7 @@ export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId:
       window.removeEventListener('blur', blur)
       motion.removeEventListener('change', motionChanged)
     }
-  }, [layout, wideLayout, regionId, starfield])
+  }, [layout, wideLayout, regionId])
 
   return { viewport, svg, limit, zoomIn, zoomOut, fit }
 }
