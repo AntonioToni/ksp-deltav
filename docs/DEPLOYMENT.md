@@ -2,7 +2,7 @@
 
 ## Current hosting
 
-Cloudflare is the canonical application host at <https://ksp.antoniotoni.com/>. The production version pipeline and native PR previews have been verified with scoped credentials, including rollback, preview creation/update/deletion, and the custom-domain deployment. Keep the existing protected GitHub environments. The old Pages application remains available until the maintainer explicitly approves and dispatches the redirect workflow below.
+Cloudflare is the canonical application host at <https://ksp.antoniotoni.com/>. The production version pipeline and native PR previews have been verified with scoped credentials, including rollback, preview creation/update/deletion, and the custom-domain deployment. Keep the existing protected GitHub environments. GitHub Pages serves the legacy redirect.
 
 Production is one static Worker named `ksp-deltav` with canonical URL <https://ksp.antoniotoni.com/>. Wrangler is pinned in the lockfile. The Worker uses the Vite `dist/` directory, contains no application script or bindings, and serves static assets directly. On Workers Free, asset requests are free and unlimited. A version can contain 20,000 assets of up to 25 MiB each. Validation checks the packaged file count and size and logs the largest asset. [Cloudflare static asset billing and limits](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/) · [Workers limits](https://developers.cloudflare.com/workers/platform/limits/#static-assets)
 
@@ -11,7 +11,6 @@ Production is one static Worker named `ksp-deltav` with canonical URL <https://k
 ```sh
 npm ci
 npm run lint
-npx tsc -b
 npm test
 npm run test:deployment
 npm run build
@@ -28,7 +27,15 @@ VITE_PREVIEW_PR_NUMBER=24 npx playwright test --config=playwright.preview.config
 
 Every build uses `/`; an explicitly supplied `VITE_DEPLOY_TARGET` must be `cloudflare`. `VITE_PREVIEW_PR_NUMBER` identifies and isolates a preview. These variables are public. Stale nested base paths and Pages targets are rejected. The Wrangler dev server and `wrangler deploy --dry-run` require no deployment credentials for these static builds.
 
-If the production browser step fails, GitHub Actions retains Playwright traces and error contexts for seven days. The tests run against the local static build in the credential-free validation job. GitHub stores the diagnostics separately from the validated site artifact.
+## Production regression and deployment
+
+The trusted main build runs lint, unit tests, deployment tooling tests, TypeScript, and the production bundle once. It stamps and uploads the static snapshot before browser validation. Two desktop shards and two mobile shards run on independent runners. Each fetches the exact artifact ID from the build, verifies the Actions ZIP digest, checks its source and build SHA, run and attempt, and verifies the static asset digest and deployment receipt. Each shard serves the extracted site via local Wrangler and checks that the site still matches the manifest after testing.
+
+The **Production regression** aggregate requires all four shard jobs to succeed. The protected deploy job then independently verifies and extracts the same artifact ID. An uploaded artifact alone is insufficient evidence of validation. For recovery, use one from a run with a successful **Production regression** check. To retry a failed shard against the same artifact, use the Actions failed-job rerun while the artifact remains available. Rerunning all jobs builds and tests a new artifact. Approval, serialized version-only deployment, current-main and pause checks, live receipt verification, and rollback follow the same process described below.
+
+Failed browser shards upload their available Playwright traces and error contexts separately by project, shard number, and attempt for seven days. Open the failed job for the test log and the matching artifact for its diagnostics.
+
+The previous sequential browser projects took 13.3 and 13.1 minutes, with 27m 39s total validation. With two shards per project the browser critical path is the slowest of four jobs. The initial target is 12–15 minutes including setup and build, subject to runner queueing and uneven test durations. The full test workload stays the same. Independent runner startup, dependency and Chromium installation, and artifact downloads increase total runner minutes.
 
 ## Credentials and bootstrap for recovery
 
