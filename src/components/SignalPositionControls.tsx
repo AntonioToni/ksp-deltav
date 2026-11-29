@@ -103,7 +103,7 @@ export default function SignalPositionControls({ mode, onModeChange, phase, onPh
         // scroll the focused thumb into a short dialog's visible content area.
         sx={{ display: 'block', width: 'calc(100% - 16px)', mx: '8px', py: 1.5, '& input': { scrollMarginBlockStart: '40px' } }} />
       <Typography sx={{ fontSize: 12, lineHeight: 1.4, color: 'text.secondary' }}>
-        {hierarchy ? 'The selected body moves around its parent and carries its moons with it. Other orbits keep their local positions from the reference UT or fixed angles below. These positions are an exploration, independent of the in-game date.'
+        {hierarchy ? 'Move the selected body along its orbit. Its moons move with it; other orbital angles stay fixed. This is not a prediction for a specific date.'
           : circular ? 'Circular reference positions; no in-game date is implied.' : `${nameA} stays at its reference position while the other body moves around its orbit. These are selected positions, not an in-game date.`}
       </Typography>
       {advanced && !circular && !hierarchy && <TextField fullWidth size="small" type="number" label={path ? "Transmitter reference angle" : "Planet A reference angle"} value={referenceAngle}
@@ -132,12 +132,12 @@ export default function SignalPositionControls({ mode, onModeChange, phase, onPh
           <TextField key={id} size="small" type="number" label={label} value={hierarchy.angles[id] ?? ''}
             onChange={event => hierarchy.onAngle(id, event.target.value)} placeholder="Use reference UT"
             slotProps={{ htmlInput: { step: 'any' }, input: { endAdornment: <InputAdornment position="end">°</InputAdornment> } }} sx={styles} />)}
-        <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Angles are measured from each orbit’s periapsis. Leave blank to use its position at the reference UT.</Typography>
+        <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>0° is the closest point to the parent body (periapsis). Leave blank to use the reference game time.</Typography>
       </Stack>
     </Box>}
     {advanced && <TextField fullWidth size="small" type="number" label={mode === 'date' ? 'Universal time' : hierarchy ? 'Reference universal time' : path ? 'Relay and ancestor reference UT' : 'Ancestor reference UT'} value={ut}
       onChange={event => onUTChange(event.target.value)} error={ut.trim() === '' || !Number.isFinite(Number(ut))}
-      helperText={mode === 'date' ? 'Exact game UT in seconds. Changing this also updates the date inputs.' : hierarchy ? 'Fixed orbits without an angle use their positions at this UT.' : path ? 'Relays and ancestor orbits stay at this UT during the selected phase sweep.' : 'Ancestor orbits stay at this UT during the selected phase sweep.'}
+      helperText={mode === 'date' ? 'Exact game UT in seconds. Changing this also updates the date inputs.' : hierarchy ? 'Sets the game time for orbits without a fixed angle.' : path ? 'Relays and ancestor orbits stay at this UT during the selected phase sweep.' : 'Ancestor orbits stay at this UT during the selected phase sweep.'}
       slotProps={{ htmlInput: { 'aria-label': 'Universal time', step: 'any' }, input: { endAdornment: <InputAdornment position="end">s</InputAdornment> } }} sx={styles} />}
   </Stack>
 }

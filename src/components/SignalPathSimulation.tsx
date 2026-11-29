@@ -69,7 +69,6 @@ export default function SignalPathSimulation({ input, pathIds, radio, mode, date
       : direct.inRange ? 'Relay chain selected · stronger signal'
         : selected.direct.blockers.length ? `Relay chain selected · direct blocked by ${blockerNames(selected.direct.blockers)}`
           : 'Relay chain selected · direct out of range'
-  const timelineLabel = isDate ? 'Simulated game time' : sweepBodyId ? 'Simulated position in selected orbit' : 'Simulated relative phase'
 
   return <Stack spacing={.75} sx={{ minWidth: 0 }} data-testid="signal-path-simulation" data-path-mode={mode} data-selected-path={choice}>
     <Typography role="status" sx={{ fontSize: 13, color: performance.inRange && !selectedUnknown ? 'success.main' : 'warning.light' }}>{status}{best && selectedUnknown && ' · local visibility unknown'}</Typography>
@@ -99,7 +98,7 @@ export default function SignalPathSimulation({ input, pathIds, radio, mode, date
       <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{chartLabel} {isDate ? 'over time' : 'across selected positions'}</Typography>
       <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{isDate
         ? `${((end - start) / (calendar === 'kerbin' ? 21600 : 86400)).toPrecision(4)} ${calendar === 'kerbin' ? 'Kerbin' : 'Earth'} days · ${bounds.label}`
-        : sweepBodyId ? bounds.label : 'Sender fixed at its reference angle. Other relay positions use the same reference UT.'}</Typography>
+        : sweepBodyId ? bounds.label : 'The sender stays fixed. Other relays use the reference game time.'}</Typography>
       <Box component="svg" viewBox={`0 0 ${chartWidth} 155`} role="img" aria-label={`${isDate ? 'Dated' : 'Relative-phase'} ${best ? 'best available' : 'route'} and direct signal chart`}
         data-testid="signal-path-simulation-chart" sx={{ display: 'block', width: '100%', fontSize: 13 }}>
         {[0, .5, 1].map(fraction => <g key={fraction}>
@@ -113,10 +112,10 @@ export default function SignalPathSimulation({ input, pathIds, radio, mode, date
         <text x={x(240)} y={146} fill="#a8bad0" textAnchor="end">{isDate ? formatTime(end) : '360°'}</text>
       </Box>
       <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{best ? 'Best available' : 'Route'} · dashed direct link · includes modeled blockage</Typography>
-      <Slider aria-label={timelineLabel} min={start} max={end} value={Math.min(end, Math.max(start, parameter))}
+      {isDate && <Slider aria-label="Simulated game time" min={start} max={end} value={Math.min(end, Math.max(start, parameter))}
         step={1} onChange={(_, value) => { if (typeof value === 'number') onPosition(value) }}
-        getAriaValueText={value => isDate ? formatTime(value) : `${value}°`} sx={{ width: 'calc(100% - 16px)', mx: '8px' }} />
+        getAriaValueText={formatTime} sx={{ width: 'calc(100% - 16px)', mx: '8px' }} />}
     </Box>
-    <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>The exact selected position is checked separately from the sampled chart. Brief blockage can fall between chart samples. Parent or moon links use body centres as references. Local horizons and bodies with missing data are outside the check.</Typography>
+    <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>The selected position is calculated separately. The chart may miss brief blockage. Distances use body centres; local visibility and bodies with missing data are not checked.</Typography>
   </Stack>
 }

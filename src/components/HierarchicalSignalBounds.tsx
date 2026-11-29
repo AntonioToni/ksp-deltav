@@ -10,9 +10,9 @@ interface Bounds { lower: HopPerformance; upper: HopPerformance }
 
 const smallText = { fontSize: 12, color: 'text.secondary', overflowWrap: 'anywhere' } as const
 const rangeStatuses = {
-  within: ['Within antenna range', 'The separation bound stays below the antenna limit before blockage.', 'success'],
-  spans: ['Antenna range may be insufficient', 'The separation bounds include distances at or beyond the antenna limit.', 'warning'],
-  outside: ['Beyond antenna range', 'The entire separation interval is at or beyond the antenna limit.', 'error'],
+  within: ['Within antenna range', 'Even the upper distance bound is within range. Body blocking is not included.', 'success'],
+  spans: ['Antenna range may be insufficient', 'The distance bounds reach or exceed the antenna limit.', 'warning'],
+  outside: ['Beyond antenna range', 'Even the lower distance bound is at or beyond the antenna limit.', 'error'],
   unknown: ['Antenna range check unavailable', 'Separation data is incomplete.', 'info'],
 } as const
 
@@ -91,7 +91,7 @@ export default function HierarchicalSignalBounds({ links, direct, kerbalism, for
     ? ['Relay hop beyond antenna range', 'At least one configured hop is outside range throughout its separation bounds.', 'error'] as const
     : states.includes('unknown') || unavailableRoute ? ['Relay range check unavailable', unavailableRoute ?? 'Separation data is missing for at least one hop.', 'info'] as const
     : states.includes('spans') ? ['Relay range may be insufficient', 'At least one hop could reach the antenna limit.', 'warning'] as const
-    : ['Relay hops within antenna range', 'Every configured hop’s upper separation bound stays below its antenna limit before blockage.', 'success'] as const
+    : ['Relay hops within antenna range', 'Every hop stays within its antenna range bounds. Body blocking is not included.', 'success'] as const
   const active = single?.separation
   const signalBar = (value: Bounds, compact = false) => <IntervalBar from={value.lower.signal} to={value.upper.signal} compact={compact}
     label={`Raw CommNet signal interval on a 0–100% scale: ${performanceText(value, 'signal')}`} />
@@ -125,7 +125,7 @@ export default function HierarchicalSignalBounds({ links, direct, kerbalism, for
         </Table>
         <Typography sx={smallText}>{direct.hop.name} · Maximum antenna range {formatDistance(direct.hop.maximumRangeM)}
           {direct.separation.status === 'success' ? ` · Separation ${intervalText(formatDistance(direct.separation.min), formatDistance(direct.separation.max))}` : ` · ${direct.separation.reason}`}</Typography>
-        <Typography sx={smallText}>Use Advanced simulation to compare both paths at shared positions.</Typography>
+        <Typography sx={smallText}>Compare both paths at the same orbital positions in Advanced.</Typography>
       </Stack>
     </Box>}
     <Stack spacing={.9} sx={signalPanel}>
@@ -167,7 +167,7 @@ export default function HierarchicalSignalBounds({ links, direct, kerbalism, for
         })}
       </Stack>}
     </Stack>
-    <Typography sx={smallText}>These body-centre bounds can be wider than the attainable intervals. Visibility and continuous connectivity are unknown.
+    <Typography sx={smallText}>Actual distances may cover a smaller range. These estimates use body centres and do not guarantee visibility or a continuous connection.
       {!single && ' Hop extremes may occur in different configurations.'}</Typography>
     {onOpenAdvanced && <Button size="small" sx={{ alignSelf: 'start' }} onClick={onOpenAdvanced}>Open Advanced</Button>}
   </Stack>
