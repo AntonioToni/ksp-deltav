@@ -77,7 +77,7 @@ export function preparePathEnvelope(bodies: readonly OrbitalBody[], ids: readonl
   }
   const center = bodies.find(body => body.id === selected[0]?.parentBodyId)
   if (!center || selected.some(body => body?.parentBodyId !== center.id)) {
-    return unavailable('The route envelope needs bodies orbiting the same parent. Use Advanced dated simulation for supported paths across different parents.')
+    return unavailable('Joint alignment sampling needs a shared orbital parent.')
   }
   if (center.id === 'kcalbeloh:simesystem') return unavailable('The linked binary phases cannot be varied independently. Use Advanced dated simulation.')
   const unique = [...new Set(ids)]

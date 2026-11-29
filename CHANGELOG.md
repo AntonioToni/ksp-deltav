@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### CommNet Signals
+
+- Basic shows conservative separation and radio bounds for supported links across orbital parents, with individual estimates for each relay hop. These bounds describe distance-based potential before obstruction.
+- Advanced can sweep a selected planet or moon orbit while carrying its descendants. The in-game date overview uses a shared UT for every hop and the direct link, and retains longer planetary variation on routes that include fast moons.
+
 ### Hosting and privacy
 
 - The canonical planner URL is now **[ksp.antoniotoni.com](https://ksp.antoniotoni.com/)**. The former GitHub Pages address will redirect to it after the separately approved cutover.

@@ -289,6 +289,7 @@ test('keeps missing custom-pack data unknown and offers exact distance entry wit
   await openSignals(page)
   await expect(metric(page, 'signal-strength')).toHaveCount(0)
   await expect(metric(page, 'signals-orbit-diagram')).toHaveCount(0)
+  await expect(metric(page, 'signal-hierarchical-bounds')).toContainText(/needs a valid semi-major axis|no known common orbital frame/)
   await complexity(page, 'Advanced')
   await choose(page, 'Signal geometry', 'Manual link distance')
   await field(page, 'Link distance').fill('25')

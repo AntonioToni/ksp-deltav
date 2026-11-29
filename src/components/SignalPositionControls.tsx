@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Box, Button, InputAdornment, Slider, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
+import { Box, Button, InputAdornment, MenuItem, Slider, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
 import type { OrbitalPositionMode, OrbitalSignalSweep } from '../types/orbital'
 import { gameDateToUT, utToGameDate, type CalendarKind } from '../utils/gameTime'
 
@@ -20,6 +20,13 @@ interface Props {
   circular: boolean
   manualOrbits: boolean
   path?: boolean
+  hierarchy?: {
+    options: readonly { id: string; label: string }[]
+    selected: string
+    onSelect: (id: string) => void
+    angles: Readonly<Record<string, string>>
+    onAngle: (id: string, value: string) => void
+  }
 }
 
 const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 })
@@ -40,7 +47,7 @@ function dateDraft(ut: string, calendar: CalendarKind) {
   }
 }
 
-export default function SignalPositionControls({ mode, onModeChange, phase, onPhaseChange, ut, onUTChange, onNavigateUT, calendar, advanced, referenceAngle, onReferenceAngleChange, sweep, nameA, circular, manualOrbits, path = false }: Props) {
+export default function SignalPositionControls({ mode, onModeChange, phase, onPhaseChange, ut, onUTChange, onNavigateUT, calendar, advanced, referenceAngle, onReferenceAngleChange, sweep, nameA, circular, manualOrbits, path = false, hierarchy }: Props) {
   const [draft, setDraft] = useState(() => ({ ut, calendar, ...dateDraft(ut, calendar), errors: [] as string[] }))
   if (draft.ut !== ut || draft.calendar !== calendar) setDraft({ ut, calendar, ...dateDraft(ut, calendar), errors: [] })
 
@@ -65,6 +72,7 @@ export default function SignalPositionControls({ mode, onModeChange, phase, onPh
     else onPhaseChange(sweep[which].parameter)
   }
 
+  const phaseLabel = hierarchy ? 'Position in selected orbit' : 'Planet positions'
   return <Stack spacing={.75} sx={{ minWidth: 0 }}>
     <ToggleButtonGroup exclusive fullWidth size="small" value={mode} aria-label="Planet position mode"
       onChange={(_, value: OrbitalPositionMode | null) => { if (value) onModeChange(value) }}
@@ -73,10 +81,14 @@ export default function SignalPositionControls({ mode, onModeChange, phase, onPh
       <ToggleButton value="date" disabled={manualOrbits}>In-game date</ToggleButton>
     </ToggleButtonGroup>
     {manualOrbits && <Typography sx={{ fontSize: 12, lineHeight: 1.4, color: 'text.secondary' }}>Manual radii define a phase sweep only. Date predictions need the orbital timing data available under Actual orbits.</Typography>}
+    {mode === 'phase' && hierarchy && <TextField select fullWidth size="small" label="Orbit to sweep" value={hierarchy.selected}
+      onChange={event => hierarchy.onSelect(event.target.value)} sx={styles}>
+      {hierarchy.options.map(orbit => <MenuItem key={orbit.id} value={orbit.id}>{orbit.label}</MenuItem>)}
+    </TextField>}
     <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: .5 }}>
       <Typography component={mode === 'phase' ? 'label' : 'span'} htmlFor={mode === 'phase' ? 'signal-phase-slider' : undefined} sx={{ minWidth: 0, fontSize: 13, lineHeight: 1.4 }}>
-        {mode === 'phase' ? 'Planet positions' : 'Selected in-game date'}
-        {mode === 'phase' && <Box component="span" sx={{ display: 'inline-block', fontSize: 12, color: 'text.secondary' }}> · {number.format(phase)}° relative phase</Box>}
+        {mode === 'phase' ? phaseLabel : 'Selected in-game date'}
+        {mode === 'phase' && <Box component="span" sx={{ display: 'inline-block', fontSize: 12, color: 'text.secondary' }}> · {number.format(phase)}° {hierarchy ? 'from periapsis' : 'relative phase'}</Box>}
       </Typography>
       {!path && <Stack direction="row" spacing={.25} sx={{ flexShrink: 0 }}>
         <Button size="small" disabled={!sweep} onClick={() => navigate('closest')} sx={{ minHeight: 32, minWidth: 0, px: .75, fontSize: 12 }}>Closest</Button>
@@ -84,16 +96,17 @@ export default function SignalPositionControls({ mode, onModeChange, phase, onPh
       </Stack>}
     </Stack>
     {mode === 'phase' ? <>
-      <Slider id="signal-phase-slider" aria-label="Planet positions" value={phase} min={0} max={360} step={1}
+      <Slider id="signal-phase-slider" aria-label={phaseLabel} value={phase} min={0} max={360} step={1}
         onChange={(_, value) => { if (typeof value === 'number') onPhaseChange(value) }}
-        getAriaValueText={value => `${number.format(value)} degrees relative phase`} valueLabelDisplay="auto" valueLabelFormat={value => `${number.format(value)}°`}
+        getAriaValueText={value => `${number.format(value)} degrees ${hierarchy ? 'from periapsis' : 'relative phase'}`} valueLabelDisplay="auto" valueLabelFormat={value => `${number.format(value)}°`}
         // Leave room for the preceding signal/distance feedback when browsers
         // scroll the focused thumb into a short dialog's visible content area.
         sx={{ display: 'block', width: 'calc(100% - 16px)', mx: '8px', py: 1.5, '& input': { scrollMarginBlockStart: '40px' } }} />
       <Typography sx={{ fontSize: 12, lineHeight: 1.4, color: 'text.secondary' }}>
-        {circular ? 'Circular reference positions; no in-game date is implied.' : `${nameA} stays at its reference position while the other body moves around its orbit. These are selected positions, not an in-game date.`}
+        {hierarchy ? 'The selected body moves around its parent and carries its moons with it. Other orbits keep their local positions from the reference UT or fixed angles below. These positions are an exploration, independent of the in-game date.'
+          : circular ? 'Circular reference positions; no in-game date is implied.' : `${nameA} stays at its reference position while the other body moves around its orbit. These are selected positions, not an in-game date.`}
       </Typography>
-      {advanced && !circular && <TextField fullWidth size="small" type="number" label={path ? "Transmitter reference angle" : "Planet A reference angle"} value={referenceAngle}
+      {advanced && !circular && !hierarchy && <TextField fullWidth size="small" type="number" label={path ? "Transmitter reference angle" : "Planet A reference angle"} value={referenceAngle}
         onChange={event => onReferenceAngleChange(event.target.value)} error={referenceAngle.trim() === '' || !Number.isFinite(Number(referenceAngle))}
         helperText={path ? 'True anomaly from the transmitter’s periapsis. The receiver’s true anomaly is this angle plus relative phase.' : 'True anomaly from A’s periapsis. The default 0° holds A at periapsis. B’s true anomaly equals this angle plus relative phase.'}
         slotProps={{ htmlInput: { 'aria-label': path ? 'Transmitter reference angle' : 'Planet A reference angle', step: 'any' }, input: { endAdornment: <InputAdornment position="end">°</InputAdornment> } }} sx={styles} />}
@@ -112,9 +125,19 @@ export default function SignalPositionControls({ mode, onModeChange, phase, onPh
         {' '}Time uses HH:MM:SS; no save-file positions are imported.
       </Typography>
     </>}
-    {advanced && <TextField fullWidth size="small" type="number" label={mode === 'date' ? 'Universal time' : path ? 'Relay and ancestor reference UT' : 'Ancestor reference UT'} value={ut}
+    {mode === 'phase' && hierarchy && hierarchy.options.length > 1 && <Box component="details">
+      <Typography component="summary" sx={{ fontSize: 12, color: 'primary.light', cursor: 'pointer' }}>Set fixed orbital angles</Typography>
+      <Stack spacing={.75} sx={{ mt: 1 }}>
+        {hierarchy.options.filter(orbit => orbit.id !== hierarchy.selected).map(({ id, label }) =>
+          <TextField key={id} size="small" type="number" label={label} value={hierarchy.angles[id] ?? ''}
+            onChange={event => hierarchy.onAngle(id, event.target.value)} placeholder="Use reference UT"
+            slotProps={{ htmlInput: { step: 'any' }, input: { endAdornment: <InputAdornment position="end">°</InputAdornment> } }} sx={styles} />)}
+        <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Angles are measured from each orbit’s periapsis. Leave blank to use its position at the reference UT.</Typography>
+      </Stack>
+    </Box>}
+    {advanced && <TextField fullWidth size="small" type="number" label={mode === 'date' ? 'Universal time' : hierarchy ? 'Reference universal time' : path ? 'Relay and ancestor reference UT' : 'Ancestor reference UT'} value={ut}
       onChange={event => onUTChange(event.target.value)} error={ut.trim() === '' || !Number.isFinite(Number(ut))}
-      helperText={mode === 'date' ? 'Exact game UT in seconds. Changing this also updates the date inputs.' : path ? 'Relays and ancestor orbits stay at this UT during the selected phase sweep.' : 'Ancestor orbits stay at this UT during the selected phase sweep.'}
+      helperText={mode === 'date' ? 'Exact game UT in seconds. Changing this also updates the date inputs.' : hierarchy ? 'Fixed orbits without an angle use their positions at this UT.' : path ? 'Relays and ancestor orbits stay at this UT during the selected phase sweep.' : 'Ancestor orbits stay at this UT during the selected phase sweep.'}
       slotProps={{ htmlInput: { 'aria-label': 'Universal time', step: 'any' }, input: { endAdornment: <InputAdornment position="end">s</InputAdornment> } }} sx={styles} />}
   </Stack>
 }

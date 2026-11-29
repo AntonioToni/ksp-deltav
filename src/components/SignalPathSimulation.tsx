@@ -20,13 +20,13 @@ export default function SignalPathSimulation({ input, pathIds, radio, mode, date
   formatTime: (value: number) => string; onPosition: (value: number) => void; calendar: CalendarKind
 }) {
   const { positionMode, utS, phaseDeg, ...settings } = input
-  const { bodies, geometry, referenceTrueAnomalyDeg, occlusionFactor } = settings
+  const { bodies, geometry, referenceTrueAnomalyDeg, sweepBodyId, fixedTrueAnomaliesDeg, occlusionFactor } = settings
   const isDate = positionMode === 'date'
   const anchorUT = isDate ? dateWindowUT : utS
   const geometryAt = useMemo(() => prepareOrbitalPath({
-    bodies, geometry, referenceTrueAnomalyDeg, occlusionFactor, utS: anchorUT,
+    bodies, geometry, referenceTrueAnomalyDeg, sweepBodyId, fixedTrueAnomaliesDeg, occlusionFactor, utS: anchorUT,
     positionMode, bodyAId: pathIds[0]!, bodyBId: pathIds.at(-1)!, phaseDeg: 0, powerA: 1, powerB: 1, rangeMultiplier: 1,
-  }, pathIds), [bodies, geometry, referenceTrueAnomalyDeg, occlusionFactor, anchorUT, positionMode, pathIds])
+  }, pathIds), [bodies, geometry, referenceTrueAnomalyDeg, sweepBodyId, fixedTrueAnomaliesDeg, occlusionFactor, anchorUT, positionMode, pathIds])
   const parameter = isDate ? utS ?? 0 : phaseDeg
   const selected = geometryAt.status === 'success' && Number.isFinite(parameter) ? geometryAt.sample(parameter) : null
   const samples = useMemo(() => {
@@ -57,34 +57,39 @@ export default function SignalPathSimulation({ input, pathIds, radio, mode, date
     return `${index === 0 || chart[index - 1] === null ? 'M' : 'L'} ${x(index)} ${y(value.signal)}`
   }).join(' ')
   const blockerNames = (ids: readonly string[]) => ids.map(id => bodies.find(body => body.id === id)?.name ?? id).join(', ')
+  const localUnknown = selected.links.some(link => link.localVisibilityUnknown)
+  const selectedUnknown = choice === 'relay' ? localUnknown : choice === 'direct' && selected.direct.localVisibilityUnknown
   const firstBlocked = selected.links.findIndex(link => link.blockers.length)
   const firstInvalid = links.findIndex(link => !link.inRange)
   const forcedStatus = firstBlocked >= 0 ? `Blocked · ${radio.hops[firstBlocked]!.name}`
-    : firstInvalid >= 0 ? `Out of range · ${radio.hops[firstInvalid]!.name}` : 'Route available at selected positions'
-  const status = !best ? forcedStatus : choice === 'none' ? 'Neither alternative is usable at selected positions'
-    : choice === 'direct' ? 'Direct connection selected'
+    : firstInvalid >= 0 ? `Out of range · ${radio.hops[firstInvalid]!.name}` : localUnknown ? 'Route within modelled range · local visibility unknown' : 'Route available at selected positions'
+  const status = !best ? forcedStatus : choice === 'none' ? 'Neither alternative is usable in the model at selected positions'
+    : selectedUnknown ? `${choice === 'direct' ? 'Direct connection' : 'Relay chain'} selected by modelled signal`
+      : choice === 'direct' ? 'Direct connection selected'
       : direct.inRange ? 'Relay chain selected · stronger signal'
         : selected.direct.blockers.length ? `Relay chain selected · direct blocked by ${blockerNames(selected.direct.blockers)}`
           : 'Relay chain selected · direct out of range'
-  const timelineLabel = isDate ? 'Simulated game time' : 'Simulated relative phase'
+  const timelineLabel = isDate ? 'Simulated game time' : sweepBodyId ? 'Simulated position in selected orbit' : 'Simulated relative phase'
 
   return <Stack spacing={.75} sx={{ minWidth: 0 }} data-testid="signal-path-simulation" data-path-mode={mode} data-selected-path={choice}>
-    <Typography role="status" sx={{ fontSize: 13, color: performance.inRange ? 'success.main' : 'warning.light' }}>{status}</Typography>
+    <Typography role="status" sx={{ fontSize: 13, color: performance.inRange && !selectedUnknown ? 'success.main' : 'warning.light' }}>{status}{best && selectedUnknown && ' · local visibility unknown'}</Typography>
     <Box sx={{ ...signalPanel, p: 1, fontSize: 12, overflowWrap: 'anywhere' }}>
       <Typography sx={{ fontSize: 14, fontWeight: 600 }} data-testid="signal-simulated-route">{selectedTitle} {pathPercent(performance.signal)} · Direct {pathPercent(direct.signal)}</Typography>
       {radio.kerbalism && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
         {choice === 'relay' || !best ? 'Weakest-hop efficiency' : 'Transmission efficiency'} {performance.efficiency === null ? 'Unknown' : pathPercent(performance.efficiency)} · Science {pathRate(performance.science)} · Direct {pathRate(direct.science)}
       </Typography>}
       {choice === 'relay' && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Lowest signal · {radio.hops[route.lowestHop]!.name}{route.scienceHop !== null && ` · Rate bottleneck · ${radio.hops[route.scienceHop]!.name}`}</Typography>}
+      {selected.direct.localVisibilityUnknown && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Direct local visibility unknown</Typography>}
       {selected.direct.blockers.length > 0 && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Direct blocked by {blockerNames(selected.direct.blockers)}</Typography>}
     </Box>
     <Stack spacing={.5} aria-label="Hops at simulated positions">
       {selected.links.map((segment, index) => {
         const hop = links[index]!
-        return <Box key={index} sx={{ display: 'flex', gap: .5, flexWrap: 'wrap', justifyContent: 'space-between', fontSize: 12 }}>
+        return <Box key={index} data-testid={`signal-simulated-hop-${index}`} data-distance-m={segment.distanceM} sx={{ display: 'flex', gap: .5, flexWrap: 'wrap', justifyContent: 'space-between', fontSize: 12 }}>
           <span>{radio.hops[index]!.name} · {(segment.distanceM / 1e9).toPrecision(4)} Gm</span>
           <Box component="span" sx={{ color: hop.inRange ? 'text.secondary' : 'warning.light' }}>
-            {segment.blockers.length ? `Blocked by ${blockerNames(segment.blockers)}` : hop.inRange ? pathPercent(hop.signal) : 'Out of range'}
+            {segment.blockers.length ? `Blocked by ${blockerNames(segment.blockers)}${segment.distanceM > radio.hops[index]!.maximumRangeM ? ' · also out of range' : ''}`
+              : hop.inRange ? `${pathPercent(hop.signal)}${segment.localVisibilityUnknown ? ' · local visibility unknown' : ''}` : 'Out of range'}
             {radio.kerbalism && ` · ${pathRate(hop.science)}`}
           </Box>
         </Box>
@@ -94,7 +99,7 @@ export default function SignalPathSimulation({ input, pathIds, radio, mode, date
       <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{chartLabel} {isDate ? 'over time' : 'across selected positions'}</Typography>
       <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{isDate
         ? `${((end - start) / (calendar === 'kerbin' ? 21600 : 86400)).toPrecision(4)} ${calendar === 'kerbin' ? 'Kerbin' : 'Earth'} days · ${bounds.label}`
-        : 'Sender fixed at its reference angle. Other relay positions use the same reference UT.'}</Typography>
+        : sweepBodyId ? bounds.label : 'Sender fixed at its reference angle. Other relay positions use the same reference UT.'}</Typography>
       <Box component="svg" viewBox={`0 0 ${chartWidth} 155`} role="img" aria-label={`${isDate ? 'Dated' : 'Relative-phase'} ${best ? 'best available' : 'route'} and direct signal chart`}
         data-testid="signal-path-simulation-chart" sx={{ display: 'block', width: '100%', fontSize: 13 }}>
         {[0, .5, 1].map(fraction => <g key={fraction}>
@@ -112,6 +117,6 @@ export default function SignalPathSimulation({ input, pathIds, radio, mode, date
         step={1} onChange={(_, value) => { if (typeof value === 'number') onPosition(value) }}
         getAriaValueText={value => isDate ? formatTime(value) : `${value}°`} sx={{ width: 'calc(100% - 16px)', mx: '8px' }} />
     </Box>
-    <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>The exact selected position is checked separately from the sampled chart. Brief blockage can fall between chart samples. Local horizons and bodies with missing data are outside the check.</Typography>
+    <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>The exact selected position is checked separately from the sampled chart. Brief blockage can fall between chart samples. Parent or moon links use body centres as references. Local horizons and bodies with missing data are outside the check.</Typography>
   </Stack>
 }

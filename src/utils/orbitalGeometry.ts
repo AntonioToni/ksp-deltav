@@ -106,19 +106,20 @@ export function pointToSegmentDistance(point: Vector3, a: Vector3, b: Vector3): 
     relativeA.z * unit.x - relativeA.x * unit.z, relativeA.x * unit.y - relativeA.y * unit.x)
 }
 
-export function findCommonAncestor(bodies: readonly OrbitalBody[], aId: string, bId: string): string | null {
-  const byId = new Map(bodies.map(body => [body.id, body]))
-  const ancestors = (id: string) => {
-    const result: string[] = []
-    while (!result.includes(id)) {
-      const body = byId.get(id)
-      if (!body) break
-      result.push(id)
-      if (body.parentBodyId === null) break
-      id = body.parentBodyId
-    }
-    return result
+export function orbitalLineage(byId: ReadonlyMap<string, OrbitalBody>, id: string): string[] {
+  const result: string[] = []
+  while (byId.has(id)) {
+    if (result.includes(id)) throw new Error('The selected planetary hierarchy contains a cycle.')
+    result.push(id)
+    const parent = byId.get(id)!.parentBodyId
+    if (parent === null) break
+    id = parent
   }
-  const bAncestors = new Set(ancestors(bId))
-  return ancestors(aId).find(id => bAncestors.has(id)) ?? null
+  return result
+}
+
+export function sharedOrbitalFrame(lines: readonly string[][]) {
+  const centerId = lines[0]?.find(id => lines.every(line => line.includes(id)))
+  if (centerId === undefined) return null
+  return { centerId, edges: lines.map(line => line.slice(0, line.indexOf(centerId))) }
 }
