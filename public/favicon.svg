@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
-  <title>KSP Delta-V Planner</title>
+  <title>KSP DeltaV Planner</title>
   <rect width="96" height="96" rx="19" fill="#101b2f" />
   <ellipse cx="48" cy="48" rx="40" ry="17" transform="rotate(-30 48 48)" fill="none" stroke="#9ce4ff" stroke-width="4.5" />
   <circle cx="48" cy="48" r="24" fill="#297bab" stroke="#73c8fa" stroke-width="3" />
