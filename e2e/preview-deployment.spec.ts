@@ -60,6 +60,7 @@ test('serves the expected production or preview indexing policy in the initial H
   await expect(robots).toHaveCount(1)
   if (preview) {
     await expect(robots).toHaveAttribute('content', /noindex/)
+    await expect(page.locator('head script[type="application/ld+json"]')).toHaveCount(0)
     expect(html).toMatch(/<meta[^>]+name=["']robots["'][^>]+content=["'][^"']*noindex/i)
     await expect(page.getByTestId('preview-build-badge')).toHaveText(`Preview · PR #${prNumber}`)
     const policy = page.locator('head meta[http-equiv="Content-Security-Policy"]')
@@ -67,6 +68,7 @@ test('serves the expected production or preview indexing policy in the initial H
     await expect(policy).toHaveAttribute('content', /connect-src\s+'none'/)
   } else {
     await expect(robots).toHaveAttribute('content', /^index, follow/)
+    await expect(page.locator('head script[type="application/ld+json"]')).toHaveCount(2)
     await expect(page.getByTestId('preview-build-badge')).toHaveCount(0)
   }
   await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute('href', canonical)
@@ -104,9 +106,15 @@ test('loads JavaScript, CSS, fonts, favicon and artwork below the configured dep
       expect(asset.status).toBe(200)
     }
   }
-  const faviconURL = await page.locator('head link[rel="icon"]').getAttribute('href')
-  expect(new URL(faviconURL!, baseURL).pathname).toBe(`${base.pathname}favicon.svg`)
-  await expect(await request.get(faviconURL!)).toBeOK()
+  const icons = page.locator('head link[rel~="icon"]')
+  await expect(icons).toHaveCount(2)
+  for (const [type, name] of [['image/svg+xml', 'favicon.svg'], ['image/png', 'assets/favicon-96.png']] as const) {
+    const faviconURL = await page.locator(`head link[rel~="icon"][type="${type}"]`).getAttribute('href')
+    expect(new URL(faviconURL!, baseURL).pathname).toBe(`${base.pathname}${name}`)
+    const response = await request.get(faviconURL!)
+    await expect(response).toBeOK()
+    expect(response.headers()['content-type']).toContain(type)
+  }
   const artwork = await request.get('social-preview.png')
   await expect(artwork).toBeOK()
   expect((await artwork.body()).subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a')

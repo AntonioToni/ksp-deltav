@@ -3,7 +3,6 @@ import {
   Box, Button, ClickAwayListener, IconButton, Paper, Popper, Slider, Stack, Tab, Tabs,
   ToggleButton, ToggleButtonGroup, Tooltip, Typography, useMediaQuery,
 } from '@mui/material'
-import RocketLaunchRounded from '@mui/icons-material/RocketLaunchRounded'
 import SwapHorizRounded from '@mui/icons-material/SwapHorizRounded'
 import RestartAltRounded from '@mui/icons-material/RestartAltRounded'
 import InfoOutlined from '@mui/icons-material/InfoOutlined'
@@ -390,7 +389,7 @@ export default function App() {
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0, flex: '1 1 auto',
           [phoneStyles]: { '& > :not(style) ~ :not(style)': { ml: 0 } },
         }}>
-          <RocketLaunchRounded sx={{ color: 'primary.main', fontSize: 21, flexShrink: 0, [phoneStyles]: { display: 'none' } }} />
+          <Box component="img" src="/favicon.svg" alt="" width={21} height={21} sx={{ flexShrink: 0, [phoneStyles]: { display: 'none' } }} />
           <Box sx={{ minWidth: 0 }}>
             <Typography component="h1" sx={{ minWidth: 0, fontWeight: 700, fontSize: { xs: 14, sm: 16 }, letterSpacing: '-.015em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
               [phoneStyles]: { whiteSpace: 'normal', lineHeight: 1.15, fontSize: 13 } }}><Box component="span" sx={{ whiteSpace: 'nowrap' }}>KSP DeltaV</Box> Planner</Typography>

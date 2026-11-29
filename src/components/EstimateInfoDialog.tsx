@@ -68,6 +68,9 @@ function Content({ initialSection, pack, customPack, groups, budget, notices, de
           </Stack>
         </> : <Typography sx={{ fontSize: 13, lineHeight: 1.5 }}>Choose an origin and destination with a route between them to inspect the budget. Sources & assumptions explains the active pack.</Typography>}
       </Box> : <Box role="tabpanel" id="estimate-sources-panel" aria-labelledby="estimate-sources-tab">
+        <Typography component="h3" sx={{ fontSize: 13, fontWeight: 600, mb: .5 }}>About the planner</Typography>
+        <Typography sx={{ fontSize: 12, lineHeight: 1.5, mb: 1.25 }}>Plan Delta-V missions and relay coverage in Kerbal Space Program. The CommNet relay planner supports antenna arrays, multi-hop paths, conservative signal bounds between planets and moons, and orbital simulations using relative positions or in-game dates where data is available. Kerbalism and Probes Before Crew radio presets are available. These are planning estimates, not automatic in-game routing or save-file predictions.</Typography>
+        <Typography component="h3" sx={{ fontSize: 13, fontWeight: 600, mb: .5 }}>Active planetary system</Typography>
         <Typography sx={{ fontSize: 13, lineHeight: 1.5, mb: 1.25 }}>{pack.description}</Typography>
         {!customPack && pack.dataNotice && <Typography sx={{ display: { xs: 'block', sm: 'none' }, mb: 1.25, fontSize: 12, color: 'secondary.main', overflowWrap: 'anywhere' }}>{pack.dataNotice}</Typography>}
         {customPack && <Typography sx={{ fontSize: 12, lineHeight: 1.5, mb: 1.25, color: 'secondary.main' }}>Custom pack · The pack author supplies its Delta-V figures and source information.</Typography>}

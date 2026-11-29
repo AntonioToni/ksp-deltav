@@ -41,7 +41,7 @@ test('serves search and sharing metadata in the initial HTML without JavaScript'
     const description = await namedMeta(page, 'description').getAttribute('content') ?? ''
     expect(description.length).toBeGreaterThanOrEqual(120)
     expect(description.length).toBeLessThanOrEqual(160)
-    for (const keyword of ['KSP', 'CommNet', 'Stock', 'OPM', 'RSS', 'Kcalbeloh']) expect(description).toContain(keyword)
+    for (const keyword of ['KSP', 'CommNet', 'multi-hop', 'Kerbalism', 'Stock', 'OPM', 'RSS', 'Kcalbeloh']) expect(description).toContain(keyword)
 
     const canonical = page.locator('head link[rel="canonical"]')
     await expect(canonical).toHaveCount(1)
@@ -66,11 +66,17 @@ test('serves search and sharing metadata in the initial HTML without JavaScript'
   } finally { await context.close() }
 })
 
-test('publishes valid WebApplication data without fabricated search or review claims', async ({ page }) => {
+test('publishes consistent WebSite and WebApplication data without fabricated search or review claims', async ({ page }) => {
   await page.goto('./')
   const json = page.locator('head script[type="application/ld+json"]')
-  await expect(json).toHaveCount(1)
-  const schema = JSON.parse(await json.textContent() ?? '') as Record<string, unknown>
+  await expect(json).toHaveCount(2)
+  const schemas = (await json.allTextContents()).map(value => JSON.parse(value) as Record<string, unknown>)
+  const website = schemas.find(value => value['@type'] === 'WebSite')
+  expect(website).toEqual({ '@context': 'https://schema.org', '@type': 'WebSite', '@id': `${site}#website`, name: 'KSP Delta-V Planner', alternateName: 'KSP DeltaV Planner', url: site })
+  const schema = schemas.find(value => value['@type'] === 'WebApplication')!
+  expect(schema).toBeDefined()
+  expect(schema['@id']).toBe(`${site}#application`)
+  expect(schema.name).toBe(website?.name)
   expect(schema['@context']).toBe('https://schema.org')
   expect(schema['@type']).toBe('WebApplication')
   expect(schema.name).toBe('KSP Delta-V Planner')
@@ -88,9 +94,10 @@ test('publishes valid WebApplication data without fabricated search or review cl
   const features = (schema.featureList as string[]).join(' ')
   expect(features).toMatch(/Delta[- ]?V/i)
   expect(features).toMatch(/CommNet|relay/i)
+  for (const keyword of ['multi-hop', 'elliptical', 'in-game date', 'conservative', 'Kerbalism', 'Probes Before Crew']) expect(features).toContain(keyword)
   expect(schema.aggregateRating).toBeUndefined()
   expect(schema.review).toBeUndefined()
-  expect(JSON.stringify(schema)).not.toContain('SearchAction')
+  expect(JSON.stringify(schemas)).not.toContain('SearchAction')
 })
 
 test('serves the current 1280 by 640 social banner from the actual deployment base', async ({ request }) => {
@@ -108,6 +115,26 @@ test('serves the current 1280 by 640 social banner from the actual deployment ba
   const head = await request.head('social-preview.png')
   await expect(head).toBeOK()
   expect(head.headers()['content-type']).toContain('image/png')
+})
+
+test('publishes stable square PNG and SVG favicons', async ({ page, request }) => {
+  await page.goto('./')
+  const icons = page.locator('head link[rel~="icon"]')
+  await expect(icons).toHaveCount(2)
+  await expect(page.locator('head link[rel="shortcut icon"][type="image/png"]')).toHaveAttribute('href', '/assets/favicon-96.png')
+  await expect(page.locator('head link[rel="shortcut icon"][type="image/png"]')).toHaveAttribute('sizes', '96x96')
+  await expect(page.locator('head link[rel="icon"][type="image/svg+xml"]')).toHaveAttribute('href', '/favicon.svg')
+  const png = await request.get('assets/favicon-96.png')
+  await expect(png).toBeOK()
+  expect(png.headers()['content-type']).toContain('image/png')
+  const bytes = await png.body()
+  expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a')
+  expect(bytes.readUInt32BE(16)).toBe(96)
+  expect(bytes.readUInt32BE(20)).toBe(96)
+  const svg = await request.get('favicon.svg')
+  await expect(svg).toBeOK()
+  expect(svg.headers()['content-type']).toContain('image/svg+xml')
+  expect(await svg.text()).toContain('viewBox="0 0 96 96"')
 })
 
 test('lists only the canonical app URL in a crawlable sitemap', async ({ request }) => {
@@ -132,6 +159,8 @@ test('keeps a readable, linked fallback when page scripts cannot run', async ({ 
     expect(text).toMatch(/relay/i)
     expect(text).toMatch(/signal/i)
     expect(text).toMatch(/estimat/i)
+    for (const keyword of ['multi-hop', 'elliptical', 'in-game dates', 'conservative', 'Kerbalism', 'Probes Before Crew', 'No save files are imported']) expect(text).toContain(keyword)
+    expect(text).not.toContain('Check one link')
     const links = await fallback.getByRole('link').evaluateAll(elements => elements.map(element => (element as HTMLAnchorElement).href))
     for (const path of ['docs/DATA.md', 'docs/RELAYS.md', 'docs/VALIDATION.md']) {
       expect(links).toContain(`${repository}/blob/main/${path}`)
