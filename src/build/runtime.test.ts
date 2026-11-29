@@ -2,11 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 afterEach(() => { vi.unstubAllEnvs(); vi.resetModules() })
 
-async function runtime(target: 'pages' | 'cloudflare', pr?: string) {
+async function runtime(target: 'cloudflare' | undefined, pr?: string) {
   vi.resetModules()
   vi.stubEnv('PROD', true)
   vi.stubEnv('VITE_DEPLOY_TARGET', target)
-  vi.stubEnv('BASE_URL', target === 'cloudflare' ? '/' : pr ? `/ksp-deltav/previews/pr-${pr}/` : '/ksp-deltav/')
+  vi.stubEnv('BASE_URL', '/')
   vi.stubEnv('VITE_PREVIEW_PR_NUMBER', pr)
   return import('./runtime')
 }
@@ -16,7 +16,7 @@ function storage() {
   return { values, getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value) } }
 }
 
-describe.each(['pages', 'cloudflare'] as const)('%s runtime protections and application storage', target => {
+describe.each([undefined, 'cloudflare'] as const)('%s runtime protections and application storage', target => {
   it('leaves production keys untouched', async () => {
     const context = await runtime(target)
     expect(context.appStorageKey('ksp-deltav:relay-planner-mode')).toBe('ksp-deltav:relay-planner-mode')

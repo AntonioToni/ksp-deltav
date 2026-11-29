@@ -44,7 +44,7 @@ function deploymentAssets(context: DeploymentContext): Plugin {
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'robots.txt', source: deploymentRobots(context) })
       if (!context.isPreview) this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap })
-      if (context.target === 'cloudflare') this.emitFile({ type: 'asset', fileName: '_headers', source: deploymentHeaders(context) })
+      this.emitFile({ type: 'asset', fileName: '_headers', source: deploymentHeaders(context) })
     },
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
@@ -56,8 +56,8 @@ function deploymentAssets(context: DeploymentContext): Plugin {
   }
 }
 
-// Development and production defaults stay unchanged. Preview builds provide
-// both variables so a nested artifact cannot accidentally omit protections.
+// All builds use the root path. Preview builds supply a PR identity so indexing
+// protections and storage isolation cannot be omitted from a preview artifact.
 export default defineConfig(({ command, isPreview, mode }) => {
   const environment = loadEnv(mode, process.cwd(), 'VITE_')
   const context = resolveDeploymentContext({

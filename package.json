@@ -13,7 +13,7 @@
     "test:deployment": "node --test --test-isolation=none .github/scripts/*.test.mjs && python3 -m unittest discover -s .github/scripts -p 'test_*.py'",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "test:pages": "npm run build && playwright test --config=playwright.pages.config.ts"
+    "test:production": "npm run build && playwright test --config=playwright.production.config.ts"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",

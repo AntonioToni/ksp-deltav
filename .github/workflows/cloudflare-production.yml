@@ -42,8 +42,8 @@ jobs:
       - id: browser
         name: Test the same static snapshot in both browser projects
         run: |
-          npx playwright test --config=playwright.pages.config.ts --project=desktop --output=test-results/desktop
-          npx playwright test --config=playwright.pages.config.ts --project=mobile --output=test-results/mobile
+          npx playwright test --config=playwright.production.config.ts --project=desktop --output=test-results/desktop
+          npx playwright test --config=playwright.production.config.ts --project=mobile --output=test-results/mobile
       # This job has no deployment environment or Cloudflare credentials. Keep
       # browser diagnostics separate from the static artifact consumed by deploy.
       - name: Retain failed Playwright diagnostics
