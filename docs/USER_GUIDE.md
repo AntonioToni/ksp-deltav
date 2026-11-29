@@ -3,7 +3,7 @@
 Detailed feature descriptions, instructions, and modeling caveats for
 [KSP Delta-V Planner](../README.md).
 
-**[Open the planner](https://antoniotoni.github.io/ksp-deltav/)** ·
+**[Open the planner](https://ksp.antoniotoni.com/)** ·
 [Back to README](../README.md) · [Relay reference](RELAYS.md) ·
 [Data and assumptions](DATA.md)
 

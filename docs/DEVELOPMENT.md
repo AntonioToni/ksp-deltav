@@ -52,13 +52,13 @@ npm run test:e2e
 ```
 
 The tests start their own Vite development server on port **4173**. To check the
-production build at its GitHub Pages path instead:
+root-path Cloudflare production build instead:
 
 ```sh
-npm run test:pages
+npm run test:production
 ```
 
-That command builds the app and starts a preview server on port **4175**. The
+That command builds the app and starts local Wrangler on port **4175**. The
 browser suite covers desktop and touch-enabled mobile configurations.
 
 Outside CI, the configuration can reuse an existing Chromium executable at
@@ -712,27 +712,15 @@ numerical fixtures remain meaningful in the explicit circular mode; default
 actual-orbit UI checks should use the verified Keplerian catalog instead of
 changing those fixture values to match a different geometry.
 
-## GitHub Pages
+## Cloudflare deployment
 
-In **Settings → Pages → Build and deployment**, select **GitHub Actions** as the
-source. The [production workflow](../.github/workflows/deploy-pages.yml) retains
-lint, unit, production build, and desktop browser checks before creating a
-validated build artifact. A separate trusted publisher deploys one combined
-site containing production and all active same-repository PR previews.
+Production uses Workers Static Assets at <https://ksp.antoniotoni.com/>. The [production workflow](../.github/workflows/cloudflare-production.yml) validates the same immutable static snapshot in both desktop and mobile projects before a protected version-only deployment. Native Cloudflare previews use a separate HTTPS origin for each trusted PR; fork PRs receive read-only validation only. See the [deployment guide](DEPLOYMENT.md) for credentials, provenance, approvals, rollback, and preview lifecycle.
 
-The publisher preserves the existing protected `github-pages` environment and
-uses GitHub's temporary workflow token; no additional deployment secret is
-required. It never executes PR code with deployment permissions. Fork content
-is not published under production's browser origin.
-
-Production remains at <https://antoniotoni.github.io/ksp-deltav/>. Previews use
-`/ksp-deltav/previews/pr-{number}/`. The [deployment guide](DEPLOYMENT.md) documents
-the state branch, concurrency and stale-run handling, token permissions,
-repository settings, limitations, and safe first-preview test after merge.
+The legacy GitHub Pages address remains reachable via the separately approved, manually dispatched [redirect workflow](../.github/workflows/legacy-pages.yml). It does not host application builds or PR previews after cutover.
 
 ## Discoverability and social previews
 
-`index.html` contains the page title and description, the canonical Pages URL,
+`index.html` contains the page title and description, the canonical Cloudflare URL,
 Open Graph and Twitter card metadata, and Schema.org `WebApplication` JSON-LD.
 Keep those descriptions aligned with the supported planning estimates. The
 initial HTML also contains a visible introduction and guide links, served to
@@ -743,9 +731,8 @@ JavaScript, the introduction and links remain available.
 The Vite plugin in `vite.config.ts` publishes
 `docs/assets/planner-preview.png` as `dist/social-preview.png`, so the README and
 site use one source image. The public card URL is
-<https://antoniotoni.github.io/ksp-deltav/social-preview.png>. Development serves
-`GET` and `HEAD /social-preview.png`; builds serve the image beneath their
-production or nested PR base path. Metadata references the canonical production
+<https://ksp.antoniotoni.com/social-preview.png>. Development serves
+`GET` and `HEAD /social-preview.png`; builds serve the image at the origin root. Metadata references the canonical production
 image without fetching it as part of the initial planner UI.
 
 To change the card artwork, replace the source PNG, keep it **1280 × 640** and
@@ -754,26 +741,23 @@ also need deployment. The README's image cache query is separate from the site's
 stable card URL. Social platforms may cache that URL; their preview/debugger
 tools can request a refresh after the new image is published.
 
-`public/sitemap.xml` lists the single canonical homepage at
-<https://antoniotoni.github.io/ksp-deltav/>. Planet packs, mission selections, and
+The Vite-generated `sitemap.xml` lists the single canonical homepage at
+<https://ksp.antoniotoni.com/>. Planet packs, mission selections, and
 relay tabs are application state rather than separate indexable routes. Update
 the sitemap when actual public pages are added.
 
-Crawler rules belong at the origin's `/robots.txt`, such as
-<https://antoniotoni.github.io/robots.txt>. The build emits a project-level
-`robots.txt` that disallows the preview prefix, and each preview emits a deny-all
-file. These are defensive hints: project files cannot define the origin's crawl
-policy. Preview indexing prevention relies on the HTML `noindex` metadata; the
-preview also omits production's structured search listing. See the
-[deployment guide](DEPLOYMENT.md#preview-application-behavior). The page's robots
-metadata does not override an origin-level blocking rule.
+Production serves its generated robots file and sitemap at the origin root.
+Each native preview emits a deny-all robots file, noindex metadata and headers,
+and omits production's structured search listing and sitemap. See the
+[deployment guide](DEPLOYMENT.md#native-preview-lifecycle). These public review
+links are not private staging environments.
 
 The repository owner can optionally add
-`https://antoniotoni.github.io/ksp-deltav/` as a **URL-prefix property** in Google
+`https://ksp.antoniotoni.com/` as a **URL-prefix property** in Google
 Search Console. Verify it using the service's actual HTML meta tag in
 `index.html`, or its verification HTML file in `public/`, and deploy that
 change. Then submit
-<https://antoniotoni.github.io/ksp-deltav/sitemap.xml>. These public verification
+<https://ksp.antoniotoni.com/sitemap.xml>. These public verification
 values come from Search Console; no placeholder token is included in the app.
 Sitemap submission requests discovery and does not guarantee indexing or a
 particular search ranking.
