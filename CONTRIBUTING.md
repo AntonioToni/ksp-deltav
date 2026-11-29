@@ -7,7 +7,7 @@ suggesting improvements, and fixing documentation are all valuable.
 
 ## Before you start
 
-- Try the [live planner](https://antoniotoni.github.io/ksp-deltav/) and consult
+- Try the [live planner](https://ksp.antoniotoni.com/) and consult
   the [user guide](docs/USER_GUIDE.md) if you are unsure how a feature works.
 - Search [existing issues](https://github.com/AntonioToni/ksp-deltav/issues),
   including closed ones, and check the
@@ -123,7 +123,7 @@ npm run test:e2e
 
 For changes affecting deployment or asset paths, also see
 [deployment checks](docs/DEPLOYMENT.md) and use the relevant
-`npm run test:pages` or `npm run test:deployment` scripts.
+`npm run test:production` or `npm run test:deployment` scripts.
 
 Add regression coverage for bugs and new functionality. For documentation-only
 changes, check links and rendering. If you could not run a relevant check, say
@@ -140,7 +140,7 @@ Keep each PR focused on one issue or coherent change. In the description:
 - Provide screenshots for UI changes or reference comparisons for numerical
   changes.
 
-Cloudflare root-preview validation runs with read-only access for all PRs. Native previews are published for eligible same-repository branches after the maintainer enables Cloudflare. GitHub Pages previews remain available during the transition. See the [deployment guide](docs/DEPLOYMENT.md).
+Cloudflare root-preview validation runs with read-only access for all PRs. Native previews are published for eligible same-repository branches. GitHub Pages is retained for the legacy redirect only after cutover. See the [deployment guide](docs/DEPLOYMENT.md).
 
 A maintainer will review the proposed changes before merging. Be open to
 feedback and follow-up changes; inclusion in a particular release is not

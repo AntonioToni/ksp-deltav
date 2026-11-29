@@ -2,17 +2,17 @@ import { describe, expect, it } from 'vitest'
 import { deploymentHeaders, deploymentHtml, deploymentRobots, PREVIEW_CONTENT_SECURITY_POLICY, resolveDeploymentContext } from './deployment'
 
 const production = resolveDeploymentContext({ production: true })
-const preview = resolveDeploymentContext({ production: true, basePath: '/ksp-deltav/previews/pr-24/', previewPRNumber: '24' })
+const preview = resolveDeploymentContext({ production: true, previewPRNumber: '24' })
 
-describe('Pages deployment build context', () => {
+describe('Cloudflare deployment build context', () => {
   it('preserves local and production default paths and storage keys', () => {
     expect(resolveDeploymentContext({}).basePath).toBe('/')
-    expect(production).toEqual({ basePath: '/ksp-deltav/', previewPRNumber: null, isPreview: false, target: 'pages', canonicalUrl: 'https://antoniotoni.github.io/ksp-deltav/', storagePrefix: '' })
+    expect(production).toEqual({ basePath: '/', previewPRNumber: null, isPreview: false, target: 'cloudflare', canonicalUrl: 'https://ksp.antoniotoni.com/', storagePrefix: '' })
   })
 
   it('identifies an explicit PR path and isolates its storage', () => {
-    expect(preview).toEqual({ basePath: '/ksp-deltav/previews/pr-24/', previewPRNumber: 24, isPreview: true, target: 'pages', canonicalUrl: 'https://antoniotoni.github.io/ksp-deltav/', storagePrefix: 'ksp-deltav:preview:pr-24:' })
-    expect(resolveDeploymentContext({ production: true, basePath: '/ksp-deltav/previews/pr-25/', previewPRNumber: '25' }).storagePrefix).not.toBe(preview.storagePrefix)
+    expect(preview).toEqual({ basePath: '/', previewPRNumber: 24, isPreview: true, target: 'cloudflare', canonicalUrl: 'https://ksp.antoniotoni.com/', storagePrefix: 'ksp-deltav:preview:pr-24:' })
+    expect(resolveDeploymentContext({ production: true, previewPRNumber: '25' }).storagePrefix).not.toBe(preview.storagePrefix)
   })
 
   it.each(['0', '-2', '2.1', '2e3', '024', 'Infinity', '9007199254740992', '24;evil'])('rejects invalid PR identity %s', previewPRNumber => {
@@ -20,18 +20,23 @@ describe('Pages deployment build context', () => {
   })
 
   it.each(['https://example.com/', '//example.com/', '/a/../b/', '/a//b/', '/a/?token=x', '/a/#hash', '/a/%2e%2e/', '/missing-slash'])('rejects unsafe or ambiguous asset base %s', basePath => {
-    expect(() => resolveDeploymentContext({ basePath })).toThrow(/absolute path/)
+    expect(() => resolveDeploymentContext({ basePath })).toThrow(/root/)
   })
 
-  it('rejects a preview identity at the production root or a different PR path', () => {
-    expect(() => resolveDeploymentContext({ previewPRNumber: '24', production: true })).toThrow(/matching/)
-    expect(() => resolveDeploymentContext({ previewPRNumber: '24', basePath: '/ksp-deltav/previews/pr-25/' })).toThrow(/matching/)
-    expect(() => resolveDeploymentContext({ basePath: '/ksp-deltav/previews/pr-24/' })).toThrow(/protections/)
+  it('rejects retired Pages targets and nested paths, including with a valid preview identity', () => {
+    expect(() => resolveDeploymentContext({ target: 'pages' })).toThrow(/VITE_DEPLOY_TARGET/)
+    expect(() => resolveDeploymentContext({ basePath: '/ksp-deltav/' })).toThrow(/root/)
+    expect(() => resolveDeploymentContext({ previewPRNumber: '24', basePath: '/ksp-deltav/previews/pr-24/' })).toThrow(/root/)
+    expect(() => resolveDeploymentContext({ basePath: '/ksp-deltav/previews/pr-24/' })).toThrow(/root/)
   })
 
-  it('leaves production HTML unchanged and adds preview safeguards before resources', () => {
+  it('marks production HTML and adds preview safeguards before resources', () => {
     const html = '<html><head><meta name="robots" content="index, follow" /><script src="/assets/app.js"></script><script type="application/ld+json">{"name":"Production"}</script></head><body></body></html>'
-    expect(deploymentHtml(html, production)).toBe(html)
+    const prod = deploymentHtml(html, production)
+    expect(prod).toContain('content="cloudflare-production"')
+    expect(prod).toContain('content="index, follow"')
+    expect(prod).toContain('application/ld+json')
+    expect(prod).not.toContain('Content-Security-Policy')
     const result = deploymentHtml(html, preview)
     expect(result).toContain('content="noindex, nofollow, noarchive"')
     expect(result).not.toContain('content="index, follow"')
@@ -46,7 +51,7 @@ describe('Pages deployment build context', () => {
   it('inserts noindex even when a future template has no existing robots meta', () => {
     expect(deploymentHtml('<html><head></head><body></body></html>', preview)).toContain('content="noindex, nofollow, noarchive"')
     expect(deploymentRobots(preview)).toBe('User-agent: *\nDisallow: /\n')
-    expect(deploymentRobots(production)).toContain('Disallow: /ksp-deltav/previews/')
+    expect(deploymentRobots(production)).toBe('User-agent: *\nSitemap: https://ksp.antoniotoni.com/sitemap.xml\n')
   })
 })
 
@@ -54,7 +59,7 @@ describe('Pages deployment build context', () => {
 describe('Workers Static Assets', () => {
   const production = resolveDeploymentContext({ target: 'cloudflare', production: true })
   const preview = resolveDeploymentContext({ target: 'cloudflare', production: true, previewPRNumber: '24' })
-  const html = '<head><link rel="canonical" href="https://antoniotoni.github.io/ksp-deltav/" /></head>'
+  const html = '<head><link rel="canonical" href="https://ksp.antoniotoni.com/" /></head>'
 
   it('uses root paths and canonical metadata for production and previews', () => {
     expect(production.basePath).toBe('/')

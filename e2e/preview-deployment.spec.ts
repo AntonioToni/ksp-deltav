@@ -1,8 +1,8 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import type { PlanetPack } from '../src/types/planner'
 
-const cloudflare = process.env.VITE_DEPLOY_TARGET === 'cloudflare'
-const canonical = cloudflare ? 'https://ksp.antoniotoni.com/' : 'https://antoniotoni.github.io/ksp-deltav/'
+const canonical = 'https://ksp.antoniotoni.com/'
 const prNumber = process.env.VITE_PREVIEW_PR_NUMBER?.trim() ?? ''
 const preview = /^[1-9]\d*$/.test(prNumber)
 const storagePrefix = preview ? `ksp-deltav:preview:pr-${prNumber}:` : ''
@@ -14,7 +14,7 @@ let pageErrors: string[]
 
 test.beforeEach(({ page }, testInfo) => {
   pageErrors = []
-  test.skip(testInfo.config.metadata.pagesDeployment !== true, 'Pages deployment checks require a production build, not the Vite development server.')
+  test.skip(testInfo.config.metadata.staticDeployment !== true, 'Static deployment checks require a production build, not the Vite development server.')
   page.on('pageerror', error => pageErrors.push(error.message))
 })
 test.afterEach(() => expect(pageErrors, 'The deployed application should not throw browser errors').toEqual([]))
@@ -48,13 +48,11 @@ function storagePack(id: string, name: string): PlanetPack {
 test('serves the expected production or preview indexing policy in the initial HTML', async ({ request, page }) => {
   const response = await request.get('./')
   await expect(response).toBeOK()
-  if (cloudflare) {
-    expect(response.headers()['x-content-type-options']).toBe('nosniff')
-    if (preview) {
-      expect(response.headers()['x-robots-tag']).toContain('noindex')
-      expect(response.headers()['content-security-policy']).toContain("frame-ancestors 'none'")
-      expect(response.headers()['cache-control']).toContain('no-store')
-    }
+  expect(response.headers()['x-content-type-options']).toBe('nosniff')
+  if (preview) {
+    expect(response.headers()['x-robots-tag']).toContain('noindex')
+    expect(response.headers()['content-security-policy']).toContain("frame-ancestors 'none'")
+    expect(response.headers()['cache-control']).toContain('no-store')
   }
   const html = await response.text()
   await page.goto('./')
@@ -72,18 +70,18 @@ test('serves the expected production or preview indexing policy in the initial H
     await expect(page.getByTestId('preview-build-badge')).toHaveCount(0)
   }
   await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute('href', canonical)
-  if (cloudflare) await expect(page.locator('meta[name="ksp-deployment"]')).toHaveAttribute('content', preview ? 'cloudflare-preview' : 'cloudflare-production')
+  await expect(page.locator('meta[name="ksp-deployment"]')).toHaveAttribute('content', preview ? 'cloudflare-preview' : 'cloudflare-production')
   const robotsResponse = await request.get('robots.txt')
   await expect(robotsResponse).toBeOK()
   const rules = await robotsResponse.text()
   expect(rules).toMatch(/User-agent:\s*\*/i)
   if (preview) expect(rules).toMatch(/^Disallow:\s*\/\s*$/m)
-  else if (cloudflare) {
+  else {
     expect(rules).toContain(`Sitemap: ${canonical}sitemap.xml`)
     const sitemap = await request.get('sitemap.xml')
     await expect(sitemap).toBeOK()
     expect(await sitemap.text()).toContain(`<loc>${canonical}</loc>`)
-  } else expect(rules).toMatch(/^Disallow:\s*\/ksp-deltav\/previews\/\s*$/m)
+  }
 })
 
 test('loads JavaScript, CSS, fonts, favicon and artwork below the configured deployment path', async ({ page, request, baseURL }) => {
@@ -237,6 +235,29 @@ test('does not load browser analytics during planner use', async ({ page }) => {
   await page.getByRole('button', { name: 'Model assumptions and data sources', exact: true }).click()
   const assumptions = page.getByRole('tabpanel', { name: 'Sources & assumptions' })
   await expect(assumptions.getByRole('heading', { name: 'Privacy', exact: true })).toBeVisible()
-  if (cloudflare) await expect(assumptions.getByRole('link', { name: 'Cloudflare’s privacy policy' })).toHaveAttribute('href', 'https://www.cloudflare.com/privacypolicy/')
+  await expect(assumptions.getByRole('link', { name: 'Cloudflare’s privacy policy' })).toHaveAttribute('href', 'https://www.cloudflare.com/privacypolicy/')
   expect(attempted).toEqual([])
+})
+
+// Fulfill both origins locally: never send migration test traffic to production.
+test('legacy redirect uses the fixed canonical URL without forwarding query or fragment data', async ({ browser }) => {
+  const html = await readFile('.github/cutover/legacy-site/index.html', 'utf8')
+  const context = await browser.newContext({ javaScriptEnabled: false })
+  try {
+    await context.route('**/*', route => {
+      const url = new URL(route.request().url())
+      if (url.origin === 'https://legacy.example.test') return route.fulfill({ contentType: 'text/html', body: html })
+      if (url.href === canonical) return route.fulfill({ contentType: 'text/html', body: '<h1>Canonical destination</h1>' })
+      return route.abort()
+    })
+    const page = await context.newPage()
+    for (const suffix of ['', '?private=fixture#fragment']) {
+      await page.goto(`https://legacy.example.test/ksp-deltav/${suffix}`)
+      await page.waitForURL(canonical)
+      await expect(page.getByRole('heading', { name: 'Canonical destination' })).toBeVisible()
+      expect(page.url()).toBe(canonical)
+    }
+  } finally {
+    await context.close()
+  }
 })

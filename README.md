@@ -1,4 +1,4 @@
-[![KSP Delta-V Planner — Mission budgets & CommNet planning](docs/assets/planner-preview.png?v=7)](https://antoniotoni.github.io/ksp-deltav/)
+[![KSP Delta-V Planner — Mission budgets & CommNet planning](docs/assets/planner-preview.png?v=7)](https://ksp.antoniotoni.com/)
 
 # KSP Delta-V Planner
 
@@ -9,7 +9,7 @@ single-link antenna performance.
 Supports **Stock**, **Outer Planets Mod (OPM)**, **Real Solar System (RSS)**,
 **Stock/OPM + Kcalbeloh**, and custom JSON planet packs.
 
-**[Open the planner](https://antoniotoni.github.io/ksp-deltav/)** ·
+**[Open the planner](https://ksp.antoniotoni.com/)** ·
 [User guide](docs/USER_GUIDE.md) · [Report an issue](https://github.com/AntonioToni/ksp-deltav/issues)
 
 ## Highlights
@@ -37,7 +37,7 @@ see the **[user guide](docs/USER_GUIDE.md)**.
 
 ## Quick start
 
-1. [Open the planner](https://antoniotoni.github.io/ksp-deltav/) and choose
+1. [Open the planner](https://ksp.antoniotoni.com/) and choose
    Stock, OPM, RSS, or a compatible Kcalbeloh/custom pack.
 2. Select an **origin** and **destination** on the map. Choose **One way**,
    **Round trip**, or **Return only**, and add **Stops** if needed.
@@ -75,7 +75,8 @@ difficulty. See [Data and assumptions](docs/DATA.md),
 | [Custom planet packs](docs/CUSTOM_PACKS.md) | JSON import/export, format, and examples |
 | [Validation record](docs/VALIDATION.md) | Numerical checks and known accuracy limits |
 | [Developer guide](docs/DEVELOPMENT.md) | Architecture, development, and testing |
-| [Deployment guide](docs/DEPLOYMENT.md) | Cloudflare migration, Pages transition and previews |
+| [Deployment guide](docs/DEPLOYMENT.md) | Cloudflare production, native previews and legacy redirect |
+| [Privacy](docs/PRIVACY.md) | Hosting request data, analytics and browser storage |
 | [Changelog](CHANGELOG.md) | Release history |
 
 ## Run locally
@@ -99,7 +100,7 @@ npm run preview
 
 For testing, browser setup, project structure, and deployment instructions, see
 the [developer guide](docs/DEVELOPMENT.md). The [deployment guide](docs/DEPLOYMENT.md)
-explains the Cloudflare root build, the transition from GitHub Pages, and preview validation. The live planner stays on GitHub Pages until cutover approval.
+explains Cloudflare root builds, native previews, production approval, and the legacy GitHub Pages redirect.
 
 ## Roadmap and feedback
 

@@ -1,11 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Hosting and privacy
+
+- The canonical planner URL is now **[ksp.antoniotoni.com](https://ksp.antoniotoni.com/)**. The former GitHub Pages address will redirect to it after the separately approved cutover.
+- Browser-local data does not move between origins. Before the old app is replaced, open [the legacy planner](https://antoniotoni.github.io/ksp-deltav/), choose each saved custom pack under **Custom packs**, select **Use**, then **Export current pack**. Import the JSON files on the new host and reselect your relay planner mode. Existing exports remain usable. Do not clear the old site's data before exporting.
+- Cloudflare infrastructure traffic analytics replace browser analytics. There is no client-side analytics script or tracking event collection. See [Privacy](docs/PRIVACY.md).
+
 ## 1.1.0 — 16 November 2026
 
 This update adds Basic and Advanced CommNet views, explains relay deployment
 visually, and makes landing assumptions easier to find and change.
 
-**[Open the planner](https://antoniotoni.github.io/ksp-deltav/)**
+**[Open the planner](https://ksp.antoniotoni.com/)**
 
 ### CommNet relay planning
 
@@ -71,7 +79,7 @@ checks**, with additional mobile and ultrawide layout verification.
 
 First stable release of KSP Delta-V Planner.
 
-**[Open the planner](https://antoniotoni.github.io/ksp-deltav/)**
+**[Open the planner](https://ksp.antoniotoni.com/)**
 
 - Interactive maps for Stock, OPM, RSS, Stock + Kcalbeloh, and OPM + Kcalbeloh.
 - One-way, round-trip, return-only, and multi-stop mission budgets, with reserves,

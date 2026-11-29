@@ -903,7 +903,7 @@ npm test
 npm run lint
 npm run build
 npx playwright install chromium
-npm run test:pages
+npm run test:production
 ```
 
 To repeat a source comparison, use the pinned links above and each record's

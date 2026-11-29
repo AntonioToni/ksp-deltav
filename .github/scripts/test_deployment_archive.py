@@ -12,17 +12,16 @@ import warnings
 import zipfile
 
 
-SPEC = importlib.util.spec_from_file_location("pages_archive", Path(__file__).with_name("pages_archive.py"))
+SPEC = importlib.util.spec_from_file_location("deployment_archive", Path(__file__).with_name("deployment_archive.py"))
 pages = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(pages)
 
 
 def manifest(kind="production", **overrides):
-    value = {"schema": 1, "kind": kind, "sourceSha": "a" * 40, "runId": 12345,
-             "runAttempt": 2, "basePath": "/ksp-deltav/"}
+    value = {"schema": 1, "provider": "cloudflare", "kind": kind, "sourceSha": "a" * 40, "runId": 12345,
+             "runAttempt": 2, "basePath": "/"}
     if kind == "preview":
-        value.update(prNumber=24, mergeSha="b" * 40, baseSha="c" * 40,
-                     basePath="/ksp-deltav/previews/pr-24/")
+        value.update(prNumber=24, mergeSha="b" * 40, baseSha="c" * 40)
     value.update(overrides)
     return value
 
@@ -31,7 +30,7 @@ def html(number=24, *, robots="noindex, nofollow, noarchive", script="'self'", c
     return f'''<!doctype html><html><head>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src {script}; connect-src {connect}; {extra}">
 <meta name="robots" content="{robots}"><meta name="ksp-preview-pr" content="{number}">
-<script type="module" src="/ksp-deltav/previews/pr-{number}/assets/app.js"></script>
+<script type="module" src="/assets/app.js"></script>
 </head><body><div id="root"></div></body></html>'''
 
 
@@ -198,7 +197,7 @@ class ArtifactExtractionTests(unittest.TestCase):
         self.reject()
 
     def test_rejects_bad_manifest_schema_identity_and_units(self):
-        cases = [manifest(schema=False), manifest(schema=2), manifest(kind={}), manifest(sourceSha="a" * 7),
+        cases = [manifest(provider="pages"), manifest(provider=None), manifest(schema=False), manifest(schema=2), manifest(kind={}), manifest(sourceSha="a" * 7),
                  manifest(runId=True), manifest(runAttempt="1"), manifest(runId=2**53),
                  manifest(basePath="/ksp-deltav/previews/pr-24/"), manifest("preview", prNumber=0),
                  manifest("preview", prNumber=24.0), manifest("preview", basePath="/ksp-deltav/"),
@@ -241,7 +240,7 @@ class ArtifactExtractionTests(unittest.TestCase):
 
     def test_cli_prints_manifest_json_and_reports_validation_errors_without_traceback(self):
         self.write_archive(metadata=manifest("preview"))
-        script = Path(__file__).with_name("pages_archive.py")
+        script = Path(__file__).with_name("deployment_archive.py")
         result = subprocess.run([sys.executable, str(script), str(self.archive), str(self.destination)], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout), manifest("preview"))

@@ -24,7 +24,7 @@
 - [ ] `npm run lint`
 - [ ] `npm run build`
 - [ ] `npm run test:e2e` (browser or UI changes)
-- [ ] `npm run test:pages` / `npm run test:deployment` (where relevant)
+- [ ] `npm run test:production` / `npm run test:deployment` (where relevant)
 
 **Test notes / limitations:**
 

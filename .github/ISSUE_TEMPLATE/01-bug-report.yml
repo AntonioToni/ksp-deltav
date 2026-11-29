@@ -53,7 +53,7 @@ body:
     attributes:
       label: Planner version or URL
       description: If known, enter the release, preview URL or commit. Otherwise leave blank.
-      placeholder: "Example: https://antoniotoni.github.io/ksp-deltav/"
+      placeholder: "Example: https://ksp.antoniotoni.com/"
   - type: input
     id: environment
     attributes:

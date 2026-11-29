@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate and extract a Pages build artifact as data, never as executable code.
+"""Validate and extract a Cloudflare build artifact as data, never as executable code.
 
 The caller must independently verify the GitHub run, repository and PR identity.
 An archive's manifest cannot establish its own provenance.
@@ -47,7 +47,7 @@ def _json_object(pairs: list[tuple[str, object]]) -> dict:
     return result
 
 
-def _manifest(data: bytes, cloudflare: bool = False) -> dict:
+def _manifest(data: bytes) -> dict:
     if len(data) > MAX_MANIFEST_BYTES:
         raise ArtifactError("Build manifest is too large.")
     try:
@@ -69,14 +69,9 @@ def _manifest(data: bytes, cloudflare: bool = False) -> dict:
         if any(not isinstance(manifest.get(key), str) or not re.fullmatch(r"[0-9a-f]{40}", manifest[key])
                for key in ("mergeSha", "baseSha")):
             raise ArtifactError("Preview manifest needs full merge and base SHAs.")
-        expected_base = f'/ksp-deltav/previews/pr-{manifest["prNumber"]}/'
-    else:
-        expected_base = "/ksp-deltav/"
-    if cloudflare:
-        if manifest.get("provider") != "cloudflare":
-            raise ArtifactError("Expected a Cloudflare build artifact.")
-        expected_base = "/"
-    if manifest.get("basePath") != expected_base:
+    if manifest.get("provider") != "cloudflare":
+        raise ArtifactError("Expected a Cloudflare build artifact.")
+    if manifest.get("basePath") != "/":
         raise ArtifactError("Build base path does not match its deployment identity.")
     return manifest
 
@@ -177,7 +172,7 @@ def _preview_html(index: Path, number: int) -> None:
 def _bounded_directory(archive_path: Path, max_files: int) -> None:
     """Count actual central records before ZipFile allocates metadata for them.
 
-    The small Pages contract needs neither multipart nor ZIP64 archives. Check
+    The static deployment contract needs neither multipart nor ZIP64 archives. Check
     real records rather than trusting a forged EOCD entry count.
     """
     size = archive_path.stat().st_size
@@ -215,7 +210,7 @@ def _bounded_directory(archive_path: Path, max_files: int) -> None:
 
 
 def extract_artifact(zip_path: str | Path, destination: str | Path, *, max_bytes: int = MAX_BYTES,
-                     max_files: int = MAX_FILES, cloudflare: bool = False) -> dict:
+                     max_files: int = MAX_FILES) -> dict:
     """Atomically extract a bounded regular-file artifact into a new/empty path."""
     if not _positive_integer(max_bytes) or not _positive_integer(max_files):
         raise ArtifactError("Extraction limits must be positive safe integers.")
@@ -286,7 +281,7 @@ def extract_artifact(zip_path: str | Path, destination: str | Path, *, max_bytes
         manifest_path = staging / "build.json"
         if not manifest_path.is_file() or not (staging / "site" / "index.html").is_file():
             raise ArtifactError("Artifact needs build.json and site/index.html.")
-        manifest = _manifest(manifest_path.read_bytes(), cloudflare)
+        manifest = _manifest(manifest_path.read_bytes())
         if manifest["kind"] == "preview":
             _preview_html(staging / "site" / "index.html", manifest["prNumber"])
         os.replace(staging, target)
@@ -299,11 +294,11 @@ def extract_artifact(zip_path: str | Path, destination: str | Path, *, max_bytes
 
 
 if __name__ == "__main__":
-    if len(sys.argv) not in {3, 4} or len(sys.argv) == 4 and sys.argv[3] != "--cloudflare":
-        print("Usage: pages_archive.py ARTIFACT.zip DESTINATION [--cloudflare]", file=sys.stderr)
+    if len(sys.argv) != 3:
+        print("Usage: deployment_archive.py ARTIFACT.zip DESTINATION", file=sys.stderr)
         sys.exit(2)
     try:
-        print(json.dumps(extract_artifact(sys.argv[1], sys.argv[2], cloudflare=len(sys.argv) == 4), separators=(",", ":")))
+        print(json.dumps(extract_artifact(sys.argv[1], sys.argv[2]), separators=(",", ":")))
     except (ArtifactError, ValueError) as error:
         print(f"Artifact rejected: {error}", file=sys.stderr)
         sys.exit(1)

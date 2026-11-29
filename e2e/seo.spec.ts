@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Browser, type Page } from '@playwright/test'
 
-const site = process.env.VITE_DEPLOY_TARGET === 'cloudflare' ? 'https://ksp.antoniotoni.com/' : 'https://antoniotoni.github.io/ksp-deltav/'
+const site = 'https://ksp.antoniotoni.com/'
 const repository = 'https://github.com/AntonioToni/ksp-deltav'
 const socialImage = `${site}social-preview.png`
 

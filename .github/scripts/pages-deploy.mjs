@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises'
-import { positiveInteger, SHA } from './pages-core.mjs'
+import { positiveInteger, SHA } from './deployment-core.mjs'
 
 const deploymentRoute = '/repos/{owner}/{repo}/pages/deployments'
 const statusRoute = `${deploymentRoute}/{pages_deployment_id}`

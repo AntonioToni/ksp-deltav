@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { lstat, mkdtemp, readFile, rename } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { artifactName, downloadSnapshot, project } from './cloudflare-build.mjs'
-import { eligibleRun, positiveInteger, SHA, trustedPullRequest } from './pages-core.mjs'
+import { eligibleRun, positiveInteger, SHA, trustedPullRequest } from './deployment-core.mjs'
 import { cloudflareUrl } from '../../src/build/deployment.ts'
 
 const previewWorkflow = 'cloudflare-pr-build.yml'
