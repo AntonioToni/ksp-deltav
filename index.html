@@ -2,18 +2,19 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg?v=2" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png" />
+    <link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#0b1120" />
     <title>KSP Delta-V Map &amp; Calculator | CommNet Relay Planner</title>
-    <meta name="description" content="Calculate KSP Delta-V budgets and check CommNet relay coverage, antenna ranges and signal strength. Supports Stock, OPM, RSS and Stock/OPM + Kcalbeloh." />
+    <meta name="description" content="Plan KSP Delta-V budgets, relay networks, multi-hop CommNet signals and Kerbalism science rates. Supports Stock, OPM, RSS and Kcalbeloh." />
     <link rel="canonical" href="https://ksp.antoniotoni.com/" />
     <meta name="robots" content="index, follow, max-image-preview:large" />
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="KSP Delta-V Planner" />
     <meta property="og:title" content="KSP Delta-V Map &amp; Calculator | CommNet Relay Planner" />
-    <meta property="og:description" content="Calculate KSP Delta-V budgets and check CommNet relay coverage, antenna ranges and signal strength. Supports Stock, OPM, RSS and Stock/OPM + Kcalbeloh." />
+    <meta property="og:description" content="Plan KSP Delta-V budgets, relay networks, multi-hop CommNet signals and Kerbalism science rates. Supports Stock, OPM, RSS and Kcalbeloh." />
     <meta property="og:url" content="https://ksp.antoniotoni.com/" />
     <meta property="og:image" content="https://ksp.antoniotoni.com/social-preview.png" />
     <meta property="og:image:type" content="image/png" />
@@ -22,10 +23,20 @@
     <meta property="og:image:alt" content="KSP Delta-V Planner — Mission budgets and CommNet planning, with KSP-style planets and orbital paths." />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="KSP Delta-V Map &amp; Calculator | CommNet Relay Planner" />
-    <meta name="twitter:description" content="Calculate KSP Delta-V budgets and check CommNet relay coverage, antenna ranges and signal strength. Supports Stock, OPM, RSS and Stock/OPM + Kcalbeloh." />
+    <meta name="twitter:description" content="Plan KSP Delta-V budgets, relay networks, multi-hop CommNet signals and Kerbalism science rates. Supports Stock, OPM, RSS and Kcalbeloh." />
     <meta name="twitter:image" content="https://ksp.antoniotoni.com/social-preview.png" />
     <meta name="twitter:image:alt" content="KSP Delta-V Planner — Mission budgets and CommNet planning, with KSP-style planets and orbital paths." />
 
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "@id": "https://ksp.antoniotoni.com/#website",
+        "name": "KSP Delta-V Planner",
+        "alternateName": "KSP DeltaV Planner",
+        "url": "https://ksp.antoniotoni.com/"
+      }
+    </script>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -34,7 +45,7 @@
         "name": "KSP Delta-V Planner",
         "alternateName": "KSP DeltaV Planner",
         "url": "https://ksp.antoniotoni.com/",
-        "description": "Calculate KSP Delta-V budgets and check CommNet relay coverage, antenna ranges and signal strength. Supports Stock, OPM, RSS and Stock/OPM + Kcalbeloh.",
+        "description": "Plan KSP Delta-V budgets, relay networks, multi-hop CommNet signals and Kerbalism science rates. Supports Stock, OPM, RSS and Kcalbeloh.",
         "image": "https://ksp.antoniotoni.com/social-preview.png",
         "applicationCategory": "UtilitiesApplication",
         "operatingSystem": "Any",
@@ -50,8 +61,10 @@
           "One-way, round-trip, return-only, and ordered multi-stop mission budgets",
           "Mission reserves and optional maneuver breakdowns",
           "Equatorial relay coverage, antenna arrays, and resonant deployment estimates",
-          "Individual interplanetary radio links using simplified circular orbits",
-          "CommNet signal strength and Kerbalism science transmission estimates"
+          "Direct and manually ordered multi-hop CommNet relay paths with up to three intermediate relays",
+          "Orbital signal envelopes and conservative distance bounds for planets and moons",
+          "Circular reference and actual elliptical orbit geometry with in-game date simulation where orbital data is available",
+          "CommNet, Kerbalism and Probes Before Crew radio presets with signal and science transmission estimates"
         ]
       }
     </script>
@@ -77,8 +90,8 @@
         <h2>Delta-V mission planning</h2>
         <p>Choose an origin and destination, add intermediate stops, and compare one-way, round-trip, or return-only missions. Add a reserve and inspect maneuver estimates. A Stock Kerbin surface to Mun surface journey has a reference budget of 5,120 m/s before reserves.</p>
         <h2>Relays and signal strength</h2>
-        <p>Compare antenna setups, plan relay coverage around a body's equator, and estimate the burns to deploy the relays. Check one link between craft near planets using simplified circular orbits and a check for blocking by their central body. Kerbalism presets also estimate science transmission rates.</p>
-        <p>Figures are planning estimates. The tool does not calculate positions from a save date or a complete chain of relays back to the ground network.</p>
+        <p>Compare antenna setups, plan relay coverage around a body's equator, and estimate the burns to deploy the relays. Compare direct and manually ordered multi-hop CommNet paths between planets and moons, with up to three intermediate relays. Basic mode shows sampled signal envelopes or conservative distance and signal bounds. Advanced mode explores circular or actual elliptical orbits, relative positions and in-game dates where orbital data is available. Kerbalism presets estimate transmission efficiency and science rates; Probes Before Crew (PBC) presets support its radio progression.</p>
+        <p>Figures are planning estimates, not exact flight trajectories or automatic in-game routing. Signal estimates use body centres and available orbital data; planets and moons may block connections, and short interruptions may fall between samples. No save files are imported.</p>
         <noscript><p class="notice">Enable JavaScript to use the interactive planner. The guides and source code below remain available without it.</p></noscript>
         <nav aria-label="Planner guides">
           <a href="https://github.com/AntonioToni/ksp-deltav/blob/main/docs/DATA.md">Data and assumptions</a>

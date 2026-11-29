@@ -31,12 +31,13 @@ describe('Cloudflare deployment build context', () => {
   })
 
   it('marks production HTML and adds preview safeguards before resources', () => {
-    const html = '<html><head><meta name="robots" content="index, follow" /><script src="/assets/app.js"></script><script type="application/ld+json">{"name":"Production"}</script></head><body></body></html>'
+    const html = '<html><head><meta name="robots" content="index, follow" /><script src="/assets/app.js"></script><script type="application/ld+json">{"@type":"WebApplication"}</script><script type="application/ld+json">{"@type":"WebSite"}</script></head><body></body></html>'
     const prod = deploymentHtml(html, production)
     expect(prod).toContain('content="cloudflare-production"')
     expect(prod).toContain('content="index, follow"')
     expect(prod).toContain('application/ld+json')
     expect(prod).not.toContain('Content-Security-Policy')
+    expect(prod.match(/application\/ld\+json/g)).toHaveLength(2)
     const result = deploymentHtml(html, preview)
     expect(result).toContain('content="noindex, nofollow, noarchive"')
     expect(result).not.toContain('content="index, follow"')

@@ -167,7 +167,7 @@ export default function HierarchicalSignalBounds({ links, direct, kerbalism, for
         })}
       </Stack>}
     </Stack>
-    <Typography sx={smallText}>Actual distances may cover a smaller range. These estimates use body centres and do not guarantee visibility or a continuous connection.
+    <Typography sx={smallText}>Actual distances may fall within a smaller range. Planets and moons can block the signal, so a connection is not guaranteed.
       {!single && ' Hop extremes may occur in different configurations.'}</Typography>
     {onOpenAdvanced && <Button size="small" sx={{ alignSelf: 'start' }} onClick={onOpenAdvanced}>Open Advanced</Button>}
   </Stack>
