@@ -253,7 +253,7 @@ test('publishes only the fixed legacy redirect through a manual protected workfl
   assert.doesNotMatch(html, /<script|location\.|http-equiv="location"/i)
   const template = await readFile(new URL('../workflows/legacy-pages.yml', import.meta.url), 'utf8')
   assert.match(template, /path: \.github\/cutover\/legacy-site\//)
-  assert.match(template, /on:\n  workflow_dispatch:\n/)
+  assert.match(template, /on:\n {2}workflow_dispatch:\n/)
   assert.match(template, /name: github-pages/)
   assert.match(template, /waitForPagesArtifact/)
   assert.match(template, /deployPages/)
