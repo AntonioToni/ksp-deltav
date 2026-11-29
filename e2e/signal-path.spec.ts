@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { openSignalSimulation } from './helpers/signalGeometry'
+import { selectDuringMenuTransition } from './helpers/stationaryMenu'
 import { expectMetricBesideHeading } from './helpers/envelopeHeading'
 
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })
@@ -160,7 +161,7 @@ test('makes unsupported route geometry explicit and restores results with valid 
   await select(page, 'Relay 1 body', 'Dres')
   await expect(planner.getByText(/needs distinct bodies at the ends of each hop/)).toBeVisible()
   await select(page, 'Relay 1 body', 'Mun')
-  await expect(planner.getByTestId('signal-hierarchical-bounds')).toContainText('Conservative orbital bounds')
+  await expect(planner.getByTestId('signal-hierarchical-bounds').getByRole('heading', { name: 'Relay chain performance bounds' })).toBeVisible()
   await expect(planner.getByTestId('signal-route-suitability')).toHaveCount(0)
   await planner.getByRole('button', { name: 'Open Advanced', exact: true }).click()
   await openSignalSimulation(page)
@@ -270,26 +271,53 @@ for (const viewport of [{ width: 2560, height: 1440 }, { width: 1920, height: 10
 }
 
 
-test('shows cross-parent hop bounds and sweeps Duna or Ike with shared positions', async ({ page }) => {
+test('shows cross-parent hop bounds and sweeps Duna or Ike with shared positions', async ({ page }, testInfo) => {
+  const phone = testInfo.project.name === 'mobile'
+  await page.setViewportSize(phone ? { width: 320, height: 568 } : { width: 1440, height: 960 })
   await openSignals(page)
   const planner = dialog(page)
   await select(page, 'Radio setup', 'Kerbalism + CommNet')
   await select(page, 'Receiver body', 'Ike')
   const bounds = planner.getByTestId('signal-hierarchical-bounds')
   await expect(bounds).toContainText('Kerbin → Ike')
-  await expect(bounds).toContainText('Raw CommNet signal')
+  await expect(bounds.getByText('Within antenna range', { exact: true })).toBeVisible()
+  await expect(bounds.getByTestId('signal-range')).toHaveText('100 Gm')
+  await expect(bounds.getByRole('heading', { name: 'Link performance bounds' })).toBeVisible()
+  await expect(bounds.getByTestId('hierarchy-signal-lower')).toHaveText('71.3%')
+  await expect(bounds.getByTestId('hierarchy-signal-upper')).toHaveText('98.94%')
+  await expect(bounds.getByRole('img', { name: 'Separation interval relative to maximum antenna range' })).toBeVisible()
+  await expect(bounds.getByRole('img', { name: /Raw CommNet signal interval/ })).toBeVisible()
   await expect(bounds).toContainText('Transmission efficiency')
   await select(page, 'Transmitter body', 'Duna')
   await expect(bounds).toContainText('Duna → Ike')
+  await expect(bounds.getByTestId('hierarchy-signal-upper')).toHaveText('<100%')
   await select(page, 'Transmitter body', 'Kerbin')
   await planner.getByRole('button', { name: 'Add relay', exact: true }).click()
   await expect(bounds).toContainText('Kerbin → Duna')
   await expect(bounds).toContainText('Duna → Ike')
-  await expect(bounds).toContainText('combined conservative bounds')
+  await expect(bounds.getByRole('heading', { name: 'Relay chain performance bounds' })).toBeVisible()
+  await expect(bounds.getByRole('listitem')).toHaveCount(2)
+  await expect(bounds.getByRole('listitem').nth(1)).toContainText('Visibility unknown')
+  await expect(bounds.getByRole('listitem').nth(1)).toContainText('<100%')
+  const comparison = bounds.getByTestId('hierarchy-path-comparison')
+  await comparison.locator('summary').click()
+  await expect(comparison.getByRole('columnheader', { name: 'Direct' })).toBeVisible()
+  await expect(comparison.getByRole('columnheader', { name: 'Via relays' })).toBeVisible()
+  const box = await planner.boundingBox()
+  expect(box!.x).toBeGreaterThanOrEqual(0)
+  expect(box!.x + box!.width).toBeLessThanOrEqual(page.viewportSize()!.width)
+  if (phone) expect(box).toMatchObject({ x: 0, y: 0, width: 320, height: 568 })
+  expect(await bounds.evaluate(element => element.scrollWidth)).toBeLessThanOrEqual(await bounds.evaluate(element => element.clientWidth))
+  await planner.getByRole('button', { name: 'Forced relay path' }).click()
+  await expect(comparison).toHaveCount(0)
+  await expect(bounds.getByTestId('hierarchy-signal-upper')).toBeVisible()
+  await planner.getByRole('button', { name: 'Best available path' }).click()
   await expect(bounds).toContainText('Hop extremes may occur in different configurations')
   await bounds.getByRole('button', { name: 'Open Advanced', exact: true }).click()
   await openSignalSimulation(page)
-  await select(page, 'Orbit to sweep', 'Duna around Kerbol')
+  const orbitPicker = planner.getByRole('combobox', { name: 'Orbit to sweep', exact: true })
+  await selectDuringMenuTransition(orbitPicker, page.getByRole('option', { name: 'Duna around Kerbol', exact: true }), phone ? 'touch' : 'mouse')
+  await expect(orbitPicker).toHaveText('Duna around Kerbol')
   const position = planner.getByRole('slider', { name: 'Position in selected orbit', exact: true })
   const first = planner.getByTestId('signal-simulated-hop-0')
   const second = planner.getByTestId('signal-simulated-hop-1')

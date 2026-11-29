@@ -260,6 +260,13 @@ signal. They are before blockage. A link whose entire interval exceeds the
 antenna range has zero potential in this geometry. Use **Advanced** to
 compare direct and relay alternatives at the same selected positions.
 
+The Basic link cards pair the lower signal bound with the upper separation
+bound, and vice versa. The distance bar marks the antenna limit; the signal
+bar uses a 0–100% scale. The relay comparison lists direct and configured-chain
+bounds side by side. Each hop shows its own distance, range and signal interval
+and identifies the weakest lower signal bound and, with Kerbalism, the slowest
+lower science-rate bound when known.
+
 Radio setup, damping, antenna speed, minimum rate, range multiplier, and PBC
 DSN modifier retain their existing shared behavior with Network. Arrays combine
 hardware on one craft. Only relay-capable parts contribute to receiving power.
