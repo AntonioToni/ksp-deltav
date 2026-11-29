@@ -69,6 +69,61 @@ normal browser and do not need to install test tools.
 On Linux CI machines that also need browser system dependencies, use
 `npx playwright install --with-deps chromium`.
 
+### Pull request regression
+
+**Validate application regression** builds the exact PR merge commit once and
+tests that root-path build using local Wrangler. It includes fork PRs and uses
+read-only permissions without deployment credentials. The native preview
+workflow continues to handle preview smoke checks and its separate,
+trusted publication flow.
+
+The planner compares the event's verified merge commit with its first parent
+and checks that its second parent matches the PR head. Coverage is selected as
+follows.
+
+| Changed files | Browser coverage |
+| --- | --- |
+| Edits to existing `README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, or uppercase-named Markdown guides directly under `docs/` | Header navigation and SEO smoke specs on desktop and mobile |
+| Edit to the source banner `docs/assets/planner-preview.png` | The same smoke specs, including an exact image check |
+| Edits to individual `e2e/*.spec.ts` files | Both smoke specs plus each changed spec, on both projects |
+| Application source, including SEO markup, map UI, delta-v calculations, CommNet, Kerbalism, or planetary data | Complete desktop and mobile suites |
+| Deployment infrastructure, dependencies, configuration, shared test helpers, additions, removals, renames, or unclassified paths | Complete desktop and mobile suites |
+
+Any full-coverage change takes precedence over focused changes. An empty,
+missing, or unreliable diff, including mismatched merge parents, also requests
+the full suite. Application changes remain broad because the map, mission
+graph, shared layouts, planetary fixtures, antenna profiles, and signal
+calculations cross feature boundaries. Deployment context affects both the
+static response and browser startup. The banner is an isolated build input, and
+the linked Markdown guides are prose.
+
+Full runs use two shards for each project. Focused runs use one shard for each
+project. The **Application regression** check requires a successful build and
+every required shard to succeed. After merge, make this check required on
+`main` once GitHub has recorded it from a PR run. Keep the branch up to date
+before merging so the tested merge commit reflects the current base. Keep any
+existing required preview validation check. Create and apply the
+`full-regression` label to the final release candidate PR to force both complete
+suites even when its diff qualifies for focused coverage. Wait for that labeled
+run on the current merge commit. Production always runs both complete suites.
+
+### Browser reliability audit
+
+- Several layout specs set their own viewport widths on both projects, including
+  `ultrawide-controls.spec.ts` and the scripted SEO fallback checks. Consider
+  running viewport-independent metadata and arithmetic checks once where the
+  coverage is identical, while retaining tests for touch, keyboard, responsive
+  overflow, and real mobile project behavior.
+- PBC and Kerbalism specs combine numerical assertions with interface workflows.
+  Keep independent unit oracles and representative UI-to-calculation checks
+  when reducing duplicated paths. Keep project-specific menu and touch checks.
+- `visual-consistency.spec.ts` asserts exact RGB values, stroke widths, and
+  border widths. Prefer semantic state and geometry assertions where appearance
+  values are incidental. Keep deliberate visual contracts explicit.
+- Several RSS and Kcalbeloh specs write review screenshots to `/tmp`. Move
+  manual captures out of routine regression where they assert nothing. Use
+  test-attached output for screenshots needed to diagnose failures.
+
 ## Project structure
 
 | Area | Location |

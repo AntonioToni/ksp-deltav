@@ -1,0 +1,120 @@
+name: Validate application regression
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: application-regression-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build the PR merge commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      mode: ${{ steps.plan.outputs.mode }}
+      specs: ${{ steps.plan.outputs.specs }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Select regression coverage
+        id: plan
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node .github/scripts/regression-plan.mjs
+      - run: npm ci
+      - run: npm run build
+        env:
+          VITE_DEPLOY_TARGET: cloudflare
+      - uses: actions/upload-artifact@v6
+        id: upload
+        with:
+          name: pr-regression-site-${{ github.sha }}-${{ github.run_attempt }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  desktop_1:
+    name: desktop shard 1
+    needs: build
+    uses: ./.github/workflows/browser-shard.yml
+    permissions:
+      contents: read
+    with:
+      project: desktop
+      shard: 1
+      mode: ${{ needs.build.outputs.mode }}
+      specs: ${{ needs.build.outputs.specs }}
+      artifact: ${{ needs.build.outputs.artifact }}
+
+  desktop_2:
+    name: desktop shard 2
+    needs: build
+    if: needs.build.outputs.mode == 'full'
+    uses: ./.github/workflows/browser-shard.yml
+    permissions:
+      contents: read
+    with:
+      project: desktop
+      shard: 2
+      mode: ${{ needs.build.outputs.mode }}
+      specs: ${{ needs.build.outputs.specs }}
+      artifact: ${{ needs.build.outputs.artifact }}
+
+  mobile_1:
+    name: mobile shard 1
+    needs: build
+    uses: ./.github/workflows/browser-shard.yml
+    permissions:
+      contents: read
+    with:
+      project: mobile
+      shard: 1
+      mode: ${{ needs.build.outputs.mode }}
+      specs: ${{ needs.build.outputs.specs }}
+      artifact: ${{ needs.build.outputs.artifact }}
+
+  mobile_2:
+    name: mobile shard 2
+    needs: build
+    if: needs.build.outputs.mode == 'full'
+    uses: ./.github/workflows/browser-shard.yml
+    permissions:
+      contents: read
+    with:
+      project: mobile
+      shard: 2
+      mode: ${{ needs.build.outputs.mode }}
+      specs: ${{ needs.build.outputs.specs }}
+      artifact: ${{ needs.build.outputs.artifact }}
+
+  regression:
+    name: Application regression
+    needs: [build, desktop_1, desktop_2, mobile_1, mobile_2]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: node .github/scripts/regression-gate.mjs
+        env:
+          REGRESSION_NEEDS: ${{ toJSON(needs) }}

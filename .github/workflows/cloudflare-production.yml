@@ -13,13 +13,16 @@ env:
   WRANGLER_SEND_METRICS: false
 
 jobs:
-  validate:
+  build:
+    name: Build and package production once
     if: github.repository == 'AntonioToni/ksp-deltav' && github.ref == 'refs/heads/main' && vars.CLOUDFLARE_PRODUCTION_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 20
     outputs:
       artifact: ${{ steps.upload.outputs.artifact-id }}
       attempt: ${{ steps.identity.outputs.attempt }}
+      mode: full
+      specs: '[]'
     steps:
       - uses: actions/checkout@v6
         with:
@@ -30,7 +33,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
-      - run: npx tsc -b
       - run: npm test
       - run: npm run test:deployment
       - run: npm run build
@@ -38,26 +40,8 @@ jobs:
         run: node .github/scripts/cloudflare-build.mjs stamp production
         env:
           CF_SOURCE_SHA: ${{ github.sha }}
-      - run: npx playwright install --with-deps chromium
-      - id: browser
-        name: Test the same static snapshot in both browser projects
-        run: |
-          npx playwright test --config=playwright.production.config.ts --project=desktop --output=test-results/desktop
-          npx playwright test --config=playwright.production.config.ts --project=mobile --output=test-results/mobile
-      # This job has no deployment environment or Cloudflare credentials. Keep
-      # browser diagnostics separate from the static artifact consumed by deploy.
-      - name: Retain failed Playwright diagnostics
-        if: failure() && steps.browser.outcome == 'failure'
-        uses: actions/upload-artifact@v6
-        with:
-          name: cloudflare-playwright-failures-${{ github.sha }}-${{ github.run_attempt }}
-          path: |
-            test-results/**/trace.zip
-            test-results/**/error-context.md
-          if-no-files-found: ignore
-          retention-days: 7
       - id: identity
-        name: Verify and package the browser-tested snapshot
+        name: Verify and package the immutable snapshot
         run: |
           node .github/scripts/cloudflare-build.mjs package production
           echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
@@ -71,9 +55,86 @@ jobs:
           retention-days: 90
           if-no-files-found: error
 
+  desktop_1:
+    name: desktop shard 1
+    needs: build
+    uses: ./.github/workflows/browser-shard.yml
+    permissions:
+      contents: read
+      actions: read
+    with:
+      project: desktop
+      shard: 1
+      mode: ${{ needs.build.outputs.mode }}
+      specs: ${{ needs.build.outputs.specs }}
+      artifact: ${{ needs.build.outputs.artifact }}
+      production-attempt: ${{ needs.build.outputs.attempt }}
+
+  desktop_2:
+    name: desktop shard 2
+    needs: build
+    uses: ./.github/workflows/browser-shard.yml
+    permissions:
+      contents: read
+      actions: read
+    with:
+      project: desktop
+      shard: 2
+      mode: ${{ needs.build.outputs.mode }}
+      specs: ${{ needs.build.outputs.specs }}
+      artifact: ${{ needs.build.outputs.artifact }}
+      production-attempt: ${{ needs.build.outputs.attempt }}
+
+  mobile_1:
+    name: mobile shard 1
+    needs: build
+    uses: ./.github/workflows/browser-shard.yml
+    permissions:
+      contents: read
+      actions: read
+    with:
+      project: mobile
+      shard: 1
+      mode: ${{ needs.build.outputs.mode }}
+      specs: ${{ needs.build.outputs.specs }}
+      artifact: ${{ needs.build.outputs.artifact }}
+      production-attempt: ${{ needs.build.outputs.attempt }}
+
+  mobile_2:
+    name: mobile shard 2
+    needs: build
+    uses: ./.github/workflows/browser-shard.yml
+    permissions:
+      contents: read
+      actions: read
+    with:
+      project: mobile
+      shard: 2
+      mode: ${{ needs.build.outputs.mode }}
+      specs: ${{ needs.build.outputs.specs }}
+      artifact: ${{ needs.build.outputs.artifact }}
+      production-attempt: ${{ needs.build.outputs.attempt }}
+
+  regression:
+    name: Production regression
+    needs: [build, desktop_1, desktop_2, mobile_1, mobile_2]
+    if: always() && github.repository == 'AntonioToni/ksp-deltav' && github.ref == 'refs/heads/main' && vars.CLOUDFLARE_PRODUCTION_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: node .github/scripts/regression-gate.mjs
+        env:
+          REGRESSION_NEEDS: ${{ toJSON(needs) }}
+
   deploy:
-    needs: validate
-    if: vars.CLOUDFLARE_PRODUCTION_ENABLED == 'true'
+    needs: [build, regression]
+    if: needs.regression.result == 'success' && vars.CLOUDFLARE_PRODUCTION_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
@@ -94,8 +155,8 @@ jobs:
       - uses: actions/github-script@v8
         name: Verify and extract the exact validated artifact
         env:
-          CF_ARTIFACT: ${{ needs.validate.outputs.artifact }}
-          CF_ATTEMPT: ${{ needs.validate.outputs.attempt }}
+          CF_ARTIFACT: ${{ needs.build.outputs.artifact }}
+          CF_ATTEMPT: ${{ needs.build.outputs.attempt }}
         with:
           script: |
             const { prepareProduction } = await import('${{ github.workspace }}/.github/scripts/cloudflare-ci.mjs');

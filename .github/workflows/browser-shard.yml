@@ -1,0 +1,83 @@
+name: Browser regression shard
+
+on:
+  workflow_call:
+    inputs:
+      project:
+        required: true
+        type: string
+      shard:
+        required: true
+        type: number
+      mode:
+        required: true
+        type: string
+      specs:
+        required: true
+        type: string
+      artifact:
+        required: true
+        type: string
+      production-attempt:
+        type: string
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VITE_DEPLOY_TARGET: cloudflare
+      WRANGLER_SEND_METRICS: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - uses: actions/github-script@v8
+        name: Verify and extract the exact production artifact
+        if: github.event_name != 'pull_request'
+        env:
+          CF_ARTIFACT: ${{ inputs.artifact }}
+          CF_ATTEMPT: ${{ inputs.production-attempt }}
+        with:
+          script: |
+            const { prepareProduction } = await import(`${process.cwd()}/.github/scripts/cloudflare-ci.mjs`);
+            await prepareProduction({ github, context, core }, { sha: context.sha, artifactId: process.env.CF_ARTIFACT, attempt: process.env.CF_ATTEMPT });
+      - uses: actions/download-artifact@v7
+        name: Download this run's PR build
+        if: github.event_name == 'pull_request'
+        with:
+          artifact-ids: ${{ inputs.artifact }}
+          path: dist
+      - run: npx playwright install --with-deps chromium
+      - name: Run the selected browser shard
+        id: browser
+        env:
+          REGRESSION_MODE: ${{ inputs.mode }}
+          REGRESSION_SPECS: ${{ inputs.specs }}
+          REGRESSION_PROJECT: ${{ inputs.project }}
+          REGRESSION_SHARD: ${{ format('{0}/{1}', inputs.shard, inputs.mode == 'full' && 2 || 1) }}
+        run: node .github/scripts/run-regression-shard.mjs
+      - name: Confirm production assets stayed unchanged
+        if: github.event_name != 'pull_request'
+        run: |
+          node --input-type=module <<'JS'
+          import { readFile } from 'node:fs/promises'
+          import { join } from 'node:path'
+          import { verifySite } from './.github/scripts/cloudflare-build.mjs'
+          const manifest = JSON.parse(await readFile(join(process.env.RUNNER_TEMP, 'cloudflare-production', 'build.json'), 'utf8'))
+          await verifySite('dist', manifest)
+          JS
+      - name: Retain failed Playwright diagnostics
+        if: failure() && steps.browser.outcome == 'failure'
+        uses: actions/upload-artifact@v6
+        with:
+          name: browser-failures-${{ inputs.project }}-${{ inputs.shard }}-${{ github.run_attempt }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
