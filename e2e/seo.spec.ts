@@ -119,12 +119,12 @@ test('serves the current 1280 by 640 social banner from the actual deployment ba
 
 test('publishes stable square PNG and SVG favicons', async ({ page, request }) => {
   await page.goto('./')
-  const icons = page.locator('head link[rel="icon"]')
+  const icons = page.locator('head link[rel~="icon"]')
   await expect(icons).toHaveCount(2)
-  await expect(page.locator('head link[rel="icon"][type="image/png"]')).toHaveAttribute('href', '/favicon-96.png')
-  await expect(page.locator('head link[rel="icon"][type="image/png"]')).toHaveAttribute('sizes', '96x96')
+  await expect(page.locator('head link[rel="shortcut icon"][type="image/png"]')).toHaveAttribute('href', '/assets/favicon-96.png')
+  await expect(page.locator('head link[rel="shortcut icon"][type="image/png"]')).toHaveAttribute('sizes', '96x96')
   await expect(page.locator('head link[rel="icon"][type="image/svg+xml"]')).toHaveAttribute('href', '/favicon.svg')
-  const png = await request.get('favicon-96.png')
+  const png = await request.get('assets/favicon-96.png')
   await expect(png).toBeOK()
   expect(png.headers()['content-type']).toContain('image/png')
   const bytes = await png.body()
