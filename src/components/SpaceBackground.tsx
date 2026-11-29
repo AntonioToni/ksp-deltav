@@ -1,4 +1,5 @@
 import { Box } from '@mui/material'
+import type { RefObject } from 'react'
 import { surfaces } from '../theme'
 
 const warmColors = { yellow: '#f4d88a', orange: '#e9aa78', red: '#d99088' } as const
@@ -31,7 +32,7 @@ const stars = [
   [75.3, 70.4, 2, .52, warmColors.red], [91.2, 11.8, 1.5, .54, warmColors.orange],
 ] as const
 
-export default function SpaceBackground() {
+export default function SpaceBackground({ starfield }: { starfield: RefObject<HTMLDivElement | null> }) {
   return (
     <Box
       aria-hidden="true"
@@ -41,14 +42,17 @@ export default function SpaceBackground() {
         backgroundImage: `radial-gradient(ellipse at 22% 12%, ${surfaces.sky}, transparent 75%)`,
       }}
     >
-      {stars.map(([left, top, size, opacity, color = '#d6e6ff']) => (
-        <Box
-          key={`${left}-${top}`}
-          component="span"
-          sx={{ position: 'absolute', borderRadius: '50%', bgcolor: color }}
-          style={{ left: `${left}%`, top: `${top}%`, width: size, height: size, opacity }}
-        />
-      ))}
+      {/* Bleed beyond the clipped sky so bounded pans keep its edges covered. */}
+      <Box ref={starfield} data-map-starfield sx={{ position: 'absolute', inset: '-12%' }}>
+        {stars.map(([left, top, size, opacity, color = '#d6e6ff']) => (
+          <Box
+            key={`${left}-${top}`}
+            component="span"
+            sx={{ position: 'absolute', borderRadius: '50%', bgcolor: color }}
+            style={{ left: `${left}%`, top: `${top}%`, width: Math.min(size, 1.5), height: Math.min(size, 1.5), opacity: opacity * .8 }}
+          />
+        ))}
+      </Box>
     </Box>
   )
 }
