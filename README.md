@@ -4,7 +4,8 @@
 
 A browser-based Delta-V and CommNet planner for **Kerbal Space Program**.
 Plan mission budgets, compare routes, design relay constellations, and estimate
-single-link antenna performance.
+CommNet signal strength and Kerbalism science rates for direct links and
+manually configured relay paths.
 
 Supports **Stock**, **Outer Planets Mod (OPM)**, **Real Solar System (RSS)**,
 **Stock/OPM + Kcalbeloh**, and custom JSON planet packs.
@@ -24,13 +25,16 @@ Supports **Stock**, **Outer Planets Mod (OPM)**, **Real Solar System (RSS)**,
   wormhole configurations, and importable custom planet packs.
 - **Relay constellations:** estimate equatorial coverage, antenna reach, local
   signal strength, and resonant deployment burns.
-- **Interplanetary signals:** compare the estimated orbital signal envelope for a
-  direct link or manually configured relay path, or simulate an in-game date.
+- **Interplanetary signals:** explore orbital signal envelopes or conservative
+  separation and performance bounds for direct links and paths with up to
+  three intermediate relays. Simulate selected orbital positions or an
+  in-game date using supported orbital elements.
 - **Radio setups:** Stock CommNet, RSS configurations, Probes Before Crew
   (PBC), and optional Kerbalism signal-efficiency and science-rate estimates.
   Configure antenna arrays or custom powers to match your installation.
-- **Accessible controls:** responsive map, keyboard and touch selection,
-  full-screen CommNet planning on phones, and reduced-motion support.
+- **Accessible controls:** responsive maps with zoom, pan and fit-to-view,
+  keyboard and touch selection, full-screen CommNet planning on phones, and
+  reduced-motion support.
 
 For the full feature list, configuration steps, and worked examples,
 see the **[user guide](docs/USER_GUIDE.md)**.
@@ -44,7 +48,8 @@ see the **[user guide](docs/USER_GUIDE.md)**.
 3. Adjust **Redundancy**, inspect the **Breakdown**, and optionally configure
    **Landing & Capture** assumptions.
 4. Open **Relays** to plan a local satellite ring, or switch to **Signals**
-   to compare an individual interplanetary link and its antennas.
+   to compare a direct link and a manually configured relay path. Use Basic
+   for an overview or Advanced to simulate selected orbital positions.
 
 No installation, account, backend, or API credentials are required.
 
@@ -56,9 +61,12 @@ flights**: real launch windows, plane-change optimization, gravity assists,
 vehicle performance, and other mission details may change the required budget.
 
 Signals evaluates the direct link or manually configured relay path you
-select. KSP chooses its own route in flight. Craft altitude, local horizons,
-some blocking conditions, and hardware state can affect in-game signals and
-science throughput.
+select. KSP chooses its own route in flight. Orbital envelopes sample possible
+configurations; conservative cross-parent bounds describe potential before
+obstruction, not guaranteed connectivity. Date simulations propagate supported
+orbital elements at a shared UT rather than importing a live save. Craft
+altitude, local horizons, blocking conditions, and hardware state can affect
+in-game signals and science throughput.
 
 Match the radio profile and Advanced settings to your installed mods and game
 difficulty. See [Data and assumptions](docs/DATA.md),
@@ -108,7 +116,7 @@ For planned work, browse the
 [GitHub milestones](https://github.com/AntonioToni/ksp-deltav/milestones)
 and [issues](https://github.com/AntonioToni/ksp-deltav/issues).
 Longer-term ideas include additional planet packs and non-equatorial relay
-constellations with complete multi-hop communication paths.
+constellations, beyond the current manually configured signal paths.
 
 Suggestions, bug reports, and contributions are welcome through
 [GitHub issues](https://github.com/AntonioToni/ksp-deltav/issues) and pull requests.

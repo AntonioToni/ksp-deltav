@@ -2,16 +2,37 @@
 
 ## Unreleased
 
-### CommNet Signals
+### CommNet Signals and radio profiles
 
+- Compare estimated orbital signal envelopes for direct links and manually configured paths with up to three intermediate relays. Best available path compares the direct link with the configured chain by modeled CommNet signal; Forced relay path uses the configured order.
+- Use supported elliptical and inclined orbits, or retain circular reference geometry. Advanced can simulate relative phase or a selected in-game date with supported orbital elements.
 - Basic shows conservative separation and radio bounds for supported links across orbital parents, with individual estimates for each relay hop. These bounds describe distance-based potential before obstruction.
 - Advanced can sweep a selected planet or moon orbit while carrying its descendants. The in-game date overview uses a shared UT for every hop and the direct link, and retains longer planetary variation on routes that include fast moons.
+- Separate raw CommNet strength from Kerbalism transmission efficiency. Display science rates in decimal B/s, kB/s, MB/s or GB/s; keep the minimum-rate configuration in bit/s.
+- Add Probes Before Crew 3.3.2 radio profiles, optional Kerbalism support and a configurable DSN modifier.
+
+### Maps and interface
+
+- Add map zoom, pan and fit-to-view controls, including keyboard and touch navigation.
+- Refine Kcalbeloh regional maps and the combined All systems view.
+- Refresh the mission controls and Network, Deployment and Signals views, and improve usability on small screens.
+- Show the best and worst modeled local surface-link performance across a constellation's rotation.
+- Simplify the map background to a navy gradient and introduce consistent planet-and-orbit branding.
+
+### Search and documentation
+
+- Refresh search and social descriptions, site-name structured data and the JavaScript-independent introduction to match supported features.
+- Provide SVG and 96×96 PNG favicons at stable URLs.
+- Keep a concise README with a dedicated user guide, contributing guidelines and structured issue templates.
 
 ### Hosting and privacy
 
-- The canonical planner URL is now **[ksp.antoniotoni.com](https://ksp.antoniotoni.com/)**. The former GitHub Pages address will redirect to it after the separately approved cutover.
-- Browser-local data does not move between origins. Before the old app is replaced, open [the legacy planner](https://antoniotoni.github.io/ksp-deltav/), choose each saved custom pack under **Custom packs**, select **Use**, then **Export current pack**. Import the JSON files on the new host and reselect your relay planner mode. Existing exports remain usable. Do not clear the old site's data before exporting.
+- Host the canonical planner at **[ksp.antoniotoni.com](https://ksp.antoniotoni.com/)** using Cloudflare Workers Static Assets. The former GitHub Pages address now serves a legacy redirect.
+- Browser-local data does not move between origins. Import previously exported custom-pack JSON files on the canonical host and reselect your relay planner mode. The redirected legacy address no longer provides the old application's export interface. Do not clear legacy browser storage if you still need to recover data.
 - Cloudflare infrastructure traffic analytics replace browser analytics. There is no client-side analytics script or tracking event collection. See [Privacy](docs/PRIVACY.md).
+- Validate PRs and production using desktop/mobile regression checks; production deploys the exact tested artifact and verifies the live receipt. Native PR previews use separate origins and indexing safeguards.
+
+These are planning estimates, not flight trajectories or automatic in-game network routing. See the [relay guide](docs/RELAYS.md) and [validation record](docs/VALIDATION.md) for model limits and evidence. Final release validation remains pending.
 
 ## 1.1.0 — 16 November 2026
 
