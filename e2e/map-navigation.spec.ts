@@ -8,6 +8,21 @@ const zoomIn = (page: Page) => button(page, 'Zoom in')
 const zoomOut = (page: Page) => button(page, 'Zoom out')
 const fit = (page: Page) => button(page, 'Fit map to view')
 const box = (page: Page) => svg(page).evaluate(el => el.getAttribute('viewBox')!.split(' ').map(Number))
+
+// An approximate width assertion can pass during the final frames of a zoom.
+// Wait for the expected endpoint and an unchanged viewBox across rendered frames
+// before taking a snapshot that will be compared with exact equality.
+async function waitForSettledZoom(page: Page, expectedWidth: number) {
+  await expect.poll(() => svg(page).evaluate(async (el, width) => {
+    const initial = el.getAttribute('viewBox')!
+    if (Math.abs(Number(initial.split(' ')[2]) - width) > 1e-8) return false
+    for (let frame = 0; frame < 3; frame++) {
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+      if (el.getAttribute('viewBox') !== initial) return false
+    }
+    return true
+  }, expectedWidth)).toBe(true)
+}
 const screenToMap = (page: Page, p: { x: number; y: number }) => svg(page).evaluate((el, p) => {
   const projected = new DOMPoint(p.x, p.y).matrixTransform((el as SVGSVGElement).getScreenCTM()!.inverse())
   return { x: projected.x, y: projected.y }
@@ -44,7 +59,7 @@ test('wheel zoom anchors to the pointer and preserves browser zoom gestures', as
   // Chromium scales a physical wheel delta by device pixel ratio in the mobile project.
   const delta = Number(await viewport(page).getAttribute('data-test-wheel-delta'))
   const wheelZoom = Math.exp(-delta * .004)
-  await expect.poll(async () => (await box(page))[2]).toBeCloseTo(full[2]! / wheelZoom)
+  await waitForSettledZoom(page, full[2]! / wheelZoom)
   const anchored = await screenToMap(page, pointer)
   expect(anchored.x).toBeCloseTo(target.x)
   expect(anchored.y).toBeCloseTo(target.y)
@@ -52,6 +67,7 @@ test('wheel zoom anchors to the pointer and preserves browser zoom gestures', as
   const zoomed = await box(page)
   const intercepted = await viewport(page).evaluate(el => !el.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, ctrlKey: true, cancelable: true })))
   expect(intercepted).toBe(false)
+  await waitForSettledZoom(page, zoomed[2]!)
   expect(await box(page)).toEqual(zoomed)
   await expect(zoomOut(page)).toBeEnabled()
   await zoomOut(page).click()
@@ -118,7 +134,7 @@ test('preserves the camera and route geometry across mission changes and a respo
   const initial = await edges()
   const fitted = await box(page)
   await zoomIn(page).click()
-  await expect.poll(async () => (await box(page))[2]).toBeCloseTo(fitted[2]! / 1.4)
+  await waitForSettledZoom(page, fitted[2]! / 1.4)
   const camera = await box(page)
   expect(await edges()).toEqual(initial)
   await expect(total).toHaveText('5,120 m/s')
