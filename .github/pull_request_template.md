@@ -42,4 +42,6 @@
 - [ ] I have added or updated relevant tests and documentation, where applicable.
 - [ ] I have followed the [contributing guidelines](https://github.com/AntonioToni/ksp-deltav/blob/main/CONTRIBUTING.md).
 
-<!-- Remove optional sections that do not apply. Do not include secrets or private information. -->
+- [ ] I have checked attachments, screenshots, logs and changes for credentials and private information.
+
+<!-- Remove optional sections that do not apply. This PR and its attachments are public. Report security vulnerabilities according to SECURITY.md rather than posting exploit details here. -->

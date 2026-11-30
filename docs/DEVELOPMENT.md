@@ -769,14 +769,15 @@ changing those fixture values to match a different geometry.
 
 ## Cloudflare deployment
 
-Production uses Workers Static Assets at <https://ksp.antoniotoni.com/>. The [production workflow](../.github/workflows/cloudflare-production.yml) validates the same immutable static snapshot in both desktop and mobile projects before a protected version-only deployment. Native Cloudflare previews use a separate HTTPS origin for each trusted PR; fork PRs receive read-only validation only. See the [deployment guide](DEPLOYMENT.md) for credentials, provenance, approvals, rollback, and preview lifecycle.
+Production uses Workers Static Assets at <https://ksp.antoniotoni.com/>. The [production workflow](../.github/workflows/cloudflare-production.yml) validates the same immutable static snapshot in both desktop and mobile projects before a protected version-only deployment. Native Cloudflare previews use a separate HTTPS origin for each trusted PR; fork PRs receive read-only validation only. See the [deployment guide](DEPLOYMENT.md) for local validation, provenance, deployment safeguards and preview lifecycle.
 
 The legacy GitHub Pages address remains reachable via the separately approved, manually dispatched [redirect workflow](../.github/workflows/legacy-pages.yml). It does not host application builds or PR previews after cutover.
 
 ## Discoverability and social previews
 
 `index.html` contains the page title and description, the canonical Cloudflare URL,
-Open Graph and Twitter card metadata, and Schema.org `WebApplication` JSON-LD.
+Open Graph and Twitter card metadata, and Schema.org `WebSite` and
+`WebApplication` JSON-LD.
 Keep those descriptions aligned with the supported planning estimates. The
 initial HTML also contains a visible introduction and guide links, served to
 visitors and crawlers alike. React replaces that content with the interactive
@@ -807,12 +808,8 @@ and omits production's structured search listing and sitemap. See the
 [deployment guide](DEPLOYMENT.md#native-preview-lifecycle). These public review
 links are not private staging environments.
 
-The repository owner can optionally add
-`https://ksp.antoniotoni.com/` as a **URL-prefix property** in Google
-Search Console. Verify it using the service's actual HTML meta tag in
-`index.html`, or its verification HTML file in `public/`, and deploy that
-change. Then submit
-<https://ksp.antoniotoni.com/sitemap.xml>. These public verification
-values come from Search Console; no placeholder token is included in the app.
-Sitemap submission requests discovery and does not guarantee indexing or a
-particular search ranking.
+The canonical sitemap is available at
+<https://ksp.antoniotoni.com/sitemap.xml>. The maintainer manages Search Console
+verification and sitemap submission separately. Sitemap submission requests
+discovery and does not guarantee indexing or a particular search ranking.
+Keep the stable SVG and 96×96 PNG favicon URLs crawlable.

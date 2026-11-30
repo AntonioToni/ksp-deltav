@@ -7,6 +7,7 @@ body:
     attributes:
       value: |
         Thanks for helping improve KSP Delta-V Planner! Please [search existing issues](https://github.com/AntonioToni/ksp-deltav/issues?q=is%3Aissue) first.
+        Issues and attachments are public. For security vulnerabilities, follow the [security policy](https://github.com/AntonioToni/ksp-deltav/security/policy). Redact credentials, personal information and sensitive logs before posting.
         For incorrect numerical estimates or planetary data, use the **Calculation or data inconsistency** form instead.
   - type: dropdown
     id: area
