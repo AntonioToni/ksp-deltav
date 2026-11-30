@@ -6,7 +6,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Use this form for numerical or data discrepancies. Check the [data and assumptions](https://github.com/AntonioToni/ksp-deltav/blob/main/docs/DATA.md) and [relay reference](https://github.com/AntonioToni/ksp-deltav/blob/main/docs/RELAYS.md) first: the planner uses reference estimates, not simulated flights or complete relay paths.
+        Use this form for numerical or data discrepancies. Check the [data and assumptions](https://github.com/AntonioToni/ksp-deltav/blob/main/docs/DATA.md) and [relay reference](https://github.com/AntonioToni/ksp-deltav/blob/main/docs/RELAYS.md) first: the planner uses reference estimates, not simulated flights or automatic in-game network routing.
+        Issues and attachments are public. For security vulnerabilities, follow the [security policy](https://github.com/AntonioToni/ksp-deltav/security/policy). Redact credentials, personal information and sensitive logs before posting.
         Please [search existing issues](https://github.com/AntonioToni/ksp-deltav/issues?q=is%3Aissue) for similar reports.
   - type: dropdown
     id: area

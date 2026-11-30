@@ -6,6 +6,7 @@ body:
     attributes:
       value: |
         Not sure where your issue belongs? That's fine! You can ask here.
+        Issues and attachments are public. For security vulnerabilities, follow the [security policy](https://github.com/AntonioToni/ksp-deltav/security/policy). Redact credentials, personal information and sensitive logs before posting.
         The [user guide](https://github.com/AntonioToni/ksp-deltav/blob/main/docs/USER_GUIDE.md) may already answer your question. Please also [check existing issues](https://github.com/AntonioToni/ksp-deltav/issues?q=is%3Aissue).
   - type: dropdown
     id: category

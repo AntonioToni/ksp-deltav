@@ -85,6 +85,7 @@ difficulty. See [Data and assumptions](docs/DATA.md),
 | [Developer guide](docs/DEVELOPMENT.md) | Architecture, development, and testing |
 | [Deployment guide](docs/DEPLOYMENT.md) | Cloudflare production, native previews and legacy redirect |
 | [Privacy](docs/PRIVACY.md) | Hosting request data, analytics and browser storage |
+| [Security policy](SECURITY.md) | Private vulnerability reporting and disclosure |
 | [Changelog](CHANGELOG.md) | Release history |
 
 ## Run locally

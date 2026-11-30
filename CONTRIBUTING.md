@@ -18,6 +18,12 @@ suggesting improvements, and fixing documentation are all valuable.
 
 ## Reporting issues and suggesting features
 
+Issues, pull requests and their attachments are public. For suspected security
+vulnerabilities, follow the [security policy](SECURITY.md) instead of posting
+technical details publicly. Redact personal information, credentials, local
+paths and sensitive log data before sharing screenshots, logs or configuration
+files.
+
 Use the [issue template chooser](https://github.com/AntonioToni/ksp-deltav/issues/new/choose)
 to find the right form:
 
@@ -140,7 +146,7 @@ Keep each PR focused on one issue or coherent change. In the description:
 - Provide screenshots for UI changes or reference comparisons for numerical
   changes.
 
-Cloudflare root-preview validation runs with read-only access for all PRs. Native previews are published for eligible same-repository branches. GitHub Pages is retained for the legacy redirect only after cutover. See the [deployment guide](docs/DEPLOYMENT.md).
+Cloudflare root-preview validation runs with read-only access for all PRs. Native previews are published for eligible same-repository branches. GitHub Pages is retained for the legacy redirect only. See the [deployment guide](docs/DEPLOYMENT.md).
 
 A maintainer will review the proposed changes before merging. Be open to
 feedback and follow-up changes; inclusion in a particular release is not

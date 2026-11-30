@@ -7,6 +7,7 @@ body:
     attributes:
       value: |
         Thanks for your suggestion! Please [search existing issues](https://github.com/AntonioToni/ksp-deltav/issues?q=is%3Aissue) first to see whether your idea is already planned.
+        Issues and attachments are public. For security vulnerabilities, follow the [security policy](https://github.com/AntonioToni/ksp-deltav/security/policy). Redact credentials, personal information and sensitive logs before posting.
   - type: dropdown
     id: area
     attributes:

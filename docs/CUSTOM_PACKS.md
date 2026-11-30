@@ -36,8 +36,13 @@ between visits.
 
 ### Moving from GitHub Pages
 
-Browser storage is origin-bound. Before the legacy planner at
-<https://antoniotoni.github.io/ksp-deltav/> is replaced with a redirect, export each saved pack using **Use** and **Export current pack**. Import the files at <https://ksp.antoniotoni.com/>. The Basic/Advanced relay mode must be selected again. Do not clear the old site's data before exporting; it is not copied automatically.
+Browser storage is origin-bound. The legacy address now redirects to
+<https://ksp.antoniotoni.com/> and no longer provides the old export interface.
+Import any previously exported pack JSON files on the canonical host, and
+reselect the Basic/Advanced relay mode. Old browser data is not transferred
+automatically. If you still need to recover packs from the old origin, do not
+clear its site data; ask the maintainer for recovery guidance without posting
+private data publicly.
 
 Each file can be at most **1 MiB**, with at most **100 bodies**, **400 states**,
 and **1,000 maneuvers**. Up to **five custom packs** can be stored. Each pack can
