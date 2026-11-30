@@ -110,10 +110,14 @@ Production uses the canonical custom domain; the retired production
 `workers.dev` alias stays disabled while native preview hosts remain enabled.
 Routing changes are separate from routine version deployment.
 
-Cloudflare infrastructure analytics provide aggregate hosting statistics.
-There is no application analytics script or tracking event collection.
-Automated tests use local builds or previews. See [Privacy](PRIVACY.md)
-for request-data processing and browser storage.
+Cloudflare HTTP Traffic Analytics provide aggregate hosting statistics. Cloudflare
+Web Analytics may inject a RUM beacon on the public production host for eligible
+visitors; retain the configured EEA, UK and Switzerland exclusion. Reports are
+filtered to the canonical hostname. No analytics script is embedded in the app,
+and no custom tracking events are sent. Local builds and native previews must
+remain free of browser analytics; preserve the preview CSP, including the ban
+on outbound connections. Verify live previews independently of local builds.
+See [Privacy](PRIVACY.md) for request-data processing and browser storage.
 
 Browser local storage is origin-bound. Existing custom-pack exports can be
 imported on the canonical host; saved data from the old origin is not copied

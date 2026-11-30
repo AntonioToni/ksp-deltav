@@ -29,7 +29,7 @@
 
 - Host the canonical planner at **[ksp.antoniotoni.com](https://ksp.antoniotoni.com/)** using Cloudflare Workers Static Assets. The former GitHub Pages address now serves a legacy redirect.
 - Browser-local data does not move between origins. Import previously exported custom-pack JSON files on the canonical host and reselect your relay planner mode. The redirected legacy address no longer provides the old application's export interface. Do not clear legacy browser storage if you still need to recover data.
-- Cloudflare infrastructure traffic analytics replace browser analytics. There is no client-side analytics script or tracking event collection. See [Privacy](docs/PRIVACY.md).
+- Replace GoatCounter with Cloudflare HTTP Traffic Analytics and Web Analytics for eligible production visits. Cloudflare may inject a browser performance beacon; EEA, UK and Swiss visitors are excluded from RUM. No application-embedded analytics script or custom tracking events. See [Privacy](docs/PRIVACY.md).
 - Validate PRs and production using desktop/mobile regression checks; production deploys the exact tested artifact and verifies the live receipt. Native PR previews use separate origins and indexing safeguards.
 
 These are planning estimates, not flight trajectories or automatic in-game network routing. See the [relay guide](docs/RELAYS.md) and [validation record](docs/VALIDATION.md) for model limits and evidence. Final release validation remains pending.

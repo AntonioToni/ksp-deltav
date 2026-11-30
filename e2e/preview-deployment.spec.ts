@@ -228,7 +228,9 @@ test('enforces preview analytics restrictions for outbound scripts and both remo
   expect(escapedRequests).toEqual([])
 })
 
-test('does not load browser analytics during planner use', async ({ page }) => {
+// Local builds must not embed analytics; live native previews must not load a beacon.
+// Production edge-injected RUM is managed separately and is not exercised here.
+test('keeps test builds free of browser analytics and discloses production RUM', async ({ page }) => {
   const attempted: string[] = []
   await page.route(/(gc\.zgo\.at|goatcounter\.com|cloudflareinsights\.com|\/cdn-cgi\/rum)/, route => {
     attempted.push(route.request().url())
@@ -244,6 +246,9 @@ test('does not load browser analytics during planner use', async ({ page }) => {
   const assumptions = page.getByRole('tabpanel', { name: 'Sources & assumptions' })
   await expect(assumptions.getByRole('heading', { name: 'Privacy', exact: true })).toBeVisible()
   await expect(assumptions.getByRole('link', { name: 'Cloudflare’s privacy policy' })).toHaveAttribute('href', 'https://www.cloudflare.com/privacypolicy/')
+  await expect(assumptions.getByText('On the public production site, Cloudflare Web Analytics', { exact: false })).toBeVisible()
+  await expect(assumptions.getByText('Visitors estimated to be in the EEA, UK or Switzerland are excluded', { exact: false })).toBeVisible()
+  await expect(assumptions.getByRole('link', { name: 'Cloudflare’s RUM documentation' })).toHaveAttribute('href', 'https://developers.cloudflare.com/speed/observatory/rum-beacon/')
   expect(attempted).toEqual([])
 })
 
