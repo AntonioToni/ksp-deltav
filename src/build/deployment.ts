@@ -1,4 +1,4 @@
-import { PRODUCTION_INDEXING_HTML } from './productionIndexing'
+import { PRODUCTION_INDEXING_HTML } from './productionIndexing.ts'
 
 export interface DeploymentContext {
   basePath: string

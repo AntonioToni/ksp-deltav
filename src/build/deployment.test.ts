@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import indexHtml from '../../index.html?raw'
 import { describe, expect, it } from 'vitest'
 import { DEPLOYMENT_HEAD_SLOT, deploymentHeaders, deploymentHtml, deploymentRobots, PREVIEW_CONTENT_SECURITY_POLICY, resolveDeploymentContext } from './deployment'
 
@@ -32,7 +32,7 @@ describe('Cloudflare deployment build context', () => {
   })
 
   it('marks production HTML and adds preview safeguards before resources', () => {
-    const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8')
+    const html = indexHtml
     expect(html).not.toContain('application/ld+json')
     expect(html).not.toContain('name="robots"')
     const prod = deploymentHtml(html, production)
