@@ -21,11 +21,11 @@ jobs:
       WRANGLER_SEND_METRICS: false
       CF_SOURCE_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 2
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
           cache: npm
@@ -47,7 +47,7 @@ jobs:
           VITE_PREVIEW_PR_NUMBER: ${{ github.event.pull_request.number }}
         run: node .github/scripts/cloudflare-build.mjs package preview
       - if: github.event.pull_request.head.repo.full_name == github.repository
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: cloudflare-preview-pr-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}-${{ github.run_attempt }}
           path: cloudflare-build-artifact/
