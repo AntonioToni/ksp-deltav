@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { deploymentHeaders, deploymentHtml, deploymentRobots, PREVIEW_CONTENT_SECURITY_POLICY, resolveDeploymentContext } from './deployment'
+import { DEPLOYMENT_HEAD_SLOT, deploymentHeaders, deploymentHtml, deploymentRobots, PREVIEW_CONTENT_SECURITY_POLICY, resolveDeploymentContext } from './deployment'
 
 const production = resolveDeploymentContext({ production: true })
 const preview = resolveDeploymentContext({ production: true, previewPRNumber: '24' })
@@ -31,28 +32,42 @@ describe('Cloudflare deployment build context', () => {
   })
 
   it('marks production HTML and adds preview safeguards before resources', () => {
-    const html = '<html><head><meta name="robots" content="index, follow" /><script src="/assets/app.js"></script><script type="application/ld+json">{"@type":"WebApplication"}</script><script type="application/ld+json">{"@type":"WebSite"}</script></head><body></body></html>'
+    const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8')
+    expect(html).not.toContain('application/ld+json')
+    expect(html).not.toContain('name="robots"')
     const prod = deploymentHtml(html, production)
     expect(prod).toContain('content="cloudflare-production"')
-    expect(prod).toContain('content="index, follow"')
+    expect(prod).toContain('content="index, follow, max-image-preview:large"')
     expect(prod).toContain('application/ld+json')
     expect(prod).not.toContain('Content-Security-Policy')
     expect(prod.match(/application\/ld\+json/g)).toHaveLength(2)
     const result = deploymentHtml(html, preview)
     expect(result).toContain('content="noindex, nofollow, noarchive"')
-    expect(result).not.toContain('content="index, follow"')
+    expect(result).not.toContain('content="index, follow, max-image-preview:large"')
     expect(result).not.toContain('application/ld+json')
     expect(result).toContain('name="ksp-preview-pr" content="24"')
+    expect(result.indexOf('Content-Security-Policy')).toBeLessThan(result.indexOf('<link'))
     expect(result.indexOf('Content-Security-Policy')).toBeLessThan(result.indexOf('<script'))
+    expect(prod).not.toContain(DEPLOYMENT_HEAD_SLOT)
+    expect(result).not.toContain(DEPLOYMENT_HEAD_SLOT)
+    expect(result.match(/name="robots"/g)).toHaveLength(1)
+    expect(prod.match(/name="robots"/g)).toHaveLength(1)
+    expect(result).toContain('<script type="module" src="/src/main.tsx"></script>')
+    expect(result).toContain('href="https://ksp.antoniotoni.com/"')
     expect(result).toContain(PREVIEW_CONTENT_SECURITY_POLICY)
     expect(PREVIEW_CONTENT_SECURITY_POLICY).toContain("connect-src 'none'")
     expect(PREVIEW_CONTENT_SECURITY_POLICY).toContain("script-src 'self'")
   })
 
-  it('inserts noindex even when a future template has no existing robots meta', () => {
-    expect(deploymentHtml('<html><head></head><body></body></html>', preview)).toContain('content="noindex, nofollow, noarchive"')
+  it('inserts noindex into the explicit deployment slot', () => {
+    expect(deploymentHtml(`<html><head>${DEPLOYMENT_HEAD_SLOT}</head><body></body></html>`, preview)).toContain('content="noindex, nofollow, noarchive"')
     expect(deploymentRobots(preview)).toBe('User-agent: *\nDisallow: /\n')
     expect(deploymentRobots(production)).toBe('User-agent: *\nSitemap: https://ksp.antoniotoni.com/sitemap.xml\n')
+  })
+  it.each(['', DEPLOYMENT_HEAD_SLOT + DEPLOYMENT_HEAD_SLOT])('rejects missing or duplicate deployment slots (%s)', slots => {
+    const html = `<html><head>${slots}</head><body></body></html>`
+    expect(() => deploymentHtml(html, production)).toThrow(/exactly one deployment head slot/)
+    expect(() => deploymentHtml(html, preview)).toThrow(/exactly one deployment head slot/)
   })
 })
 
@@ -60,7 +75,7 @@ describe('Cloudflare deployment build context', () => {
 describe('Workers Static Assets', () => {
   const production = resolveDeploymentContext({ target: 'cloudflare', production: true })
   const preview = resolveDeploymentContext({ target: 'cloudflare', production: true, previewPRNumber: '24' })
-  const html = '<head><link rel="canonical" href="https://ksp.antoniotoni.com/" /></head>'
+  const html = `<head>${DEPLOYMENT_HEAD_SLOT}<link rel="canonical" href="https://ksp.antoniotoni.com/" /></head>`
 
   it('uses root paths and canonical metadata for production and previews', () => {
     expect(production.basePath).toBe('/')

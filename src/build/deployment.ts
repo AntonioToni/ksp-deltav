@@ -1,3 +1,5 @@
+import { PRODUCTION_INDEXING_HTML } from './productionIndexing'
+
 export interface DeploymentContext {
   basePath: string
   target: 'cloudflare'
@@ -48,19 +50,22 @@ export const PREVIEW_CONTENT_SECURITY_POLICY = [
   "form-action 'none'",
 ].join('; ')
 
+export const DEPLOYMENT_HEAD_SLOT = '<!-- ksp-deployment-head -->'
+
+/** Fill the explicit slot in our trusted index template, before any resources. */
 export function deploymentHtml(html: string, context: DeploymentContext): string {
-  html = html.replace(/<head>/i, `<head>
-    <meta name="ksp-deployment" content="cloudflare-${context.isPreview ? 'preview' : 'production'}" />`)
-  if (!context.isPreview) return html
-  // CSP must precede resources. Preview pages do not publish production's
-  // structured search listing; the canonical link still points to production.
-  const withoutIndexing = html
-    .replace(/<meta\b[^>]*\bname=(['"])robots\1[^>]*>/gi, '')
-    .replace(/<script\b[^>]*\btype=(['"])application\/ld\+json\1[^>]*>[\s\S]*?<\/script>/gi, '')
-  return withoutIndexing.replace(/<head>/i, `<head>
-    <meta http-equiv="Content-Security-Policy" content="${PREVIEW_CONTENT_SECURITY_POLICY}" />
-    <meta name="robots" content="noindex, nofollow, noarchive" />
-    <meta name="ksp-preview-pr" content="${context.previewPRNumber}" />`)
+  const parts = html.split(DEPLOYMENT_HEAD_SLOT)
+  if (parts.length !== 2) throw new Error('Expected exactly one deployment head slot in index.html.')
+  const marker = `<meta name="ksp-deployment" content="cloudflare-${context.isPreview ? 'preview' : 'production'}" />`
+  const metadata = context.isPreview
+    ? [
+        `<meta http-equiv="Content-Security-Policy" content="${PREVIEW_CONTENT_SECURITY_POLICY}" />`,
+        marker,
+        '<meta name="robots" content="noindex, nofollow, noarchive" />',
+        `<meta name="ksp-preview-pr" content="${context.previewPRNumber}" />`,
+      ].join('\n    ')
+    : [marker, PRODUCTION_INDEXING_HTML].join('\n    ')
+  return parts[0] + metadata + parts[1]
 }
 
 export function deploymentRobots(context: DeploymentContext): string {
