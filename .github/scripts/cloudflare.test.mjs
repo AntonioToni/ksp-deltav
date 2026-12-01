@@ -48,6 +48,24 @@ test('ties static assets and response policy to the exact tested snapshot', asyn
   await assert.rejects(inspectSite(path, manifest), /headers/)
 })
 
+test('allows only the named CommNet HTML route with its own canonical metadata', async t => {
+  const path = await site(t)
+  const original = await readFile(join(path, 'index.html'), 'utf8')
+  await writeFile(join(path, 'commnet.html'), original)
+  await assert.rejects(inspectSite(path, manifest), /CommNet deployment metadata/)
+  const commnet = original.replace('href="https://ksp.antoniotoni.com/"', 'href="https://ksp.antoniotoni.com/commnet"')
+  await writeFile(join(path, 'commnet.html'), commnet)
+  const { siteDigest, files } = await inspectSite(path, manifest)
+  assert.equal(files, 6)
+  const receipt = { ...manifest, siteDigest }
+  await writeFile(join(path, 'deployment.json'), JSON.stringify(receipt))
+  await verifySite(path, receipt)
+  await writeFile(join(path, 'commnet.html'), commnet + '<!-- changed -->')
+  await assert.rejects(verifySite(path, receipt), /differs/)
+  await writeFile(join(path, 'other.html'), commnet)
+  await assert.rejects(inspectSite(path, manifest), /Unexpected deployment asset/)
+})
+
 test('rejects asset rules from the artifact and enforces the Free file size limit', async t => {
   const path = await site(t)
   await writeFile(join(path, '_redirects'), '/ /somewhere 302')
