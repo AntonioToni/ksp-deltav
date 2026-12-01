@@ -78,6 +78,25 @@ bundle. Keep deployment credentials unavailable to untrusted PR builds.
 Validate preview permissions independently rather than expanding token scope
 without review.
 
+## Workflow dependency security
+
+External GitHub Actions in repository-managed workflows use full upstream
+commit SHAs, with a version comment for readability. Resolve any replacement
+SHA in the official action repository and review the upstream release and
+changes before updating. Local reusable workflow paths remain local.
+Keep the permitted-actions policy limited to repository-owned and approved
+GitHub actions. Enable full-SHA enforcement only after validating the pinned
+workflows and GitHub-managed CodeQL compatibility; do not broaden permissions
+or bypass required checks to work around policy failures.
+
+Dependabot checks npm and GitHub Actions for version updates monthly, with
+minor and patch updates grouped per ecosystem and one open version-update PR
+per ecosystem. Major updates remain separately reviewable. Security alerts
+and security-update PRs are independent of this monthly schedule and limit.
+Review all dependency changes, including lockfile changes and workflow
+references, through the normal PR and regression gates. Do not auto-merge
+dependency updates or grant Dependabot deployment credentials.
+
 ## Native preview lifecycle
 
 PR validation uses read-only permissions. Only eligible same-repository PRs
