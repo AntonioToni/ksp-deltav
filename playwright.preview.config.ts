@@ -19,7 +19,7 @@ const baseURL = hosted?.href ?? local
 export default defineConfig({
   ...baseConfig,
   metadata: { ...baseConfig.metadata, staticDeployment: true },
-  testMatch: '**/preview-deployment.spec.ts',
+  testMatch: ['**/preview-deployment.spec.ts', '**/commnet-route.spec.ts'],
   use: { ...baseConfig.use, baseURL },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 } } },

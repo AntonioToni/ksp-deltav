@@ -137,14 +137,14 @@ test('publishes stable square PNG and SVG favicons', async ({ page, request }) =
   expect(await svg.text()).toContain('viewBox="0 0 96 96"')
 })
 
-test('lists only the canonical app URL in a crawlable sitemap', async ({ request }) => {
+test('lists both canonical app URLs in a crawlable sitemap', async ({ request }) => {
   const response = await request.get('sitemap.xml')
   await expect(response).toBeOK()
   expect(response.headers()['content-type']).toMatch(/xml/)
   const xml = await response.text()
   expect(xml).toContain('http://www.sitemaps.org/schemas/sitemap/0.9')
   const locations = [...xml.matchAll(/<loc>\s*([^<]+)\s*<\/loc>/g)].map(match => match[1]!.trim())
-  expect(locations).toEqual([site])
+  expect(locations).toEqual([site, `${site}commnet`])
 })
 
 test('keeps a readable, linked fallback when page scripts cannot run', async ({ browser, baseURL }) => {

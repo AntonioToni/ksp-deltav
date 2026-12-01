@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Box, Button, ClickAwayListener, IconButton, Paper, Popper, Slider, Stack, Tab, Tabs,
   ToggleButton, ToggleButtonGroup, Tooltip, Typography, useMediaQuery,
@@ -40,6 +40,7 @@ import { describeManeuverBasis, summarizeBudgetBasis } from './utils/estimateBas
 import { referenceParkingStops } from './utils/referenceParking'
 import { atmosphericRouteContexts } from './utils/atmosphericContext'
 import { deployment } from './build/runtime'
+import { COMMNET_PATH, isCommnetPath, syncPlannerMetadata } from './build/plannerRoutes'
 import { surfaces } from './theme'
 import { phone, phoneStyles, shortLandscape } from './responsive'
 
@@ -102,7 +103,8 @@ export default function App() {
   const [showPacks, setShowPacks] = useState(false)
   const [showAtmosphere, setShowAtmosphere] = useState(false)
   const [atmosphereBodyId, setAtmosphereBodyId] = useState<string | null>(null)
-  const [showRelays, setShowRelays] = useState(false)
+  const [showRelays, setShowRelays] = useState(() => isCommnetPath(window.location.pathname))
+  const relayClosing = useRef(false)
   const [showAllowances, setShowAllowances] = useState(false)
   const [connectionPlan, setConnectionPlan] = useState<ConnectionPlan>([])
   const [mapFocusNodeId, setMapFocusNodeId] = useState<string | null>(null)
@@ -226,6 +228,54 @@ export default function App() {
     'Each stop includes reaching the selected map point, such as a surface or orbit. Return only starts at the destination; the reserve is added once to the full mission.',
   ]
 
+  const prepareRelays = useCallback(() => {
+    if (selection === 'stop') setSelection(previousSelection.current)
+    setShowStops(false)
+    setShowPacks(false)
+    setBreakdown('closed')
+    setShowAtmosphere(false)
+    setShowInfo(false)
+  }, [selection])
+
+  useEffect(() => {
+    const onPopState = () => {
+      relayClosing.current = false
+      const open = isCommnetPath(window.location.pathname)
+      if (open) prepareRelays()
+      setShowRelays(open)
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [prepareRelays])
+
+  useEffect(() => {
+    syncPlannerMetadata(document, showRelays)
+  }, [showRelays])
+
+  function openRelays() {
+    if (relayClosing.current) return
+    prepareRelays()
+    if (!isCommnetPath(window.location.pathname)) {
+      window.history.pushState({ kspCommnetEntry: true }, '', COMMNET_PATH)
+    }
+    setShowRelays(true)
+  }
+
+  function closeRelays() {
+    if (relayClosing.current) return
+    if (isCommnetPath(window.location.pathname)) {
+      if (window.history.state?.kspCommnetEntry === true && window.history.length > 1) {
+        // This entry was opened from the map: go back rather than create a history loop.
+        relayClosing.current = true
+        window.history.back()
+        return
+      }
+      // A direct link has no known previous map entry; never navigate off-site on close.
+      window.history.replaceState(null, '', '/')
+    }
+    setShowRelays(false)
+  }
+
   function openInfo(section: EstimateSection) {
     setInfoSection(section)
     setBreakdown('closed')
@@ -318,7 +368,7 @@ export default function App() {
     setShowStops(false)
     setBreakdown('closed')
     setShowAtmosphere(false)
-    setShowRelays(false)
+    closeRelays()
     setShowAllowances(false)
     resetDetails()
   }
@@ -355,7 +405,7 @@ export default function App() {
     setConnectionPlan([])
     setShowAllowances(false)
     setShowAtmosphere(false)
-    setShowRelays(false)
+    closeRelays()
     setMissionMode('one-way')
     resetDetails()
     setBreakdown('closed')
@@ -412,15 +462,15 @@ export default function App() {
             </Box>
           </Tooltip>
           <Tooltip disableInteractive title="Plan relays around a body's equator, deployment burns, and interplanetary antenna links">
-            <Button aria-label="CommNet relay planner" aria-haspopup="dialog" aria-expanded={showRelays} onClick={() => {
-              if (selection === 'stop') setSelection(previousSelection.current)
-              setShowStops(false)
-              setShowPacks(false)
-              setBreakdown('closed')
-              setShowAtmosphere(false)
-              setShowInfo(false)
-              setShowRelays(true)
-            }} sx={{ ...headerButton, color: 'primary.main' }}>
+            <Button component="a" href={COMMNET_PATH} role="button" aria-label="CommNet relay planner" aria-haspopup="dialog" aria-expanded={showRelays}
+              onClick={event => {
+                if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+                event.preventDefault()
+                openRelays()
+              }}
+              onKeyDown={event => { if (event.key === ' ') event.preventDefault() }}
+              onKeyUp={event => { if (event.key === ' ') { event.preventDefault(); openRelays() } }}
+              sx={{ ...headerButton, color: 'primary.main' }}>
               <SatelliteAltRounded sx={{ fontSize: 17 }} />
               <Box component="span" sx={{ fontSize: 10, lineHeight: 1.4, [phoneStyles]: { fontSize: 11 } }}>Relays</Box>
             </Button>
@@ -691,7 +741,7 @@ export default function App() {
 
       <AtmosphereDialog open={showAtmosphere} pack={pack} plan={atmosphericPlan} isBuiltIn={!isCustomPack} initialBodyId={atmosphereBodyId} onApply={options => { setAtmosphericPlan(options); setShowAtmosphere(false); resetDetails() }} onClose={() => setShowAtmosphere(false)} />
 
-      <RelayPlannerDialog key={pack.id} open={showRelays} pack={pack} initialBodyId={nodesById.get(endId ?? '')?.bodyId ?? pack.transferHubBodyId ?? null} onClose={() => setShowRelays(false)} />
+      <RelayPlannerDialog key={pack.id} open={showRelays} pack={pack} initialBodyId={nodesById.get(endId ?? '')?.bodyId ?? pack.transferHubBodyId ?? null} onClose={closeRelays} />
 
       <EstimateInfoDialog open={showInfo} initialSection={infoSection} pack={pack} customPack={isCustomPack} groups={basisGroups} budget={budget} notices={estimateNotices} defaultReentry={defaultReentry} atmosphericLanding={atmosphericLanding} idealCapture={idealCapture} onClose={() => setShowInfo(false)} />
     </Box>

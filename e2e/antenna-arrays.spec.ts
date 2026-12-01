@@ -258,7 +258,7 @@ test('preserves the Delta-V mission and loadout session, then resets on pack cha
   await count(next).fill('2')
   await apply(next)
   await page.reload()
-  await openPlanner(page)
+  await expect(planner(page)).toBeVisible()
   await expect(combo(page, 'Relay antenna')).toHaveText('HG-5')
 })
 

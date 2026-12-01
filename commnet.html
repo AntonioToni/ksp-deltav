@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- ksp-deployment-head -->
+    <link rel="shortcut icon" type="image/png" sizes="96x96" href="/assets/favicon-96.png" />
+    <link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#0b1120" />
+    <title>KSP CommNet &amp; Kerbalism Relay Planner – Antenna Calculator</title>
+    <meta name="description" content="Plan KSP CommNet relay networks, antenna signal strength, multi-hop links, orbital geometry and Kerbalism transmission efficiency and science rates." />
+    <link rel="canonical" href="https://ksp.antoniotoni.com/commnet" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="KSP Delta-V Planner" />
+    <meta property="og:title" content="KSP CommNet &amp; Kerbalism Relay Planner – Antenna Calculator" />
+    <meta property="og:description" content="Plan KSP CommNet relay networks, antenna signal strength, multi-hop links, orbital geometry and Kerbalism transmission efficiency and science rates." />
+    <meta property="og:url" content="https://ksp.antoniotoni.com/commnet" />
+    <meta property="og:image" content="https://ksp.antoniotoni.com/social-preview.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta property="og:image:alt" content="KSP Delta-V Planner — Mission budgets and CommNet planning, with KSP-style planets and orbital paths." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="KSP CommNet &amp; Kerbalism Relay Planner – Antenna Calculator" />
+    <meta name="twitter:description" content="Plan KSP CommNet relay networks, antenna signal strength, multi-hop links, orbital geometry and Kerbalism transmission efficiency and science rates." />
+    <meta name="twitter:image" content="https://ksp.antoniotoni.com/social-preview.png" />
+    <meta name="twitter:image:alt" content="KSP Delta-V Planner — Mission budgets and CommNet planning, with KSP-style planets and orbital paths." />
+
+    <style>
+      html { background: #080f21; color-scheme: dark; }
+      body { margin: 0; }
+      .planner-intro { box-sizing: border-box; max-width: 54rem; min-height: 100svh; margin: 0 auto; padding: 2rem 1.5rem; color: #e9ecf4; font: 1rem/1.6 system-ui, sans-serif; }
+      .planner-intro h1 { margin: 0 0 .5rem; font-size: clamp(1.75rem, 5vw, 2.5rem); line-height: 1.2; }
+      .planner-intro h2 { margin: 1.5rem 0 .5rem; font-size: 1.2rem; }
+      .planner-intro p { margin: .75rem 0; }
+      .planner-intro a { color: #73c8fa; text-underline-offset: .2em; }
+      .planner-intro a:focus-visible { outline: 2px solid #e7bd7b; outline-offset: 3px; }
+      .planner-intro nav { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin-top: 1.5rem; }
+      .planner-intro .notice { padding: .75rem 1rem; border: 1px solid #456080; border-radius: .5rem; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <main class="planner-intro" aria-label="CommNet relay planner introduction">
+        <h1>KSP CommNet &amp; Kerbalism Relay Planner</h1>
+        <p>Plan communication networks for Kerbal Space Program. The same interactive planner opens directly to the existing CommNet dialog.</p>
+        <h2>Relay networks and deployment</h2>
+        <p>Estimate equatorial relay coverage, antenna power and range, and resonant orbit deployment burns. Compare vessel antennas and arrays with Deep Space Network settings.</p>
+        <h2>Interplanetary links and Kerbalism science</h2>
+        <p>Compare direct and manually ordered multi-hop CommNet paths between planets and moons, with up to three intermediate relays. Explore sampled signal envelopes or conservative distance bounds in Basic mode, or circular and actual elliptical orbits in Advanced mode where orbital data is available. Kerbalism presets estimate transmission efficiency and science rates; Probes Before Crew presets support its radio progression.</p>
+        <p>Supports Stock, Outer Planets Mod (OPM), Real Solar System (RSS), and Kcalbeloh configurations. Signal estimates use body centres and available orbital data; real craft locations, obstructions and routing can differ in game.</p>
+        <noscript><p class="notice">Enable JavaScript to use the interactive relay planner. The guides and source code remain available without it.</p></noscript>
+        <nav aria-label="Planner guides">
+          <a href="/">Delta-V map and mission planner</a>
+          <a href="https://github.com/AntonioToni/ksp-deltav/blob/main/docs/RELAYS.md">Relay guide</a>
+          <a href="https://github.com/AntonioToni/ksp-deltav/blob/main/docs/VALIDATION.md">Validation record</a>
+          <a href="https://github.com/AntonioToni/ksp-deltav">Source code on GitHub</a>
+        </nav>
+      </main>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
