@@ -29,5 +29,5 @@ export function syncPlannerMetadata(doc: Document, relayOpen: boolean): void {
     ['meta[property="og:url"]', canonical],
     ['meta[name="twitter:title"]', title],
     ['meta[name="twitter:description"]', description],
-  ]) doc.querySelector(selector)?.setAttribute('content', value)
+  ] as const) doc.querySelector(selector)?.setAttribute('content', value)
 }
