@@ -130,6 +130,34 @@ comment is updated. Failed builds leave the previous preview intact.
 Closing or merging an eligible PR triggers cleanup; the maintainer can
 reconcile the current state if automatic cleanup fails.
 
+## Production browser security and vulnerability reporting
+
+Production static assets emit an enforcing CSP via `_headers`. It allows
+same-origin scripts, fonts and connections, local/data/blob images and inline
+styles required by MUI and the initial HTML. The only external script origin
+is `https://static.cloudflareinsights.com` for the automatically injected
+Cloudflare RUM beacon (including versioned paths). No external collection
+endpoint is allowed: automatic injection reports to the same-origin
+`/cdn-cgi/rum` endpoint. Do not embed a beacon or change the geographic
+exclusion. Preview CSP and no-store/noindex rules remain unchanged.
+
+Production also denies framing, disables unused camera, microphone,
+geolocation, payment and USB permissions, and starts host-specific HSTS
+with a one-day max-age. No preload or includeSubDomains is enabled. Confirm
+HTTPS and live headers after deploying; review actual RUM delivery from an
+eligible region before increasing HSTS or tightening the policy further.
+A production rollback cannot immediately remove a cached HSTS policy.
+
+The production build publishes `/.well-known/security.txt` with the private
+GitHub vulnerability reporting contact. Review and renew the fixed expiry
+in `src/build/deployment.ts` before June 1, 2027; do not generate a moving
+expiry at build time. Confirm the live file is accessible over HTTPS as
+UTF-8 plain text. This contact applies to KSP only, not the parent zone.
+The regression and production artifact uploads explicitly retain the hidden
+`.well-known` directory; production snapshot validation permits only the
+exact generated disclosure file there and includes its bytes in the digest.
+Preview snapshots continue to reject the directory.
+
 ## Custom domain, privacy and storage
 
 Production uses the canonical custom domain; the retired production

@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { cp, lstat, mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { deploymentHeaders, resolveDeploymentContext } from '../../src/build/deployment.ts'
+import { deploymentHeaders, resolveDeploymentContext, SECURITY_TXT } from '../../src/build/deployment.ts'
 import { positiveInteger, SHA } from './deployment-core.mjs'
 
 export const project = 'AntonioToni/ksp-deltav'
@@ -24,10 +24,10 @@ export async function inspectSite(directory, build) {
       const relative = base ? `${base}/${name}` : name
       const path = join(directory, relative)
       const info = await lstat(path)
-      if (relative === 'assets' && info.isDirectory()) { await walk(relative); continue }
+      if ((relative === 'assets' || (relative === '.well-known' && build.kind === 'production')) && info.isDirectory()) { await walk(relative); continue }
       if (!info.isFile() || info.size > assetLimit) throw new Error(`Invalid static asset ${relative}.`)
       if (relative === 'deployment.json') continue
-      if (!topLevel.has(relative) && !/^assets\/[\w.-]+\.(?:js|css|woff2?|png|svg)$/.test(relative)) throw new Error(`Unexpected deployment asset ${relative}.`)
+      if (!topLevel.has(relative) && !(build.kind === 'production' && relative === '.well-known/security.txt') && !/^assets\/[\w.-]+\.(?:js|css|woff2?|png|svg)$/.test(relative)) throw new Error(`Unexpected deployment asset ${relative}.`)
       entries.push([relative, digest(await readFile(path)), info.size])
     }
   }
@@ -41,6 +41,8 @@ export async function inspectSite(directory, build) {
     || !index.includes(`rel="canonical" href="${context.canonicalUrl}"`)
     || !/<script type="module"[^>]*src="\/assets\//.test(index)
     || context.isPreview && (robots !== 'User-agent: *\nDisallow: /\n' || entries.some(([name]) => name === 'sitemap.xml'))) throw new Error('Unexpected deployment metadata or static response headers.')
+  if (build.kind === 'production' && (!entries.some(([name]) => name === '.well-known/security.txt')
+    || await readFile(join(directory, '.well-known/security.txt'), 'utf8') !== SECURITY_TXT)) throw new Error('Missing or invalid production security.txt.')
   return { siteDigest: digest(JSON.stringify(entries)), files: entries.length + 1, largest: Math.max(...entries.map(entry => entry[2])) }
 }
 

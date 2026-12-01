@@ -1,6 +1,6 @@
 import indexHtml from '../../index.html?raw'
 import { describe, expect, it } from 'vitest'
-import { DEPLOYMENT_HEAD_SLOT, deploymentHeaders, deploymentHtml, deploymentRobots, PREVIEW_CONTENT_SECURITY_POLICY, resolveDeploymentContext } from './deployment'
+import { DEPLOYMENT_HEAD_SLOT, deploymentHeaders, deploymentHtml, deploymentRobots, PREVIEW_CONTENT_SECURITY_POLICY, PRODUCTION_CONTENT_SECURITY_POLICY, PRODUCTION_HSTS, PRODUCTION_PERMISSIONS_POLICY, SECURITY_TXT, resolveDeploymentContext } from './deployment'
 
 const production = resolveDeploymentContext({ production: true })
 const preview = resolveDeploymentContext({ production: true, previewPRNumber: '24' })
@@ -95,5 +95,36 @@ describe('Workers Static Assets', () => {
     expect(deploymentHeaders(preview)).toContain('X-Robots-Tag: noindex, nofollow, noarchive')
     expect(deploymentHeaders(preview)).toContain("frame-ancestors 'none'")
     expect(deploymentHeaders(preview)).toContain(PREVIEW_CONTENT_SECURITY_POLICY)
+  })
+})
+
+describe('Production response policy', () => {
+  it('permits local assets and automatic RUM without allowing arbitrary scripts or frames', () => {
+    const headers = deploymentHeaders(production)
+    expect(headers).toContain(`Content-Security-Policy: ${PRODUCTION_CONTENT_SECURITY_POLICY}`)
+    expect(PRODUCTION_CONTENT_SECURITY_POLICY.split('; ')).toContain("script-src 'self' https://static.cloudflareinsights.com")
+    expect(PRODUCTION_CONTENT_SECURITY_POLICY.split('; ')).toContain("connect-src 'self'")
+    expect(PRODUCTION_CONTENT_SECURITY_POLICY.split('; ')).toContain("frame-ancestors 'none'")
+    expect(PRODUCTION_CONTENT_SECURITY_POLICY).not.toContain("'unsafe-eval'")
+    expect(headers).toContain('X-Frame-Options: DENY')
+    expect(headers).toContain(`Permissions-Policy: ${PRODUCTION_PERMISSIONS_POLICY}`)
+    expect(headers).toContain(`Strict-Transport-Security: ${PRODUCTION_HSTS}`)
+    expect(headers).not.toMatch(/includeSubDomains|preload/i)
+  })
+
+  it('keeps production exceptions and host-specific HSTS out of preview builds', () => {
+    const headers = deploymentHeaders(preview)
+    expect(headers).not.toContain('cloudflareinsights.com')
+    expect(headers).not.toContain('Strict-Transport-Security')
+    expect(headers).not.toContain('/.well-known/security.txt')
+    expect(headers).toContain("connect-src 'none'")
+    expect(headers).toContain('Cache-Control: no-store')
+  })
+
+  it('publishes the canonical private reporting contact with a fixed review date', () => {
+    expect(SECURITY_TXT).toContain('Contact: https://github.com/AntonioToni/ksp-deltav/security/advisories/new\n')
+    expect(SECURITY_TXT).toContain('Expires: 2027-06-01T00:00:00Z\n')
+    expect(SECURITY_TXT).toContain('Canonical: https://ksp.antoniotoni.com/.well-known/security.txt\n')
+    expect(deploymentHeaders(production)).toContain('/.well-known/security.txt\n  Content-Type: text/plain; charset=utf-8')
   })
 })
