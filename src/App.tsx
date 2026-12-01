@@ -235,7 +235,7 @@ export default function App() {
     setBreakdown('closed')
     setShowAtmosphere(false)
     setShowInfo(false)
-  }, [selection])
+  }, [selection, setShowStops, setShowPacks, setShowAtmosphere, setShowInfo])
 
   useEffect(() => {
     const onPopState = () => {
