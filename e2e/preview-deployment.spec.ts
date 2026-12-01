@@ -228,6 +228,65 @@ test('enforces preview analytics restrictions for outbound scripts and both remo
   expect(escapedRequests).toEqual([])
 })
 
+test('serves production security headers and the private disclosure contact', async ({ request }) => {
+  test.skip(preview, 'Production-only response policy.')
+  const response = await request.get('./')
+  await expect(response).toBeOK()
+  const headers = response.headers()
+  expect(headers['content-security-policy']).toContain("script-src 'self' https://static.cloudflareinsights.com")
+  expect(headers['content-security-policy']).toContain("connect-src 'self'")
+  expect(headers['content-security-policy']).toContain("frame-ancestors 'none'")
+  expect(headers['x-frame-options']).toBe('DENY')
+  expect(headers['strict-transport-security']).toBe('max-age=86400')
+  expect(headers['permissions-policy']).toContain('camera=()')
+  expect(headers['permissions-policy']).toContain('geolocation=()')
+  expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin')
+  const security = await request.get('.well-known/security.txt')
+  await expect(security).toBeOK()
+  expect(security.headers()['content-type']).toMatch(/^text\/plain;\s*charset=utf-8$/i)
+  const contact = await security.text()
+  expect(contact).toContain('Contact: https://github.com/AntonioToni/ksp-deltav/security/advisories/new')
+  expect(contact).toContain('Canonical: https://ksp.antoniotoni.com/.well-known/security.txt')
+  expect(contact).toContain('Expires: 2027-06-01T00:00:00Z')
+})
+
+test('enforces production CSP while permitting same-origin resources and the RUM script origin', async ({ page }) => {
+  test.skip(preview, 'Production-only response policy.')
+  const unexpectedRequests: string[] = []
+  // Stub the vendor script and the blocked origin locally; send no external traffic.
+  await page.route('https://static.cloudflareinsights.com/**', route =>
+    route.fulfill({ contentType: 'application/javascript', body: 'document.documentElement.dataset.rumFixture = "loaded"' }))
+  await page.route('https://production-csp.invalid/**', route => {
+    unexpectedRequests.push(route.request().url())
+    return route.fulfill({ contentType: 'application/javascript', body: 'document.documentElement.dataset.blockedFixture = "loaded"' })
+  })
+  await loadPlanner(page)
+  const result = await page.evaluate(async () => {
+    const loadScript = (src: string) => new Promise<boolean>(resolve => {
+      const script = document.createElement('script')
+      script.src = src
+      script.onload = () => resolve(true)
+      script.onerror = () => resolve(false)
+      document.head.append(script)
+    })
+    const allowed = await loadScript('https://static.cloudflareinsights.com/beacon.min.js')
+    const blocked = await loadScript('https://production-csp.invalid/script.js')
+    const sameOrigin = await fetch(new URL('robots.txt', location.href)).then(response => response.ok, () => false)
+    const remoteFetch = await fetch('https://production-csp.invalid/collect').then(() => true, () => false)
+    const inline = document.createElement('script')
+    inline.textContent = 'document.documentElement.dataset.inlineFixture = "loaded"'
+    document.head.append(inline)
+    return {
+      allowed, blocked, sameOrigin, remoteFetch,
+      vendorExecuted: document.documentElement.dataset.rumFixture === 'loaded',
+      blockedExecuted: document.documentElement.dataset.blockedFixture === 'loaded',
+      inlineExecuted: document.documentElement.dataset.inlineFixture === 'loaded',
+    }
+  })
+  expect(result).toEqual({ allowed: true, blocked: false, sameOrigin: true, remoteFetch: false, vendorExecuted: true, blockedExecuted: false, inlineExecuted: false })
+  expect(unexpectedRequests).toEqual([])
+})
+
 // Local builds must not embed analytics; live native previews must not load a beacon.
 // Production edge-injected RUM is managed separately and is not exercised here.
 test('keeps test builds free of browser analytics and discloses production RUM', async ({ page }) => {

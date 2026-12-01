@@ -50,6 +50,34 @@ export const PREVIEW_CONTENT_SECURITY_POLICY = [
   "form-action 'none'",
 ].join('; ')
 
+// Production allows the automatically injected Cloudflare RUM script and
+// same-origin collection, while preview builds retain their stricter policy.
+export const PRODUCTION_CONTENT_SECURITY_POLICY = [
+  "default-src 'none'",
+  "script-src 'self' https://static.cloudflareinsights.com",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "frame-src 'none'",
+  "worker-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+].join('; ')
+
+export const PRODUCTION_PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(), payment=(), usb=()'
+export const PRODUCTION_HSTS = 'max-age=86400'
+
+export const SECURITY_TXT = [
+  'Contact: https://github.com/AntonioToni/ksp-deltav/security/advisories/new',
+  'Expires: 2027-06-01T00:00:00Z',
+  'Preferred-Languages: en',
+  'Canonical: https://ksp.antoniotoni.com/.well-known/security.txt',
+  '',
+].join('\n')
+
 export const DEPLOYMENT_HEAD_SLOT = '<!-- ksp-deployment-head -->'
 
 /** Fill the explicit slot in our trusted index template, before any resources. */
@@ -80,6 +108,12 @@ export function deploymentHeaders(context: DeploymentContext): string {
       '  X-Robots-Tag: noindex, nofollow, noarchive',
       `  Content-Security-Policy: ${PREVIEW_CONTENT_SECURITY_POLICY}; frame-ancestors 'none'`,
       '  Cache-Control: no-store',
-    ] : []), '',
+    ] : [
+      `  Content-Security-Policy: ${PRODUCTION_CONTENT_SECURITY_POLICY}`,
+      '  X-Frame-Options: DENY',
+      `  Permissions-Policy: ${PRODUCTION_PERMISSIONS_POLICY}`,
+      `  Strict-Transport-Security: ${PRODUCTION_HSTS}`,
+    ]), '',
+    ...(context.isPreview ? [] : ['/.well-known/security.txt', '  Content-Type: text/plain; charset=utf-8', '']),
   ].join('\n')
 }

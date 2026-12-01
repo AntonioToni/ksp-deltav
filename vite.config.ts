@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
-import { deploymentHeaders, deploymentHtml, deploymentRobots, resolveDeploymentContext, type DeploymentContext } from './src/build/deployment.ts'
+import { deploymentHeaders, deploymentHtml, deploymentRobots, resolveDeploymentContext, SECURITY_TXT, type DeploymentContext } from './src/build/deployment.ts'
 
 const socialPreviewSource = new URL('./docs/assets/planner-preview.png', import.meta.url)
 
@@ -43,7 +43,10 @@ function deploymentAssets(context: DeploymentContext): Plugin {
     transformIndexHtml: { order: 'pre', handler: html => deploymentHtml(html, context) },
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'robots.txt', source: deploymentRobots(context) })
-      if (!context.isPreview) this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap })
+      if (!context.isPreview) {
+        this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap })
+        this.emitFile({ type: 'asset', fileName: '.well-known/security.txt', source: SECURITY_TXT })
+      }
       this.emitFile({ type: 'asset', fileName: '_headers', source: deploymentHeaders(context) })
     },
     configureServer(server) {
