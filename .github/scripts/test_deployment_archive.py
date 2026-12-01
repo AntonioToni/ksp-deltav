@@ -234,6 +234,15 @@ class ArtifactExtractionTests(unittest.TestCase):
                 self.write_archive(metadata=manifest("preview"), index=index)
                 self.reject()
 
+    def test_preview_commnet_requires_the_same_protections_as_home(self):
+        for content in [html(number=25), html(robots="index, follow"), html(connect="'self'")]:
+            with self.subTest(content=content):
+                self.write_archive(metadata=manifest("preview"), entries=[("site/commnet.html", content)])
+                self.reject()
+        self.write_archive(metadata=manifest("preview"), entries=[("site/commnet.html", html())])
+        self.assertEqual(pages.extract_artifact(self.archive, self.destination), manifest("preview"))
+        self.assertIn("noindex", (self.destination / "site/commnet.html").read_text())
+
     def test_csp_uses_first_duplicate_directive_as_browsers_do(self):
         self.write_archive(metadata=manifest("preview"), index=html(connect="'self'", extra="connect-src 'none'"))
         self.reject()

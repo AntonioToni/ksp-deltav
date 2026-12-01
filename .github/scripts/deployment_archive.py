@@ -284,6 +284,9 @@ def extract_artifact(zip_path: str | Path, destination: str | Path, *, max_bytes
         manifest = _manifest(manifest_path.read_bytes())
         if manifest["kind"] == "preview":
             _preview_html(staging / "site" / "index.html", manifest["prNumber"])
+            commnet = staging / "site" / "commnet.html"
+            if commnet.is_file():
+                _preview_html(commnet, manifest["prNumber"])
         os.replace(staging, target)
         return manifest
     except (OSError, UnicodeError, zipfile.BadZipFile, zipfile.LargeZipFile, RuntimeError, zlib.error, NotImplementedError) as error:

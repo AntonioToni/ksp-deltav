@@ -9,7 +9,7 @@ import { positiveInteger, SHA } from './deployment-core.mjs'
 export const project = 'AntonioToni/ksp-deltav'
 export const assetLimit = 25 * 1024 * 1024
 export const archiveLimit = 150 * 1024 * 1024
-const topLevel = new Set(['index.html', 'robots.txt', 'sitemap.xml', 'social-preview.png', 'favicon.svg', 'icons.svg', '_headers'])
+const topLevel = new Set(['index.html', 'commnet.html', 'robots.txt', 'sitemap.xml', 'social-preview.png', 'favicon.svg', 'icons.svg', '_headers'])
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 
 export function artifactName(build) {
@@ -41,6 +41,13 @@ export async function inspectSite(directory, build) {
     || !index.includes(`rel="canonical" href="${context.canonicalUrl}"`)
     || !/<script type="module"[^>]*src="\/assets\//.test(index)
     || context.isPreview && (robots !== 'User-agent: *\nDisallow: /\n' || entries.some(([name]) => name === 'sitemap.xml'))) throw new Error('Unexpected deployment metadata or static response headers.')
+  // Optional until the CommNet route is introduced. No other HTML paths are allowed.
+  if (entries.some(([name]) => name === 'commnet.html')) {
+    const commnet = await readFile(join(directory, 'commnet.html'), 'utf8')
+    if (!commnet.includes(`name="ksp-deployment" content="cloudflare-${build.kind}"`)
+      || !commnet.includes(`rel="canonical" href="${context.canonicalUrl}commnet"`)
+      || !/<script type="module"[^>]*src="\/assets\//.test(commnet)) throw new Error('Unexpected CommNet deployment metadata.')
+  }
   if (build.kind === 'production' && (!entries.some(([name]) => name === '.well-known/security.txt')
     || await readFile(join(directory, '.well-known/security.txt'), 'utf8') !== SECURITY_TXT)) throw new Error('Missing or invalid production security.txt.')
   return { siteDigest: digest(JSON.stringify(entries)), files: entries.length + 1, largest: Math.max(...entries.map(entry => entry[2])) }
