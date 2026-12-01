@@ -116,6 +116,13 @@ default restriction elsewhere. Do not check out or execute PR-controlled code
 or pass untrusted input into privileged shell commands. Reverify the preview
 lifecycle after changes to the workflow or policy.
 
+The shared HTML template has exactly one deployment head slot before resource
+links. The build inserts either the trusted production indexing metadata
+(robots and JSON-LD) or preview-only CSP and noindex metadata. Missing or
+duplicate slots fail the build; production indexing tags are never stripped
+from preview HTML with a sanitization regex. Keep production-only indexing
+metadata in `src/build/productionIndexing.ts`.
+
 Native previews have distinct HTTPS origins, restrictive response headers,
 noindex and isolated local storage. They are public review links, not private
 staging environments. Successful publication is verified before the preview
