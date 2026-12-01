@@ -52,6 +52,7 @@ jobs:
         with:
           name: cloudflare-production-${{ github.sha }}-${{ github.run_attempt }}
           path: cloudflare-build-artifact/
+          include-hidden-files: true
           retention-days: 90
           if-no-files-found: error
 

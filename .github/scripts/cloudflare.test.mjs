@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { artifactName, assetLimit, downloadSnapshot, inspectSite, verifySite } from './cloudflare-build.mjs'
 import { choosePreviewRun, deployProductionVersion, isCurrent, previewUrl, productionOrigin, sameRepository, uploadedVersion, verifyProductionReceipt } from './cloudflare-ci.mjs'
-import { deploymentHeaders, resolveDeploymentContext } from '../../src/build/deployment.ts'
+import { deploymentHeaders, resolveDeploymentContext, SECURITY_TXT } from '../../src/build/deployment.ts'
 
 const current = 'a'.repeat(40), prior = 'b'.repeat(40)
 const repository = { id: 2, full_name: 'AntonioToni/ksp-deltav', default_branch: 'main' }
@@ -28,6 +28,10 @@ async function site(t, build = manifest) {
     writeFile(join(path, 'robots.txt'), 'User-agent: *\nDisallow: /\n'),
     writeFile(join(path, 'assets', 'test.js'), 'void 0'),
   ])
+  if (build.kind === 'production') {
+    await mkdir(join(path, '.well-known'))
+    await writeFile(join(path, '.well-known', 'security.txt'), SECURITY_TXT)
+  }
   return path
 }
 
@@ -50,6 +54,30 @@ test('rejects asset rules from the artifact and enforces the Free file size limi
   await assert.rejects(inspectSite(path, manifest), /Unexpected deployment asset/)
   await rm(join(path, '_redirects'))
   await truncate(join(path, 'assets', 'test.js'), assetLimit + 1)
+  await assert.rejects(inspectSite(path, manifest), /Invalid static asset/)
+})
+
+test('allows only the exact production disclosure file and includes it in the snapshot digest', async t => {
+  const identity = { kind: 'production' }
+  const path = await site(t, identity)
+  const { siteDigest, files } = await inspectSite(path, identity)
+  assert.equal(files, 6)
+  const receipt = { ...identity, siteDigest }
+  await writeFile(join(path, 'deployment.json'), JSON.stringify(receipt))
+  await verifySite(path, receipt)
+  await writeFile(join(path, '.well-known', 'unexpected.txt'), 'not allowed')
+  await assert.rejects(inspectSite(path, identity), /Unexpected deployment asset/)
+  await rm(join(path, '.well-known', 'unexpected.txt'))
+  await writeFile(join(path, '.well-known', 'security.txt'), 'invalid')
+  await assert.rejects(verifySite(path, receipt), /invalid production security.txt/)
+  await rm(join(path, '.well-known', 'security.txt'))
+  await assert.rejects(inspectSite(path, identity), /Missing or invalid production security.txt/)
+})
+
+test('rejects the disclosure directory in preview snapshots', async t => {
+  const path = await site(t)
+  await mkdir(join(path, '.well-known'))
+  await writeFile(join(path, '.well-known', 'security.txt'), SECURITY_TXT)
   await assert.rejects(inspectSite(path, manifest), /Invalid static asset/)
 })
 
@@ -77,6 +105,7 @@ with zipfile.ZipFile(archive, 'w') as out:
   await assert.rejects(downloadSnapshot(github, {}, { ...artifact, digest: `sha256:${'0'.repeat(64)}` }, join(path, 'bad-digest'), identity), /checksum/)
   await assert.rejects(downloadSnapshot(github, {}, artifact, join(path, 'wrong-run'), { ...identity, runId: 13 }), /provenance.*runId/)
   assert.deepEqual(await downloadSnapshot(github, {}, artifact, join(path, 'verified'), identity), receipt)
+  assert.equal(await readFile(join(path, 'verified', 'site', '.well-known', 'security.txt'), 'utf8'), SECURITY_TXT)
 })
 
 test('uses only successful current preview builds from the expected workflow and repository', () => {

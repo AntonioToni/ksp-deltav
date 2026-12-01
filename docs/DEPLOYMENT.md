@@ -153,6 +153,10 @@ GitHub vulnerability reporting contact. Review and renew the fixed expiry
 in `src/build/deployment.ts` before June 1, 2027; do not generate a moving
 expiry at build time. Confirm the live file is accessible over HTTPS as
 UTF-8 plain text. This contact applies to KSP only, not the parent zone.
+The regression and production artifact uploads explicitly retain the hidden
+`.well-known` directory; production snapshot validation permits only the
+exact generated disclosure file there and includes its bytes in the digest.
+Preview snapshots continue to reject the directory.
 
 ## Custom domain, privacy and storage
 

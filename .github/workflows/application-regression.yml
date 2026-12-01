@@ -40,11 +40,17 @@ jobs:
       - run: npm run build
         env:
           VITE_DEPLOY_TARGET: cloudflare
+      - name: Check static hidden paths before artifact upload
+        run: |
+          test -f dist/.well-known/security.txt
+          unexpected="$(find dist -mindepth 1 -name '.*' ! -path 'dist/.well-known' -print)"
+          test -z "$unexpected"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         id: upload
         with:
           name: pr-regression-site-${{ github.sha }}-${{ github.run_attempt }}
           path: dist/
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
 
