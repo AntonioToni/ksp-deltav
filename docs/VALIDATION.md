@@ -164,6 +164,40 @@ in Advanced for a same-body relay hop. Manual link distance currently
 supports single links only; the wording was corrected without extending
 the relay-chain geometry model.
 
+### Hierarchical direct link: Ike to Kerbin — 2 December 2026
+
+At Y9 D254 01:23:47 (UT 79,082,627 s), Ike Exploratory reported
+a direct DSN connection (Crater Rim), 94.13% raw signal and 542.04 kB/s
+science rate. The spacecraft was at approximately 180.191 km altitude
+and carried two Communotron 88-88 antennas, each rated 100 Gm.
+
+The production planner used OPM + Kcalbeloh, Kerbalism + CommNet,
+a two-part Communotron 88-88 array (168.179 Gm combined), DSN level 3
+(250 Gm), Actual orbits and the same displayed in-game time.
+Automatic damping, 1.5× Antenna speed, range multiplier 1 and
+minimum rate 1 bit/s were used. The Communotron 88-88 power and
+base science rate are unchanged between the selected radio profile
+and the PBC reference.
+
+| Measurement | Game | Planner |
+| --- | ---: | ---: |
+| Ike → Kerbin raw signal | 94.13% | 94.12% |
+| Science rate (kB/s) | 542.04 | 542.035 |
+| Centre separation | Not measured | 30.223 Gm |
+| Transmission efficiency | Not measured | 69.49% |
+| Maximum antenna range | Not measured | 205.048 Gm |
+
+**Disposition:** The raw-signal difference is 0.01 percentage points,
+and the science rate agrees at the game's displayed precision.
+The result supports the combined hierarchical dated-position and radio
+model for a moon-to-homeworld link. The planner also reported conservative
+separation bounds of 6.066–35.386 Gm and signal bounds of 92.09–99.74%
+before blockage; these bounds and the sampled eclipse timing were not
+independently verified by this single observation. Ike's orbital
+displacement is small relative to the interplanetary distance, so the
+agreement does not independently establish its precise local position.
+No calculation change was indicated.
+
 ## Reference data checked
 
 | Dataset | Pinned source | Comparison |
