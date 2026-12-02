@@ -140,7 +140,9 @@ test('treats all custom powers as final effective values across radio profiles',
     await saveCustomNetworkAntenna(editor)
   }
   await field(page, 'DSN power').fill('250000000000')
-  await expect(planner(page).getByText(/The radio setup does not multiply custom values again/)).toBeVisible()
+  await expect(field(page, 'DSN power')).toHaveAccessibleDescription('Enter the final effective power.')
+  await openRelayHelpTopic(planner(page), 'Assumptions & limitations', 'CommNet and antenna configuration')
+  await expect(planner(page).getByText('Custom effective powers stay as entered.', { exact: true })).toBeVisible()
   for (const profile of ['Stock CommNet', 'RSS + CustomBarnKit', rssRadio]) {
     await choose(page, 'Radio setup', profile)
     for (const [role, power] of [['Relay', '100000000'], ['Surface', '10000000']] as const) {
