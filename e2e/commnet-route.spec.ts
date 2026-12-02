@@ -3,6 +3,8 @@ import { expect, test, type Page } from '@playwright/test'
 const canonical = 'https://ksp.antoniotoni.com/'
 const launcher = (page: Page) => page.getByRole('button', { name: 'CommNet relay planner', exact: true })
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })
+const swapEndpoints = (page: Page) => dialog(page).getByRole('button', { name: 'Swap signal endpoints', exact: true })
+const linkDirectionControl = (page: Page) => swapEndpoints(page).or(dialog(page).getByRole('button', { name: 'Reverse link', exact: true }))
 
 const preview = Boolean(process.env.VITE_PREVIEW_PR_NUMBER?.trim())
 const structuredData = (page: Page) => page.locator('head script[type="application/ld+json"]')
@@ -162,11 +164,12 @@ test('Back discards an array editor draft and preserves the committed array and 
   await editArray()
   await count.fill('7')
   await array.getByRole('combobox', { name: 'Antenna 1', exact: true }).click()
-  const menu = page.getByRole('listbox', { includeHidden: true })
+  const menu = page.getByRole('listbox', { name: 'Antenna 1', exact: true, includeHidden: true })
   await expect(menu).toBeVisible()
   await page.goBack()
   await expect(page).toHaveURL(/\/$/)
   await expect(menu).toBeHidden()
+  await expect(page.getByRole('listbox', { includeHidden: true })).toHaveCount(0)
   await expect(array).toBeHidden()
   await expect(planner).toBeHidden()
   await expect(page.getByRole('main', { name: 'Interactive Delta-V map' })).toBeVisible()
@@ -180,6 +183,54 @@ test('Back discards an array editor draft and preserves the committed array and 
   await expect(count).toHaveValue('4')
 })
 
+test('preserves antenna assignments and range when swapping slots or reversing the link', async ({ page }) => {
+  await page.goto('/commnet')
+  const planner = dialog(page)
+  await planner.getByRole('tab', { name: 'Signals', exact: true }).click()
+  const transmitter = planner.getByRole('combobox', { name: 'Transmitter body', exact: true })
+  const receiver = planner.getByRole('combobox', { name: 'Receiver body', exact: true })
+  const kerbin = planner.getByRole('combobox', { name: 'Kerbin antenna', exact: true })
+  const duna = planner.getByRole('combobox', { name: 'Duna antenna', exact: true })
+  const slotA = planner.locator('[data-signal-body="a"]').getByRole('combobox')
+  const range = planner.getByTestId('signal-range')
+  const direction = linkDirectionControl(page)
+
+  await kerbin.click()
+  await page.getByRole('option', { name: 'RA-15', exact: true }).click()
+  await expect(transmitter).toHaveText('Kerbin')
+  await expect(receiver).toHaveText('Duna')
+  await expect(slotA).toHaveText('Kerbin')
+  await expect(direction).toBeVisible()
+  const legacy = await swapEndpoints(page).isVisible()
+  const receiverSlot = planner.getByRole('combobox', { name: 'Signal receiver', exact: true })
+  if (legacy) await expect(receiverSlot).toHaveText('B · Duna')
+
+  await direction.click()
+  if (legacy) {
+    // Swapping exchanges storage slots and preserves the transmitter and receiver.
+    await expect(slotA).toHaveText('Duna')
+    await expect(transmitter).toHaveText('Kerbin')
+    await expect(receiver).toHaveText('Duna')
+    await expect(receiverSlot).toHaveText('A · Duna')
+  } else {
+    // Reversing exchanges the communication roles and keeps the configured slots.
+    await expect(slotA).toHaveText('Kerbin')
+    await expect(transmitter).toHaveText('Duna')
+    await expect(receiver).toHaveText('Kerbin')
+  }
+  await expect(kerbin).toHaveText('RA-15')
+  await expect(duna).toHaveText('RA-100')
+  await expect(range).toHaveText('38.73 Gm')
+
+  await direction.click()
+  await expect(slotA).toHaveText('Kerbin')
+  await expect(transmitter).toHaveText('Kerbin')
+  await expect(receiver).toHaveText('Duna')
+  await expect(kerbin).toHaveText('RA-15')
+  await expect(duna).toHaveText('RA-100')
+  await expect(range).toHaveText('38.73 Gm')
+})
+
 test('Back dismisses open selectors, custom antenna editors, and tooltips in the retained planner', async ({ page, hasTouch }) => {
   await page.goto('/')
   await launcher(page).click()
@@ -188,8 +239,6 @@ test('Back dismisses open selectors, custom antenna editors, and tooltips in the
   const antenna = planner.getByRole('combobox', { name: 'Kerbin antenna', exact: true })
   const menu = page.getByRole('listbox', { includeHidden: true })
   const editor = page.getByRole('dialog', { name: 'Custom antenna · Kerbin', exact: true, includeHidden: true })
-  const swap = planner.getByRole('button', { name: 'Swap signal endpoints', exact: true })
-  const tooltip = page.getByRole('tooltip').filter({ hasText: 'Swap bodies and antennas' })
 
   await antenna.click()
   await expect(menu).toBeVisible()
@@ -210,7 +259,10 @@ test('Back dismisses open selectors, custom antenna editors, and tooltips in the
   await expect(editor).toBeHidden()
 
   if (!hasTouch) {
-    await swap.hover()
+    const direction = linkDirectionControl(page)
+    await expect(direction).toBeVisible()
+    const tooltip = page.getByRole('tooltip').filter({ hasText: await swapEndpoints(page).isVisible() ? 'Swap bodies and antennas' : 'Reverse transmission' })
+    await direction.hover()
     await expect(tooltip).toBeVisible()
     await page.goBack()
     await expect(tooltip).toBeHidden()
