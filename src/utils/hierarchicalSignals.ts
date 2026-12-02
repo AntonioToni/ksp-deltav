@@ -7,7 +7,7 @@ export type SeparationBounds = { status: 'success'; min: number; max: number }
 
 export function boundOrbitalSeparation(bodies: readonly OrbitalBody[], a: string, b: string, circular: boolean): SeparationBounds {
   const unavailable = (reason: string): SeparationBounds => ({ status: 'unavailable', reason })
-  if (a === b) return unavailable('A shared body centre cannot determine separation between two spacecraft. Enter an exact link distance in Advanced.')
+  if (a === b) return unavailable('A shared body centre cannot determine spacecraft separation. Same-body relay hops are not supported; Manual link distance in Advanced supports single links only.')
   const byId = new Map(bodies.map(body => [body.id, body]))
   try {
     const frame = sharedOrbitalFrame([orbitalLineage(byId, a), orbitalLineage(byId, b)])
