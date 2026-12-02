@@ -33,7 +33,6 @@ import OrbitalElementsEditor from './OrbitalElementsEditor'
 import ScienceRateField from './ScienceRateField'
 import UnavailableAntennaAlert from './UnavailableAntennaAlert'
 import SignalEnvelope, { PendingSignalEnvelope, SignalSection } from './SignalEnvelope'
-import { signalPanel } from './signalPanel'
 import { signalAction, signalDisclosure, signalField, signalGap, signalResultSurface, signalToggle, signalType } from './signalsStyles'
 import { scheduleOrbitalEnvelope, scheduleOrbitalSampling, type OrbitalEnvelope } from '../utils/orbitalEnvelope'
 import { MAX_KERBALISM_RATE_BITS_PER_SECOND } from '../utils/kerbalismBitrate'
@@ -246,10 +245,9 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
     : senderBaseRate?.status === 'needs-rate' ? 'Enter sender rate'
       : senderBaseRate?.status === 'success' ? 'Check rate settings'
         : senderDraft.selection === 'custom' ? 'Check sender rate' : 'Check sender antenna'
+  const transmittingEndpoint = receivingEndpoint === 'a' ? 'b' : 'a'
   const scienceDirection = receivingEndpoint === 'a' ? 'B → A' : 'A → B'
   const names = { a: reference ? orbitA?.name ?? 'Planet A' : 'Endpoint A', b: reference ? orbitB?.name ?? 'Planet B' : 'Endpoint B', center: reference ? center?.name ?? 'Common reference' : 'Manual central body' }
-  const endpointName = (endpoint: 'a' | 'b') => `${names[endpoint]} ${(endpoint === 'a' ? aDraft : bDraft).selection.startsWith('dsn:') ? 'ground station' : 'spacecraft'}`
-  const directionSummary = `${endpointName(receivingEndpoint === 'a' ? 'b' : 'a')} → ${endpointName(receivingEndpoint)}`
   const nameFor = (id: string) => bodies.find(body => body.id === id)?.name ?? id
   const draftFor = (endpoint: Endpoint) => endpoint === 'a' ? aDraft : endpoint === 'b' ? bDraft : relayLoadouts[endpoint] ?? defaultLoadout
   const labelFor = (endpoint: Endpoint) => typeof endpoint === 'number' ? `Relay ${relays.findIndex(relay => relay.id === endpoint) + 1}` : `Endpoint ${endpoint.toUpperCase()}`
@@ -315,19 +313,6 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
       setBId(id)
       if (id !== pack.transferHubBodyId && bDraft.selection.startsWith('dsn:')) setDraft('b', { selection: 'ra-100' })
     }
-  }
-
-  function swap() {
-    setAId(orbitB?.id ?? ''); setBId(orbitA?.id ?? '')
-    setADraft(bDraft); setBDraft(aDraft)
-    setReceivingEndpoint(previous => previous === 'a' ? 'b' : 'a')
-    setManual(previous => ({ ...previous, a: previous.b, b: previous.a }))
-    if (sweepOrbit) setSweepBodyId(sweepOrbit.id)
-    else {
-      if (geometry === 'actual') setReferenceAngle(String(normalizeDegrees(numeric(referenceAngle) + phase)))
-      setPhase(value => (360 - value) % 360)
-    }
-    setAlignment(value => (360 - value) % 360)
   }
 
   function endpointFields(endpoint: Endpoint) {
@@ -403,16 +388,12 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
     sweep={sweep} path={hasRelays}
     hierarchy={sweepOrbit ? { options: sweepOrbits, selected: sweepOrbit.id, onSelect: setSweepBodyId, angles: fixedAngles,
       onAngle: (id, value) => setFixedAngles(previous => ({ ...previous, [id]: value })) } : undefined} nameA={hasRelays ? names[receivingEndpoint === 'a' ? 'b' : 'a'] : names.a} circular={geometry === 'reference' || geometry === 'manual'} manualOrbits={geometry === 'manual'} />
-  const swapControl = <Tooltip title="Swap bodies and antennas between endpoint slots, keeping the link direction and DSN">
-    <Button aria-label="Swap signal endpoints" size="small" onClick={swap} startIcon={<SwapHorizRounded />} sx={signalAction}>Swap endpoints</Button>
-  </Tooltip>
-
   function bodyField(endpoint: 'a' | 'b') {
     const role = endpoint === receivingEndpoint ? 'Receiver' : 'Transmitter'
     const label = `${role} body`
     const primary = endpoint === 'a'
     const options = primary ? candidates : bOptions
-    return <TextField select fullWidth size="small" label={role} data-signal-body={endpoint}
+    return <TextField select fullWidth size="small" label="Body" data-signal-body={endpoint}
       slotProps={{ select: { SelectDisplayProps: { 'aria-label': label, 'aria-labelledby': undefined } } }} value={(primary ? orbitA : orbitB)?.id ?? ''} onChange={event => changeBody(endpoint, event.target.value)} sx={signalField}>
       {primary ? catalog.bodies.filter(parent => options.some(body => body.parentBodyId === parent.id)).flatMap(parent => [
         <ListSubheader key={`parent:${parent.id}`} sx={{ fontSize: 12, lineHeight: '24px' }}>{parent.name}</ListSubheader>,
@@ -502,8 +483,12 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
     setScope(-1)
   }
 
+  function reverseLink() {
+    setReceivingEndpoint(transmittingEndpoint)
+  }
+
   function reversePath() {
-    setReceivingEndpoint(previous => previous === 'a' ? 'b' : 'a')
+    reverseLink()
     setRelays(previous => previous.toReversed())
     if (sweepOrbit) setSweepBodyId(sweepOrbit.id)
     else {
@@ -518,7 +503,10 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
     <span><Button size="small" startIcon={<AddRounded />} onClick={addRelay} disabled={relays.length >= MAX_SIGNAL_RELAYS || candidates.length === 0}
       sx={signalAction}>Add relay</Button></span>
   </Tooltip>
-  const linkActions = { alignItems: 'center', gap: signalGap.xs, flexWrap: 'wrap' } as const
+  const linkActions = {
+    alignItems: 'center', justifyContent: 'center', gap: signalGap.xs,
+    '&::before, &::after': { content: '""', height: '1px', bgcolor: 'divider', flex: 1 },
+  } as const
   const relayAction = { width: 32, height: 32, [phoneSheet]: { width: 44, height: 44 } } as const
   const relayControls = <Stack spacing={.65}>
     {relays.map((relay, index) => <Box key={relay.id} data-testid="signal-relay-node" sx={{ borderTop: '1px solid', borderColor: 'divider', pt: signalGap.sm }}>
@@ -544,8 +532,23 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
         {endpointFields(relay.id)}
       </Box>
     </Box>)}
-    <Stack direction="row" sx={linkActions}>{addRelayButton}</Stack>
+    <Stack direction="row" sx={linkActions}>
+      <Tooltip title={canReverse ? 'Reverse the ordered relay path and exchange transmitter and receiver roles.' : 'Reversing needs two vessel endpoints and a relay-capable antenna on the current transmitter.'}>
+        <Box component="span" sx={{ minWidth: 0 }}><Button size="small" disabled={!canReverse} onClick={reversePath} startIcon={<SwapHorizRounded />} sx={signalAction}>{senderIsDsn ? 'Make DSN the receiver' : 'Reverse route'}</Button></Box>
+      </Tooltip>
+      {addRelayButton}
+    </Stack>
   </Stack>
+
+  function endpointGroup(endpoint: 'a' | 'b', role: 'Transmitter' | 'Receiver') {
+    return <Stack component="section" aria-label={role} spacing={1} sx={{ minWidth: 0 }}>
+      <Stack direction="row" sx={{ alignItems: 'baseline', justifyContent: 'space-between', gap: signalGap.xs }}>
+        <Typography component="h4" sx={{ ...signalType.heading, color: 'text.primary' }}>{role}</Typography>
+        {!reference && <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>{names[endpoint]}</Typography>}
+      </Stack>
+      <Box sx={endpointGrid}>{reference && bodyField(endpoint)}{endpointFields(endpoint)}</Box>
+    </Stack>
+  }
 
   const customRateText = customEdit?.rate.trim() ?? ''
   const customValid = customEdit !== null && numeric(customEdit.power) > 0 && numeric(customEdit.power) <= 1e18
@@ -581,7 +584,7 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
   return <Box data-testid="interplanetary-planner" data-signal-geometry={geometry} data-signal-position-mode={effectivePositionMode} sx={{ minWidth: 0 }}>
     <Box sx={{ display: 'grid', gap: signalGap.lg, alignItems: 'start', gridTemplateColumns: 'minmax(0, 1fr)', '@media (min-width: 850px)': { gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.8fr)' } }}>
       <Stack spacing={1.5} sx={{ minWidth: 0 }}>
-        <Stack spacing={1} sx={{ minWidth: 0 }}>
+        <Stack spacing={1.5} sx={signalResultSurface}>
           <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: signalGap.xs }}>
             <SignalSection>Link setup</SignalSection>
             <Button size="small" onClick={() => {
@@ -593,20 +596,17 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
             {radioProfileOptions.map(option => <MenuItem key={option.id} value={option.id} sx={signalType.body}>{option.name}</MenuItem>)}
           </TextField>
           {!dsnSettingsValid && <DsnModifierWarning onEdit={!advanced ? onOpenAdvanced : undefined} />}
-          {([receivingEndpoint === 'a' ? 'b' : 'a', receivingEndpoint] as const).map((endpoint, index) => <Stack key={endpoint} spacing={.75}>
-            {index > 0 && hasRelays && relayControls}
-            {!reference && <Typography sx={{ ...signalType.body, fontWeight: 700 }}>
-              {endpoint === receivingEndpoint ? 'Receiver' : 'Transmitter'}
-            </Typography>}
-            <Box sx={endpointGrid}>{reference && bodyField(endpoint)}{endpointFields(endpoint)}</Box>
-          </Stack>)}
-          {hasRelays ? <Tooltip title={canReverse ? 'Reverse the ordered relay path and swap transmitter and receiver roles.' : 'Reversing needs two vessel endpoints and a relay-capable antenna on the current transmitter.'}>
-            <span><Button size="small" disabled={!canReverse} onClick={reversePath} startIcon={<SwapHorizRounded />} sx={signalAction}>{senderIsDsn ? 'Make DSN the receiver' : 'Reverse route'}</Button></span>
-          </Tooltip> : <TextField select fullWidth size="small" label="Signal receiver" value={receivingEndpoint} onChange={event => setReceivingEndpoint(event.target.value as 'a' | 'b')} sx={signalField}>
-            <MenuItem value="a" sx={signalType.body}>A · {names.a}</MenuItem>
-            <MenuItem value="b" sx={signalType.body}>B · {names.b}</MenuItem>
-          </TextField>}
-          {!hasRelays && <Stack direction="row" sx={linkActions}>{swapControl}{addRelayButton}</Stack>}
+          {endpointGroup(transmittingEndpoint, 'Transmitter')}
+          {hasRelays ? relayControls : <Stack direction="row" sx={linkActions}>
+            <Tooltip describeChild title="Reverse transmission and keep each body’s antenna and orbital settings">
+              <Button size="small" onClick={reverseLink} startIcon={<SwapHorizRounded />} sx={signalAction}>Reverse link</Button>
+            </Tooltip>
+            {addRelayButton}
+          </Stack>}
+          {endpointGroup(receivingEndpoint, 'Receiver')}
+          {!hasRelays && senderIsDsn && <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>
+            Ground station transmitter · Radio estimates only. Reverse the link for science or a relay route.
+          </Typography>}
           {!hasRelays && (!showDirectBounds || showFullRate) && <Stack spacing={.5} sx={{ pt: 1, borderTop: '1px solid', borderColor: 'divider' }}>
             {!showDirectBounds && summaryRow('Maximum antenna range', maximumRangeM === null ? '—' : <output data-testid="signal-range">{distance(maximumRangeM)}</output>)}
             {showFullRate && summaryRow('Full-strength sender rate', <output data-testid="signal-full-strength-rate">{fullRate?.status === 'success' ? formatScienceRateBitsPerSecond(fullRate.fullStrengthBitsPerSecond) : ratePlaceholder}</output>)}
@@ -625,13 +625,10 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
               hopNames={pathRadio.hops.map(hop => hop.name)}
               alignment={alignment} scope={scope} onScope={setScope} expanded={linksExpanded} onExpand={setLinksExpanded} />}
           </Stack>}
-          {!hasRelays && receiverDraft.selection.startsWith('dsn:')
-            ? summaryRow('Signal direction', <span data-testid="signal-direction">{directionSummary}</span>)
-            : summaryRow('Receiver type', receiverDraft.selection.startsWith('dsn:') ? 'Ground station' : 'Relay spacecraft')}
         </Stack>
         {!advanced && advancedSettingsActive && <AdvancedSettingsNotice onOpen={onOpenAdvanced}
           message={!hasReferenceOrbits ? 'Reference orbits are unavailable for this pair. Enter manual orbit radii or choose Manual link distance in Advanced mode.' : undefined} />}
-        {!advanced && geometry === 'manual' && <Box data-testid="signal-manual-summary" sx={signalPanel}>
+        {!advanced && geometry === 'manual' && <Box data-testid="signal-manual-summary" sx={signalResultSurface}>
           <Typography sx={{ fontSize: 13, fontWeight: 700 }}>Manual orbit geometry is active</Typography>
           <Typography sx={{ mt: .5, fontSize: 12, color: 'text.secondary' }}>Orbit radii: {Number.isFinite(numeric(manual.a)) ? distance(numeric(manual.a) * 1e9) : 'Not supplied'} / {Number.isFinite(numeric(manual.b)) ? distance(numeric(manual.b) * 1e9) : 'Not supplied'}. Central body radius: {Number.isFinite(numeric(manual.center)) ? distance(numeric(manual.center) * 1000) : 'Not supplied'}.</Typography>
         </Box>}
@@ -647,7 +644,9 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
                 unavailableRoute={senderId === receiverId || pathIds.some((id, index) => id === pathIds[index - 1])
                   ? pathEnvelope.reason : undefined}
                 kerbalism={pathRadio.kerbalism} formatDistance={distance} onOpenAdvanced={boundsAction} />
-          : <Box sx={signalPanel} role="status">
+          : !pathEnvelope && pathGeometry?.status === 'success'
+            ? <PendingSignalEnvelope kerbalism={!!radio.kerbalism} route />
+            : <Box sx={signalResultSurface} role="status">
             <SignalSection>Orbital signal range</SignalSection>
             <Typography sx={{ mt: .75, fontSize: 13 }}>{pathEnvelope?.status === 'unavailable' ? `${bestPathMode ? 'Path comparison unavailable. ' : ''}${pathEnvelope.reason}` : 'Sampling shared orbital configurations…'}</Typography>
             {!advanced && pathEnvelope?.status === 'unavailable' && <Button size="small" onClick={onOpenAdvanced}>Open Advanced</Button>}
@@ -657,7 +656,7 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
           replaceLabel={firstMissing.draft.selection === 'array' ? 'Edit antenna array' : 'Use RA-100'}
           onReplace={() => { if (firstMissing.draft.selection === 'array') editArray(firstMissing.endpoint); else setDraft(firstMissing.endpoint, { selection: 'ra-100' }) }}
         /> : receiverNeedsRelay ? <Alert severity="warning" data-testid="signal-receiver-warning" sx={{ fontSize: 12, '& .MuiAlert-message': { minWidth: 0 } }}>
-          <Typography sx={{ fontSize: 12, lineHeight: 1.45 }}>Choose a relay antenna or a DSN level for signal receiver {receivingEndpoint.toUpperCase()}.</Typography>
+          <Typography sx={{ fontSize: 12, lineHeight: 1.45 }}>Choose a relay-capable antenna{allowDsn(receivingEndpoint) && ' or a DSN level'} for the receiver, or reverse the link.</Typography>
           <Button size="small" onClick={() => setDraft(receivingEndpoint, { selection: 'ra-100' })} sx={{ mt: .5, minHeight: 32, px: 1, fontSize: 12 }}>Use RA-100</Button>
           {!advanced && (receivingEndpoint === 'a' ? aDraft : bDraft).selection === 'array' && <Button size="small" onClick={() => editArray(receivingEndpoint)} sx={{ mt: .5, minHeight: 32, px: 1, fontSize: 12 }}>Edit antenna array</Button>}
         </Alert> : planningError ? <Alert severity="info" sx={signalType.body}>{planningError}
@@ -671,7 +670,7 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
                 name: `${nameFor(senderId)} → ${nameFor(receiverId)}`, maximumRangeM,
                 baseRate: senderBaseRate?.status === 'success' ? senderBaseRate.baseRateBitsPerSecond : null,
               }, separation: separation.direct }]} kerbalism={fallbackRadio} formatDistance={distance} onOpenAdvanced={boundsAction} />
-          : envelope?.status === 'unavailable' ? <Box sx={signalPanel}>
+          : envelope?.status === 'unavailable' ? <Box sx={signalResultSurface}>
             <SignalSection>Orbital signal range</SignalSection>
             <Typography sx={{ mt: 1, fontSize: 13 }}>{envelope.reason}</Typography>
             {!advanced && <Button size="small" onClick={onOpenAdvanced}>Open Advanced</Button>}

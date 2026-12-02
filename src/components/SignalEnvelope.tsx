@@ -4,7 +4,6 @@ import { envelopeBlockage, envelopeRange, type OrbitalEnvelope } from '../utils/
 import { envelopePerformance, type EnvelopeScienceSettings } from '../utils/signalEnvelopePerformance'
 import SignalAlignmentMetrics, { AlignmentText } from './SignalAlignmentMetrics'
 import { phone } from '../responsive'
-import { signalPanel } from './signalPanel'
 import { signalResultSurface, signalToggle, signalType } from './signalsStyles'
 import { formatScienceRateBitsPerSecond } from '../utils/formatScienceRate'
 
@@ -46,7 +45,7 @@ const blockageMessages = {
   possible: 'Some sampled positions at this alignment are blocked.',
   'all-sampled': 'All checked positions at this alignment are blocked.',
   unknown: 'Shared parent radius is unknown. Blockage could not be checked.',
-  undetected: 'No shared-parent blockage detected at this alignment.',
+  undetected: '',
 } as const
 const statuses = {
   full: ['Full orbital range', 'All sampled and refined separations have positive signal before blockage.', 'success'],
@@ -61,26 +60,30 @@ const chartHeight = (grid: typeof standardGrid) => grid.bottom + 41
 const x = (alignment: number, grid: typeof standardGrid) => grid.left + (grid.right - grid.left) * alignment / 360
 const formatMetric = (metric: Metric, value: number) => metric === 'science' ? formatScienceRateBitsPerSecond(value) : signalStrengthText(value)
 
-export function PendingSignalEnvelope({ kerbalism }: { kerbalism: boolean }) {
-  // Reserve the chart aspect ratio and the space taken by its surrounding
-  // results and controls so they don't move the centered dialog on arrival.
-  return <Box sx={{ display: 'grid' }}>
-    <Box sx={signalPanel} role="status">
-      <SignalSection>Orbital signal range</SignalSection>
-      <Typography sx={{ mt: 1, fontSize: 13, color: 'text.secondary' }}>Calculating orbital configurations…</Typography>
-    </Box>
+/** Share the reserved chart space between the pending and rendered layouts. */
+export function SignalEnvelopeFrame({ kerbalism, route, children }: { kerbalism: boolean; route?: boolean; children: React.ReactNode }) {
+  const ratio = route ? '640 / 203' : `${standardGrid.width} / ${chartHeight(standardGrid)}`
+  const compactRatio = route ? ratio : `${shortGrid.width} / ${chartHeight(shortGrid)}`
+  const detailsHeight = route ? (kerbalism ? 525 : 465) : (kerbalism ? 485 : 423)
+  return <Box sx={{ display: 'grid', '& > *': { gridArea: '1 / 1', alignSelf: 'start' } }}>
+    {children}
     <Box aria-hidden sx={{
-      display: 'none', mx: '13px',
-      '@media (min-width: 850px)': {
-        display: 'block', aspectRatio: `${standardGrid.width} / ${chartHeight(standardGrid)}`,
-        mb: kerbalism ? '478px' : '447px',
-      },
-      [`@media ${compactDesktopQuery}`]: {
-        aspectRatio: `${shortGrid.width} / ${chartHeight(shortGrid)}`,
-        mb: kerbalism ? '470px' : '439px',
-      },
+      display: 'none', mx: '13px', pointerEvents: 'none',
+      '@media (min-width: 850px)': { display: 'block', aspectRatio: ratio, mb: `${detailsHeight}px` },
+      [`@media ${compactDesktopQuery}`]: { aspectRatio: compactRatio },
     }} />
   </Box>
+}
+
+export function PendingSignalEnvelope({ kerbalism, route }: { kerbalism: boolean; route?: boolean }) {
+  return <SignalEnvelopeFrame kerbalism={kerbalism} route={route}>
+    <Box sx={signalResultSurface} role="status">
+      <SignalSection>Orbital signal range</SignalSection>
+      <Typography sx={{ mt: 1, fontSize: 13, color: 'text.secondary' }}>
+        {route ? 'Sampling shared orbital configurations…' : 'Calculating orbital configurations…'}
+      </Typography>
+    </Box>
+  </SignalEnvelopeFrame>
 }
 
 interface Props {
@@ -137,7 +140,7 @@ export default function SignalEnvelope({ envelope, maximumRangeM, exponent, scie
   const blockage = envelopeBlockage(envelope, slice, occlusionFactor)
   const axis = rateAxis(plot.maximum)
   const range = (key: Metric) => spanText(formatMetric(key, sample.min[key] ?? 0), formatMetric(key, sample.max[key] ?? 0))
-  return <Stack spacing={compactDesktop ? 1 : 1.25} sx={{ minWidth: 0 }}>
+  return <SignalEnvelopeFrame kerbalism={exponent !== undefined}><Stack spacing={compactDesktop ? 1 : 1.25} sx={{ minWidth: 0 }}>
     <Alert severity={severity} role="status" data-testid="signal-envelope-suitability" sx={{ py: 0, alignItems: 'center' }}>
       <Typography sx={{ fontSize: 14, fontWeight: 700 }}>{title}</Typography>
       <Typography sx={{ fontSize: 12 }}>{description}</Typography>
@@ -145,10 +148,7 @@ export default function SignalEnvelope({ envelope, maximumRangeM, exponent, scie
     {status !== 'insufficient' && (poorSignal || poorScience) && <Alert severity="warning" sx={{ py: 0, alignItems: 'center', fontSize: 12 }}>
       <strong>Poor worst-case performance.</strong> {poorSignal ? 'Signal below 5%.' : ''} {poorScience ? 'Science rate below 1 B/s.' : ''}
     </Alert>}
-    <Stack direction="row" sx={{ gap: .5, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
-      <SignalSection>Signal strength</SignalSection>
-      <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>Sampled · Before blockage</Typography>
-    </Stack>
+    <SignalSection>Signal strength</SignalSection>
     <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1 }}>
       {(['worst', 'best'] as const).map(key => {
         const data = evaluated[key]
@@ -220,10 +220,9 @@ export default function SignalEnvelope({ envelope, maximumRangeM, exponent, scie
         ...(sample.min.science === null ? [] : [{ label: 'Science rate range', value: range('science'), testId: 'envelope-alignment-science' }]),
         { label: 'Separation range', value: spanText(signalDistanceText(slice.closest.distanceM), signalDistanceText(slice.farthest.distanceM)), testId: 'envelope-alignment-distance' },
       ]} />
-      <Typography sx={{ mt: .75, fontSize: 12, color: 'text.secondary' }} data-testid="envelope-alignment-blockage">
+      <Typography sx={{ mt: .75, fontSize: 12, color: 'warning.light' }} data-testid="envelope-alignment-blockage">
         <AlignmentText value={blockageMessages[blockage]} alternatives={Object.values(blockageMessages)} />
       </Typography>
     </Box>
-    <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>Local visibility is outside this model.</Typography>
-  </Stack>
+  </Stack></SignalEnvelopeFrame>
 }

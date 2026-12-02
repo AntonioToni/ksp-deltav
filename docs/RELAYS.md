@@ -181,17 +181,21 @@ Open **Relays → Signals** to compare one direct communication link between
 craft near planets or moons. Basic shows the estimated worst and best signal,
 separation, and (with Kerbalism) efficiency and science rate before blockage.
 
-1. In **Link configuration**, choose both bodies and antennas. **Antenna array…**
-   and **Custom antenna…** open their editors in either planner mode. Choose the
-   **Signal receiver** to set the direction. A receiving vessel needs a
-   relay-capable antenna. A DSN preset selects the homeworld as receiver.
-2. Check **Expected link performance**. Full orbital range means every checked
+1. In **Link setup**, choose the transmitter and receiver bodies and antennas.
+   **Antenna array…** and **Custom antenna…** open their editors in either planner
+   mode. **Reverse link** exchanges the radio roles while keeping each body,
+   antenna loadout, manual radius, and orbital position attached to its endpoint.
+   A receiving vessel needs a relay-capable antenna. Selecting a DSN preset
+   makes its endpoint the receiver. A direct radio estimate can be reversed to
+   start at a ground station. Science transmission and relay chains still need
+   a vessel transmitter.
+2. Check **Signal strength**. Full orbital range means every checked
    separation has positive distance-based signal. Partial means at least one
    checked separation has zero signal and at least one has positive signal.
    Insufficient means none have positive signal. The exact maximum range yields
    zero signal. A separate warning flags a worst case below **5% raw signal** or
    **1 B/s of science data**. These are planning thresholds, not radio settings.
-3. In **Orbital signal envelope**, move **Explore orbital alignment** or click
+3. In **Orbital signal range**, move **Explore orbital alignment** or click
    the graph to see the ranges for a selected alignment. Kerbalism profiles add
    **Efficiency** and **Science** views. The rate uses the configured minimum
    only when the existing Kerbalism model yields a positive rate.
@@ -206,9 +210,15 @@ separation, and (with Kerbalism) efficiency and science rate before blockage.
 single-link envelope subtracts the projected longitude of technical endpoint A
 from B in the source XY plane (for example the RSS Earth-equatorial B1950
 frame). It reads as receiver minus transmitter when B receives, and
-transmitter minus receiver when A receives. Swapping the slots negates the
-angle modulo 360° while preserving the link direction. The relay-chain
-envelope always uses receiver minus transmitter. Reversing that path negates
+transmitter minus receiver when A receives. **Reverse link** keeps the
+selected alignment and its A/B reference frame. The former **Swap endpoints**
+action rearranged the technical slots without reversing the radio link. In a
+relative-phase simulation it could switch which endpoint stays fixed while
+sweeping the other. The simplified controls keep the phase reference on A.
+To use the other body as that reference, choose it as the initial transmitter
+when setting up the pair. Use **In-game date** where timing data is available
+to compare positions without choosing a fixed reference.
+The relay-chain envelope always uses receiver minus transmitter. Reversing that path negates
 its angle modulo 360°. At 0° and 360° the projected directions coincide.
 At 180° they oppose each other. Inclined bodies can still differ in 3D.
 
@@ -1148,10 +1158,10 @@ enter your installation's exponent.
 
 Kerbalism presets estimate the science rate of the selected outgoing hop.
 Network shows **Relay-to-relay science rate** and **Surface-to-relay science rate**. Signals
-uses the craft opposite the **Signal receiver** as the sender; changing the
-receiving direction changes which loadout supplies its base rate. Swapping
-endpoints moves the saved custom rates with their hardware. A DSN preset
-represents a terminal receiver.
+uses the **Transmitter** loadout as its source. **Reverse link** changes which
+saved rate supplies the estimate while keeping custom rates with their
+hardware. Science rate is unavailable when the direct transmitter is a DSN
+ground station.
 
 The pinned
 [vessel adapter](https://github.com/Kerbalism/Kerbalism/blob/39f9f43afe8b4f77aff0086c3866044287694475/src/Kerbalism/Comms/CommHandlerCommNetVessel.cs#L49-L111)

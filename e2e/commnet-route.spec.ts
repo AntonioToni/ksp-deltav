@@ -188,8 +188,8 @@ test('Back dismisses open selectors, custom antenna editors, and tooltips in the
   const antenna = planner.getByRole('combobox', { name: 'Kerbin antenna', exact: true })
   const menu = page.getByRole('listbox', { includeHidden: true })
   const editor = page.getByRole('dialog', { name: 'Custom antenna · Kerbin', exact: true, includeHidden: true })
-  const swap = planner.getByRole('button', { name: 'Swap signal endpoints', exact: true })
-  const tooltip = page.getByRole('tooltip').filter({ hasText: 'Swap bodies and antennas' })
+  const reverse = planner.getByRole('button', { name: 'Reverse link', exact: true })
+  const tooltip = page.getByRole('tooltip').filter({ hasText: 'Reverse transmission' })
 
   await antenna.click()
   await expect(menu).toBeVisible()
@@ -210,7 +210,7 @@ test('Back dismisses open selectors, custom antenna editors, and tooltips in the
   await expect(editor).toBeHidden()
 
   if (!hasTouch) {
-    await swap.hover()
+    await reverse.hover()
     await expect(tooltip).toBeVisible()
     await page.goBack()
     await expect(tooltip).toBeHidden()
@@ -286,8 +286,8 @@ test('Signals help opens its disclosure and gives keyboard access to the Relay g
   await planner.getByRole('tab', { name: 'Signals', exact: true }).click()
   const guide = planner.getByRole('link', { name: 'Relay guide', exact: true })
   await expect(guide).toBeHidden()
-  await planner.getByRole('button', { name: 'Help & sources', exact: true }).press('Enter')
   const summary = planner.locator('summary', { hasText: 'Signal assumptions and sources' })
+  await summary.press('Enter')
   await expect(summary).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(guide).toBeFocused()

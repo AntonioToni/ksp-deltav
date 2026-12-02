@@ -3,7 +3,7 @@ import type { DataSource } from '../types/planner'
 import { signalDisclosure, signalGap, signalType } from './signalsStyles'
 
 function Topic({ title, children }: { title: string; children: React.ReactNode }) {
-  return <Stack component="section" spacing={.6}>
+  return <Stack component="section" spacing={1}>
     <Typography component="h4" sx={{ color: 'text.primary', ...signalType.heading }}>{title}</Typography>
     {children}
   </Stack>
@@ -22,13 +22,16 @@ export default function SignalAssumptions({ hasRelays, kerbalism, alignment, not
     ['Kerbalism', sources.filter(source => source.id.startsWith('commnet-kerbalism-'))],
     ['Real Solar System radio settings', sources.filter(source => source.id.startsWith('commnet-rss-'))],
   ] as const
-  return <Box component="details" id="signals-help" sx={{ ...signalDisclosure, mt: signalGap.lg, color: 'text.secondary' }}>
+  return <Box component="details" sx={{
+    ...signalDisclosure, mt: signalGap.lg, color: 'text.secondary',
+    '& > summary': { ...signalDisclosure['& > summary'], fontWeight: 500 },
+  }}>
     <Box component="summary">Signal assumptions and sources</Box>
-    <Stack spacing={1.5} sx={{ pt: 1, pb: 1, '& p': signalType.body }}>
-      <Link href="https://github.com/AntonioToni/ksp-deltav/blob/main/docs/RELAYS.md" target="_blank" rel="noreferrer" sx={{ ...signalType.body, alignSelf: 'start' }}>Relay guide</Link>
+    <Stack spacing={1.5} sx={{ pt: signalGap.sm, pb: signalGap.md, '& p, & li': { ...signalType.body, fontWeight: 400 } }}>
+      <Link href="https://github.com/AntonioToni/ksp-deltav/blob/main/docs/RELAYS.md" target="_blank" rel="noreferrer" sx={{ ...signalType.secondary, fontWeight: 400, alignSelf: 'start' }}>Relay guide</Link>
       <Topic title="Orbital geometry and sampling">
         <Typography>Actual orbits use pinned Keplerian elements, including eccentricity, inclination, orientation, and phase. The envelope varies sibling orbits independently and uses the same body positions for every hop and the direct link.</Typography>
-        <Typography>Alignment is {alignment}. It is a signed difference in the source XY plane, wrapped to 0–360°. The projected directions agree at 0° and 360° and oppose each other at 180°. Swapping the two positions negates the angle modulo 360°.</Typography>
+        <Typography>Alignment is {alignment}. It is a signed difference in the source XY plane, wrapped to 0–360°. The projected directions agree at 0° and 360° and oppose each other at 180°. On a direct link, reversing the radio direction keeps the alignment between A and B.</Typography>
         <Typography>Distances and blockage use 3D positions. The envelope estimates extrema from samples and refinements. It describes possible alignments without predicting timing, duration, or probability.</Typography>
       </Topic>
       <Topic title="CommNet signal calculations">
@@ -52,10 +55,10 @@ export default function SignalAssumptions({ hasRelays, kerbalism, alignment, not
         <Typography>Circular reference orbits omit eccentricity and inclination. Manual orbits use coplanar radii. Manual link distance evaluates an entered separation. Missing orbital shapes can trigger a stated circular fallback. Dated positions require known phase and epoch.</Typography>
       </Topic>
       <Topic title="Model limitations">
-        <Box component="ul" sx={{ my: 0, pl: 2.25, lineHeight: 1.5, '& li + li': { mt: .4 } }}>
-          <li>The orbital envelope checks shared-parent blockage. Actual simulation checks additional bodies with known positions and radii. Circular and manual orbit models check only the shared center.</li>
-          <li>Body centers represent the endpoints. Spacecraft altitudes and local horizons need explicit positions, and bodies with missing geometry are outside blockage checks.</li>
-          <li>Sampled envelopes need supported sibling orbits. Conservative bounds for other links use known radial limits before blockage. The hop extrema may occur at different positions.</li>
+        <Box component="ul" sx={{ my: 0, pl: signalGap.xl, '& li + li': { mt: signalGap.xs } }}>
+          <li>Sampled orbital ranges check for obstruction by the common parent body. Actual-orbit simulations also check other bodies with known positions and radii. Circular and manual orbit simulations check the shared center.</li>
+          <li>Body centers represent the endpoints. Local terrain, spacecraft altitudes and horizons are outside the model. A clear sample does not establish local visibility.</li>
+          <li>Conservative bounds and manual link distance estimate potential signal without checking obstruction. Individual hop extrema may occur at different positions.</li>
           <li>Powered, deployed and working antennas are assumed. RealAntennas, RemoteTech, plasma blackouts, storms, and hardware failures are outside the model.</li>
           <li>Poor performance warnings use thresholds of 5% signal or 1 B/s of science data.</li>
         </Box>
@@ -63,9 +66,9 @@ export default function SignalAssumptions({ hasRelays, kerbalism, alignment, not
       </Topic>
       <Topic title="Data sources">
         <Box sx={{ display: 'grid', gap: 1.25, gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' } }}>
-          {groups.filter(([, entries]) => entries.length > 0).map(([title, entries]) => <Stack key={title} spacing={.4}>
-            <Typography component="h5" sx={{ ...signalType.secondary, fontWeight: 700 }}>{title}</Typography>
-            {entries.map(source => <Link key={source.id} href={source.url} target="_blank" rel="noreferrer" sx={{ fontSize: 12, lineHeight: 1.4, overflowWrap: 'anywhere' }}>{source.title}</Link>)}
+          {groups.filter(([, entries]) => entries.length > 0).map(([title, entries]) => <Stack key={title} spacing={.5}>
+            <Typography component="h5" sx={{ ...signalType.secondary, fontWeight: 500 }}>{title}</Typography>
+            {entries.map(source => <Link key={source.id} href={source.url} target="_blank" rel="noreferrer" sx={{ ...signalType.secondary, fontWeight: 400, overflowWrap: 'anywhere' }}>{source.title}</Link>)}
           </Stack>)}
         </Box>
       </Topic>

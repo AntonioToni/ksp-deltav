@@ -128,7 +128,7 @@ export default function HierarchicalSignalBounds({ links, direct, kerbalism, for
         <Typography sx={smallText}>Compare both paths at the same orbital positions in Advanced.</Typography>
       </Stack>
     </Box>}
-    <Stack spacing={1} sx={{ pt: signalGap.md, borderTop: '1px solid', borderColor: 'divider' }}>
+    <Stack spacing={1} sx={signalResultSurface}>
       <Stack direction="row" sx={{ alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: signalGap.xs }}>
         <SignalSection>{single ? 'Conservative orbital bounds' : 'Individual links'}</SignalSection>
         {single && <Typography sx={smallText}>{single.hop.name}</Typography>}

@@ -34,7 +34,7 @@ import RelayNetworkAssumptions, { NetworkDetails } from './RelayNetworkAssumptio
 import { SignalSection } from './SignalEnvelope'
 import { AlignmentText } from './SignalAlignmentMetrics'
 import { signalPanel } from './signalPanel'
-import { signalAction, signalType } from './signalsStyles'
+import { signalType } from './signalsStyles'
 import DeploymentDiagram from './DeploymentDiagram'
 import { DeploymentFieldGuide, DeploymentInstructions, DeploymentPlan, DeploymentValidity } from './RelayDeploymentResults'
 import InterplanetaryPlanner from './InterplanetaryPlanner'
@@ -665,15 +665,8 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
         </Box>
       </Box>}
     </DialogContent>
-    <DialogActions sx={{ px: 1.5, py: .5, justifyContent: 'space-between', borderTop: '1px solid', borderColor: 'divider' }}>
-      {tab === 'signals' ? <Button size="small" sx={signalAction} onClick={() => {
-        const help = tabScroll.current?.querySelector<HTMLDetailsElement>('#signals-help')
-        if (!help) return
-        help.open = true
-        const summary = help.querySelector('summary')
-        summary?.focus({ preventScroll: true })
-        summary?.scrollIntoView({ block: 'start' })
-      }}>Help &amp; sources</Button> : <Link href="https://github.com/AntonioToni/ksp-deltav/blob/main/docs/RELAYS.md" target="_blank" rel="noreferrer" sx={{ fontSize: 13 }}>Relay guide</Link>}
+    <DialogActions sx={{ px: 1.5, py: .5, justifyContent: tab === 'signals' ? 'flex-end' : 'space-between', borderTop: '1px solid', borderColor: 'divider' }}>
+      {tab !== 'signals' && <Link href="https://github.com/AntonioToni/ksp-deltav/blob/main/docs/RELAYS.md" target="_blank" rel="noreferrer" sx={{ fontSize: 13 }}>Relay guide</Link>}
       <Button size="small" variant="contained" onClick={onClose} sx={{ minHeight: 34, px: 2, fontSize: 12 }}>Close</Button>
     </DialogActions>
     {customEdit && <Dialog open fullWidth maxWidth="xs" aria-labelledby="network-custom-antenna-title" onClose={() => setCustomEdit(null)}>
@@ -727,15 +720,6 @@ export default function RelayPlannerDialog({ open, pack, initialBodyId, onClose,
   const [opened, setOpened] = useState(open)
   if (open && !opened) setOpened(true)
   return <Dialog open={open} onClose={onClose} onTransitionExited={onExited} keepMounted fullWidth maxWidth="lg" aria-labelledby="relay-planner-heading" sx={{
-    '@media (min-width: 850px) and (min-height: 501px)': {
-      // Sampling and warning transitions change the Signals panel's height.
-      // Keep the header and its controls in place while those results change.
-      '& .MuiDialog-container:has(#relay-signals-tab[aria-selected="true"])': {
-        '--signals-dialog-top': 'clamp(8px, (100dvh - 840px) / 2, 80px)',
-        alignItems: 'flex-start',
-        '& .MuiDialog-paper': { mt: 'var(--signals-dialog-top)', maxHeight: 'calc(100dvh - var(--signals-dialog-top) - 8px)' },
-      },
-    },
     '& .MuiDialog-paper': { m: 1, width: 'calc(100% - 16px)', maxWidth: 1050, maxHeight: 'calc(100dvh - 16px)',
     [phoneSheet]: {
       m: 0, width: '100%', height: '100dvh', maxHeight: '100dvh', borderRadius: 0, border: 0,

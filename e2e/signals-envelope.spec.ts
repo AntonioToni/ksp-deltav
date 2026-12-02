@@ -170,3 +170,28 @@ test('keeps Signals controls and results reachable across the layout breakpoints
     else await expect(shortcut).toBeHidden()
   }
 })
+
+test('centers Signals on desktop for sampled links, relay routes, and conservative bounds', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await openSignals(page)
+  const planner = dialog(page)
+  const expectCentered = async () => {
+    await expect.poll(async () => planner.evaluate(paper => {
+      const { top, bottom } = paper.getBoundingClientRect()
+      return Math.abs(top - (window.innerHeight - bottom))
+    })).toBeLessThan(2)
+  }
+  await expect(chart(page)).toBeVisible()
+  await expectCentered()
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await planner.getByRole('combobox', { name: 'Receiver body' }).click()
+  await option(page, 'Jool')
+  await planner.getByRole('button', { name: 'Add relay', exact: true }).click()
+  await expect(planner.getByTestId('signal-path-envelope-chart')).toBeVisible()
+  await expectCentered()
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await planner.getByRole('combobox', { name: 'Receiver body' }).click()
+  await option(page, 'Ike')
+  await expect(planner.getByTestId('signal-hierarchical-bounds')).toBeVisible()
+  await expectCentered()
+})

@@ -37,7 +37,7 @@ export const signalToggle = {
 } as const
 
 export const signalResultSurface = {
-  minWidth: 0, p: signalGap.md, borderRadius: '12px', bgcolor: surfaces.inset,
+  minWidth: 0, p: signalGap.md, borderRadius: '12px', border: '1px solid', borderColor: 'divider', bgcolor: surfaces.inset,
   overflowWrap: 'anywhere',
 } as const
 

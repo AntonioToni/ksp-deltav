@@ -55,7 +55,6 @@ async function configureDresRadio(page: Page) {
   await complexity(page, 'Advanced')
   await choose(page, 'Radio setup', 'Probes Before Crew + Kerbalism')
   await choose(page, 'Planet B', 'Dres')
-  await choose(page, 'Signal receiver', 'A · Kerbin')
   await choose(page, 'Antenna A', 'DSN level 3')
   await choose(page, 'Antenna B', 'Antenna array…')
   const array = page.getByRole('dialog', { name: 'Endpoint B antenna array', exact: true })
@@ -225,7 +224,7 @@ test('resolves moons around different parents into common three-dimensional coor
   await expect(combo(page, 'Planet B')).toHaveText('Ike')
 })
 
-test('preserves the selected three-dimensional configuration when swapping Actual endpoints', async ({ page }) => {
+test('preserves the selected three-dimensional configuration when reversing an Actual link', async ({ page }) => {
   await openSignals(page)
   await choose(page, 'Planet B', 'Dres')
   await complexity(page, 'Advanced')
@@ -238,18 +237,27 @@ test('preserves the selected three-dimensional configuration when swapping Actua
     Number(element.getAttribute('data-position-y-m')),
     Number(element.getAttribute('data-position-z-m')),
   ]))
+  await field(page, 'Planet A reference angle').fill('37')
   const before = await coordinates()
+  const alignment = planner(page).getByRole('slider', { name: 'Explore orbital alignment', exact: true })
+  await alignment.focus()
+  await alignment.press('ArrowRight')
+  const selectedAlignment = await alignment.getAttribute('aria-valuenow')
   const distance = await metric(page, 'signal-distance').textContent()
   const signal = await metric(page, 'signal-strength').textContent()
-  await planner(page).getByRole('button', { name: 'Swap signal endpoints', exact: true }).click()
-  await expect(combo(page, 'Planet A')).toHaveText('Dres')
-  await expect(combo(page, 'Planet B')).toHaveText('Kerbin')
+  await planner(page).getByRole('button', { name: 'Reverse link', exact: true }).click()
+  await expect(planner(page).getByRole('combobox', { name: 'Transmitter body' })).toHaveText('Dres')
+  await expect(planner(page).getByRole('combobox', { name: 'Receiver body' })).toHaveText('Kerbin')
   await expect(metric(page, 'signal-distance')).toHaveText(distance!)
   await expect(metric(page, 'signal-strength')).toHaveText(signal!)
+  await expect(orbit).toHaveAttribute('data-signal-phase', '91')
+  await expect(field(page, 'Planet A reference angle')).toHaveValue('37')
+  await expect(alignment).toHaveAttribute('aria-valuenow', selectedAlignment!)
+  await expect(metric(page, 'orbital-envelope-chart')).toHaveAccessibleDescription(/transmitter minus receiver projected longitude/)
   const after = await coordinates()
   expect(after).toHaveLength(2)
   for (const [index, point] of after.entries()) {
-    expect(Math.hypot(...point.map((value, axis) => value - before[1 - index]![axis]!))).toBeLessThan(.001)
+    expect(Math.hypot(...point.map((value, axis) => value - before[index]![axis]!))).toBeLessThan(.001)
   }
 })
 
@@ -347,6 +355,12 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 900 
     await field(page, 'Link distance').fill('23')
     await expect(metric(page, 'signal-distance')).toHaveText('23 Gm')
     await expect(metric(page, 'signals-strength-chart')).toHaveCount(0)
+    const raw = await metric(page, 'signal-strength').textContent()
+    await planner(page).getByRole('button', { name: 'Reverse link', exact: true }).click()
+    await expect(planner(page).getByRole('region', { name: 'Transmitter', exact: true })).toContainText('Endpoint B')
+    await expect(field(page, 'Link distance')).toHaveValue('23')
+    await expect(metric(page, 'signal-distance')).toHaveText('23 Gm')
+    await expect(metric(page, 'signal-strength')).toHaveText(raw!)
     await expect(planner(page).getByRole('button', { name: 'Close', exact: true })).toBeInViewport()
     await planner(page).getByRole('button', { name: 'Close', exact: true }).click()
     await expect(planner(page)).not.toBeVisible()

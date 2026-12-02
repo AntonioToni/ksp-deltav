@@ -22,7 +22,7 @@ async function select(page: Page, label: string | RegExp, value: string) {
 async function selectVessels(page: Page, dsn = true) {
   await select(page, 'Receiver body', 'Dres')
   if (dsn) await select(page, 'Kerbin antenna', 'DSN level 3')
-  else await select(page, 'Signal receiver', 'A · Kerbin')
+  else await dialog(page).getByRole('button', { name: 'Reverse link', exact: true }).click()
 }
 
 test('configures a relay route, compares the direct link, and inspects route-conditioned hop ranges', async ({ page }) => {
@@ -46,6 +46,8 @@ test('configures a relay route, compares the direct link, and inspects route-con
   await expect(chart(page)).toHaveAccessibleDescription(/choose an angle with the keyboard/)
   const comparison = planner.getByTestId('signal-direct-comparison')
   await comparison.locator('summary').first().click()
+  await expect(comparison.getByText('Worst-case signal', { exact: true })).toBeVisible()
+  await expect(comparison.getByText('Best-case signal', { exact: true })).toBeVisible()
   const potential = comparison.getByRole('table', { name: 'Potential performance before blockage' })
   const actual = comparison.getByRole('table', { name: 'Performance after modeled blockage' })
   await expect(potential.getByRole('row', { name: /Signal strength/ })).toBeVisible()
@@ -81,7 +83,7 @@ test('configures a relay route, compares the direct link, and inspects route-con
   await expect(chart(page)).toHaveCount(0)
   await expect(planner.getByRole('group', { name: 'Path selection' })).toHaveCount(0)
   await expect(planner.getByTestId('orbital-envelope-chart')).toBeVisible()
-  await expect(planner.getByRole('combobox', { name: 'Signal receiver' })).toHaveText('A · Kerbin')
+  await expect(planner.getByRole('combobox', { name: 'Receiver body' })).toHaveText('Kerbin')
   await planner.getByRole('button', { name: 'Add relay', exact: true }).click()
   await expect(planner.getByRole('button', { name: 'Best available path' })).toHaveAttribute('aria-pressed', 'true')
   await planner.getByText('Signal assumptions and sources', { exact: true }).click()
@@ -185,7 +187,10 @@ test('retains the PBC Jool direct signal range and detects the relay’s blockag
   await expect(direct).toHaveAccessibleDescription(/transmitter minus receiver projected longitude/)
   await planner.getByRole('button', { name: 'Add relay', exact: true }).click()
   await expect(planner.getByTestId('signal-direction')).toHaveText('Jool → Duna → Kerbin')
-  await expect(planner.getByText('Alignment: receiver minus transmitter projected longitude.', { exact: true })).toBeVisible()
+  const assumptions = planner.locator('summary', { hasText: 'Signal assumptions and sources' })
+  await assumptions.click()
+  await expect(planner.getByText(/^Alignment is receiver minus transmitter projected longitude\./)).toBeVisible()
+  await assumptions.click()
   await expect(planner.getByTestId('signal-route-min')).toHaveText('43.61%')
   await expect(planner.getByTestId('signal-route-max')).toHaveText('74.89%')
   const comparison = planner.getByTestId('signal-direct-comparison')

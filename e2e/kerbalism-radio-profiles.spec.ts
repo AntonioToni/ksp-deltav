@@ -304,7 +304,7 @@ test('preserves unavailable Communotron 8 array rows and supports profile or rep
   await expect(combo(page, 'Surface antenna')).toHaveText('Array (4)')
   await expect(metric(page, 'relay-client-power')).toHaveText('20 Mm')
   await section(page, 'Signals')
-  await choose(page, 'Signal receiver', 'A · Kerbin')
+  await planner(page).getByRole('button', { name: 'Reverse link', exact: true }).click()
   await choose(page, 'Antenna B', 'Communotron 8')
   dialog = await openArray(page, 'Antenna B', 'Endpoint B antenna array')
   await dialog.getByRole('spinbutton', { name: 'Antenna count 1', exact: true }).fill('4')
