@@ -118,6 +118,7 @@ test('exposes distinct Kerbalism presets and sources while preserving the raw st
   await expect(page.getByRole('option', { name: 'Communotron 8', exact: true })).toHaveAttribute('data-value', 'communotron-8')
   await page.keyboard.press('Escape')
   await panel(page).getByText('Signal assumptions and sources', { exact: true }).click()
+  await panel(page).getByText('Data sources', { exact: true }).click()
   await expect(planner(page).getByRole('link', { name: 'Official Kerbalism 3.44 Communotron 8 antenna · pinned revision', exact: true }))
     .toHaveAttribute('href', 'https://github.com/Kerbalism/Kerbalism/blob/39f9f43afe8b4f77aff0086c3866044287694475/GameData/KerbalismConfig/Parts/ShortAntenna/kerbalism-antenna.cfg')
   await expect(planner(page).getByRole('link', { name: /Official Kerbalism 3\.44 stock signal curve/ }))

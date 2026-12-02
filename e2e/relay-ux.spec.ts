@@ -282,7 +282,7 @@ test('names selected planet positions and the actual sender and receiver without
   await expect(planner(page).getByRole('slider', { name: 'Planet positions', exact: true })).toHaveAttribute('aria-valuenow', '90')
   await expect(metric(page, 'signal-distance')).toHaveText('24.79 Gm')
   await expect(metric(page, 'signal-strength')).toHaveText('84.61%')
-  await expect(planner(page).getByText('Separation at selected positions', { exact: true })).toBeVisible()
+  await expect(planner(page).getByText('Separation', { exact: true })).toBeVisible()
   await expect(metric(page, 'signal-strength').locator('..').getByText('Signal strength', { exact: true })).toBeVisible()
   await expect(metric(page, 'signals-strength-chart').locator('[data-signal-curve]')).toHaveCount(1)
   await expect(metric(page, 'signals-strength-chart').locator('..').getByText('Signal strength', { exact: true })).toBeVisible()

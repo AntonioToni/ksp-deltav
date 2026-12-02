@@ -1,5 +1,5 @@
 import { Box, Button, InputAdornment, MenuItem, Stack, TextField, Typography } from '@mui/material'
-import { signalAction, signalDisclosure, signalField, signalType } from './signalsStyles'
+import { signalAction, signalDisclosureContent, signalDisclosurePanel, signalField, signalType } from './signalsStyles'
 import type { OrbitalBody, OrbitalElements } from '../types/orbital'
 import { orbitalDraftValue, orbitalElementFields, validOrbitalDraft, type OrbitalOverrideDrafts } from '../utils/orbitalOverrides'
 
@@ -18,17 +18,19 @@ interface Props {
 export default function OrbitalElementsEditor({ bodies, bodyAId, bodyBId, drafts, selection, onSelectionChange, onChange, onRestore }: Props) {
   const bodyId = selection === 'a' ? bodyAId : selection === 'b' ? bodyBId : selection
   const body = bodies.find(candidate => candidate.id === bodyId)
-  return <Box component="details" sx={{ ...signalDisclosure, minWidth: 0 }}>
+  return <Box component="details" sx={signalDisclosurePanel}>
     <Box component="summary">Orbital elements and overrides{Object.keys(drafts).length > 0 ? ' · customized' : ''}</Box>
-    <Stack spacing={1.5} sx={{ pt: 1.25 }}>
+    <Stack spacing={1.5} sx={signalDisclosureContent}>
       <TextField select fullWidth size="small" label="Orbital data body" value={selection} onChange={event => onSelectionChange(event.target.value)} sx={signalField}>
-        <MenuItem value="a" sx={{ fontSize: 13 }}>A · {bodies.find(candidate => candidate.id === bodyAId)?.name ?? 'Endpoint A'}</MenuItem>
-        <MenuItem value="b" sx={{ fontSize: 13 }}>B · {bodies.find(candidate => candidate.id === bodyBId)?.name ?? 'Endpoint B'}</MenuItem>
+        <MenuItem value="a" sx={signalType.body}>A · {bodies.find(candidate => candidate.id === bodyAId)?.name ?? 'Endpoint A'}</MenuItem>
+        <MenuItem value="b" sx={signalType.body}>B · {bodies.find(candidate => candidate.id === bodyBId)?.name ?? 'Endpoint B'}</MenuItem>
         {bodies.filter(candidate => candidate.parentBodyId !== null && candidate.id !== bodyAId && candidate.id !== bodyBId)
-          .map(candidate => <MenuItem key={candidate.id} value={candidate.id} sx={{ fontSize: 13 }}>{candidate.name ?? candidate.id}</MenuItem>)}
+          .map(candidate => <MenuItem key={candidate.id} value={candidate.id} sx={signalType.body}>{candidate.name ?? candidate.id}</MenuItem>)}
       </TextField>
-      <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>Angles describe the source reference plane. Mean anomaly is shown in degrees; epochs and periods are seconds. Empty source values are unknown, not zero. Edits affect Signals only.</Typography>
-      {body && <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', columnGap: 1, rowGap: 1.5 }}>
+      {body && <Box sx={{
+        display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', columnGap: 1, rowGap: 1.5,
+        '@media (max-width: 359px)': { gridTemplateColumns: 'minmax(0, 1fr)' },
+      }}>
         {orbitalElementFields.map(field => {
           const value = orbitalDraftValue(body, field.key, drafts)
           const edited = drafts[body.id]?.[field.key] !== undefined

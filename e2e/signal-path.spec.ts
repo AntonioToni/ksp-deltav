@@ -87,8 +87,9 @@ test('configures a relay route, compares the direct link, and inspects route-con
   await planner.getByRole('button', { name: 'Add relay', exact: true }).click()
   await expect(planner.getByRole('button', { name: 'Best available path' })).toHaveAttribute('aria-pressed', 'true')
   await planner.getByText('Signal assumptions and sources', { exact: true }).click()
-  await expect(planner.getByRole('heading', { name: 'Orbital geometry and sampling' })).toBeVisible()
-  await expect(planner.getByRole('heading', { name: 'Data sources' })).toBeVisible()
+  await expect(planner.locator('summary').filter({ hasText: /^Orbital geometry and sampling$/ })).toBeVisible()
+  await expect(planner.locator('summary').filter({ hasText: /^Data sources$/ })).toBeVisible()
+  await expect(planner.locator('summary').filter({ hasText: /^Path selection$/ })).toBeVisible()
 })
 
 test('retains relay loadouts on reorder and reversal, then simulates the path at a shared game time', async ({ page }) => {
@@ -189,6 +190,7 @@ test('retains the PBC Jool direct signal range and detects the relay’s blockag
   await expect(planner.getByTestId('signal-direction')).toHaveText('Jool → Duna → Kerbin')
   const assumptions = planner.locator('summary', { hasText: 'Signal assumptions and sources' })
   await assumptions.click()
+  await planner.getByText('Orbital geometry and sampling', { exact: true }).click()
   await expect(planner.getByText(/^Alignment is receiver minus transmitter projected longitude\./)).toBeVisible()
   await assumptions.click()
   await expect(planner.getByTestId('signal-route-min')).toHaveText('43.61%')

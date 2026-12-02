@@ -48,3 +48,16 @@ export const signalDisclosure = {
     [phoneStyles]: { minHeight: 44, alignContent: 'center' },
   },
 } as const
+
+export const signalDisclosurePanel = {
+  ...signalResultSurface,
+  p: 0,
+  '& > summary': {
+    ...signalType.heading, boxSizing: 'border-box', cursor: 'pointer', color: 'text.primary',
+    px: signalGap.md, py: signalGap.md, borderRadius: 'inherit',
+    [phoneSheet]: { minHeight: 44, alignContent: 'center' },
+    '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: '-3px' },
+  },
+} as const
+
+export const signalDisclosureContent = { px: signalGap.md, pt: signalGap.xs, pb: signalGap.md, minWidth: 0 } as const

@@ -33,7 +33,7 @@ import OrbitalElementsEditor from './OrbitalElementsEditor'
 import ScienceRateField from './ScienceRateField'
 import UnavailableAntennaAlert from './UnavailableAntennaAlert'
 import SignalEnvelope, { PendingSignalEnvelope, SignalSection } from './SignalEnvelope'
-import { signalAction, signalDisclosure, signalField, signalGap, signalResultSurface, signalToggle, signalType } from './signalsStyles'
+import { signalAction, signalDisclosureContent, signalDisclosurePanel, signalField, signalGap, signalResultSurface, signalToggle, signalType } from './signalsStyles'
 import { scheduleOrbitalEnvelope, scheduleOrbitalSampling, type OrbitalEnvelope } from '../utils/orbitalEnvelope'
 import { MAX_KERBALISM_RATE_BITS_PER_SECOND } from '../utils/kerbalismBitrate'
 import DsnModifierControls, { DsnModifierWarning } from './DsnModifierControls'
@@ -376,10 +376,10 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
     })
     return estimate.status === 'success' ? formatScienceRateBitsPerSecond(estimate.rateBitsPerSecond) : 'Check rate settings'
   }
-  function availability(sample: OrbitalSignalSample) {
+  function availabilityWarning(sample: OrbitalSignalSample) {
     return sample.occluded ? `Blocked by ${blockers(sample.blockingBodyIds) || names.center} · actual signal 0%${radio.kerbalism ? ', science rate 0 B/s' : ''}`
       : sample.linkStatus === 'out-of-range' ? 'Out of antenna range'
-        : sample.localVisibilityUnknown ? 'Within modelled antenna range · local visibility unknown' : 'Direct link available at these positions'
+        : sample.localVisibilityUnknown ? 'Within modelled antenna range · local visibility unknown' : undefined
   }
   const phaseControl = !manualLink && <SignalPositionControls mode={effectivePositionMode}
     onModeChange={value => { setPositionMode(value); if (value === 'date') setWindowUT(ut) }}
@@ -560,7 +560,7 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
   const specificPerformance = success ? <>
     <Typography role="status" data-testid="signal-link-status" sx={{ fontSize: 12, fontWeight: 500, color: success.localVisibilityUnknown && success.linkStatus === 'available' ? 'warning.light' : colors[success.linkStatus] }}>{status}</Typography>
     <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: .75 }}>
-      <Metric label="Separation at selected positions" value={distance(success.distanceM)} testId="signal-distance" />
+      <Metric label={advanced ? 'Separation' : 'Separation at selected positions'} value={distance(success.distanceM)} testId="signal-distance" />
       <Metric label="Signal strength" value={strength(success.signalStrength)} testId="signal-strength" color={colors[success.linkStatus]} description={manualLink ? 'Distance-based CommNet strength; body blocking cannot be determined from distance alone.' : 'Raw CommNet signal strength for the selected 3D positions, including blocking by bodies with known positions. Kerbalism damping does not change this value.'}
         secondary={radio.kerbalism ? { label: 'Transmission efficiency', value: strength(success.dampedStrength), testId: 'signal-transmission-efficiency' } : undefined} />
     </Box>
@@ -681,20 +681,19 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
         </>}
       </Stack>
     </Box>
-    {advanced && <Stack spacing={1} sx={{ mt: 2 }}>
+    {advanced && <Stack sx={{ mt: signalGap.lg, gap: signalGap.md }}>
       <SignalSection>Advanced setup and simulation</SignalSection>
-      <Box sx={{ display: 'grid', alignItems: 'start', gap: 1, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) minmax(0, 1.1fr)' } }}>
-        <Stack spacing={1} sx={{ minWidth: 0 }}>
-          <Box component="details" open sx={signalDisclosure}>
+      <Box sx={{ display: 'grid', alignItems: 'start', gap: signalGap.md, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) minmax(0, 1.1fr)' } }}>
+        <Stack sx={{ minWidth: 0, gap: signalGap.md }}>
+          <Box component="details" open sx={signalDisclosurePanel}>
             <Box component="summary">Radio and signal settings</Box>
-            <Stack spacing={1} sx={{ mt: 1.5 }}>
+            <Stack spacing={1} sx={signalDisclosureContent}>
               <TextField select fullWidth size="small" label="Signal geometry" value={geometry} onChange={event => changeGeometry(event.target.value as typeof geometry)} sx={signalField}>
                 <MenuItem value="actual" disabled={candidates.length < 2}>Actual orbits</MenuItem>
                 <MenuItem value="reference" disabled={candidates.length < 2}>Circular reference orbits</MenuItem>
                 <MenuItem value="manual-distance">Manual link distance</MenuItem>
                 <MenuItem value="manual">Manual orbits</MenuItem>
               </TextField>
-              <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{radioId === 'stock' ? 'Uses stock antenna and ground-station power ratings.' : radio.description}</Typography>
               {radio.pbc && <DsnModifierControls value={dsnModifier} onChange={onDsnModifierChange} />}
               <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1 }}>
                 <NumberField label="Range multiplier" value={rangeMultiplier} onChange={onRangeMultiplierChange} min={Number.MIN_VALUE} max={100} />
@@ -719,17 +718,16 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
             onChange={(id, key, value) => setOrbitalDrafts(previous => ({ ...previous, [id]: { ...previous[id], [key]: value } }))}
             onRestore={id => setOrbitalDrafts(previous => { if (!id) return {}; const next = { ...previous }; delete next[id]; return next })} />}
         </Stack>
-        {!manualLink && <Box component="details" data-testid="signal-simulation" open={simulate} onToggle={event => setSimulate(event.currentTarget.open)} sx={signalDisclosure}>
+        {!manualLink && <Box component="details" data-testid="signal-simulation" open={simulate} onToggle={event => setSimulate(event.currentTarget.open)} sx={signalDisclosurePanel}>
           <Box component="summary">Simulate specific orbital positions</Box>
-          {hasRelays && simulate && reference && <Stack spacing={.75} sx={{ mt: .75 }}>
+          {hasRelays && simulate && reference && <Stack spacing={1} sx={signalDisclosureContent}>
             {phaseControl}
             {pathRadio?.status === 'success' && !planningError && calendarErrors.length === 0
               ? <SignalPathSimulation input={input} pathIds={pathIds} radio={pathRadio} mode={pathMode} dateWindowUT={sweepUT} calendar={catalog.calendar} formatTime={formatGameTime}
                   onPosition={value => { if (effectivePositionMode === 'date') setUT(String(value)); else setPhase(value) }} />
               : <Typography sx={{ fontSize: 12, color: 'warning.light' }}>{pathError ?? calendarErrors[0] ?? 'Check the path configuration.'}</Typography>}
           </Stack>}
-          {showSimulation && <Stack spacing={1} sx={{ mt: 1, minWidth: 0 }}>
-            <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>At the selected orbital positions</Typography>
+          {showSimulation && <Stack spacing={1} sx={signalDisclosureContent}>
             {!firstMissing && !receiverNeedsRelay && specificPerformance}
             {success && success.fallbackReasons.length > 0 && <Alert severity="info" data-testid="signal-geometry-notice" sx={{ fontSize: 12, '& .MuiAlert-message': { minWidth: 0 } }}>Circular approximation: {success.fallbackReasons.join(' ')}</Alert>}
             {success && sweepResult?.status === 'invalid' && <Alert severity="info" data-testid="signal-sweep-notice" sx={{ fontSize: 12, '& .MuiAlert-message': { minWidth: 0 } }}>Graph unavailable: {sweepResult.errors[0]} The selected-position result above is still calculated.</Alert>}
@@ -737,15 +735,16 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
             {phaseControl}
             {success && sweep && !manualLink && <OrbitalSignalDiagram input={input} sweep={sweep} kerbalism={radio.kerbalism} receivingEndpoint={receivingEndpoint} nameA={names.a} nameB={names.b} centerName={names.center} colorA={orbitA?.color ?? '#73c8fa'} colorB={orbitB?.color ?? '#e7bd7b'} centerColor={center?.color} onPhaseChange={setPhase} onTimeChange={value => setUT(String(value))} formatTime={formatGameTime} calendarDayS={catalog.calendar === 'kerbin' ? 21600 : 86400} />}
             {success && sweep && !manualLink && <Box sx={{ mt: .5 }}>
-              <Typography sx={{ mb: .5, fontSize: 12, color: 'text.secondary' }}>Closest and farthest positions · Before blockage</Typography>
-              <Typography data-testid="signal-extrema-scope" sx={{ mb: .75, fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>{sweep.scopeLabel}</Typography>
+              <Typography data-testid="signal-extrema-scope" sx={{ ...signalType.caption, mb: signalGap.sm, color: 'text.secondary' }}>
+                {effectivePositionMode === 'date' ? 'Within displayed time window' : 'Within selected orbital sweep'} · Before blockage
+              </Typography>
               <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: .75 }}>
                 <Metric label={`Closest position · ${distance(sweep.closest.distanceM)}`} value={strength(sweep.closest.rangeStrength)} testId="signal-best"
                   secondary={radio.kerbalism ? { label: 'Transmission efficiency', value: strength(sweep.closest.dampedRangeStrength), testId: 'signal-best-transmission-efficiency' } : undefined}
-                  rateText={radio.kerbalism ? potentialRate(sweep.closest) : undefined} rateTestId="signal-best-rate" availabilityText={availability(sweep.closest)} description="Distance-based signal potential before body blocking within the displayed sweep. The availability line includes blocking." />
+                  rateText={radio.kerbalism ? potentialRate(sweep.closest) : undefined} rateTestId="signal-best-rate" availabilityText={availabilityWarning(sweep.closest)} description="Potential signal before body blocking within the displayed sweep." />
                 <Metric label={`Farthest position · ${distance(sweep.farthest.distanceM)}`} value={strength(sweep.farthest.rangeStrength)} testId="signal-worst"
                   secondary={radio.kerbalism ? { label: 'Transmission efficiency', value: strength(sweep.farthest.dampedRangeStrength), testId: 'signal-worst-transmission-efficiency' } : undefined}
-                  rateText={radio.kerbalism ? potentialRate(sweep.farthest) : undefined} rateTestId="signal-worst-rate" availabilityText={availability(sweep.farthest)} description="Distance-based signal potential before body blocking within the displayed sweep. The availability line includes blocking." />
+                  rateText={radio.kerbalism ? potentialRate(sweep.farthest) : undefined} rateTestId="signal-worst-rate" availabilityText={availabilityWarning(sweep.farthest)} description="Potential signal before body blocking within the displayed sweep." />
               </Box>
             </Box>}
           </Stack>}
@@ -753,7 +752,7 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
       </Box>
     </Stack>}
 
-    <SignalAssumptions hasRelays={hasRelays} kerbalism={!!radio.kerbalism} alignment={alignmentLabel} notes={catalog.notes}
+    <SignalAssumptions hasRelays={hasRelays} kerbalism={!!radio.kerbalism} alignment={alignmentLabel} notes={catalog.notes} radioDescription={radio.description}
       orbitalSources={catalog.sources} radioSources={[...interplanetarySources.filter(source => source.id === 'commnet-signal-strength'), ...radio.sources]} />
     {customEdit && <Dialog open fullWidth maxWidth="xs" aria-labelledby="custom-signal-antenna-title" onClose={() => setCustomEdit(null)}>
       <DialogTitle id="custom-signal-antenna-title">Custom antenna · {typeof customEdit.endpoint === 'number' ? labelFor(customEdit.endpoint) : names[customEdit.endpoint]}</DialogTitle>

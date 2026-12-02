@@ -189,6 +189,7 @@ test('navigates the calculated phase and date extrema without presenting them as
   expect(Math.abs(farthestAngle - 180)).toBeGreaterThan(.1)
   const farthest = distanceInMetres(await metric(page, 'signal-distance').textContent() ?? '')
   expect(farthest).toBeGreaterThan(closest)
+  await expect(metric(page, 'signal-extrema-scope')).toHaveText('Within selected orbital sweep · Before blockage')
   await positionMode(page, 'In-game date')
   const chart = metric(page, 'signals-strength-chart')
   const interval = await chart.evaluate(element => [element.getAttribute('data-signal-interval-start'), element.getAttribute('data-signal-interval-end')])
@@ -200,7 +201,8 @@ test('navigates the calculated phase and date extrema without presenting them as
   await expect(chart).toHaveAttribute('data-signal-interval-start', interval[0]!)
   await expect(chart).toHaveAttribute('data-signal-interval-end', interval[1]!)
   await expect(metric(page, 'signal-extrema-scope')).toBeVisible()
-  await expect(metric(page, 'signal-extrema-scope')).toContainText('within the displayed time interval; not absolute long-term extrema')
+  await expect(metric(page, 'signal-extrema-scope')).toHaveText('Within displayed time window · Before blockage')
+  await expect(chart).toHaveAccessibleDescription(/not absolute long-term extrema/)
 })
 
 test('resolves moons around different parents into common three-dimensional coordinates', async ({ page }) => {
@@ -272,6 +274,18 @@ test('preserves Advanced orbital edits in Basic and restores the pinned data wit
   const original = await metric(page, 'signal-distance').textContent()
   await field(page, 'Eccentricity').fill('0.2')
   await expect(metric(page, 'signal-distance')).not.toHaveText(original!)
+  const editedDistance = await metric(page, 'signal-distance').textContent()
+  const simulation = metric(page, 'signal-simulation').locator('summary')
+  await simulation.press('Enter')
+  await expect(metric(page, 'signal-distance')).toHaveCount(0)
+  await simulation.press('Space')
+  await expect(metric(page, 'signal-distance')).toHaveText(editedDistance!)
+  const radioSettings = planner(page).getByText('Radio and signal settings', { exact: true })
+  await radioSettings.press('Enter')
+  await expect(combo(page, 'Signal geometry')).toBeHidden()
+  await radioSettings.press('Space')
+  await expect(combo(page, 'Signal geometry')).toHaveText('Actual orbits')
+  await expect(field(page, 'Eccentricity')).toHaveValue('0.2')
   const customized = await metric(page, 'envelope-worst-signal').textContent()
   await complexity(page, 'Basic')
   await expect(metric(page, 'envelope-worst-signal')).toHaveText(customized!)
@@ -337,11 +351,20 @@ test('uses the RSS Earth epoch and leap-day calendar for exact universal-time en
   await expect(chart).toHaveAttribute('data-signal-interval-end', interval[1]!)
 })
 
-for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 900 }]) {
+for (const viewport of [{ width: 320, height: 660 }, { width: 375, height: 812 }, { width: 1280, height: 900 }]) {
   test(`keeps actual/date/manual geometry controls and footer usable at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport)
     await openSignals(page)
     const content = planner(page).locator('.MuiDialogContent-root')
+    if (viewport.width === 320) {
+      await complexity(page, 'Advanced')
+      await openDetails(page, 'Orbital elements and overrides')
+      const epoch = field(page, 'Reference epoch')
+      await epoch.scrollIntoViewIfNeeded()
+      await expect(epoch).toBeInViewport()
+      await expect(epoch).toHaveValue('0')
+      expect(await content.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
+    }
     for (const position of ['Relative phase', 'In-game date'] as const) {
       await positionMode(page, position)
       await metric(page, 'signals-strength-chart').scrollIntoViewIfNeeded()
