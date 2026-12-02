@@ -1,7 +1,7 @@
 import { Box, InputAdornment, Stack, TextField, Typography } from '@mui/material'
 import { MAX_KERBALISM_ANTENNA_SPEED, MAX_KERBALISM_RATE_BITS_PER_SECOND } from '../utils/kerbalismBitrate'
 import { formatBitrate } from '../utils/formatBitrate'
-import { commNetDisclosureContent, commNetDisclosurePanel, commNetField, commNetType } from './commNetStyles'
+import { commNetDisclosureContent, commNetDisclosurePanel, commNetField, commNetTouchField, commNetType } from './commNetStyles'
 
 interface KerbalismRateControlsProps {
   antennaSpeed: string
@@ -13,6 +13,7 @@ interface KerbalismRateControlsProps {
 
 const numeric = (value: string) => value.trim() === '' ? NaN : Number(value)
 const fieldStyles = {
+  ...commNetTouchField,
   minWidth: 0,
   '& .MuiInputBase-root': { fontSize: 13, minHeight: 40 },
   '& .MuiInputLabel-root': { fontSize: 16 },

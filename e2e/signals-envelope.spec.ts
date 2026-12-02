@@ -1,3 +1,4 @@
+import { fillCustomPowerMetres } from './helpers/customPower'
 import { expect, test, type Page } from '@playwright/test'
 import { openSignalSimulation } from './helpers/signalGeometry'
 import { expectMetricBesideHeading } from './helpers/envelopeHeading'
@@ -72,14 +73,14 @@ test('edits array and custom antennas in Basic with draft validation, cancellati
   await endpoint(page, 'a').click()
   await option(page, 'Custom antenna…')
   const custom = page.getByRole('dialog', { name: /^Custom antenna/ })
-  const power = custom.getByRole('spinbutton', { name: 'Effective antenna power' })
+  const power = custom.getByRole('textbox', { name: 'Effective antenna power' })
   await power.fill('0')
   await expect(custom.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled()
   await custom.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(endpoint(page, 'a')).toHaveText('Array (2)')
   await endpoint(page, 'a').click()
   await option(page, 'Custom antenna…')
-  await power.fill('100000000000')
+  await fillCustomPowerMetres(custom, 'Effective antenna power', '100000000000')
   await custom.getByRole('spinbutton', { name: 'Full-strength science rate' }).fill('1000')
   await custom.getByRole('button', { name: 'Apply', exact: true }).click()
   await expect(endpoint(page, 'a')).toHaveText('Custom antenna')
@@ -166,6 +167,11 @@ test('keeps Signals controls and results reachable across the layout breakpoints
     await expect(results.getByRole('heading', { name: 'Signal strength', exact: true })).toBeVisible()
     const content = planner.locator('.MuiDialogContent-root')
     expect(await content.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+    if (width === 599 || height === 375) {
+      for (const name of ['Radio setup', 'Transmitter body', 'Receiver body', 'Kerbin antenna', 'Duna antenna']) {
+        expect((await planner.getByRole('combobox', { name, exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      }
+    }
     if (width < 850) await expect(shortcut).toBeVisible()
     else await expect(shortcut).toBeHidden()
   }

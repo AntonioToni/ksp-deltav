@@ -1,3 +1,4 @@
+import { commNetTouchField } from './commNetStyles'
 import { useId, useRef, useState } from 'react'
 import {
   Box, Button, Dialog, DialogActions, DialogContent, DialogTitle,
@@ -91,11 +92,11 @@ function ArrayContent({ role, entries, antennas: catalog = vesselAntennas, radio
           const antenna = antennas.find(candidate => candidate.id === entry.antennaId)
           const invalidCount = entry.count !== '' && !validCount(entry.count)
           return <Box component="li" key={entry.key} sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 74px 30px', columnGap: .5, rowGap: .5, alignItems: 'center', px: .75, py: .75, minWidth: 0, border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: '#ffffff03' }}>
-            <TextField select fullWidth size="small" label={`Antenna ${index + 1}`} value={entry.antennaId} onChange={event => update(entry.key, { antennaId: event.target.value })} sx={{ minWidth: 0, '& .MuiInputBase-root': { fontSize: 12, minHeight: 38 }, '& .MuiInputLabel-root': { fontSize: 11 }, '& .MuiSelect-select': { py: 1, pr: '26px !important' } }}>
+            <TextField select fullWidth size="small" label={`Antenna ${index + 1}`} value={entry.antennaId} onChange={event => update(entry.key, { antennaId: event.target.value })} sx={{ minWidth: 0, ...commNetTouchField, '& .MuiInputBase-root': { fontSize: 12, minHeight: 38 }, '& .MuiInputLabel-root': { fontSize: 11 }, '& .MuiSelect-select': { py: 1, pr: '26px !important' } }}>
               {!antenna && <MenuItem value={entry.antennaId} disabled sx={{ fontSize: 12 }}>Unavailable antenna</MenuItem>}
               {antennas.map(option => <MenuItem key={option.id} value={option.id} disabled={draft.some(other => other.key !== entry.key && other.antennaId === option.id)} sx={{ fontSize: 12 }}>{option.name}</MenuItem>)}
             </TextField>
-            <TextField required size="small" type="number" label="Count" value={entry.count} error={invalidCount} onChange={event => update(entry.key, { count: event.target.value })} slotProps={{ htmlInput: { 'aria-label': `Antenna count ${index + 1}`, min: 1, max: 100, step: 1 } }} sx={{ minWidth: 0, '& .MuiInputBase-root': { fontSize: 12, minHeight: 38 }, '& .MuiInputLabel-root': { fontSize: 11 }, '& .MuiInputBase-input': { px: 1, py: 1 } }} />
+            <TextField required size="small" type="number" label="Count" value={entry.count} error={invalidCount} onChange={event => update(entry.key, { count: event.target.value })} slotProps={{ htmlInput: { 'aria-label': `Antenna count ${index + 1}`, min: 1, max: 100, step: 1 } }} sx={{ minWidth: 0, ...commNetTouchField, '& .MuiInputBase-root': { fontSize: 12, minHeight: 38 }, '& .MuiInputLabel-root': { fontSize: 11 }, '& .MuiInputBase-input': { px: 1, py: 1 } }} />
             <IconButton size="small" aria-label={`Remove antenna ${index + 1}`} onClick={() => setDraft(previous => previous.filter(other => other.key !== entry.key))} sx={{ width: 30, height: 32 }}><CloseRounded sx={{ fontSize: 17 }} /></IconButton>
             {antenna && <Typography sx={{ gridColumn: '1 / -1', fontSize: 10.5, lineHeight: 1.35, color: 'text.secondary', overflowWrap: 'anywhere' }}>
               Power {formatPower(antenna.power)} · {!antenna.combinable ? 'Copies do not add power' : antenna.combinabilityExponent === 1 ? 'Identical copies add their power' : 'Each identical copy adds less power'}

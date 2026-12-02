@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
-  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, InputAdornment, ListSubheader, MenuItem,
+  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, ListSubheader, MenuItem,
   IconButton, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material'
 import { RelayTooltip as Tooltip } from './RelayOverlays'
@@ -31,6 +31,8 @@ import OrbitalSignalDiagram from './OrbitalSignalDiagram'
 import SignalPositionControls from './SignalPositionControls'
 import OrbitalElementsEditor from './OrbitalElementsEditor'
 import ScienceRateField from './ScienceRateField'
+import CommNetNumberField from './CommNetNumberField'
+import CustomAntennaPowerField from './CustomAntennaPowerField'
 import UnavailableAntennaAlert from './UnavailableAntennaAlert'
 import SignalEnvelope, { PendingSignalEnvelope, SignalSection } from './SignalEnvelope'
 import { signalAction, signalDisclosureContent, signalDisclosurePanel, signalField, signalGap, signalResultSurface, signalToggle, signalType } from './signalsStyles'
@@ -85,16 +87,6 @@ const distance = (value: number): string => {
   return `${format.format(value / scale)} ${unit}`
 }
 const strength = (value: number) => value > 0 && value < .0001 ? '<0.01%' : `${percent.format(value * 100)}%`
-
-function NumberField({ label, value, onChange, unit, min = 0, max, helperText }: {
-  label: string; value: string; onChange: (value: string) => void; unit?: string; min?: number; max?: number; helperText?: string
-}) {
-  const parsed = numeric(value)
-  return <TextField fullWidth size="small" type="number" label={label} value={value}
-    error={value !== '' && (!Number.isFinite(parsed) || parsed < min || max !== undefined && parsed > max)}
-    onChange={event => onChange(event.target.value)} helperText={helperText} sx={signalField}
-    slotProps={{ htmlInput: { 'aria-label': label, min, max, step: 'any' }, input: unit ? { endAdornment: <InputAdornment position="end"><Typography sx={{ fontSize: 12 }}>{unit}</Typography></InputAdornment> } : undefined }} />
-}
 
 function Metric({ label, value, testId, color, secondary, description, rateText, rateTestId, availabilityText }: { label: string; value: string; testId: string; color?: string; secondary?: { label: string; value: string; testId: string }; description?: string; rateText?: string; rateTestId?: string; availabilityText?: string }) {
   // A portaled tooltip can outlive its visible anchor while the dialog scrolls.
@@ -726,18 +718,18 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
               </TextField>
               {radio.pbc && <DsnModifierControls value={dsnModifier} onChange={onDsnModifierChange} />}
               <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1 }}>
-                <NumberField label="Range multiplier" value={rangeMultiplier} onChange={onRangeMultiplierChange} min={Number.MIN_VALUE} max={100} />
-                {!manualLink && <NumberField label="Occlusion factor" value={occlusionFactor} onChange={setOcclusionFactor} min={Number.MIN_VALUE} max={1} />}
+                <CommNetNumberField label="Range multiplier" value={rangeMultiplier} onChange={onRangeMultiplierChange} min={Number.MIN_VALUE} max={100} />
+                {!manualLink && <CommNetNumberField label="Occlusion factor" value={occlusionFactor} onChange={setOcclusionFactor} min={Number.MIN_VALUE} max={1} />}
               </Box>
-              {manualLink && <NumberField label="Link distance" value={manualDistance} onChange={setManualDistance} min={0} max={1e7} unit="Gm" helperText="Exact spacecraft separation. Distance alone cannot determine body blocking or orbital positions." />}
+              {manualLink && <CommNetNumberField grouped label="Link distance" value={manualDistance} onChange={setManualDistance} min={0} max={1e7} unit="Gm" helperText="Exact spacecraft separation. Distance alone cannot determine body blocking or orbital positions." />}
               {geometry === 'manual' && <>
-                <NumberField label="Orbit radius A" value={manual.a} onChange={value => setManual(previous => ({ ...previous, a: value, initialized: true }))} unit="Gm" min={Number.MIN_VALUE} />
-                <NumberField label="Orbit radius B" value={manual.b} onChange={value => setManual(previous => ({ ...previous, b: value, initialized: true }))} unit="Gm" min={Number.MIN_VALUE} />
-                <NumberField label="Central radius" value={manual.center} onChange={value => setManual(previous => ({ ...previous, center: value, initialized: true }))} unit="km" min={Number.MIN_VALUE} />
+                <CommNetNumberField grouped label="Orbit radius A" value={manual.a} onChange={value => setManual(previous => ({ ...previous, a: value, initialized: true }))} unit="Gm" min={Number.MIN_VALUE} />
+                <CommNetNumberField grouped label="Orbit radius B" value={manual.b} onChange={value => setManual(previous => ({ ...previous, b: value, initialized: true }))} unit="Gm" min={Number.MIN_VALUE} />
+                <CommNetNumberField grouped label="Central radius" value={manual.center} onChange={value => setManual(previous => ({ ...previous, center: value, initialized: true }))} unit="km" min={Number.MIN_VALUE} />
                 <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Enter both orbit radii from the same center, not as altitudes above a surface.</Typography>
               </>}
               {([['a', aDraft], ['b', bDraft]] as const).map(([endpoint, draft]) => draft.selection === 'custom' && <Stack key={endpoint} spacing={.75}>
-                <NumberField label={`Power ${endpoint.toUpperCase()}`} value={draft.customPower} onChange={value => setDraft(endpoint, { customPower: value })} min={Number.MIN_VALUE} max={1e18} unit="m" />
+                <CommNetNumberField grouped label={`Power ${endpoint.toUpperCase()}`} value={draft.customPower} onChange={value => setDraft(endpoint, { customPower: value })} min={Number.MIN_VALUE} max={1e18} unit="m" />
                 {radio.kerbalism && <ScienceRateField label={`Full-strength rate ${endpoint.toUpperCase()}`} valueBitsPerSecond={draft.customRate} onChangeBitsPerSecond={value => setDraft(endpoint, { customRate: value })} />}
               </Stack>)}
             </Stack>
@@ -788,8 +780,8 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
       <DialogTitle id="custom-signal-antenna-title">Custom antenna · {typeof customEdit.endpoint === 'number' ? labelFor(customEdit.endpoint) : names[customEdit.endpoint]}</DialogTitle>
       <DialogContent>
         <Stack spacing={1.5} sx={{ pt: 1 }}>
-          <NumberField label="Effective antenna power" value={customEdit.power} onChange={power => setCustomEdit({ ...customEdit, power })} min={Number.MIN_VALUE} max={1e18} unit="m"
-            helperText={(customEdit.endpoint === receivingEndpoint || typeof customEdit.endpoint === 'number') ? 'Enter the combined relay-capable antenna rating. The receiver must be able to relay.' : 'Enter the final combined antenna rating in metres.'} />
+          <CustomAntennaPowerField label="Effective antenna power" metres={customEdit.power} onChange={power => setCustomEdit({ ...customEdit, power })}
+            helperText={(customEdit.endpoint === receivingEndpoint || typeof customEdit.endpoint === 'number') ? 'Enter the combined relay-capable antenna rating. The receiver must be able to relay.' : 'Enter the final combined antenna rating.'} />
           {radio.kerbalism && <ScienceRateField label="Full-strength science rate" valueBitsPerSecond={customEdit.rate} onChangeBitsPerSecond={rate => setCustomEdit({ ...customEdit, rate })}
             helperText="Optional. Enter the rate before Antenna speed and damping." />}
         </Stack>

@@ -25,7 +25,7 @@ function DeploymentMetric({ label, value, testId, primary }: { label: string; va
   // A duration can wrap between hour/minute/second groups. Keep each group and
   // each distance or speed unit intact, even with very large custom-body values.
   const tokens = value.match(/\S+ (?:km|m\/s)$|\S+/g) ?? []
-  return <Box sx={primary ? { ...commNetPanel, p: commNetGap.sm } : { minWidth: 0 }}>
+  return <Box sx={{ ...commNetPanel, p: commNetGap.sm }}>
     <Typography sx={{ ...commNetType.caption, minHeight: primary ? { xs: '2.8em', sm: '1.4em' } : '2.8em', color: 'text.secondary' }}>{label}</Typography>
     <Typography component="output" data-testid={testId} sx={{ display: 'block', ...commNetType.result,
       ...(primary ? { minHeight: { xs: '2.4em', sm: '1.2em' }, color: 'primary.light' } : { fontSize: 16, minHeight: '1.2em' }) }}>
@@ -58,7 +58,6 @@ export function DeploymentPlan({ values }: { values: DeploymentReadout }) {
       <DeploymentMetric primary label="Release interval" value={values.interval} testId="relay-release-interval" />
       <DeploymentMetric primary label="Total deployment time" value={values.total} testId="relay-deployment-duration" />
     </Box>
-    <Typography sx={{ ...commNetType.caption, color: 'text.secondary' }}>First release to last.</Typography>
     <Box sx={{ display: 'grid', gap: commNetGap.md, gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' } }}>
       <Box>
         <Typography component="h4" sx={{ ...commNetType.body, fontWeight: 700, mb: commNetGap.xs }}>Carrier orbit</Typography>
@@ -75,7 +74,6 @@ export function DeploymentPlan({ values }: { values: DeploymentReadout }) {
         </Box>
       </Box>
     </Box>
-    <Typography sx={{ ...commNetType.caption, color: 'text.secondary' }}>Deployment burns are separate from the mission budget.</Typography>
   </Stack>
 }
 
@@ -102,13 +100,13 @@ export function DeploymentInstructions({ plan, values, count, altitude }: {
 export function DeploymentFieldGuide({ source }: { source?: DataSource }) {
   return <CommNetHelp title="Deployment field guide">
     <CommNetTopic title="Resonance and timing">
-      <Typography>The lower carrier returns sooner than the target orbit and releases at apoapsis. The higher carrier returns later and releases at periapsis. This timing spaces the relays evenly. Release one per carrier orbit, starting at time zero.</Typography>
+      <Typography>The lower carrier returns sooner than the target orbit and releases at apoapsis. The higher carrier returns later and releases at periapsis. This timing spaces the relays evenly. Release one per carrier orbit, starting at time zero. Total deployment time runs from the first release to the last.</Typography>
     </CommNetTopic>
     <CommNetTopic title="Apsides and clearance">
       <Typography>Periapsis is the carrier’s lowest altitude and apoapsis is its highest. The orbit must clear the surface or atmosphere by the chosen margin and stay within the sphere of influence. These checks use the entered body values.</Typography>
     </CommNetTopic>
     <CommNetTopic title="Burn estimates and limits">
-      <Typography>Injection enters the carrier ellipse from the circular target. Each relay burns in the opposite direction at the shared apsis to circularize. The model assumes instantaneous burns and ideal equatorial orbits. Launch, travel and arrival into the target orbit are separate.</Typography>
+      <Typography>Injection enters the carrier ellipse from the circular target. Each relay burns in the opposite direction at the shared apsis to circularize. The model assumes instantaneous burns and ideal equatorial orbits. Deployment burns are separate from the main mission budget, including launch, travel and arrival into the target orbit.</Typography>
     </CommNetTopic>
     <CommNetTopic title="Data sources">
       {source && <Link href={source.url} target="_blank" rel="noreferrer" sx={{ ...commNetType.secondary, overflowWrap: 'anywhere' }}>{source.title}</Link>}

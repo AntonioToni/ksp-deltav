@@ -1,3 +1,4 @@
+import { fillCustomPowerMetres } from './helpers/customPower'
 import { expect, test, type Page } from '@playwright/test'
 import { exactPower } from './helpers/antennaArray'
 import { customNetworkField, openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
@@ -38,7 +39,7 @@ test('edits both antenna loadouts in Basic and distinguishes equatorial coverage
   await expect(planner.getByRole('combobox', { name: 'Relay antenna' })).toHaveText('Array (2)')
   for (const [role, power] of [['Relay', '1000000'], ['Surface', '100000000']] as const) {
     const editor = await openCustomNetworkAntenna(page, role)
-    await customNetworkField(editor, `${role} power`).fill(power)
+    await fillCustomPowerMetres(editor, `${role} power`, power)
     await saveCustomNetworkAntenna(editor)
   }
   await expect(planner.getByTestId('relay-coverage')).toHaveText('100%')
@@ -61,7 +62,7 @@ test('updates rotational extrema with inputs and keeps an outage distinct from a
   await expect(metric('worst-rate')).toHaveText('0.125 B/s')
   await expect(metric('best-rate')).toHaveText('45.968 B/s')
   const custom = await openCustomNetworkAntenna(page, 'Surface')
-  await customNetworkField(custom, 'Surface power').fill('350000')
+  await fillCustomPowerMetres(custom, 'Surface power', '350000')
   await saveCustomNetworkAntenna(custom)
   await expect(planner.getByTestId('relay-coverage')).toHaveText('100%')
   await expect(metric('warning')).toHaveText('Weak worst-case surface signal.')
@@ -73,7 +74,7 @@ test('updates rotational extrema with inputs and keeps an outage distinct from a
   await expect(metric('worst-rate')).toHaveText('0 B/s')
   await expect(metric('best-rate')).toHaveText('Unavailable')
   await expect(metric('warning')).toContainText('may be interrupted')
-  await planner.getByRole('spinbutton', { name: 'Orbit altitude' }).fill('1500')
+  await planner.getByRole('textbox', { name: 'Orbit altitude' }).fill('1500')
   await expect(metric('best-signal')).toHaveText('0%')
   await expect(metric('best-rate')).toHaveText('0 B/s')
   await expect(metric('warning')).toHaveText('No usable surface link at any rotation.')
@@ -105,7 +106,7 @@ for (const [width, height] of [[2560, 1440], [1920, 980], [1366, 768], [768, 102
     }
     await choose(page, 'Radio setup', 'Kerbalism + CommNet')
     const relayEditor = await openCustomNetworkAntenna(page, 'Relay')
-    await customNetworkField(relayEditor, 'Relay power').fill('5000000')
+    await fillCustomPowerMetres(relayEditor, 'Relay power', '5000000')
     await customNetworkField(relayEditor, 'Relay full-strength rate').fill('100000000000000000')
     await saveCustomNetworkAntenna(relayEditor)
     const neighborRate = planner.getByTestId('relay-neighbor-rate')
@@ -113,7 +114,7 @@ for (const [width, height] of [[2560, 1440], [1920, 980], [1366, 768], [768, 102
     expect(await neighborRate.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
     expect(await neighborRate.getByText('GB/s', { exact: true }).evaluate(element => element.getClientRects().length)).toBe(1)
     const editor = await openCustomNetworkAntenna(page, 'Surface')
-    await customNetworkField(editor, 'Surface power').fill('500000')
+    await fillCustomPowerMetres(editor, 'Surface power', '500000')
     await customNetworkField(editor, 'Surface full-strength rate').fill('100000000000000000')
     await saveCustomNetworkAntenna(editor)
     const performance = planner.getByTestId('network-link-performance')

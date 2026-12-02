@@ -1,5 +1,5 @@
 import { Box, MenuItem, Stack, TextField, Typography } from '@mui/material'
-import { commNetDisclosureContent, commNetDisclosurePanel, commNetField, commNetType } from './commNetStyles'
+import { commNetDisclosureContent, commNetDisclosurePanel, commNetField, commNetTouchField, commNetType } from './commNetStyles'
 
 export type KerbalismDampingMode = 'automatic' | 'custom'
 
@@ -21,6 +21,7 @@ export interface KerbalismDampingControlsProps {
 
 const number = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 6 })
 const fieldStyles = {
+  ...commNetTouchField,
   minWidth: 0,
   '& .MuiInputBase-root': { fontSize: 13, minHeight: 40 },
   '& .MuiInputLabel-root': { fontSize: 16 },

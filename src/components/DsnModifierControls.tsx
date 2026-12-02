@@ -1,6 +1,6 @@
 import { Alert, Button, InputAdornment, TextField, Typography } from '@mui/material'
 import { MAX_DSN_MODIFIER } from '../data/radioProfiles'
-import { commNetField } from './commNetStyles'
+import { commNetField, commNetTouchField } from './commNetStyles'
 
 interface DsnModifierControlsProps {
   value: string
@@ -28,7 +28,7 @@ export default function DsnModifierControls({ value, onChange, networkStyle }: D
       htmlInput: { 'aria-label': 'DSN modifier', min: Number.MIN_VALUE, max: MAX_DSN_MODIFIER, step: 'any' },
       input: { endAdornment: <InputAdornment position="end"><Typography sx={{ fontSize: 13 }}>×</Typography></InputAdornment> },
     }} sx={networkStyle ? commNetField : {
-      minWidth: 0, mt: .5,
+      minWidth: 0, mt: .5, ...commNetTouchField,
       '& .MuiInputBase-root': { fontSize: 13, minHeight: 40 },
       '& .MuiInputLabel-root': { fontSize: 16 },
       '& .MuiOutlinedInput-notchedOutline legend': { fontSize: 12 },

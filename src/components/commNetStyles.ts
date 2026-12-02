@@ -13,6 +13,15 @@ export const commNetType = {
   result: { fontSize: { xs: 24, sm: 28 }, fontWeight: 700, lineHeight: 1.2, fontVariantNumeric: 'tabular-nums' },
 } as const
 
+export const commNetTouchField = {
+  [phoneSheet]: {
+    '& .MuiInputBase-root': { minHeight: 44 },
+    // Measure the interactive child, not just the outline that contains it.
+    '& .MuiInputBase-root > .MuiSelect-select': { minHeight: '44px', boxSizing: 'border-box', alignContent: 'center' },
+    '& .MuiInputBase-root > input.MuiInputBase-input:not([type="hidden"])': { minHeight: 44, boxSizing: 'border-box' },
+  },
+} as const
+
 export const commNetField = {
   minWidth: 0,
   '& .MuiInputBase-root': { fontSize: 14, minHeight: 40 },
@@ -20,10 +29,7 @@ export const commNetField = {
   '& .MuiOutlinedInput-notchedOutline > legend': { fontSize: 12 },
   '& .MuiSelect-select': { py: 1, pr: '28px !important', overflow: 'hidden', textOverflow: 'ellipsis' },
   '& .MuiFormHelperText-root': { ...commNetType.caption, mx: 0, mt: commNetGap.xs },
-  [phoneSheet]: {
-    '& .MuiSelect-select': { minHeight: '44px', boxSizing: 'border-box', alignContent: 'center' },
-    '& .MuiInputBase-root': { minHeight: 44 },
-  },
+  ...commNetTouchField,
 } as const
 
 export const commNetAction = {

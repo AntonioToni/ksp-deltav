@@ -1,3 +1,4 @@
+import { fillCustomPowerMetres } from './helpers/customPower'
 import { expect, test, type Page } from '@playwright/test'
 
 async function sweep(page: Page) {
@@ -63,7 +64,7 @@ test('keeps Signals metric cards and graph stable through a full alignment sweep
   await choose('Jool antenna', 'Custom antenna…')
   const antenna = page.getByRole('dialog', { name: /^Custom antenna/ })
   const rate = antenna.getByRole('spinbutton', { name: 'Full-strength science rate' })
-  await antenna.getByRole('spinbutton', { name: 'Effective antenna power' }).fill('100000000000')
+  await fillCustomPowerMetres(antenna, 'Effective antenna power', '100000000000')
   await rate.fill('1000000000')
   await antenna.getByRole('button', { name: 'Apply' }).click()
   expect((await sweep(page)).join(' ')).toMatch(/MB\/s/)

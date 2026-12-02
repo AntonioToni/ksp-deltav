@@ -41,7 +41,7 @@ export async function chooseSignalAntennaOption(page: Page, option: string) {
   if (option === 'Custom power') {
     await page.getByRole('option', { name: 'Custom antenna…', exact: true }).click()
     const editor = page.getByRole('dialog', { name: /^Custom antenna ·/ })
-    const power = editor.getByRole('spinbutton', { name: 'Effective antenna power' })
+    const power = editor.getByRole('textbox', { name: 'Effective antenna power' })
     if (!await power.inputValue()) await power.fill('100000000000')
     await editor.getByRole('button', { name: 'Apply', exact: true }).click()
   } else {

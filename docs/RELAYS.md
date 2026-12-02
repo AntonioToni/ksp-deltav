@@ -104,6 +104,9 @@ be used as antennas on that surface craft.
 Either antenna list offers **Custom antenna…** in Basic and Advanced. The
 Advanced DSN list offers **Custom power**. Enter the
 single craft's or station's final CommNet power rating in meters, not watts.
+Custom antenna dialogs also accept km, Mm, Gm and Tm and show the equivalent
+rating in meters. Changing the unit preserves the rating. Large numerical
+fields use comma separators when unfocused and show all digits while editing.
 This is KSP's range rating, rather than electrical consumption or the actual link
 distance. For a craft with multiple antennas, this value is already the combined craft power; the planner
 does not apply another count or assume a combinability exponent for custom

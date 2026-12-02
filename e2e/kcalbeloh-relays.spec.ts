@@ -5,7 +5,7 @@ import type { PlanetPack } from '../src/types/planner'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const planner = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })
-const field = (page: Page, name: string) => planner(page).getByRole('spinbutton', { name, exact: true })
+const field = (page: Page, name: string) => planner(page).getByLabel(name, { exact: true }).and(planner(page).locator('input:visible'))
 const combo = (page: Page, name: string) => planner(page).getByRole('combobox', { name, exact: true })
 const metric = (page: Page, id: string) => planner(page).getByTestId(id)
 let browserErrors: string[]
@@ -82,9 +82,9 @@ for (const pack of ['Stock + Kcalbeloh', 'OPM + Kcalbeloh']) {
     await section(page, 'Body data')
     await expect(field(page, 'Body radius')).toHaveValue('520')
     // Independent source facts: R=520 km, geeASL=.85, standard gravity9.80665.
-    expect(Number(await field(page, 'Gravitational parameter').inputValue())).toBeCloseTo(2_253_960_436_000, 2)
+    expect(Number((await field(page, 'Gravitational parameter').inputValue()).replaceAll(',', ''))).toBeCloseTo(2_253_960_436_000, 2)
     await expect(field(page, 'Atmosphere height')).toHaveValue('65')
-    expect(Number(await field(page, 'Sphere of influence').inputValue())).toBeCloseTo(31_359.322313602865, 7)
+    expect(Number((await field(page, 'Sphere of influence').inputValue()).replaceAll(',', ''))).toBeCloseTo(31_359.322313602865, 7)
     await openRelayHelpTopic(planner(page), 'Body field guide', 'Body data and radio sources')
     await expect(planner(page).getByRole('link', { name: /Kcalbeloh/ })).toHaveAttribute('href', /1c61f4d3a9d72c76054855c4ee9330d3a3ee85a9/)
     await section(page, 'Network')
@@ -107,14 +107,14 @@ test('honors explicit Kcalbeloh sphere-of-influence overrides and mass-based pla
   await openPlanner(page)
   await choose(page, 'Relay body', 'Rouqea')
   await section(page, 'Body data')
-  await expect(field(page, 'Body radius')).toHaveValue('1331.34')
+  await expect(field(page, 'Body radius')).toHaveValue('1,331.34')
   await expect(field(page, 'Atmosphere height')).toHaveValue('80')
-  expect(Number(await field(page, 'Gravitational parameter').inputValue())).toBeCloseTo(22_305_876_583_200, 0)
-  expect(Number(await field(page, 'Sphere of influence').inputValue())).toBeCloseTo(27_251.2542938285, 7)
+  expect(Number((await field(page, 'Gravitational parameter').inputValue()).replaceAll(',', ''))).toBeCloseTo(22_305_876_583_200, 0)
+  expect(Number((await field(page, 'Sphere of influence').inputValue()).replaceAll(',', ''))).toBeCloseTo(27_251.2542938285, 7)
   await choose(page, 'Relay body', 'Iomena')
   await expect(field(page, 'Body radius')).toHaveValue('400')
   await expect(field(page, 'Atmosphere height')).toHaveValue('80')
-  expect(Number(await field(page, 'Sphere of influence').inputValue())).toBeCloseTo(9_233.32814499067, 7)
+  expect(Number((await field(page, 'Sphere of influence').inputValue()).replaceAll(',', ''))).toBeCloseTo(9_233.32814499067, 7)
 })
 
 test('provides catalog-only asteroid and binary-giant presets while excluding technical centers', async ({ page }) => {
@@ -128,16 +128,16 @@ test('provides catalog-only asteroid and binary-giant presets while excluding te
   await section(page, 'Body data')
   await expect(field(page, 'Body radius')).toHaveValue('8.3')
   await expect(field(page, 'Atmosphere height')).toHaveValue('0')
-  expect(Number(await field(page, 'Gravitational parameter').inputValue())).toBeCloseTo(11_546_158.4, 4)
-  expect(Number(await field(page, 'Sphere of influence').inputValue())).toBeCloseTo(846.2755420720853, 7)
+  expect(Number((await field(page, 'Gravitational parameter').inputValue()).replaceAll(',', ''))).toBeCloseTo(11_546_158.4, 4)
+  expect(Number((await field(page, 'Sphere of influence').inputValue()).replaceAll(',', ''))).toBeCloseTo(846.2755420720853, 7)
   for (const giant of [
-    { name: 'Simetra', radius: '4800', atmosphere: '190', soi: 15_000 },
-    { name: 'Simeht', radius: '4000', atmosphere: '177', soi: 12_000 },
+    { name: 'Simetra', radius: '4,800', atmosphere: '190', soi: 15_000 },
+    { name: 'Simeht', radius: '4,000', atmosphere: '177', soi: 12_000 },
   ]) {
     await choose(page, 'Relay body', giant.name)
     await expect(field(page, 'Body radius')).toHaveValue(giant.radius)
     await expect(field(page, 'Atmosphere height')).toHaveValue(giant.atmosphere)
-    expect(Number(await field(page, 'Sphere of influence').inputValue())).toBe(giant.soi)
+    expect(Number((await field(page, 'Sphere of influence').inputValue()).replaceAll(',', ''))).toBe(giant.soi)
     await section(page, 'Network')
     await expect(metric(page, 'relay-coverage')).toHaveText('No surface')
     await expect(planner(page).locator('[data-relay-station]')).toHaveCount(0)

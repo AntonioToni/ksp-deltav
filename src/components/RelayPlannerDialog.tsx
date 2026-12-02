@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import {
   Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Fade,
-  IconButton, InputAdornment, MenuItem, Stack, Tab, Tabs, TextField, ThemeProvider,
+  IconButton, MenuItem, Stack, Tab, Tabs, TextField, ThemeProvider,
   ToggleButton, ToggleButtonGroup, Typography, useMediaQuery,
 } from '@mui/material'
 import type { Theme } from '@mui/material/styles'
@@ -41,6 +41,8 @@ import KerbalismDampingControls, { type KerbalismDampingMode } from './Kerbalism
 import KerbalismRateControls from './KerbalismRateControls'
 import UnavailableAntennaAlert from './UnavailableAntennaAlert'
 import ScienceRateField from './ScienceRateField'
+import CommNetNumberField from './CommNetNumberField'
+import CustomAntennaPowerField from './CustomAntennaPowerField'
 import DsnModifierControls, { DsnModifierWarning } from './DsnModifierControls'
 
 interface RelayPlannerDialogProps {
@@ -155,13 +157,6 @@ function bodyValueDisplay(value: string, scientific = false): string | null {
   if (!scientific) return bodyDisplayNumber.format(parsed)
   const superscript: Record<string, string> = { '-': '⁻', '+': '⁺', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' }
   return scientificNumber.format(parsed).replace(/E([+-]?\d+)/, (_, exponent: string) => ` × 10${[...exponent].map(character => superscript[character]).join('')}`)
-}
-
-function NumericField({ label, value, onChange, unit, min = 0, max, optional = false, helperText }: { label: string; value: string; onChange: (value: string) => void; unit?: string; min?: number; max?: number; optional?: boolean; helperText?: string }) {
-  const parsed = numeric(value)
-  const invalid = value !== '' && (!Number.isFinite(parsed) || parsed < min || max !== undefined && parsed > max)
-  return <TextField fullWidth size="small" type="number" label={label} value={value} error={invalid} onChange={event => onChange(event.target.value)}
-    helperText={helperText} placeholder={optional ? 'Not supplied' : undefined} slotProps={{ htmlInput: { 'aria-label': label, min, max, step: 'any' }, input: unit ? { endAdornment: <InputAdornment position="end"><Typography sx={commNetType.secondary}>{unit}</Typography></InputAdornment> } : undefined }} sx={commNetField} />
 }
 
 function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerDialogProps, 'onExited'>) {
@@ -470,7 +465,7 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
               </TextField>
               {usesRssBodyData && <Typography sx={{ ...commNetType.caption, color: 'text.secondary' }}>RSS body data</Typography>}
               <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: commNetGap.sm }}>
-                <NumericField label="Orbit altitude" value={current.altitude} unit="km" onChange={value => changeProfile({ altitude: value, altitudeAutomatic: false })} />
+                <CommNetNumberField grouped unitSize={13} label="Orbit altitude" min={0} value={current.altitude} unit="km" onChange={value => changeProfile({ altitude: value, altitudeAutomatic: false })} />
                 <TextField select fullWidth size="small" label="Relay count" value={satelliteCount} onChange={event => setSatelliteCount(Number(event.target.value))} sx={commNetField}>
                   {Array.from({ length: 11 }, (_, index) => index + 2).map(count => <MenuItem key={count} value={count} sx={commNetType.body}>{count} relays</MenuItem>)}
                 </TextField>
@@ -527,9 +522,9 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
               <Box sx={{ display: 'grid', gap: commNetGap.md, gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' } }}>
                 {antennaField('DSN level', dsnId, setDsnId, dsnLevels)}
                 {radioProfile.pbc && <DsnModifierControls value={dsnModifier} onChange={setDsnModifier} networkStyle />}
-                {dsnId === 'custom' && <NumericField label="DSN power" value={dsnCustomPower} onChange={setDsnCustomPower} unit="m" min={Number.MIN_VALUE}
+                {dsnId === 'custom' && <CommNetNumberField grouped unitSize={13} label="DSN power" value={dsnCustomPower} onChange={setDsnCustomPower} unit="m" min={Number.MIN_VALUE}
                   helperText="Enter the final effective power." />}
-                <NumericField label="Range multiplier" value={rangeMultiplier} min={Number.MIN_VALUE} onChange={setRangeMultiplier} />
+                <CommNetNumberField label="Range multiplier" value={rangeMultiplier} min={Number.MIN_VALUE} onChange={setRangeMultiplier} />
                 <TextField select fullWidth size="small" label="Occlusion" value={occlusion} onChange={event => setOcclusion(event.target.value as typeof occlusion)} sx={commNetField}>
                   <MenuItem value="full" sx={commNetType.body}>Full radius</MenuItem><MenuItem value="normal" sx={commNetType.body}>{radioProfile.normalOcclusionLabel}</MenuItem>
                 </TextField>
@@ -557,8 +552,8 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
               <ToggleButton value="lower">Lower carrier</ToggleButton><ToggleButton value="higher">Higher carrier</ToggleButton>
             </ToggleButtonGroup>
             <Box sx={{ display: 'grid', gridTemplateColumns: advanced ? 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))' : 'minmax(0, 1fr)', gap: commNetGap.md }}>
-              <NumericField label="Target orbit altitude" value={current.altitude} unit="km" onChange={value => changeProfile({ altitude: value, altitudeAutomatic: false })} />
-              {advanced && <NumericField label="Clearance margin" value={safetyMargin} unit="km" onChange={value => {
+              <CommNetNumberField grouped unitSize={13} label="Target orbit altitude" min={0} value={current.altitude} unit="km" onChange={value => changeProfile({ altitude: value, altitudeAutomatic: false })} />
+              {advanced && <CommNetNumberField label="Clearance margin" min={0} unitSize={13} value={safetyMargin} unit="km" onChange={value => {
                 setSafetyMargin(value)
                 if (current.altitudeAutomatic) changeProfile({}, numeric(value))
               }} />}
@@ -598,20 +593,20 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
             </Stack>
             {bodyField}
             <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gridTemplateAreas: '"radius atmosphere" "mu soi" "occlusion multiplier"', columnGap: commNetGap.sm, rowGap: commNetGap.md, '@container (max-width: 399px)': { gridTemplateAreas: '"radius atmosphere" "mu mu" "soi soi" "occlusion multiplier"' } }}>
-              <Box sx={{ gridArea: 'radius', minWidth: 0 }}><NumericField label="Body radius" value={current.radius} unit="km" min={Number.MIN_VALUE} onChange={value => changeProfile({ radius: value, edited: true })} /></Box>
-              <Box sx={{ gridArea: 'atmosphere', minWidth: 0 }}><NumericField label="Atmosphere height" value={current.atmosphere} unit="km" onChange={value => changeProfile({ atmosphere: value, edited: true })} /></Box>
+              <Box sx={{ gridArea: 'radius', minWidth: 0 }}><CommNetNumberField grouped unitSize={13} label="Body radius" value={current.radius} unit="km" min={Number.MIN_VALUE} onChange={value => changeProfile({ radius: value, edited: true })} /></Box>
+              <Box sx={{ gridArea: 'atmosphere', minWidth: 0 }}><CommNetNumberField grouped unitSize={13} label="Atmosphere height" min={0} value={current.atmosphere} unit="km" onChange={value => changeProfile({ atmosphere: value, edited: true })} /></Box>
               <Box sx={{ gridArea: 'mu', minWidth: 0 }}>
-                <NumericField label="Gravitational parameter" value={current.mu} unit="m³/s²" min={Number.MIN_VALUE} onChange={value => changeProfile({ mu: value, edited: true })} />
+                <CommNetNumberField grouped unitSize={13} label="Gravitational parameter" value={current.mu} unit="m³/s²" min={Number.MIN_VALUE} onChange={value => changeProfile({ mu: value, edited: true })} />
                 {bodyValueDisplay(current.mu, true) !== null && <Typography component="output" aria-label="Gravitational parameter display" data-testid="relay-gravity-display" sx={{ display: 'block', mt: commNetGap.xs, ...commNetType.caption, color: 'text.secondary', fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}>≈ {bodyValueDisplay(current.mu, true)} m³/s²</Typography>}
               </Box>
               <Box sx={{ gridArea: 'soi', minWidth: 0 }}>
-                <NumericField label="Sphere of influence" value={current.soi} unit="km" optional onChange={value => changeProfile({ soi: value, edited: true })} />
+                <CommNetNumberField grouped unitSize={13} label="Sphere of influence" min={0} value={current.soi} unit="km" placeholder="Not supplied" onChange={value => changeProfile({ soi: value, edited: true })} />
                 {bodyValueDisplay(current.soi) !== null && <Typography component="output" aria-label="Sphere of influence display" data-testid="relay-soi-display" sx={{ display: 'block', mt: commNetGap.xs, ...commNetType.caption, color: 'text.secondary', fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}>≈ {bodyValueDisplay(current.soi)} km</Typography>}
               </Box>
               <TextField select fullWidth size="small" label="Occlusion" value={occlusion} onChange={event => setOcclusion(event.target.value as typeof occlusion)} sx={{ ...commNetField, gridArea: 'occlusion' }}>
                 <MenuItem value="full" sx={commNetType.body}>Full radius</MenuItem><MenuItem value="normal" sx={commNetType.body}>{radioProfile.normalOcclusionLabel}</MenuItem>
               </TextField>
-              <Box sx={{ gridArea: 'multiplier', minWidth: 0 }}><NumericField label="Range multiplier" value={rangeMultiplier} min={Number.MIN_VALUE} onChange={setRangeMultiplier} /></Box>
+              <Box sx={{ gridArea: 'multiplier', minWidth: 0 }}><CommNetNumberField label="Range multiplier" value={rangeMultiplier} min={Number.MIN_VALUE} onChange={setRangeMultiplier} /></Box>
             </Box>
             {!current.soi.trim() && <Typography sx={{ ...commNetType.secondary, color: 'text.secondary' }}>Sphere of influence unknown. Outer orbit limit unchecked.</Typography>}
           </Stack> : <>
@@ -644,8 +639,8 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
       <DialogTitle id="network-custom-antenna-title">Custom antenna · {customRoleName}</DialogTitle>
       <DialogContent>
         <Stack spacing={1.65} sx={{ pt: .85 }}>
-          <NumericField label={`${customRoleName} power`} value={customEdit.power} onChange={power => setCustomEdit({ ...customEdit, power })}
-            unit="m" min={Number.MIN_VALUE} max={1e18} helperText={customPowerValid ? 'Enter the final combined rating in metres. The radio setup does not multiply custom values again.' : 'Enter a power greater than 0 and up to 10¹⁸ m.'} />
+          <CustomAntennaPowerField label={`${customRoleName} power`} metres={customEdit.power} onChange={power => setCustomEdit({ ...customEdit, power })}
+            helperText="Enter the final combined rating. The radio setup does not multiply custom values again." />
           {radioProfile.kerbalism && <ScienceRateField label={`${customRoleName} full-strength rate`}
             valueBitsPerSecond={customEdit.rate} onChangeBitsPerSecond={rate => setCustomEdit({ ...customEdit, rate })}
             helperText="Before Antenna speed and damping. Leave blank if the rate is unknown." />}

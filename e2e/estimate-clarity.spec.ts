@@ -15,7 +15,7 @@ const manager = (page: Page) => page.getByRole('dialog', { name: 'Planet packs',
 const atmosphere = (page: Page) => page.getByRole('dialog', { name: 'Landing & Capture', exact: true })
 const links = (page: Page) => page.getByRole('dialog', { name: 'Link allowances', exact: true })
 const relays = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })
-const relayField = (page: Page, name: string | RegExp) => relays(page).getByRole('spinbutton', { name, exact: true })
+const relayField = (page: Page, name: string | RegExp) => relays(page).getByLabel(name, { exact: true }).and(relays(page).locator('input:visible'))
 const summary = (page: Page, kind: string) => info(page).locator(`[data-budget-summary-kind="${kind}"]`)
 const rows = (page: Page) => page.getByRole('list', { name: 'Maneuver breakdown', exact: true }).getByRole('listitem')
 const basisRows = (page: Page, kind: string) => rows(page).and(page.locator(`[data-budget-basis="${kind}"]`))
@@ -302,7 +302,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 700, height: 900 }
       })
       expect(size.text, `${name} should fit without horizontal input scrolling`).toBeLessThan(size.available - 2)
     }
-    await expect(relayField(page, 'Gravitational parameter')).toHaveValue('2253960436000')
+    await expect(relayField(page, 'Gravitational parameter')).toHaveValue('2,253,960,436,000')
     await relayField(page, 'Body radius').focus()
     await page.keyboard.press('Tab')
     await expect(relayField(page, 'Atmosphere height')).toBeFocused()

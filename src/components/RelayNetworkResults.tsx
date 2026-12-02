@@ -28,7 +28,7 @@ function OverviewRow({ label, value, testId, color, reserveRate, compact, help }
     minWidth: 0, minHeight: reserveRate ? '3em' : undefined, overflowWrap: 'anywhere', fontVariantNumeric: 'tabular-nums', color }}>
     <MetricText value={value} />
   </Box>
-  return <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'baseline', gap: commNetGap.sm, ...(compact ? commNetType.caption : commNetType.secondary) }}>
+  return <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'baseline', gap: commNetGap.sm, ...(compact ? commNetType.caption : commNetType.body) }}>
     <Box component="dt" sx={{ color: 'text.secondary' }}>{label}</Box>
     {help ? <Tooltip describeChild title={<span>{help}</span>}>{metric}</Tooltip> : metric}
   </Stack>
@@ -130,12 +130,11 @@ function SurfaceRotationCard({ surface }: { surface: SurfacePerformance | null }
   return <Box component="section" sx={commNetPanel} data-testid="relay-surface-extrema">
     <Typography component="h4" sx={{ ...commNetType.body, fontWeight: 700 }}>Surface-to-relay performance</Typography>
     {surface ? <>
-      <Typography sx={{ ...commNetType.caption, color: 'text.secondary' }}>Across the full rotation</Typography>
       {surface.worst.efficiency === undefined ? <Box sx={{ mt: commNetGap.sm, display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: commNetGap.sm }}>
         <LinkMetric kind="stock" label="Worst-case signal" value={surface.worst.signal} testId="relay-surface-worst-signal" signalColor={surface.worst.signalColor}
-          description="Raw CommNet strength of the strongest surface hop midway between relays." />
+          description="Lowest raw CommNet strength of the strongest surface hop across a full rotation, midway between relays." />
         <LinkMetric kind="stock" label="Best-case signal" value={surface.best.signal} testId="relay-surface-best-signal" signalColor={surface.best.signalColor}
-          description="Raw CommNet strength of the strongest surface hop directly below a relay." />
+          description="Highest raw CommNet strength of the strongest surface hop across a full rotation, directly below a relay." />
       </Box> : <Table size="small" aria-label="Surface-to-relay performance across the full rotation" sx={{ mt: commNetGap.xs, tableLayout: 'fixed',
         '& .MuiTableCell-root': { borderColor: 'divider', px: commNetGap.xs, py: commNetGap.xs, ...commNetType.caption, overflowWrap: 'anywhere' },
         '& .MuiTableBody-root tr:last-child > *': { borderBottom: 0 } }}>

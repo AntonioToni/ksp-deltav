@@ -1,3 +1,4 @@
+import { commNetTouchField } from './commNetStyles'
 import { useState } from 'react'
 import { InputAdornment, TextField, Typography } from '@mui/material'
 import { MAX_KERBALISM_RATE_BITS_PER_SECOND } from '../utils/kerbalismBitrate'
@@ -13,6 +14,7 @@ interface ScienceRateFieldProps {
 
 const maxBytesPerSecond = MAX_KERBALISM_RATE_BITS_PER_SECOND / 8
 const fieldStyles = {
+  ...commNetTouchField,
   minWidth: 0,
   '& .MuiInputBase-root': { fontSize: 13, minHeight: 40 },
   '& .MuiInputLabel-root': { fontSize: 16 },

@@ -1,4 +1,5 @@
-import { customNetworkField, openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
+import { fillCustomPowerMetres } from './helpers/customPower'
+import { openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
 import { preferAdvancedRelayMode } from './helpers/relayMode'
 import { chooseSignalAntennaOption, openSignalSimulation, selectCircularSignalReference } from './helpers/signalGeometry'
 import { readFile } from 'node:fs/promises'
@@ -14,7 +15,7 @@ const combo = (page: Page, name: string) => /^Planet [AB]$/.test(name)
   : /^Antenna [AB]$/.test(name)
   ? planner(page).locator(`[data-signal-endpoint-config="${name.at(-1)!.toLowerCase()}"]`).getByRole('combobox')
   : planner(page).getByRole('combobox', { name, exact: true })
-const field = (page: Page, name: string) => planner(page).getByRole('spinbutton', { name, exact: true })
+const field = (page: Page, name: string) => planner(page).getByLabel(name, { exact: true }).and(planner(page).locator('input:visible'))
 const metric = (page: Page, id: string) => planner(page).getByTestId(id)
 const dampingSummary = (page: Page) => planner(page).locator('summary:visible').filter({ hasText: 'Kerbalism damping' })
 let browserErrors: string[]
@@ -202,7 +203,7 @@ test('does not confuse a working relay ring with a reachable sample surface craf
   await choose(page, 'Radio setup', kerbalism)
   await customExponent(page, '6')
   const custom = await openCustomNetworkAntenna(page, 'Surface')
-  await customNetworkField(custom, 'Surface power').fill('1')
+  await fillCustomPowerMetres(custom, 'Surface power', '1')
   await saveCustomNetworkAntenna(custom)
   await expect(metric(page, 'relay-ring-status')).toContainText('Available')
   await expect(metric(page, 'relay-neighbor-signal')).toHaveText('52.25%')

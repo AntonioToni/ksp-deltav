@@ -1,4 +1,5 @@
-import { customNetworkField, openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
+import { equivalentMetres, fillCustomPowerMetres } from './helpers/customPower'
+import { openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
 import { exactPower } from './helpers/antennaArray'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { openRelayHelpTopic, preferAdvancedRelayMode } from './helpers/relayMode'
@@ -11,7 +12,7 @@ const planner = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay 
 const combo = (page: Page, name: string) => /^Antenna [AB]$/.test(name)
   ? planner(page).locator(`[data-signal-endpoint-config="${name.at(-1)!.toLowerCase()}"]`).getByRole('combobox')
   : planner(page).getByRole('combobox', { name, exact: true })
-const field = (page: Page, name: string) => planner(page).getByRole('spinbutton', { name, exact: true })
+const field = (page: Page, name: string) => planner(page).getByLabel(name, { exact: true }).and(planner(page).locator('input:visible'))
 const metric = (page: Page, id: string) => planner(page).getByTestId(id)
 let browserErrors: string[]
 
@@ -139,7 +140,7 @@ test('keeps final custom powers unchanged and bypasses the optional PBC DSN modi
   await choose(page, 'DSN level', 'Custom power')
   for (const [role, power] of [['Relay', '100000000'], ['Surface', '10000000']] as const) {
     const editor = await openCustomNetworkAntenna(page, role)
-    await customNetworkField(editor, `${role} power`).fill(power)
+    await fillCustomPowerMetres(editor, `${role} power`, power)
     await saveCustomNetworkAntenna(editor)
   }
   await field(page, 'DSN power').fill('250000000000')
@@ -147,11 +148,11 @@ test('keeps final custom powers unchanged and bypasses the optional PBC DSN modi
     await choose(page, 'Radio setup', profile)
     for (const [role, power] of [['Relay', '100000000'], ['Surface', '10000000']] as const) {
       const editor = await openCustomNetworkAntenna(page, role)
-      await expect(customNetworkField(editor, `${role} power`)).toHaveValue(power)
+      await expect(equivalentMetres(editor)).toHaveText(`${Number(power).toLocaleString('en-US')} m`)
       await editor.getByRole('button', { name: 'Cancel', exact: true }).click()
       await expect(editor).toBeHidden()
     }
-    await expect(field(page, 'DSN power')).toHaveValue('250000000000')
+    await expect(field(page, 'DSN power')).toHaveValue('250,000,000,000')
     await expect(metric(page, 'relay-dsn-range')).toHaveText('5 Gm')
   }
   await expect(field(page, 'DSN modifier')).toHaveValue('0.35')
@@ -162,8 +163,8 @@ test('keeps final custom powers unchanged and bypasses the optional PBC DSN modi
   }
   for (const profile of [pbc, 'Stock CommNet', pbcKerbalism]) {
     await choose(page, 'Radio setup', profile)
-    await expect(field(page, 'Power A')).toHaveValue('100000000000')
-    await expect(field(page, 'Power B')).toHaveValue('100000000000')
+    await expect(field(page, 'Power A')).toHaveValue('100,000,000,000')
+    await expect(field(page, 'Power B')).toHaveValue('100,000,000,000')
     await expect(metric(page, 'signal-range')).toHaveText('100 Gm')
     await expect(metric(page, 'signal-strength')).toHaveText('84.61%')
   }

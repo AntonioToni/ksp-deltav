@@ -1,4 +1,5 @@
-import { customNetworkField, openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
+import { fillCustomPowerMetres } from './helpers/customPower'
+import { openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
 import { exactPower } from './helpers/antennaArray'
 import { preferAdvancedRelayMode } from './helpers/relayMode'
 import { expect, test, type Locator, type Page } from '@playwright/test'
@@ -73,7 +74,7 @@ async function pageFits(page: Page) {
 test('applies one array to every relay and recalculates ranges without altering deployment', async ({ page }) => {
   await openPlanner(page)
   await expect(metric(page, 'relay-dsn-range')).toHaveText('1.1 Gm')
-  await planner(page).getByRole('spinbutton', { name: 'Orbit altitude', exact: true }).fill('3000')
+  await planner(page).getByRole('textbox', { name: 'Orbit altitude', exact: true }).fill('3000')
   await expect(metric(page, 'relay-ring-status')).toContainText('Out of range')
   await planner(page).getByRole('tab', { name: 'Deployment', exact: true }).click()
   const deployment = await metric(page, 'relay-circularization').textContent()
@@ -222,7 +223,7 @@ test('keeps preset and custom effective craft power separate from a saved array'
   await choose(page, 'Relay antenna', 'HG-5')
   await expect(metric(page, 'relay-dsn-range')).toHaveText('1.1 Gm')
   const custom = await openCustomNetworkAntenna(page, 'Relay')
-  await customNetworkField(custom, 'Relay power').fill('4000000')
+  await fillCustomPowerMetres(custom, 'Relay power', '4000000')
   await saveCustomNetworkAntenna(custom)
   await expect(metric(page, 'relay-dsn-range')).toHaveText('1 Gm')
   dialog = await openArray(page)
@@ -233,7 +234,7 @@ test('keeps preset and custom effective craft power separate from a saved array'
   dialog = await openArray(page)
   await apply(dialog)
   await expect(metric(page, 'relay-dsn-range')).toHaveText('1.9 Gm')
-  await expect(planner(page).getByRole('spinbutton', { name: 'Relay power', exact: true })).toHaveCount(0)
+  await expect(planner(page).getByRole('textbox', { name: 'Relay power', exact: true })).toHaveCount(0)
 })
 
 test('preserves the Delta-V mission and loadout session, then resets on pack change and reload', async ({ page }) => {

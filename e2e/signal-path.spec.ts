@@ -1,3 +1,4 @@
+import { fillCustomPowerMetres } from './helpers/customPower'
 import { expect, test, type Page } from '@playwright/test'
 import { openSignalSimulation } from './helpers/signalGeometry'
 import { selectDuringMenuTransition } from './helpers/stationaryMenu'
@@ -115,7 +116,7 @@ test('retains relay loadouts on reorder and reversal, then simulates the path at
   await select(page, 'Relay 2 body', 'Eve')
   await select(page, 'Relay 2 antenna', 'Custom antenna…')
   const custom = page.getByRole('dialog', { name: 'Custom antenna · Relay 2' })
-  await custom.getByRole('spinbutton', { name: 'Effective antenna power' }).fill('220000000000')
+  await fillCustomPowerMetres(custom, 'Effective antenna power', '220000000000')
   await custom.getByRole('spinbutton', { name: 'Full-strength science rate' }).fill('120000')
   await custom.getByRole('button', { name: 'Apply', exact: true }).click()
   const firstHop = planner.getByRole('button', { name: 'Inspect Dres → Duna' })
@@ -211,7 +212,7 @@ test('retains the PBC Jool direct signal range and detects the relay’s blockag
   await planner.getByRole('button', { name: 'Advanced', exact: true }).click()
   await openSignalSimulation(page)
   await planner.getByRole('button', { name: 'In-game date', exact: true }).click()
-  await planner.getByRole('spinbutton', { name: 'Universal time' }).fill('7200')
+  await planner.getByRole('textbox', { name: 'Universal time' }).fill('7200')
   const dated = planner.getByTestId('signal-path-simulation')
   await expect(dated).toHaveAttribute('data-selected-path', 'relay')
   await expect(dated.getByRole('status')).toHaveText('Relay chain selected · direct blocked by Laythe')
@@ -226,7 +227,7 @@ test('comparison distinguishes an unknown custom science rate from zero', async 
   await planner.getByRole('button', { name: 'Add relay', exact: true }).click()
   await select(page, 'Dres antenna', 'Custom antenna…')
   const custom = page.getByRole('dialog', { name: 'Custom antenna · Dres' })
-  await custom.getByRole('spinbutton', { name: 'Effective antenna power' }).fill('100000000000')
+  await fillCustomPowerMetres(custom, 'Effective antenna power', '100000000000')
   await custom.getByRole('button', { name: 'Apply', exact: true }).click()
   const comparison = planner.getByTestId('signal-direct-comparison')
   await comparison.locator('summary').first().click()
@@ -347,7 +348,7 @@ test('shows cross-parent hop bounds and sweeps Duna or Ike with shared positions
   expect(await distanceAt(first)).toBeCloseTo(fixed, 3)
   const reference = planner.locator('summary').filter({ hasText: /^Reference settings/ })
   await reference.click()
-  await planner.getByRole('spinbutton', { name: 'Reference time (UT)', exact: true }).fill('765432.5')
+  await planner.getByRole('textbox', { name: 'Reference time (UT)', exact: true }).fill('765432.5')
   await expect(reference).toHaveText('Reference settings · Modified time')
   await expect.poll(async () => Math.abs(await distanceAt(first) - fixed)).toBeGreaterThan(1e7)
   const referenceDistance = await distanceAt(first)
@@ -356,10 +357,10 @@ test('shows cross-parent hop bounds and sweeps Duna or Ike with shared positions
   await planner.getByRole('spinbutton', { name: 'Kerbin around Kerbol', exact: true }).fill('90')
   await expect.poll(async () => Math.abs(await distanceAt(first) - referenceDistance)).toBeGreaterThan(1e7)
   const fixedAngle = await distanceAt(first)
-  await planner.getByRole('spinbutton', { name: 'Reference time (UT)', exact: true }).fill('2345678.5')
+  await planner.getByRole('textbox', { name: 'Reference time (UT)', exact: true }).fill('2345678.5')
   await expect.poll(() => distanceAt(first)).toBeCloseTo(fixedAngle, 3)
   await planner.getByRole('button', { name: 'In-game date', exact: true }).click()
-  await expect(planner.getByRole('spinbutton', { name: 'Universal time', exact: true })).toHaveValue('0')
+  await expect(planner.getByRole('textbox', { name: 'Universal time', exact: true })).toHaveValue('0')
   await expect(planner.getByTestId('signal-path-simulation-chart')).toBeVisible()
   await expect(planner.getByText(/one longest relevant orbit/)).toBeVisible()
   await expect(position).toHaveCount(0)

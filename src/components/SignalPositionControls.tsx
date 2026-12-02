@@ -4,6 +4,7 @@ import { signalAction, signalDisclosure, signalField, signalGap, signalToggle, s
 import type { OrbitalPositionMode, OrbitalSignalSweep } from '../types/orbital'
 import { gameDateToUT, utToGameDate, type CalendarKind } from '../utils/gameTime'
 import { normalizeDegrees } from '../utils/orbitalGeometry'
+import CommNetNumberField from './CommNetNumberField'
 
 interface Props {
   mode: OrbitalPositionMode
@@ -99,9 +100,8 @@ export default function SignalPositionControls({ mode, onModeChange, phase, onPh
 
   const phaseLabel = hierarchy ? 'Position in selected orbit' : 'Planet positions'
   const isDate = mode === 'date'
-  const timeControl = <TextField fullWidth size="small" type="number" label={isDate ? 'Universal time' : 'Reference time (UT)'} value={isDate ? ut : referenceUT}
-    onChange={event => (isDate ? onUTChange : onReferenceUTChange)(event.target.value)} error={!validNumber(isDate ? ut : referenceUT)}
-    slotProps={{ htmlInput: { step: 'any' }, input: { endAdornment: <InputAdornment position="end">s</InputAdornment> } }} sx={signalField} />
+  const timeControl = <CommNetNumberField grouped label={isDate ? 'Universal time' : 'Reference time (UT)'} value={isDate ? ut : referenceUT}
+    onChange={isDate ? onUTChange : onReferenceUTChange} error={!validNumber(isDate ? ut : referenceUT)} unit="s" unitSize={16} />
 
   return <Stack sx={{ minWidth: 0, gap: isDate ? signalGap.sm : '.375rem' }}>
     <ToggleButtonGroup exclusive fullWidth size="small" value={mode} aria-label="Planet position mode"

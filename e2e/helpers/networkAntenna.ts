@@ -8,7 +8,7 @@ export async function openCustomNetworkAntenna(page: Page, role: 'Relay' | 'Surf
   return editor
 }
 
-export const customNetworkField = (editor: Locator, name: string) => editor.getByRole('spinbutton', { name, exact: true })
+export const customNetworkField = (editor: Locator, name: string) => editor.getByLabel(name, { exact: true }).and(editor.locator('input:visible'))
 
 export async function saveCustomNetworkAntenna(editor: Locator) {
   await editor.getByRole('button', { name: 'Apply', exact: true }).click()

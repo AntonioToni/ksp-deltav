@@ -1,4 +1,5 @@
-import { customNetworkField, openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
+import { fillCustomPowerMetres } from './helpers/customPower'
+import { openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
 import { openRelayHelpTopic, preferAdvancedRelayMode } from './helpers/relayMode'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
@@ -8,7 +9,7 @@ import { missionModeButton } from './helpers/missionMode'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const launcher = (page: Page) => button(page, 'CommNet relay planner')
 const planner = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })
-const field = (page: Page, name: string) => planner(page).getByRole('spinbutton', { name, exact: true })
+const field = (page: Page, name: string) => planner(page).getByLabel(name, { exact: true }).and(planner(page).locator('input:visible'))
 const combo = (page: Page, name: string) => planner(page).getByRole('combobox', { name, exact: true })
 const state = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
 const metric = (page: Page, id: string) => planner(page).getByTestId(id)
@@ -131,7 +132,7 @@ test('keeps local surface range, custom power, and DSN range as distinct results
   await expect(metric(page, 'relay-ring-status')).toContainText('Available')
   const custom = await openCustomNetworkAntenna(page, 'Surface')
   await expect(custom.getByRole('button', { name: 'Apply', exact: true })).toBeDisabled()
-  await customNetworkField(custom, 'Surface power').fill('500000')
+  await fillCustomPowerMetres(custom, 'Surface power', '500000')
   await saveCustomNetworkAntenna(custom)
   await expect(metric(page, 'relay-coverage')).toHaveText('100%')
   await choose(page, 'DSN level', /1/)
@@ -179,14 +180,14 @@ test('loads Eeloo sphere-of-influence data for its actual parent in Stock and OP
   await openPlanner(page)
   await expect(combo(page, 'Relay body')).toHaveText('Eeloo')
   await section(page, 'Body data')
-  const stockSoi = Number(await field(page, 'Sphere of influence').inputValue())
+  const stockSoi = Number((await field(page, 'Sphere of influence').inputValue()).replaceAll(',', ''))
   expect(stockSoi).toBeGreaterThan(10_000)
   await planner(page).getByRole('button', { name: 'Close', exact: true }).click()
   await button(page, 'OPM').click()
   await openPlanner(page)
   await expect(combo(page, 'Relay body')).toHaveText('Eeloo')
   await section(page, 'Body data')
-  const opmSoi = Number(await field(page, 'Sphere of influence').inputValue())
+  const opmSoi = Number((await field(page, 'Sphere of influence').inputValue()).replaceAll(',', ''))
   expect(opmSoi).toBeGreaterThan(0)
   expect(opmSoi).toBeLessThan(stockSoi / 10)
 })
@@ -198,8 +199,8 @@ test('uses RSS body physics and patched antenna powers while omitting gas-giant 
   await expect(combo(page, 'Radio setup')).toHaveText('RSS CommNet (without CBK)')
   await expect(metric(page, 'relay-dsn-range')).toHaveText('5 Gm')
   await section(page, 'Body data')
-  expect(Number(await field(page, 'Body radius').inputValue())).toBeGreaterThan(6000)
-  expect(Number(await field(page, 'Gravitational parameter').inputValue())).toBeGreaterThan(1e14)
+  expect(Number((await field(page, 'Body radius').inputValue()).replaceAll(',', ''))).toBeGreaterThan(6000)
+  expect(Number((await field(page, 'Gravitational parameter').inputValue()).replaceAll(',', ''))).toBeGreaterThan(1e14)
   await openRelayHelpTopic(planner(page), 'Body field guide', 'Signal and orbit limits')
   await expect(planner(page).getByText(/RealAntennas and RemoteTech are not simulated/)).toBeVisible()
   await planner(page).getByRole('button', { name: 'Close', exact: true }).click()

@@ -6,7 +6,7 @@ import { stockPack } from '../src/data/stock'
 import { calculateRelayPlan, type RelayNetworkInput, type SuccessfulRelayPlan } from '../src/utils/relay'
 
 const planner = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })
-const field = (page: Page, name: string) => planner(page).getByRole('spinbutton', { name, exact: true })
+const field = (page: Page, name: string) => planner(page).getByLabel(name, { exact: true }).and(planner(page).locator('input:visible'))
 const combo = (page: Page, name: string) => /^Antenna [AB]$/.test(name)
   ? planner(page).locator(`[data-signal-endpoint-config="${name.at(-1)!.toLowerCase()}"]`).getByRole('combobox')
   : planner(page).getByRole('combobox', { name, exact: true })
@@ -156,7 +156,7 @@ test('draws calculated lower and higher carrier ellipses with a fixed target orb
 
 test('uses the selected body and retains the Network constellation and carrier mode across tabs', async ({ page }) => {
   await choose(page, 'Relay body', 'Duna')
-  const altitudeKm = Number(await field(page, 'Orbit altitude').inputValue())
+  const altitudeKm = Number((await field(page, 'Orbit altitude').inputValue()).replaceAll(',', ''))
   await expect(metric(page, 'relay-coverage')).toHaveText('100%')
   await section(page, 'Deployment')
   await expect(deployment(page)).toHaveAccessibleName(/Duna/)
@@ -281,8 +281,8 @@ test('keeps full-precision body inputs while making their display and sources re
   await section(page, 'Signals')
   await section(page, 'Network')
   await section(page, 'Body data')
-  await expect(field(page, 'Gravitational parameter')).toHaveValue(mu)
-  await expect(field(page, 'Sphere of influence')).toHaveValue(soi)
+  await expect(field(page, 'Gravitational parameter')).toHaveValue('3,531,600,000,000.125')
+  await expect(field(page, 'Sphere of influence')).toHaveValue('84,159.28647963052')
   await section(page, 'Deployment')
   await expect(button(page, 'Higher carrier')).toHaveAttribute('aria-pressed', 'true')
 })

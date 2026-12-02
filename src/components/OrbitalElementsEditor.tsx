@@ -1,5 +1,6 @@
-import { Box, Button, InputAdornment, MenuItem, Stack, TextField, Typography } from '@mui/material'
+import { Box, Button, MenuItem, Stack, TextField } from '@mui/material'
 import { signalAction, signalDisclosureContent, signalDisclosurePanel, signalField, signalType } from './signalsStyles'
+import CommNetNumberField from './CommNetNumberField'
 import type { OrbitalBody, OrbitalElements } from '../types/orbital'
 import { orbitalDraftValue, orbitalElementFields, validOrbitalDraft, type OrbitalOverrideDrafts } from '../utils/orbitalOverrides'
 
@@ -35,10 +36,11 @@ export default function OrbitalElementsEditor({ bodies, bodyAId, bodyBId, drafts
           const value = orbitalDraftValue(body, field.key, drafts)
           const edited = drafts[body.id]?.[field.key] !== undefined
           const invalid = edited && !validOrbitalDraft(field.key, value)
-          return <TextField key={field.key} fullWidth size="small" type="number" label={field.label} value={value} error={invalid}
-            onChange={event => onChange(body.id, field.key, event.target.value)}
-            helperText={invalid ? field.key === 'eccentricity' ? 'Use 0 ≤ e < 1.' : field.key === 'inclinationDeg' ? 'Use 0–180°.' : 'Enter a finite, valid value.' : value === '' ? 'Unknown in source' : undefined}
-            slotProps={{ htmlInput: { 'aria-label': field.label, step: 'any' }, input: field.unit ? { endAdornment: <InputAdornment position="end"><Typography sx={{ fontSize: 12 }}>{field.unit}</Typography></InputAdornment> } : undefined }} sx={signalField} />
+          const positive = field.key === 'semiMajorAxisM' || field.key === 'periodS'
+          return <CommNetNumberField key={field.key} label={field.label} value={value} error={invalid} unit={field.unit}
+            grouped={positive || field.key === 'epochS'} min={positive ? Number.MIN_VALUE : undefined}
+            onChange={next => onChange(body.id, field.key, next)}
+            helperText={invalid ? field.key === 'eccentricity' ? 'Use 0 ≤ e < 1.' : field.key === 'inclinationDeg' ? 'Use 0–180°.' : 'Enter a finite, valid value.' : value === '' ? 'Unknown in source' : undefined} />
         })}
       </Box>}
       <Stack direction="row" sx={{ flexWrap: 'wrap', gap: .5 }}>
