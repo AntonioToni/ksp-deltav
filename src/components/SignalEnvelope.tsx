@@ -5,6 +5,7 @@ import { envelopePerformance, type EnvelopeScienceSettings } from '../utils/sign
 import SignalAlignmentMetrics, { AlignmentText } from './SignalAlignmentMetrics'
 import { phone } from '../responsive'
 import { signalResultSurface, signalToggle, signalType } from './signalsStyles'
+import { CommNetSection as SignalSection } from './CommNetSections'
 import { formatScienceRateBitsPerSecond } from '../utils/formatScienceRate'
 
 const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 })
@@ -31,13 +32,7 @@ function signalDistanceText(value: number) {
 }
 
 
-export function SignalSection({ number, children }: { number?: number; children: React.ReactNode }) {
-  if (number === undefined) return <Typography component="h3" sx={{ ...signalType.heading, m: 0 }}>{children}</Typography>
-  return <Stack component="h4" direction="row" sx={{ m: 0, gap: .75, alignItems: 'center', fontSize: 14, fontWeight: 700 }}>
-    <Box component="span" aria-hidden="true" sx={{ bgcolor: '#73c8fa22', color: 'primary.main', borderRadius: .75, minWidth: 23, py: .25, textAlign: 'center', fontSize: 12 }}>{number}</Box>
-    {children}
-  </Stack>
-}
+export { SignalSection }
 
 type Metric = 'signal' | 'efficiency' | 'science'
 const metricLabel = { signal: 'Signal', efficiency: 'Efficiency', science: 'Science' }

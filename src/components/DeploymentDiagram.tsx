@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { Box, Stack, Typography, useMediaQuery } from '@mui/material'
 import { RelayTooltip as Tooltip } from './RelayOverlays'
+import { commNetGap, commNetType } from './commNetStyles'
 import type { RelayNetworkInput, RelayResult } from '../utils/relay'
 
 interface DeploymentDiagramProps {
@@ -127,11 +128,11 @@ export default function DeploymentDiagram({ input, result, bodyName, bodyColor }
       <Stack direction="row" sx={{ flexWrap: 'wrap', columnGap: 1.25, rowGap: .5, alignItems: 'center' }}>
         {legend.map(item => <Stack key={item.label} direction="row" sx={{ minWidth: 0, alignItems: 'center', gap: .5 }}>
           <Box component="span" aria-hidden="true" sx={{ flexShrink: 0, width: 14, height: 0, borderTop: `2px ${item.dash ? 'dashed' : 'solid'} ${item.color}` }} />
-          <Typography sx={{ fontSize: 11.5, lineHeight: 1.35, color: 'text.secondary' }}>{item.label}</Typography>
+          <Typography sx={{ ...commNetType.caption, color: 'text.secondary' }}>{item.label}</Typography>
         </Stack>)}
       </Stack>
-      {bodyRadius < 24 && <Typography sx={{ mt: .5, fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>{bodyName} is at the center cross. Its physical circle uses the same scale as the orbits.</Typography>}
-      {outsideBoundaries.length > 0 && <Typography sx={{ mt: .5, fontSize: 11.5, color: 'text.secondary', lineHeight: 1.4 }}>
+      {bodyRadius < 24 && <Typography sx={{ mt: commNetGap.xs, ...commNetType.caption, color: 'text.secondary' }}>{bodyName} is at the center cross. Its physical circle uses the same scale as the orbits.</Typography>}
+      {outsideBoundaries.length > 0 && <Typography sx={{ mt: commNetGap.xs, ...commNetType.caption, color: 'text.secondary' }}>
         {outsideBoundaries.map(boundary => boundary.name).join(' / ')} {outsideBoundaries.length === 1 ? 'boundary extends' : 'boundaries extend'} beyond this view. The entered limits still apply.
       </Typography>}
     </Box>

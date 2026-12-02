@@ -94,7 +94,9 @@ for (const [width, height] of [[2560, 1440], [1920, 980], [1366, 768], [768, 102
     await expect(planner.getByRole('heading', { name: 'Link performance' })).toBeVisible()
     await expect(planner.getByRole('heading', { name: 'Relay geometry' })).toBeVisible()
     await expect(diagram.locator('title')).toHaveCount(0)
-    await expect(planner.getByTestId('relay-neighbor-signal')).toHaveCSS('font-size', '28px')
+    const primarySize = width < 600 ? '24px' : '28px'
+    await expect(planner.getByTestId('relay-neighbor-signal')).toHaveCSS('font-size', primarySize)
+    await expect(planner.getByTestId('relay-surface-worst-signal')).toHaveCSS('font-size', primarySize)
     const content = planner.locator('.MuiDialogContent-root')
     if (width >= 1920) {
       await expect(rotate).toBeInViewport({ ratio: 1 })

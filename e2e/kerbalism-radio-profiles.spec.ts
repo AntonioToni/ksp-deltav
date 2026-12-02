@@ -1,6 +1,6 @@
 import { customNetworkField, openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
 import { exactPower } from './helpers/antennaArray'
-import { preferAdvancedRelayMode } from './helpers/relayMode'
+import { openRelayHelpTopic, preferAdvancedRelayMode } from './helpers/relayMode'
 import { chooseSignalAntennaOption, openSignalSimulation, selectCircularSignalReference } from './helpers/signalGeometry'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
@@ -374,6 +374,7 @@ test('labels Kerbalism stock and RSS Normal occlusion from the selected radio pr
   await choose(page, 'Radio setup', kerbalism)
   await section(page, 'Body data')
   await choose(page, 'Occlusion', 'KSP normal')
+  await openRelayHelpTopic(planner(page), 'Body field guide', 'Signal and orbit limits')
   await expect(panel(page).getByText(/Signal blocking uses 0\.75 × the body radius \(KSP normal\)/)).toBeVisible()
   await choose(page, 'Relay body', 'Mun')
   await expect(panel(page).getByText(/Signal blocking uses 0\.90 × the body radius \(KSP normal\)/)).toBeVisible()
@@ -382,12 +383,14 @@ test('labels Kerbalism stock and RSS Normal occlusion from the selected radio pr
     await choose(page, 'Radio setup', name)
     await section(page, 'Body data')
     await expect(combo(page, 'Occlusion')).toHaveText('RSS default (1.0)')
+    await openRelayHelpTopic(planner(page), 'Body field guide', 'Signal and orbit limits')
     await expect(panel(page).getByText(/Signal blocking uses 1\.00 × the body radius \(RSS default\)/)).toBeVisible()
   }
   await section(page, 'Network')
   await choose(page, 'Radio setup', kerbalism)
   await section(page, 'Body data')
   await expect(combo(page, 'Occlusion')).toHaveText('KSP normal')
+  await openRelayHelpTopic(planner(page), 'Body field guide', 'Signal and orbit limits')
   await expect(panel(page).getByText(/Signal blocking uses 0\.90 × the body radius \(KSP normal\)/)).toBeVisible()
 })
 

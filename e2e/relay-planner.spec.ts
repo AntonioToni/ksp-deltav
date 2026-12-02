@@ -1,5 +1,5 @@
 import { customNetworkField, openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
-import { preferAdvancedRelayMode } from './helpers/relayMode'
+import { openRelayHelpTopic, preferAdvancedRelayMode } from './helpers/relayMode'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { PlanetPack } from '../src/types/planner'
@@ -70,10 +70,11 @@ test('calculates the independent Kerbin ring example and rotates its equatorial 
   await expect(metric(page, 'relay-dsn-range')).toHaveText('1.1 Gm')
   await expect(metric(page, 'relay-ring-status')).toContainText('Available')
   const assumptions = planner(page).getByText('Assumptions & limitations', { exact: true })
-  await assumptions.click()
-  await expect(planner(page).getByText(/DSN level changes the maximum relay-to-DSN range estimate.*A complete radio path home is outside this model/)).toBeVisible()
+  await openRelayHelpTopic(planner(page), 'Assumptions & limitations', 'CommNet and antenna configuration')
+  await expect(planner(page).getByText(/DSN level changes the maximum relay-to-DSN range independently.*a separate interplanetary connection/)).toBeVisible()
   await assumptions.click()
   const diagram = planner(page).getByRole('img', { name: 'Kerbin equatorial relay diagram', exact: true })
+  await expect(diagram).toHaveAccessibleDescription(/View of the equatorial plane/)
   await expect(diagram.locator('[data-relay-satellite]')).toHaveCount(3)
   await expect(diagram.locator('[data-relay-link="neighbor"][data-link-status="available"]')).toHaveCount(3)
   const first = diagram.locator('[data-relay-satellite="0"]')
@@ -199,6 +200,7 @@ test('uses RSS body physics and patched antenna powers while omitting gas-giant 
   await section(page, 'Body data')
   expect(Number(await field(page, 'Body radius').inputValue())).toBeGreaterThan(6000)
   expect(Number(await field(page, 'Gravitational parameter').inputValue())).toBeGreaterThan(1e14)
+  await openRelayHelpTopic(planner(page), 'Body field guide', 'Signal and orbit limits')
   await expect(planner(page).getByText(/RealAntennas and RemoteTech are not simulated/)).toBeVisible()
   await planner(page).getByRole('button', { name: 'Close', exact: true }).click()
   await button(page, 'Stock').click()

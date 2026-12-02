@@ -1,14 +1,17 @@
-import { Alert, Box, Button, Typography } from '@mui/material'
+import type { ReactNode } from 'react'
+import { Alert, Box, Button, Link, Stack, Typography } from '@mui/material'
 import { RelayTooltip as Tooltip } from './RelayOverlays'
 import { surfaces } from '../theme'
-import { signalPanel } from './signalPanel'
-import { phoneStyles } from '../responsive'
+import type { DataSource } from '../types/planner'
+import { CommNetHelp, CommNetSection, CommNetTopic } from './CommNetSections'
+import { commNetAction, commNetGap, commNetPanel, commNetType } from './commNetStyles'
 
 interface RelayBodyReferenceProps {
   bodyName: string
   values: { radius: string; atmosphere: string; mu: string; soi: string }
   reference: boolean
   onEdit: () => void
+  children: ReactNode
 }
 
 type Field = keyof RelayBodyReferenceProps['values']
@@ -41,47 +44,67 @@ function display(raw: string, key: Field): string {
     : number.format(value)
 }
 
-export default function RelayBodyReference({ bodyName, values, reference, onEdit }: RelayBodyReferenceProps) {
+export default function RelayBodyReference({ bodyName, values, reference, onEdit, children }: RelayBodyReferenceProps) {
   const requiredIssues = fields.filter(field => field.key !== 'soi' && !valid(values[field.key], field.key))
   const invalidSoi = values.soi.trim() !== '' && !valid(values.soi, 'soi')
   const missingSoi = values.soi.trim() === ''
 
-  return <Box component="section" aria-label={`${bodyName} body data`} data-testid="relay-body-reference" sx={signalPanel}>
-    <Typography component="h3" sx={{ m: 0, mb: 1, fontSize: 17, fontWeight: 650, lineHeight: 1.4 }}>
+  return <Stack component="section" spacing={1.5} aria-label={`${bodyName} body data`} data-testid="relay-body-reference" sx={commNetPanel}>
+    <CommNetSection>
       {reference ? 'Reference body data' : 'Custom body data'}
-    </Typography>
-    {requiredIssues.length > 0 && <Alert severity="warning" sx={{ mb: 1.25, py: .5, minWidth: 0, fontSize: 12, lineHeight: 1.45, '& .MuiAlert-message': { minWidth: 0, overflowWrap: 'anywhere' } }}>
+    </CommNetSection>
+    {children}
+    {requiredIssues.length > 0 && <Alert severity="warning" sx={{ py: .5, minWidth: 0, ...commNetType.secondary, '& .MuiAlert-message': { minWidth: 0, overflowWrap: 'anywhere' } }}>
       {bodyName} needs valid {requiredIssues.map(field => field.label.toLowerCase()).join(', ')} before relay orbits can be calculated. Enter or correct these values in Advanced mode.
     </Alert>}
-    {invalidSoi && <Alert severity="warning" sx={{ mb: 1.25, py: .5, fontSize: 12, lineHeight: 1.45 }}>
+    {invalidSoi && <Alert severity="warning" sx={{ py: .5, ...commNetType.secondary }}>
       The sphere of influence is invalid. Correct it in Advanced mode to check the outer orbit limit.
     </Alert>}
-    <Box component="dl" sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: .75, m: 0, minWidth: 0 }}>
+    <Box component="dl" sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: commNetGap.md, m: 0, minWidth: 0 }}>
       {fields.map(field => {
         const raw = values[field.key]
         const hasValue = valid(raw, field.key)
         const exact = hasValue ? `Full value: ${raw} ${field.unit}` : undefined
         const value = <Box component="output" aria-label={field.label} data-testid={`relay-body-reference-${field.key}`}
           aria-description={exact} tabIndex={hasValue ? 0 : undefined}
-          sx={{ display: 'block', fontSize: 15, fontWeight: 600, lineHeight: 1.4, fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere', color: !hasValue && raw.trim() ? 'secondary.main' : 'text.primary', '&:focus-visible': { outline: `2px solid ${surfaces.focus}`, outlineOffset: 2 } }}>
+          sx={{ display: 'block', ...commNetType.heading, fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere', color: !hasValue && raw.trim() ? 'secondary.main' : 'text.primary', '&:focus-visible': { outline: `2px solid ${surfaces.focus}`, outlineOffset: 2 } }}>
           {display(raw, field.key)}{hasValue && <> <Box component="span" sx={{ whiteSpace: 'nowrap' }}>{field.unit}</Box></>}
         </Box>
-        return <Box key={field.key} sx={{ px: 1, py: .75, minWidth: 0, border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: surfaces.panel }}>
-          <Typography component="dt" sx={{ fontSize: 11.5, lineHeight: 1.35, color: 'text.secondary', [phoneStyles]: { fontSize: 12.5 } }}>{field.label}</Typography>
-          <Typography component="dd" sx={{ m: 0, mt: .375, minWidth: 0 }}>
+        return <Box key={field.key} sx={{ minWidth: 0 }}>
+          <Typography component="dt" sx={{ ...commNetType.caption, color: 'text.secondary' }}>{field.label}</Typography>
+          <Typography component="dd" sx={{ m: 0, mt: commNetGap.xs, minWidth: 0 }}>
             {exact ? <Tooltip describeChild disableInteractive enterTouchDelay={350} leaveTouchDelay={3000} title={<span>{exact}</span>}>{value}</Tooltip> : value}
           </Typography>
         </Box>
       })}
     </Box>
-    {missingSoi && <Typography sx={{ mt: 1, fontSize: 12, lineHeight: 1.45, color: 'text.secondary' }}>
+    {missingSoi && <Typography sx={{ ...commNetType.secondary, color: 'text.secondary' }}>
       The sphere of influence is not supplied, so the outer orbit limit cannot be checked.
     </Typography>}
-    <Typography sx={{ mt: 1, fontSize: 12, lineHeight: 1.45, color: 'text.secondary' }}>
-      Values are formatted for readability. Advanced mode keeps the full entered precision.
-    </Typography>
-    <Button size="small" onClick={onEdit} sx={{ mt: .5, minHeight: 36, px: .5, fontSize: 12, textTransform: 'none' }}>
+    <Button size="small" onClick={onEdit} sx={{ ...commNetAction, alignSelf: 'flex-start' }}>
       Edit in Advanced mode
     </Button>
-  </Box>
+  </Stack>
+}
+
+export function RelayBodyHelp({ source, radioSources, blockingRadius }: {
+  source?: DataSource; radioSources: readonly DataSource[]; blockingRadius: string
+}) {
+  const sources = [...new Map(radioSources.filter(reference => /^commnet-(rss|kerbalism|pbc)-/.test(reference.id)
+    && reference.id !== source?.id).map(reference => [reference.id, reference])).values()]
+  return <CommNetHelp title="Body field guide">
+    <CommNetTopic title="Physical values and precision">
+      <Typography>Body radius is measured from the center to the surface. Atmosphere height is measured above that surface. Gravitational parameter (GM) uses m³/s² and is distinct from surface gravity in m/s². Calculations use every digit entered in Advanced mode.</Typography>
+    </CommNetTopic>
+    <CommNetTopic title="Signal and orbit limits">
+      <Typography>The sphere of influence measures the body’s region of dominant gravity from its center. Leave it blank if unknown. The outer orbit limit then remains unchecked.</Typography>
+      <Typography>Signal blocking uses {blockingRadius}. Surface craft stay on the actual surface. Range multiplier scales radio distances. Choose antenna rules under Radio setup on Network.</Typography>
+      <Typography>This model excludes terrain and gravity from other bodies. RealAntennas and RemoteTech are not simulated.</Typography>
+    </CommNetTopic>
+    <CommNetTopic title="Body data and radio sources">
+      {source ? <Link href={source.url} target="_blank" rel="noreferrer" sx={{ ...commNetType.secondary, overflowWrap: 'anywhere' }}>{source.title}</Link>
+        : <Typography>No built-in body source is available. These values are supplied by you.</Typography>}
+      {sources.map(reference => <Link key={reference.id} href={reference.url} target="_blank" rel="noreferrer" sx={{ ...commNetType.secondary, overflowWrap: 'anywhere' }}>{reference.title}</Link>)}
+    </CommNetTopic>
+  </CommNetHelp>
 }

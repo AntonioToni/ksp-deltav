@@ -1,4 +1,4 @@
-import { preferAdvancedRelayMode } from './helpers/relayMode'
+import { openRelayHelpTopic, preferAdvancedRelayMode } from './helpers/relayMode'
 import { chooseSignalAntennaOption, openSignalSimulation, selectCircularSignalReference } from './helpers/signalGeometry'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { findRelayBodyPreset } from '../src/data/commnet'
@@ -223,10 +223,20 @@ test('updates the release sequence with the inherited Network relay count', asyn
   await expect(field(page, 'Clearance margin')).toHaveCount(0)
   await expect(metric(page, 'deployment-relay-count')).toHaveText('4 relays')
   const guide = planner(page).locator('summary', { hasText: 'Deployment field guide' })
-  await expect(planner(page).getByRole('heading', { name: 'Resonance and timing' })).toBeHidden()
+  const timing = planner(page).getByText('Resonance and timing', { exact: true })
+  const timingText = planner(page).getByText(/^The lower carrier returns sooner/)
+  await expect(timing).toBeHidden()
   await guide.press('Enter')
-  await expect(planner(page).getByRole('heading', { name: 'Resonance and timing' })).toBeVisible()
-  await expect(planner(page).getByRole('link', { name: 'Relay guide', exact: true })).toBeVisible()
+  await expect(timing).toBeVisible()
+  await expect(timingText).toBeHidden()
+  await page.keyboard.press('Tab')
+  await expect(timing).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(timingText).toBeVisible()
+  await openRelayHelpTopic(planner(page), 'Deployment field guide', 'Data sources')
+  await expect(timingText).toBeVisible()
+  await expect(planner(page).getByRole('link', { name: 'Resonant deployment methodology' })).toBeVisible()
+  await expect(planner(page).getByRole('link', { name: 'Relay guide', exact: true })).toHaveCount(0)
 })
 
 for (const [width, height] of [[2560, 1440], [1920, 980], [1366, 768], [375, 812], [320, 568], [667, 375]]) {
@@ -262,9 +272,9 @@ test('keeps full-precision body inputs while making their display and sources re
   await expect(metric(page, 'relay-soi-display')).toBeVisible()
   await expect(metric(page, 'relay-gravity-display')).not.toHaveText(mu)
   await expect(metric(page, 'relay-soi-display')).not.toHaveText(soi)
-  const sources = planner(page).locator('details').filter({ has: page.locator('summary', { hasText: 'Body data and radio sources' }) })
+  const sources = planner(page).getByText('Body data and radio sources', { exact: true }).locator('..')
   await expect(sources).not.toHaveAttribute('open', '')
-  await sources.locator('summary').click()
+  await openRelayHelpTopic(planner(page), 'Body field guide', 'Body data and radio sources')
   await expect(sources.getByRole('link').first()).toBeVisible()
   await section(page, 'Deployment')
   await button(page, 'Higher carrier').click()

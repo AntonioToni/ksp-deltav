@@ -5,7 +5,7 @@ equally spaced satellites in a circular orbit above a planet's or moon's equator
 Choose **Signals** to check a direct link or a manually ordered path through
 relay craft. The local constellation planner checks local links and coverage.
 
-The **Relay body** selector is shared across Network, Deployment configuration,
+The **Relay body** selector is shared across Network, Deployment setup,
 and Body data. Signals uses its own endpoints. The local list includes planets
 and moons, rather than stars,
 shared centers of mass, or wormholes. This workspace is separate from the
@@ -49,7 +49,8 @@ view never restores defaults or changes a calculation by itself.
    **Edit in Advanced mode** and enter its radius, gravitational parameter (GM,
    for calculating orbits), and atmosphere height. Supply its sphere of
    influence—the radius of KSP's gravity region around that body—when known.
-   **Body field guide** explains these fields and their units.
+   **Body field guide** explains these fields and their units. Open its
+   **Body data and radio sources** topic for the reference links.
 2. Under **Network**, choose the **Orbit altitude** above the surface and
    a **Relay count** from 2 to 12. Choose your **Radio setup**, a relay antenna,
    and a surface-client antenna in **Constellation setup**. In either mode, use
@@ -75,7 +76,7 @@ view never restores defaults or changes a calculation by itself.
    signals. **Full radius** uses its full size; the other option uses the radio
    setup's Normal game settings. **Range multiplier** scales maximum antenna
    link distances: 1 keeps them unchanged, and 2 doubles them.
-5. In **Deployment configuration**, choose a lower or higher orbit for the
+5. In **Deployment setup**, choose a lower or higher orbit for the
    carrier. Network supplies the relay count, and **Target orbit altitude**
    edits the same circular orbit in both tabs. **Relay spacing** is the
    target angle between neighboring relays. In Advanced, edit **Clearance

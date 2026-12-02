@@ -1,5 +1,5 @@
 import { setBreakdown } from './helpers/breakdownDisclosure'
-import { preferAdvancedRelayMode } from './helpers/relayMode'
+import { openRelayHelpTopic, preferAdvancedRelayMode } from './helpers/relayMode'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { PlanetPack } from '../src/types/planner'
@@ -310,9 +310,10 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 700, height: 900 }
     await relays(page).getByRole('button', { name: 'Close', exact: true }).click()
     await button(page, 'RSS').click()
     await button(page, 'CommNet relay planner').click()
-    await expect(relays(page).getByText('RSS body data · RSS CommNet (without CBK)', { exact: true })).toBeVisible()
+    await expect(relays(page).getByText('RSS body data', { exact: true })).toBeVisible()
     await expect(relays(page).getByRole('combobox', { name: 'Radio setup', exact: true })).toHaveText('RSS CommNet (without CBK)')
     await relays(page).getByRole('tab', { name: 'Body data', exact: true }).click()
+    await openRelayHelpTopic(relays(page), 'Body field guide', 'Signal and orbit limits')
     await expect(relays(page).getByText(/RealAntennas and RemoteTech are not simulated/)).toBeVisible()
     await onScreen(relays(page).getByRole('button', { name: 'Close', exact: true }), page)
     await relays(page).getByRole('button', { name: 'Close', exact: true }).click()

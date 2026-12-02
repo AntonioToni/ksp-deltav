@@ -1,6 +1,6 @@
 import { customNetworkField, openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
 import { exactPower } from './helpers/antennaArray'
-import { preferAdvancedRelayMode } from './helpers/relayMode'
+import { openRelayHelpTopic, preferAdvancedRelayMode } from './helpers/relayMode'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 const rssRadio = 'RSS CommNet (without CBK)'
@@ -65,7 +65,7 @@ test('defaults base RSS to scaled stock parts while keeping the conditional DSN 
   await expect(metric(page, 'relay-relay-power')).toHaveText('100 Mm')
   await expect(metric(page, 'relay-client-power')).toHaveText('10 Mm')
   await expect(metric(page, 'relay-dsn-power')).toHaveText('250 Gm')
-  await planner(page).getByText('Assumptions & limitations', { exact: true }).click()
+  await openRelayHelpTopic(planner(page), 'Assumptions & limitations', 'Model limitations')
   await expect(planner(page).getByText(/RealAntennas and RemoteTech use different radio systems/)).toBeVisible()
   await planner(page).getByText('Assumptions & limitations', { exact: true }).click()
   // sqrt(100,000,000 × 250,000,000,000), with no additional range multiplier.
@@ -91,6 +91,7 @@ test('defaults base RSS to scaled stock parts while keeping the conditional DSN 
   await planner(page).getByRole('tab', { name: 'Body data', exact: true }).click()
   await expect(field(page, 'Range multiplier')).toHaveValue('1')
   await choose(page, 'Occlusion', 'RSS default (1.0)')
+  await openRelayHelpTopic(planner(page), 'Body field guide', 'Signal and orbit limits')
   await expect(planner(page).getByText(/Signal blocking uses 1\.00 × the body radius \(RSS default\)/)).toBeVisible()
 })
 

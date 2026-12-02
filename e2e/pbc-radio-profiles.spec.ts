@@ -1,7 +1,7 @@
 import { customNetworkField, openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
 import { exactPower } from './helpers/antennaArray'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { preferAdvancedRelayMode } from './helpers/relayMode'
+import { openRelayHelpTopic, preferAdvancedRelayMode } from './helpers/relayMode'
 import { chooseSignalAntennaOption, exploreSignalAlignment, openSignalSimulation, selectCircularSignalReference } from './helpers/signalGeometry'
 
 const pbc = 'Probes Before Crew + CommNet'
@@ -97,7 +97,7 @@ test('offers explicit PBC profiles, source references, and the individually patc
   await expect(metric(page, 'relay-dsn-power')).toHaveText('250 Gm')
   await expect(field(page, 'DSN modifier')).toHaveValue('1')
   await section(page, 'Body data')
-  await planner(page).getByText('Body data and radio sources', { exact: true }).click()
+  await openRelayHelpTopic(planner(page), 'Body field guide', 'Body data and radio sources')
   await expect(planner(page).locator(`a[href*="Moonlington/ProbesBeforeCrew/blob/${revision}/"]`).first()).toBeVisible()
 })
 
