@@ -43,7 +43,10 @@ it('keeps partial custom geometry specific and rejects invalid hierarchies or co
   const partial = [...bodies.slice(0, -1), { ...bodies[3]!, orbit: { semiMajorAxisM: 2 } }]
   expect(boundOrbitalSeparation(partial, 'a', 'moon', false)).toMatchObject({ reason: expect.stringContaining('moon needs an elliptic eccentricity') })
   expect(boundOrbitalSeparation(partial, 'a', 'moon', true).status).toBe('success')
-  expect(boundOrbitalSeparation(partial, 'a', 'a', true).status).toBe('unavailable')
+  expect(boundOrbitalSeparation(partial, 'a', 'a', true)).toEqual({
+    status: 'unavailable',
+    reason: 'A shared body centre cannot determine spacecraft separation. Same-body relay hops are not supported; Manual link distance in Advanced supports single links only.',
+  })
   expect(boundOrbitalSeparation(partial, 'a', 'absent', true)).toMatchObject({ reason: expect.stringContaining('no known common') })
   const cyclic = partial.map(body => body.id === 'sun' ? { ...body, parentBodyId: 'moon' } : body)
   expect(boundOrbitalSeparation(cyclic, 'a', 'moon', true)).toMatchObject({ reason: expect.stringContaining('cycle') })
