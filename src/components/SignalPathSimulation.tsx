@@ -95,12 +95,13 @@ export default function SignalPathSimulation({ input, pathIds, radio, mode, date
       })}
     </Stack>
     <Box sx={signalResultSurface}>
-      <Typography sx={{ fontSize: 13, fontWeight: 700 }}>{chartLabel} {isDate ? 'over time' : 'across selected positions'}</Typography>
-      <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{isDate
+      <Typography sx={signalType.heading}>{chartLabel} {isDate ? 'over time' : 'over orbit'}</Typography>
+      {(isDate || sweepBodyId) && <Typography sx={{ ...signalType.body, color: 'text.secondary' }}>{isDate
         ? `${((end - start) / (calendar === 'kerbin' ? 21600 : 86400)).toPrecision(4)} ${calendar === 'kerbin' ? 'Kerbin' : 'Earth'} days · ${bounds.label}`
-        : sweepBodyId ? bounds.label : 'The sender stays fixed. Other relays use the reference game time.'}</Typography>
+        : bounds.label}</Typography>}
       <Box component="svg" viewBox={`0 0 ${chartWidth} 155`} role="img" aria-label={`${isDate ? 'Dated' : 'Relative-phase'} ${best ? 'best available' : 'route'} and direct signal chart`}
-        data-testid="signal-path-simulation-chart" sx={{ display: 'block', width: '100%', fontSize: 13 }}>
+        aria-description="The curves account for modeled body blockage. The dashed curve shows the direct connection."
+        data-testid="signal-path-simulation-chart" sx={{ display: 'block', width: '100%', fontSize: 14 }}>
         {[0, .5, 1].map(fraction => <g key={fraction}>
           <line x1={45} x2={x(240)} y1={y(fraction)} y2={y(fraction)} stroke="#304259" />
           <text x={38} y={y(fraction) + 4} textAnchor="end" fill="#a8bad0">{pathPercent(fraction)}</text>
@@ -111,7 +112,7 @@ export default function SignalPathSimulation({ input, pathIds, radio, mode, date
         <text x={45} y={146} fill="#a8bad0">{isDate ? formatTime(start) : '0°'}</text>
         <text x={x(240)} y={146} fill="#a8bad0" textAnchor="end">{isDate ? formatTime(end) : '360°'}</text>
       </Box>
-      <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{best ? 'Best available' : 'Route'} · dashed direct link · includes modeled blockage</Typography>
+      <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{best ? 'Best available' : 'Route'} · dashed direct link</Typography>
       {isDate && <Slider aria-label="Simulated game time" min={start} max={end} value={Math.min(end, Math.max(start, parameter))}
         step={1} onChange={(_, value) => { if (typeof value === 'number') onPosition(value) }}
         getAriaValueText={formatTime} sx={{ width: 'calc(100% - 16px)', mx: '8px' }} />}

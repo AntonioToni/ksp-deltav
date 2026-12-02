@@ -28,11 +28,11 @@ export default function SignalAssumptions({ hasRelays, kerbalism, alignment, not
   }}>
     <Box component="summary">Signal assumptions and sources</Box>
     <Stack spacing={1} sx={{ pt: signalGap.sm, pb: signalGap.md, '& p, & li': { ...signalType.body, fontWeight: 400 } }}>
-      <Link href="https://github.com/AntonioToni/ksp-deltav/blob/main/docs/RELAYS.md" target="_blank" rel="noreferrer" sx={{ ...signalType.secondary, fontWeight: 400, alignSelf: 'start' }}>Relay guide</Link>
       <Topic title="Orbital geometry and sampling">
         <Typography>Actual orbits use pinned Keplerian elements for shape, orientation, and phase. The envelope samples sibling orbits independently. Each sample uses the same body positions for the direct link and every hop.</Typography>
         <Typography>Alignment is {alignment}. It wraps the signed angle in the source XY plane to 0–360°. The projected directions align at 0° and oppose each other at 180°. Reversing a direct link preserves the alignment between A and B.</Typography>
         <Typography>Distances and blockage use 3D positions. Sampled and refined extrema describe possible alignments. Timing, duration, and probability are outside the envelope model.</Typography>
+        <Typography>The orbital diagram projects 3D positions onto a common 2D scale and enlarges small body and vessel markers. Circular reference orbits use a top-down view. Visual overlap alone cannot establish blockage.</Typography>
         <Typography>Orbital overrides apply only to Signals and use the source reference plane. Mean anomaly is in degrees. Epochs and periods are in seconds. A blank source value means the element is unknown.</Typography>
       </Topic>
       <Topic title="CommNet signal calculations">
@@ -54,8 +54,9 @@ export default function SignalAssumptions({ hasRelays, kerbalism, alignment, not
       <Topic title="In-game date and orbital simulation">
         <Typography>In-game date uses universal time (UT) in seconds to propagate bodies from their pinned epochs. The date fields and UT update together. Enter time as HH:MM:SS. No save-file positions are imported.</Typography>
         <Typography>The Kerbin calendar has 426 six-hour days per year, with UT 0 at Year 1, Day 1, midnight. RSS uses 24-hour days and Gregorian leap years, with UT 0 at 1951-01-01 00:00:00 TAI. Use UT if your installation changes the calendar.</Typography>
-        <Typography>For a shared-parent phase sweep, {hasRelays ? 'the transmitter' : 'endpoint A'} stays at its reference true anomaly. The angle of {hasRelays ? 'the receiver' : 'endpoint B'} is the reference angle plus relative phase. Each angle is measured from that body’s periapsis, the closest point to its parent. The default reference angle is 0°.</Typography>
-        <Typography>During a phase sweep, ancestor orbits and intermediate relays use the reference UT. If you choose a planet or moon to sweep, its moons move with it. Other orbits use the fixed angles you enter, or the reference UT when left blank. Relative phase does not predict an in-game date.</Typography>
+        <Typography>For supported direct links around the same parent, each position slider sets true anomaly in degrees from that body’s periapsis, the closest point to its parent. Relative phase is the second angle minus the first, wrapped around 360°. The graph and Closest/Farthest sweep the second orbit at the selected first angle. Enter precise angles under Reference settings.</Typography>
+        {hasRelays && <Typography>For a shared-parent relay sweep, the transmitter sets the reference angle and the receiver advances by relative phase.</Typography>}
+        <Typography>During an orbital sweep, ancestor orbits and intermediate relays use the reference UT, which is separate from the selected in-game date. If you choose a planet or moon to sweep, its moons move with it. Other orbits use the fixed angles you enter, or the reference UT when left blank. Relative phase does not predict an in-game date.</Typography>
         <Typography>Closest and farthest refer to the selected sweep or displayed time window. Graph navigation keeps the dated window fixed, and entering a date starts a new window. Long time windows use coarse samples and can miss short-period extrema and eclipses. In those windows, the selected date is calculated separately.</Typography>
         <Typography>Circular reference orbits omit eccentricity and inclination. Manual orbits use coplanar radii. Manual link distance evaluates an entered separation. Missing orbital shapes can trigger a stated circular fallback. Dated positions require known phase and epoch.</Typography>
       </Topic>

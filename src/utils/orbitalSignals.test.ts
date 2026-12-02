@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { OrbitalBody, OrbitalElements, OrbitalSignalInput, OrbitalSignalSuccess } from '../types/orbital'
-import { calculateOrbitalSignal, sampleOrbitalSignals } from './orbitalSignals'
+import { calculateOrbitalSignal, sampleOrbitalSignals, supportsIndependentOrbitalPositions } from './orbitalSignals'
 import { calculateInterplanetarySignal } from './interplanetary'
 import { getEffectiveDsnLevels, getRadioProfile } from '../data/radioProfiles'
 import { calculateAntennaArray } from './antennaArray'
@@ -29,6 +29,17 @@ function success(input: OrbitalSignalInput): OrbitalSignalSuccess {
 }
 
 describe('orbital signal geometry', () => {
+  it('only offers independent positions for distinct, defined sibling orbits without linked timing', () => {
+    const first = bodies[1]!, second = bodies[2]!
+    expect(supportsIndependentOrbitalPositions(first, second)).toBe(true)
+    expect(supportsIndependentOrbitalPositions(first, first)).toBe(false)
+    expect(supportsIndependentOrbitalPositions(first, { ...second, parentBodyId: 'other' })).toBe(false)
+    expect(supportsIndependentOrbitalPositions(first, { ...second, orbit: { semiMajorAxisM: 2e9 } })).toBe(false)
+    expect(supportsIndependentOrbitalPositions(
+      { ...first, parentBodyId: 'kcalbeloh:simesystem' },
+      { ...second, parentBodyId: 'kcalbeloh:simesystem' },
+    )).toBe(false)
+  })
   it.each([0, 13, 90, 179, 180, 215, 270, 360])('matches the legacy circular calculation at %s degrees', phaseDeg => {
     const actual = success({ ...base, phaseDeg })
     const legacy = calculateInterplanetarySignal({ orbitRadiusAM: 1e9, orbitRadiusBM: 2e9, centralRadiusM: 1000,

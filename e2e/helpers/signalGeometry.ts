@@ -31,8 +31,9 @@ export async function openSignalSimulation(page: Page, { ifAvailable = false } =
   if (await signals.getAttribute('data-signal-geometry') === 'manual-distance') return
 
   const simulation = signals.getByTestId('signal-simulation')
-  await expect(simulation.locator('summary')).toBeVisible()
-  if (!await simulation.evaluate(element => (element as HTMLDetailsElement).open)) await simulation.locator('summary').click()
+  const summary = simulation.locator(':scope > summary')
+  await expect(summary).toBeVisible()
+  if (!await simulation.evaluate(element => (element as HTMLDetailsElement).open)) await summary.click()
   await expect(simulation).toHaveJSProperty('open', true)
 }
 

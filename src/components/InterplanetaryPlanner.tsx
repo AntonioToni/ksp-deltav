@@ -16,7 +16,7 @@ import { getSignalOrbitalCatalog } from '../data/signalOrbitalCatalog'
 import { getEffectiveDsnLevels, getRadioProfile, radioProfileOptions, type RadioProfileId } from '../data/radioProfiles'
 import { getKerbalismRadioProfileId } from '../data/kerbalism'
 import { calculateAntennaArray, type AntennaArrayEntry } from '../utils/antennaArray'
-import { calculateOrbitalSignal, sampleOrbitalSignals } from '../utils/orbitalSignals'
+import { calculateOrbitalSignal, sampleOrbitalSignals, supportsIndependentOrbitalPositions } from '../utils/orbitalSignals'
 import { applyOrbitalOverrides, type OrbitalOverrideDrafts } from '../utils/orbitalOverrides'
 import { utToGameDate } from '../utils/gameTime'
 import { normalizeDegrees } from '../utils/orbitalGeometry'
@@ -135,7 +135,9 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
   const [positionMode, setPositionMode] = useState<OrbitalPositionMode>('phase')
   const [ut, setUT] = useState('0')
   const [windowUT, setWindowUT] = useState('0')
+  const [referenceUT, setReferenceUT] = useState('0')
   const [referenceAngle, setReferenceAngle] = useState('0')
+  const [positionBDraft, setPositionBDraft] = useState<string | null>(null)
   const [sweepBodyId, setSweepBodyId] = useState('')
   const [fixedAngles, setFixedAngles] = useState<Record<string, string>>({})
   const [orbitalDrafts, setOrbitalDrafts] = useState<OrbitalOverrideDrafts>({})
@@ -190,18 +192,27 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
   const numericRange = numeric(rangeMultiplier)
   const numericOcclusion = numeric(occlusionFactor)
   const numericReference = geometry === 'actual' ? numeric(referenceAngle) : 0
+  const independentOrbitalPositions = geometry === 'actual' && !hasRelays && supportsIndependentOrbitalPositions(orbitA, orbitB)
+  // Keep the entered B angle while editing A, including which end of the slider
+  // the user selected when 0° and 360° describe the same point.
+  const wrappedReference = normalizeDegrees(numericReference)
+  const positionB = positionBDraft ?? String(wrappedReference ? normalizeDegrees(wrappedReference + phase) : phase)
+  const selectedUT = effectivePositionMode === 'date' ? numeric(ut) : numeric(referenceUT)
+  const referenceAnomaly = effectivePositionMode === 'date' || sweepOrbit ? 0 : numericReference
   const numericDistance = numeric(manualDistance) * 1e9
   const exponent = radio.kerbalism ? dampingExponent : 1
   const baseInput = useMemo(() => ({
     bodies, bodyAId: selectedAId, bodyBId: selectedBId,
     geometry: geometry === 'reference' || geometry === 'manual' ? 'circular' as const : geometry,
-    referenceTrueAnomalyDeg: sweepOrbit ? 0 : numericReference, sweepBodyId: sweepOrbit?.id, fixedTrueAnomaliesDeg, distanceM: numericDistance,
+    referenceTrueAnomalyDeg: referenceAnomaly, sweepBodyId: sweepOrbit?.id, fixedTrueAnomaliesDeg, distanceM: numericDistance,
     powerA, powerB, rangeMultiplier: numericRange, occlusionFactor: geometry === 'manual-distance' ? 1 : numericOcclusion, dampingExponent: exponent,
-  }), [bodies, selectedAId, selectedBId, geometry, numericReference, sweepOrbit, fixedTrueAnomaliesDeg, numericDistance, powerA, powerB, numericRange, numericOcclusion, exponent])
-  const input: OrbitalSignalInput = { ...baseInput, positionMode: effectivePositionMode, phaseDeg: phase, utS: numeric(ut) }
-  const sweepUT = effectivePositionMode === 'date' ? numeric(windowUT) : numeric(ut)
+  }), [bodies, selectedAId, selectedBId, geometry, referenceAnomaly, sweepOrbit, fixedTrueAnomaliesDeg, numericDistance, powerA, powerB, numericRange, numericOcclusion, exponent])
+  const inputPhase = independentOrbitalPositions && effectivePositionMode === 'phase' && !Number.isFinite(numeric(positionB)) ? NaN : phase
+  const input: OrbitalSignalInput = { ...baseInput, positionMode: effectivePositionMode, phaseDeg: inputPhase, utS: selectedUT }
+  const sweepUT = numeric(effectivePositionMode === 'date' ? windowUT : referenceUT)
   const sweepInput = useMemo<OrbitalSignalInput>(() => ({ ...baseInput, positionMode: effectivePositionMode, phaseDeg: 0, utS: sweepUT }), [baseInput, effectivePositionMode, sweepUT])
-  // A drag or extrema navigation changes the selected marker, not the sweep.
+  // Moving B or navigating the graph changes the selected marker without
+  // rebuilding the sweep. Moving A changes the sweep's reference position.
   const showSimulation = advanced && simulate && !manualLink && !hasRelays
   const sweepResult = useMemo(() => showSimulation ? sampleOrbitalSignals(sweepInput) : null, [sweepInput, showSimulation])
   const calculated = showSimulation || manualLink && !hasRelays ? calculateOrbitalSignal(input) : null
@@ -273,7 +284,7 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
   const firstMissing = missingEndpoints[0]
   const restoreRadio = getRadioProfile(getKerbalismRadioProfileId(radioId))
   const advancedSettingsActive = geometry !== 'actual' || Object.keys(orbitalDrafts).length > 0 || numeric(referenceAngle) !== 0
-    || effectivePositionMode === 'phase' && numeric(ut) !== 0 || numeric(rangeMultiplier) !== 1 || numeric(occlusionFactor) !== 1
+    || numeric(referenceUT) !== 0 || numeric(rangeMultiplier) !== 1 || numeric(occlusionFactor) !== 1
     || radio.pbc === true && numeric(dsnModifier) !== 1 && [aDraft.selection, bDraft.selection].some(selection => selection.startsWith('dsn:'))
     || radio.kerbalism === true && advancedRadioSettingsActive
 
@@ -381,13 +392,31 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
       : sample.linkStatus === 'out-of-range' ? 'Out of antenna range'
         : sample.localVisibilityUnknown ? 'Within modelled antenna range · local visibility unknown' : undefined
   }
+  function choosePhase(value: number) {
+    setPositionBDraft(null)
+    setPhase(value)
+  }
+  function changeOrbitalPosition(endpoint: 'a' | 'b', value: string) {
+    const first = endpoint === 'a' ? value : referenceAngle
+    const second = endpoint === 'b' ? value : positionB
+    if (endpoint === 'a') setReferenceAngle(value)
+    setPositionBDraft(second)
+    const a = numeric(first), b = numeric(second)
+    if (Number.isFinite(a) && Number.isFinite(b)) {
+      const difference = normalizeDegrees(b) - normalizeDegrees(a)
+      setPhase(difference === 0 && b === 360 && a === 0 ? 360 : normalizeDegrees(difference))
+    }
+  }
   const phaseControl = !manualLink && <SignalPositionControls mode={effectivePositionMode}
     onModeChange={value => { setPositionMode(value); if (value === 'date') setWindowUT(ut) }}
-    phase={phase} onPhaseChange={setPhase} ut={ut} onUTChange={changeTime} onNavigateUT={setUT}
-    calendar={catalog.calendar} advanced={advanced} referenceAngle={referenceAngle} onReferenceAngleChange={setReferenceAngle}
+    phase={phase} onPhaseChange={choosePhase} ut={ut} onUTChange={changeTime} onNavigateUT={setUT}
+    referenceUT={referenceUT} onReferenceUTChange={setReferenceUT}
+    calendar={catalog.calendar} referenceAngle={referenceAngle}
+    onReferenceAngleChange={value => { setPositionBDraft(null); setReferenceAngle(value) }}
+    orbitalPositions={independentOrbitalPositions ? { nameA: names.a, nameB: names.b, positionB, onChange: changeOrbitalPosition } : undefined}
     sweep={sweep} path={hasRelays}
     hierarchy={sweepOrbit ? { options: sweepOrbits, selected: sweepOrbit.id, onSelect: setSweepBodyId, angles: fixedAngles,
-      onAngle: (id, value) => setFixedAngles(previous => ({ ...previous, [id]: value })) } : undefined} nameA={hasRelays ? names[receivingEndpoint === 'a' ? 'b' : 'a'] : names.a} circular={geometry === 'reference' || geometry === 'manual'} manualOrbits={geometry === 'manual'} />
+      onAngle: (id, value) => setFixedAngles(previous => ({ ...previous, [id]: value })) } : undefined} circular={geometry === 'reference' || geometry === 'manual'} manualOrbits={geometry === 'manual'} />
   function bodyField(endpoint: 'a' | 'b') {
     const role = endpoint === receivingEndpoint ? 'Receiver' : 'Transmitter'
     const label = `${role} body`
@@ -492,6 +521,7 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
     setRelays(previous => previous.toReversed())
     if (sweepOrbit) setSweepBodyId(sweepOrbit.id)
     else {
+      setPositionBDraft(null)
       if (geometry === 'actual') setReferenceAngle(String(normalizeDegrees(numericReference + phase)))
       setPhase(previous => (360 - previous) % 360)
     }
@@ -561,7 +591,7 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
     <Typography role="status" data-testid="signal-link-status" sx={{ fontSize: 12, fontWeight: 500, color: success.localVisibilityUnknown && success.linkStatus === 'available' ? 'warning.light' : colors[success.linkStatus] }}>{status}</Typography>
     <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: .75 }}>
       <Metric label={advanced ? 'Separation' : 'Separation at selected positions'} value={distance(success.distanceM)} testId="signal-distance" />
-      <Metric label="Signal strength" value={strength(success.signalStrength)} testId="signal-strength" color={colors[success.linkStatus]} description={manualLink ? 'Distance-based CommNet strength; body blocking cannot be determined from distance alone.' : 'Raw CommNet signal strength for the selected 3D positions, including blocking by bodies with known positions. Kerbalism damping does not change this value.'}
+      <Metric label={advanced && success.occluded ? 'Actual signal strength' : 'Signal strength'} value={strength(success.signalStrength)} testId="signal-strength" color={colors[success.linkStatus]} description={manualLink ? 'Distance-based CommNet strength; body blocking cannot be determined from distance alone.' : 'Raw CommNet signal strength for the selected 3D positions, including blocking by bodies with known positions. Kerbalism damping does not change this value.'}
         secondary={radio.kerbalism ? { label: 'Transmission efficiency', value: strength(success.dampedStrength), testId: 'signal-transmission-efficiency' } : undefined} />
     </Box>
     {radio.kerbalism && <>
@@ -577,7 +607,7 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
     </>}
   </> : <Alert severity="info" sx={{ fontSize: 12, '& .MuiAlert-message': { minWidth: 0 } }}>
     <Typography sx={{ fontSize: 12, lineHeight: 1.45 }}>{result?.status === 'invalid' ? result.errors[0] : 'Enter two orbital radii and antenna powers.'}</Typography>
-    {effectivePositionMode === 'date' && <Button size="small" onClick={() => setPositionMode('phase')} sx={{ mt: .5, minHeight: 32, px: 1, fontSize: 12 }}>Use Relative phase</Button>}
+    {effectivePositionMode === 'date' && <Button size="small" onClick={() => setPositionMode('phase')} sx={{ mt: .5, minHeight: 32, px: 1, fontSize: 12 }}>{independentOrbitalPositions ? 'Use Orbital positions' : 'Use Relative phase'}</Button>}
     {!advanced && <Button size="small" onClick={onOpenAdvanced} sx={{ mt: .5, minHeight: 32, px: 1, fontSize: 12 }}>Edit in Advanced mode</Button>}
   </Alert>
 
@@ -724,7 +754,7 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
             {phaseControl}
             {pathRadio?.status === 'success' && !planningError && calendarErrors.length === 0
               ? <SignalPathSimulation input={input} pathIds={pathIds} radio={pathRadio} mode={pathMode} dateWindowUT={sweepUT} calendar={catalog.calendar} formatTime={formatGameTime}
-                  onPosition={value => { if (effectivePositionMode === 'date') setUT(String(value)); else setPhase(value) }} />
+                  onPosition={value => { if (effectivePositionMode === 'date') setUT(String(value)); else choosePhase(value) }} />
               : <Typography sx={{ fontSize: 12, color: 'warning.light' }}>{pathError ?? calendarErrors[0] ?? 'Check the path configuration.'}</Typography>}
           </Stack>}
           {showSimulation && <Stack spacing={1} sx={signalDisclosureContent}>
@@ -733,10 +763,10 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
             {success && sweepResult?.status === 'invalid' && <Alert severity="info" data-testid="signal-sweep-notice" sx={{ fontSize: 12, '& .MuiAlert-message': { minWidth: 0 } }}>Graph unavailable: {sweepResult.errors[0]} The selected-position result above is still calculated.</Alert>}
             {reference && [...new Set([...(orbitA?.limitations ?? []), ...(orbitB?.limitations ?? [])])].map(note => <Typography key={note} sx={{ fontSize: 12, lineHeight: 1.4, color: 'text.secondary' }}>{note}</Typography>)}
             {phaseControl}
-            {success && sweep && !manualLink && <OrbitalSignalDiagram input={input} sweep={sweep} kerbalism={radio.kerbalism} receivingEndpoint={receivingEndpoint} nameA={names.a} nameB={names.b} centerName={names.center} colorA={orbitA?.color ?? '#73c8fa'} colorB={orbitB?.color ?? '#e7bd7b'} centerColor={center?.color} onPhaseChange={setPhase} onTimeChange={value => setUT(String(value))} formatTime={formatGameTime} calendarDayS={catalog.calendar === 'kerbin' ? 21600 : 86400} />}
+            {success && sweep && !manualLink && <OrbitalSignalDiagram input={input} sweep={sweep} kerbalism={radio.kerbalism} receivingEndpoint={receivingEndpoint} nameA={names.a} nameB={names.b} centerName={names.center} colorA={orbitA?.color ?? '#73c8fa'} colorB={orbitB?.color ?? '#e7bd7b'} centerColor={center?.color} onPhaseChange={choosePhase} onTimeChange={value => setUT(String(value))} formatTime={formatGameTime} calendarDayS={catalog.calendar === 'kerbin' ? 21600 : 86400} />}
             {success && sweep && !manualLink && <Box sx={{ mt: .5 }}>
               <Typography data-testid="signal-extrema-scope" sx={{ ...signalType.caption, mb: signalGap.sm, color: 'text.secondary' }}>
-                {effectivePositionMode === 'date' ? 'Within displayed time window' : 'Within selected orbital sweep'} · Before blockage
+                Range-only signal · {sweep.interval.overview ? 'Displayed samples' : effectivePositionMode === 'date' ? 'Selected time window' : 'Selected orbital sweep'}
               </Typography>
               <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: .75 }}>
                 <Metric label={`Closest position · ${distance(sweep.closest.distanceM)}`} value={strength(sweep.closest.rangeStrength)} testId="signal-best"

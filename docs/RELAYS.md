@@ -391,27 +391,31 @@ chain. A parent-body endpoint is a centre reference; the planner reports
 unknown local visibility when the model cannot place a craft above its
 surface. The simulation can still report obstruction by other modeled bodies.
 
-### Relative phase: a selected configuration
+### Orbital positions and relative phase
 
-For a shared-parent link, the planner holds A at a deterministic reference
-position, initially its
-**periapsis** (true anomaly 0°), and sweeps B around its own orbit. The slider is
-the difference between their true anomalies, each measured from that body's
-own periapsis:
+For direct **Actual orbits** simulations with two independently selectable
+orbits around the same parent, **Orbital positions** provides one slider for
+each body. Each slider measures true anomaly from that body's **periapsis**
+(0°). Open **Reference settings** to enter precise angles. Internally the
+planner uses the same relative phase as the original sweep:
 
 ```text
-true anomaly A = reference position A
-true anomaly B = reference position A + relative phase, wrapped to 0–360°
+relative phase = true anomaly B − true anomaly A, wrapped to 0–360°
 ```
 
-The orbit orientations and inclinations are retained. The slider is not the
-angle between the two sky directions, a transfer-window phase angle, or an
-in-game date. Advanced lets you adjust A's reference position. For a
-cross-parent link, choose which orbit to sweep as described above.
+The orbit orientations and inclinations are retained. Relative phase
+describes the difference between two periapsis-based angles. It does not
+give the angle between the two sky directions, a transfer-window phase
+angle, or an in-game date. Circular, manual, and relay simulations retain
+their relative-phase controls. For a cross-parent link, choose which orbit
+to sweep as described above.
 
-The graph's horizontal axis spans the selected 0–360° sweep. Its current-position
-marker follows the slider. Changing A's reference position changes the sweep
-and its closest/farthest estimates.
+The graph's horizontal axis spans 0–360° of relative phase at the selected
+angle of the first body. Graph and orbit-diagram navigation move the second
+body along that sweep. Changing the first body's angle changes the sweep
+and its closest/farthest estimates. **Reference time (UT)** controls ancestor,
+relay, and other time-propagated positions during these sweeps. It is
+independent of the selected in-game date.
 
 ### In-game date
 

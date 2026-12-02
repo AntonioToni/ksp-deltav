@@ -332,20 +332,15 @@ test('rapid repeated launch and close keep a single in-app history entry', async
   await expect(dialog(page)).toBeVisible()
 })
 
-test('Signals help gives keyboard access to the Relay guide and opens its topics independently', async ({ page }) => {
+test('Signals help opens its topics independently with the keyboard', async ({ page }) => {
   await page.goto('/commnet')
   const planner = dialog(page)
   await planner.getByRole('tab', { name: 'Signals', exact: true }).click()
-  const guide = planner.getByRole('link', { name: 'Relay guide', exact: true })
-  await expect(guide).toBeHidden()
   const summary = planner.locator('summary', { hasText: 'Signal assumptions and sources' })
   await summary.press('Enter')
   await expect(summary).toBeFocused()
-  await page.keyboard.press('Tab')
-  await expect(guide).toBeFocused()
-  await expect(guide).toHaveAttribute('href', 'https://github.com/AntonioToni/ksp-deltav/blob/main/docs/RELAYS.md')
-
   const outer = summary.locator('..')
+  await expect(outer.getByRole('link', { name: 'Relay guide', exact: true })).toHaveCount(0)
   const topics = outer.locator('details')
   await expect(topics).toHaveCount(5)
   await expect(outer.locator('details[open]')).toHaveCount(0)

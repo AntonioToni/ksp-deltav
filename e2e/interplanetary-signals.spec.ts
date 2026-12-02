@@ -104,7 +104,7 @@ test('separates circular range-only strength from central-body blocking and expo
   await expect(metric(page, 'signal-best')).toHaveText('98.55%')
   await expect(metric(page, 'signal-worst')).toHaveText('72.74%')
   await expect(metric(page, 'signal-link-status')).toHaveText('Link available')
-  await expect(metric(page, 'signal-extrema-scope')).toHaveText('Within selected orbital sweep · Before blockage')
+  await expect(metric(page, 'signal-extrema-scope')).toHaveText('Range-only signal · Selected orbital sweep')
   await expect(signal(page)).toHaveAttribute('data-signal-position-mode', 'phase')
   await expect(signal(page).getByText('Circular reference positions; no in-game date is implied.', { exact: true })).toBeVisible()
   const orbit = metric(page, 'signals-orbit-diagram')
@@ -126,6 +126,7 @@ test('separates circular range-only strength from central-body blocking and expo
   await planner(page).getByRole('button', { name: 'Opposite', exact: true }).click()
   await expect(metric(page, 'signal-distance')).toHaveText('34.326 Gm')
   await expect(metric(page, 'signal-strength')).toHaveText('0%')
+  await expect(metric(page, 'signal-strength').locator('..').getByText('Actual signal strength', { exact: true })).toBeVisible()
   await expect(metric(page, 'signal-link-status')).toHaveText('Blocked by Kerbol')
   await expect(metric(page, 'signal-worst')).toHaveText('72.74%')
   await expect(metric(page, 'signal-worst').locator('..').getByText('Blocked by Kerbol · actual signal 0%', { exact: true })).toBeVisible()
@@ -450,7 +451,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }
       // can leave the already-visible slider beside a clipped preceding metric.
       await phase(page).evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest' }))
       await expect(signal(page).getByText('Separation', { exact: true })).toBeInViewport({ ratio: .99999 })
-      await expect(metric(page, 'signal-strength').locator('..').getByText('Signal strength', { exact: true })).toBeInViewport({ ratio: .99999 })
+      await expect(metric(page, 'signal-strength').locator('..').getByText('Actual signal strength', { exact: true })).toBeInViewport({ ratio: .99999 })
       await expect(metric(page, 'signal-distance')).toBeInViewport({ ratio: .99999 })
       await expect(metric(page, 'signal-strength')).toBeInViewport({ ratio: .99999 })
       // MUI clips the native range input; verify the rendered rail/thumb control.

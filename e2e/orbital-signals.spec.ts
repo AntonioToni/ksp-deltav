@@ -1,6 +1,9 @@
 import { openSignalSimulation } from './helpers/signalGeometry'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
+import { getSignalOrbitalCatalog } from '../src/data/signalOrbitalCatalog'
+import { stockPack } from '../src/data/stock'
+import { calculateOrbitalSignal } from '../src/utils/orbitalSignals'
 
 const planner = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })
 const signals = (page: Page) => planner(page).getByTestId('interplanetary-planner')
@@ -14,6 +17,7 @@ const combo = (page: Page, name: string) => /^Planet [AB]$/.test(name)
 const modeGroup = (page: Page) => planner(page).getByRole('group', { name: 'Relay planner mode', exact: true })
 const positions = (page: Page) => planner(page).getByRole('group', { name: 'Planet position mode', exact: true })
 const phase = (page: Page) => planner(page).getByRole('slider', { name: 'Planet positions', exact: true })
+const orbitPosition = (page: Page, body: string) => planner(page).getByRole('slider', { name: `${body} position`, exact: true })
 let browserErrors: string[]
 
 test.beforeEach(async ({ page }) => {
@@ -41,7 +45,7 @@ async function complexity(page: Page, mode: 'Basic' | 'Advanced') {
   if (mode === 'Advanced') await openSignalSimulation(page)
 }
 
-async function positionMode(page: Page, mode: 'Relative phase' | 'In-game date') {
+async function positionMode(page: Page, mode: 'Relative phase' | 'Orbital positions' | 'In-game date') {
   await complexity(page, 'Advanced')
   await positions(page).getByRole('button', { name: mode, exact: true }).click()
 }
@@ -88,9 +92,11 @@ test('defaults Basic Signals to actual 3D orbits and keeps the phase configurati
   await complexity(page, 'Advanced')
   // At the default 90° sweep Dres happens to cross its reference plane
   // (argument of periapsis 90°). Move off that node before inspecting z.
-  await phase(page).focus()
-  await phase(page).press('ArrowRight')
-  await expect(phase(page)).toHaveAttribute('aria-valuenow', '91')
+  const dres = orbitPosition(page, 'Dres')
+  const kerbin = orbitPosition(page, 'Kerbin')
+  await dres.press('ArrowRight')
+  await expect(dres).toHaveAttribute('aria-valuenow', '91')
+  await expect(kerbin).toHaveAttribute('aria-valuenow', '0')
   const orbit = metric(page, 'signals-orbit-diagram')
   await expect(orbit).toHaveAttribute('data-signal-geometry', 'actual')
   await expect(orbit).toHaveAttribute('data-signal-phase', '91')
@@ -98,15 +104,19 @@ test('defaults Basic Signals to actual 3D orbits and keeps the phase configurati
   expect(Math.abs(z)).toBeGreaterThan(1_000_000)
   await expect(orbit.locator('[data-signal-orbit-body="stock:dres"]')).toHaveAttribute('data-signal-orbit-parent', 'stock:kerbol')
   await expect(metric(page, 'signals-strength-chart').locator('[data-signal-curve]')).toHaveCount(1)
-  await expect(planner(page).getByText('Kerbin stays at its reference position.', { exact: true })).toBeVisible()
+  await expect(orbit).toHaveAccessibleDescription(/3D geometry projected into 2D.*one common scale.*markers are enlarged/)
+  await expect(planner(page).getByText('Signal strength over orbit', { exact: true })).toBeVisible()
   await openDetails(page, 'Signal assumptions and sources')
   await openDetails(page, 'In-game date and orbital simulation')
   await expect(planner(page).getByText(/Relative phase does not predict an in-game date/)).toBeVisible()
   await planner(page).getByText('Signal assumptions and sources', { exact: true }).click()
   await complexity(page, 'Advanced')
-  await expect(field(page, 'Planet A reference angle')).toHaveValue('0')
+  await expect(field(page, 'Kerbin angle')).toHaveCount(0)
   const original = await metric(page, 'signal-distance').textContent()
-  await field(page, 'Planet A reference angle').fill('35')
+  await kerbin.press('PageUp')
+  await expect(kerbin).toHaveAttribute('aria-valuenow', '10')
+  await expect(dres).toHaveAttribute('aria-valuenow', '91')
+  await expect(orbit).toHaveAttribute('data-signal-phase', '81')
   await expect(metric(page, 'signal-distance')).not.toHaveText(original!)
   await complexity(page, 'Basic')
   await expect(metric(page, 'signal-distance')).toHaveCount(0)
@@ -115,13 +125,24 @@ test('defaults Basic Signals to actual 3D orbits and keeps the phase configurati
   // The hidden reference UT also changes ancestor/occluder positions in phase
   // exploration, even after the reference-angle override is restored.
   await complexity(page, 'Advanced')
-  await field(page, 'Planet A reference angle').fill('0')
-  await field(page, 'Universal time').fill('123456')
+  await kerbin.press('Home')
+  await openDetails(page, 'Reference settings')
+  await field(page, 'Reference time (UT)').fill('123456.125')
+  await expect(orbit).toHaveAttribute('data-signal-ut', '123456.125')
+  await planner(page).getByText('Reference settings · Modified time', { exact: true }).click()
+  await expect(field(page, 'Reference time (UT)')).toHaveCount(0)
+  await positionMode(page, 'In-game date')
+  await expect(field(page, 'Universal time')).toHaveValue('0')
+  await field(page, 'Universal time').fill('21600.25')
+  await expect(field(page, 'In-game day')).toHaveValue('2')
+  await positionMode(page, 'Orbital positions')
+  await expect(orbit).toHaveAttribute('data-signal-ut', '123456.125')
   await complexity(page, 'Basic')
   await expect(planner(page).getByRole('button', { name: 'View settings', exact: true })).toBeVisible()
   await complexity(page, 'Advanced')
-  await expect(field(page, 'Universal time')).toHaveValue('123456')
-  await field(page, 'Universal time').fill('0')
+  await openDetails(page, 'Reference settings')
+  await expect(field(page, 'Reference time (UT)')).toHaveValue('123456.125')
+  await field(page, 'Reference time (UT)').fill('0')
   await complexity(page, 'Basic')
   await expect(planner(page).getByRole('button', { name: 'View settings', exact: true })).toHaveCount(0)
 })
@@ -182,20 +203,31 @@ test('navigates the calculated phase and date extrema without presenting them as
   await openSignals(page)
   await choose(page, 'Planet B', 'Dres')
   await complexity(page, 'Advanced')
+  const kerbin = orbitPosition(page, 'Kerbin')
+  const dres = orbitPosition(page, 'Dres')
+  const orbit = metric(page, 'signals-orbit-diagram')
+  await kerbin.press('PageUp')
+  const initialAngle = await dres.getAttribute('aria-valuenow')
   await planner(page).getByRole('button', { name: 'Closest', exact: true }).click()
-  const closestAngle = Number(await phase(page).getAttribute('aria-valuenow'))
-  expect(Math.abs(closestAngle)).toBeGreaterThan(.1)
+  await expect(dres).not.toHaveAttribute('aria-valuenow', initialAngle!)
+  const closestPhase = Number(await orbit.getAttribute('data-signal-phase'))
+  expect(Math.abs(closestPhase)).toBeGreaterThan(.1)
   const closest = distanceInMetres(await metric(page, 'signal-distance').textContent() ?? '')
   const best = distanceInMetres(await metric(page, 'signal-best').locator('..').textContent() ?? '')
   expect(closest).toBeCloseTo(best, -5)
   await planner(page).getByRole('button', { name: 'Farthest', exact: true }).click()
-  const farthestAngle = Number(await phase(page).getAttribute('aria-valuenow'))
-  expect(Math.abs(farthestAngle - 180)).toBeGreaterThan(.1)
+  const farthestPhase = Number(await orbit.getAttribute('data-signal-phase'))
+  expect(Math.abs(farthestPhase - 180)).toBeGreaterThan(.1)
   const farthest = distanceInMetres(await metric(page, 'signal-distance').textContent() ?? '')
   expect(farthest).toBeGreaterThan(closest)
-  await expect(metric(page, 'signal-extrema-scope')).toHaveText('Within selected orbital sweep · Before blockage')
-  await positionMode(page, 'In-game date')
+  await expect(metric(page, 'signal-extrema-scope')).toHaveText('Range-only signal · Selected orbital sweep')
   const chart = metric(page, 'signals-strength-chart')
+  await chart.press('ArrowRight')
+  await expect(kerbin).toHaveAttribute('aria-valuenow', '10')
+  await expect.poll(async () => Number(await dres.getAttribute('aria-valuenow'))).toBeCloseTo((Math.min(360, farthestPhase + 1) + 10) % 360, 5)
+  await positionMode(page, 'In-game date')
+  await expect(planner(page).getByText('Signal strength over time', { exact: true })).toBeVisible()
+  await expect(planner(page).getByText('One synodic period around the selected date', { exact: true })).toBeVisible()
   const interval = await chart.evaluate(element => [element.getAttribute('data-signal-interval-start'), element.getAttribute('data-signal-interval-end')])
   expect(Number(interval[1])).toBeGreaterThan(Number(interval[0]))
   await planner(page).getByRole('button', { name: 'Closest', exact: true }).click()
@@ -205,7 +237,7 @@ test('navigates the calculated phase and date extrema without presenting them as
   await expect(chart).toHaveAttribute('data-signal-interval-start', interval[0]!)
   await expect(chart).toHaveAttribute('data-signal-interval-end', interval[1]!)
   await expect(metric(page, 'signal-extrema-scope')).toBeVisible()
-  await expect(metric(page, 'signal-extrema-scope')).toHaveText('Within displayed time window · Before blockage')
+  await expect(metric(page, 'signal-extrema-scope')).toHaveText('Range-only signal · Selected time window')
   await expect(chart).toHaveAccessibleDescription(/not absolute long-term extrema/)
 })
 
@@ -234,17 +266,40 @@ test('preserves the selected three-dimensional configuration when reversing an A
   await openSignals(page)
   await choose(page, 'Planet B', 'Dres')
   await complexity(page, 'Advanced')
-  await phase(page).focus()
-  await phase(page).press('ArrowRight')
+  const kerbin = orbitPosition(page, 'Kerbin')
+  const dres = orbitPosition(page, 'Dres')
   const orbit = metric(page, 'signals-orbit-diagram')
-  await expect(orbit).toHaveAttribute('data-signal-phase', '91')
+  await dres.press('Home')
+  const seamDistance = await metric(page, 'signal-distance').textContent()
+  await dres.press('End')
+  await expect(dres).toHaveAttribute('aria-valuenow', '360')
+  await expect(orbit).toHaveAttribute('data-signal-phase', '0')
+  await expect(metric(page, 'signal-distance')).toHaveText(seamDistance!)
+  await kerbin.press('End')
+  await kerbin.press('ArrowLeft')
+  await expect(kerbin).toHaveAttribute('aria-valuenow', '359')
+  await expect(dres).toHaveAttribute('aria-valuenow', '360')
+  await expect(orbit).toHaveAttribute('data-signal-phase', '1')
   const coordinates = () => orbit.locator('[data-signal-endpoint]').evaluateAll(elements => elements.map(element => [
     Number(element.getAttribute('data-position-x-m')),
     Number(element.getAttribute('data-position-y-m')),
     Number(element.getAttribute('data-position-z-m')),
   ]))
-  await field(page, 'Planet A reference angle').fill('37')
+  await openDetails(page, 'Reference settings')
+  await field(page, 'Kerbin angle').fill('37.25')
+  await field(page, 'Dres angle').fill('128.5')
+  await expect(orbit).toHaveAttribute('data-signal-phase', '91.25')
+  const original = calculateOrbitalSignal({
+    bodies: getSignalOrbitalCatalog(stockPack).bodies, bodyAId: 'stock:kerbin', bodyBId: 'stock:dres',
+    geometry: 'actual', positionMode: 'phase', referenceTrueAnomalyDeg: 37.25, phaseDeg: 91.25, utS: 0,
+    powerA: 1e11, powerB: 1e11, rangeMultiplier: 1, occlusionFactor: 1,
+  })
+  if (original.status !== 'success') throw new Error(original.errors.join(', '))
   const before = await coordinates()
+  for (const [index, point] of [original.pointA!, original.pointB!].entries()) {
+    expect(Math.hypot(point.x - before[index]![0]!, point.y - before[index]![1]!, point.z - before[index]![2]!)).toBeLessThan(.001)
+  }
+  await expect(metric(page, 'signal-strength')).toHaveText(`${new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(original.signalStrength * 100)}%`)
   const alignment = planner(page).getByRole('slider', { name: 'Explore orbital alignment', exact: true })
   await alignment.focus()
   await alignment.press('ArrowRight')
@@ -256,8 +311,9 @@ test('preserves the selected three-dimensional configuration when reversing an A
   await expect(planner(page).getByRole('combobox', { name: 'Receiver body' })).toHaveText('Kerbin')
   await expect(metric(page, 'signal-distance')).toHaveText(distance!)
   await expect(metric(page, 'signal-strength')).toHaveText(signal!)
-  await expect(orbit).toHaveAttribute('data-signal-phase', '91')
-  await expect(field(page, 'Planet A reference angle')).toHaveValue('37')
+  await expect(orbit).toHaveAttribute('data-signal-phase', '91.25')
+  await expect(kerbin).toHaveAttribute('aria-valuenow', '37.25')
+  await expect(dres).toHaveAttribute('aria-valuenow', '128.5')
   await expect(alignment).toHaveAttribute('aria-valuenow', selectedAlignment!)
   await expect(metric(page, 'orbital-envelope-chart')).toHaveAccessibleDescription(/transmitter minus receiver projected longitude/)
   const after = await coordinates()
@@ -279,7 +335,7 @@ test('preserves Advanced orbital edits in Basic and restores the pinned data wit
   await field(page, 'Eccentricity').fill('0.2')
   await expect(metric(page, 'signal-distance')).not.toHaveText(original!)
   const editedDistance = await metric(page, 'signal-distance').textContent()
-  const simulation = metric(page, 'signal-simulation').locator('summary')
+  const simulation = metric(page, 'signal-simulation').locator(':scope > summary')
   await simulation.press('Enter')
   await expect(metric(page, 'signal-distance')).toHaveCount(0)
   await simulation.press('Space')
@@ -369,7 +425,7 @@ for (const viewport of [{ width: 320, height: 660 }, { width: 375, height: 812 }
       await expect(epoch).toHaveValue('0')
       expect(await content.evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
     }
-    for (const position of ['Relative phase', 'In-game date'] as const) {
+    for (const position of ['Orbital positions', 'In-game date'] as const) {
       await positionMode(page, position)
       await metric(page, 'signals-strength-chart').scrollIntoViewIfNeeded()
       await expect(metric(page, 'signals-strength-chart')).toBeInViewport()
