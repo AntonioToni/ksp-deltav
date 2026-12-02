@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { lstat, mkdtemp, readFile, rename } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { artifactName, downloadSnapshot, project } from './cloudflare-build.mjs'
 import { eligibleRun, positiveInteger, SHA, trustedPullRequest } from './deployment-core.mjs'
 import { cloudflareUrl } from '../../src/build/deployment.ts'
@@ -151,10 +152,69 @@ export async function deployProductionVersion({ github, context, core }, { execu
   core.info(`Cloudflare switched production traffic to ${version}. The public receipt will be checked next.`)
 }
 
-export async function verifyProductionReceipt(origin, expected, request = fetch) {
+// Bound the entire verification window, not just the number of requests.
+export async function retryReceiptVerification(verify, { wait = sleep, log = console.warn, now = () => performance.now() } = {}) {
+  const attempts = 12
+  const deadline = now() + 120_000
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      await verify(Math.max(1, Math.min(10_000, Math.floor(deadline - now()))))
+      return
+    } catch (error) {
+      // Only our structured mismatch diagnostics or a generic transport failure
+      // are logged; never print arbitrary response bodies or credentials.
+      const detail = error instanceof ReceiptMismatch ? error.message : 'Receipt request failed or timed out.'
+      log(`Receipt verification attempt ${attempt}/${attempts}: ${detail}`)
+      const remaining = deadline - now()
+      if (attempt === attempts || remaining <= 0) throw error
+      await wait(Math.min(10_000, remaining))
+      if (now() >= deadline) throw error
+    }
+  }
+}
+
+class ReceiptMismatch extends Error {}
+
+function receiptIdentity(value) {
+  const hex = (value, length) => typeof value === 'string' && value.length === length && /^[a-f0-9]+$/.test(value) ? value : null
+  return {
+    sourceSha: hex(value?.sourceSha, 40),
+    buildSha: hex(value?.buildSha, 40),
+    siteDigest: hex(value?.siteDigest, 64),
+    runId: positiveInteger(value?.runId) ? value.runId : null,
+    runAttempt: positiveInteger(value?.runAttempt) ? value.runAttempt : null,
+    prNumber: positiveInteger(value?.prNumber) ? value.prNumber : null,
+  }
+}
+
+function parseReceipt(body) {
+  try { return JSON.parse(body) } catch { return null }
+}
+
+function mismatch(message, response, expected, observed, extra = {}) {
+  const header = name => response.headers.get(name)?.slice(0, 160) ?? null
+  return new ReceiptMismatch(`${message} ${JSON.stringify({
+    status: response.status,
+    cacheStatus: header('cf-cache-status'),
+    cacheControl: header('cache-control'),
+    age: header('age'),
+    ray: header('cf-ray'),
+    expected: receiptIdentity(expected),
+    observed: receiptIdentity(observed),
+    ...extra,
+  })}`)
+}
+
+async function readLiveReceipt(url, request, timeout) {
+  const response = await request(url, { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(timeout) })
+  return { response, body: await response.text() }
+}
+
+export async function verifyProductionReceipt(origin, expected, request = fetch, timeout = 10_000) {
   const url = new URL('deployment.json', productionOrigin(origin))
-  const response = await request(url, { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(10_000) })
-  if (!response.ok || await response.text() !== expected) throw new Error('Live production receipt differs from the validated artifact.')
+  const { response, body } = await readLiveReceipt(url, request, timeout)
+  if (!response.ok || body !== expected) throw mismatch('Live production receipt differs from the validated artifact.',
+    response, parseReceipt(expected), parseReceipt(body))
 }
 
 export function previewUrl(output, name) {
@@ -213,12 +273,20 @@ export async function previewCommand(number, source, cleanup = false) {
   return previewUrl(await readFile(output, 'utf8'), name)
 }
 
+export async function verifyPreviewReceipt(url, expected, request = fetch, timeout = 10_000) {
+  const { response, body } = await readLiveReceipt(new URL('deployment.json', url), request, timeout)
+  const observed = parseReceipt(body)
+  const noindex = /noindex/i.test(response.headers.get('x-robots-tag') ?? '')
+  const restrictedConnect = /connect-src 'none'/.test(response.headers.get('content-security-policy') ?? '')
+  if (!response.ok || !noindex || !restrictedConnect || JSON.stringify(observed) !== JSON.stringify(expected)) {
+    throw mismatch('Preview receipt or response headers do not match the validated artifact.',
+      response, expected, observed, { noindex, restrictedConnect })
+  }
+}
+
 export async function verifyLivePreview(url) {
   const expected = JSON.parse(await readFile('dist/deployment.json', 'utf8'))
-  const response = await fetch(new URL('deployment.json', url), { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15_000) })
-  if (!response.ok || !/noindex/i.test(response.headers.get('x-robots-tag') ?? '')
-    || !/connect-src 'none'/.test(response.headers.get('content-security-policy') ?? '')
-    || JSON.stringify(await response.json()) !== JSON.stringify(expected)) throw new Error('Preview receipt or response headers do not match the validated artifact.')
+  await retryReceiptVerification(timeout => verifyPreviewReceipt(url, expected, fetch, timeout))
 }
 
 export async function updatePreviewComment({ github, context }, number, published) {

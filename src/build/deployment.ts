@@ -114,6 +114,9 @@ export function deploymentHeaders(context: DeploymentContext): string {
       `  Permissions-Policy: ${PRODUCTION_PERMISSIONS_POLICY}`,
       `  Strict-Transport-Security: ${PRODUCTION_HSTS}`,
     ]), '',
-    ...(context.isPreview ? [] : ['/.well-known/security.txt', '  Content-Type: text/plain; charset=utf-8', '']),
+    ...(context.isPreview ? [] : [
+      '/deployment.json', '  Cache-Control: no-store', '',
+      '/.well-known/security.txt', '  Content-Type: text/plain; charset=utf-8', '',
+    ]),
   ].join('\n')
 }
