@@ -38,8 +38,12 @@ export default function CommNetNumberField({ label, value, onChange, unit, unitS
     error={invalid} helperText={helperText} placeholder={placeholder} sx={commNetField}
     onFocus={grouped ? event => {
       const input = event.target as HTMLInputElement
-      replaceTextPreservingSelection(input, value)
-      setFocused(true)
+      // The browser may finish a click or Select All after dispatching focus.
+      queueMicrotask(() => {
+        if (input.ownerDocument.activeElement !== input) return
+        replaceTextPreservingSelection(input, input.value.replaceAll(',', ''))
+        setFocused(true)
+      })
     } : undefined}
     onBlur={grouped ? () => setFocused(false) : undefined}
     onChange={event => {

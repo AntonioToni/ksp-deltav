@@ -53,6 +53,10 @@ test('pastes grouped body values, edits every digit, and retains exact calculati
   await tab(page, 'Body data').click()
   await expect(gm).toHaveValue('3,531,600,000,000.625')
   await expect(soi).toHaveValue('9,203,544.617501413')
+  await soi.fill('8,203,544.617501413')
+  await expect(soi).toHaveValue('8203544.617501413')
+  await soi.press('Tab')
+  await expect(soi).toHaveValue('8,203,544.617501413')
 })
 
 test('supports partial signed and scientific drafts in Signals and uses the exact UT', async ({ page }) => {
