@@ -28,6 +28,35 @@ export function choosePreviewRun(runs, workflowId, repository, pr) {
     .sort((a, b) => b.id - a.id || b.run_attempt - a.run_attempt)[0]
 }
 
+export async function discoverPreviewRun({ github, context, core }, coordinates, workflowId, repository, pr) {
+  if (!trustedPullRequest(pr, repository)) return undefined
+
+  const { listWorkflowRuns, getWorkflowRun } = github.rest.actions
+  const query = { ...coordinates, workflow_id: workflowId, per_page: 100 }
+  const matches = await github.paginate(listWorkflowRuns, { ...query, head_sha: pr.head.sha, event: 'pull_request', status: 'success' })
+  const choose = runs => choosePreviewRun(runs, workflowId, repository, pr)
+  let candidate = choose(matches)
+
+  if (!candidate) {
+    core.info('Filtered preview build lookup found no eligible run. Checking recent runs for the workflow.')
+    // The filtered search can lag behind the workflow's recent runs and the run-by-ID endpoint.
+    for (let page = 1; page <= 2; page++) {
+      const { data: { workflow_runs: runs } } = await listWorkflowRuns({ ...query, page })
+      candidate = choose(runs)
+      if (candidate || runs.length < query.per_page) break
+    }
+  }
+
+  const trigger = context.eventName === 'workflow_run' ? context.payload.workflow_run : undefined
+  candidate = choose([candidate, trigger].filter(Boolean))
+  if (!candidate) return undefined
+
+  // A run can be retried under the same ID. Check its current attempt and conclusion.
+  const { data: run } = await getWorkflowRun({ ...coordinates, run_id: candidate.id })
+  if (run.id !== candidate.id || run.run_attempt < candidate.run_attempt) return undefined
+  return choose([run])
+}
+
 export async function requestNumber({ github, context, core }) {
   const coordinates = configuration(context)
   const event = context.payload
@@ -58,9 +87,7 @@ export async function preparePreview({ github, context, core }, number) {
   if (!sameRepository(pr, repository)) return
   if (pr.state === 'closed') { core.setOutput('cleanup', 'true'); return }
   const workflow = (await github.rest.actions.getWorkflow({ ...coordinates, workflow_id: previewWorkflow })).data
-  const runs = await github.paginate(github.rest.actions.listWorkflowRuns, { ...coordinates, workflow_id: workflow.id,
-    head_sha: pr.head.sha, event: 'pull_request', status: 'success', per_page: 100 })
-  const run = choosePreviewRun(runs, workflow.id, repository, pr)
+  const run = await discoverPreviewRun({ github, context, core }, coordinates, workflow.id, repository, pr)
   if (!run) { core.notice('No validated Cloudflare preview for the current PR head.'); return }
   const identity = { kind: 'preview', sourceSha: pr.head.sha, runId: run.id, runAttempt: run.run_attempt, prNumber: number }
   const artifacts = (await github.paginate(github.rest.actions.listWorkflowRunArtifacts, { ...coordinates, run_id: run.id, per_page: 100 }))
