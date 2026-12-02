@@ -41,7 +41,7 @@ function deploymentAssets(context: DeploymentContext): Plugin {
   const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${context.canonicalUrl}</loc></url><url><loc>${context.canonicalUrl}commnet</loc></url></urlset>\n`
   return {
     name: 'planner-deployment-context',
-    transformIndexHtml: { order: 'pre', handler: html => deploymentHtml(html, context) },
+    transformIndexHtml: { order: 'pre', handler: (html, entry) => deploymentHtml(html, context, entry.path) },
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'robots.txt', source: deploymentRobots(context) })
       if (!context.isPreview) {

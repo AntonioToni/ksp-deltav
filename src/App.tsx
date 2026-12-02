@@ -40,7 +40,8 @@ import { describeManeuverBasis, summarizeBudgetBasis } from './utils/estimateBas
 import { referenceParkingStops } from './utils/referenceParking'
 import { atmosphericRouteContexts } from './utils/atmosphericContext'
 import { deployment } from './build/runtime'
-import { COMMNET_PATH, isCommnetPath, syncPlannerMetadata } from './build/plannerRoutes'
+import { COMMNET_PATH, isCommnetPath } from './build/plannerRoutes'
+import { syncPlannerMetadata } from './build/syncPlannerMetadata'
 import { surfaces } from './theme'
 import { phone, phoneStyles, shortLandscape } from './responsive'
 
@@ -105,6 +106,7 @@ export default function App() {
   const [atmosphereBodyId, setAtmosphereBodyId] = useState<string | null>(null)
   const [showRelays, setShowRelays] = useState(() => isCommnetPath(window.location.pathname))
   const relayClosing = useRef(false)
+  const relayLauncher = useRef<HTMLAnchorElement>(null)
   const [showAllowances, setShowAllowances] = useState(false)
   const [connectionPlan, setConnectionPlan] = useState<ConnectionPlan>([])
   const [mapFocusNodeId, setMapFocusNodeId] = useState<string | null>(null)
@@ -235,7 +237,9 @@ export default function App() {
     setBreakdown('closed')
     setShowAtmosphere(false)
     setShowInfo(false)
-  }, [selection, setShowStops, setShowPacks, setShowAtmosphere, setShowInfo])
+    setShowAllowances(false)
+    setShowReserveHelp(false)
+  }, [selection, setShowStops, setShowPacks, setShowAtmosphere, setShowInfo, setShowAllowances, setShowReserveHelp])
 
   useEffect(() => {
     const onPopState = () => {
@@ -249,7 +253,7 @@ export default function App() {
   }, [prepareRelays])
 
   useEffect(() => {
-    syncPlannerMetadata(document, showRelays)
+    syncPlannerMetadata(document, showRelays, deployment.isPreview)
   }, [showRelays])
 
   function openRelays() {
@@ -274,6 +278,17 @@ export default function App() {
       window.history.replaceState(null, '', '/')
     }
     setShowRelays(false)
+  }
+
+  function restoreRelayFocus() {
+    // MUI restores the opener normally. After the exit transition, provide a
+    // target for direct entry or when a departing overlay owned the focus.
+    queueMicrotask(() => {
+      const launcher = relayLauncher.current
+      const focused = document.activeElement
+      if (isCommnetPath(window.location.pathname) || !launcher || launcher.closest('[aria-hidden="true"]')) return
+      if (!focused || focused === document.body || focused.closest('[aria-hidden="true"]')) launcher.focus()
+    })
   }
 
   function openInfo(section: EstimateSection) {
@@ -462,7 +477,7 @@ export default function App() {
             </Box>
           </Tooltip>
           <Tooltip disableInteractive title="Plan relays around a body's equator, deployment burns, and interplanetary antenna links">
-            <Button component="a" href={COMMNET_PATH} role="button" aria-label="CommNet relay planner" aria-haspopup="dialog" aria-expanded={showRelays}
+            <Button component="a" ref={relayLauncher} href={COMMNET_PATH} role="button" aria-label="CommNet relay planner" aria-haspopup="dialog" aria-expanded={showRelays}
               onClick={event => {
                 if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
                 event.preventDefault()
@@ -489,7 +504,7 @@ export default function App() {
 
       <Box component="main" aria-label="Interactive Delta-V map" sx={{ minHeight: 0, minWidth: 0, overflow: 'hidden', position: 'relative' }}>
         <SpaceBackground />
-        <DeltaVMap key={pack.id} pack={displayPack} startId={startId} endId={endId} waypointIds={waypointIds} focusNodeId={mapFocusNodeId} route={route} adjustments={adjustments} onSelect={selectNode} />
+        <DeltaVMap key={pack.id} pack={displayPack} startId={startId} endId={endId} waypointIds={waypointIds} focusNodeId={mapFocusNodeId} route={route} adjustments={adjustments} relayPlannerOpen={showRelays} onSelect={selectNode} />
       </Box>
 
       <Box component="footer" sx={{ bgcolor: 'background.paper', borderTop: '1px solid', borderColor: 'divider', minWidth: 0 }}>
@@ -741,7 +756,7 @@ export default function App() {
 
       <AtmosphereDialog open={showAtmosphere} pack={pack} plan={atmosphericPlan} isBuiltIn={!isCustomPack} initialBodyId={atmosphereBodyId} onApply={options => { setAtmosphericPlan(options); setShowAtmosphere(false); resetDetails() }} onClose={() => setShowAtmosphere(false)} />
 
-      <RelayPlannerDialog key={pack.id} open={showRelays} pack={pack} initialBodyId={nodesById.get(endId ?? '')?.bodyId ?? pack.transferHubBodyId ?? null} onClose={closeRelays} />
+      <RelayPlannerDialog key={pack.id} open={showRelays} pack={pack} initialBodyId={nodesById.get(endId ?? '')?.bodyId ?? pack.transferHubBodyId ?? null} onClose={closeRelays} onExited={restoreRelayFocus} />
 
       <EstimateInfoDialog open={showInfo} initialSection={infoSection} pack={pack} customPack={isCustomPack} groups={basisGroups} budget={budget} notices={estimateNotices} defaultReentry={defaultReentry} atmosphericLanding={atmosphericLanding} idealCapture={idealCapture} onClose={() => setShowInfo(false)} />
     </Box>

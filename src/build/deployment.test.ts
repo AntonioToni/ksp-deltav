@@ -136,3 +136,22 @@ describe('Production response policy', () => {
     expect(deploymentHeaders(production)).toContain('/.well-known/security.txt\n  Content-Type: text/plain; charset=utf-8')
   })
 })
+
+it('includes the route-specific WebPage only in the production CommNet entry', () => {
+  const template = `<html><head>${DEPLOYMENT_HEAD_SLOT}</head><body></body></html>`
+  const production = resolveDeploymentContext({ production: true })
+  const preview = resolveDeploymentContext({ production: true, previewPRNumber: '69' })
+  const pageScript = /<script id="commnet-page-schema" type="application\/ld\+json">(.+?)<\/script>/
+  const home = deploymentHtml(template, production, '/index.html')
+  const commnet = deploymentHtml(template, production, '/commnet.html')
+  const match = pageScript.exec(commnet)
+  expect(match).not.toBeNull()
+  expect(JSON.parse(match![1]!)).toMatchObject({
+    '@type': 'WebPage',
+    '@id': 'https://ksp.antoniotoni.com/commnet#webpage',
+    isPartOf: { '@id': 'https://ksp.antoniotoni.com/#website' },
+    mainEntity: { '@id': 'https://ksp.antoniotoni.com/#application' },
+  })
+  expect(commnet.replace(`\n    ${match![0]}`, '')).toBe(home)
+  expect(deploymentHtml(template, preview, '/commnet.html')).not.toContain('application/ld+json')
+})

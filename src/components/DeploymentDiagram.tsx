@@ -1,5 +1,6 @@
 import { useId } from 'react'
-import { Box, Stack, Tooltip, Typography, useMediaQuery } from '@mui/material'
+import { Box, Stack, Typography, useMediaQuery } from '@mui/material'
+import { RelayTooltip as Tooltip } from './RelayOverlays'
 import type { RelayNetworkInput, RelayResult } from '../utils/relay'
 
 interface DeploymentDiagramProps {

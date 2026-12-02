@@ -1,5 +1,6 @@
 import { useId, type ReactElement, type ReactNode } from 'react'
-import { Box, Button, Stack, Tooltip, Typography, useMediaQuery } from '@mui/material'
+import { Box, Button, Stack, Typography, useMediaQuery } from '@mui/material'
+import { RelayTooltip as Tooltip } from './RelayOverlays'
 import RotateRightRounded from '@mui/icons-material/RotateRightRounded'
 import { diagramColors } from '../theme'
 import { SignalSection } from './SignalEnvelope'

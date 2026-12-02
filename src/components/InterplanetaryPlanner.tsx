@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, InputAdornment, ListSubheader, MenuItem,
-  IconButton, Stack, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
+  IconButton, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material'
+import { RelayTooltip as Tooltip } from './RelayOverlays'
 import AddRounded from '@mui/icons-material/AddRounded'
 import ArrowDownwardRounded from '@mui/icons-material/ArrowDownwardRounded'
 import ArrowUpwardRounded from '@mui/icons-material/ArrowUpwardRounded'
@@ -46,6 +47,7 @@ import { buildPathEnvelope, preparePathEnvelope, type PathEnvelope } from '../ut
 import { MAX_SIGNAL_RELAYS, preparePathRadio, type PathSelectionMode } from '../utils/signalPath'
 
 interface InterplanetaryPlannerProps {
+  plannerOpen: boolean
   mode: RelayMode
   onOpenAdvanced: () => void
   advancedRadioSettingsActive: boolean
@@ -114,7 +116,7 @@ function Metric({ label, value, testId, color, secondary, description, rateText,
   </Box></Tooltip>
 }
 
-export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRadioSettingsActive, pack, initialBodyId, radioId, onRadioChange, dsnModifier, onDsnModifierChange, rangeMultiplier, onRangeMultiplierChange, dampingExponent, dampingControls, antennaSpeed, minimumBitsPerSecond, rateControls }: InterplanetaryPlannerProps) {
+export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvanced, advancedRadioSettingsActive, pack, initialBodyId, radioId, onRadioChange, dsnModifier, onDsnModifierChange, rangeMultiplier, onRangeMultiplierChange, dampingExponent, dampingControls, antennaSpeed, minimumBitsPerSecond, rateControls }: InterplanetaryPlannerProps) {
   const advanced = mode === 'advanced'
   const catalog = useMemo(() => getSignalOrbitalCatalog(pack), [pack])
   const candidates = catalog.bodies.filter(body => catalog.selectableBodyIds.includes(body.id))
@@ -152,6 +154,10 @@ export default function InterplanetaryPlanner({ mode, onOpenAdvanced, advancedRa
   const [bDraft, setBDraft] = useState<EndpointDraft>(defaultLoadout)
   const [receivingEndpoint, setReceivingEndpoint] = useState<'a' | 'b'>('b')
   const [editingArray, setEditingArray] = useState<Endpoint | null>(null)
+  if (!plannerOpen) {
+    if (customEdit) setCustomEdit(null)
+    if (editingArray !== null) setEditingArray(null)
+  }
   const radio = getRadioProfile(radioId)
   const dsnLevels = useMemo(() => getEffectiveDsnLevels(radio, numeric(dsnModifier)), [radio, dsnModifier])
   const dsnSettingsValid = dsnLevels.every(level => Number.isFinite(level.power) && level.power > 0)
