@@ -1,3 +1,4 @@
+import { COMMNET_PAGE_SCHEMA_ID, COMMNET_PAGE_SCHEMA, isCommnetPath } from './plannerRoutes.ts'
 import { PRODUCTION_INDEXING_HTML } from './productionIndexing.ts'
 
 export interface DeploymentContext {
@@ -81,7 +82,7 @@ export const SECURITY_TXT = [
 export const DEPLOYMENT_HEAD_SLOT = '<!-- ksp-deployment-head -->'
 
 /** Fill the explicit slot in our trusted index template, before any resources. */
-export function deploymentHtml(html: string, context: DeploymentContext): string {
+export function deploymentHtml(html: string, context: DeploymentContext, pathname = '/'): string {
   const parts = html.split(DEPLOYMENT_HEAD_SLOT)
   if (parts.length !== 2) throw new Error('Expected exactly one deployment head slot in index.html.')
   const marker = `<meta name="ksp-deployment" content="cloudflare-${context.isPreview ? 'preview' : 'production'}" />`
@@ -92,7 +93,9 @@ export function deploymentHtml(html: string, context: DeploymentContext): string
         '<meta name="robots" content="noindex, nofollow, noarchive" />',
         `<meta name="ksp-preview-pr" content="${context.previewPRNumber}" />`,
       ].join('\n    ')
-    : [marker, PRODUCTION_INDEXING_HTML].join('\n    ')
+    : [marker, PRODUCTION_INDEXING_HTML,
+        ...(isCommnetPath(pathname) ? [`<script id="${COMMNET_PAGE_SCHEMA_ID}" type="application/ld+json">${COMMNET_PAGE_SCHEMA}</script>`] : []),
+      ].join('\n    ')
   return parts[0] + metadata + parts[1]
 }
 

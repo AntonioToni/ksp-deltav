@@ -175,7 +175,7 @@ test('remembers the selected mode after reopening, reloading, and changing plane
   await openPlanner(page)
   await expect(modeButton(page, 'Advanced')).toHaveAttribute('aria-pressed', 'true')
   await page.reload()
-  await openPlanner(page)
+  await expect(planner(page)).toBeVisible()
   await expect(modeButton(page, 'Advanced')).toHaveAttribute('aria-pressed', 'true')
   await button(page, 'Close').click()
   await page.getByRole('button', { name: 'RSS', exact: true }).click()
@@ -184,7 +184,7 @@ test('remembers the selected mode after reopening, reloading, and changing plane
   await expect(combo(page, 'Relay body')).toHaveText('Earth')
   await setMode(page, 'Basic')
   await page.reload()
-  await openPlanner(page)
+  await expect(planner(page)).toBeVisible()
   await expect(modeButton(page, 'Basic')).toHaveAttribute('aria-pressed', 'true')
 })
 

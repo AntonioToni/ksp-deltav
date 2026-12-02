@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { deploymentHeaders, deploymentHtml, deploymentRobots, resolveDeploymentContext, SECURITY_TXT, type DeploymentContext } from './src/build/deployment.ts'
@@ -37,10 +38,10 @@ function socialPreview(): Plugin {
 }
 
 function deploymentAssets(context: DeploymentContext): Plugin {
-  const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${context.canonicalUrl}</loc></url></urlset>\n`
+  const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${context.canonicalUrl}</loc></url><url><loc>${context.canonicalUrl}commnet</loc></url></urlset>\n`
   return {
     name: 'planner-deployment-context',
-    transformIndexHtml: { order: 'pre', handler: html => deploymentHtml(html, context) },
+    transformIndexHtml: { order: 'pre', handler: (html, entry) => deploymentHtml(html, context, entry.path) },
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'robots.txt', source: deploymentRobots(context) })
       if (!context.isPreview) {
@@ -69,5 +70,12 @@ export default defineConfig(({ command, isPreview, mode }) => {
     previewPRNumber: environment.VITE_PREVIEW_PR_NUMBER,
     production: command === 'build' || isPreview,
   })
-  return { plugins: [react(), socialPreview(), deploymentAssets(context)], base: context.basePath }
+  return {
+    plugins: [react(), socialPreview(), deploymentAssets(context)],
+    base: context.basePath,
+    build: { rolldownOptions: { input: {
+      home: fileURLToPath(new URL('./index.html', import.meta.url)),
+      commnet: fileURLToPath(new URL('./commnet.html', import.meta.url)),
+    } } },
+  }
 })

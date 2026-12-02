@@ -1,8 +1,9 @@
 import { useId, useRef, useState } from 'react'
 import {
   Box, Button, Dialog, DialogActions, DialogContent, DialogTitle,
-  IconButton, MenuItem, Stack, TextField, Tooltip, Typography,
+  IconButton, MenuItem, Stack, TextField, Typography,
 } from '@mui/material'
+import { RelayTooltip as Tooltip } from './RelayOverlays'
 import { surfaces } from '../theme'
 import AddRounded from '@mui/icons-material/AddRounded'
 import CloseRounded from '@mui/icons-material/CloseRounded'

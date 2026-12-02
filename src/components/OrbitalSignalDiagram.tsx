@@ -1,6 +1,7 @@
 import { diagramColors } from '../theme'
 import { useEffect, useId, useRef, useState } from 'react'
-import { Box, Stack, Tooltip, Typography, useMediaQuery } from '@mui/material'
+import { Box, Stack, Typography, useMediaQuery } from '@mui/material'
+import { RelayTooltip as Tooltip } from './RelayOverlays'
 import type { OrbitalSignalInput, OrbitalSignalSweep, Vector3 } from '../types/orbital'
 
 interface OrbitalSignalDiagramProps {

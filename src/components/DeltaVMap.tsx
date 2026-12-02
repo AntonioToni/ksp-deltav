@@ -26,6 +26,7 @@ interface DeltaVMapProps {
   route: RouteResult | null
   /** Last explicit selection, including choices made outside the visible map. */
   focusNodeId?: string | null
+  relayPlannerOpen?: boolean
   onSelect: (nodeId: string) => void
 }
 
@@ -42,9 +43,11 @@ const routeTravel = keyframes`
   to { stroke-dashoffset: var(--route-flow-to); }
 `
 
-export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoints, adjustments = noAdjustments, route, focusNodeId = null, onSelect }: DeltaVMapProps) {
+export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoints, adjustments = noAdjustments, route, focusNodeId = null, relayPlannerOpen = false, onSelect }: DeltaVMapProps) {
   const [mode, setMode] = useState<MapMode>('wide')
   const [inspectedId, setInspectedId] = useState<string | null>(null)
+  const [viewMenuOpen, setViewMenuOpen] = useState(false)
+  if (relayPlannerOpen && viewMenuOpen) setViewMenuOpen(false)
   const [regionChoice, setRegionChoice] = useState(() => ({ packId: pack.id, focusNodeId, regionId: pack.mapRegions?.[0]?.id ?? 'all' }))
   if (regionChoice.packId !== pack.id) setRegionChoice({ packId: pack.id, focusNodeId, regionId: pack.mapRegions?.[0]?.id ?? 'all' })
   const prefix = useId().replace(/:/g, '')
@@ -222,7 +225,9 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
   return (
     <Box data-map-region={regions.length ? regionId : undefined} sx={{ position: 'relative', display: 'flex', flexDirection: 'column', width: '100%', height: '100%', minWidth: 0, minHeight: 0, overflow: 'hidden' }} onMouseLeave={() => setInspectedId(null)}>
       {regions.length > 0 && <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: { xs: 'wrap', sm: 'nowrap' }, columnGap: 1, rowGap: .5, px: 1, pt: 1.25, pb: .25, width: '100%', maxWidth: 1800, mx: 'auto', minWidth: 0, flexShrink: 0 }}>
-        <TextField select size="small" label="Map view" value={regionId} onChange={event => changeView(event.target.value)} sx={{ width: { xs: 170, sm: 220 }, flexShrink: 0, '& .MuiInputBase-root': { fontSize: 13, minHeight: { xs: 42, sm: 36 }, bgcolor: surfaces.inset }, '& .MuiInputLabel-root': { fontSize: 13 }, '& .MuiSelect-select': { py: .75 } }}>
+        <TextField select size="small" label="Map view" value={regionId} onChange={event => changeView(event.target.value)}
+          slotProps={{ select: { open: viewMenuOpen && !relayPlannerOpen, onOpen: () => setViewMenuOpen(!relayPlannerOpen), onClose: () => setViewMenuOpen(false) } }}
+          sx={{ width: { xs: 170, sm: 220 }, flexShrink: 0, '& .MuiInputBase-root': { fontSize: 13, minHeight: { xs: 42, sm: 36 }, bgcolor: surfaces.inset }, '& .MuiInputLabel-root': { fontSize: 13 }, '& .MuiSelect-select': { py: .75 } }}>
           {hasSystemOverview ? [
             <ListSubheader key="overviews" sx={{ fontSize: 12, lineHeight: '28px' }}>Overview</ListSubheader>,
             ...regions.filter(region => !localRegions.includes(region)).map(region => <MenuItem key={region.id} value={region.id} sx={{ fontSize: 13 }}>{region.label}</MenuItem>),

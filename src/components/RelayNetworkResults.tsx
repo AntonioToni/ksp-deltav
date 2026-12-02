@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { Alert, Box, Stack, Table, TableBody, TableCell, TableHead, TableRow, Tooltip, Typography } from '@mui/material'
+import { Alert, Box, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material'
+import { RelayTooltip as Tooltip } from './RelayOverlays'
 import { relayStatusColor } from '../theme'
 import type { SuccessfulRelayPlan } from '../types/relay'
 import { SignalSection } from './SignalEnvelope'

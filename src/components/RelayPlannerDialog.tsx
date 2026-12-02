@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import {
   Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Fade,
   IconButton, InputAdornment, Link, MenuItem, Stack, Tab, Tabs, TextField, ThemeProvider,
-  ToggleButton, ToggleButtonGroup, Tooltip, Typography, useMediaQuery,
+  ToggleButton, ToggleButtonGroup, Typography, useMediaQuery,
 } from '@mui/material'
 import type { Theme } from '@mui/material/styles'
 import CloseRounded from '@mui/icons-material/CloseRounded'
@@ -25,6 +25,7 @@ import { readRelayModePreference, writeRelayModePreference, type RelayMode } fro
 import AdvancedSettingsNotice from './AdvancedSettingsNotice'
 import RelayBodyReference from './RelayBodyReference'
 import AntennaArrayDialog from './AntennaArrayDialog'
+import { RelayOverlayScope, RelaySelect, RelayTooltip as Tooltip } from './RelayOverlays'
 import RelayDiagram from './RelayDiagram'
 import { relayStatusColor } from '../theme'
 import { phoneSheet, phoneSheetQuery, phoneStyles, shortLandscape } from '../responsive'
@@ -47,6 +48,7 @@ interface RelayPlannerDialogProps {
   pack: PlanetPack
   initialBodyId: string | null
   onClose: () => void
+  onExited: () => void
 }
 
 interface BodyDraft {
@@ -170,7 +172,7 @@ function NumericField({ label, value, onChange, unit, min = 0, max, optional = f
     helperText={helperText} placeholder={optional ? 'Not supplied' : undefined} slotProps={{ htmlInput: { 'aria-label': label, min, max, step: 'any' }, input: unit ? { endAdornment: <InputAdornment position="end"><Typography sx={{ fontSize: 13 }}>{unit}</Typography></InputAdornment> } : undefined }} sx={fieldStyles} />
 }
 
-function RelayContent({ pack, initialBodyId, onClose }: Omit<RelayPlannerDialogProps, 'open'>) {
+function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerDialogProps, 'onExited'>) {
   const bodies = pack.bodies.filter(body => body.kind === 'planet' || body.kind === 'moon')
   const first = bodies.find(body => body.id === initialBodyId) ?? bodies.find(body => body.id === pack.transferHubBodyId) ?? bodies[0]
   const [bodyId, setBodyId] = useState(first?.id ?? '')
@@ -213,6 +215,10 @@ function RelayContent({ pack, initialBodyId, onClose }: Omit<RelayPlannerDialogP
   const [clientArray, setClientArray] = useState<AntennaArrayEntry[] | null>(null)
   const [customEdit, setCustomEdit] = useState<{ role: AntennaArrayRole; power: string; rate: string } | null>(null)
   const [editingArray, setEditingArray] = useState<{ role: AntennaArrayRole; entries: AntennaArrayEntry[] } | null>(null)
+  if (!open) {
+    if (customEdit) setCustomEdit(null)
+    if (editingArray) setEditingArray(null)
+  }
   const [occlusion, setOcclusion] = useState<'full' | 'normal'>('full')
   const [rangeMultiplier, setRangeMultiplier] = useState('1')
   const [safetyMargin, setSafetyMargin] = useState('10')
@@ -453,7 +459,7 @@ function RelayContent({ pack, initialBodyId, onClose }: Omit<RelayPlannerDialogP
       },
     }}>
       <Box role="tabpanel" id="relay-signals-panel" aria-labelledby="relay-signals-tab" hidden={tab !== 'signals'} sx={{ display: tab === 'signals' ? 'block' : 'none', minWidth: 0 }}>
-        {signalsOpened && <InterplanetaryPlanner pack={pack} initialBodyId={initialBodyId} radioId={radioId} onRadioChange={setRadioId} dsnModifier={dsnModifier} onDsnModifierChange={setDsnModifier} rangeMultiplier={rangeMultiplier} onRangeMultiplierChange={setRangeMultiplier} dampingExponent={dampingExponent} dampingControls={dampingControls} antennaSpeed={numeric(antennaSpeed)} minimumBitsPerSecond={numeric(minimumBitsPerSecond)} rateControls={rateControls} mode={mode} onOpenAdvanced={() => openAdvanced('signals')} advancedRadioSettingsActive={advancedRadioSettingsActive} />}
+        {signalsOpened && <InterplanetaryPlanner plannerOpen={open} pack={pack} initialBodyId={initialBodyId} radioId={radioId} onRadioChange={setRadioId} dsnModifier={dsnModifier} onDsnModifierChange={setDsnModifier} rangeMultiplier={rangeMultiplier} onRangeMultiplierChange={setRangeMultiplier} dampingExponent={dampingExponent} dampingControls={dampingControls} antennaSpeed={numeric(antennaSpeed)} minimumBitsPerSecond={numeric(minimumBitsPerSecond)} rateControls={rateControls} mode={mode} onOpenAdvanced={() => openAdvanced('signals')} advancedRadioSettingsActive={advancedRadioSettingsActive} />}
       </Box>
       {tab === 'network' && body && <Stack role="tabpanel" id="relay-network-panel" aria-labelledby="relay-network-tab" spacing={1.5} sx={{ minWidth: 0 }}>
         <Box>
@@ -687,6 +693,13 @@ function relayPlannerTheme(theme: Theme): Theme {
     ...theme,
     components: {
       ...theme.components,
+      MuiTextField: {
+        ...theme.components?.MuiTextField,
+        defaultProps: {
+          ...theme.components?.MuiTextField?.defaultProps,
+          slots: { ...theme.components?.MuiTextField?.defaultProps?.slots, select: RelaySelect },
+        },
+      },
       MuiMenu: {
         ...menu,
         defaultProps: {
@@ -701,10 +714,10 @@ function relayPlannerTheme(theme: Theme): Theme {
 }
 
 /** Mount the editable session on its first opening, then preserve it while closed. */
-export default function RelayPlannerDialog({ open, pack, initialBodyId, onClose }: RelayPlannerDialogProps) {
+export default function RelayPlannerDialog({ open, pack, initialBodyId, onClose, onExited }: RelayPlannerDialogProps) {
   const [opened, setOpened] = useState(open)
   if (open && !opened) setOpened(true)
-  return <Dialog open={open} onClose={onClose} keepMounted fullWidth maxWidth="lg" aria-labelledby="relay-planner-heading" sx={{ '& .MuiDialog-paper': { m: 1, width: 'calc(100% - 16px)', maxWidth: 1050, maxHeight: 'calc(100dvh - 16px)',
+  return <Dialog open={open} onClose={onClose} onTransitionExited={onExited} keepMounted fullWidth maxWidth="lg" aria-labelledby="relay-planner-heading" sx={{ '& .MuiDialog-paper': { m: 1, width: 'calc(100% - 16px)', maxWidth: 1050, maxHeight: 'calc(100dvh - 16px)',
     [phoneSheet]: {
       m: 0, width: '100%', height: '100dvh', maxHeight: '100dvh', borderRadius: 0, border: 0,
       pt: 'env(safe-area-inset-top)', pb: 'env(safe-area-inset-bottom)',
@@ -712,7 +725,9 @@ export default function RelayPlannerDialog({ open, pack, initialBodyId, onClose 
     },
   } }}>
     {opened && <ThemeProvider theme={relayPlannerTheme}>
-      <RelayContent pack={pack} initialBodyId={initialBodyId} onClose={onClose} />
+      <RelayOverlayScope active={open}>
+        <RelayContent open={open} pack={pack} initialBodyId={initialBodyId} onClose={onClose} />
+      </RelayOverlayScope>
     </ThemeProvider>}
   </Dialog>
 }

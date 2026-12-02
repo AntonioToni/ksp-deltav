@@ -1,4 +1,5 @@
-import { Alert, Box, Button, Tooltip, Typography } from '@mui/material'
+import { Alert, Box, Button, Typography } from '@mui/material'
+import { RelayTooltip as Tooltip } from './RelayOverlays'
 import { surfaces } from '../theme'
 import { signalPanel } from './signalPanel'
 import { phoneStyles } from '../responsive'
