@@ -121,6 +121,14 @@ describe('Production response policy', () => {
     expect(headers).toContain('Cache-Control: no-store')
   })
 
+  it('disables caching only for the production deployment receipt', () => {
+    const headers = deploymentHeaders(production)
+    expect(headers).toContain('/deployment.json\n  Cache-Control: no-store\n')
+    expect(headers.match(/Cache-Control: no-store/g)).toHaveLength(1)
+    expect(headers.split('\n\n')[0]).not.toContain('Cache-Control')
+    expect(deploymentHeaders(preview)).toContain('Cache-Control: no-store')
+  })
+
   it('publishes the canonical private reporting contact with a fixed review date', () => {
     expect(SECURITY_TXT).toContain('Contact: https://github.com/AntonioToni/ksp-deltav/security/advisories/new\n')
     expect(SECURITY_TXT).toContain('Expires: 2027-06-01T00:00:00Z\n')

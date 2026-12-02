@@ -47,7 +47,7 @@ jobs:
           echo "attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
         env:
           CF_SOURCE_SHA: ${{ github.sha }}
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         id: upload
         with:
           name: cloudflare-production-${{ github.sha }}-${{ github.run_attempt }}
@@ -179,18 +179,9 @@ jobs:
           CF_DEPLOYED_URL: ${{ steps.deployment.outputs.url }}
         run: |
           node --input-type=module <<'JS'
-          import { setTimeout } from 'node:timers/promises'
           import { readFile } from 'node:fs/promises'
-          import { verifyProductionReceipt } from './.github/scripts/cloudflare-ci.mjs'
+          import { retryReceiptVerification, verifyProductionReceipt } from './.github/scripts/cloudflare-ci.mjs'
           const expected = await readFile('dist/deployment.json', 'utf8')
-          for (let attempt = 1; ; attempt++) {
-            try {
-              await verifyProductionReceipt(process.env.CF_DEPLOYED_URL, expected)
-              console.log(`Verified live source and asset digest against the artifact: ${expected.trim()}`)
-              break
-            } catch (error) {
-              if (attempt === 4) throw error
-              await setTimeout(5000)
-            }
-          }
+          await retryReceiptVerification(timeout => verifyProductionReceipt(process.env.CF_DEPLOYED_URL, expected, fetch, timeout))
+          console.log(`Verified live source and asset digest against the artifact: ${expected.trim()}`)
           JS

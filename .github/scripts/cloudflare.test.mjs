@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { artifactName, assetLimit, downloadSnapshot, inspectSite, verifySite } from './cloudflare-build.mjs'
-import { choosePreviewRun, deployProductionVersion, isCurrent, previewUrl, productionOrigin, sameRepository, uploadedVersion, verifyProductionReceipt } from './cloudflare-ci.mjs'
+import { choosePreviewRun, deployProductionVersion, isCurrent, previewUrl, productionOrigin, sameRepository, uploadedVersion, retryReceiptVerification, verifyPreviewReceipt, verifyProductionReceipt } from './cloudflare-ci.mjs'
 import { deploymentHeaders, resolveDeploymentContext, SECURITY_TXT } from '../../src/build/deployment.ts'
 
 const current = 'a'.repeat(40), prior = 'b'.repeat(40)
@@ -277,6 +277,78 @@ test('verifies the live receipt against the exact validated bytes at the product
   })
   await assert.rejects(verifyProductionReceipt(origin, expected, async () => new Response(expected.replace(current, prior))), /differs/)
   await assert.rejects(verifyProductionReceipt(origin, expected, async () => new Response(expected, { status: 404 })), /differs/)
+})
+
+test('retries stale receipts and transient network failures, then accepts only the exact production bytes', async () => {
+  const origin = 'https://ksp.antoniotoni.com/'
+  const expected = JSON.stringify({ sourceSha: current, siteDigest: 'c'.repeat(64), runId: 12, runAttempt: 1 })
+  const stale = JSON.stringify({ sourceSha: prior, siteDigest: 'd'.repeat(64), runId: 11, runAttempt: 1 })
+  const messages = [], delays = []
+  let calls = 0
+  await retryReceiptVerification(() => verifyProductionReceipt(origin, expected, async (_url, options) => {
+    assert.equal(options.cache, 'no-store')
+    assert.equal(options.redirect, 'error')
+    calls++
+    if (calls === 1) throw new TypeError('fetch failed')
+    if (calls === 2) return new Response(stale, { headers: { 'cf-cache-status': 'HIT', age: '20' } })
+    if (calls === 3) return new Response(expected + '\n')
+    return new Response(expected)
+  }), { wait: async delay => { delays.push(delay) }, log: message => messages.push(message) })
+  assert.equal(calls, 4)
+  assert.deepEqual(delays, [10_000, 10_000, 10_000])
+  assert.match(messages[0], /request failed or timed out/)
+  assert.match(messages[1], /"cacheStatus":"HIT"/)
+  assert.match(messages[1], /"age":"20"/)
+  assert.ok(messages[1].includes(current) && messages[1].includes(prior))
+  assert.ok(messages[1].includes('c'.repeat(64)) && messages[1].includes('d'.repeat(64)))
+  assert.match(messages[2], /differs/)
+})
+
+test('fails closed after the bounded retry limit and never accepts a wrong digest', async () => {
+  const expected = JSON.stringify({ sourceSha: current, siteDigest: 'c'.repeat(64) })
+  const messages = [], delays = []
+  let calls = 0
+  await assert.rejects(retryReceiptVerification(() => verifyProductionReceipt('https://ksp.antoniotoni.com/', expected, async () => {
+    calls++
+    return new Response(expected.replace('c'.repeat(64), 'd'.repeat(64)))
+  }), { wait: async delay => { delays.push(delay) }, log: message => messages.push(message) }), /differs/)
+  assert.equal(calls, 12)
+  assert.deepEqual(delays, Array(11).fill(10_000))
+  assert.match(messages.at(-1), /12\/12/)
+})
+
+test('bounds slow receipt requests and delays by the total verification deadline', async () => {
+  let time = 0
+  const timeouts = [], delays = []
+  await assert.rejects(retryReceiptVerification(async timeout => {
+    timeouts.push(timeout)
+    time += timeout
+    throw new Error('fixture timeout')
+  }, { now: () => time, wait: async delay => { delays.push(delay); time += delay }, log: () => {} }), /fixture timeout/)
+  assert.equal(time, 120_000)
+  assert.deepEqual(timeouts, Array(6).fill(10_000))
+  assert.deepEqual(delays, Array(6).fill(10_000))
+})
+
+test('retries preview receipts but requires both isolation headers and the validated identity', async () => {
+  const url = 'https://pr-9-ksp-deltav.account.workers.dev/'
+  const expected = { sourceSha: current, siteDigest: 'c'.repeat(64), prNumber: 9 }
+  const headers = { 'x-robots-tag': 'noindex, nofollow', 'content-security-policy': "connect-src 'none'" }
+  const messages = []
+  let calls = 0
+  await retryReceiptVerification(() => verifyPreviewReceipt(url, expected, async (receiptUrl) => {
+    assert.equal(receiptUrl.href, url + 'deployment.json')
+    calls++
+    if (calls === 1) return Response.json(expected, { headers: { ...headers, 'x-robots-tag': 'index' } })
+    if (calls === 2) return Response.json(expected, { headers: { ...headers, 'content-security-policy': "connect-src 'self'" } })
+    if (calls === 3) return Response.json({ ...expected, prNumber: 10 }, { headers })
+    return Response.json(expected, { headers })
+  }), { wait: async () => {}, log: message => messages.push(message) })
+  assert.equal(calls, 4)
+  assert.match(messages[0], /"noindex":false/)
+  assert.match(messages[1], /"restrictedConnect":false/)
+  await assert.rejects(verifyPreviewReceipt(url, expected, async () => new Response('<html>unexpected</html>', { headers })), /do not match/)
+  await assert.rejects(verifyPreviewReceipt(url, expected, async () => Response.json(expected, { status: 404, headers })), /"status":404/)
 })
 
 test('keeps the production alias disabled and previews enabled without declaring an app script or managed routes', async () => {

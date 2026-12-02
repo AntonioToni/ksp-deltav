@@ -5,6 +5,199 @@ distinguishes source transcription, calculation correctness, and physical
 feasibility. It does not certify flight-ready trajectories or compatibility
 with arbitrary mod patches.
 
+## In-game validation
+
+These comparisons use observations from a running KSP save and the public
+planner, independently of the automated regression suite. They complement the
+source and mathematical audits below; agreement with a displayed value does
+not independently establish every model input or certify all configurations.
+
+### Direct interplanetary links — 2 December 2026
+
+Three spacecraft in an OPM + Kcalbeloh installation with Probes Before Crew
+(PBC) and Kerbalism were compared with the production planner's Advanced
+Signals, Actual orbits and in-game date mode. The game reported a DSN ground
+station as the connection target in each case. The RA-15 had a final in-game
+power of 15 Gm because of an additional mod override; the pinned PBC preset
+expects 20 Gm. The measured 15 Gm value was used for these comparisons rather
+than changing the PBC reference catalog. The HG-55's observed 25 Gm power
+matches the PBC reference.
+
+Shared planner settings: DSN level 3 (assumed effective power 250 Gm),
+range multiplier 1, automatic Kerbalism damping (`k ≈ 6.00918`),
+antenna speed 1.5× and minimum science rate 1 bit/s. These settings are
+consistent with the reported default damping and the observed results;
+the effective DSN power and all active difficulty settings were not
+independently read from the save. Exact game/mod versions and the served
+planner source SHA were not recorded at measurement time.
+
+| Spacecraft / connection | Antenna configuration | Game date (Y9 D251) | Planner date / UT (s) | Predicted centre separation |
+| --- | --- | --- | --- | ---: |
+| Duna Exploratory Relay → KSC | 2 × RA-15, 15 Gm each; combined 25.2269 Gm | 04:51:27 | 04:53:00 / 79,030,380 | 30.315 Gm |
+| Dres Probe → DSN | 2 × HG-55, 25 Gm each; combined 42.0448 Gm | 04:59:28 | 04:59:28 / 79,030,768 | 30.541 Gm |
+| Moho Exploratory Relay → KSC | 1 × RA-15, 15 Gm | 05:02:44 | 05:02:44 / 79,030,964 | 17.470 Gm |
+
+Duna used the equivalent stock-power Kerbalism radio setup with its actual
+effective antenna rating. Dres used Probes Before Crew + Kerbalism with a
+two-part HG-55 array; Moho used Kerbalism + CommNet to reproduce the overridden
+RA-15 rating. Full-strength base science rates were 165 kB/s for RA-15
+(including the identical two-part array) and 200 kB/s for HG-55. The game
+displayed all three connections as available.
+
+| Connection | Game raw signal | Planner raw signal | Planner transmission efficiency | Game science rate (kB/s) | Planner science rate (kB/s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Duna → KSC | 67.41% | 67.41% | 9.35% | 23.14 | 23.138 |
+| Dres → DSN | 78.67% | 78.66% | 23.64% | 70.94 | 70.934 |
+| Moho → KSC | 80.23% | 80.23% | 26.61% | 65.86 | 65.86 |
+
+**Disposition:** All three comparisons show close agreement: the maximum
+absolute displayed raw-signal difference is 0.01 percentage points and the
+maximum absolute displayed science-rate difference is 0.006 kB/s. The
+relative differences calculated from the displayed rates are approximately
+0.0086% (Duna), 0.0085% (Dres) and 0% (Moho). These are differences between
+rounded readouts, not estimates of underlying model error at that precision.
+The results support the combined orbital, antenna, raw CommNet strength,
+Kerbalism damping and decimal byte-rate model under the tested conditions,
+including identical-antenna power and science-rate aggregation and an
+eccentric, inclined Moho orbit. No calculation correction was indicated.
+
+Evidence and limits:
+
+- Game and planner screenshots were compared manually. Duna's planner time
+  was 93 seconds after the first game reading; a second game reading at
+  04:54:36 showed 67.42% and 23.14 kB/s. Dres and Moho used matching
+  displayed game times.
+- The planner predicts body-centre separation, not the exact spacecraft-to-DSN
+  distance. The spacecraft orbital altitudes were approximately 190.841 km
+  (Duna), 277.752 km (Dres) and 343.625 km (Moho). Neither the physical
+  link distances nor the effective combined powers were independently
+  measured; orbital positions and combination rules have indirect support
+  from the observed signal/rate agreement.
+- The game's raw signal and science-rate readouts may have different update
+  intervals and are rounded. Game transmission efficiency was not separately
+  measured. The source-model assumptions remain documented in
+  [RELAYS.md](RELAYS.md).
+- This sample does not validate all PBC patches, weak-signal extremes,
+  mixed arrays, multi-hop routing, obstruction predictions, Kcalbeloh-specific
+  orbital paths or delta-v flight budgets. Further in-game checks should be
+  recorded separately; final release-candidate validation remains outstanding.
+
+### Weak-signal relay path — 2 December 2026
+
+The same Moho and Duna relays from the direct-link comparisons were observed
+with Moho now reporting Duna Exploratory Relay as its next connection target,
+DSN connected and signal relayed. At Y9 D251 05:09:40 (UT 79,031,380 s),
+the game displayed 13.72% signal and 1.6 B/s science rate. A second map-view
+observation at 05:10:24 showed the same rounded readings and a relay path
+through Duna toward Kerbin.
+
+The production planner used OPM + Kcalbeloh, Kerbalism + CommNet (matching
+the overridden RA-15 rating), Advanced Actual orbits, in-game date at
+UT 79,031,380 s, Forced relay path, automatic damping and 1.5× Antenna
+speed. The transmitter used one RA-15 (15 Gm), Duna used two RA-15s
+(25.227 Gm combined), and the receiver was DSN level 3 (250 Gm).
+
+| Hop | Predicted centre separation | Planner raw signal | Planner science rate |
+| --- | ---: | ---: | ---: |
+| Moho → Duna | 14.93 Gm | 13.71% | 1.614 B/s |
+| Duna → Kerbin | 30.31 Gm | 67.41% | 23.144 kB/s |
+
+The planner reported an available route, combined raw signal of 9.24%
+(the product of the two hop strengths), weakest-hop efficiency below
+0.01%, and a 1.614 B/s path science rate limited by Moho → Duna.
+Its modeled direct Moho → Kerbin alternative was 80.22% and
+65.823 kB/s.
+
+**Disposition:** The first-hop signal differs from the in-game readout
+by 0.01 percentage points; the predicted path science rate rounds to
+the displayed 1.6 B/s. This supports the modeled forced-relay weak-signal
+rate and bottleneck calculation under these conditions. The in-game
+next-hop signal is not the planner's combined route metric. The latter,
+the downstream hop's exact signal/rate, and physical hop distances were
+not independently measured at this UT. The cause of the game's direct
+path being bypassed was not established; local spacecraft visibility
+is outside the body-centre model. This comparison does not establish
+automatic route selection, obstruction timing, or bottleneck behavior
+when a downstream hop is slower than the first.
+
+### Downstream-limited local relay — 2 December 2026
+
+At Y9 D254 01:07:24 (UT 79,081,644 s), the Duna Exploratory Lander
+reported Duna Exploratory Relay as its next target, DSN connected, a
+100.00% local signal and a 23.48 kB/s science rate. The lander carried
+two Communotron 88-88 antennas, each rated 100 Gm. The relay retained
+its two 15 Gm RA-15 antennas.
+
+The planner's Duna → Duna → Kerbin configuration showed the lander's
+combined power (168.179 Gm), relay combined power (25.227 Gm),
+local maximum antenna range (65.136 Gm), and full-strength sender rate
+(780 kB/s with 1.5× Antenna speed). It correctly left the local
+separation and complete route performance unknown: a shared body centre
+cannot locate a surface craft and a separate orbiting relay.
+
+The downstream hop was therefore checked separately at the same displayed
+UT, using Duna → Kerbin, two RA-15s, DSN level 3 (250 Gm),
+Kerbalism + CommNet, Actual orbits and the same damping/rate settings
+as above.
+
+| Measurement | Observed in game | Planner |
+| --- | ---: | ---: |
+| Lander → relay raw signal | 100.00% | Unknown |
+| Relay → DSN centre separation | Not measured | 30.223 Gm |
+| Relay → DSN raw signal | Not measured | 67.57% |
+| Relay → DSN transmission efficiency | Not measured | 9.49% |
+| Lander science rate / predicted downstream rate | 23.48 kB/s | 23.478 kB/s |
+
+**Disposition:** The calculated downstream rate rounds to the displayed
+lander science rate. This is consistent with a downstream bottleneck
+rather than the near-full-strength local hop, complementing the
+first-hop-limited Moho relay comparison. The 780 kB/s figure is the
+lander's full-strength potential, not an independently measured local
+hop rate. The relay's contemporaneous in-game signal and science rate,
+local distance, and exact downstream route were not separately measured.
+This is a component-level comparison and indirect support for downstream
+rate limiting, not a successful full-chain simulation of a same-body hop.
+No calculation change was indicated.
+
+The comparison also exposed misleading guidance to enter a manual distance
+in Advanced for a same-body relay hop. Manual link distance currently
+supports single links only; the wording was corrected without extending
+the relay-chain geometry model.
+
+### Hierarchical direct link: Ike to Kerbin — 2 December 2026
+
+At Y9 D254 01:23:47 (UT 79,082,627 s), Ike Exploratory reported
+a direct DSN connection (Crater Rim), 94.13% raw signal and 542.04 kB/s
+science rate. The spacecraft was at approximately 180.191 km altitude
+and carried two Communotron 88-88 antennas, each rated 100 Gm.
+
+The production planner used OPM + Kcalbeloh, Kerbalism + CommNet,
+a two-part Communotron 88-88 array (168.179 Gm combined), DSN level 3
+(250 Gm), Actual orbits and the same displayed in-game time.
+Automatic damping, 1.5× Antenna speed, range multiplier 1 and
+minimum rate 1 bit/s were used. The Communotron 88-88 power and
+base science rate are unchanged between the selected radio profile
+and the PBC reference.
+
+| Measurement | Game | Planner |
+| --- | ---: | ---: |
+| Ike → Kerbin raw signal | 94.13% | 94.12% |
+| Science rate (kB/s) | 542.04 | 542.035 |
+| Centre separation | Not measured | 30.223 Gm |
+| Transmission efficiency | Not measured | 69.49% |
+| Maximum antenna range | Not measured | 205.048 Gm |
+
+**Disposition:** The raw-signal difference is 0.01 percentage points,
+and the science rate agrees at the game's displayed precision.
+The result supports the combined hierarchical dated-position and radio
+model for a moon-to-homeworld link. The planner also reported conservative
+separation bounds of 6.066–35.386 Gm and signal bounds of 92.09–99.74%
+before blockage; these bounds and the sampled eclipse timing were not
+independently verified by this single observation. Ike's orbital
+displacement is small relative to the interplanetary distance, so the
+agreement does not independently establish its precise local position.
+No calculation change was indicated.
+
 ## Reference data checked
 
 | Dataset | Pinned source | Comparison |
