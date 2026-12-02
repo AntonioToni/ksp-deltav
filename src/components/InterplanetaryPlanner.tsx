@@ -415,7 +415,7 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
     return <TextField select fullWidth size="small" label={role} data-signal-body={endpoint}
       slotProps={{ select: { SelectDisplayProps: { 'aria-label': label, 'aria-labelledby': undefined } } }} value={(primary ? orbitA : orbitB)?.id ?? ''} onChange={event => changeBody(endpoint, event.target.value)} sx={signalField}>
       {primary ? catalog.bodies.filter(parent => options.some(body => body.parentBodyId === parent.id)).flatMap(parent => [
-        <ListSubheader key={parent.id} sx={{ fontSize: 12, lineHeight: '24px' }}>{parent.name}</ListSubheader>,
+        <ListSubheader key={`parent:${parent.id}`} sx={{ fontSize: 12, lineHeight: '24px' }}>{parent.name}</ListSubheader>,
         ...options.filter(body => body.parentBodyId === parent.id).map(body => <MenuItem key={body.id} value={body.id} sx={signalType.body}>{body.name}</MenuItem>),
       ]) : options.map(body => <MenuItem key={body.id} value={body.id} sx={signalType.body}>{body.name}</MenuItem>)}
     </TextField>

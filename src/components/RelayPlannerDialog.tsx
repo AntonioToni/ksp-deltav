@@ -726,7 +726,17 @@ function relayPlannerTheme(theme: Theme): Theme {
 export default function RelayPlannerDialog({ open, pack, initialBodyId, onClose, onExited }: RelayPlannerDialogProps) {
   const [opened, setOpened] = useState(open)
   if (open && !opened) setOpened(true)
-  return <Dialog open={open} onClose={onClose} onTransitionExited={onExited} keepMounted fullWidth maxWidth="lg" aria-labelledby="relay-planner-heading" sx={{ '& .MuiDialog-paper': { m: 1, width: 'calc(100% - 16px)', maxWidth: 1050, maxHeight: 'calc(100dvh - 16px)',
+  return <Dialog open={open} onClose={onClose} onTransitionExited={onExited} keepMounted fullWidth maxWidth="lg" aria-labelledby="relay-planner-heading" sx={{
+    '@media (min-width: 850px) and (min-height: 501px)': {
+      // Sampling and warning transitions change the Signals panel's height.
+      // Keep the header and its controls in place while those results change.
+      '& .MuiDialog-container:has(#relay-signals-tab[aria-selected="true"])': {
+        '--signals-dialog-top': 'clamp(8px, (100dvh - 840px) / 2, 80px)',
+        alignItems: 'flex-start',
+        '& .MuiDialog-paper': { mt: 'var(--signals-dialog-top)', maxHeight: 'calc(100dvh - var(--signals-dialog-top) - 8px)' },
+      },
+    },
+    '& .MuiDialog-paper': { m: 1, width: 'calc(100% - 16px)', maxWidth: 1050, maxHeight: 'calc(100dvh - 16px)',
     [phoneSheet]: {
       m: 0, width: '100%', height: '100dvh', maxHeight: '100dvh', borderRadius: 0, border: 0,
       pt: 'env(safe-area-inset-top)', pb: 'env(safe-area-inset-bottom)',
