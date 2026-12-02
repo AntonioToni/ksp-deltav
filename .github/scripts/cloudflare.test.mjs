@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { artifactName, assetLimit, downloadSnapshot, inspectSite, verifySite } from './cloudflare-build.mjs'
-import { choosePreviewRun, deployProductionVersion, isCurrent, previewUrl, productionOrigin, sameRepository, uploadedVersion, retryReceiptVerification, verifyPreviewReceipt, verifyProductionReceipt } from './cloudflare-ci.mjs'
+import { choosePreviewRun, deployProductionVersion, discoverPreviewRun, isCurrent, previewUrl, productionOrigin, sameRepository, uploadedVersion, retryReceiptVerification, verifyPreviewReceipt, verifyProductionReceipt } from './cloudflare-ci.mjs'
 import { deploymentHeaders, resolveDeploymentContext, SECURITY_TXT } from '../../src/build/deployment.ts'
 
 const current = 'a'.repeat(40), prior = 'b'.repeat(40)
@@ -132,6 +132,89 @@ test('uses only successful current preview builds from the expected workflow and
   assert.equal(choosePreviewRun(runs, 4, repository, { ...pr, head: { ...pr.head, repo: { id: 3 } } }), undefined)
   assert.equal(choosePreviewRun(runs, 4, repository, { ...pr, state: 'closed' }), undefined)
   assert.equal(artifactName(manifest), `cloudflare-preview-pr-9-${current}-1`)
+})
+
+function previewDiscovery({ filtered = [], recent = [], trigger, live } = {}) {
+  const coordinates = { owner: 'AntonioToni', repo: 'ksp-deltav' }
+  const listQuery = { ...coordinates, workflow_id: run.workflow_id, per_page: 100 }
+  const pages = [], runIds = []
+  const actions = {
+    listWorkflowRuns: async ({ page, ...query }) => {
+      assert.deepEqual(query, listQuery)
+      pages.push(page)
+      return { data: { workflow_runs: recent[page - 1] } }
+    },
+    getWorkflowRun: async ({ run_id, ...query }) => {
+      assert.deepEqual(query, coordinates)
+      runIds.push(run_id)
+      return { data: live }
+    },
+  }
+  const github = { rest: { actions }, paginate: async (method, query) => {
+    assert.equal(method, actions.listWorkflowRuns)
+    assert.deepEqual(query, { ...listQuery, head_sha: current, event: 'pull_request', status: 'success' })
+    return filtered
+  } }
+  const context = { eventName: trigger ? 'workflow_run' : 'workflow_dispatch', payload: { workflow_run: trigger } }
+  const core = { info() {} }
+  return { discover: () => discoverPreviewRun({ github, context, core }, coordinates, run.workflow_id, repository, pr), pages, runIds }
+}
+
+test('discovers the current preview through the filtered lookup and rechecks the live attempt', async () => {
+  const live = { ...run, run_attempt: 2 }
+  const { discover, pages, runIds } = previewDiscovery({ filtered: [run], live })
+  assert.equal(await discover(), live)
+  assert.deepEqual(pages, [])
+  assert.deepEqual(runIds, [run.id])
+})
+
+test('recovers a successful current-head build omitted from the filtered list', async () => {
+  const live = { ...run, run_attempt: 2 }
+  const wrongRuns = [
+    { ...live, id: 2, head_sha: prior },
+    { ...live, id: 3, head_branch: 'different-branch' },
+    { ...live, id: 4, head_repository: { ...repository, id: 3 } },
+    { ...live, id: 5, workflow_id: 12 },
+    { ...live, id: 6, status: 'in_progress' },
+    { ...live, id: 7, conclusion: 'failure' },
+    { ...live, id: 8, event: 'workflow_dispatch' },
+  ]
+  const { discover, pages, runIds } = previewDiscovery({ recent: [Array(100).fill(wrongRuns[0]), [...wrongRuns, live]], live })
+  assert.equal(await discover(), live)
+  assert.deepEqual(pages, [1, 2])
+  assert.deepEqual(runIds, [run.id])
+})
+
+test('uses the live workflow-run trigger when both listings omit it', async () => {
+  const trigger = { ...run, id: 2, run_attempt: 2 }
+  const { discover, pages, runIds } = previewDiscovery({ trigger, recent: [[]], live: trigger })
+  assert.equal(await discover(), trigger)
+  assert.deepEqual(pages, [1])
+  assert.deepEqual(runIds, [trigger.id])
+})
+
+test('bounds the fallback search and ignores a trigger for a previous PR head', async () => {
+  const previous = { ...run, head_sha: prior }
+  const page = Array(100).fill(previous)
+  const { discover, pages, runIds } = previewDiscovery({ trigger: previous, recent: [page, page, [run]], live: run })
+  assert.equal(await discover(), undefined)
+  assert.deepEqual(pages, [1, 2])
+  assert.deepEqual(runIds, [])
+})
+
+test('rejects a stale or ineligible live attempt without selecting an older listed result', async () => {
+  const trigger = { ...run, id: 2, run_attempt: 2 }
+  for (const live of [
+    { ...trigger, run_attempt: 1 },
+    { ...trigger, run_attempt: 3, status: 'in_progress', conclusion: null },
+    { ...trigger, head_sha: prior },
+    { ...trigger, id: run.id },
+  ]) {
+    const { discover, pages, runIds } = previewDiscovery({ trigger, filtered: [run], live })
+    assert.equal(await discover(), undefined)
+    assert.deepEqual(pages, [])
+    assert.deepEqual(runIds, [trigger.id])
+  }
 })
 
 test('checks latest main and PR state before serialized deployment or cleanup', async () => {
