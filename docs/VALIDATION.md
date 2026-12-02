@@ -82,6 +82,44 @@ Evidence and limits:
   orbital paths or delta-v flight budgets. Further in-game checks should be
   recorded separately; final release-candidate validation remains outstanding.
 
+### Weak-signal relay path — 2 December 2026
+
+The same Moho and Duna relays from the direct-link comparisons were observed
+with Moho now reporting Duna Exploratory Relay as its next connection target,
+DSN connected and signal relayed. At Y9 D251 05:09:40 (UT 79,031,380 s),
+the game displayed 13.72% signal and 1.6 B/s science rate. A second map-view
+observation at 05:10:24 showed the same rounded readings and a relay path
+through Duna toward Kerbin.
+
+The production planner used OPM + Kcalbeloh, Kerbalism + CommNet (matching
+the overridden RA-15 rating), Advanced Actual orbits, in-game date at
+UT 79,031,380 s, Forced relay path, automatic damping and 1.5× Antenna
+speed. The transmitter used one RA-15 (15 Gm), Duna used two RA-15s
+(25.227 Gm combined), and the receiver was DSN level 3 (250 Gm).
+
+| Hop | Predicted centre separation | Planner raw signal | Planner science rate |
+| --- | ---: | ---: | ---: |
+| Moho → Duna | 14.93 Gm | 13.71% | 1.614 B/s |
+| Duna → Kerbin | 30.31 Gm | 67.41% | 23.144 kB/s |
+
+The planner reported an available route, combined raw signal of 9.24%
+(the product of the two hop strengths), weakest-hop efficiency below
+0.01%, and a 1.614 B/s path science rate limited by Moho → Duna.
+Its modeled direct Moho → Kerbin alternative was 80.22% and
+65.823 kB/s.
+
+**Disposition:** The first-hop signal differs from the in-game readout
+by 0.01 percentage points; the predicted path science rate rounds to
+the displayed 1.6 B/s. This supports the modeled forced-relay weak-signal
+rate and bottleneck calculation under these conditions. The in-game
+next-hop signal is not the planner's combined route metric. The latter,
+the downstream hop's exact signal/rate, and physical hop distances were
+not independently measured at this UT. The cause of the game's direct
+path being bypassed was not established; local spacecraft visibility
+is outside the body-centre model. This comparison does not establish
+automatic route selection, obstruction timing, or bottleneck behavior
+when a downstream hop is slower than the first.
+
 ## Reference data checked
 
 | Dataset | Pinned source | Comparison |
