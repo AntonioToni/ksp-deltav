@@ -5,6 +5,83 @@ distinguishes source transcription, calculation correctness, and physical
 feasibility. It does not certify flight-ready trajectories or compatibility
 with arbitrary mod patches.
 
+## In-game validation
+
+These comparisons use observations from a running KSP save and the public
+planner, independently of the automated regression suite. They complement the
+source and mathematical audits below; agreement with a displayed value does
+not independently establish every model input or certify all configurations.
+
+### Direct interplanetary links — 2 December 2026
+
+Three spacecraft in an OPM + Kcalbeloh installation with Probes Before Crew
+(PBC) and Kerbalism were compared with the production planner's Advanced
+Signals, Actual orbits and in-game date mode. The game reported a DSN ground
+station as the connection target in each case. The RA-15 had a final in-game
+power of 15 Gm because of an additional mod override; the pinned PBC preset
+expects 20 Gm. The measured 15 Gm value was used for these comparisons rather
+than changing the PBC reference catalog. The HG-55's observed 25 Gm power
+matches the PBC reference.
+
+Shared planner settings: DSN level 3 (assumed effective power 250 Gm),
+range multiplier 1, automatic Kerbalism damping (`k ≈ 6.00918`),
+antenna speed 1.5× and minimum science rate 1 bit/s. These settings are
+consistent with the reported default damping and the observed results;
+the effective DSN power and all active difficulty settings were not
+independently read from the save. Exact game/mod versions and the served
+planner source SHA were not recorded at measurement time.
+
+| Spacecraft / connection | Antenna configuration | Game date (Y9 D251) | Planner date / UT (s) | Predicted centre separation |
+| --- | --- | --- | --- | ---: |
+| Duna Exploratory Relay → KSC | 2 × RA-15, 15 Gm each; combined 25.2269 Gm | 04:51:27 | 04:53:00 / 79,030,380 | 30.315 Gm |
+| Dres Probe → DSN | 2 × HG-55, 25 Gm each; combined 42.0448 Gm | 04:59:28 | 04:59:28 / 79,030,768 | 30.541 Gm |
+| Moho Exploratory Relay → KSC | 1 × RA-15, 15 Gm | 05:02:44 | 05:02:44 / 79,030,964 | 17.470 Gm |
+
+Duna used the equivalent stock-power Kerbalism radio setup with its actual
+effective antenna rating. Dres used Probes Before Crew + Kerbalism with a
+two-part HG-55 array; Moho used Kerbalism + CommNet to reproduce the overridden
+RA-15 rating. Full-strength base science rates were 165 kB/s for RA-15
+(including the identical two-part array) and 200 kB/s for HG-55. The game
+displayed all three connections as available.
+
+| Connection | Game raw signal | Planner raw signal | Planner transmission efficiency | Game science rate (kB/s) | Planner science rate (kB/s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Duna → KSC | 67.41% | 67.41% | 9.35% | 23.14 | 23.138 |
+| Dres → DSN | 78.67% | 78.66% | 23.64% | 70.94 | 70.934 |
+| Moho → KSC | 80.23% | 80.23% | 26.61% | 65.86 | 65.86 |
+
+**Disposition:** All three comparisons show close agreement: the maximum
+absolute displayed raw-signal difference is 0.01 percentage points and the
+maximum absolute displayed science-rate difference is 0.006 kB/s. The
+relative differences calculated from the displayed rates are approximately
+0.0086% (Duna), 0.0085% (Dres) and 0% (Moho). These are differences between
+rounded readouts, not estimates of underlying model error at that precision.
+The results support the combined orbital, antenna, raw CommNet strength,
+Kerbalism damping and decimal byte-rate model under the tested conditions,
+including identical-antenna power and science-rate aggregation and an
+eccentric, inclined Moho orbit. No calculation correction was indicated.
+
+Evidence and limits:
+
+- Game and planner screenshots were compared manually. Duna's planner time
+  was 93 seconds after the first game reading; a second game reading at
+  04:54:36 showed 67.42% and 23.14 kB/s. Dres and Moho used matching
+  displayed game times.
+- The planner predicts body-centre separation, not the exact spacecraft-to-DSN
+  distance. The spacecraft orbital altitudes were approximately 190.841 km
+  (Duna), 277.752 km (Dres) and 343.625 km (Moho). Neither the physical
+  link distances nor the effective combined powers were independently
+  measured; orbital positions and combination rules have indirect support
+  from the observed signal/rate agreement.
+- The game's raw signal and science-rate readouts may have different update
+  intervals and are rounded. Game transmission efficiency was not separately
+  measured. The source-model assumptions remain documented in
+  [RELAYS.md](RELAYS.md).
+- This sample does not validate all PBC patches, weak-signal extremes,
+  mixed arrays, multi-hop routing, obstruction predictions, Kcalbeloh-specific
+  orbital paths or delta-v flight budgets. Further in-game checks should be
+  recorded separately; final release-candidate validation remains outstanding.
+
 ## Reference data checked
 
 | Dataset | Pinned source | Comparison |
