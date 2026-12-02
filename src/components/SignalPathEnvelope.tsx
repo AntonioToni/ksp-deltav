@@ -4,9 +4,9 @@ import type { MetricRange, PathBounds, PathEnvelope, PathMetric } from '../utils
 import { pathPercent, pathRate } from '../utils/formatPathMetrics'
 import type { PathRadio, PathSelectionMode } from '../utils/signalPath'
 import { SignalSection } from './SignalEnvelope'
+import { signalAction, signalGap, signalResultSurface, signalToggle, signalType } from './signalsStyles'
 import SignalAlignmentMetrics, { AlignmentText } from './SignalAlignmentMetrics'
 import { phone } from '../responsive'
-import { signalPanel } from './signalPanel'
 import SignalPathComparison from './SignalPathComparison'
 
 const decimal = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
@@ -35,13 +35,13 @@ export function PathHopRanges({ bounds, totals, hopNames, alignment, scope, onSc
   const open = expanded ?? desktop
   return <Box component="details" open={open} sx={{ borderTop: '1px solid', borderColor: 'divider', pt: .75 }}>
     <Box component="summary" onClick={event => { event.preventDefault(); onExpand(!open) }}
-      sx={{ cursor: 'pointer', fontSize: 13, fontWeight: 600, color: 'text.primary', py: .5 }}>
+      sx={{ cursor: 'pointer', fontSize: 13, fontWeight: 700, color: 'text.primary', py: .5 }}>
       Individual links · {alignment}° alignment
     </Box>
     <Stack sx={{ mt: .25, gap: .25 }}>
       {bounds ? bounds.map((hop, index) => <Button key={index} size="small" fullWidth aria-pressed={scope === index}
         aria-label={`Inspect ${hopNames[index]}`} aria-description={`Signal range ${rangeText(hop.signal, pathPercent)}`} onClick={() => onScope(scope === index ? -1 : index)} sx={{
-          display: 'block', px: .65, py: .55, minHeight: 40, textTransform: 'none', fontSize: 12, textAlign: 'left',
+          ...signalAction, display: 'block', py: signalGap.xs, fontSize: 13, textAlign: 'left',
           bgcolor: scope === index ? '#73c8fa22' : 'transparent', color: 'text.primary',
           '&:hover': { bgcolor: '#73c8fa30' },
           '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: '-2px' },
@@ -59,7 +59,7 @@ export function PathHopRanges({ bounds, totals, hopNames, alignment, scope, onSc
               ? [possibleBlockage, ...hopWarnings.map(text => `${text} · ${possibleBlockage}`)]
               : hopWarnings} />
           </Typography>}
-      </Button>) : <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Hop estimates appear when the envelope is available.</Typography>}
+      </Button>) : <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>Hop estimates appear when the envelope is available.</Typography>}
     </Stack>
   </Box>
 }
@@ -126,7 +126,7 @@ export default function SignalPathEnvelope({ envelope, radio, mode, alignment, o
   const pathNames = [...new Set(samples.map(sample => describeBound(sample.signal.min)))]
   const potential = (range: MetricRange | null, formatter = pathPercent) => rangeText(range, formatter)
 
-  return <Stack spacing={1.1} sx={{ minWidth: 0 }}>
+  return <Stack spacing={1.5} sx={{ minWidth: 0 }}>
     <Alert severity={full ? 'success' : insufficient ? 'error' : 'warning'} role="status" data-testid="signal-route-suitability" sx={{ py: 0, alignItems: 'center' }}>
       <Typography sx={{ fontSize: 14, fontWeight: 700 }}>{full ? 'Full orbital range' : insufficient ? 'Insufficient orbital range' : 'Partial orbital range'}</Typography>
       <Typography sx={{ fontSize: 12 }}>{best
@@ -139,15 +139,15 @@ export default function SignalPathEnvelope({ envelope, radio, mode, alignment, o
       <strong>Poor worst-case performance.</strong> {poorSignal && 'Signal below 5%. '} {poorRate && 'Science rate below 1 B/s.'}
     </Alert>}
     <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: .75, flexWrap: 'wrap' }}>
-      <SignalSection number={2}>{best ? 'Expected connection performance' : 'Expected route performance'}</SignalSection>
-      <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Sampled extrema · Before blockage</Typography>
+      <SignalSection>Route signal strength</SignalSection>
+      <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>Sampled extrema · Before blockage</Typography>
     </Stack>
-    <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: .9 }}>
-      {(['min', 'max'] as const).map((kind, index) => <Box key={kind} sx={{ ...signalPanel, p: 1, borderTop: '2px solid', borderTopColor: index ? 'success.main' : 'divider', overflowWrap: 'anywhere' }}>
-        <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{index ? 'Best sampled case' : 'Worst sampled case'}</Typography>
-        <Typography component="output" data-testid={`signal-route-${kind}`} sx={{ display: 'block', fontSize: { xs: 24, sm: 28 }, fontWeight: 700, color: index ? 'success.main' : 'text.primary', lineHeight: 1.25 }}>{pathPercent(route.signal[kind].value)}</Typography>
+    <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: signalGap.sm }}>
+      {(['min', 'max'] as const).map((kind, index) => <Box key={kind} sx={{ ...signalResultSurface }}>
+        <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>{index ? 'Best sampled case' : 'Worst sampled case'}</Typography>
+        <Typography component="output" data-testid={`signal-route-${kind}`} sx={{ ...signalType.result, display: 'block', color: index ? 'success.main' : 'text.primary' }}>{pathPercent(route.signal[kind].value)}</Typography>
         {radio.kerbalism && <>
-          <Typography sx={{ mt: .5, fontSize: 13, fontWeight: 600, color: 'primary.main' }} data-testid={`signal-route-science-${kind}`}>{index ? 'Max.' : 'Min.'} science · {pathRate(route.science?.[kind].value ?? null)}</Typography>
+          <Typography sx={{ mt: .5, fontSize: 13, fontWeight: 700, color: 'primary.main' }} data-testid={`signal-route-science-${kind}`}>{index ? 'Max.' : 'Min.'} science · {pathRate(route.science?.[kind].value ?? null)}</Typography>
         </>}
         <Stack spacing={.15} sx={{ mt: .45, fontSize: 12, color: 'text.secondary' }}>
           <span>{best ? 'Signal path' : 'Limiting hop'} · {describeBound(route.signal[kind])}</span>
@@ -160,24 +160,24 @@ export default function SignalPathEnvelope({ envelope, radio, mode, alignment, o
     </Box>
     <SignalPathComparison total={envelope.total} chosen={chosen} alignment={alignment} best={best}
       kerbalism={!!radio.kerbalism} centerKnown={envelope.centerKnown} />
-    <Box sx={signalPanel} data-testid="alignment-graph-panel">
+    <Box sx={signalResultSurface} data-testid="alignment-graph-panel">
       <Stack direction="row" sx={{ flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: .75 }}>
-        <SignalSection number={3}>Orbital signal envelope</SignalSection>
+        <SignalSection>Orbital signal range</SignalSection>
         {radio.kerbalism && <ToggleButtonGroup value={metric} size="small" exclusive aria-label="Route envelope metric" onChange={(_, value: PathMetric | null) => { if (value) setMetric(value) }}
-          sx={{ ml: 'auto', flexShrink: 0, '& .MuiToggleButton-root': { minHeight: 32, px: 1, textTransform: 'none', fontSize: 12 } }}>
+          sx={{ ...signalToggle, ml: 'auto', maxWidth: '100%' }}>
           <ToggleButton value="signal">Signal</ToggleButton>
           <ToggleButton value="efficiency" disabled={!scoped.efficiency}>Efficiency</ToggleButton>
           <ToggleButton value="science" disabled={!scoped.science}>Science</ToggleButton>
         </ToggleButtonGroup>}
       </Stack>
       {scope >= 0 && <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: .75, flexWrap: 'wrap', mt: .5 }}>
-        <Typography component="h5" data-testid="signal-hop-heading" sx={{ fontSize: 14, fontWeight: 600 }}>
+        <Typography component="h5" data-testid="signal-hop-heading" sx={{ fontSize: 14, fontWeight: 700 }}>
           {radio.hops[scope]!.name}
         </Typography>
-        <Button size="small" onClick={() => onScope(-1)} sx={{ px: .5, minHeight: 32, textTransform: 'none' }}>Back to overall</Button>
+        <Button size="small" onClick={() => onScope(-1)} sx={signalAction}>Back to overall</Button>
       </Stack>}
       <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: .5 }}>
-        {scope >= 0 ? 'This hop uses the overall connection’s alignment.' : 'Alignment is receiver minus transmitter projected longitude.'}
+        {scope >= 0 ? 'This hop uses the overall connection’s alignment.' : 'Alignment: receiver minus transmitter projected longitude.'}
       </Typography>
       <Box component="svg" viewBox={`0 0 ${grid.width} ${grid.height}`} role="img" aria-label={`${label[metric]} envelope · ${scope >= 0 ? radio.hops[scope]!.name : best ? 'Best available path' : 'Forced relay path'}`} aria-describedby={`${gradient}-description`}
         data-testid="signal-path-envelope-chart" data-metric={metric} data-scope={scope} data-path-mode={mode}
@@ -210,7 +210,7 @@ export default function SignalPathEnvelope({ envelope, radio, mode, alignment, o
         {(isComparison || envelope.centerKnown) && <span><Box component="span" sx={{ color: colors.block }}>▰</Box> {isComparison ? 'Possible interruption (range or blockage)' : `Possible blockage by ${envelope.centerName}`}</span>}
       </Stack>
       <Stack direction="row" sx={{ justifyContent: 'space-between', mt: .75, pt: .75, borderTop: '1px solid', borderColor: 'divider', fontSize: 13 }}>
-        <Typography component="span" sx={{ fontSize: 13, fontWeight: 600 }}>Explore orbital alignment</Typography><output>{alignment}°</output>
+        <Typography component="span" sx={{ fontSize: 13, fontWeight: 700 }}>Explore orbital alignment</Typography><output>{alignment}°</output>
       </Stack>
       <Slider min={0} max={360} value={alignment} aria-label="Explore orbital alignment" onChange={(_, value) => { if (typeof value === 'number') onAlignment(value) }}
         getAriaValueText={value => `${value} degrees of route alignment`} sx={{ display: 'block', width: 'calc(100% - 16px)', mx: '8px' }} />
@@ -230,6 +230,6 @@ export default function SignalPathEnvelope({ envelope, radio, mode, alignment, o
           : 'Shared parent radius is unknown.'}
       </Typography>
     </Box>
-    <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>The envelope shows sampled possibilities. {envelope.centerKnown ? 'Blockage checks cover the shared parent. Local horizons are outside this model.' : 'Shared parent radius is unknown; blockage could not be checked.'}</Typography>
+    <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>{envelope.centerKnown ? 'Blockage checks cover the shared parent. Local horizons are outside this model.' : 'Shared parent radius is unknown; blockage could not be checked.'}</Typography>
   </Stack>
 }

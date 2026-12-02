@@ -3,7 +3,8 @@ import { boundHopPerformance, type SeparationBounds } from '../utils/hierarchica
 import { boundedPercent, pathRate } from '../utils/formatPathMetrics'
 import { combineSignalPath, type HopPerformance, type PathHop, type PathRadio } from '../utils/signalPath'
 import { SignalSection } from './SignalEnvelope'
-import { signalComparisonPanel, signalComparisonTable, signalPanel } from './signalPanel'
+import { signalAction, signalGap, signalResultSurface, signalType } from './signalsStyles'
+import { signalComparisonPanel, signalComparisonTable } from './signalPanel'
 
 interface Link { hop: PathHop; separation: SeparationBounds }
 interface Bounds { lower: HopPerformance; upper: HopPerformance }
@@ -53,10 +54,9 @@ function PerformanceCards({ bounds, separation, kerbalism, formatDistance, limit
   return <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: .75 }}>
     {(['lower', 'upper'] as const).map(end => {
       const data = bounds[end]
-      return <Box key={end} sx={{ ...signalPanel, p: 1.05, borderTop: '2px solid', borderTopColor: end === 'upper' ? 'primary.main' : 'divider' }}>
+      return <Box key={end} sx={{ ...signalResultSurface }}>
         <Typography sx={smallText}>{end === 'lower' ? 'Lower signal bound' : 'Upper signal bound'}</Typography>
-        <Typography component="output" data-testid={`hierarchy-signal-${end}`} sx={{ display: 'block', fontSize: { xs: 22, sm: 28 }, lineHeight: 1.25,
-          fontWeight: 700, color: end === 'upper' ? 'primary.light' : 'text.primary', fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}>{boundedPercent(data.signal)}</Typography>
+        <Typography component="output" data-testid={`hierarchy-signal-${end}`} sx={{ ...signalType.result, display: 'block', color: end === 'upper' ? 'primary.light' : 'text.primary' }}>{boundedPercent(data.signal)}</Typography>
         {separation && <Typography sx={{ ...smallText, mt: .35 }}>
           {end === 'lower' ? 'Upper separation bound' : 'Lower separation bound'} · {formatDistance(end === 'lower' ? separation.max : separation.min)}
         </Typography>}
@@ -107,7 +107,7 @@ export default function HierarchicalSignalBounds({ links, direct, kerbalism, for
       {single && <Typography sx={{ fontSize: 12, mt: .25 }}>Maximum antenna range <Box component="output" data-testid="signal-range" sx={{ fontWeight: 700 }}>{formatDistance(single.hop.maximumRangeM)}</Box></Typography>}
     </Alert>
     <Stack direction="row" sx={{ gap: .5, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
-      <SignalSection number={2}>{single ? 'Link performance bounds' : 'Relay chain performance bounds'}</SignalSection>
+      <SignalSection>{single ? 'Signal strength bounds' : 'Relay chain signal bounds'}</SignalSection>
       <Typography sx={smallText}>Conservative · Before blockage</Typography>
     </Stack>
     {performance ? <PerformanceCards bounds={performance} separation={active?.status === 'success' ? active : undefined}
@@ -128,10 +128,12 @@ export default function HierarchicalSignalBounds({ links, direct, kerbalism, for
         <Typography sx={smallText}>Compare both paths at the same orbital positions in Advanced.</Typography>
       </Stack>
     </Box>}
-    <Stack spacing={.9} sx={signalPanel}>
-      <SignalSection number={3}>{single ? 'Conservative orbital bounds' : 'Individual links'}</SignalSection>
+    <Stack spacing={1} sx={{ pt: signalGap.md, borderTop: '1px solid', borderColor: 'divider' }}>
+      <Stack direction="row" sx={{ alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: signalGap.xs }}>
+        <SignalSection>{single ? 'Conservative orbital bounds' : 'Individual links'}</SignalSection>
+        {single && <Typography sx={smallText}>{single.hop.name}</Typography>}
+      </Stack>
       {single ? <>
-        <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{single.hop.name}</Typography>
         {active?.status === 'success' && performance && <>
           <Typography sx={smallText}>Separation {intervalText(formatDistance(active.min), formatDistance(active.max))}</Typography>
           <IntervalBar from={active.min} to={active.max} maximum={Math.max(active.max, single.hop.maximumRangeM)}
@@ -139,7 +141,7 @@ export default function HierarchicalSignalBounds({ links, direct, kerbalism, for
           <Stack direction="row" sx={{ ...smallText, justifyContent: 'space-between', flexWrap: 'wrap', gap: .5 }}>
             <span>0 m</span><span>{formatDistance(Math.max(active.max, single.hop.maximumRangeM))}</span>
           </Stack>
-          <Typography sx={smallText}><Box component="span" sx={{ color: 'warning.light' }}>│</Box> Antenna limit {formatDistance(single.hop.maximumRangeM)}</Typography>
+          <Typography sx={smallText}><Box component="span" sx={{ color: 'warning.light' }}>│</Box> Antenna limit</Typography>
           <Typography sx={smallText}>Raw CommNet signal {performanceText(performance, 'signal')}</Typography>
           {signalBar(performance)}
           <Stack direction="row" sx={{ ...smallText, justifyContent: 'space-between' }}><span>0%</span><span>100%</span></Stack>
@@ -152,7 +154,7 @@ export default function HierarchicalSignalBounds({ links, direct, kerbalism, for
           return <Stack component="li" key={i} direction="row" spacing={.75} sx={{ alignItems: 'start' }}>
             <Box aria-hidden sx={{ px: .65, py: .2, borderRadius: .75, bgcolor: '#73c8fa22', color: 'primary.light', fontSize: 11 }}>{i + 1}</Box>
             <Stack spacing={.4} sx={{ minWidth: 0, flex: 1 }}>
-              <Stack direction="row" sx={{ gap: .5, justifyContent: 'space-between', flexWrap: 'wrap', fontSize: 13, fontWeight: 600, overflowWrap: 'anywhere' }}>
+              <Stack direction="row" sx={{ gap: .5, justifyContent: 'space-between', flexWrap: 'wrap', fontSize: 13, fontWeight: 700, overflowWrap: 'anywhere' }}>
                 <span>{link.hop.name}</span><Box component="span" sx={{ color: 'primary.light' }}>{performanceText(value ?? null, 'signal')}</Box>
               </Stack>
               {value && signalBar(value, true)}
@@ -169,6 +171,6 @@ export default function HierarchicalSignalBounds({ links, direct, kerbalism, for
     </Stack>
     <Typography sx={smallText}>Actual distances may fall within a smaller range. Planets and moons can block the signal, so a connection is not guaranteed.
       {!single && ' Hop extremes may occur in different configurations.'}</Typography>
-    {onOpenAdvanced && <Button size="small" sx={{ alignSelf: 'start' }} onClick={onOpenAdvanced}>Open Advanced</Button>}
+    {onOpenAdvanced && <Button size="small" sx={{ ...signalAction, alignSelf: 'start' }} onClick={onOpenAdvanced}>Open Advanced</Button>}
   </Stack>
 }

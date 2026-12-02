@@ -1,10 +1,10 @@
 import { Box, Link, Stack, Typography } from '@mui/material'
 import type { DataSource } from '../types/planner'
-import { signalPanel } from './signalPanel'
+import { signalDisclosure, signalGap, signalType } from './signalsStyles'
 
 function Topic({ title, children }: { title: string; children: React.ReactNode }) {
   return <Stack component="section" spacing={.6}>
-    <Typography component="h4" sx={{ color: 'text.primary', fontSize: 14, fontWeight: 600 }}>{title}</Typography>
+    <Typography component="h4" sx={{ color: 'text.primary', ...signalType.heading }}>{title}</Typography>
     {children}
   </Stack>
 }
@@ -22,9 +22,10 @@ export default function SignalAssumptions({ hasRelays, kerbalism, alignment, not
     ['Kerbalism', sources.filter(source => source.id.startsWith('commnet-kerbalism-'))],
     ['Real Solar System radio settings', sources.filter(source => source.id.startsWith('commnet-rss-'))],
   ] as const
-  return <Box component="details" sx={{ ...signalPanel, mt: 1, py: 0, fontSize: 13, color: 'text.secondary', '& summary': { cursor: 'pointer', py: .625, color: 'primary.light' } }}>
+  return <Box component="details" id="signals-help" sx={{ ...signalDisclosure, mt: signalGap.lg, color: 'text.secondary' }}>
     <Box component="summary">Signal assumptions and sources</Box>
-    <Stack spacing={1.5} sx={{ pt: 1, pb: 1, '& p': { fontSize: 13, lineHeight: 1.45 } }}>
+    <Stack spacing={1.5} sx={{ pt: 1, pb: 1, '& p': signalType.body }}>
+      <Link href="https://github.com/AntonioToni/ksp-deltav/blob/main/docs/RELAYS.md" target="_blank" rel="noreferrer" sx={{ ...signalType.body, alignSelf: 'start' }}>Relay guide</Link>
       <Topic title="Orbital geometry and sampling">
         <Typography>Actual orbits use pinned Keplerian elements, including eccentricity, inclination, orientation, and phase. The envelope varies sibling orbits independently and uses the same body positions for every hop and the direct link.</Typography>
         <Typography>Alignment is {alignment}. It is a signed difference in the source XY plane, wrapped to 0–360°. The projected directions agree at 0° and 360° and oppose each other at 180°. Swapping the two positions negates the angle modulo 360°.</Typography>
@@ -63,7 +64,7 @@ export default function SignalAssumptions({ hasRelays, kerbalism, alignment, not
       <Topic title="Data sources">
         <Box sx={{ display: 'grid', gap: 1.25, gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' } }}>
           {groups.filter(([, entries]) => entries.length > 0).map(([title, entries]) => <Stack key={title} spacing={.4}>
-            <Typography component="h5" sx={{ fontSize: 13, fontWeight: 600 }}>{title}</Typography>
+            <Typography component="h5" sx={{ ...signalType.secondary, fontWeight: 700 }}>{title}</Typography>
             {entries.map(source => <Link key={source.id} href={source.url} target="_blank" rel="noreferrer" sx={{ fontSize: 12, lineHeight: 1.4, overflowWrap: 'anywhere' }}>{source.title}</Link>)}
           </Stack>)}
         </Box>

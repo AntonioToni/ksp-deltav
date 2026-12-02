@@ -12,7 +12,7 @@ function rangeText(range: MetricRange | null, format: (value: number) => string)
   return min === max ? min : `${min} – ${max}`
 }
 
-export function PathFindings({ results, compact = false }: { results: PathEnvelopeSlice; compact?: boolean }) {
+function PathFindings({ results }: { results: PathEnvelopeSlice }) {
   const { choices, best } = results
   const findings = [
     { text: 'Relays improve usable signal in some samples.', benefit: true, show: choices.strongerRelay > 0 },
@@ -20,10 +20,7 @@ export function PathFindings({ results, compact = false }: { results: PathEnvelo
     { text: 'Both alternatives can be unavailable at the same positions.', benefit: false, show: best.usable < best.checks },
     { text: 'No relay benefit detected in the modeled samples.', benefit: false, show: choices.strongerRelay === 0 && choices.relayBackup === 0 },
   ].filter(item => item.show)
-  if (compact) return <Typography data-testid="signal-relay-benefit" sx={{ fontSize: 12, color: 'text.secondary' }}>
-    {findings.map(item => item.text).join(' ')}
-  </Typography>
-  return <Stack component="ul" spacing={.5} sx={{ my: .5, pl: 0, listStyle: 'none', fontSize: 12, color: 'text.secondary' }}>
+  return <Stack component="ul" data-testid="signal-relay-benefit" spacing={.5} sx={{ my: .5, pl: 0, listStyle: 'none', fontSize: 12, color: 'text.secondary' }}>
     {findings.map(({ text, benefit }) => <Stack component="li" key={text} direction="row" sx={{ gap: .75, alignItems: 'flex-start' }}>
       {benefit ? <CheckCircleOutlineRounded aria-hidden sx={{ fontSize: 15, color: 'success.light' }} /> : <InfoOutlined aria-hidden sx={{ fontSize: 15 }} />}
       <span>{text}</span>

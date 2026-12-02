@@ -1,12 +1,12 @@
 import { useMemo } from 'react'
 import { Alert, Box, Slider, Stack, Typography, useMediaQuery } from '@mui/material'
+import { signalResultSurface, signalType } from './signalsStyles'
 import type { OrbitalSignalInput } from '../types/orbital'
 import { prepareOrbitalPath, type DatedPathSample } from '../utils/orbitalSignals'
 import { chooseBestPath, combineSignalPath, evaluatePathHop, type PathRadio, type PathSelectionMode } from '../utils/signalPath'
 import type { CalendarKind } from '../utils/gameTime'
 import { pathPercent, pathRate } from '../utils/formatPathMetrics'
 import { phone } from '../responsive'
-import { signalPanel } from './signalPanel'
 
 function evaluate(sample: Extract<DatedPathSample, { status: 'success' }>, radio: PathRadio) {
   const links = sample.links.map((link, i) => evaluatePathHop(radio.hops[i]!, link.distanceM, radio.kerbalism, link.blockers.length > 0))
@@ -72,8 +72,8 @@ export default function SignalPathSimulation({ input, pathIds, radio, mode, date
 
   return <Stack spacing={.75} sx={{ minWidth: 0 }} data-testid="signal-path-simulation" data-path-mode={mode} data-selected-path={choice}>
     <Typography role="status" sx={{ fontSize: 13, color: performance.inRange && !selectedUnknown ? 'success.main' : 'warning.light' }}>{status}{best && selectedUnknown && ' · local visibility unknown'}</Typography>
-    <Box sx={{ ...signalPanel, p: 1, fontSize: 12, overflowWrap: 'anywhere' }}>
-      <Typography sx={{ fontSize: 14, fontWeight: 600 }} data-testid="signal-simulated-route">{selectedTitle} {pathPercent(performance.signal)} · Direct {pathPercent(direct.signal)}</Typography>
+    <Box sx={{ ...signalResultSurface, ...signalType.caption }}>
+      <Typography sx={{ ...signalType.body, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }} data-testid="signal-simulated-route">{selectedTitle} {pathPercent(performance.signal)} · Direct {pathPercent(direct.signal)}</Typography>
       {radio.kerbalism && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
         {choice === 'relay' || !best ? 'Weakest-hop efficiency' : 'Transmission efficiency'} {performance.efficiency === null ? 'Unknown' : pathPercent(performance.efficiency)} · Science {pathRate(performance.science)} · Direct {pathRate(direct.science)}
       </Typography>}
@@ -94,8 +94,8 @@ export default function SignalPathSimulation({ input, pathIds, radio, mode, date
         </Box>
       })}
     </Stack>
-    <Box sx={{ ...signalPanel, p: 1 }}>
-      <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{chartLabel} {isDate ? 'over time' : 'across selected positions'}</Typography>
+    <Box sx={signalResultSurface}>
+      <Typography sx={{ fontSize: 13, fontWeight: 700 }}>{chartLabel} {isDate ? 'over time' : 'across selected positions'}</Typography>
       <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{isDate
         ? `${((end - start) / (calendar === 'kerbin' ? 21600 : 86400)).toPrecision(4)} ${calendar === 'kerbin' ? 'Kerbin' : 'Earth'} days · ${bounds.label}`
         : sweepBodyId ? bounds.label : 'The sender stays fixed. Other relays use the reference game time.'}</Typography>

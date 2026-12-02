@@ -3,7 +3,7 @@ import { phoneStyles } from './responsive'
 
 export const surfaces = {
   canvas: '#080d17',
-  sky: '#101827',
+  map: '#080f21',
   header: '#0d131f',
   inset: '#0e1623',
   panel: '#111a28',

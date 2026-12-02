@@ -403,7 +403,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }
       await combo(page, label).scrollIntoViewIfNeeded()
       await onScreen(combo(page, label), page)
     }
-    await signal(page).getByRole('heading', { name: 'Interplanetary signals', exact: true }).scrollIntoViewIfNeeded()
+    await signal(page).getByRole('heading', { name: 'Link setup', exact: true }).scrollIntoViewIfNeeded()
     if (testInfo.project.name === 'desktop') await page.screenshot({ path: `/tmp/signals-controls-${viewport.width}.png`, animations: 'disabled' })
     for (const id of ['signals-orbit-diagram', 'signals-strength-chart']) {
       await metric(page, id).scrollIntoViewIfNeeded()

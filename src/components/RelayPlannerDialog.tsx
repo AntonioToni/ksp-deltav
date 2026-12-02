@@ -34,6 +34,7 @@ import RelayNetworkAssumptions, { NetworkDetails } from './RelayNetworkAssumptio
 import { SignalSection } from './SignalEnvelope'
 import { AlignmentText } from './SignalAlignmentMetrics'
 import { signalPanel } from './signalPanel'
+import { signalAction, signalType } from './signalsStyles'
 import DeploymentDiagram from './DeploymentDiagram'
 import { DeploymentFieldGuide, DeploymentInstructions, DeploymentPlan, DeploymentValidity } from './RelayDeploymentResults'
 import InterplanetaryPlanner from './InterplanetaryPlanner'
@@ -436,10 +437,11 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
       [phoneSheet]: { flexWrap: 'nowrap', flexShrink: 0, lineHeight: 1.2, gap: .5 },
       [`@media ${shortLandscape}`]: { py: .25 },
     }}>
-      <Box component="span" id="relay-planner-heading" sx={{ flex: 1, minWidth: 0 }}>CommNet relay planner</Box>
+      <Box component="span" id="relay-planner-heading" sx={{ flex: 1, minWidth: 0, ...(tab === 'signals' ? signalType.title : {}),
+        ...(tab === 'signals' && { '@media (max-width: 359px)': { fontSize: 18 } }) }}>CommNet relay planner</Box>
       <Box sx={{ order: { xs: 2, sm: 1 }, flexBasis: { xs: '100%', sm: 'auto' }, display: 'flex', justifyContent: 'flex-end',
         [phoneSheet]: { order: 1, flex: '0 0 auto' } }}>
-        <ToggleButtonGroup exclusive size="small" aria-label="Relay planner mode" value={mode} onChange={(_, value: RelayMode | null) => { if (value) changeMode(value) }} sx={{ '& .MuiToggleButton-root': { minHeight: 32, px: 1.25, py: .5, fontSize: 12, textTransform: 'none', [phoneStyles]: { minHeight: 40, px: .85 } } }}>
+        <ToggleButtonGroup exclusive size="small" aria-label="Relay planner mode" value={mode} onChange={(_, value: RelayMode | null) => { if (value) changeMode(value) }} sx={{ '& .MuiToggleButton-root': { minHeight: 32, px: 1.25, py: .5, fontSize: 12, textTransform: 'none', [phoneStyles]: { minHeight: tab === 'signals' ? 44 : 40, px: .85 } } }}>
           <ToggleButton value="basic">Basic</ToggleButton><ToggleButton value="advanced">Advanced</ToggleButton>
         </ToggleButtonGroup>
       </Box>
@@ -664,7 +666,14 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
       </Box>}
     </DialogContent>
     <DialogActions sx={{ px: 1.5, py: .5, justifyContent: 'space-between', borderTop: '1px solid', borderColor: 'divider' }}>
-      <Link href="https://github.com/AntonioToni/ksp-deltav/blob/main/docs/RELAYS.md" target="_blank" rel="noreferrer" sx={{ fontSize: 13 }}>Relay guide</Link>
+      {tab === 'signals' ? <Button size="small" sx={signalAction} onClick={() => {
+        const help = tabScroll.current?.querySelector<HTMLDetailsElement>('#signals-help')
+        if (!help) return
+        help.open = true
+        const summary = help.querySelector('summary')
+        summary?.focus({ preventScroll: true })
+        summary?.scrollIntoView({ block: 'start' })
+      }}>Help &amp; sources</Button> : <Link href="https://github.com/AntonioToni/ksp-deltav/blob/main/docs/RELAYS.md" target="_blank" rel="noreferrer" sx={{ fontSize: 13 }}>Relay guide</Link>}
       <Button size="small" variant="contained" onClick={onClose} sx={{ minHeight: 34, px: 2, fontSize: 12 }}>Close</Button>
     </DialogActions>
     {customEdit && <Dialog open fullWidth maxWidth="xs" aria-labelledby="network-custom-antenna-title" onClose={() => setCustomEdit(null)}>

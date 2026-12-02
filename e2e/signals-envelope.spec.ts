@@ -23,7 +23,7 @@ async function option(page: Page, name: string) {
 test('starts with an orbital envelope, and graph input explores ranges independently of date', async ({ page }) => {
   await openSignals(page)
   const planner = dialog(page)
-  for (const title of ['Link configuration', 'Expected link performance', 'Orbital signal envelope']) {
+  for (const title of ['Link setup', 'Signal strength', 'Orbital signal range']) {
     await expect(planner.getByRole('heading', { name: title })).toBeVisible()
   }
   await expect(planner.getByTestId('signal-envelope-suitability')).toContainText('Full orbital range')
@@ -139,3 +139,34 @@ for (const viewport of [{ width: 1920, height: 980 }, { width: 2560, height: 134
     await expect(dialog(page).getByRole('button', { name: 'Close', exact: true })).toBeInViewport()
   })
 }
+
+test('keeps Signals controls and results reachable across the layout breakpoints', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('/commnet')
+  const planner = dialog(page)
+  await planner.getByRole('tab', { name: 'Signals', exact: true }).click()
+  const setup = planner.getByRole('heading', { name: 'Link setup', exact: true })
+  const results = planner.getByRole('region', { name: 'Signal results' })
+  const shortcut = planner.getByRole('button', { name: 'View results', exact: true })
+  const antenna = planner.getByRole('combobox', { name: 'Duna antenna', exact: true })
+  await expect(antenna).toHaveText('RA-100')
+  expect((await antenna.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  await antenna.press('Enter')
+  await expect(page.getByRole('listbox')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(antenna).toBeFocused()
+  await shortcut.press('Enter')
+  await expect(results).toBeFocused()
+  await expect(results.getByRole('heading', { name: 'Signal strength', exact: true })).toBeInViewport()
+
+  for (const [width, height] of [[599, 812], [600, 812], [667, 375], [849, 768], [850, 768]]) {
+    await page.setViewportSize({ width, height })
+    await expect(setup).toBeVisible()
+    await expect(results.getByRole('heading', { name: 'Signal strength', exact: true })).toBeVisible()
+    const content = planner.locator('.MuiDialogContent-root')
+    expect(await content.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+    if (width < 850) await expect(shortcut).toBeVisible()
+    else await expect(shortcut).toBeHidden()
+  }
+})

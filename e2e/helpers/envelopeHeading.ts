@@ -1,7 +1,7 @@
 import { expect, type Locator } from '@playwright/test'
 
 export async function expectMetricBesideHeading(planner: Locator, metricLabel: string, desktop: boolean) {
-  const heading = planner.getByRole('heading', { name: 'Orbital signal envelope' })
+  const heading = planner.getByRole('heading', { name: 'Orbital signal range' })
   const metrics = planner.getByRole('group', { name: metricLabel, exact: true })
   await expect(metrics).toBeVisible()
   const title = (await heading.boundingBox())!

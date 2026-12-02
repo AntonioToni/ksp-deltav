@@ -5,6 +5,7 @@ import { envelopePerformance, type EnvelopeScienceSettings } from '../utils/sign
 import SignalAlignmentMetrics, { AlignmentText } from './SignalAlignmentMetrics'
 import { phone } from '../responsive'
 import { signalPanel } from './signalPanel'
+import { signalResultSurface, signalToggle, signalType } from './signalsStyles'
 import { formatScienceRateBitsPerSecond } from '../utils/formatScienceRate'
 
 const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 })
@@ -31,8 +32,9 @@ function signalDistanceText(value: number) {
 }
 
 
-export function SignalSection({ number, children }: { number: number; children: React.ReactNode }) {
-  return <Stack component="h4" direction="row" sx={{ m: 0, gap: .75, alignItems: 'center', fontSize: 14, fontWeight: 600 }}>
+export function SignalSection({ number, children }: { number?: number; children: React.ReactNode }) {
+  if (number === undefined) return <Typography component="h3" sx={{ ...signalType.heading, m: 0 }}>{children}</Typography>
+  return <Stack component="h4" direction="row" sx={{ m: 0, gap: .75, alignItems: 'center', fontSize: 14, fontWeight: 700 }}>
     <Box component="span" aria-hidden="true" sx={{ bgcolor: '#73c8fa22', color: 'primary.main', borderRadius: .75, minWidth: 23, py: .25, textAlign: 'center', fontSize: 12 }}>{number}</Box>
     {children}
   </Stack>
@@ -64,7 +66,7 @@ export function PendingSignalEnvelope({ kerbalism }: { kerbalism: boolean }) {
   // results and controls so they don't move the centered dialog on arrival.
   return <Box sx={{ display: 'grid' }}>
     <Box sx={signalPanel} role="status">
-      <SignalSection number={3}>Orbital signal envelope</SignalSection>
+      <SignalSection>Orbital signal range</SignalSection>
       <Typography sx={{ mt: 1, fontSize: 13, color: 'text.secondary' }}>Calculating orbital configurations…</Typography>
     </Box>
     <Box aria-hidden sx={{
@@ -144,16 +146,16 @@ export default function SignalEnvelope({ envelope, maximumRangeM, exponent, scie
       <strong>Poor worst-case performance.</strong> {poorSignal ? 'Signal below 5%.' : ''} {poorScience ? 'Science rate below 1 B/s.' : ''}
     </Alert>}
     <Stack direction="row" sx={{ gap: .5, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
-      <SignalSection number={2}>Expected link performance</SignalSection>
-      <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Before occlusion</Typography>
+      <SignalSection>Signal strength</SignalSection>
+      <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>Sampled · Before blockage</Typography>
     </Stack>
     <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1 }}>
       {(['worst', 'best'] as const).map(key => {
         const data = evaluated[key]
-        return <Box key={key} sx={{ ...signalPanel, borderTop: '2px solid', borderTopColor: key === 'best' ? 'success.main' : 'divider' }}>
-          <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{key === 'best' ? 'Best case · closest' : 'Worst case · farthest'}</Typography>
-          <Typography component="output" data-testid={`envelope-${key}-signal`} sx={{ display: 'block', fontWeight: 700, color: key === 'best' ? 'success.main' : 'text.primary', fontSize: { xs: 24, sm: 29 }, lineHeight: 1.25 }}>{signalStrengthText(data.signal)}</Typography>
-          {data.science !== null && <Typography component="output" data-testid={`envelope-${key}-science`} sx={{ display: 'block', fontSize: 14, color: 'primary.main', fontWeight: 600, overflowWrap: 'anywhere' }}>{formatScienceRateBitsPerSecond(data.science)}</Typography>}
+        return <Box key={key} sx={{ ...signalResultSurface }}>
+          <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>{key === 'best' ? 'Best case · closest' : 'Worst case · farthest'}</Typography>
+          <Typography component="output" data-testid={`envelope-${key}-signal`} sx={{ ...signalType.result, display: 'block', color: key === 'best' ? 'success.main' : 'text.primary' }}>{signalStrengthText(data.signal)}</Typography>
+          {data.science !== null && <Typography component="output" data-testid={`envelope-${key}-science`} sx={{ display: 'block', fontSize: 14, color: 'primary.main', fontWeight: 700, overflowWrap: 'anywhere' }}>{formatScienceRateBitsPerSecond(data.science)}</Typography>}
           <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: .5 }}>
             {signalDistanceText(envelope[key === 'best' ? 'closest' : 'farthest'].distanceM)}
             {data.efficiency !== null && ` · ${signalStrengthText(data.efficiency)} efficiency`}
@@ -162,19 +164,17 @@ export default function SignalEnvelope({ envelope, maximumRangeM, exponent, scie
       })}
     </Box>
     {scienceUnavailable && <Typography sx={{ fontSize: 12, color: 'warning.light' }}>Science rate unavailable. {scienceUnavailable}</Typography>}
-    <Box sx={signalPanel} data-testid="alignment-graph-panel">
+    <Box sx={signalResultSurface} data-testid="alignment-graph-panel">
       <Stack direction="row" sx={{ flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: .75 }}>
-        <SignalSection number={3}>Orbital signal envelope</SignalSection>
+        <SignalSection>Orbital signal range</SignalSection>
         {exponent !== undefined && <ToggleButtonGroup value={activeMetric} exclusive size="small" aria-label="Envelope metric" onChange={(_, value: Metric | null) => { if (value) setMetric(value) }}
-          sx={{ ml: 'auto', flexShrink: 0, '& .MuiToggleButton-root': { minHeight: 32, px: 1, textTransform: 'none', fontSize: 12 } }}>
+          sx={{ ...signalToggle, ml: 'auto', maxWidth: '100%' }}>
           <ToggleButton value="signal">Signal</ToggleButton>
           <ToggleButton value="efficiency">Efficiency</ToggleButton>
           <ToggleButton value="science" disabled={evaluated.best.science === null}>Science</ToggleButton>
         </ToggleButtonGroup>}
       </Stack>
-      <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: .5 }}>
-        {envelope.geometry === 'circular' ? 'Circular reference orbits' : 'Estimated range across orbital configurations'} · before blockage
-      </Typography>
+      {envelope.geometry === 'circular' && <Typography sx={{ ...signalType.caption, color: 'text.secondary', mt: .5 }}>Circular reference orbits</Typography>}
       <Box component="svg" role="img" aria-label={`${metricLabel[activeMetric]} envelope before obstruction, from 0 to 360 degrees`} aria-describedby={`${gradient}-description`}
         viewBox={`0 0 ${grid.width} ${chartHeight(grid)}`} data-testid="orbital-envelope-chart" data-metric={activeMetric}
         onClick={event => {
@@ -208,7 +208,7 @@ export default function SignalEnvelope({ envelope, maximumRangeM, exponent, scie
         {envelope.centerRadiusM !== null && <span><Box component="span" sx={{ color: '#e7bd7b' }}>▰</Box> Possible blockage by {envelope.centerName}</span>}
       </Stack>
       <Stack direction="row" sx={{ mt: 1, pt: .75, borderTop: '1px solid', borderColor: 'divider', alignItems: 'center', justifyContent: 'space-between', fontSize: 13 }}>
-        <Box component="label" htmlFor="envelope-alignment" sx={{ fontWeight: 600 }}>Explore orbital alignment</Box>
+        <Box component="label" htmlFor="envelope-alignment" sx={{ fontWeight: 700 }}>Explore orbital alignment</Box>
         <Box component="output" sx={{ color: 'primary.main' }}>{alignment}°</Box>
       </Stack>
       <Slider id="envelope-alignment" data-testid="envelope-alignment-control" aria-label="Explore orbital alignment" min={0} max={360} step={1} value={alignment}
@@ -224,6 +224,6 @@ export default function SignalEnvelope({ envelope, maximumRangeM, exponent, scie
         <AlignmentText value={blockageMessages[blockage]} alternatives={Object.values(blockageMessages)} />
       </Typography>
     </Box>
-    <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Sampled alignments have no time or probability axis. Yellow marks possible blockage. A clear band does not establish visibility.</Typography>
+    <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>Local visibility is outside this model.</Typography>
   </Stack>
 }
