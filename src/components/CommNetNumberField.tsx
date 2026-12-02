@@ -56,7 +56,8 @@ export default function CommNetNumberField({ label, value, onChange, unit, unitS
     }}
     slotProps={{
       htmlInput: grouped ? {
-        'aria-label': label, 'aria-describedby': descriptionId,
+        'aria-label': label,
+        ...(descriptionId ? { 'aria-describedby': descriptionId } : {}),
         // Some mobile decimal keyboards have no minus key.
         inputMode: min !== undefined && min >= 0 ? 'decimal' : 'text',
       } : { 'aria-label': label, min, max, step: 'any' },

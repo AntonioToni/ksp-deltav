@@ -91,7 +91,7 @@ export default function DeploymentDiagram({ input, result, bodyName, bodyColor }
       <desc id={`${prefix}-description`}>
         {`The body is at one focus of the carrier ellipse. The target orbit and carrier meet at the ${sharedName.toLowerCase()}, where relays are released and circularized. Body and orbits use one scale; markers are enlarged. Body radius ${distance(input.body.radiusM)}. Target altitude ${distance(input.altitudeM)} and period ${period(result.orbitalPeriodS)}. Carrier semi-major axis ${distance(deployment.semiMajorAxisM)}, periapsis altitude ${distance(deployment.periapsisAltitudeM)}, apoapsis altitude ${distance(deployment.apoapsisAltitudeM)}, and period ${period(deployment.carrierPeriodS)}. The first-to-last release duration is ${period(deployment.deploymentDurationS)}. Carrier injection uses ${number.format(deployment.injectionDeltaVMps)} m/s; each relay circularizes with ${number.format(deployment.relayCircularizationDeltaVMps)} m/s. The carrier marker is a static illustrative position, not a simulated time. ${deployment.issues.join(' ')}`}
         {bodyRadius < 24 && ` ${bodyName} is at the center cross.`}
-        {outsideBoundaries.length > 0 && ` Boundaries outside the diagram still apply: ${outsideBoundaries.map(boundary => boundary.name).join(', ')}.`}
+        {outsideBoundaries.length > 0 && ` The limits for ${outsideBoundaries.map(boundary => boundary.name.toLowerCase()).join(', ')} still apply outside the diagram.`}
       </desc>
       {shownBoundaries.map(boundary => <circle key={boundary.kind} cx={centerX} cy={centerY} r={boundary.radiusM * scale}
         fill={boundary.kind === 'atmosphere' ? '#88adc708' : 'none'} stroke={boundary.color} strokeWidth={1} strokeOpacity={.65} strokeDasharray={boundary.dash}
