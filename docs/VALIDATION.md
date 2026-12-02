@@ -120,6 +120,50 @@ is outside the body-centre model. This comparison does not establish
 automatic route selection, obstruction timing, or bottleneck behavior
 when a downstream hop is slower than the first.
 
+### Downstream-limited local relay — 2 December 2026
+
+At Y9 D254 01:07:24 (UT 79,081,644 s), the Duna Exploratory Lander
+reported Duna Exploratory Relay as its next target, DSN connected, a
+100.00% local signal and a 23.48 kB/s science rate. The lander carried
+two Communotron 88-88 antennas, each rated 100 Gm. The relay retained
+its two 15 Gm RA-15 antennas.
+
+The planner's Duna → Duna → Kerbin configuration showed the lander's
+combined power (168.179 Gm), relay combined power (25.227 Gm),
+local maximum antenna range (65.136 Gm), and full-strength sender rate
+(780 kB/s with 1.5× Antenna speed). It correctly left the local
+separation and complete route performance unknown: a shared body centre
+cannot locate a surface craft and a separate orbiting relay.
+
+The downstream hop was therefore checked separately at the same displayed
+UT, using Duna → Kerbin, two RA-15s, DSN level 3 (250 Gm),
+Kerbalism + CommNet, Actual orbits and the same damping/rate settings
+as above.
+
+| Measurement | Observed in game | Planner |
+| --- | ---: | ---: |
+| Lander → relay raw signal | 100.00% | Unknown |
+| Relay → DSN centre separation | Not measured | 30.223 Gm |
+| Relay → DSN raw signal | Not measured | 67.57% |
+| Relay → DSN transmission efficiency | Not measured | 9.49% |
+| Lander science rate / predicted downstream rate | 23.48 kB/s | 23.478 kB/s |
+
+**Disposition:** The calculated downstream rate rounds to the displayed
+lander science rate. This is consistent with a downstream bottleneck
+rather than the near-full-strength local hop, complementing the
+first-hop-limited Moho relay comparison. The 780 kB/s figure is the
+lander's full-strength potential, not an independently measured local
+hop rate. The relay's contemporaneous in-game signal and science rate,
+local distance, and exact downstream route were not separately measured.
+This is a component-level comparison and indirect support for downstream
+rate limiting, not a successful full-chain simulation of a same-body hop.
+No calculation change was indicated.
+
+The comparison also exposed misleading guidance to enter a manual distance
+in Advanced for a same-body relay hop. Manual link distance currently
+supports single links only; the wording was corrected without extending
+the relay-chain geometry model.
+
 ## Reference data checked
 
 | Dataset | Pinned source | Comparison |
