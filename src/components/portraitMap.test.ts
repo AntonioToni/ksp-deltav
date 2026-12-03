@@ -3,9 +3,11 @@ import { opmPack } from '../data/opm'
 import { rssPack } from '../data/rss'
 import { stockPack } from '../data/stock'
 import { opmKcalbelohNoWormholesPack, opmKcalbelohPack, stockKcalbelohNoWormholesPack, stockKcalbelohPack } from '../data/kcalbeloh'
-import { connectionPoints, createMapLayout, packForMapRegion, type Point } from './mapLayout'
+import { arrowPosition, connectionPoints, createMapLayout, maneuverPoints, packForMapRegion, type Point } from './mapLayout'
 import { mapModeForViewport, mapViewportFit, phoneOverviewMode } from './mapViewport'
 import { mapUnderpasses, segmentCrossing } from './mapCrossings'
+import { atmosphericArrowIcon } from './atmosphericArrowStyle'
+import { getAerobrakingEdges } from '../utils/aerobraking'
 
 function distanceFromBand(point: Point, from: Point, to: Point) {
   const dx = to.x - from.x, dy = to.y - from.y
@@ -101,6 +103,48 @@ describe('phone planetary schematics', () => {
         }
       }
     }
+  })
+
+  it.each([stockPack, opmPack, rssPack, stockKcalbelohPack, opmKcalbelohPack])('spaces $id bands without resizing the markers', pack => {
+    for (const mode of ['phone', 'phone-stacked', 'short'] as const) {
+      const original = createMapLayout(pack, mode)
+      const spaced = createMapLayout(pack, mode, true)
+      expect(spaced.radius).toBe(original.radius)
+      expect(spaced.hitRadius).toBe(original.hitRadius)
+      expect(spaced.nodeFontSize).toBe(original.nodeFontSize)
+      expect(spaced.labelFontSize).toBe(original.labelFontSize)
+      expect([...spaced.nodePositions.keys()]).toEqual([...original.nodePositions.keys()])
+      const nodes = new Map(pack.nodes.map(node => [node.id, node]))
+      for (const edge of getAerobrakingEdges(pack).filter(edge => !edge.directTransfer)) {
+        const points = maneuverPoints(edge, spaced, pack)
+        const previous = maneuverPoints(edge, original, pack)
+        expect(points).toEqual(previous.map(({ x, y }) => ({ x: x * 1.25, y: y * 1.25 })))
+        expect(points[0]).toEqual(spaced.nodePositions.get(edge.from))
+        expect(points.at(-1)).toEqual(spaced.nodePositions.get(edge.to))
+        const reversed = connectionPoints(nodes.get(edge.to)!, nodes.get(edge.from)!, spaced, pack)
+        expect(reversed).toEqual(points.toReversed())
+
+        // The entire arrow must fit between the two circles on local bands.
+        if (points.length !== 2) continue
+        const arrow = arrowPosition(points)!
+        for (const [id, point] of [[edge.from, points[0]!], [edge.to, points[1]!]] as const) {
+          const radius = spaced.radius + (id === spaced.hubId && spaced.mode !== 'portrait' ? 9 : 0)
+          expect(Math.hypot(arrow.x - point.x, arrow.y - point.y) - atmosphericArrowIcon.width / 2,
+            `${pack.id} ${mode} ${edge.id}`).toBeGreaterThan(radius + .75)
+        }
+      }
+    }
+  })
+
+  it.each([stockKcalbelohPack, opmKcalbelohPack])('keeps the enlarged $id landscape hub clear of the capture arrow', pack => {
+    const layout = createMapLayout(pack, 'compact', true)
+    const edge = pack.maneuvers.find(({ from, to }) => from === layout.hubId && to === 'stock:kerbin:orbit')!
+    const points = maneuverPoints(edge, layout, pack)
+    const marker = arrowPosition(points)!
+    const hub = layout.nodePositions.get(layout.hubId!)!
+    const hubFocusRadius = layout.radius + 9 + 7
+    expect(Math.hypot(marker.x - hub.x, marker.y - hub.y) - atmosphericArrowIcon.width / 2)
+      .toBeGreaterThan(hubFocusRadius)
   })
 
   it('marks a crossing without cutting a real shared junction', () => {

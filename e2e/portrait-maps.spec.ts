@@ -81,6 +81,33 @@ for (const { name, from, to, count, budget } of routes) {
   })
 }
 
+test('keeps the home capture and landing arrows clear on a narrow phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('./')
+
+  const map = page.locator('svg[data-map-presentation]')
+  await expect(map).toHaveAttribute('data-map-mode', 'phone')
+  const geometry = await map.evaluate(svg => {
+    const points = ['encounter', 'orbit', 'surface'].map(kind => {
+      const node = svg.querySelector<SVGGElement>(`[data-node-id="stock:kerbin:${kind}"]`)!
+      const circle = node.querySelector<SVGCircleElement>('.state-circle')!
+      return { y: node.transform.baseVal.getItem(0).matrix.f, radius: circle.r.baseVal.value }
+    })
+    return { gaps: [points[1]!.y - points[0]!.y, points[2]!.y - points[1]!.y], radii: points.map(point => point.radius) }
+  })
+  expect(geometry.gaps).toEqual([82.5, 82.5])
+  expect(geometry.radii).toEqual([28, 28, 28])
+
+  for (const [edge, status] of [
+    ['stock:kerbin:encounter->stock:kerbin:orbit', 'available'],
+    ['stock:kerbin:orbit->stock:kerbin:surface', 'enabled'],
+  ]) {
+    await map.locator(`[data-aerobraking-edge="${edge}"] path`).hover()
+    await expect(page.getByRole('tooltip').filter({ hasText: `Atmospheric braking ${status}` })).toBeVisible()
+  }
+})
+
 const departures = [
   { pack: 'Stock', home: 'stock:kerbin', destination: 'stock:duna:surface' },
   { pack: 'OPM', home: 'stock:kerbin', destination: 'opm:tal:surface' },

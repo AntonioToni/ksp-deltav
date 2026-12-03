@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useMemo, useState } from 'react'
 import { keyframes } from '@emotion/react'
-import { Box, Button, IconButton, ListSubheader, MenuItem, TextField, Tooltip, Typography } from '@mui/material'
+import { Box, Button, IconButton, ListSubheader, MenuItem, TextField, Tooltip, Typography, useMediaQuery } from '@mui/material'
 import AddRounded from '@mui/icons-material/AddRounded'
 import RemoveRounded from '@mui/icons-material/RemoveRounded'
 import FitScreenRounded from '@mui/icons-material/FitScreenRounded'
@@ -14,7 +14,7 @@ import type { AtmosphericAdjustment } from '../utils/atmosphericAssistance'
 import { createRouteFlow } from './routeFlow'
 import { mapUnderpasses } from './mapCrossings'
 import { surfaces } from '../theme'
-import { phoneStyles } from '../responsive'
+import { phoneSheetQuery, phoneStyles } from '../responsive'
 import { useMapCamera } from './useMapCamera'
 import { atmosphericArrowColors, atmosphericArrowPath } from './atmosphericArrowStyle'
 
@@ -76,15 +76,16 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
   }
   const visiblePack = useMemo(() => packForMapRegion(pack, regionId), [pack, regionId])
   const wideLayout = useMemo(() => createMapLayout(visiblePack, 'wide'), [visiblePack])
+  const mobile = useMediaQuery(`${phoneSheetQuery}, (max-width: 1000px) and (orientation: landscape) and (pointer: coarse)`)
   const phoneOverviews = useMemo(() => wideLayout.presentation === 'overview' ? {
-    side: createMapLayout(visiblePack, 'phone'), stacked: createMapLayout(visiblePack, 'phone-stacked'),
+    side: createMapLayout(visiblePack, 'phone', true),
+    stacked: createMapLayout(visiblePack, 'phone-stacked', true),
   } : undefined, [wideLayout, visiblePack])
   const layout = useMemo(() => {
-    if (mode === 'wide') return wideLayout
     if (phoneOverviews && mode === 'phone') return phoneOverviews.side
     if (phoneOverviews && mode === 'phone-stacked') return phoneOverviews.stacked
-    return createMapLayout(visiblePack, mode)
-  }, [visiblePack, mode, wideLayout, phoneOverviews])
+    return mode === 'wide' && !mobile ? wideLayout : createMapLayout(visiblePack, mode, mobile)
+  }, [visiblePack, mode, wideLayout, phoneOverviews, mobile])
   const phone = mode === 'phone' || mode === 'phone-stacked'
   const portrait = mode === 'portrait' || phone
   const { viewport: container, svg, limit, zoomIn, zoomOut, fit } = useMapCamera(layout, wideLayout, regionId)
