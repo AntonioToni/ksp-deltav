@@ -99,7 +99,7 @@ for (const viewport of [
     await centralControlsFit(page)
     await button(page, 'Clear route').click()
     await expect(total(page)).toHaveCount(0)
-    await expect(missionModeButton(page, 'one-way')).toHaveAttribute('aria-pressed', 'true')
+    await expect(missionModeButton(page, 'return-only')).toHaveAttribute('aria-pressed', 'true')
     await centralControlsFit(page)
   })
 }

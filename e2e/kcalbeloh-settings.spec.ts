@@ -210,6 +210,10 @@ test('retains local allowances but requires a new wormhole budget after disablin
   await field(page, wormholeLink).fill('1000')
   await applyAllowances(page)
   await expect(total(page)).toHaveText('12,900 m/s')
+  await button(page, 'Clear route').click()
+  await expect(total(page)).toHaveCount(0)
+  await plan(page, 'stock:kerbin:surface', 'kcalbeloh:sera:surface')
+  await expect(total(page)).toHaveText('12,900 m/s')
 })
 
 test('exports the portal-free topology and imports it only after choosing a custom pack ID', async ({ page }) => {

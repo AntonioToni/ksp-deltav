@@ -137,7 +137,7 @@ test('preserves shared endpoints and mission options across packs while clearing
   await expect(page.getByTestId('route-total')).toHaveCount(0)
 })
 
-test('clears mission options without changing the active planet pack', async ({ page }) => {
+test('clears endpoints while keeping the active pack, trip mode and reserve', async ({ page }) => {
   await packButton(page, 'OPM').click()
   await node(page, 'stock:kerbin:surface').click()
   await node(page, 'opm:tekto:surface').click()
@@ -149,9 +149,9 @@ test('clears mission options without changing the active planet pack', async ({ 
   await setBreakdown(page, true)
   await page.getByRole('button', { name: 'Clear route', exact: true }).click()
   await expect(packButton(page, 'OPM')).toHaveAttribute('aria-pressed', 'true')
-  await expect(missionModeButton(page, 'one-way')).toHaveAttribute('aria-pressed', 'true')
+  await expect(missionModeButton(page, 'round-trip')).toHaveAttribute('aria-pressed', 'true')
   await expect(breakdownDisclosure(page)).toHaveAttribute('aria-expanded', 'false')
-  await expect(page.getByRole('slider', { name: 'Delta-V reserve', exact: true })).toHaveAttribute('aria-valuenow', '0')
+  await expect(page.getByRole('slider', { name: 'Delta-V reserve', exact: true })).toHaveAttribute('aria-valuenow', '20')
   await expect(page.getByTestId('route-total')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Choose origin', exact: true })).toContainText('Select origin')
   await expect(page.getByRole('button', { name: 'Choose destination', exact: true })).toContainText('Select destination')
@@ -230,7 +230,7 @@ for (const viewport of [
     await setBreakdown(page, true)
     await page.getByRole('button', { name: 'Clear route', exact: true }).click()
     await expect(breakdownDisclosure(page)).toHaveAttribute('aria-expanded', 'false')
-    await expect(missionModeButton(page, 'one-way')).toHaveAttribute('aria-pressed', 'true')
+    await expect(missionModeButton(page, 'round-trip')).toHaveAttribute('aria-pressed', 'true')
   })
 }
 
@@ -267,7 +267,7 @@ for (const viewport of [
     }
     await setBreakdown(page, false)
     await page.getByRole('button', { name: 'Clear route', exact: true }).click()
-    await expect(missionModeButton(page, 'one-way')).toHaveAttribute('aria-pressed', 'true')
+    await expect(missionModeButton(page, 'round-trip')).toHaveAttribute('aria-pressed', 'true')
     await expect(packButton(page, 'OPM')).toHaveAttribute('aria-pressed', 'true')
     await assertOpmFitsScreen(page)
   })

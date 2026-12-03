@@ -7,7 +7,7 @@ import type { CelestialBody, ManeuverEdge, PlanetPack, PlannerGraph, RouteNode }
 import { buildGraph } from './buildGraph'
 import { calculateBudget } from './budget'
 import { findMissionRoute } from './mission'
-import { applyAtmosphericAssistance, getAtmosphericCapabilities, getDefaultAtmosphericPlan, reconcileAtmosphericPlan, type AtmosphericPlan } from './atmosphericAssistance'
+import { applyAtmosphericAssistance, getAtmosphericCapabilities, getDefaultAtmosphericPlan, getEnabledAerobraking, reconcileAtmosphericPlan, type AtmosphericPlan } from './atmosphericAssistance'
 
 const start = 'stock:kerbin:surface'
 const end = 'stock:duna:surface'
@@ -52,6 +52,16 @@ describe('atmospheric capabilities', () => {
     const pack = structuredClone(stockPack)
     pack.maneuvers = pack.maneuvers.filter(candidate => !candidate.id.startsWith('stock:kerbin:') || candidate.kind === 'escape' || candidate.kind === 'ascent')
     expect(getAtmosphericCapabilities(pack).some(({ body }) => body.id === 'stock:kerbin')).toBe(false)
+  })
+
+  it('marks atmospheric assistance as enabled when its configured budget already matches the reference', () => {
+    const pack = structuredClone(stockPack)
+    const descent = edgeId('duna', 'orbit', 'surface')
+    pack.maneuvers.find(candidate => candidate.id === descent)!.deltaV = 0
+    const plan = [{ ...duna(false, true, 0), landingMethod: 'atmospheric' as const }]
+    expect(applyAtmosphericAssistance(buildGraph(pack), pack, plan).adjustments.size).toBe(0)
+    expect(getEnabledAerobraking(pack, plan)).toEqual(new Set([descent]))
+    expect(getEnabledAerobraking(pack, [{ ...plan[0]!, landingMethod: 'custom' }])).toEqual(new Set())
   })
 })
 

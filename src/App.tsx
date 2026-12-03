@@ -33,7 +33,7 @@ import { buildGraph } from './utils/buildGraph'
 import { findMissionRoute, type MissionMode } from './utils/mission'
 import { calculateBudget } from './utils/budget'
 import { readCustomPacks, saveCustomPacks, validateCustomPackAddition } from './utils/customPacks'
-import { applyAtmosphericAssistance, getDefaultAtmosphericPlan, reconcileAtmosphericPlan, type AtmosphericPlan } from './utils/atmosphericAssistance'
+import { applyAtmosphericAssistance, getDefaultAtmosphericPlan, getEnabledAerobraking, reconcileAtmosphericPlan, type AtmosphericPlan } from './utils/atmosphericAssistance'
 import { applyConnectionAllowances, type ConnectionPlan } from './utils/connectionAllowances'
 import { hasPotentialConnectionRoute } from './utils/connectionAvailability'
 import { describeManeuverBasis, summarizeBudgetBasis } from './utils/estimateBasis'
@@ -255,6 +255,7 @@ export default function App() {
   const basisOptions = useMemo(() => ({ customPack: isCustomPack, allowanceEdgeIds, atmosphericPlan }), [isCustomPack, allowanceEdgeIds, atmosphericPlan])
   const basisGroups = useMemo(() => route?.status === 'success' ? summarizeBudgetBasis(route.legs, pack, basisOptions) : [], [route, pack, basisOptions])
   const basisByEdge = useMemo(() => new Map(route?.status === 'success' ? route.legs.map(({ edge }) => [edge.id, describeManeuverBasis(edge, pack, basisOptions)]) : []), [route, pack, basisOptions])
+  const enabledAerobraking = useMemo(() => getEnabledAerobraking(pack, atmosphericPlan), [pack, atmosphericPlan])
   const appliedAerobraking = useMemo(() => new Set(
     [...basisByEdge].filter(([, basis]) => basis.kind === 'ideal').map(([edgeId]) => edgeId),
   ), [basisByEdge])
@@ -452,20 +453,13 @@ export default function App() {
     storeCustomPacks(customPacks.filter(candidate => candidate.id !== id))
   }
 
-  function reset() {
+  function clearRoute() {
     setStartId(null)
     setMapFocusNodeId(null)
     setEndId(null)
     setSelection('start')
     setWaypointIds([])
     setShowStops(false)
-    setRedundancy(0)
-    setAtmosphericPlan(getDefaultAtmosphericPlan(pack, !isCustomPack))
-    setConnectionPlan([])
-    setShowAllowances(false)
-    setShowAtmosphere(false)
-    closeRelays()
-    setMissionMode('one-way')
     resetDetails()
     setBreakdown('closed')
   }
@@ -518,8 +512,8 @@ export default function App() {
           </Box>
         </Stack>
         <Stack direction="row" spacing={{ xs: .5, sm: 1 }} sx={{ alignItems: 'center', minWidth: 0, flexShrink: 0, [phoneStyles]: { '& > :not(style) ~ :not(style)': { ml: .25 } } }}>
-          <Tooltip disableInteractive title={`${assistanceState === 'default' ? 'Using the built-in Kerbin landing default.' : assistanceState === 'custom' ? 'Using your landing or capture choices.' : 'Using reference arrival budgets.'} Choose atmospheric landing, a custom engine-burn budget, or atmospheric orbital capture. Outlined arrows show possible braking. Solid green arrows show assistance used in the mission.`}>
-            <Box role="note" aria-label="Aerobraking legend" aria-description="Outlined arrows show possible atmospheric braking. Solid green arrows show atmospheric assistance used in the mission.">
+          <Tooltip disableInteractive title={`${assistanceState === 'default' ? 'Using the built-in Kerbin landing default.' : assistanceState === 'custom' ? 'Using your landing or capture choices.' : 'Using reference arrival budgets.'} Choose atmospheric landing, a custom engine-burn budget, or atmospheric orbital capture. White arrows show possible atmospheric braking. Green airflow marks assistance enabled in Landing & Capture.`}>
+            <Box role="note" aria-label="Aerobraking legend" aria-description="White arrows show possible atmospheric braking. Green airflow marks assistance enabled in Landing & Capture. The maneuver breakdown identifies assistance used by the mission.">
             <Button aria-label="Landing & Capture" aria-haspopup="dialog" aria-expanded={showAtmosphere} data-assistance-state={assistanceState} onClick={() => openAtmosphere()} sx={{ ...headerButton, color: assistanceState === 'custom' ? 'primary.light' : 'text.primary', bgcolor: assistanceState === 'custom' ? surfaces.selected : undefined }}>
               <ParaglidingRounded sx={{ fontSize: 18 }} />
               <Box component="span">
@@ -560,7 +554,7 @@ export default function App() {
 
       <Box component="main" aria-label="Interactive Delta-V map" sx={{ minHeight: 0, minWidth: 0, overflow: 'hidden', position: 'relative' }}>
         <SpaceBackground />
-        <DeltaVMap key={pack.id} pack={displayPack} startId={startId} endId={endId} waypointIds={waypointIds} focusNodeId={mapFocusNodeId} route={route} adjustments={adjustments} appliedAerobraking={appliedAerobraking} relayPlannerOpen={showRelays} onSelect={selectNode} />
+        <DeltaVMap key={pack.id} pack={displayPack} startId={startId} endId={endId} waypointIds={waypointIds} focusNodeId={mapFocusNodeId} route={route} adjustments={adjustments} enabledAerobraking={enabledAerobraking} appliedAerobraking={appliedAerobraking} relayPlannerOpen={showRelays} onSelect={selectNode} />
       </Box>
 
       <Box component="footer" sx={{ bgcolor: 'background.paper', borderTop: '1px solid', borderColor: 'divider', minWidth: 0 }}>
@@ -667,7 +661,7 @@ export default function App() {
                 }} sx={{ ...routeAction, color: waypointIds.length ? 'success.main' : 'text.secondary', borderColor: 'divider' }}>
                 {selection === 'stop' ? 'Cancel' : <>Stops (<Box component="span" data-testid={waypointIds.length > 0 ? 'stop-count' : undefined}>{waypointIds.length}</Box>)</>}
               </Button>
-              <Button variant="outlined" startIcon={<RestartAltRounded />} onClick={reset}
+              <Button variant="outlined" startIcon={<RestartAltRounded />} onClick={clearRoute}
                 sx={{ ...routeAction, color: 'error.main', borderColor: '#ee9a9260', '&:hover': { bgcolor: '#ee9a9214', borderColor: 'error.main' } }}>Clear route</Button>
             </Stack>
           </Box>
@@ -769,7 +763,7 @@ export default function App() {
                     <Box component="span" sx={{ width: 5, height: 5, flexShrink: 0, borderRadius: '50%', bgcolor: bodiesById.get(nodesById.get(edge.to)?.bodyId ?? '')?.color ?? 'primary.main' }} />
                     <Typography sx={{ flex: 1, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nodesById.get(edge.to)?.label}</Typography>
                     {basisByEdge.get(edge.id) && <Box component="span" aria-label={`${basisByEdge.get(edge.id)!.label}: ${basisByEdge.get(edge.id)!.description}`} sx={{ flexShrink: 0, fontSize: 12, lineHeight: 1.3, color: basisColors[basisByEdge.get(edge.id)!.kind], bgcolor: '#ffffff06', borderRadius: .5, px: .5 }}>{basisShortNames[basisByEdge.get(edge.id)!.kind]}</Box>}
-                    {adjustments.has(edge.id) && <AirRounded aria-label="Atmospheric allowance" sx={{ fontSize: 14, color: '#92d5c6', flexShrink: 0 }} />}
+                    {appliedAerobraking.has(edge.id) && <AirRounded titleAccess="Atmospheric assistance applied" sx={{ fontSize: 14, color: '#92d5c6', flexShrink: 0 }} />}
                     <Typography sx={{ fontSize: 14, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>{format.format(edge.deltaV)} m/s</Typography>
                   </Box>
                 </Tooltip>

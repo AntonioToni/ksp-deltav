@@ -41,6 +41,20 @@ function eligibleManeuvers(pack: PlanetPack): Map<string, EligibleManeuver> {
   return eligible
 }
 
+/** Standalone maneuvers configured to use atmosphere, even at an unchanged cost. */
+export function getEnabledAerobraking(pack: PlanetPack, plan: AtmosphericPlan): ReadonlySet<string> {
+  const choices = new Map(plan.map(choice => [choice.bodyId, choice]))
+  const enabled = new Set<string>()
+  for (const [edgeId, { bodyId, kind }] of eligibleManeuvers(pack)) {
+    const choice = choices.get(bodyId)
+    if (!choice) continue
+    const usesAtmosphere = kind === 'capture' ? choice.capture
+      : choice.landing && (choice.landingPreset === 'kerbin-reentry' || choice.landingMethod === 'atmospheric')
+    if (usesAtmosphere) enabled.add(edgeId)
+  }
+  return enabled
+}
+
 /** Expose only assistance represented by standalone, reference-marked maneuvers. */
 export function getAtmosphericCapabilities(pack: PlanetPack): { body: CelestialBody; capture: boolean; landing: boolean }[] {
   const kinds = new Map<string, Set<AtmosphericAdjustment['kind']>>()

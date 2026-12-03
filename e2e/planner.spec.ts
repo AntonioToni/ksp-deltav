@@ -125,7 +125,7 @@ test('adds redundancy to the budget without changing the route or its maneuver c
   await setBreakdown(page, true)
   await expect(breakdown(page).getByRole('listitem').first()).toContainText('3,400 m/s')
   await page.getByRole('button', { name: 'Clear route', exact: true }).click()
-  await expect(slider).toHaveAttribute('aria-valuenow', '0')
+  await expect(slider).toHaveAttribute('aria-valuenow', '20')
   await expect(page.getByTestId('route-total')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Swap origin and destination', exact: true })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Choose origin', exact: true })).toHaveAttribute('aria-pressed', 'true')
@@ -212,7 +212,9 @@ test('shows atmospheric braking opportunities independently of the selected rout
     .toEqual(eligiblePairs.sort((a, b) => `${a.from}->${a.to}`.localeCompare(`${b.from}->${b.to}`)))
   for (const marker of await markers.all()) {
     await expect(marker).toHaveAttribute('role', 'img')
-    await expect(marker).toHaveAttribute('aria-label', /^Atmospheric braking possible:/)
+    const defaultLanding = await marker.getAttribute('data-aerobraking-edge') === 'stock:kerbin:orbit->stock:kerbin:surface'
+    await expect(marker).toHaveAttribute('aria-label', defaultLanding ? /^Atmospheric braking enabled:/ : /^Atmospheric braking possible:/)
+    await expect(marker.locator('[data-aerobraking-enabled]')).toHaveCount(defaultLanding ? 1 : 0)
     await expect(marker).toHaveAttribute('data-selected', 'false')
     await expect(marker).toBeVisible()
   }
