@@ -275,7 +275,7 @@ test('Back dismisses open selectors, custom antenna editors, and tooltips in the
 
 test('Forward closes Link allowances before restoring the planner', async ({ page }) => {
   await page.goto('/')
-  const packs = page.getByRole('button', { name: 'Custom planet packs', exact: true })
+  const packs = page.getByRole('button', { name: /^Custom planet packs(?: & add-ons)?$/ })
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await packs.click()
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
@@ -298,7 +298,7 @@ test('Forward closes Link allowances before restoring the planner', async ({ pag
 
 test('Forward closes the map view menu without changing the map view', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Custom planet packs', exact: true }).click()
+  await page.getByRole('button', { name: /^Custom planet packs(?: & add-ons)?$/ }).click()
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: 'Use Stock + Kcalbeloh', exact: true }).click()
