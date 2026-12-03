@@ -8,7 +8,7 @@ const storageKey = 'ksp-deltav:custom-packs:v1'
 const manager = (page: Page) => page.getByRole('dialog', { name: 'Planet packs', exact: true })
 const managerButton = (page: Page) => page.getByRole('button', { name: 'Custom planet packs & add-ons', exact: true })
 const node = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
-const installed = (page: Page) => manager(page).getByRole('list', { name: 'Custom planet packs & add-ons', exact: true }).getByRole('listitem')
+const installed = (page: Page) => manager(page).getByRole('list', { name: 'Custom planet packs', exact: true }).getByRole('listitem')
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })
 
 /** Deliberately asymmetric teaching values, independent of the bundled maps. */
