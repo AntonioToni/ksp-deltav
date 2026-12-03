@@ -13,6 +13,11 @@ const apply = (page: Page) => editor(page).getByRole('button', { name: 'Apply', 
 const panel = (page: Page) => page.getByRole('region', { name: 'Maneuver breakdown panel', exact: true })
 const total = (page: Page) => page.getByTestId('route-total')
 
+const arrow = (page: Page, from: string, to: string) => page.locator(
+  `[data-aerobraking-edge][data-from="stock:${from}"][data-to="stock:${to}"]`,
+)
+const appliedArrows = (page: Page) => page.locator('[data-aerobraking-state="applied"]')
+
 let browserErrors: string[]
 
 test.beforeEach(async ({ page }) => {
@@ -79,7 +84,10 @@ async function pageFits(page: Page) {
 test('keeps other-body reference budgets and applies only the selected ideal capture burns', async ({ page }) => {
   await planDuna(page)
   await expect(breakdownDisclosure(page)).toHaveAttribute('aria-expanded', 'false')
-  await expect(page.locator('[data-aerobraking-edge][data-assisted="true"]')).toHaveCount(1)
+  await expect(appliedArrows(page)).toHaveCount(0)
+  const dunaCapture = arrow(page, 'duna:encounter', 'duna:elliptical')
+  await expect(dunaCapture).toHaveAttribute('aria-label', /^Atmospheric braking possible:/)
+  const possibleFill = await dunaCapture.locator('path').getAttribute('fill')
   await openEditor(page, 'Duna')
   await expect(await revealCapture(page, 'Duna')).not.toBeChecked()
   await expect(landingMethod(page, 'reference')).toBeChecked()
@@ -87,6 +95,10 @@ test('keeps other-body reference budgets and applies only the selected ideal cap
   await expect(total(page)).toHaveText('6,540 m/s')
   await apply(page).click()
   await expect(total(page)).toHaveText('5,930 m/s')
+  await expect(appliedArrows(page)).toHaveCount(2)
+  await expect(dunaCapture).toHaveAttribute('aria-label', /^Atmospheric braking applied:/)
+  await expect(dunaCapture.locator('path')).not.toHaveAttribute('fill', possibleFill!)
+  await expect(arrow(page, 'duna:orbit', 'duna:surface')).toHaveAttribute('data-aerobraking-state', 'possible')
   await expect(page.getByTestId('atmospheric-reference')).toContainText('6,540')
   await expect(page.getByTestId('atmospheric-change')).toContainText('610')
   await setBreakdown(page, true)
@@ -120,14 +132,47 @@ test('preserves the Duna ascent cost for return-only and round-trip missions', a
   await dunaAssistance(page)
   await missionModeButton(page, 'round-trip').click()
   await expect(total(page)).toHaveText('7,720 m/s')
+  const dunaCapture = arrow(page, 'duna:encounter', 'duna:elliptical')
+  const dunaDescent = arrow(page, 'duna:orbit', 'duna:surface')
+  const kerbinDescent = arrow(page, 'kerbin:orbit', 'kerbin:surface')
+  await expect(dunaCapture).toHaveAttribute('data-aerobraking-state', 'applied')
+  await expect(dunaDescent).toHaveAttribute('data-aerobraking-state', 'possible')
+  await expect(dunaDescent).toHaveAttribute('aria-description', /custom powered landing/)
+  await expect(kerbinDescent).toHaveAttribute('data-aerobraking-state', 'applied')
   await setBreakdown(page, true)
   await page.getByRole('tab', { name: 'Return', exact: true }).click()
   await expect(page.getByTestId('leg-total')).toHaveText('3,140 m/s')
   await expect(panel(page).getByRole('listitem').first()).toContainText('1,450 m/s')
   await missionModeButton(page, 'return-only').click()
   await expect(total(page)).toHaveText('3,140 m/s')
+  await expect(dunaCapture).toHaveAttribute('data-aerobraking-state', 'possible')
+  await expect(kerbinDescent).toHaveAttribute('data-aerobraking-state', 'applied')
   await button(page, 'Swap origin and destination').click()
   await expect(total(page)).toHaveText('4,580 m/s')
+  await expect(dunaCapture).toHaveAttribute('data-aerobraking-state', 'applied')
+  await expect(kerbinDescent).toHaveAttribute('data-aerobraking-state', 'possible')
+})
+
+test('shows atmospheric landing at an intermediate stop only in the flown direction', async ({ page }) => {
+  await state(page, 'stock:kerbin:surface').click()
+  await state(page, 'stock:ike:surface').click()
+  await button(page, 'Stops (0)').click()
+  const stops = page.getByRole('dialog', { name: /^Mission stops\b/ })
+  await stops.getByRole('combobox', { name: 'Choose a stop', exact: true }).fill('Duna surface')
+  await page.getByRole('option', { name: 'Duna surface', exact: true }).click()
+  await stops.getByRole('button', { name: 'Add stop', exact: true }).click()
+  await stops.getByRole('button', { name: 'Done', exact: true }).click()
+  const dunaDescent = arrow(page, 'duna:orbit', 'duna:surface')
+  await expect(dunaDescent).toHaveAttribute('data-selected', 'true')
+  await expect(dunaDescent).toHaveAttribute('data-aerobraking-state', 'possible')
+  await openEditor(page, 'Duna')
+  await chooseLandingMethod(page, 'Duna', 'atmospheric')
+  await apply(page).click()
+  await expect(dunaDescent).toHaveAttribute('data-aerobraking-state', 'applied')
+  await expect(dunaDescent).toHaveAttribute('aria-description', /entry safety/i)
+  await expect(page.locator('[data-aerobraking-edge][data-from="stock:duna:surface"][data-to="stock:duna:orbit"]')).toHaveCount(0)
+  await expect(page.locator('[data-route-edge][data-from="stock:duna:surface"][data-to="stock:duna:orbit"]')).toHaveCount(1)
+  await expect(appliedArrows(page)).toHaveCount(1)
 })
 
 test('requires an explicit finite landing allowance and supports both zero and larger user budgets', async ({ page }) => {
@@ -148,6 +193,7 @@ test('requires an explicit finite landing allowance and supports both zero and l
   await allowance(page, 'Duna').fill('0')
   await apply(page).click()
   await expect(total(page)).toHaveText('5,090 m/s')
+  await expect(arrow(page, 'duna:orbit', 'duna:surface')).toHaveAttribute('data-aerobraking-state', 'possible')
 })
 
 test('discards staged changes on Cancel and Escape and restores keyboard focus', async ({ page }) => {
@@ -282,10 +328,15 @@ for (const viewport of [
     await onScreen(page.getByTestId('atmospheric-reference'), page)
     await onScreen(page.getByTestId('atmospheric-change'), page)
     const panelBounds = await panel(page).boundingBox()
+    const headerBounds = await page.getByRole('banner').boundingBox()
     const footerBounds = await page.getByRole('contentinfo').boundingBox()
     expect(panelBounds).not.toBeNull()
+    expect(headerBounds).not.toBeNull()
     expect(footerBounds).not.toBeNull()
-    if (panelBounds && footerBounds) expect(panelBounds.y + panelBounds.height).toBeLessThanOrEqual(footerBounds.y + 1)
+    if (panelBounds && headerBounds && footerBounds) {
+      expect(panelBounds.y).toBeGreaterThanOrEqual(headerBounds.y + headerBounds.height - 1)
+      expect(panelBounds.y + panelBounds.height).toBeLessThanOrEqual(footerBounds.y + 1)
+    }
     const geometry = await page.locator('svg[aria-label$="system Delta-V state map"]').evaluate(element => {
       const bounds = element.getBoundingClientRect()
       return [...element.querySelectorAll('[data-node-id]')].map(node => {

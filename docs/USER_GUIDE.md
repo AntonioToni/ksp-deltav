@@ -109,7 +109,10 @@ flight or its arrival conditions. The reserve applies once to the full budget.
 
 **Landing & Capture** distinguishes default assumptions from custom settings.
 Mission notices describe only supported landing or capture burns whose costs
-changed on the selected route. **Edit** opens that body's settings.
+changed on the selected route. **Edit** opens that body’s settings. Neutral map
+arrows show where atmospheric braking is possible. Green arrows show where
+atmospheric assistance contributes to the current budget in that direction.
+An entered powered landing budget keeps the neutral arrow, even at 0 m/s.
 **Apply** saves a draft; **Cancel** or Escape discards it.
 **Use map budgets for all** turns off every landing override and capture choice.
 **Restore recommended defaults** instead brings back the active pack's starting

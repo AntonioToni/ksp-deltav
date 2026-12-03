@@ -20,7 +20,9 @@ for (const viewport of [
     await page.setViewportSize(viewport)
     await page.goto('./')
     await expectPageFits(page)
-    await expect(page.getByRole('heading', { name: 'KSP DeltaV Planner' })).toBeInViewport({ ratio: 1 })
+    const title = page.getByRole('heading', { name: 'KSP DeltaV Planner' })
+    await expect(title).toBeInViewport({ ratio: 1 })
+    expect(await title.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
     if (viewport.width < 600) {
       for (const name of ['Landing & Capture', 'CommNet relay planner', 'Model assumptions and data sources', 'Zoom in', 'Fit map to view', 'Stops (0)', 'Clear route']) {
         const target = button(page, name)
@@ -28,8 +30,8 @@ for (const viewport of [
         const bounds = (await target.boundingBox())!
         expect(bounds.width, name).toBeGreaterThanOrEqual(44)
         const action = name === 'Stops (0)' || name === 'Clear route'
-        expect(bounds.height, name).toBeGreaterThanOrEqual(action ? 40 : 44)
-        if (action) expect(bounds.height, name).toBeLessThanOrEqual(42)
+        expect(bounds.height, name).toBeGreaterThanOrEqual(44)
+        if (action) expect(bounds.height, name).toBe(44)
       }
       const system = (await button(page, 'Stock').boundingBox())!
       const origin = (await button(page, 'Choose origin').boundingBox())!
@@ -40,8 +42,6 @@ for (const viewport of [
       expect(stops.y - reserve.y - reserve.height).toBeGreaterThanOrEqual(16)
       const breakdown = (await button(page, 'Show breakdown').boundingBox())!
       expect(Math.abs(breakdown.y + breakdown.height / 2 - stops.y - stops.height / 2)).toBeLessThanOrEqual(5.5)
-      const title = page.getByRole('heading', { name: 'KSP DeltaV Planner' })
-      expect(await title.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
     }
     await button(page, 'CommNet relay planner').click()
     const dialog = planner(page)

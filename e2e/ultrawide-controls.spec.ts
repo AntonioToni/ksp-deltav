@@ -70,8 +70,7 @@ for (const viewport of [
     for (const control of [button(page, 'Choose origin'), button(page, 'Choose destination'), page.getByRole('slider', { name: 'Delta-V reserve', exact: true })]) {
       expect((await bounds(control)).width).toBeLessThan(frame.width / 3)
     }
-    const note = await bounds(page.getByRole('contentinfo').getByText(/Estimates in m\/s/))
-    expect(note.x + note.width).toBeLessThanOrEqual(frame.x + frame.width + 1)
+    await expect(page.getByRole('contentinfo').getByText(/Estimates in m\/s/)).toHaveCount(0)
 
     for (const id of ['stock:kerbin:surface', 'stock:mun:surface']) {
       await page.locator(`[data-node-id="${id}"]`).click()

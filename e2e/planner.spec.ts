@@ -87,7 +87,10 @@ test('keeps the maneuver breakdown off by default and reveals compact base costs
   await expect(breakdown(page)).toHaveCount(0)
   await expect(page.locator('[data-route-edge="true"]')).toHaveCount(4)
   await setBreakdown(page, true)
-  const legs = breakdown(page).getByRole('listitem')
+  const panel = breakdown(page)
+  await expect(panel.getByRole('button', { name: 'Previous stage', exact: true })).toHaveCount(0)
+  await expect(panel.getByRole('button', { name: 'Next stage', exact: true })).toHaveCount(0)
+  const legs = panel.getByRole('listitem')
   await expect(legs).toHaveCount(4)
   for (const [index, cost] of ['3,400', '860', '280', '580'].entries()) {
     await expect(legs.nth(index)).toContainText(`${cost} m/s`)
