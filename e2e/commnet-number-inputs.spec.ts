@@ -123,7 +123,8 @@ test('keeps exact metre ratings through prefix changes, cancellation, applicatio
 
 test('preserves exact custom science rates across unit changes, cancellation, and reopening', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
-  await page.goto('/commnet')
+  await page.goto('/')
+  await page.getByRole('button', { name: 'CommNet relay planner', exact: true }).click()
   await tab(page, 'Network').click()
   await select(planner(page), 'Radio setup', 'Kerbalism + CommNet')
   const editor = await openCustom(planner(page), 'Surface antenna')
@@ -167,6 +168,19 @@ test('preserves exact custom science rates across unit changes, cancellation, an
   await apply.click()
   await openCustom(planner(page), 'Surface antenna')
   await expect(rate).toHaveValue('')
+  const menu = page.getByRole('listbox')
+  await unit.press('Enter')
+  await expect(menu.getByRole('option', { name: 'GB/s', exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(unit).toBeFocused()
+  await unit.press('Enter')
+  await expect(menu).toBeVisible()
+  await page.goBack()
+  await expect(menu).toBeHidden()
+  await expect(editor).toBeHidden()
+  await page.goForward()
+  await expect(tab(page, 'Network')).toHaveAttribute('aria-selected', 'true')
+  await expect(editor).toBeHidden()
 })
 
 test('shows sending and receiving power for a mixed receiver array', async ({ page }) => {
