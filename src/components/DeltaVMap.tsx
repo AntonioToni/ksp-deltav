@@ -151,7 +151,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
     [layout.backgroundPairs, visiblePack])
   const underpassRadius = kcalbelohMap ? 12 : 9
   const underpasses = useMemo(() => {
-    if (layout.presentation !== 'branching' && !(phone && layout.presentation === 'overview')) return new Map<string, Point[]>()
+    if (mobile || (layout.presentation !== 'branching' && !(phone && layout.presentation === 'overview'))) return new Map<string, Point[]>()
     const bands = connectionGroups.map(([edge]) => ({ ...edge!, points: maneuverPoints(edge!, layout, visiblePack) }))
     const dashed = unpricedConnections.flatMap(connection => {
       const from = nodeById.get(connection.from), to = nodeById.get(connection.to)
@@ -163,7 +163,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
     const sharedDeparture = home && layout.homeDepartureRadius ? { center: home, radius: layout.homeDepartureRadius + underpassRadius } : undefined
     return mapUnderpasses([...dashed.filter(edge => edge.forwardKind !== 'wormhole'), ...bands,
       ...dashed.filter(edge => edge.forwardKind === 'wormhole')], layout.radius + 10, sharedDeparture)
-  }, [layout, phone, unpricedConnections, nodeById, connectionGroups, visiblePack, underpassRadius])
+  }, [layout, mobile, phone, unpricedConnections, nodeById, connectionGroups, visiblePack, underpassRadius])
   const crossingMask = (id: string) => underpasses.has(id) ? `url(#${prefix}-underpass-${id})` : undefined
   const wormholeLabel = useMemo(() => {
     if (!phone || layout.presentation !== 'overview') return
@@ -323,7 +323,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           },
         }}
       >
-        <desc id={`${prefix}-map-description`}>Select a surface, orbit, reference or flyby point for your mission. Use the map zoom buttons, scroll over the map, or pinch to zoom. Drag to pan. Bright lines mark your route. White arrows mark available atmospheric braking. Neon green arrows mark assistance enabled in Landing &amp; Capture.{underpasses.size > 0 ? ' Gaps at crossings indicate separate transfer lines.' : ''}</desc>
+        <desc id={`${prefix}-map-description`}>Select a surface, orbit, reference or flyby point for your mission. Use the map zoom buttons, scroll over the map, or pinch to zoom. Drag to pan. Bright lines mark your route. White arrows mark available atmospheric braking. Neon green arrows mark assistance enabled in Landing &amp; Capture.{mobile ? ' Lines that cross without a map node remain separate.' : underpasses.size > 0 ? ' Gaps at crossings indicate separate transfer lines.' : ''}</desc>
         {underpasses.size > 0 && <defs>
           {[...underpasses].map(([id, points]) => <mask key={id} id={`${prefix}-underpass-${id}`} maskUnits="userSpaceOnUse"
             x={0} y={0} width={layout.width} height={layout.height} data-map-underpass={id}>
@@ -375,7 +375,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           const d = pathFromPoints(points)
           const color = edgeColor(edge)
           return <g key={edge.id}>
-            {(kcalbelohMap || layout.presentation === 'branching') && <path d={d} fill="none" stroke={surfaces.canvas} strokeWidth={portrait ? 18 : 27} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" data-route-separation="true" />}
+            {!mobile && (kcalbelohMap || layout.presentation === 'branching') && <path d={d} fill="none" stroke={surfaces.canvas} strokeWidth={portrait ? 18 : 27} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" data-route-separation="true" />}
             <Tooltip describeChild disableTouchListener disableInteractive title={<span>{edgeDescription(edge)}</span>}>
               <path d={d} fill="none" stroke={color} strokeWidth={portrait ? 12 : 19} strokeOpacity={connectionOpacity.selected} style={{ stroke: saturatedStroke(color) }} strokeLinejoin="round" strokeLinecap="round" data-edge-id={edge.id} data-from={edge.from} data-to={edge.to} data-route-edge="true" data-direct-transfer={edge.directTransfer ? 'true' : undefined} data-assisted={adjustments.has(edge.id) ? 'true' : undefined} aria-description={edgeDescription(edge)} />
             </Tooltip>
