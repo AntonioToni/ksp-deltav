@@ -1,6 +1,7 @@
-import { customNetworkField, openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
+import { equivalentMetres, fillCustomPowerMetres } from './helpers/customPower'
+import { openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
 import { exactPower } from './helpers/antennaArray'
-import { preferAdvancedRelayMode } from './helpers/relayMode'
+import { openRelayHelpTopic, preferAdvancedRelayMode } from './helpers/relayMode'
 import { chooseSignalAntennaOption, openSignalSimulation, selectCircularSignalReference } from './helpers/signalGeometry'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
@@ -19,7 +20,7 @@ const panel = (page: Page) => planner(page).getByRole('tabpanel')
 const combo = (page: Page, name: string) => /^Antenna [AB]$/.test(name)
   ? planner(page).locator(`[data-signal-endpoint-config="${name.at(-1)!.toLowerCase()}"]`).getByRole('combobox')
   : planner(page).getByRole('combobox', { name, exact: true })
-const field = (page: Page, name: string) => planner(page).getByRole('spinbutton', { name, exact: true })
+const field = (page: Page, name: string) => planner(page).getByLabel(name, { exact: true }).and(planner(page).locator('input:visible'))
 const metric = (page: Page, id: string) => planner(page).getByTestId(id)
 const arrayEditor = (page: Page, name: string) => page.getByRole('dialog', { name, exact: true })
 let browserErrors: string[]
@@ -118,6 +119,7 @@ test('exposes distinct Kerbalism presets and sources while preserving the raw st
   await expect(page.getByRole('option', { name: 'Communotron 8', exact: true })).toHaveAttribute('data-value', 'communotron-8')
   await page.keyboard.press('Escape')
   await panel(page).getByText('Signal assumptions and sources', { exact: true }).click()
+  await panel(page).getByText('Data sources', { exact: true }).click()
   await expect(planner(page).getByRole('link', { name: 'Official Kerbalism 3.44 Communotron 8 antenna · pinned revision', exact: true }))
     .toHaveAttribute('href', 'https://github.com/Kerbalism/Kerbalism/blob/39f9f43afe8b4f77aff0086c3866044287694475/GameData/KerbalismConfig/Parts/ShortAntenna/kerbalism-antenna.cfg')
   await expect(planner(page).getByRole('link', { name: /Official Kerbalism 3\.44 stock signal curve/ }))
@@ -161,7 +163,7 @@ test('preserves final custom powers and saved stock array counts across Kerbalis
   await choose(page, 'DSN level', 'Custom power')
   for (const [role, power] of [['Relay', '100000000'], ['Surface', '10000000']] as const) {
     const editor = await openCustomNetworkAntenna(page, role)
-    await customNetworkField(editor, `${role} power`).fill(power)
+    await fillCustomPowerMetres(editor, `${role} power`, power)
     await saveCustomNetworkAntenna(editor)
   }
   await field(page, 'DSN power').fill('250000000000')
@@ -169,11 +171,11 @@ test('preserves final custom powers and saved stock array counts across Kerbalis
     await choose(page, 'Radio setup', name)
     for (const [role, power] of [['Relay', '100000000'], ['Surface', '10000000']] as const) {
       const editor = await openCustomNetworkAntenna(page, role)
-      await expect(customNetworkField(editor, `${role} power`)).toHaveValue(power)
+      await expect(equivalentMetres(editor)).toHaveText(`${Number(power).toLocaleString('en-US')} m`)
       await editor.getByRole('button', { name: 'Cancel', exact: true }).click()
       await expect(editor).toBeHidden()
     }
-    await expect(field(page, 'DSN power')).toHaveValue('250000000000')
+    await expect(field(page, 'DSN power')).toHaveValue('250,000,000,000')
     await expect(metric(page, 'relay-dsn-range')).toHaveText('5 Gm')
   }
   await choose(page, 'Relay antenna', 'HG-5')
@@ -197,8 +199,8 @@ test('preserves final custom powers and saved stock array counts across Kerbalis
   }
   for (const { name } of profiles) {
     await choose(page, 'Radio setup', name)
-    await expect(field(page, 'Power A')).toHaveValue('100000000000')
-    await expect(field(page, 'Power B')).toHaveValue('100000000000')
+    await expect(field(page, 'Power A')).toHaveValue('100,000,000,000')
+    await expect(field(page, 'Power B')).toHaveValue('100,000,000,000')
     await expect(metric(page, 'signal-range')).toHaveText('100 Gm')
     await expect(metric(page, 'signal-strength')).toHaveText('84.61%')
   }
@@ -218,7 +220,7 @@ test('uses Communotron 8 for clients and senders, combines it linearly, and requ
   await choose(page, 'Surface antenna', 'Communotron 8')
   await expect(metric(page, 'relay-client-power')).toHaveText('250 km')
   dialog = await openArray(page, 'Surface antenna', 'Surface antenna array')
-  await expect(dialog.getByText(/Power 250 km · Identical copies add their power/)).toBeVisible()
+  await expect(dialog.getByText('Power 250 km', { exact: true })).toBeVisible()
   await dialog.getByRole('spinbutton', { name: 'Antenna count 1', exact: true }).fill('4')
   expect(await exactPower(dialog)).toBe(4 * 250_000)
   await apply(dialog)
@@ -227,7 +229,7 @@ test('uses Communotron 8 for clients and senders, combines it linearly, and requ
   await expect(metric(page, 'relay-client-power')).toHaveText('20 Mm')
   dialog = await openArray(page, 'Surface antenna', 'Surface antenna array')
   expect(await exactPower(dialog)).toBe(4 * 5_000_000)
-  await expect(dialog.getByText(/Power 5 Mm · Identical copies add their power/)).toBeVisible()
+  await expect(dialog.getByText('Power 5 Mm', { exact: true })).toBeVisible()
   await cancel(dialog)
   await section(page, 'Signals')
   for (const endpoint of ['A', 'B']) await choose(page, `Antenna ${endpoint}`, 'Communotron 8')
@@ -304,7 +306,7 @@ test('preserves unavailable Communotron 8 array rows and supports profile or rep
   await expect(combo(page, 'Surface antenna')).toHaveText('Array (4)')
   await expect(metric(page, 'relay-client-power')).toHaveText('20 Mm')
   await section(page, 'Signals')
-  await choose(page, 'Signal receiver', 'A · Kerbin')
+  await planner(page).getByRole('button', { name: 'Reverse link', exact: true }).click()
   await choose(page, 'Antenna B', 'Communotron 8')
   dialog = await openArray(page, 'Antenna B', 'Endpoint B antenna array')
   await dialog.getByRole('spinbutton', { name: 'Antenna count 1', exact: true }).fill('4')
@@ -373,6 +375,7 @@ test('labels Kerbalism stock and RSS Normal occlusion from the selected radio pr
   await choose(page, 'Radio setup', kerbalism)
   await section(page, 'Body data')
   await choose(page, 'Occlusion', 'KSP normal')
+  await openRelayHelpTopic(planner(page), 'Body field guide', 'Signal and orbit limits')
   await expect(panel(page).getByText(/Signal blocking uses 0\.75 × the body radius \(KSP normal\)/)).toBeVisible()
   await choose(page, 'Relay body', 'Mun')
   await expect(panel(page).getByText(/Signal blocking uses 0\.90 × the body radius \(KSP normal\)/)).toBeVisible()
@@ -381,12 +384,14 @@ test('labels Kerbalism stock and RSS Normal occlusion from the selected radio pr
     await choose(page, 'Radio setup', name)
     await section(page, 'Body data')
     await expect(combo(page, 'Occlusion')).toHaveText('RSS default (1.0)')
+    await openRelayHelpTopic(planner(page), 'Body field guide', 'Signal and orbit limits')
     await expect(panel(page).getByText(/Signal blocking uses 1\.00 × the body radius \(RSS default\)/)).toBeVisible()
   }
   await section(page, 'Network')
   await choose(page, 'Radio setup', kerbalism)
   await section(page, 'Body data')
   await expect(combo(page, 'Occlusion')).toHaveText('KSP normal')
+  await openRelayHelpTopic(planner(page), 'Body field guide', 'Signal and orbit limits')
   await expect(panel(page).getByText(/Signal blocking uses 0\.90 × the body radius \(KSP normal\)/)).toBeVisible()
 })
 
@@ -401,8 +406,9 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }
     await choose(page, 'Radio setup', kerbalismCbk)
     await choose(page, 'Surface antenna', 'Communotron 8')
     const dialog = await openArray(page, 'Surface antenna', 'Surface antenna array')
-    await expect(dialog).toHaveAttribute('aria-describedby', /.+/)
-    await expect(dialog.getByText(kerbalismCbk, { exact: true })).toBeVisible()
+    await expect(dialog).toHaveAccessibleName('Surface antenna array')
+    await expect(dialog.getByText(kerbalismCbk, { exact: true })).toHaveCount(0)
+    await expect(dialog.getByRole('combobox', { name: 'Antenna 1', exact: true })).toHaveText('Communotron 8')
     await dialog.getByRole('spinbutton', { name: 'Antenna count 1', exact: true }).fill('4')
     await expect(dialog.getByTestId('antenna-array-power')).toHaveText('20 Mm')
     for (const control of [dialog, dialog.getByTestId('antenna-array-power'), dialog.getByRole('button', { name: 'Cancel', exact: true }), dialog.getByRole('button', { name: 'Apply', exact: true })]) await onScreen(control, page)

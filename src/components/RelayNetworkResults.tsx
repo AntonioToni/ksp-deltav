@@ -3,8 +3,8 @@ import { Alert, Box, Stack, Table, TableBody, TableCell, TableHead, TableRow, Ty
 import { RelayTooltip as Tooltip } from './RelayOverlays'
 import { relayStatusColor } from '../theme'
 import type { SuccessfulRelayPlan } from '../types/relay'
-import { SignalSection } from './SignalEnvelope'
-import { signalPanel } from './signalPanel'
+import { CommNetSection } from './CommNetSections'
+import { commNetGap, commNetPanel, commNetType } from './commNetStyles'
 
 const coverageLabels = {
   full: 'Full equatorial coverage', partial: 'Partial equatorial coverage',
@@ -24,31 +24,28 @@ function MetricText({ value }: { value: string }) {
 function OverviewRow({ label, value, testId, color, reserveRate, compact, help }: {
   label: string; value: string; testId: string; color?: string; reserveRate?: boolean; compact?: boolean; help?: string
 }) {
-  const metric = <Box component="dd" data-testid={testId} aria-description={help} sx={{ m: 0, fontWeight: 600, textAlign: 'right',
+  const metric = <Box component="dd" data-testid={testId} aria-description={help} sx={{ m: 0, fontWeight: 500, textAlign: 'right',
     minWidth: 0, minHeight: reserveRate ? '3em' : undefined, overflowWrap: 'anywhere', fontVariantNumeric: 'tabular-nums', color }}>
     <MetricText value={value} />
   </Box>
-  return <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'baseline', gap: .75, fontSize: compact ? 12 : 13 }}>
+  return <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'baseline', gap: commNetGap.sm, ...(compact ? commNetType.caption : commNetType.body) }}>
     <Box component="dt" sx={{ color: 'text.secondary' }}>{label}</Box>
     {help ? <Tooltip describeChild title={<span>{help}</span>}>{metric}</Tooltip> : metric}
   </Stack>
 }
 
-export function NetworkOverview({ result, coverage, distance, period, dsn, home }: {
-  result: SuccessfulRelayPlan | null; coverage: string; distance: string; period: string; dsn?: string; home: string
+export function NetworkOverview({ result, coverage, distance, period, dsn }: {
+  result: SuccessfulRelayPlan; coverage: string; distance: string; period: string; dsn?: string
 }) {
-  return <Box sx={signalPanel}>
-    <Typography component="h4" sx={{ fontSize: 14, fontWeight: 600 }}>Network overview</Typography>
-    {result && <Stack component="dl" spacing={.65} sx={{ mt: 1, mb: 1 }}>
+  return <Box component="section" sx={commNetPanel}>
+    <CommNetSection>Network overview</CommNetSection>
+    <Stack component="dl" spacing={.75} sx={{ mt: commNetGap.sm, mb: 0 }}>
       <OverviewRow label="Equatorial coverage" value={coverage} testId="relay-coverage" color={result.coverageStatus === 'full' ? 'success.main' : undefined} />
       <OverviewRow label="Neighbor links" value={ringLabels[result.ringLinkStatus]} testId="relay-ring-status" color={relayStatusColor[result.ringLinkStatus]} />
       <OverviewRow label="Neighbor distance" value={distance} testId="relay-neighbor-distance" />
       <OverviewRow label="Orbital period" value={period} testId="relay-period" />
       {dsn !== undefined && <OverviewRow label="Maximum relay-to-DSN range" value={dsn} testId="relay-dsn-range" />}
-    </Stack>}
-    <Typography sx={{ mt: .75, color: 'text.secondary', fontSize: 12, lineHeight: 1.45 }}>
-      A working local constellation still needs a separate connection back to {home}.
-    </Typography>
+    </Stack>
   </Box>
 }
 
@@ -57,14 +54,13 @@ export function NetworkStatus({ result }: { result: SuccessfulRelayPlan }) {
   const coverage = result.coverageStatus
   return <Alert role="status" severity={ring !== 'available' || coverage !== null && coverage !== 'full' ? 'warning' : 'success'}
     sx={{ py: 0, alignItems: 'center', '& .MuiAlert-message': { minWidth: 0 } }}>
-    <Typography data-testid="relay-coverage-status" sx={{ fontSize: 14, fontWeight: 650 }}>
+    <Typography data-testid="relay-coverage-status" sx={{ ...commNetType.body, fontWeight: 700 }}>
       {coverage === null ? 'No landable surface' : coverageLabels[coverage]}
     </Typography>
-    <Typography sx={{ fontSize: 12 }}>
-      {ring === 'available' ? 'Neighboring relays can communicate.' : ring === 'marginal' ? 'Neighbor links sit at a range or visibility limit.'
+    {ring !== 'available' && <Typography sx={commNetType.secondary}>
+      {ring === 'marginal' ? 'Neighbor links sit at a range or visibility limit.'
         : ring === 'blocked' ? 'The body blocks neighboring relay links.' : 'Neighboring relays are outside antenna range.'}
-      {coverage === null && ' Orbital links are still modeled.'}
-    </Typography>
+    </Typography>}
   </Alert>
 }
 
@@ -78,15 +74,16 @@ interface LinkPerformance {
 function LinkMetric({ label, value, testId, description, kind, signalColor }: {
   label: string; value: string; testId: string; description: string; kind: 'signal' | 'stock' | 'efficiency' | 'rate'; signalColor?: string
 }) {
-  const fontSize = kind === 'stock' ? 28 : kind === 'signal' ? 24 : 20
+  const fontSize = kind === 'signal' ? 24 : 20
   const longRate = kind === 'rate' && value.length > 13
   return <Tooltip describeChild title={<span>{description}</span>}>
     <Box sx={{ minWidth: 0, ...(kind === 'rate' ? { '@container (max-width: 270px)': { gridColumn: '1 / -1' } } : {}) }}>
-      <Typography sx={{ fontSize: 11, lineHeight: 1.3, color: 'text.secondary', minHeight: kind === 'stock' ? undefined : '2.6em',
+      <Typography sx={{ ...commNetType.caption, color: 'text.secondary', minHeight: kind === 'stock' ? undefined : '2.8em',
         ...(kind === 'rate' ? { '@container (max-width: 270px)': { minHeight: 0 } } : {}) }}>{label}</Typography>
       <Typography component="output" data-testid={testId} aria-description={description}
-        sx={{ display: 'block', fontSize: longRate ? 16 : fontSize, fontWeight: 650, lineHeight: kind === 'stock' ? '32px' : kind === 'signal' ? '28px' : '24px',
-          '@container (270px < width <= 320px)': { fontSize: kind === 'stock' ? 28 : kind === 'signal' ? 21 : longRate ? 15 : 18 },
+        sx={{ display: 'block', ...commNetType.result,
+          ...(kind !== 'stock' && { fontSize: longRate ? 16 : fontSize,
+            '@container (270px < width <= 320px)': { fontSize: kind === 'signal' ? 21 : longRate ? 15 : 18 } }),
           fontVariantNumeric: 'tabular-nums', minHeight: kind === 'rate' ? 48 : undefined, overflowWrap: 'anywhere',
           ...(kind === 'rate' ? { '@container (200px <= width <= 270px)': { minHeight: 24 } } : {}),
           color: kind === 'rate' ? 'primary.main' : kind === 'efficiency' ? 'text.primary' : signalColor }}>
@@ -97,9 +94,9 @@ function LinkMetric({ label, value, testId, description, kind, signalColor }: {
 }
 
 function NeighborLinkCard({ values }: { values: LinkPerformance }) {
-  return <Box sx={{ ...signalPanel, p: 1.1, containerType: 'inline-size' }}>
-    <Typography component="h5" sx={{ fontSize: 13, fontWeight: 650 }}>Relay-to-relay link</Typography>
-    <Box sx={{ mt: .65, display: 'grid', gap: .75, alignItems: 'start',
+  return <Box sx={{ ...commNetPanel, containerType: 'inline-size' }}>
+    <Typography component="h4" sx={{ ...commNetType.body, fontWeight: 700 }}>Relay-to-relay link</Typography>
+    <Box sx={{ mt: commNetGap.sm, display: 'grid', gap: commNetGap.sm, alignItems: 'start',
       gridTemplateColumns: values.efficiency === undefined ? '1fr' : 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr)',
       '@container (max-width: 270px)': { gridTemplateColumns: values.efficiency === undefined ? '1fr' : 'repeat(2, minmax(0, 1fr))' } }}>
       <LinkMetric kind={values.efficiency === undefined ? 'stock' : 'signal'} label="Signal strength" value={values.signal} testId="relay-neighbor-signal" signalColor={values.signalColor}
@@ -130,12 +127,16 @@ interface SurfacePerformance {
 }
 
 function SurfaceRotationCard({ surface }: { surface: SurfacePerformance | null }) {
-  return <Box component="section" sx={{ ...signalPanel, p: 1.1 }} data-testid="relay-surface-extrema">
-    <Typography component="h5" sx={{ fontSize: 13, fontWeight: 650 }}>Surface-to-relay performance</Typography>
+  return <Box component="section" sx={commNetPanel} data-testid="relay-surface-extrema">
+    <Typography component="h4" sx={{ ...commNetType.body, fontWeight: 700 }}>Surface-to-relay performance</Typography>
     {surface ? <>
-      <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>Across the full rotation</Typography>
-      <Table size="small" aria-label="Surface-to-relay performance across the full rotation" sx={{ mt: .3, tableLayout: 'fixed',
-        '& .MuiTableCell-root': { borderColor: 'divider', px: .5, py: .38, fontSize: 12, lineHeight: 1.35, overflowWrap: 'anywhere' },
+      {surface.worst.efficiency === undefined ? <Box sx={{ mt: commNetGap.sm, display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: commNetGap.sm }}>
+        <LinkMetric kind="stock" label="Worst-case signal" value={surface.worst.signal} testId="relay-surface-worst-signal" signalColor={surface.worst.signalColor}
+          description="Lowest raw CommNet strength of the strongest surface hop across a full rotation, midway between relays." />
+        <LinkMetric kind="stock" label="Best-case signal" value={surface.best.signal} testId="relay-surface-best-signal" signalColor={surface.best.signalColor}
+          description="Highest raw CommNet strength of the strongest surface hop across a full rotation, directly below a relay." />
+      </Box> : <Table size="small" aria-label="Surface-to-relay performance across the full rotation" sx={{ mt: commNetGap.xs, tableLayout: 'fixed',
+        '& .MuiTableCell-root': { borderColor: 'divider', px: commNetGap.xs, py: commNetGap.xs, ...commNetType.caption, overflowWrap: 'anywhere' },
         '& .MuiTableBody-root tr:last-child > *': { borderBottom: 0 } }}>
         <TableHead>
           <TableRow>
@@ -154,7 +155,7 @@ function SurfaceRotationCard({ surface }: { surface: SurfacePerformance | null }
               <Tooltip describeChild title={<span>{help}</span>}><Box component="span">{label}</Box></Tooltip>
             </TableCell>
             {(['worst', 'best'] as const).map(extreme => <TableCell key={extreme} align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>
-              <Box component="output" data-testid={`relay-surface-${extreme}-${key}`} sx={{ fontWeight: key === 'signal' ? 700 : 550,
+              <Box component="output" data-testid={`relay-surface-${extreme}-${key}`} sx={{ fontWeight: key === 'signal' ? 700 : 500,
                 fontSize: key === 'signal' ? 16 : undefined,
                 color: key === 'signal' ? surface[extreme].signalColor : key === 'rate' ? 'primary.main' : undefined }}>
                 <MetricText value={surface[extreme][key]!} />
@@ -162,7 +163,7 @@ function SurfaceRotationCard({ surface }: { surface: SurfacePerformance | null }
             </TableCell>)}
           </TableRow>)}
         </TableBody>
-      </Table>
+      </Table>}
       {surface.warning && <Typography data-testid="relay-surface-warning" sx={{ mt: .5, fontSize: 12, color: 'warning.light' }}>{surface.warning}</Typography>}
       {surface.rateUnavailable && <Typography data-testid="relay-surface-rate-unavailable" sx={{ mt: .5, fontSize: 12, color: 'warning.light' }}>
         Science rate is unavailable for this setup.
@@ -172,9 +173,9 @@ function SurfaceRotationCard({ surface }: { surface: SurfacePerformance | null }
 }
 
 export function NetworkLinkPerformance({ relay, surface, note }: { relay: LinkPerformance; surface: SurfacePerformance | null; note?: ReactNode }) {
-  return <Stack component="section" spacing={.75} data-testid="network-link-performance" sx={{ containerType: 'inline-size' }}>
-    <SignalSection number={2}>Link performance</SignalSection>
-    <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: .75,
+  return <Stack component="section" spacing={1} data-testid="network-link-performance" sx={{ containerType: 'inline-size' }}>
+    <CommNetSection>Link performance</CommNetSection>
+    <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: commNetGap.md,
       '@container (min-width: 520px)': { gridTemplateColumns: 'minmax(0, .85fr) minmax(0, 1.15fr)' } }}>
       <NeighborLinkCard values={relay} />
       <SurfaceRotationCard surface={surface} />

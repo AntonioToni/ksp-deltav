@@ -3,7 +3,8 @@ import { Box, Button, Stack, Typography, useMediaQuery } from '@mui/material'
 import { RelayTooltip as Tooltip } from './RelayOverlays'
 import RotateRightRounded from '@mui/icons-material/RotateRightRounded'
 import { diagramColors } from '../theme'
-import { SignalSection } from './SignalEnvelope'
+import { CommNetSection } from './CommNetSections'
+import { commNetAction, commNetGap, commNetPanel, commNetType } from './commNetStyles'
 import type { LinkStatus, RelayNetworkInput, RelayResult } from '../utils/relay'
 import { WEAK_SURFACE_SIGNAL } from '../utils/relay'
 
@@ -86,26 +87,24 @@ export default function RelayDiagram({ input, result, bodyName, bodyColor, kerba
   const hint = (description: string, marker: ReactElement, key: string | number) =>
     <Tooltip key={key} describeChild title={<span>{description}</span>}>{marker}</Tooltip>
   const rotate = <Button size="small" aria-label="Rotate relays" onClick={onRotate} startIcon={<RotateRightRounded sx={{ fontSize: '15px !important' }} />}
-    sx={{ minHeight: 34, px: .5, py: .25, fontSize: 12, textTransform: 'none', whiteSpace: 'nowrap', '& .MuiButton-startIcon': { mr: .25 } }}>Rotate relays</Button>
+    sx={{ ...commNetAction, whiteSpace: 'nowrap', '& .MuiButton-startIcon': { mr: .5 } }}>Rotate relays</Button>
   const surfaceStatus = !input.hasSurface ? 'No surface'
     : result.stationLinks.some(link => link.status === 'available') ? (result.bestStationSignalStrength ?? 0) < WEAK_SURFACE_SIGNAL ? 'Weak' : 'Available'
       : result.stationLinks.some(link => link.status === 'marginal') ? 'At limit' : 'Unavailable'
 
-  return <Box component="section" sx={{ m: 0, minWidth: 0, width: '100%', display: 'grid', gap: .75, containerType: 'inline-size' }}>
+  return <Box component="section" sx={{ m: 0, minWidth: 0, width: '100%', display: 'grid', gap: commNetGap.sm, containerType: 'inline-size' }}>
     <Box>
       <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: .5 }}>
-        {showSurfaceStatus ? <SignalSection number={3}>Relay geometry</SignalSection>
-          : <Typography component="h4" sx={{ fontSize: 14, fontWeight: 650 }}>Relay geometry</Typography>}
+        <CommNetSection>Relay geometry</CommNetSection>
         {rotate}
       </Stack>
-      <Typography sx={{ color: 'text.secondary', fontSize: 12 }}>View through the equator</Typography>
     </Box>
     <Box component="figure" sx={{ m: 0, display: 'grid', alignItems: 'center', gap: .75, gridTemplateColumns: 'minmax(0, 1fr)',
       '@container (min-width: 440px)': { gridTemplateColumns: 'minmax(0, 1fr) minmax(140px, .55fr)' } }}>
     <Box component="svg" role="img" aria-label={`${bodyName} equatorial relay diagram`} aria-describedby={`${prefix}-description`}
       viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet"
       sx={{ display: 'block', width: '100%', height: compact ? 100 : { xs: 195, sm: 227 }, minHeight: 100, maxHeight: 260, overflow: 'hidden' }}>
-      <desc id={`${prefix}-description`}>{input.satelliteCount} equally spaced relays in a circular orbit above {bodyName}'s equator, {format.format(input.altitudeM / 1000)} km above the surface. Body and orbit sizes use the same scale. Lines show which nearby relays can communicate. Mint surface arcs mark the parts of the equator that can reach a relay; they do not show whole-surface coverage or a route home.{input.occlusionFactor < 1 ? ` The dashed inner circle is the radio-blocking radius, ${input.occlusionFactor} times the body's radius.` : ''}</desc>
+      <desc id={`${prefix}-description`}>View of the equatorial plane. {input.satelliteCount} equally spaced relays in a circular orbit above {bodyName}'s equator, {format.format(input.altitudeM / 1000)} km above the surface. Body and orbit sizes use the same scale. Lines show which nearby relays can communicate. Mint surface arcs mark the parts of the equator that can reach a relay; they do not show whole-surface coverage or a route home.{input.occlusionFactor < 1 ? ` The dashed inner circle is the radio-blocking radius, ${input.occlusionFactor} times the body's radius.` : ''}</desc>
       <circle cx={centerX} cy={centerY} r={orbitRadius} fill="none" stroke="#647e9d" strokeOpacity={.5} strokeDasharray="3 5" strokeWidth={1} />
       {result.neighborLinks.map(link => {
         const from = satellites[link.fromIndex]
@@ -149,7 +148,7 @@ export default function RelayDiagram({ input, result, bodyName, bodyColor, kerba
       </g>)}
     </Box>
     <Box component="figcaption" sx={{ minWidth: 0 }}>
-      <Typography sx={{ fontSize: 12, mb: .5 }}>Link legend</Typography>
+      <Typography sx={{ ...commNetType.secondary, fontWeight: 500, mb: commNetGap.xs }}>Link legend</Typography>
       <Stack direction="row" sx={{ gridColumn: '1 / -1', flexWrap: 'wrap', gap: { xs: .75, sm: 1.25 }, alignItems: 'center',
         '@container (min-width: 440px)': { flexDirection: 'column', alignItems: 'flex-start', gap: .65 } }}>
         {[
@@ -157,13 +156,13 @@ export default function RelayDiagram({ input, result, bodyName, bodyColor, kerba
           ...(input.hasSurface ? [['#73c8fa', 'Surface craft', true]] : []),
         ].map(([color, label, dashed]) => <Stack key={String(label)} direction="row" sx={{ alignItems: 'center', gap: .4 }}>
           <Box component="span" aria-hidden="true" sx={{ width: 10, height: 0, borderTop: `2px ${dashed ? 'dashed' : 'solid'} ${String(color)}`, flexShrink: 0 }} />
-          <Typography sx={{ fontSize: 11, lineHeight: 1.35, color: 'text.secondary', whiteSpace: 'nowrap' }}>{label}</Typography>
+          <Typography sx={{ ...commNetType.caption, color: 'text.secondary', whiteSpace: 'nowrap' }}>{label}</Typography>
         </Stack>)}
       </Stack>
-      {input.occlusionFactor < 1 && <Typography sx={{ gridColumn: '1 / -1', mt: .25, fontSize: 11.5, lineHeight: 1.35, color: 'text.secondary' }}>Dashed boundary: {input.occlusionFactor}× body radius</Typography>}
-      {showSurfaceStatus && <Box sx={{ mt: 1, px: 1, py: .65, bgcolor: '#73c8fa0b', border: '1px solid', borderColor: 'divider', borderRadius: .75 }}>
-        <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>Surface link at this rotation</Typography>
-        <Typography component="output" data-testid="relay-rotation-status" sx={{ fontSize: 15, fontWeight: 650, color: surfaceStatus === 'Available' ? 'success.main' : surfaceStatus === 'No surface' ? 'text.secondary' : surfaceStatus === 'Unavailable' ? 'error.main' : 'warning.main' }}>{surfaceStatus}</Typography>
+      {input.occlusionFactor < 1 && <Typography sx={{ gridColumn: '1 / -1', mt: commNetGap.xs, ...commNetType.caption, color: 'text.secondary' }}>Dashed boundary: {input.occlusionFactor}× body radius</Typography>}
+      {showSurfaceStatus && <Box sx={{ ...commNetPanel, mt: commNetGap.sm, p: commNetGap.sm }}>
+        <Typography sx={{ ...commNetType.caption, color: 'text.secondary' }}>Surface link at this rotation</Typography>
+        <Typography component="output" data-testid="relay-rotation-status" sx={{ ...commNetType.body, fontWeight: 700, color: surfaceStatus === 'Available' ? 'success.main' : surfaceStatus === 'No surface' ? 'text.secondary' : surfaceStatus === 'Unavailable' ? 'error.main' : 'warning.main' }}>{surfaceStatus}</Typography>
         {surfaceDetails}
       </Box>}
     </Box>

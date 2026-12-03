@@ -1,5 +1,5 @@
 import { setBreakdown } from './helpers/breakdownDisclosure'
-import { preferAdvancedRelayMode } from './helpers/relayMode'
+import { openRelayHelpTopic, preferAdvancedRelayMode } from './helpers/relayMode'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { PlanetPack } from '../src/types/planner'
@@ -15,7 +15,7 @@ const manager = (page: Page) => page.getByRole('dialog', { name: 'Planet packs',
 const atmosphere = (page: Page) => page.getByRole('dialog', { name: 'Landing & Capture', exact: true })
 const links = (page: Page) => page.getByRole('dialog', { name: 'Link allowances', exact: true })
 const relays = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })
-const relayField = (page: Page, name: string | RegExp) => relays(page).getByRole('spinbutton', { name, exact: true })
+const relayField = (page: Page, name: string | RegExp) => relays(page).getByLabel(name, { exact: true }).and(relays(page).locator('input:visible'))
 const summary = (page: Page, kind: string) => info(page).locator(`[data-budget-summary-kind="${kind}"]`)
 const rows = (page: Page) => page.getByRole('list', { name: 'Maneuver breakdown', exact: true }).getByRole('listitem')
 const basisRows = (page: Page, kind: string) => rows(page).and(page.locator(`[data-budget-basis="${kind}"]`))
@@ -302,7 +302,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 700, height: 900 }
       })
       expect(size.text, `${name} should fit without horizontal input scrolling`).toBeLessThan(size.available - 2)
     }
-    await expect(relayField(page, 'Gravitational parameter')).toHaveValue('2253960436000')
+    await expect(relayField(page, 'Gravitational parameter')).toHaveValue('2,253,960,436,000')
     await relayField(page, 'Body radius').focus()
     await page.keyboard.press('Tab')
     await expect(relayField(page, 'Atmosphere height')).toBeFocused()
@@ -310,9 +310,10 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 700, height: 900 }
     await relays(page).getByRole('button', { name: 'Close', exact: true }).click()
     await button(page, 'RSS').click()
     await button(page, 'CommNet relay planner').click()
-    await expect(relays(page).getByText('RSS body data · RSS CommNet (without CBK)', { exact: true })).toBeVisible()
+    await expect(relays(page).getByText('RSS body data', { exact: true })).toBeVisible()
     await expect(relays(page).getByRole('combobox', { name: 'Radio setup', exact: true })).toHaveText('RSS CommNet (without CBK)')
     await relays(page).getByRole('tab', { name: 'Body data', exact: true }).click()
+    await openRelayHelpTopic(relays(page), 'Body field guide', 'Signal and orbit limits')
     await expect(relays(page).getByText(/RealAntennas and RemoteTech are not simulated/)).toBeVisible()
     await onScreen(relays(page).getByRole('button', { name: 'Close', exact: true }), page)
     await relays(page).getByRole('button', { name: 'Close', exact: true }).click()

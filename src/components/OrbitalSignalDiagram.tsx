@@ -2,6 +2,7 @@ import { diagramColors } from '../theme'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Box, Stack, Typography, useMediaQuery } from '@mui/material'
 import { RelayTooltip as Tooltip } from './RelayOverlays'
+import { signalType } from './signalsStyles'
 import type { OrbitalSignalInput, OrbitalSignalSweep, Vector3 } from '../types/orbital'
 
 interface OrbitalSignalDiagramProps {
@@ -146,7 +147,7 @@ export default function OrbitalSignalDiagram({ input, sweep, nameA, nameB, color
           if (nearest && Math.hypot(nearest.projected.x - clicked.x, nearest.projected.y - clicked.y) <= 20) chooseParameter(nearest.sample.parameter)
         } : undefined}
         sx={{ display: 'block', width: '100%', height: orbitHeight, cursor: phaseMode && onPhaseChange ? 'crosshair' : undefined }}>
-        <desc id={`${prefix}-orbit-description`}>{`${projectionDescription} The reference is ${focusName}. ${positionLabel}. The arrow points ${receivingEndpoint === 'a' ? 'from B to A' : 'from A to B'}; the link is ${linkDescription}. ${currentSummary} All paths use one common scale. Body and vessel markers are enlarged for visibility. Visual overlap in this projection does not establish a blocked link: availability is calculated in three dimensions. ${phaseMode ? input.sweepBodyId ? sweep.interval.label : 'Planet A is held at its chosen reference position while B moves along its orbit. Use the Planet positions slider or click near B’s orbit to choose a position.' : 'Positions are calculated at the selected universal game time. Local orbit paths keep their parents fixed at that time.'}`}</desc>
+        <desc id={`${prefix}-orbit-description`}>{`${projectionDescription} The reference is ${focusName}. ${positionLabel}. The arrow points ${receivingEndpoint === 'a' ? 'from B to A' : 'from A to B'}; the link is ${linkDescription}. ${currentSummary} All paths use one common scale. Body and vessel markers are enlarged for visibility. Visual overlap in this projection does not establish a blocked link: availability is calculated in three dimensions. ${phaseMode ? input.sweepBodyId ? sweep.interval.label : `Click near the orbit of ${nameB} to move it at the selected ${nameA} angle.` : 'Positions are calculated at the selected universal game time. Local orbit paths keep their parents fixed at that time.'}`}</desc>
         <defs><marker id={`${prefix}-receive-arrow`} markerWidth={6} markerHeight={6} refX={8} refY={3} orient="auto" markerUnits="strokeWidth"><path d="M 0 0 L 6 3 L 0 6 Z" fill={colors[result.linkStatus]} /></marker></defs>
         {result.orbitPaths.map(track => <path key={track.bodyId} d={orbitPath(track.points)} fill="none"
           stroke={track.bodyId === input.bodyAId ? colorA : track.bodyId === input.bodyBId ? colorB : '#9fb2cd'} strokeOpacity={track.bodyId === input.bodyAId || track.bodyId === input.bodyBId ? .55 : .25} strokeWidth={1}
@@ -185,14 +186,16 @@ export default function OrbitalSignalDiagram({ input, sweep, nameA, nameB, color
         {endpoint(pointB, result.pointB, nameB, colorB, 'B', labelB)}
         <text x={width / 2} y={orbitHeight - 5} textAnchor="middle" fill="#9db1ca" fontSize={12}>{positionLabel}</text>
       </Box>
-      <Typography component="figcaption" sx={{ px: 1, pb: .75, fontSize: 12, lineHeight: 1.3, color: 'text.secondary' }}>{projectionDescription} Small markers are enlarged.</Typography>
     </Box>
 
     <Box component="figure" sx={{ m: 0, ...card }}>
-      <Typography component="figcaption" sx={{ px: 1, pt: .75, fontSize: 12, lineHeight: 1.3, color: 'text.secondary' }}>
-        {phaseMode ? 'Signal strength over the selected orbital sweep' : sweep.interval.label} · includes body blocking
+      <Typography component="figcaption" sx={{ px: 1, pt: .75, ...signalType.heading }}>
+        {phaseMode ? 'Signal strength over orbit' : 'Signal strength over time'}
       </Typography>
-      {!phaseMode && <Typography sx={{ px: 1, pt: .25, fontSize: 11, lineHeight: 1.35, color: 'text.secondary', overflowWrap: 'anywhere' }}>{formatTime(sweep.interval.start)} – {formatTime(sweep.interval.end)}</Typography>}
+      {!phaseMode && <Box sx={{ px: 1, pt: .25, color: 'text.secondary', overflowWrap: 'anywhere' }}>
+        <Typography sx={signalType.body}>{formatTime(sweep.interval.start)} – {formatTime(sweep.interval.end)}</Typography>
+        <Typography sx={signalType.secondary}>{sweep.interval.label}</Typography>
+      </Box>}
       <Box component="svg" role="img" aria-label={phaseMode ? input.sweepBodyId ? 'Signal strength by position in selected orbit' : 'Signal strength by relative phase' : 'Signal strength by in-game time'} aria-describedby={`${prefix}-chart-description`}
         data-testid="signals-strength-chart" data-signal-damping-exponent={kerbalism ? input.dampingExponent : undefined} data-signal-position-mode={input.positionMode}
         data-signal-interval-start={sweep.interval.start} data-signal-interval-end={sweep.interval.end} data-signal-interval-kind={sweep.interval.kind}
@@ -210,7 +213,7 @@ export default function OrbitalSignalDiagram({ input, sweep, nameA, nameB, color
           chooseParameter(Math.max(sweep.interval.start, Math.min(sweep.interval.end, currentParameter + (event.key === 'ArrowRight' ? 1 : -1) * (phaseMode ? 1 : parameterSpan / 360))))
         }}
         sx={{ display: 'block', width: '100%', height: chartHeight, cursor: onPhaseChange || onTimeChange ? 'crosshair' : undefined, touchAction: 'pan-y' }}>
-        <desc id={`${prefix}-chart-description`}>{`The green curve shows raw CommNet signal strength including three-dimensional body blocking.${kerbalism ? ' The blue curve shows Kerbalism transmission efficiency S^k with the same blocking. Damping changes science rate, not raw signal strength or maximum range.' : ''} Shaded intervals are blocked. Out-of-range positions have zero raw strength. The marker shows ${positionLabel}. ${currentSummary} ${sweep.scopeLabel}. ${phaseMode ? input.sweepBodyId ? 'The horizontal axis shows degrees from the selected orbit’s periapsis.' : 'The horizontal axis is relative phase in degrees, not a date.' : `The horizontal axis is time in ${number.format(calendarDayS / 3600)}-hour days from the displayed interval start.`}`}</desc>
+        <desc id={`${prefix}-chart-description`}>{`The green curve shows raw CommNet signal strength including three-dimensional body blocking.${kerbalism ? ' The blue curve shows Kerbalism transmission efficiency S^k with the same blocking. Damping changes science rate, not raw signal strength or maximum range.' : ''} Shaded intervals are blocked. Out-of-range positions have zero raw strength. The marker shows ${positionLabel}. ${currentSummary} ${sweep.scopeLabel} ${phaseMode ? input.sweepBodyId ? 'The horizontal axis shows degrees from the selected orbit’s periapsis.' : `The horizontal axis is relative phase in degrees. Graph navigation moves ${nameB} at the selected ${nameA} angle.` : `${sweep.interval.label}. The horizontal axis is time in ${number.format(calendarDayS / 3600)}-hour days from the displayed interval start.`}`}</desc>
         <defs><clipPath id={`${prefix}-plot-clip`}><rect x={plot.left} y={plot.top} width={plot.right - plot.left} height={plot.bottom - plot.top} /></clipPath></defs>
         {[0, .5, 1].map(value => <g key={value}>
           <line x1={plot.left} x2={plot.right} y1={chartY(value)} y2={chartY(value)} stroke="#677f9e" strokeOpacity={.25} strokeWidth={1} />

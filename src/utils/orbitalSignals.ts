@@ -21,6 +21,24 @@ const MAX_ORBIT_AXIS_M = 1e16
 const MAX_OCCULTATION_REFINEMENTS = 100_000
 class OrbitalSamplingError extends Error {}
 
+const usesLinkedTiming = (body: OrbitalBody) => body.parentBodyId === 'kcalbeloh:simesystem'
+
+function spatialMissing(body: OrbitalBody) {
+  const orbit = body.orbit ?? {}
+  const missing: string[] = []
+  if (!finitePositive(orbit.semiMajorAxisM) || orbit.semiMajorAxisM > MAX_ORBIT_AXIS_M) missing.push('semi-major axis (up to 10,000,000 Gm)')
+  if (!Number.isFinite(orbit.eccentricity) || orbit.eccentricity! < 0 || orbit.eccentricity! >= 1) missing.push('eccentricity')
+  if (!Number.isFinite(orbit.inclinationDeg)) missing.push('inclination')
+  if (!Number.isFinite(orbit.longitudeAscendingNodeDeg)) missing.push('ascending node')
+  if (!Number.isFinite(orbit.argumentOfPeriapsisDeg)) missing.push('argument of periapsis')
+  return missing
+}
+
+export function supportsIndependentOrbitalPositions(first?: OrbitalBody, second?: OrbitalBody) {
+  return !!first?.parentBodyId && !!second && first.id !== second.id && first.parentBodyId === second.parentBodyId
+    && !usesLinkedTiming(first) && spatialMissing(first).length === 0 && spatialMissing(second).length === 0
+}
+
 interface Evaluator {
   evaluate: (parameter: number, detailed?: boolean, includePositions?: boolean, occluderId?: string) => OrbitalSignalResult
   interval: OrbitalSweepInterval
@@ -104,21 +122,11 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[]): E
   const manualPhase = (id: string) => phased && (id === sweepId
     || (explicitSweep ? Object.hasOwn(fixed, id) : id === input.bodyAId))
   if (phased && !required.has(sweepId)) return { status: 'invalid', errors: ['Choose an orbit that contributes to these positions.'] }
-  if ([...required].some(id => manualPhase(id) && byId.get(id)?.parentBodyId === 'kcalbeloh:simesystem')) {
+  if ([...required].some(id => manualPhase(id) && usesLinkedTiming(byId.get(id)!))) {
     return { status: 'invalid', errors: ['The linked Simetra and Simeht orbits need In-game date to preserve their shared timing.'] }
   }
   if (Object.values(fixed).some(value => !Number.isFinite(value))) return { status: 'invalid', errors: ['Enter finite fixed orbital angles or leave them blank to use the reference UT.'] }
   const layered = (path ?? [input.bodyAId, input.bodyBId]).some(id => byId.get(id)?.parentBodyId !== centerId)
-  const spatialMissing = (body: OrbitalBody) => {
-    const orbit = body.orbit ?? {}
-    const missing: string[] = []
-    if (!finitePositive(orbit.semiMajorAxisM) || orbit.semiMajorAxisM > MAX_ORBIT_AXIS_M) missing.push('semi-major axis (up to 10,000,000 Gm)')
-    if (!Number.isFinite(orbit.eccentricity) || orbit.eccentricity! < 0 || orbit.eccentricity! >= 1) missing.push('eccentricity')
-    if (!Number.isFinite(orbit.inclinationDeg)) missing.push('inclination')
-    if (!Number.isFinite(orbit.longitudeAscendingNodeDeg)) missing.push('ascending node')
-    if (!Number.isFinite(orbit.argumentOfPeriapsisDeg)) missing.push('argument of periapsis')
-    return missing
-  }
   const periodFor = (body: OrbitalBody) => finitePositive(body.orbit?.periodS) ? body.orbit.periodS
     : deriveOrbitalPeriod(body.orbit?.semiMajorAxisM ?? NaN, byId.get(body.parentBodyId ?? '')?.gravitationalParameter ?? NaN)
   const timingMissing = (body: OrbitalBody) => [
@@ -132,7 +140,7 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[]): E
     if (!finitePositive(body.orbit?.semiMajorAxisM) || body.orbit.semiMajorAxisM > MAX_ORBIT_AXIS_M) errors.push(`${nameOf(body)} needs a semi-major axis greater than 0 and no more than 10,000,000 Gm. Enter orbital data or use Manual link distance.`)
     const needsTimedPosition = !manualPhase(id)
     const timing = needsTimedPosition ? timingMissing(body) : []
-    if (input.positionMode === 'date' && timing.length) errors.push(`${nameOf(body)} is missing ${timing.join(', ')}. Enter the missing data in Advanced mode or use Relative phase with fixed angles.`)
+    if (input.positionMode === 'date' && timing.length) errors.push(`${nameOf(body)} is missing ${timing.join(', ')}. Enter the missing data in Advanced mode or choose an orbital sweep with fixed angles.`)
     if (input.geometry === 'actual') {
       const missing = [...spatialMissing(body), ...timing]
       if (missing.length) fallbackReasons.push(`${nameOf(body)}: missing ${[...new Set(missing)].join(', ')}; using circular reference geometry.`)
@@ -474,7 +482,7 @@ function calculateSweep(input: OrbitalSignalInput): OrbitalSignalSweepResult {
         retained.add(left.parameter); retained.add(right.parameter)
         return
       }
-      if (++refinements > MAX_OCCULTATION_REFINEMENTS) throw new OrbitalSamplingError('This interval contains too many short-period or grazing occultations for a reliable compact graph. Use Relative phase for an exploratory sweep; the selected-position link can still be calculated.')
+      if (++refinements > MAX_OCCULTATION_REFINEMENTS) throw new OrbitalSamplingError('This interval contains too many short-period or grazing occultations for a reliable compact graph. The selected-position link still works. Use an orbital sweep to explore other positions.')
       if (width <= parameterPrecision || depth >= 48 || parameter === left.parameter || parameter === right.parameter) {
         retained.add(left.parameter); retained.add(middle.parameter); retained.add(right.parameter)
         return

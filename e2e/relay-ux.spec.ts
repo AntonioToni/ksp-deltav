@@ -1,4 +1,4 @@
-import { preferAdvancedRelayMode } from './helpers/relayMode'
+import { openRelayHelpTopic, preferAdvancedRelayMode } from './helpers/relayMode'
 import { chooseSignalAntennaOption, openSignalSimulation, selectCircularSignalReference } from './helpers/signalGeometry'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { findRelayBodyPreset } from '../src/data/commnet'
@@ -6,7 +6,7 @@ import { stockPack } from '../src/data/stock'
 import { calculateRelayPlan, type RelayNetworkInput, type SuccessfulRelayPlan } from '../src/utils/relay'
 
 const planner = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })
-const field = (page: Page, name: string) => planner(page).getByRole('spinbutton', { name, exact: true })
+const field = (page: Page, name: string) => planner(page).getByLabel(name, { exact: true }).and(planner(page).locator('input:visible'))
 const combo = (page: Page, name: string) => /^Antenna [AB]$/.test(name)
   ? planner(page).locator(`[data-signal-endpoint-config="${name.at(-1)!.toLowerCase()}"]`).getByRole('combobox')
   : planner(page).getByRole('combobox', { name, exact: true })
@@ -156,7 +156,7 @@ test('draws calculated lower and higher carrier ellipses with a fixed target orb
 
 test('uses the selected body and retains the Network constellation and carrier mode across tabs', async ({ page }) => {
   await choose(page, 'Relay body', 'Duna')
-  const altitudeKm = Number(await field(page, 'Orbit altitude').inputValue())
+  const altitudeKm = Number((await field(page, 'Orbit altitude').inputValue()).replaceAll(',', ''))
   await expect(metric(page, 'relay-coverage')).toHaveText('100%')
   await section(page, 'Deployment')
   await expect(deployment(page)).toHaveAccessibleName(/Duna/)
@@ -223,10 +223,20 @@ test('updates the release sequence with the inherited Network relay count', asyn
   await expect(field(page, 'Clearance margin')).toHaveCount(0)
   await expect(metric(page, 'deployment-relay-count')).toHaveText('4 relays')
   const guide = planner(page).locator('summary', { hasText: 'Deployment field guide' })
-  await expect(planner(page).getByRole('heading', { name: 'Resonance and timing' })).toBeHidden()
+  const timing = planner(page).getByText('Resonance and timing', { exact: true })
+  const timingText = planner(page).getByText(/^The lower carrier returns sooner/)
+  await expect(timing).toBeHidden()
   await guide.press('Enter')
-  await expect(planner(page).getByRole('heading', { name: 'Resonance and timing' })).toBeVisible()
-  await expect(planner(page).getByRole('link', { name: 'Relay guide', exact: true })).toBeVisible()
+  await expect(timing).toBeVisible()
+  await expect(timingText).toBeHidden()
+  await page.keyboard.press('Tab')
+  await expect(timing).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(timingText).toBeVisible()
+  await openRelayHelpTopic(planner(page), 'Deployment field guide', 'Data sources')
+  await expect(timingText).toBeVisible()
+  await expect(planner(page).getByRole('link', { name: 'Resonant deployment methodology' })).toBeVisible()
+  await expect(planner(page).getByRole('link', { name: 'Relay guide', exact: true })).toHaveCount(0)
 })
 
 for (const [width, height] of [[2560, 1440], [1920, 980], [1366, 768], [375, 812], [320, 568], [667, 375]]) {
@@ -262,17 +272,17 @@ test('keeps full-precision body inputs while making their display and sources re
   await expect(metric(page, 'relay-soi-display')).toBeVisible()
   await expect(metric(page, 'relay-gravity-display')).not.toHaveText(mu)
   await expect(metric(page, 'relay-soi-display')).not.toHaveText(soi)
-  const sources = planner(page).locator('details').filter({ has: page.locator('summary', { hasText: 'Body data and radio sources' }) })
+  const sources = planner(page).getByText('Body data and radio sources', { exact: true }).locator('..')
   await expect(sources).not.toHaveAttribute('open', '')
-  await sources.locator('summary').click()
+  await openRelayHelpTopic(planner(page), 'Body field guide', 'Body data and radio sources')
   await expect(sources.getByRole('link').first()).toBeVisible()
   await section(page, 'Deployment')
   await button(page, 'Higher carrier').click()
   await section(page, 'Signals')
   await section(page, 'Network')
   await section(page, 'Body data')
-  await expect(field(page, 'Gravitational parameter')).toHaveValue(mu)
-  await expect(field(page, 'Sphere of influence')).toHaveValue(soi)
+  await expect(field(page, 'Gravitational parameter')).toHaveValue('3,531,600,000,000.125')
+  await expect(field(page, 'Sphere of influence')).toHaveValue('84,159.28647963052')
   await section(page, 'Deployment')
   await expect(button(page, 'Higher carrier')).toHaveAttribute('aria-pressed', 'true')
 })
@@ -282,7 +292,7 @@ test('names selected planet positions and the actual sender and receiver without
   await expect(planner(page).getByRole('slider', { name: 'Planet positions', exact: true })).toHaveAttribute('aria-valuenow', '90')
   await expect(metric(page, 'signal-distance')).toHaveText('24.79 Gm')
   await expect(metric(page, 'signal-strength')).toHaveText('84.61%')
-  await expect(planner(page).getByText('Separation at selected positions', { exact: true })).toBeVisible()
+  await expect(planner(page).getByText('Separation', { exact: true })).toBeVisible()
   await expect(metric(page, 'signal-strength').locator('..').getByText('Signal strength', { exact: true })).toBeVisible()
   await expect(metric(page, 'signals-strength-chart').locator('[data-signal-curve]')).toHaveCount(1)
   await expect(metric(page, 'signals-strength-chart').locator('..').getByText('Signal strength', { exact: true })).toBeVisible()
@@ -304,13 +314,13 @@ test('names selected planet positions and the actual sender and receiver without
   await expect(metric(page, 'signal-transmission-efficiency')).toHaveCount(0)
   await expect(rawCurve).toHaveAttribute('d', rawPath!)
   await choose(page, 'Antenna A', 'DSN level 3')
-  await expect(combo(page, 'Signal receiver')).toHaveText('A · Kerbin')
-  await expect(metric(page, 'signal-direction')).toHaveText('Duna spacecraft → Kerbin ground station')
+  await expect(planner(page).getByRole('combobox', { name: 'Transmitter body' })).toHaveText('Duna')
+  await expect(planner(page).getByRole('region', { name: 'Receiver', exact: true }).getByRole('combobox', { name: 'Kerbin antenna' })).toHaveText('DSN level 3')
   await expect(metric(page, 'signal-strength')).toHaveText('93.4%')
   await section(page, 'Deployment')
   await section(page, 'Signals')
-  await expect(combo(page, 'Signal receiver')).toHaveText('A · Kerbin')
-  await expect(metric(page, 'signal-direction')).toHaveText('Duna spacecraft → Kerbin ground station')
+  await expect(planner(page).getByRole('combobox', { name: 'Transmitter body' })).toHaveText('Duna')
+  await expect(planner(page).getByRole('region', { name: 'Receiver', exact: true }).getByRole('combobox', { name: 'Kerbin antenna' })).toHaveText('DSN level 3')
   await expect(planner(page).getByRole('slider', { name: 'Planet positions', exact: true })).toHaveAttribute('aria-valuenow', '90')
 })
 

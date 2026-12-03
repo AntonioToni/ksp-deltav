@@ -5,7 +5,7 @@ equally spaced satellites in a circular orbit above a planet's or moon's equator
 Choose **Signals** to check a direct link or a manually ordered path through
 relay craft. The local constellation planner checks local links and coverage.
 
-The **Relay body** selector is shared across Network, Deployment configuration,
+The **Relay body** selector is shared across Network, Deployment setup,
 and Body data. Signals uses its own endpoints. The local list includes planets
 and moons, rather than stars,
 shared centers of mass, or wormholes. This workspace is separate from the
@@ -49,7 +49,8 @@ view never restores defaults or changes a calculation by itself.
    **Edit in Advanced mode** and enter its radius, gravitational parameter (GM,
    for calculating orbits), and atmosphere height. Supply its sphere of
    influence—the radius of KSP's gravity region around that body—when known.
-   **Body field guide** explains these fields and their units.
+   **Body field guide** explains these fields and their units. Open its
+   **Body data and radio sources** topic for the reference links.
 2. Under **Network**, choose the **Orbit altitude** above the surface and
    a **Relay count** from 2 to 12. Choose your **Radio setup**, a relay antenna,
    and a surface-client antenna in **Constellation setup**. In either mode, use
@@ -75,7 +76,7 @@ view never restores defaults or changes a calculation by itself.
    signals. **Full radius** uses its full size; the other option uses the radio
    setup's Normal game settings. **Range multiplier** scales maximum antenna
    link distances: 1 keeps them unchanged, and 2 doubles them.
-5. In **Deployment configuration**, choose a lower or higher orbit for the
+5. In **Deployment setup**, choose a lower or higher orbit for the
    carrier. Network supplies the relay count, and **Target orbit altitude**
    edits the same circular orbit in both tabs. **Relay spacing** is the
    target angle between neighboring relays. In Advanced, edit **Clearance
@@ -103,15 +104,19 @@ be used as antennas on that surface craft.
 Either antenna list offers **Custom antenna…** in Basic and Advanced. The
 Advanced DSN list offers **Custom power**. Enter the
 single craft's or station's final CommNet power rating in meters, not watts.
+Custom antenna dialogs also accept km, Mm, Gm and Tm and show the equivalent
+rating in meters. Changing the unit preserves the rating. Large numerical
+fields use comma separators when unfocused and show all digits while editing.
 This is KSP's range rating, rather than electrical consumption or the actual link
 distance. For a craft with multiple antennas, this value is already the combined craft power; the planner
 does not apply another count or assume a combinability exponent for custom
 parts. This uses the same stock range formula with your value; it does not
 switch to a different radio model. Custom powers are final values: changing
 **Radio setup** preserves them and never applies a power multiplier to them.
-With Kerbalism selected, custom craft power also needs a full-strength science
-rate in B/s before antenna speed and damping. Blank means unknown; signal
-and coverage calculations remain available.
+With Kerbalism selected, enter an optional full-strength science rate before
+Antenna speed and damping. Custom antenna dialogs accept B/s, kB/s, MB/s and
+GB/s with decimal conversions. Blank means unknown, while zero is a known
+rate. Signal and coverage calculations remain available when the rate is unknown.
 
 ## Antenna arrays
 
@@ -181,17 +186,21 @@ Open **Relays → Signals** to compare one direct communication link between
 craft near planets or moons. Basic shows the estimated worst and best signal,
 separation, and (with Kerbalism) efficiency and science rate before blockage.
 
-1. In **Link configuration**, choose both bodies and antennas. **Antenna array…**
-   and **Custom antenna…** open their editors in either planner mode. Choose the
-   **Signal receiver** to set the direction. A receiving vessel needs a
-   relay-capable antenna. A DSN preset selects the homeworld as receiver.
-2. Check **Expected link performance**. Full orbital range means every checked
+1. In **Link setup**, choose the transmitter and receiver bodies and antennas.
+   **Antenna array…** and **Custom antenna…** open their editors in either planner
+   mode. **Reverse link** exchanges the radio roles while keeping each body,
+   antenna loadout, manual radius, and orbital position attached to its endpoint.
+   A receiving vessel needs a relay-capable antenna. Selecting a DSN preset
+   makes its endpoint the receiver. A direct radio estimate can be reversed to
+   start at a ground station. Science transmission and relay chains still need
+   a vessel transmitter.
+2. Check **Signal strength**. Full orbital range means every checked
    separation has positive distance-based signal. Partial means at least one
    checked separation has zero signal and at least one has positive signal.
    Insufficient means none have positive signal. The exact maximum range yields
    zero signal. A separate warning flags a worst case below **5% raw signal** or
    **1 B/s of science data**. These are planning thresholds, not radio settings.
-3. In **Orbital signal envelope**, move **Explore orbital alignment** or click
+3. In **Orbital signal range**, move **Explore orbital alignment** or click
    the graph to see the ranges for a selected alignment. Kerbalism profiles add
    **Efficiency** and **Science** views. The rate uses the configured minimum
    only when the existing Kerbalism model yields a positive rate.
@@ -206,9 +215,15 @@ separation, and (with Kerbalism) efficiency and science rate before blockage.
 single-link envelope subtracts the projected longitude of technical endpoint A
 from B in the source XY plane (for example the RSS Earth-equatorial B1950
 frame). It reads as receiver minus transmitter when B receives, and
-transmitter minus receiver when A receives. Swapping the slots negates the
-angle modulo 360° while preserving the link direction. The relay-chain
-envelope always uses receiver minus transmitter. Reversing that path negates
+transmitter minus receiver when A receives. **Reverse link** keeps the
+selected alignment and its A/B reference frame. The former **Swap endpoints**
+action rearranged the technical slots without reversing the radio link. In a
+relative-phase simulation it could switch which endpoint stays fixed while
+sweeping the other. The simplified controls keep the phase reference on A.
+To use the other body as that reference, choose it as the initial transmitter
+when setting up the pair. Use **In-game date** where timing data is available
+to compare positions without choosing a fixed reference.
+The relay-chain envelope always uses receiver minus transmitter. Reversing that path negates
 its angle modulo 360°. At 0° and 360° the projected directions coincide.
 At 180° they oppose each other. Inclined bodies can still differ in 3D.
 
@@ -381,27 +396,31 @@ chain. A parent-body endpoint is a centre reference; the planner reports
 unknown local visibility when the model cannot place a craft above its
 surface. The simulation can still report obstruction by other modeled bodies.
 
-### Relative phase: a selected configuration
+### Orbital positions and relative phase
 
-For a shared-parent link, the planner holds A at a deterministic reference
-position, initially its
-**periapsis** (true anomaly 0°), and sweeps B around its own orbit. The slider is
-the difference between their true anomalies, each measured from that body's
-own periapsis:
+For direct **Actual orbits** simulations with two independently selectable
+orbits around the same parent, **Orbital positions** provides one slider for
+each body. Each slider measures true anomaly from that body's **periapsis**
+(0°). Open **Reference settings** to enter precise angles. Internally the
+planner uses the same relative phase as the original sweep:
 
 ```text
-true anomaly A = reference position A
-true anomaly B = reference position A + relative phase, wrapped to 0–360°
+relative phase = true anomaly B − true anomaly A, wrapped to 0–360°
 ```
 
-The orbit orientations and inclinations are retained. The slider is not the
-angle between the two sky directions, a transfer-window phase angle, or an
-in-game date. Advanced lets you adjust A's reference position. For a
-cross-parent link, choose which orbit to sweep as described above.
+The orbit orientations and inclinations are retained. Relative phase
+describes the difference between two periapsis-based angles. It does not
+give the angle between the two sky directions, a transfer-window phase
+angle, or an in-game date. Circular, manual, and relay simulations retain
+their relative-phase controls. For a cross-parent link, choose which orbit
+to sweep as described above.
 
-The graph's horizontal axis spans the selected 0–360° sweep. Its current-position
-marker follows the slider. Changing A's reference position changes the sweep
-and its closest/farthest estimates.
+The graph's horizontal axis spans 0–360° of relative phase at the selected
+angle of the first body. Graph and orbit-diagram navigation move the second
+body along that sweep. Changing the first body's angle changes the sweep
+and its closest/farthest estimates. **Reference time (UT)** controls ancestor,
+relay, and other time-propagated positions during these sweeps. It is
+independent of the selected in-game date.
 
 ### In-game date
 
@@ -1148,10 +1167,10 @@ enter your installation's exponent.
 
 Kerbalism presets estimate the science rate of the selected outgoing hop.
 Network shows **Relay-to-relay science rate** and **Surface-to-relay science rate**. Signals
-uses the craft opposite the **Signal receiver** as the sender; changing the
-receiving direction changes which loadout supplies its base rate. Swapping
-endpoints moves the saved custom rates with their hardware. A DSN preset
-represents a terminal receiver.
+uses the **Transmitter** loadout as its source. **Reverse link** changes which
+saved rate supplies the estimate while keeping custom rates with their
+hardware. Science rate is unavailable when the direct transmitter is a DSN
+ground station.
 
 The pinned
 [vessel adapter](https://github.com/Kerbalism/Kerbalism/blob/39f9f43afe8b4f77aff0086c3866044287694475/src/Kerbalism/Comms/CommHandlerCommNetVessel.cs#L49-L111)

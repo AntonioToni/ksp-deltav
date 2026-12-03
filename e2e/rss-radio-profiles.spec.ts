@@ -1,13 +1,14 @@
-import { customNetworkField, openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
+import { equivalentMetres, fillCustomPowerMetres } from './helpers/customPower'
+import { openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
 import { exactPower } from './helpers/antennaArray'
-import { preferAdvancedRelayMode } from './helpers/relayMode'
+import { openRelayHelpTopic, preferAdvancedRelayMode } from './helpers/relayMode'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 const rssRadio = 'RSS CommNet (without CBK)'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const planner = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })
 const combo = (page: Page, name: string) => planner(page).getByRole('combobox', { name, exact: true })
-const field = (page: Page, name: string) => planner(page).getByRole('spinbutton', { name, exact: true })
+const field = (page: Page, name: string) => planner(page).getByLabel(name, { exact: true }).and(planner(page).locator('input:visible'))
 const metric = (page: Page, id: string) => planner(page).getByTestId(id)
 const editor = (page: Page, role: 'relay' | 'surface' = 'relay') => page.getByRole('dialog', { name: role === 'relay' ? 'Relay antenna array' : 'Surface antenna array', exact: true })
 let browserErrors: string[]
@@ -65,14 +66,15 @@ test('defaults base RSS to scaled stock parts while keeping the conditional DSN 
   await expect(metric(page, 'relay-relay-power')).toHaveText('100 Mm')
   await expect(metric(page, 'relay-client-power')).toHaveText('10 Mm')
   await expect(metric(page, 'relay-dsn-power')).toHaveText('250 Gm')
-  await planner(page).getByText('Assumptions & limitations', { exact: true }).click()
+  await openRelayHelpTopic(planner(page), 'Assumptions & limitations', 'Model limitations')
   await expect(planner(page).getByText(/RealAntennas and RemoteTech use different radio systems/)).toBeVisible()
   await planner(page).getByText('Assumptions & limitations', { exact: true }).click()
   // sqrt(100,000,000 × 250,000,000,000), with no additional range multiplier.
   await expect(metric(page, 'relay-dsn-range')).toHaveText('5 Gm')
   if (testInfo.project.name === 'desktop') await page.screenshot({ path: '/tmp/rss-radio-desktop.png', animations: 'disabled' })
   const relay = await openArray(page)
-  await expect(relay.getByText(rssRadio, { exact: true })).toBeVisible()
+  await expect(relay.getByText(rssRadio, { exact: true })).toHaveCount(0)
+  await expect(relay.getByRole('combobox', { name: 'Antenna 1', exact: true })).toHaveText('HG-5')
   expect(await exactPower(relay)).toBe(100_000_000)
   await expect(relay.getByText(/Power 100 Mm/)).toBeVisible()
   await relay.getByRole('button', { name: 'Cancel', exact: true }).click()
@@ -91,6 +93,7 @@ test('defaults base RSS to scaled stock parts while keeping the conditional DSN 
   await planner(page).getByRole('tab', { name: 'Body data', exact: true }).click()
   await expect(field(page, 'Range multiplier')).toHaveValue('1')
   await choose(page, 'Occlusion', 'RSS default (1.0)')
+  await openRelayHelpTopic(planner(page), 'Body field guide', 'Signal and orbit limits')
   await expect(planner(page).getByText(/Signal blocking uses 1\.00 × the body radius \(RSS default\)/)).toBeVisible()
 })
 
@@ -127,7 +130,7 @@ test('recalculates a saved array once per profile and preserves it when changing
   expect(await exactPower(dialog)).toBeCloseTo(100_000_000 * 4 ** .75, 2)
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
   await choose(page, 'Relay body', 'Earth')
-  await expect(field(page, 'Orbit altitude')).toHaveValue('9000')
+  await expect(field(page, 'Orbit altitude')).toHaveValue('9,000')
 })
 
 test('treats all custom powers as final effective values across radio profiles', async ({ page }) => {
@@ -135,20 +138,22 @@ test('treats all custom powers as final effective values across radio profiles',
   await choose(page, 'DSN level', 'Custom power')
   for (const [role, power] of [['Relay', '100000000'], ['Surface', '10000000']] as const) {
     const editor = await openCustomNetworkAntenna(page, role)
-    await customNetworkField(editor, `${role} power`).fill(power)
+    await fillCustomPowerMetres(editor, `${role} power`, power)
     await saveCustomNetworkAntenna(editor)
   }
   await field(page, 'DSN power').fill('250000000000')
-  await expect(planner(page).getByText(/The radio setup does not multiply custom values again/)).toBeVisible()
+  await expect(field(page, 'DSN power')).toHaveAccessibleDescription('Enter the final effective power.')
+  await openRelayHelpTopic(planner(page), 'Assumptions & limitations', 'CommNet and antenna configuration')
+  await expect(planner(page).getByText('Custom effective powers stay as entered.', { exact: true })).toBeVisible()
   for (const profile of ['Stock CommNet', 'RSS + CustomBarnKit', rssRadio]) {
     await choose(page, 'Radio setup', profile)
     for (const [role, power] of [['Relay', '100000000'], ['Surface', '10000000']] as const) {
       const editor = await openCustomNetworkAntenna(page, role)
-      await expect(customNetworkField(editor, `${role} power`)).toHaveValue(power)
+      await expect(equivalentMetres(editor)).toHaveText(`${Number(power).toLocaleString('en-US')} m`)
       await editor.getByRole('button', { name: 'Cancel', exact: true }).click()
       await expect(editor).toBeHidden()
     }
-    await expect(field(page, 'DSN power')).toHaveValue('250000000000')
+    await expect(field(page, 'DSN power')).toHaveValue('250,000,000,000')
     await expect(metric(page, 'relay-dsn-range')).toHaveText('5 Gm')
     await expect(metric(page, 'relay-coverage')).toHaveText('100%')
   }

@@ -5,7 +5,7 @@ import { exploreSignalAlignment, openSignalSimulation, selectCircularSignalRefer
 const storageKey = 'ksp-deltav:relay-planner-mode'
 const planner = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })
 const button = (page: Page, name: string) => planner(page).getByRole('button', { name, exact: true })
-const field = (page: Page, name: string) => planner(page).getByRole('spinbutton', { name, exact: true })
+const field = (page: Page, name: string) => planner(page).getByLabel(name, { exact: true }).and(planner(page).locator('input:visible'))
 const combo = (page: Page, name: string) => /^Planet [AB]$/.test(name)
   ? planner(page).locator(`[data-signal-body="${name.at(-1)!.toLowerCase()}"]`).getByRole('combobox')
   : planner(page).getByRole('combobox', { name, exact: true })
@@ -228,7 +228,7 @@ test('retains exact customized body values and exposes active range and occlusio
   await button(page, 'View settings').click()
   await expect(modeButton(page, 'Advanced')).toHaveAttribute('aria-pressed', 'true')
   await expect(planner(page).getByRole('tab', { name: 'Body data', exact: true })).toHaveAttribute('aria-selected', 'true')
-  await expect(field(page, 'Gravitational parameter')).toHaveValue(mu)
+  await expect(field(page, 'Gravitational parameter')).toHaveValue('3,531,600,000,000.125')
   await expect(field(page, 'Range multiplier')).toHaveValue('2')
   await expect(combo(page, 'Occlusion')).toHaveText('KSP normal')
   await setMode(page, 'Basic')
@@ -318,8 +318,8 @@ test('keeps Stock and Kerbalism estimates and DSN receiving available in Basic S
   await choose(page, 'Radio setup', 'Stock CommNet')
   await expect(metric(page, 'envelope-alignment-efficiency')).toHaveCount(0)
   await chooseEndpoint(page, 'a', 'DSN level 3')
-  await expect(combo(page, 'Signal receiver')).toHaveText('A · Kerbin')
-  await expect(metric(page, 'signal-direction')).toHaveText('Duna spacecraft → Kerbin ground station')
+  await expect(planner(page).getByRole('combobox', { name: 'Transmitter body' })).toHaveText('Duna')
+  await expect(planner(page).getByRole('region', { name: 'Receiver', exact: true }).getByRole('combobox', { name: 'Kerbin antenna' })).toHaveText('DSN level 3')
   await expect(metric(page, 'envelope-alignment-signal')).toHaveText('93.4%')
 })
 
@@ -409,7 +409,7 @@ test('keeps manual signal geometry active in Basic and reopens its exact Advance
   await button(page, 'View settings').click()
   await expect(field(page, 'Orbit radius A')).toHaveValue('10')
   await expect(field(page, 'Orbit radius B')).toHaveValue('20')
-  await expect(field(page, 'Central radius')).toHaveValue('100000')
+  await expect(field(page, 'Central radius')).toHaveValue('100,000')
 })
 
 test('exposes hidden invalid signal overrides without replacing or ignoring their values', async ({ page }) => {
@@ -449,7 +449,7 @@ test('retains receiver validation and lets Basic users correct a direct-only rec
   await selectCircularSignalReference(page)
   await chooseEndpoint(page, 'b', 'Communotron 16')
   await expect(metric(page, 'envelope-alignment-signal')).toHaveCount(0)
-  await expect(planner(page).getByText(/Choose a relay antenna or a DSN level/)).toBeVisible()
+  await expect(planner(page).getByText(/Choose a relay-capable antenna/)).toBeVisible()
   await chooseEndpoint(page, 'b', 'RA-100')
   await expect(modeButton(page, 'Basic')).toHaveAttribute('aria-pressed', 'true')
   await exploreSignalAlignment(page, 90)

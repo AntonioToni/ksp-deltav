@@ -943,6 +943,15 @@ a dated trajectory, deployed hardware, relay forwarding, control capability,
 or a complete route to the home DSN. Its sources and formulas are documented in
 the [signal guide](RELAYS.md#interplanetary-signals).
 
+### Signals visual review (#75)
+
+The first visual pass uses the existing body menu behavior. In Stock, a
+transmitter menu can expose a planet twice by accessible name: its selectable
+row and a same-named parent heading with an option role. Issue #59 owns the
+shared celestial selector. Verify that group headings have no option role or
+keyboard stop and each eligible body appears once as an option. Include Stock
+Kerbin, OPM Eeloo under Sarnus, RSS, combined Kcalbeloh systems and custom packs.
+
 ### Kerbalism CommNet presets — 12 November 2026
 
 The explicit Kerbalism profiles target official **3.44**, pinned to revision

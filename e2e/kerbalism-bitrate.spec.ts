@@ -1,3 +1,4 @@
+import { fillCustomPowerMetres, fillCustomRateBytes } from './helpers/customPower'
 import { customNetworkField, openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
 import { preferAdvancedRelayMode } from './helpers/relayMode'
 import { chooseSignalAntennaOption, openSignalSimulation, selectCircularSignalReference } from './helpers/signalGeometry'
@@ -10,7 +11,7 @@ const planner = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay 
 const combo = (page: Page, name: string) => /^Antenna [AB]$/.test(name)
   ? planner(page).locator(`[data-signal-endpoint-config="${name.at(-1)!.toLowerCase()}"]`).getByRole('combobox')
   : planner(page).getByRole('combobox', { name, exact: true })
-const field = (page: Page, name: string) => planner(page).getByRole('spinbutton', { name, exact: true })
+const field = (page: Page, name: string) => planner(page).getByLabel(name, { exact: true }).and(planner(page).locator('input:visible'))
 const metric = (page: Page, id: string) => planner(page).getByTestId(id)
 const rateSummary = (page: Page) => planner(page).locator('summary:visible').filter({ hasText: 'Science rate settings' })
 const scienceRate = (page: Page) => metric(page, 'signal-science-rate')
@@ -141,28 +142,29 @@ test('shows decimal byte rates while applying speed and damping separately', asy
   await expect(scienceRate(page)).toHaveText('15.625 MB/s')
 })
 
-test('uses only the sending vessel rate and keeps its rate attached when swapping endpoints', async ({ page }) => {
+test('uses only the sending vessel rate and keeps both saved rates when reversing a manual link', async ({ page }) => {
   await openKerbalismSignals(page)
   await manualHalfRange(page)
   await field(page, 'Full-strength rate B').fill('0.125')
   await expect(scienceRate(page)).toHaveText('70.313 B/s')
   await field(page, 'Full-strength rate B').fill('9000')
-  await choose(page, 'Signal receiver', 'A · Endpoint A')
+  await planner(page).getByRole('button', { name: 'Reverse link', exact: true }).click()
   await expect(scienceRate(page)).toHaveText('140.625 B/s')
   await expect(metric(page, 'signal-full-strength-rate')).toHaveText('9 kB/s')
-  await planner(page).getByRole('button', { name: 'Swap signal endpoints', exact: true }).click()
-  await expect(combo(page, 'Signal receiver')).toHaveText('B · Endpoint B')
-  await expect(field(page, 'Full-strength rate A')).toHaveValue('9000')
-  await expect(field(page, 'Full-strength rate B')).toHaveValue('4500')
-  await expect(scienceRate(page)).toHaveText('140.625 B/s')
-  await field(page, 'Full-strength rate A').fill('18000')
+  await expect(planner(page).getByRole('region', { name: 'Transmitter', exact: true })).toContainText('Endpoint B')
+  await expect(field(page, 'Full-strength rate A')).toHaveValue('4500')
+  await expect(field(page, 'Full-strength rate B')).toHaveValue('9000')
+  await planner(page).getByRole('button', { name: 'Reverse link', exact: true }).click()
+  await expect(scienceRate(page)).toHaveText('70.313 B/s')
+  await planner(page).getByRole('button', { name: 'Reverse link', exact: true }).click()
+  await field(page, 'Full-strength rate B').fill('18000')
   await expect(scienceRate(page)).toHaveText('281.25 B/s')
   await expect(metric(page, 'signal-strength')).toHaveText('50%')
   for (const radio of ['Kerbalism + RSS', 'Kerbalism + RSS + CBK', 'Stock CommNet', kerbalism]) {
     await choose(page, 'Radio setup', radio)
     if (radio !== 'Stock CommNet') {
-      await expect(field(page, 'Full-strength rate A')).toHaveValue('18000')
-      await expect(field(page, 'Full-strength rate B')).toHaveValue('4500')
+      await expect(field(page, 'Full-strength rate A')).toHaveValue('4500')
+      await expect(field(page, 'Full-strength rate B')).toHaveValue('18000')
       await expect(scienceRate(page)).toHaveText('281.25 B/s')
     }
     await expect(metric(page, 'signal-strength')).toHaveText('50%')
@@ -177,8 +179,8 @@ test('uses only the sending vessel rate and keeps its rate attached when swappin
   await openPlanner(page)
   await expect(metric(page, 'envelope-alignment-science')).toHaveText('281.25 B/s')
   await modes.getByRole('button', { name: 'Advanced', exact: true }).click()
-  await expect(field(page, 'Full-strength rate A')).toHaveValue('18000')
-  await expect(field(page, 'Full-strength rate B')).toHaveValue('4500')
+  await expect(field(page, 'Full-strength rate A')).toHaveValue('4500')
+  await expect(field(page, 'Full-strength rate B')).toHaveValue('18000')
 })
 
 test('floors only positive rates and never creates science on a zero or disconnected link', async ({ page }) => {
@@ -218,7 +220,6 @@ test('floors only positive rates and never creates science on a zero or disconne
 test('preserves fractional byte input and labels tiny positive signals accurately', async ({ page }) => {
   await openKerbalismSignals(page)
   await manualHalfRange(page, '1.2300', '9000')
-  await choose(page, 'Signal receiver', 'B · Endpoint B')
   await field(page, 'Minimum science rate').fill('0')
   await expect(field(page, 'Full-strength rate A')).toHaveValue('1.2300')
   await expect(metric(page, 'signal-full-strength-rate')).toHaveText('1.23 B/s')
@@ -235,12 +236,14 @@ test('preserves fractional byte input and labels tiny positive signals accuratel
   await expect(metric(page, 'envelope-alignment-science')).toHaveText('0.0192 B/s')
   await modes.getByRole('button', { name: 'Advanced', exact: true }).click()
   await expect(field(page, 'Full-strength rate A')).toHaveValue('1.23')
-  await planner(page).getByRole('button', { name: 'Swap signal endpoints', exact: true }).click()
-  await expect(field(page, 'Full-strength rate B')).toHaveValue('1.23')
+  await planner(page).getByRole('button', { name: 'Reverse link', exact: true }).click()
+  await expect(field(page, 'Full-strength rate A')).toHaveValue('1.23')
+  await expect(metric(page, 'signal-full-strength-rate')).toHaveText('9 kB/s')
+  await planner(page).getByRole('button', { name: 'Reverse link', exact: true }).click()
   await expect(metric(page, 'signal-full-strength-rate')).toHaveText('1.23 B/s')
   await section(page, 'Network')
   const custom = await openCustomNetworkAntenna(page, 'Relay')
-  await customNetworkField(custom, 'Relay power').fill('2425000')
+  await fillCustomPowerMetres(custom, 'Relay power', '2425000')
   await saveCustomNetworkAntenna(custom)
   await expect(metric(page, 'relay-neighbor-signal')).toHaveText('<0.01%')
   await expect(metric(page, 'relay-neighbor-transmission-efficiency')).toHaveText('<0.01%')
@@ -311,9 +314,9 @@ test('distinguishes internal control antennas and DSN receivers from science tra
   await expect(scienceRate(page)).toHaveText('0 B/s')
   await expect(planner(page).getByText(/Internal antennas do not transmit science/)).toBeVisible()
   await choose(page, 'Antenna A', 'DSN level 3')
-  await expect(combo(page, 'Signal receiver')).toHaveText('A · Endpoint A')
+  await expect(planner(page).getByRole('region', { name: 'Receiver', exact: true }).getByRole('combobox', { name: 'Endpoint A antenna' })).toHaveText('DSN level 3')
   await expect(metric(page, 'signal-full-strength-rate')).toHaveText('9 kB/s')
-  await choose(page, 'Signal receiver', 'B · Endpoint B')
+  await planner(page).getByRole('button', { name: 'Reverse link', exact: true }).click()
   await expect(scienceRate(page)).toHaveText('Not applicable')
   await expect(planner(page).getByText(/A DSN receives science; choose a vessel as the sender/)).toBeVisible()
   await expect(metric(page, 'signal-link-status')).toHaveText('Link available')
@@ -333,10 +336,9 @@ test('shares science settings across tabs and profiles while preserving the miss
   await expect(metric(page, 'relay-station-rate')).toHaveText('30.846 B/s')
   for (const [role, power, rate] of [['Relay', '5000000', '4500'], ['Surface', '500000', '2200']] as const) {
     const editor = await openCustomNetworkAntenna(page, role)
-    await customNetworkField(editor, `${role} power`).fill(power)
-    const rateField = customNetworkField(editor, `${role} full-strength rate`)
-    await rateField.fill(rate)
-    await expect(rateField.locator('..').getByText('B/s', { exact: true })).toBeVisible()
+    await fillCustomPowerMetres(editor, `${role} power`, power)
+    await fillCustomRateBytes(editor, 'Science rate', rate)
+    await expect(editor.getByRole('combobox', { name: 'Rate unit' })).toHaveText('B/s')
     await saveCustomNetworkAntenna(editor)
   }
   await expect(metric(page, 'relay-neighbor-rate')).toHaveText('91.599 B/s')
@@ -370,9 +372,10 @@ test('shares science settings across tabs and profiles while preserving the miss
   await openRates(page)
   await expect(field(page, 'Antenna speed')).toHaveValue('2')
   await expect(field(page, 'Minimum science rate')).toHaveValue('100')
-  for (const [role, rate] of [['Relay', '4500'], ['Surface', '2200']] as const) {
+  for (const [role, rate] of [['Relay', '4.5'], ['Surface', '2.2']] as const) {
     const editor = await openCustomNetworkAntenna(page, role)
-    await expect(customNetworkField(editor, `${role} full-strength rate`)).toHaveValue(rate)
+    await expect(editor.getByRole('combobox', { name: 'Rate unit' })).toHaveText('kB/s')
+    await expect(customNetworkField(editor, 'Science rate')).toHaveValue(rate)
     await editor.getByRole('button', { name: 'Cancel', exact: true }).click()
   }
   await expect(metric(page, 'relay-neighbor-rate')).toHaveText('183.197 B/s')
@@ -384,8 +387,8 @@ test('opens the Network surface editor during the antenna menu transition', asyn
   await openPlanner(page)
   await choose(page, 'Radio setup', kerbalism)
   const relayEditor = await openCustomNetworkAntenna(page, 'Relay')
-  await customNetworkField(relayEditor, 'Relay power').fill('1000000000')
-  await customNetworkField(relayEditor, 'Relay full-strength rate').fill('4500')
+  await fillCustomPowerMetres(relayEditor, 'Relay power', '1000000000')
+  await fillCustomRateBytes(relayEditor, 'Science rate', '4500')
   await saveCustomNetworkAntenna(relayEditor)
 
   const picker = combo(page, 'Surface antenna')
@@ -424,9 +427,9 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }
     await field(page, 'Minimum science rate').fill('0')
     for (const role of ['Relay', 'Surface'] as const) {
       const editor = await openCustomNetworkAntenna(page, role)
-      await customNetworkField(editor, `${role} power`).fill('1000000000')
-      const rateField = customNetworkField(editor, `${role} full-strength rate`)
-      await rateField.fill('4500')
+      await fillCustomPowerMetres(editor, `${role} power`, '1000000000')
+      const rateField = customNetworkField(editor, 'Science rate')
+      await fillCustomRateBytes(editor, 'Science rate', '4500')
       await onScreen(rateField, page)
       await saveCustomNetworkAntenna(editor)
     }

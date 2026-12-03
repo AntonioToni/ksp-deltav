@@ -7,8 +7,7 @@ export default function SpaceBackground() {
       aria-hidden="true"
       sx={{
         position: 'absolute', inset: 0, zIndex: 0, overflow: 'hidden',
-        pointerEvents: 'none', userSelect: 'none', bgcolor: 'background.default',
-        backgroundImage: `radial-gradient(ellipse at 22% 12%, ${surfaces.sky}, transparent 75%)`,
+        pointerEvents: 'none', userSelect: 'none', bgcolor: surfaces.map,
       }}
     />
   )

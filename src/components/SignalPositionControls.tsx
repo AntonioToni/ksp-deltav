@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { Box, Button, InputAdornment, MenuItem, Slider, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
+import { signalAction, signalDisclosure, signalField, signalGap, signalToggle, signalType } from './signalsStyles'
 import type { OrbitalPositionMode, OrbitalSignalSweep } from '../types/orbital'
 import { gameDateToUT, utToGameDate, type CalendarKind } from '../utils/gameTime'
+import { normalizeDegrees } from '../utils/orbitalGeometry'
+import CommNetNumberField from './CommNetNumberField'
 
 interface Props {
   mode: OrbitalPositionMode
@@ -12,11 +15,17 @@ interface Props {
   onUTChange: (ut: string) => void
   onNavigateUT: (ut: string) => void
   calendar: CalendarKind
-  advanced: boolean
+  referenceUT: string
+  onReferenceUTChange: (ut: string) => void
   referenceAngle: string
   onReferenceAngleChange: (angle: string) => void
   sweep: OrbitalSignalSweep | null
-  nameA: string
+  orbitalPositions?: {
+    nameA: string
+    nameB: string
+    positionB: string
+    onChange: (endpoint: 'a' | 'b', value: string) => void
+  }
   circular: boolean
   manualOrbits: boolean
   path?: boolean
@@ -30,12 +39,29 @@ interface Props {
 }
 
 const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 })
-const styles = {
-  minWidth: 0,
-  '& .MuiInputBase-root': { fontSize: 13, minHeight: 40 },
-  '& .MuiInputLabel-root': { fontSize: 15 },
-  '& .MuiFormHelperText-root': { mx: 0, fontSize: 12, lineHeight: 1.4 },
-} as const
+const sliderStyle = { display: 'block', width: 'calc(100% - 16px)', mx: '8px', py: 1.5, '& input': { scrollMarginBlockStart: '40px' } } as const
+const validNumber = (value: string) => value.trim() !== '' && Number.isFinite(Number(value))
+
+function OrbitPositionSlider({ name, angle, onChange }: { name: string; angle: string; onChange: (angle: string) => void }) {
+  const numeric = Number(angle)
+  const value = Number.isFinite(numeric) ? numeric === 360 ? 360 : normalizeDegrees(numeric) : 0
+  const label = `${name} position`
+  return <Box sx={{ minWidth: 0 }}>
+    <Stack direction="row" sx={{ justifyContent: 'space-between', gap: signalGap.sm, ...signalType.body }}>
+      <span>{label}</span>
+      <Box component="span" sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{validNumber(angle) ? `${number.format(value)}°` : '—'}</Box>
+    </Stack>
+    <Slider aria-label={label} value={value} min={0} max={360} step={1}
+      onChange={(_, next) => { if (typeof next === 'number') onChange(String(next)) }}
+      getAriaValueText={next => `${number.format(next)} degrees from periapsis`} sx={sliderStyle} />
+  </Box>
+}
+
+function AngleField({ label, value, onChange, placeholder }: { label: string; value: string; onChange: (angle: string) => void; placeholder?: string }) {
+  return <TextField fullWidth size="small" type="number" label={label} value={value} placeholder={placeholder}
+    onChange={event => onChange(event.target.value)} error={!validNumber(value) && (!placeholder || value.trim() !== '')}
+    slotProps={{ htmlInput: { 'aria-label': label, step: 'any' }, input: { endAdornment: <InputAdornment position="end">°</InputAdornment> } }} sx={signalField} />
+}
 
 function dateDraft(ut: string, calendar: CalendarKind) {
   const date = ut.trim() === '' ? null : utToGameDate(Math.round(Number(ut) * 1000) / 1000, calendar)
@@ -47,7 +73,7 @@ function dateDraft(ut: string, calendar: CalendarKind) {
   }
 }
 
-export default function SignalPositionControls({ mode, onModeChange, phase, onPhaseChange, ut, onUTChange, onNavigateUT, calendar, advanced, referenceAngle, onReferenceAngleChange, sweep, nameA, circular, manualOrbits, path = false, hierarchy }: Props) {
+export default function SignalPositionControls({ mode, onModeChange, phase, onPhaseChange, ut, onUTChange, onNavigateUT, calendar, referenceUT, onReferenceUTChange, referenceAngle, onReferenceAngleChange, sweep, orbitalPositions, circular, manualOrbits, path = false, hierarchy }: Props) {
   const [draft, setDraft] = useState(() => ({ ut, calendar, ...dateDraft(ut, calendar), errors: [] as string[] }))
   if (draft.ut !== ut || draft.calendar !== calendar) setDraft({ ut, calendar, ...dateDraft(ut, calendar), errors: [] })
 
@@ -73,71 +99,77 @@ export default function SignalPositionControls({ mode, onModeChange, phase, onPh
   }
 
   const phaseLabel = hierarchy ? 'Position in selected orbit' : 'Planet positions'
-  return <Stack spacing={.75} sx={{ minWidth: 0 }}>
+  const isDate = mode === 'date'
+  const timeControl = <CommNetNumberField grouped label={isDate ? 'Universal time' : 'Reference time (UT)'} value={isDate ? ut : referenceUT}
+    onChange={isDate ? onUTChange : onReferenceUTChange} error={!validNumber(isDate ? ut : referenceUT)} unit="s" unitSize={16} />
+
+  return <Stack sx={{ minWidth: 0, gap: isDate ? signalGap.sm : '.375rem' }}>
     <ToggleButtonGroup exclusive fullWidth size="small" value={mode} aria-label="Planet position mode"
       onChange={(_, value: OrbitalPositionMode | null) => { if (value) onModeChange(value) }}
-      sx={{ '& .MuiToggleButton-root': { minHeight: 36, textTransform: 'none', fontSize: 12, px: 1 } }}>
-      <ToggleButton value="phase">Relative phase</ToggleButton>
+      sx={signalToggle}>
+      <ToggleButton value="phase">{orbitalPositions ? 'Orbital positions' : 'Relative phase'}</ToggleButton>
       <ToggleButton value="date" disabled={manualOrbits}>In-game date</ToggleButton>
     </ToggleButtonGroup>
-    {manualOrbits && <Typography sx={{ fontSize: 12, lineHeight: 1.4, color: 'text.secondary' }}>Manual radii define a phase sweep only. Date predictions need the orbital timing data available under Actual orbits.</Typography>}
+    {manualOrbits && <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>Manual radii support relative phase only. Use Actual orbits for date predictions.</Typography>}
     {mode === 'phase' && hierarchy && <TextField select fullWidth size="small" label="Orbit to sweep" value={hierarchy.selected}
-      onChange={event => hierarchy.onSelect(event.target.value)} sx={styles}>
+      onChange={event => hierarchy.onSelect(event.target.value)} sx={signalField}>
       {hierarchy.options.map(orbit => <MenuItem key={orbit.id} value={orbit.id}>{orbit.label}</MenuItem>)}
     </TextField>}
     <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: .5 }}>
-      <Typography component={mode === 'phase' ? 'label' : 'span'} htmlFor={mode === 'phase' ? 'signal-phase-slider' : undefined} sx={{ minWidth: 0, fontSize: 13, lineHeight: 1.4 }}>
-        {mode === 'phase' ? phaseLabel : 'Selected in-game date'}
-        {mode === 'phase' && <Box component="span" sx={{ display: 'inline-block', fontSize: 12, color: 'text.secondary' }}> · {number.format(phase)}° {hierarchy ? 'from periapsis' : 'relative phase'}</Box>}
+      <Typography component="span" sx={{ minWidth: 0, ...signalType.secondary }}>
+        {isDate ? 'In-game date' : orbitalPositions ? 'Relative phase' : phaseLabel}
+        {!isDate && <Box component="span" sx={{ display: 'inline-block', ...signalType.caption, color: 'text.secondary' }}>
+          {' · '}{orbitalPositions && !(validNumber(referenceAngle) && validNumber(orbitalPositions.positionB)) ? '—' : `${number.format(orbitalPositions ? normalizeDegrees(phase) : phase)}°`}
+          {!orbitalPositions && (hierarchy ? ' from periapsis' : ' relative phase')}
+        </Box>}
       </Typography>
       {!path && <Stack direction="row" spacing={.25} sx={{ flexShrink: 0 }}>
-        <Button size="small" disabled={!sweep} onClick={() => navigate('closest')} sx={{ minHeight: 32, minWidth: 0, px: .75, fontSize: 12 }}>Closest</Button>
-        <Button size="small" disabled={!sweep} onClick={() => navigate('farthest')} sx={{ minHeight: 32, minWidth: 0, px: .75, fontSize: 12 }}>{circular ? 'Opposite' : 'Farthest'}</Button>
+        <Button size="small" disabled={!sweep} onClick={() => navigate('closest')} sx={{ ...signalAction, minWidth: 0, fontSize: 13 }}>Closest</Button>
+        <Button size="small" disabled={!sweep} onClick={() => navigate('farthest')} sx={{ ...signalAction, minWidth: 0, fontSize: 13 }}>{circular ? 'Opposite' : 'Farthest'}</Button>
       </Stack>}
     </Stack>
-    {mode === 'phase' ? <>
-      <Slider id="signal-phase-slider" aria-label={phaseLabel} value={phase} min={0} max={360} step={1}
+    {isDate ? <Stack sx={{ gap: signalGap.md, pt: signalGap.xs }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, .8fr) minmax(0, .75fr) minmax(0, 1.3fr)', gap: signalGap.sm }}>
+        <TextField size="small" type="number" label="Year" value={draft.year} onChange={event => changeDate('year', event.target.value)} error={draft.errors.length > 0}
+          slotProps={{ htmlInput: { 'aria-label': 'In-game year', min: 1, max: 9999, step: 1 } }} sx={signalField} />
+        <TextField size="small" type="number" label="Day" value={draft.day} onChange={event => changeDate('day', event.target.value)} error={draft.errors.length > 0}
+          slotProps={{ htmlInput: { 'aria-label': 'In-game day', min: 1, max: calendar === 'kerbin' ? 426 : 366, step: 1 } }} sx={signalField} />
+        <TextField size="small" label="Time" value={draft.time} onChange={event => changeDate('time', event.target.value)} error={draft.errors.length > 0}
+          placeholder="HH:MM:SS" slotProps={{ htmlInput: { 'aria-label': 'In-game time' } }} sx={signalField} />
+      </Box>
+      {draft.errors.length > 0 && <Typography role="alert" sx={{ ...signalType.caption, color: 'error.main' }}>{draft.errors[0]}</Typography>}
+      {timeControl}
+    </Stack> : orbitalPositions ? <Stack sx={{ gap: signalGap.sm }}>
+      <OrbitPositionSlider name={orbitalPositions.nameA} angle={referenceAngle} onChange={value => orbitalPositions.onChange('a', value)} />
+      <OrbitPositionSlider name={orbitalPositions.nameB} angle={orbitalPositions.positionB} onChange={value => orbitalPositions.onChange('b', value)} />
+    </Stack> : <>
+      <Slider aria-label={phaseLabel} value={phase} min={0} max={360} step={1}
         onChange={(_, value) => { if (typeof value === 'number') onPhaseChange(value) }}
         getAriaValueText={value => `${number.format(value)} degrees ${hierarchy ? 'from periapsis' : 'relative phase'}`} valueLabelDisplay="auto" valueLabelFormat={value => `${number.format(value)}°`}
         // Leave room for the preceding signal/distance feedback when browsers
         // scroll the focused thumb into a short dialog's visible content area.
-        sx={{ display: 'block', width: 'calc(100% - 16px)', mx: '8px', py: 1.5, '& input': { scrollMarginBlockStart: '40px' } }} />
-      <Typography sx={{ fontSize: 12, lineHeight: 1.4, color: 'text.secondary' }}>
-        {hierarchy ? 'Move the selected body along its orbit. Its moons move with it; other orbital angles stay fixed. This is not a prediction for a specific date.'
-          : circular ? 'Circular reference positions; no in-game date is implied.' : `${nameA} stays at its reference position while the other body moves around its orbit. These are selected positions, not an in-game date.`}
-      </Typography>
-      {advanced && !circular && !hierarchy && <TextField fullWidth size="small" type="number" label={path ? "Transmitter reference angle" : "Planet A reference angle"} value={referenceAngle}
-        onChange={event => onReferenceAngleChange(event.target.value)} error={referenceAngle.trim() === '' || !Number.isFinite(Number(referenceAngle))}
-        helperText={path ? 'True anomaly from the transmitter’s periapsis. The receiver’s true anomaly is this angle plus relative phase.' : 'True anomaly from A’s periapsis. The default 0° holds A at periapsis. B’s true anomaly equals this angle plus relative phase.'}
-        slotProps={{ htmlInput: { 'aria-label': path ? 'Transmitter reference angle' : 'Planet A reference angle', step: 'any' }, input: { endAdornment: <InputAdornment position="end">°</InputAdornment> } }} sx={styles} />}
-    </> : <>
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, .8fr) minmax(0, .75fr) minmax(0, 1.3fr)', gap: 1 }}>
-        <TextField size="small" type="number" label="Year" value={draft.year} onChange={event => changeDate('year', event.target.value)} error={draft.errors.length > 0}
-          slotProps={{ htmlInput: { 'aria-label': 'In-game year', min: 1, max: 9999, step: 1 } }} sx={styles} />
-        <TextField size="small" type="number" label="Day" value={draft.day} onChange={event => changeDate('day', event.target.value)} error={draft.errors.length > 0}
-          slotProps={{ htmlInput: { 'aria-label': 'In-game day', min: 1, max: calendar === 'kerbin' ? 426 : 366, step: 1 } }} sx={styles} />
-        <TextField size="small" label="Time" value={draft.time} onChange={event => changeDate('time', event.target.value)} error={draft.errors.length > 0}
-          placeholder="HH:MM:SS" slotProps={{ htmlInput: { 'aria-label': 'In-game time' } }} sx={styles} />
-      </Box>
-      {draft.errors.length > 0 && <Typography role="alert" sx={{ fontSize: 12, lineHeight: 1.4, color: 'error.main' }}>{draft.errors[0]}</Typography>}
-      <Typography sx={{ fontSize: 12, lineHeight: 1.4, color: 'text.secondary' }}>
-        {calendar === 'kerbin' ? 'Kerbin calendar: 6-hour days, 426 days per year. UT 0 is Year 1, Day 1, 00:00:00.' : 'RSS Earth calendar: 24-hour days and Gregorian leap years. UT 0 is 1951, Day 1, 00:00:00 TAI.'}
-        {' '}Time uses HH:MM:SS; no save-file positions are imported.
-      </Typography>
+        sx={sliderStyle} />
+      {(hierarchy || circular) && <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>
+        {hierarchy ? 'The selected body and its moons move together. Other orbital angles stay fixed.' : 'Circular reference positions; no in-game date is implied.'}
+      </Typography>}
+      {!circular && !hierarchy && <AngleField label={path ? 'Transmitter reference angle' : 'Planet A reference angle'} value={referenceAngle} onChange={onReferenceAngleChange} />}
     </>}
-    {mode === 'phase' && hierarchy && hierarchy.options.length > 1 && <Box component="details">
-      <Typography component="summary" sx={{ fontSize: 12, color: 'primary.light', cursor: 'pointer' }}>Set fixed orbital angles</Typography>
+    {mode === 'phase' && hierarchy && hierarchy.options.length > 1 && <Box component="details" sx={signalDisclosure}>
+      <Box component="summary">Set fixed orbital angles</Box>
       <Stack spacing={.75} sx={{ mt: 1 }}>
         {hierarchy.options.filter(orbit => orbit.id !== hierarchy.selected).map(({ id, label }) =>
-          <TextField key={id} size="small" type="number" label={label} value={hierarchy.angles[id] ?? ''}
-            onChange={event => hierarchy.onAngle(id, event.target.value)} placeholder="Use reference UT"
-            slotProps={{ htmlInput: { step: 'any' }, input: { endAdornment: <InputAdornment position="end">°</InputAdornment> } }} sx={styles} />)}
-        <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>0° is the closest point to the parent body (periapsis). Leave blank to use the reference game time.</Typography>
+          <AngleField key={id} label={label} value={hierarchy.angles[id] ?? ''} onChange={value => hierarchy.onAngle(id, value)} placeholder="Use reference UT" />)}
       </Stack>
     </Box>}
-    {advanced && <TextField fullWidth size="small" type="number" label={mode === 'date' ? 'Universal time' : hierarchy ? 'Reference universal time' : path ? 'Relay and ancestor reference UT' : 'Ancestor reference UT'} value={ut}
-      onChange={event => onUTChange(event.target.value)} error={ut.trim() === '' || !Number.isFinite(Number(ut))}
-      helperText={mode === 'date' ? 'Exact game UT in seconds. Changing this also updates the date inputs.' : hierarchy ? 'Sets the game time for orbits without a fixed angle.' : path ? 'Relays and ancestor orbits stay at this UT during the selected phase sweep.' : 'Ancestor orbits stay at this UT during the selected phase sweep.'}
-      slotProps={{ htmlInput: { 'aria-label': 'Universal time', step: 'any' }, input: { endAdornment: <InputAdornment position="end">s</InputAdornment> } }} sx={styles} />}
+    {!isDate && <Box component="details" sx={signalDisclosure}>
+      <Box component="summary">Reference settings{!validNumber(referenceUT) ? ' · Check time' : Number(referenceUT) !== 0 ? ' · Modified time' : ''}</Box>
+      <Stack sx={{ gap: signalGap.md, pt: signalGap.xs }}>
+        {timeControl}
+        {orbitalPositions && <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: signalGap.sm }}>
+          <AngleField label={`${orbitalPositions.nameA} angle`} value={referenceAngle} onChange={value => orbitalPositions.onChange('a', value)} />
+          <AngleField label={`${orbitalPositions.nameB} angle`} value={orbitalPositions.positionB} onChange={value => orbitalPositions.onChange('b', value)} />
+        </Box>}
+      </Stack>
+    </Box>}
   </Stack>
 }

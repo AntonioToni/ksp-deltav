@@ -12,7 +12,7 @@ function rangeText(range: MetricRange | null, format: (value: number) => string)
   return min === max ? min : `${min} – ${max}`
 }
 
-export function PathFindings({ results, compact = false }: { results: PathEnvelopeSlice; compact?: boolean }) {
+function PathFindings({ results }: { results: PathEnvelopeSlice }) {
   const { choices, best } = results
   const findings = [
     { text: 'Relays improve usable signal in some samples.', benefit: true, show: choices.strongerRelay > 0 },
@@ -20,10 +20,7 @@ export function PathFindings({ results, compact = false }: { results: PathEnvelo
     { text: 'Both alternatives can be unavailable at the same positions.', benefit: false, show: best.usable < best.checks },
     { text: 'No relay benefit detected in the modeled samples.', benefit: false, show: choices.strongerRelay === 0 && choices.relayBackup === 0 },
   ].filter(item => item.show)
-  if (compact) return <Typography data-testid="signal-relay-benefit" sx={{ fontSize: 12, color: 'text.secondary' }}>
-    {findings.map(item => item.text).join(' ')}
-  </Typography>
-  return <Stack component="ul" spacing={.5} sx={{ my: .5, pl: 0, listStyle: 'none', fontSize: 12, color: 'text.secondary' }}>
+  return <Stack component="ul" data-testid="signal-relay-benefit" spacing={.5} sx={{ my: .5, pl: 0, listStyle: 'none', fontSize: 12, color: 'text.secondary' }}>
     {findings.map(({ text, benefit }) => <Stack component="li" key={text} direction="row" sx={{ gap: .75, alignItems: 'flex-start' }}>
       {benefit ? <CheckCircleOutlineRounded aria-hidden sx={{ fontSize: 15, color: 'success.light' }} /> : <InfoOutlined aria-hidden sx={{ fontSize: 15 }} />}
       <span>{text}</span>
@@ -68,8 +65,9 @@ function ComparisonTable({ direct, selected, best, kerbalism, actual = false }: 
   </Table>
 }
 
-export default function SignalPathComparison({ total, chosen, alignment, best, kerbalism, centerKnown }: {
+export default function SignalPathComparison({ total, chosen, alignment, best, kerbalism, centerKnown, describeBound }: {
   total: PathEnvelopeSlice; chosen: PathEnvelopeSlice; alignment: number; best: boolean; kerbalism: boolean; centerKnown: boolean
+  describeBound: (bound: MetricRange['min'], limit?: string) => string
 }) {
   const selected = best ? total.best : total.route
   const props = { direct: total.direct, selected, best, kerbalism }
@@ -84,6 +82,13 @@ export default function SignalPathComparison({ total, chosen, alignment, best, k
       <Typography component="h5" sx={{ fontSize: 13, fontWeight: 600, color: 'text.primary' }}>Potential performance · Before blockage</Typography>
       <ComparisonTable {...props} />
       {best && <span>Configured relay signal · {rangeText(total.route.signal, pathPercent)}</span>}
+      <Stack component="ul" sx={{ m: 0, pl: 2, gap: .5 }}>
+        {(['min', 'max'] as const).map(kind => <li key={kind}>
+          <strong>{kind === 'min' ? 'Worst-case signal' : 'Best-case signal'}</strong> · {describeBound(selected.signal[kind])}
+          {kerbalism && selected.efficiency && <> · Efficiency {describeBound(selected.efficiency[kind])}</>}
+          {kerbalism && selected.science && <> · Science {describeBound(selected.science[kind], 'bottleneck')}</>}
+        </li>)}
+      </Stack>
       <PathFindings results={total} />
       <Typography sx={{ fontSize: 12 }}>The alternatives share endpoint positions. {kerbalism && 'Science rates follow the strongest signal path. A weaker path can carry science faster.'}</Typography>
       <Box component="details" sx={{ borderTop: '1px solid', borderColor: 'divider', pt: .5 }}>
