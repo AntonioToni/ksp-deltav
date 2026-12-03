@@ -81,7 +81,7 @@ test('edits array and custom antennas in Basic with draft validation, cancellati
   await endpoint(page, 'a').click()
   await option(page, 'Custom antenna…')
   await fillCustomPowerMetres(custom, 'Effective antenna power', '100000000000')
-  await fillCustomRateBytes(custom, 'Full-strength science rate', '1000')
+  await fillCustomRateBytes(custom, 'Science rate', '1000')
   await custom.getByRole('button', { name: 'Apply', exact: true }).click()
   await expect(endpoint(page, 'a')).toHaveText('Custom antenna')
   await expect(mode(page, 'Basic')).toHaveAttribute('aria-pressed', 'true')

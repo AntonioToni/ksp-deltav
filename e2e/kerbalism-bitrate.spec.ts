@@ -337,7 +337,7 @@ test('shares science settings across tabs and profiles while preserving the miss
   for (const [role, power, rate] of [['Relay', '5000000', '4500'], ['Surface', '500000', '2200']] as const) {
     const editor = await openCustomNetworkAntenna(page, role)
     await fillCustomPowerMetres(editor, `${role} power`, power)
-    await fillCustomRateBytes(editor, `${role} full-strength rate`, rate)
+    await fillCustomRateBytes(editor, 'Science rate', rate)
     await expect(editor.getByRole('combobox', { name: 'Rate unit' })).toHaveText('B/s')
     await saveCustomNetworkAntenna(editor)
   }
@@ -375,7 +375,7 @@ test('shares science settings across tabs and profiles while preserving the miss
   for (const [role, rate] of [['Relay', '4.5'], ['Surface', '2.2']] as const) {
     const editor = await openCustomNetworkAntenna(page, role)
     await expect(editor.getByRole('combobox', { name: 'Rate unit' })).toHaveText('kB/s')
-    await expect(customNetworkField(editor, `${role} full-strength rate`)).toHaveValue(rate)
+    await expect(customNetworkField(editor, 'Science rate')).toHaveValue(rate)
     await editor.getByRole('button', { name: 'Cancel', exact: true }).click()
   }
   await expect(metric(page, 'relay-neighbor-rate')).toHaveText('183.197 B/s')
@@ -388,7 +388,7 @@ test('opens the Network surface editor during the antenna menu transition', asyn
   await choose(page, 'Radio setup', kerbalism)
   const relayEditor = await openCustomNetworkAntenna(page, 'Relay')
   await fillCustomPowerMetres(relayEditor, 'Relay power', '1000000000')
-  await fillCustomRateBytes(relayEditor, 'Relay full-strength rate', '4500')
+  await fillCustomRateBytes(relayEditor, 'Science rate', '4500')
   await saveCustomNetworkAntenna(relayEditor)
 
   const picker = combo(page, 'Surface antenna')
@@ -428,8 +428,8 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }
     for (const role of ['Relay', 'Surface'] as const) {
       const editor = await openCustomNetworkAntenna(page, role)
       await fillCustomPowerMetres(editor, `${role} power`, '1000000000')
-      const rateField = customNetworkField(editor, `${role} full-strength rate`)
-      await fillCustomRateBytes(editor, `${role} full-strength rate`, '4500')
+      const rateField = customNetworkField(editor, 'Science rate')
+      await fillCustomRateBytes(editor, 'Science rate', '4500')
       await onScreen(rateField, page)
       await saveCustomNetworkAntenna(editor)
     }

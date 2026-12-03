@@ -780,7 +780,7 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
       powerLabel="Effective antenna power" power={customEdit.power} onPowerChange={power => setCustomEdit({ ...customEdit, power })}
       receiving={customEdit.endpoint === receivingEndpoint || typeof customEdit.endpoint === 'number'}
       rate={radio.kerbalism ? {
-        label: 'Full-strength science rate', bits: customEdit.rate, onChange: rate => setCustomEdit({ ...customEdit, rate }),
+        bits: customEdit.rate, onChange: rate => setCustomEdit({ ...customEdit, rate }),
       } : undefined}
       canApply={customValid} onClose={() => setCustomEdit(null)} onApply={() => {
         setDraft(customEdit.endpoint, { selection: 'custom', customPower: customEdit.power, customRate: customEdit.rate })

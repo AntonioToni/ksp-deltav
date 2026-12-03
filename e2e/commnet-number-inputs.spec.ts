@@ -130,7 +130,7 @@ test('preserves exact custom science rates across unit changes, cancellation, an
   const editor = await openCustom(planner(page), 'Surface antenna')
   await expect(editor.getByRole('heading', { name: 'Custom antenna - Surface', exact: true })).toBeVisible()
   await input(editor, 'Surface power').fill('500000')
-  const rate = input(editor, 'Surface full-strength rate')
+  const rate = input(editor, 'Science rate')
   const unit = editor.getByRole('combobox', { name: 'Rate unit', exact: true })
   const apply = editor.getByRole('button', { name: 'Apply', exact: true })
   await expect(rate).toHaveValue('')

@@ -637,7 +637,7 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
     {customEdit && <CustomAntennaDialog name={customRoleName} powerLabel={`${customRoleName} power`} power={customEdit.power}
       onPowerChange={power => setCustomEdit({ ...customEdit, power })}
       rate={radioProfile.kerbalism ? {
-        label: `${customRoleName} full-strength rate`, bits: customEdit.rate, onChange: rate => setCustomEdit({ ...customEdit, rate }),
+        bits: customEdit.rate, onChange: rate => setCustomEdit({ ...customEdit, rate }),
       } : undefined}
       canApply={customValid} onApply={applyCustom} onClose={() => setCustomEdit(null)} />}
     {editingArray && <AntennaArrayDialog open role={editingArray.role} entries={editingArray.entries} antennas={vesselAntennas} onApply={applyArray} onClose={() => setEditingArray(null)} />}
