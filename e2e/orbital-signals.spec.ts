@@ -363,7 +363,7 @@ test('preserves Advanced orbital edits in Basic and restores the pinned data wit
 
 test('keeps missing custom-pack data unknown and offers exact distance entry without invented orbits', async ({ page }) => {
   const pack = JSON.parse(await readFile('docs/examples/custom-pack.json', 'utf8')) as { name: string }
-  await page.getByRole('button', { name: 'Custom planet packs', exact: true }).click()
+  await page.getByRole('button', { name: 'Custom planet packs & add-ons', exact: true }).click()
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Custom packs', exact: true }).click()
   await manager.getByLabel('Import planet pack', { exact: true }).setInputFiles({ name: 'orbital-missing.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)) })

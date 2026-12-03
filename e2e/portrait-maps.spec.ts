@@ -81,6 +81,33 @@ for (const { name, from, to, count, budget } of routes) {
   })
 }
 
+test('keeps the home capture and landing arrows clear on a narrow phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('./')
+
+  const map = page.locator('svg[data-map-presentation]')
+  await expect(map).toHaveAttribute('data-map-mode', 'phone')
+  const geometry = await map.evaluate(svg => {
+    const points = ['encounter', 'orbit', 'surface'].map(kind => {
+      const node = svg.querySelector<SVGGElement>(`[data-node-id="stock:kerbin:${kind}"]`)!
+      const circle = node.querySelector<SVGCircleElement>('.state-circle')!
+      return { y: node.transform.baseVal.getItem(0).matrix.f, radius: circle.r.baseVal.value }
+    })
+    return { gaps: [points[1]!.y - points[0]!.y, points[2]!.y - points[1]!.y], radii: points.map(point => point.radius) }
+  })
+  expect(geometry.gaps).toEqual([82.5, 82.5])
+  expect(geometry.radii).toEqual([28, 28, 28])
+
+  for (const [edge, status] of [
+    ['stock:kerbin:encounter->stock:kerbin:orbit', 'available'],
+    ['stock:kerbin:orbit->stock:kerbin:surface', 'enabled'],
+  ]) {
+    await map.locator(`[data-aerobraking-edge="${edge}"] path`).hover()
+    await expect(page.getByRole('tooltip').filter({ hasText: `Atmospheric braking ${status}` })).toBeVisible()
+  }
+})
+
 const departures = [
   { pack: 'Stock', home: 'stock:kerbin', destination: 'stock:duna:surface' },
   { pack: 'OPM', home: 'stock:kerbin', destination: 'opm:tal:surface' },
@@ -90,7 +117,7 @@ const departures = [
 ]
 
 for (const { pack, home, destination, overview } of departures) {
-  test(`keeps the ${pack} home departure continuous at high zoom`, async ({ page }, testInfo) => {
+  test(`keeps the ${pack} crossings and the home departure continuous at high zoom`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 820 })
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('./')
@@ -98,7 +125,7 @@ for (const { pack, home, destination, overview } of departures) {
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     const activate = (element: ReturnType<typeof button>) => testInfo.project.use.hasTouch ? element.tap() : element.click()
     if (overview) {
-      await activate(button('Custom planet packs'))
+      await activate(button('Custom planet packs & add-ons'))
       await activate(page.getByRole('tab', { name: 'Add-ons' }))
       await activate(button(`Use ${pack}`))
       await activate(page.getByRole('combobox', { name: 'Map view' }))
@@ -109,11 +136,17 @@ for (const { pack, home, destination, overview } of departures) {
     const state = (id: string) => map.locator(`[data-node-id="${id}"]`)
     const hub = `${home}:encounter`
     await expect(map).toHaveAttribute('data-map-presentation', overview ? 'overview' : 'branching')
+    await expect(map.locator('[data-map-underpass], [mask]')).toHaveCount(0)
     await activate(state(`${home}:surface`))
     await activate(state(destination))
     await expect(state(destination)).toHaveAttribute('aria-pressed', 'true')
     const route = map.locator(`[data-route-edge][data-from="${hub}"]`)
     await expect(route).toHaveCount(1)
+    await expect(map.locator('[data-route-separation]')).toHaveCount(0)
+    await expect(route).toHaveAttribute('stroke-opacity', '0.95')
+    const total = page.getByTestId('route-total')
+    await expect(total).toBeVisible()
+    const plannedBudget = await total.innerText()
 
     const fittedWidth = await map.evaluate(svg => (svg as SVGSVGElement).viewBox.baseVal.width)
     const center = await state(hub).evaluate(station => {
@@ -132,14 +165,12 @@ for (const { pack, home, destination, overview } of departures) {
       const surface = at(`${home}:surface`), orbit = at(`${home}:orbit`), departure = at(hub)
       const bands = [...svg.querySelectorAll<SVGPathElement>('[data-connection-id]')]
         .filter(path => path.dataset.from === hub || path.dataset.to === hub)
-      const fan = Math.SQRT2 * 1.46 * (surface.f - orbit.f)
-      const intrusions = [...svg.querySelectorAll<SVGCircleElement>('[data-map-underpass] circle')].filter(circle =>
-        Math.hypot(circle.cx.baseVal.value - departure.e, circle.cy.baseVal.value - departure.f) < fan + circle.r.baseVal.value - .01)
-      return { upright: surface.f > orbit.f && orbit.f > departure.f, bands: bands.length, intrusions: intrusions.length }
+      return { upright: surface.f > orbit.f && orbit.f > departure.f, bands: bands.length }
     }, { hub, home })
     expect(geometry.upright).toBe(true)
     expect(geometry.bands).toBeGreaterThan(4)
-    expect(geometry.intrusions).toBe(0)
+    await expect(map.locator('[data-map-underpass], [data-route-separation], [mask]')).toHaveCount(0)
+    await expect(total).toHaveText(plannedBudget)
     await expect(route).toHaveAttribute('d', /L/)
     await activate(button('Fit map to view'))
     await expect.poll(() => map.evaluate(svg => (svg as SVGSVGElement).viewBox.baseVal.width)).toBe(fittedWidth)

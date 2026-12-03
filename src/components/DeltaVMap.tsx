@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useMemo, useState } from 'react'
 import { keyframes } from '@emotion/react'
-import { Box, Button, IconButton, ListSubheader, MenuItem, TextField, Tooltip, Typography } from '@mui/material'
+import { Box, Button, IconButton, ListSubheader, MenuItem, TextField, Tooltip, Typography, useMediaQuery } from '@mui/material'
 import AddRounded from '@mui/icons-material/AddRounded'
 import RemoveRounded from '@mui/icons-material/RemoveRounded'
 import FitScreenRounded from '@mui/icons-material/FitScreenRounded'
@@ -14,8 +14,9 @@ import type { AtmosphericAdjustment } from '../utils/atmosphericAssistance'
 import { createRouteFlow } from './routeFlow'
 import { mapUnderpasses } from './mapCrossings'
 import { surfaces } from '../theme'
-import { phoneStyles } from '../responsive'
+import { phoneSheetQuery, phoneStyles } from '../responsive'
 import { useMapCamera } from './useMapCamera'
+import { atmosphericArrowColors, atmosphericArrowPath } from './atmosphericArrowStyle'
 
 interface DeltaVMapProps {
   pack: PlanetPack
@@ -75,22 +76,22 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
   }
   const visiblePack = useMemo(() => packForMapRegion(pack, regionId), [pack, regionId])
   const wideLayout = useMemo(() => createMapLayout(visiblePack, 'wide'), [visiblePack])
+  const mobile = useMediaQuery(`${phoneSheetQuery}, (max-width: 1000px) and (orientation: landscape) and (pointer: coarse)`)
   const phoneOverviews = useMemo(() => wideLayout.presentation === 'overview' ? {
-    side: createMapLayout(visiblePack, 'phone'), stacked: createMapLayout(visiblePack, 'phone-stacked'),
+    side: createMapLayout(visiblePack, 'phone', true),
+    stacked: createMapLayout(visiblePack, 'phone-stacked', true),
   } : undefined, [wideLayout, visiblePack])
   const layout = useMemo(() => {
-    if (mode === 'wide') return wideLayout
     if (phoneOverviews && mode === 'phone') return phoneOverviews.side
     if (phoneOverviews && mode === 'phone-stacked') return phoneOverviews.stacked
-    return createMapLayout(visiblePack, mode)
-  }, [visiblePack, mode, wideLayout, phoneOverviews])
+    return mode === 'wide' && !mobile ? wideLayout : createMapLayout(visiblePack, mode, mobile)
+  }, [visiblePack, mode, wideLayout, phoneOverviews, mobile])
   const phone = mode === 'phone' || mode === 'phone-stacked'
   const portrait = mode === 'portrait' || phone
   const { viewport: container, svg, limit, zoomIn, zoomOut, fit } = useMapCamera(layout, wideLayout, regionId)
   const kcalbelohMap = layout.presentation === 'system' || layout.presentation === 'regional' || layout.presentation === 'overview'
   const connectionWidth = kcalbelohMap ? 12.3 : portrait ? 8 : 13.2
-  const arrowHalfHeight = Math.min(6, connectionWidth / 2)
-  const aerobrakingArrow = `M -8.05 ${-arrowHalfHeight} L 8.05 0 L -8.05 ${arrowHalfHeight} Z`
+  const aerobrakingArrow = atmosphericArrowPath(connectionWidth)
   const isSystemOverview = hasSystemOverview && regionId === kcalbelohSystemViewId
   const isCloseUp = localRegions.some(region => region.id === regionId)
   const viewLabel = isSystemOverview ? 'Kcalbeloh system' : regions.find(region => region.id === regionId)?.label ?? 'All systems'
@@ -150,7 +151,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
     [layout.backgroundPairs, visiblePack])
   const underpassRadius = kcalbelohMap ? 12 : 9
   const underpasses = useMemo(() => {
-    if (layout.presentation !== 'branching' && !(phone && layout.presentation === 'overview')) return new Map<string, Point[]>()
+    if (mobile || (layout.presentation !== 'branching' && !(phone && layout.presentation === 'overview'))) return new Map<string, Point[]>()
     const bands = connectionGroups.map(([edge]) => ({ ...edge!, points: maneuverPoints(edge!, layout, visiblePack) }))
     const dashed = unpricedConnections.flatMap(connection => {
       const from = nodeById.get(connection.from), to = nodeById.get(connection.to)
@@ -162,7 +163,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
     const sharedDeparture = home && layout.homeDepartureRadius ? { center: home, radius: layout.homeDepartureRadius + underpassRadius } : undefined
     return mapUnderpasses([...dashed.filter(edge => edge.forwardKind !== 'wormhole'), ...bands,
       ...dashed.filter(edge => edge.forwardKind === 'wormhole')], layout.radius + 10, sharedDeparture)
-  }, [layout, phone, unpricedConnections, nodeById, connectionGroups, visiblePack, underpassRadius])
+  }, [layout, mobile, phone, unpricedConnections, nodeById, connectionGroups, visiblePack, underpassRadius])
   const crossingMask = (id: string) => underpasses.has(id) ? `url(#${prefix}-underpass-${id})` : undefined
   const wormholeLabel = useMemo(() => {
     if (!phone || layout.presentation !== 'overview') return
@@ -220,14 +221,15 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
     return maneuverPoints(edge, layout, visiblePack)
   }
 
-  function adjustmentDescription(adjustment: AtmosphericAdjustment) {
-    const assumption = adjustment.kind === 'capture' ? 'capture fully handled by the atmosphere' : 'configured landing budget'
-    return `${adjustment.deltaV.toLocaleString()} m/s · ${assumption} (before this choice: ${adjustment.originalDeltaV.toLocaleString()} m/s)`
+  function adjustmentDescription(edge: ManeuverEdge, adjustment: AtmosphericAdjustment) {
+    const assumption = adjustment.kind === 'capture' ? 'Atmospheric capture'
+      : enabledAerobraking.has(edge.id) ? 'Atmospheric landing' : 'Custom powered landing'
+    return `${assumption}: ${adjustment.deltaV.toLocaleString()} m/s. Reference: ${adjustment.originalDeltaV.toLocaleString()} m/s`
   }
 
   function edgeDescription(edge: ManeuverEdge) {
     const adjustment = adjustments.get(edge.id)
-    return `${edge.label}: ${adjustment ? adjustmentDescription(adjustment) : `${edge.deltaV.toLocaleString()} m/s`}`
+    return `${edge.label}: ${adjustment ? adjustmentDescription(edge, adjustment) : `${edge.deltaV.toLocaleString()} m/s`}`
   }
 
   return (
@@ -321,7 +323,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           },
         }}
       >
-        <desc id={`${prefix}-map-description`}>Select a surface, orbit, reference or flyby point for your mission. Use the map zoom buttons, scroll over the map, or pinch to zoom. Drag to pan. Bright lines mark your route. White arrows mark available atmospheric braking. Neon green arrows mark assistance enabled in Landing &amp; Capture.{underpasses.size > 0 ? ' Gaps at crossings indicate separate transfer lines.' : ''}</desc>
+        <desc id={`${prefix}-map-description`}>Select a surface, orbit, reference or flyby point for your mission. Use the map zoom buttons, scroll over the map, or pinch to zoom. Drag to pan. Bright lines mark your route. White arrows mark available atmospheric braking. Neon green arrows mark assistance enabled in Landing &amp; Capture.{mobile ? ' Lines that cross without a map node remain separate.' : underpasses.size > 0 ? ' Gaps at crossings indicate separate transfer lines.' : ''}</desc>
         {underpasses.size > 0 && <defs>
           {[...underpasses].map(([id, points]) => <mask key={id} id={`${prefix}-underpass-${id}`} maskUnits="userSpaceOnUse"
             x={0} y={0} width={layout.width} height={layout.height} data-map-underpass={id}>
@@ -373,7 +375,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           const d = pathFromPoints(points)
           const color = edgeColor(edge)
           return <g key={edge.id}>
-            {(kcalbelohMap || layout.presentation === 'branching') && <path d={d} fill="none" stroke={surfaces.canvas} strokeWidth={portrait ? 18 : 27} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" data-route-separation="true" />}
+            {!mobile && (kcalbelohMap || layout.presentation === 'branching') && <path d={d} fill="none" stroke={surfaces.canvas} strokeWidth={portrait ? 18 : 27} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" data-route-separation="true" />}
             <Tooltip describeChild disableTouchListener disableInteractive title={<span>{edgeDescription(edge)}</span>}>
               <path d={d} fill="none" stroke={color} strokeWidth={portrait ? 12 : 19} strokeOpacity={connectionOpacity.selected} style={{ stroke: saturatedStroke(color) }} strokeLinejoin="round" strokeLinecap="round" data-edge-id={edge.id} data-from={edge.from} data-to={edge.to} data-route-edge="true" data-direct-transfer={edge.directTransfer ? 'true' : undefined} data-assisted={adjustments.has(edge.id) ? 'true' : undefined} aria-description={edgeDescription(edge)} />
             </Tooltip>
@@ -411,21 +413,24 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           const enabled = enabledAerobraking.has(edge.id)
           const applied = appliedAerobraking.has(edge.id)
           const state = applied ? 'applied' : enabled ? 'enabled' : 'possible'
-          const label = `Atmospheric braking ${state}: ${nodeById.get(edge.from)?.label} → ${nodeById.get(edge.to)?.label}`
+          const endpoints = `${nodeById.get(edge.from)?.label} → ${nodeById.get(edge.to)?.label}`
+          const label = `Atmospheric braking ${state}: ${endpoints}`
           const adjustment = adjustments.get(edge.id)
           const help = applied
-            ? `${adjustment ? adjustmentDescription(adjustment) : 'Atmospheric assistance is included in this maneuver'}. Entry safety and the flight path are not calculated.`
-            : enabled ? `Enabled in Landing & Capture.${route?.status === 'success' ? ' This maneuver is outside the selected mission.' : ''}`
-            : edge.directTransfer ? 'This direct-transfer estimate includes departure and arrival burns. Atmospheric options leave this complete budget unchanged.'
+            ? `${adjustment ? adjustmentDescription(edge, adjustment) : 'Applied to this maneuver'}. Entry safety and trajectory are outside the model.`
+            : enabled ? `Enabled in Landing & Capture.${route?.status === 'success' ? ' Outside this mission.' : ''}`
+            : edge.directTransfer ? 'Includes departure and arrival. The full transfer budget stays unchanged.'
             : selected && adjustment?.kind === 'landing' ? 'This maneuver uses a custom powered landing budget.'
-            : edge.kind === 'transfer' ? 'This combined transfer keeps its original cost; its atmospheric savings cannot be changed separately.'
-            : 'Possible atmospheric assistance in this direction. The mission budget does not apply it here.'
-          return <Tooltip key={`aero-${edge.id}`} describeChild disableTouchListener disableInteractive title={<span>{label}. {help}</span>}>
+            : edge.kind === 'transfer' ? 'The transfer budget bundles arrival costs. No separate atmospheric savings.'
+            : 'Available in this direction. Enable in Landing & Capture.'
+          return <Tooltip key={`aero-${edge.id}`} describeChild disableTouchListener disableInteractive title={<Box component="span" sx={{ display: 'block', maxWidth: 'calc(100vw - 48px)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            Atmospheric braking {enabled ? 'enabled' : 'available'}<br />{endpoints}
+          </Box>}>
             <g role="img" aria-label={label}
               aria-description={help} data-assisted={applied ? 'true' : undefined}
               data-aerobraking-state={state} data-aerobraking-edge={edge.id} data-from={edge.from} data-to={edge.to} data-selected={selected ? 'true' : 'false'}
               transform={`translate(${arrow.x} ${arrow.y}) rotate(${arrow.angle})`}>
-              <path d={aerobrakingArrow} fill={enabled ? '#39FF14' : '#F1F5F9'} />
+              <path d={aerobrakingArrow} fill={enabled ? atmosphericArrowColors.enabled : atmosphericArrowColors.available} />
             </g>
           </Tooltip>
         })}

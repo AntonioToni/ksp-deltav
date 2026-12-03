@@ -122,7 +122,7 @@ test('keeps the centered controls usable on phone, landscape, and normal desktop
 test('keeps Kcalbeloh map-view controls within the central panel across system views', async ({ page }) => {
   await page.setViewportSize({ width: 6400, height: 1440 })
   await page.goto('./')
-  await button(page, 'Custom planet packs').click()
+  await button(page, 'Custom planet packs & add-ons').click()
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: 'Use Stock + Kcalbeloh', exact: true }).click()

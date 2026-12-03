@@ -521,7 +521,7 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
     setScope(-1)
   }
 
-  const addRelayButton = <Tooltip title={relays.length >= MAX_SIGNAL_RELAYS ? 'Three intermediate relays is the planner’s sampling limit.' : 'Insert a spacecraft before the receiver'}>
+  const addRelayButton = <Tooltip title={relays.length >= MAX_SIGNAL_RELAYS ? 'Sampling limit: three intermediate relays.' : 'Insert a relay before the receiver'}>
     <span><Button size="small" startIcon={<AddRounded />} onClick={addRelay} disabled={relays.length >= MAX_SIGNAL_RELAYS || candidates.length === 0}
       sx={signalAction}>Add relay</Button></span>
   </Tooltip>
@@ -555,7 +555,7 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
       </Box>
     </Box>)}
     <Stack direction="row" sx={linkActions}>
-      <Tooltip title={canReverse ? 'Reverse the ordered relay path and exchange transmitter and receiver roles.' : 'Reversing needs two vessel endpoints and a relay-capable antenna on the current transmitter.'}>
+      <Tooltip title={canReverse ? 'Swap transmitter and receiver and reverse relay order.' : 'Requires two vessels and a relay-capable transmitter.'}>
         <Box component="span" sx={{ minWidth: 0 }}><Button size="small" disabled={!canReverse} onClick={reversePath} startIcon={<SwapHorizRounded />} sx={signalAction}>{senderIsDsn ? 'Make DSN the receiver' : 'Reverse route'}</Button></Box>
       </Tooltip>
       {addRelayButton}
@@ -620,7 +620,7 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
           {!dsnSettingsValid && <DsnModifierWarning onEdit={!advanced ? onOpenAdvanced : undefined} />}
           {endpointGroup(transmittingEndpoint, 'Transmitter')}
           {hasRelays ? relayControls : <Stack direction="row" sx={linkActions}>
-            <Tooltip describeChild title="Reverse transmission and keep each body’s antenna and orbital settings">
+            <Tooltip describeChild title="Reverse transmission and retain each body’s settings">
               <Button size="small" onClick={reverseLink} startIcon={<SwapHorizRounded />} sx={signalAction}>Reverse link</Button>
             </Tooltip>
             {addRelayButton}

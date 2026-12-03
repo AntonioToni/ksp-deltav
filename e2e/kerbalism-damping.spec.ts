@@ -297,7 +297,7 @@ test('uses the RSS home orbit for automatic exponents below one and labels a CBK
 
 test('labels unknown custom home systems as a fallback and allows a save-specific override', async ({ page }) => {
   const pack = JSON.parse(await readFile('docs/examples/custom-pack.json', 'utf8')) as { name: string }
-  await button(page, 'Custom planet packs').click()
+  await button(page, 'Custom planet packs & add-ons').click()
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Custom packs', exact: true }).click()
   await manager.getByLabel('Import planet pack', { exact: true }).setInputFiles({ name: 'unknown-damping.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)) })

@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { PlanetPack } from '../src/types/planner'
 import { missionModeButton } from './helpers/missionMode'
-import { atmosphereButton, atmosphereDialog, chooseAtmosphericBody, chooseLandingMethod, landingInput, landingMethod, revealCapture, setCustomLanding, setIdealCapture } from './helpers/atmosphere'
+import { atmosphereButton, atmosphereDialog, chooseAtmosphericBody, chooseLandingMethod, landingInput, landingMethod, captureSwitch, setCustomLanding, setIdealCapture } from './helpers/atmosphere'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const editor = atmosphereDialog
@@ -81,6 +81,34 @@ async function pageFits(page: Page) {
   })
 }
 
+test('shows only state and endpoints on atmospheric arrow tooltips', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  for (const { from, to, status } of [
+    { from: 'kerbin:orbit', to: 'kerbin:surface', status: 'enabled' },
+    { from: 'eve:encounter', to: 'eve:elliptical', status: 'available' },
+  ]) {
+    const marker = arrow(page, from, to)
+    const endpoints = (await marker.getAttribute('aria-label'))!.split(': ')[1]
+    await marker.locator('path').hover()
+    const tooltip = page.getByRole('tooltip').filter({ hasText: `Atmospheric braking ${status}` })
+    await expect(tooltip).toBeVisible()
+    expect(await tooltip.innerText()).toBe(`Atmospheric braking ${status}\n${endpoints}`)
+  }
+})
+
+test('keeps landing assumptions collapsed and accessible from the keyboard', async ({ page }) => {
+  await openEditor(page, 'Kerbin')
+  const disclosure = editor(page).locator('summary').filter({ hasText: /^Assumptions and limits$/ })
+  const limitation = editor(page).getByText(/Safe entry is outside the model/)
+  await expect(limitation).toBeHidden()
+  await disclosure.focus()
+  await disclosure.press('Enter')
+  await expect(limitation).toBeVisible()
+  await expect(disclosure).toBeFocused()
+  await disclosure.press('Space')
+  await expect(limitation).toBeHidden()
+})
+
 test('shows enabled atmospheric assistance before planning a route', async ({ page }) => {
   const eveCapture = arrow(page, 'eve:encounter', 'eve:elliptical')
   const eveLanding = arrow(page, 'eve:orbit', 'eve:surface')
@@ -130,7 +158,7 @@ test('shows enabled atmospheric assistance before planning a route', async ({ pa
   await expect(total(page)).toHaveCount(0)
 
   await openEditor(page, 'Jool')
-  await editor(page).getByRole('button', { name: 'Use map budgets for all', exact: true }).click()
+  await editor(page).getByRole('button', { name: 'Use map budgets', exact: true }).click()
   await apply(page).click()
   await expect(page.locator('[data-aerobraking-edge] path[fill="#39FF14"]')).toHaveCount(0)
   await expect(total(page)).toHaveCount(0)
@@ -148,7 +176,7 @@ test('keeps other-body reference budgets and applies only the selected ideal cap
   const geometry = await shape.getAttribute('d')
   expect(geometry).toBeTruthy()
   await openEditor(page, 'Duna')
-  await expect(await revealCapture(page, 'Duna')).not.toBeChecked()
+  await expect(await captureSwitch(page, 'Duna')).not.toBeChecked()
   await expect(landingMethod(page, 'reference')).toBeChecked()
   await setIdealCapture(page, 'Duna')
   await expect(total(page)).toHaveText('6,540 m/s')
@@ -170,7 +198,7 @@ test('keeps other-body reference budgets and applies only the selected ideal cap
   await expect(panel(page).locator('[data-assisted="true"]')).toHaveCount(2)
   await expect(panel(page).getByRole('img', { name: 'Atmospheric assistance applied' })).toHaveCount(2)
   const highlighted = page.locator('[data-edge-id="stock:duna:encounter->stock:duna:elliptical"][data-route-edge="true"]')
-  await expect(highlighted).toHaveAttribute('aria-description', /: 0 m\/s .*before this choice: 250 m\/s/)
+  await expect(highlighted).toHaveAttribute('aria-description', /Atmospheric capture: 0 m\/s\. Reference: 250 m\/s/)
 })
 
 test('uses an entered landing allowance and applies the mission reserve once after assistance', async ({ page }) => {
@@ -270,7 +298,7 @@ test('discards staged changes on Cancel and Escape and restores keyboard focus',
   await editor(page).getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(total(page)).toHaveText('6,540 m/s')
   await openEditor(page, 'Duna')
-  await expect(await revealCapture(page, 'Duna')).not.toBeChecked()
+  await expect(await captureSwitch(page, 'Duna')).not.toBeChecked()
   await setIdealCapture(page, 'Duna')
   await page.keyboard.press('Escape')
   await expect(editor(page)).not.toBeVisible()
@@ -304,9 +332,9 @@ test('keeps atmospheric choices, trip mode and reserve after clearing a route an
   await button(page, 'OPM').click()
   await expect(total(page)).toHaveText('4,580 m/s')
   await openEditor(page, 'Duna')
-  await expect(await revealCapture(page, 'Duna')).toBeChecked()
+  await expect(await captureSwitch(page, 'Duna')).toBeChecked()
   await expect(allowance(page, 'Duna')).toHaveValue('100')
-  await expect(await revealCapture(page, 'Sarnus')).toBeVisible()
+  await expect(await captureSwitch(page, 'Sarnus')).toBeVisible()
   await expect(editor(page).getByRole('radiogroup')).toHaveCount(0)
   await editor(page).getByRole('button', { name: 'Cancel', exact: true }).click()
   await missionModeButton(page, 'round-trip').click()
@@ -320,7 +348,7 @@ test('keeps atmospheric choices, trip mode and reserve after clearing a route an
   await expect(missionModeButton(page, 'round-trip')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('slider', { name: 'Delta-V reserve' })).toHaveAttribute('aria-valuenow', '20')
   await openEditor(page, 'Duna')
-  await expect(await revealCapture(page, 'Duna')).toBeChecked()
+  await expect(await captureSwitch(page, 'Duna')).toBeChecked()
   await expect(allowance(page, 'Duna')).toHaveValue('100')
   await editor(page).getByRole('button', { name: 'Cancel', exact: true }).click()
   await state(page, 'stock:kerbin:surface').click()
@@ -329,13 +357,13 @@ test('keeps atmospheric choices, trip mode and reserve after clearing a route an
   await button(page, 'RSS').click()
   await button(page, 'Stock').click()
   await openEditor(page, 'Duna')
-  await expect(await revealCapture(page, 'Duna')).not.toBeChecked()
+  await expect(await captureSwitch(page, 'Duna')).not.toBeChecked()
 })
 
 test('exports source costs unchanged after applying atmospheric adjustments', async ({ page }) => {
   await planDuna(page)
   await dunaAssistance(page)
-  await button(page, 'Custom planet packs').click()
+  await button(page, 'Custom planet packs & add-ons').click()
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   const downloading = page.waitForEvent('download')
   await manager.getByRole('button', { name: 'Export current pack', exact: true }).click()
@@ -353,7 +381,7 @@ test('respects imported atmosphere support metadata without inventing assistance
   const pack = JSON.parse(await readFile('docs/examples/custom-pack.json', 'utf8')) as PlanetPack
   pack.bodies = pack.bodies.map(body => body.id === 'example:haven'
     ? { ...body, hasAtmosphere: true, supportsAtmosphericBraking: false } : body)
-  await button(page, 'Custom planet packs').click()
+  await button(page, 'Custom planet packs & add-ons').click()
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByLabel('Import planet pack', { exact: true }).setInputFiles({
     name: 'unsupported-atmosphere.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)),
@@ -371,7 +399,7 @@ test('excludes unmodeled RSS atmospheres and applies an Earth landing allowance 
   await state(page, 'rss:moon:surface').click()
   await expect(total(page)).toHaveText('14,660 m/s')
   await openEditor(page, 'Earth')
-  await editor(page).getByRole('combobox', { name: 'Atmospheric body', exact: true }).click()
+  await editor(page).getByRole('combobox', { name: 'Celestial body', exact: true }).click()
   await expect(page.getByRole('option', { name: 'Pluto', exact: true })).toHaveCount(0)
   await expect(page.getByRole('option', { name: 'Triton', exact: true })).toHaveCount(0)
   await page.keyboard.press('Escape')
@@ -392,7 +420,7 @@ for (const viewport of [
     await planDuna(page)
     await openEditor(page, 'Duna')
     await onScreen(editor(page), page)
-    for (const name of ['Apply', 'Cancel', 'Use map budgets for all', 'Restore recommended defaults']) await onScreen(editor(page).getByRole('button', { name, exact: true }), page)
+    for (const name of ['Apply', 'Cancel', 'Use map budgets', 'Restore defaults']) await onScreen(editor(page).getByRole('button', { name, exact: true }), page)
     await setIdealCapture(page, 'Duna')
     await chooseLandingMethod(page, 'Duna', 'custom')
     await allowance(page, 'Duna').fill('100')

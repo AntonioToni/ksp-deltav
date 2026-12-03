@@ -279,7 +279,14 @@ function findHub(pack: PlanetPack): string | undefined {
   return [...pack.nodes].sort((a, b) => (degree.get(b.id) ?? 0) - (degree.get(a.id) ?? 0))[0]?.id
 }
 
-export function createMapLayout(pack: PlanetPack, mode: MapMode = 'wide'): MapLayout {
+export function createMapLayout(pack: PlanetPack, mode: MapMode = 'wide', mobile = false): MapLayout {
+  // The compact overview uses an enlarged hub next to the standard markers.
+  // Reserve extra clearance around it for the complete atmospheric arrow.
+  const layout = mode === 'compact' && mobile ? createGeneratedLayout(pack, 'short', 24) : createBaseMapLayout(pack, mode)
+  return mobile ? spaceMobileMap(layout) : layout
+}
+
+function createBaseMapLayout(pack: PlanetPack, mode: MapMode): MapLayout {
   if (mode === 'phone' || mode === 'phone-stacked') {
     const builtInPhoneMap = ['stock', 'opm', 'rss', 'stock-kcalbeloh', 'opm-kcalbeloh', 'stock-kcalbeloh-no-wormholes', 'opm-kcalbeloh-no-wormholes'].includes(pack.id)
     if (!builtInPhoneMap) return createGeneratedLayout(pack, 'portrait')
@@ -309,6 +316,28 @@ export function createMapLayout(pack: PlanetPack, mode: MapMode = 'wide'): MapLa
   }
   if (canUsePreset(pack, wideStates)) return createStockLayout(pack, mode)
   return createGeneratedLayout(pack, mode)
+}
+
+const mobileSpacing = 1.25
+const originalMobileLayouts = new WeakMap<MapLayout, MapLayout>()
+const spacePoint = ({ x, y }: Point): Point => p(x * mobileSpacing, y * mobileSpacing)
+
+/** Expand the schematic and its routed bands, leaving symbol sizes in map units. */
+function spaceMobileMap(layout: MapLayout): MapLayout {
+  const spaced = {
+    ...layout,
+    width: layout.width * mobileSpacing,
+    height: layout.height * mobileSpacing,
+    nodePositions: new Map([...layout.nodePositions].map(([id, point]) => [id, spacePoint(point)])),
+    labels: layout.labels.map(label => ({ ...label, ...spacePoint(label) })),
+    ...(layout.panels && { panels: layout.panels.map(panel => ({
+      ...panel, ...spacePoint(panel), width: panel.width * mobileSpacing, height: panel.height * mobileSpacing,
+      ...(panel.heading && { heading: spacePoint(panel.heading) }),
+    })) }),
+    ...(layout.homeDepartureRadius && { homeDepartureRadius: layout.homeDepartureRadius * mobileSpacing }),
+  }
+  originalMobileLayouts.set(spaced, layout)
+  return spaced
 }
 
 function createRssLayout(pack: PlanetPack, mode: MapMode): MapLayout {
@@ -767,7 +796,7 @@ function bodyGroups(pack: PlanetPack): CelestialBody[][] {
   return groups
 }
 
-function createGeneratedLayout(pack: PlanetPack, mode: MapMode): MapLayout {
+function createGeneratedLayout(pack: PlanetPack, mode: MapMode, hubGap = 0): MapLayout {
   const groups = bodyGroups(pack)
   const count = groups.reduce((total, group) => total + group.length, 0)
   const combinedPortrait = mode === 'portrait' && pack.mapRegions?.length === 5 && hasKcalbelohSystemView(pack)
@@ -790,7 +819,12 @@ function createGeneratedLayout(pack: PlanetPack, mode: MapMode): MapLayout {
   const standardWidth = widthFor(widestRow(pack.bodies), mode === 'wide' ? 340 : 270)
   // The two-state Kcalbeloh rows need less width than the larger Kerbol rows.
   // Give each column only its own markers and a routing lane.
-  const columnWidths = columns.map(column => combinedPortrait ? widthFor(widestRow(column), 164) : standardWidth)
+  const hubId = findHub(pack)
+  const hubBodyId = pack.nodes.find(node => node.id === hubId)?.bodyId
+  const columnWidths = columns.map(column => {
+    const width = combinedPortrait ? widthFor(widestRow(column), 164) : standardWidth
+    return width + (column.some(body => body.id === hubBodyId) ? hubGap * 2 : 0)
+  })
   const margin = combinedPortrait ? 20 : 32
   const rowPitch = mode === 'wide' ? 108 : 82
   const maxRows = Math.max(1, ...columns.map(column => column.length))
@@ -804,7 +838,12 @@ function createGeneratedLayout(pack: PlanetPack, mode: MapMode): MapLayout {
       const y = 70 + row * rowPitch
       const nodes = pack.nodes.filter(node => node.bodyId === body.id)
         .sort((a, b) => kindOrder[a.kind] - kindOrder[b.kind] || a.id.localeCompare(b.id))
-      nodes.forEach((node, index) => nodePositions.set(node.id, p(left + radius + index * pitch, y)))
+      let x = left + radius
+      nodes.forEach((node, index) => {
+        if (index && (node.id === hubId || nodes[index - 1]?.id === hubId)) x += hubGap
+        nodePositions.set(node.id, p(x, y))
+        x += pitch
+      })
       labels.push({ body, x: left, y: y - radius - (combinedPortrait ? 5 : 9), anchor: 'start', maxWidth: cellWidth - 26 })
       bodyRails.set(body.id, left + cellWidth - 12)
     }
@@ -814,7 +853,7 @@ function createGeneratedLayout(pack: PlanetPack, mode: MapMode): MapLayout {
     width: left + margin,
     height: 70 + (maxRows - 1) * rowPitch + 80,
     mode, nodePositions, labels, radius, hitRadius: radius + 5,
-    hubId: findHub(pack), nodeFontSize: mode === 'wide' ? 21 : 22,
+    hubId, nodeFontSize: mode === 'wide' ? 21 : 22,
     labelFontSize: mode === 'wide' ? 25 : combinedPortrait ? 24 : 22, presentation: 'generated', bodyRails,
   }
 }
@@ -861,6 +900,8 @@ function directRoutingLanes(layout: MapLayout): TransferRoutingLanes {
 
 /** Full maneuver geometry shared by the selected line and its moving highlight. */
 export function maneuverPoints(edge: ManeuverEdge, layout: MapLayout, pack: PlanetPack): Point[] {
+  const original = originalMobileLayouts.get(layout)
+  if (original) return maneuverPoints(edge, original, pack).map(spacePoint)
   const from = pack.nodes.find(node => node.id === edge.from)
   const to = pack.nodes.find(node => node.id === edge.to)
   if (!from || !to) return []
@@ -912,6 +953,8 @@ export function maneuverPoints(edge: ManeuverEdge, layout: MapLayout, pack: Plan
 }
 
 export function connectionPoints(from: RouteNode, to: RouteNode, layout: MapLayout, pack: PlanetPack): Point[] {
+  const original = originalMobileLayouts.get(layout)
+  if (original) return connectionPoints(from, to, original, pack).map(spacePoint)
   const a = layout.nodePositions.get(from.id)
   const b = layout.nodePositions.get(to.id)
   if (!a || !b) return []

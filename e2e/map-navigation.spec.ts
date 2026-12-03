@@ -175,7 +175,7 @@ test('preserves the camera and route geometry across mission changes and a respo
 test('resets for an explicit region change and reveals a stop from outside the current region', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto('./')
-  await button(page, 'Custom planet packs').click()
+  await button(page, 'Custom planet packs & add-ons').click()
   const packs = page.getByRole('dialog', { name: 'Planet packs' })
   await packs.getByRole('tab', { name: 'Add-ons' }).click()
   await packs.getByRole('button', { name: 'Use Stock + Kcalbeloh', exact: true }).click()

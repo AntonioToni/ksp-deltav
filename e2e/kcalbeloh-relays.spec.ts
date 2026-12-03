@@ -24,7 +24,7 @@ test.afterEach(() => {
 })
 
 async function configuration(page: Page, name = 'Stock + Kcalbeloh') {
-  await button(page, 'Custom planet packs').click()
+  await button(page, 'Custom planet packs & add-ons').click()
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: `Use ${name}`, exact: true }).click()
@@ -212,7 +212,7 @@ test('uses effective SOI floors and keeps automatic targets inside edited bounds
 
 test('still requires manual physics for an unrelated imported body', async ({ page }) => {
   const pack = JSON.parse(await readFile('docs/examples/custom-pack.json', 'utf8')) as PlanetPack
-  await button(page, 'Custom planet packs').click()
+  await button(page, 'Custom planet packs & add-ons').click()
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Custom packs', exact: true }).click()
   await manager.getByLabel('Import planet pack', { exact: true }).setInputFiles({ name: 'custom.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)) })
@@ -248,7 +248,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }
     await onScreen(planner(page).getByRole('button', { name: 'Close', exact: true }), page)
     await planner(page).getByRole('button', { name: 'Close', exact: true }).click()
     await pageFits(page)
-    await onScreen(button(page, 'Custom planet packs'), page)
+    await onScreen(button(page, 'Custom planet packs & add-ons'), page)
     await onScreen(page.getByRole('combobox', { name: 'Map view', exact: true }), page)
   })
 }

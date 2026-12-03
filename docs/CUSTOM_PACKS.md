@@ -129,13 +129,13 @@ markers. That flag also excludes the body from
 the optional atmospheric assistance controls.
 
 The **Landing & Capture** dialog works with imported packs using the same
-supported-maneuver rules as built-in packs. Choose an **Atmospheric body**, then
-select **Atmospheric landing (0 m/s)**, **Custom powered landing**, or
-**Use reference map budget** where landing is supported. Custom accepts
+supported-maneuver rules as built-in packs. Choose a **Celestial body**, then
+select **Atmospheric landing**, **Powered landing**, or
+**Reference map budget** where landing is supported. Custom accepts
 0 to 1,000,000 m/s, including zero; its amount may increase the original budget.
 The reference option restores the pack author's original descent costs.
 
-The separate **Orbital capture** section can replace supported same-body inward
+The **Atmospheric capture** switch can replace supported same-body inward
 capture and circularization costs with zero engine-burn Delta-V. Ascent and escape
 edges, airless-body costs, and bundled transfer costs stay unchanged. An arrow
 on a moon-return transfer does not discount that indivisible edge.
@@ -145,10 +145,10 @@ edit the imported pack or its exported JSON, and require no additional JSON
 fields. Imported packs start with their reference budgets and capture off;
 they receive no automatic Kerbin landing preset, even if they reuse Stock IDs.
 **Apply** saves the draft; **Cancel** or Escape discards it.
-**Use map budgets for all** stages every landing override and capture choice off.
-**Restore recommended defaults** stages the active pack's starting settings,
+**Use map budgets** stages every landing override and capture choice off.
+**Restore defaults** stages the active pack's starting settings,
 which for imported packs means no atmospheric overrides. Both require **Apply**;
-the main **Clear** action also restores that starting configuration. Individual
+**Clear route** preserves these settings. Individual
 bodies can still use atmospheric landing or a custom budget, including zero.
 Settings are not saved with the pack.
 Entry heating, guidance, parachutes, and capture cleanup burns are not simulated;
