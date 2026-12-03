@@ -111,7 +111,7 @@ flight or its arrival conditions. The reserve applies once to the full budget.
 The comparison beneath the mission budget shows changes from supported landing
 or capture choices before adding reserve. Select the comparison to edit the
 affected body’s settings. A white arrow marks available atmospheric braking.
-The arrow turns mint when assistance is enabled in **Landing & Capture**, even
+The arrow turns neon green when assistance is enabled in **Landing & Capture**, even
 before you select a route. The arrow tooltip and maneuver breakdown identify
 assistance used by the mission. A powered landing budget
 of 0 m/s remains an engine-burn allowance.

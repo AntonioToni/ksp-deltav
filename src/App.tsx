@@ -512,8 +512,8 @@ export default function App() {
           </Box>
         </Stack>
         <Stack direction="row" spacing={{ xs: .5, sm: 1 }} sx={{ alignItems: 'center', minWidth: 0, flexShrink: 0, [phoneStyles]: { '& > :not(style) ~ :not(style)': { ml: .25 } } }}>
-          <Tooltip disableInteractive title={`${assistanceState === 'default' ? 'Using the built-in Kerbin landing default.' : assistanceState === 'custom' ? 'Using your landing or capture choices.' : 'Using reference arrival budgets.'} Choose atmospheric landing, a custom engine-burn budget, or atmospheric orbital capture. White arrows mark available atmospheric braking. Mint arrows mark assistance enabled in Landing & Capture.`}>
-            <Box role="note" aria-label="Aerobraking legend" aria-description="White arrows mark available atmospheric braking. Mint arrows mark assistance enabled in Landing & Capture. The maneuver breakdown identifies assistance used by the mission.">
+          <Tooltip disableInteractive title={`${assistanceState === 'default' ? 'Using the built-in Kerbin landing default.' : assistanceState === 'custom' ? 'Using your landing or capture choices.' : 'Using reference arrival budgets.'} Choose atmospheric landing, a custom engine-burn budget, or atmospheric orbital capture. White arrows mark available atmospheric braking. Neon green arrows mark assistance enabled in Landing & Capture.`}>
+            <Box role="note" aria-label="Aerobraking legend" aria-description="White arrows mark available atmospheric braking. Neon green arrows mark assistance enabled in Landing & Capture. The maneuver breakdown identifies assistance used by the mission.">
             <Button aria-label="Landing & Capture" aria-haspopup="dialog" aria-expanded={showAtmosphere} data-assistance-state={assistanceState} onClick={() => openAtmosphere()} sx={{ ...headerButton, color: assistanceState === 'custom' ? 'primary.light' : 'text.primary', bgcolor: assistanceState === 'custom' ? surfaces.selected : undefined }}>
               <ParaglidingRounded sx={{ fontSize: 18 }} />
               <Box component="span">

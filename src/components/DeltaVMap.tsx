@@ -38,7 +38,6 @@ const destinationColor = '#e7bd7b'
 const waypointColor = '#8fcdbd'
 const connectionOpacity = { idle: 0.68, inactive: 0.40, selected: 0.95 }
 const saturatedStroke = (color: string) => `hsl(from ${color} h calc(s * 1.24) l / alpha)`
-const aerobrakingArrow = 'M -7 -6 L 7 0 L -7 6 Z'
 const noWaypoints: readonly string[] = []
 const noAdjustments: ReadonlyMap<string, AtmosphericAdjustment> = new Map()
 const connectionKey = (from: string, to: string) => JSON.stringify([from, to].sort())
@@ -89,6 +88,9 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
   const portrait = mode === 'portrait' || phone
   const { viewport: container, svg, limit, zoomIn, zoomOut, fit } = useMapCamera(layout, wideLayout, regionId)
   const kcalbelohMap = layout.presentation === 'system' || layout.presentation === 'regional' || layout.presentation === 'overview'
+  const connectionWidth = kcalbelohMap ? 12.3 : portrait ? 8 : 13.2
+  const arrowHalfHeight = Math.min(6, connectionWidth / 2)
+  const aerobrakingArrow = `M -8.05 ${-arrowHalfHeight} L 8.05 0 L -8.05 ${arrowHalfHeight} Z`
   const isSystemOverview = hasSystemOverview && regionId === kcalbelohSystemViewId
   const isCloseUp = localRegions.some(region => region.id === regionId)
   const viewLabel = isSystemOverview ? 'Kcalbeloh system' : regions.find(region => region.id === regionId)?.label ?? 'All systems'
@@ -319,7 +321,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           },
         }}
       >
-        <desc id={`${prefix}-map-description`}>Select a surface, orbit, reference or flyby point for your mission. Use the map zoom buttons, scroll over the map, or pinch to zoom. Drag to pan. Bright lines mark your route. White arrows mark available atmospheric braking. Mint arrows mark assistance enabled in Landing &amp; Capture.{underpasses.size > 0 ? ' Gaps at crossings indicate separate transfer lines.' : ''}</desc>
+        <desc id={`${prefix}-map-description`}>Select a surface, orbit, reference or flyby point for your mission. Use the map zoom buttons, scroll over the map, or pinch to zoom. Drag to pan. Bright lines mark your route. White arrows mark available atmospheric braking. Neon green arrows mark assistance enabled in Landing &amp; Capture.{underpasses.size > 0 ? ' Gaps at crossings indicate separate transfer lines.' : ''}</desc>
         {underpasses.size > 0 && <defs>
           {[...underpasses].map(([id, points]) => <mask key={id} id={`${prefix}-underpass-${id}`} maskUnits="userSpaceOnUse"
             x={0} y={0} width={layout.width} height={layout.height} data-map-underpass={id}>
@@ -352,7 +354,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
               d={pathFromPoints(pointsFor(edge))}
               fill="none"
               stroke={edgeColor(edge)}
-              strokeWidth={kcalbelohMap ? 12.3 : portrait ? 8 : 13.2}
+              strokeWidth={connectionWidth}
               strokeOpacity={backgroundConnectionOpacity}
               style={{ stroke: saturatedStroke(edgeColor(edge)) }}
               strokeLinejoin="round"
@@ -423,7 +425,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
               aria-description={help} data-assisted={applied ? 'true' : undefined}
               data-aerobraking-state={state} data-aerobraking-edge={edge.id} data-from={edge.from} data-to={edge.to} data-selected={selected ? 'true' : 'false'}
               transform={`translate(${arrow.x} ${arrow.y}) rotate(${arrow.angle})`}>
-              <path d={aerobrakingArrow} fill={enabled ? '#4EF4BA' : '#F1F5F9'} />
+              <path d={aerobrakingArrow} fill={enabled ? '#39FF14' : '#F1F5F9'} />
             </g>
           </Tooltip>
         })}
