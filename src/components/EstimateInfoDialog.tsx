@@ -3,7 +3,7 @@ import {
   Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider,
   Link, Stack, Tab, Tabs, Typography,
 } from '@mui/material'
-import { phoneStyles } from '../responsive'
+import { phoneSheet } from '../responsive'
 import { surfaces } from '../theme'
 import type { PlanetPack } from '../types/planner'
 import type { DeltaVBudget } from '../utils/budget'
@@ -135,7 +135,7 @@ export default function EstimateInfoDialog(props: Props) {
     <DialogTitle id="model-info-heading" sx={{ px: 2, py: 1.5, fontSize: { xs: 18, sm: 20 }, fontWeight: 500 }}>About these estimates</DialogTitle>
     <Content key={`${props.pack.id}:${props.open}:${props.initialSection}`} {...props} />
     <DialogActions sx={{ px: 2, py: 1, flexShrink: 0, borderTop: '1px solid', borderColor: 'divider', bgcolor: surfaces.inset }}>
-      <Button variant="contained" onClick={props.onClose} sx={{ minHeight: 36, px: 2, fontSize: 14, [phoneStyles]: { minHeight: 44 } }}>Close</Button>
+      <Button variant="contained" onClick={props.onClose} sx={{ minHeight: 36, px: 2, fontSize: 14, [phoneSheet]: { minHeight: 44 } }}>Close</Button>
     </DialogActions>
   </Dialog>
 }

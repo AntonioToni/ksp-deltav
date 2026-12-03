@@ -271,7 +271,7 @@ test('keeps imported source declarations separate from independently checked bui
   await openMissionInfo(page)
   await expectSummary(page, 'imported', '400', 1)
   await expect(summary(page, 'reference')).toHaveCount(0)
-  await expect(info(page).getByText(/has not independently checked/)).toBeVisible()
+  await expect(info(page).getByText(/sources and methods have not been independently checked/)).toBeVisible()
   await info(page).getByRole('button', { name: 'Close', exact: true }).click()
   await setBreakdown(page, true)
   await expect(basisRows(page, 'imported')).toContainText('Imported')
@@ -363,6 +363,9 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }
     await openMissionInfo(page)
     await expectSummary(page, 'reference', '5,120', 4)
     for (const control of [info(page), info(page).getByRole('tab', { name: 'This mission', exact: true }), info(page).getByRole('tab', { name: 'Sources & assumptions', exact: true }), info(page).getByRole('tab', { name: 'Privacy', exact: true }), info(page).getByRole('button', { name: 'Close', exact: true })]) await onScreen(control, page)
+    if (viewport.width <= 599 || viewport.height <= 500) {
+      expect((await info(page).getByRole('button', { name: 'Close', exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    }
     await info(page).getByRole('tab', { name: 'Sources & assumptions', exact: true }).click()
     await info(page).getByRole('link').last().scrollIntoViewIfNeeded()
     await onScreen(info(page).getByRole('button', { name: 'Close', exact: true }), page)
