@@ -28,6 +28,7 @@ import AtmosphereDialog from './components/AtmosphereDialog'
 import RelayPlannerDialog from './components/RelayPlannerDialog'
 import ConnectionAllowancesDialog from './components/ConnectionAllowancesDialog'
 import EstimateInfoDialog, { type EstimateSection } from './components/EstimateInfoDialog'
+import CelestialBodyImage from './components/CelestialBodyImage'
 import { atmosphericArrowColors, atmosphericArrowIcon, atmosphericArrowPath } from './components/atmosphericArrowStyle'
 import { basisColors, basisShortNames } from './components/estimatePresentation'
 import { buildGraph } from './utils/buildGraph'
@@ -62,6 +63,7 @@ const selectorGroupStyles = {
 
 const wideDock = '@media (min-width: 700px), (min-width: 600px) and (max-height: 500px)'
 const narrowDock = '@media (max-width: 359px)'
+const tightEndpoint = '@media (max-width: 359px), (min-width: 600px) and (max-width: 899px) and (max-height: 500px)'
 const desktopDock = '@media (min-width: 900px)'
 const portraitDock = `${phoneStyles} and (orientation: portrait)`
 const desktopDockInset = 'max(20px, (100% - 1440px) / 2)'
@@ -623,24 +625,39 @@ export default function App() {
           <Box sx={{ gridArea: 'mission', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 30px minmax(0, 1fr)', gap: .5, alignItems: 'center', minWidth: 0, [phoneStyles]: { gridTemplateColumns: 'minmax(0, 1fr) 44px minmax(0, 1fr)' } }}>
             {(['start', 'end'] as const).map((endpoint, index) => {
               const nodeId = endpoint === 'start' ? startId : endId
+              const node = nodeId ? nodesById.get(nodeId) : undefined
+              const body = node ? bodiesById.get(node.bodyId) : undefined
               const color = endpoint === 'start' ? 'primary' : 'secondary'
               const label = endpoint === 'start' ? 'Origin' : 'Destination'
               const active = selection === endpoint
               return <Box key={endpoint} sx={{ gridColumn: index === 0 ? 1 : 3, gridRow: 1, minWidth: 0 }}>
-                <Tooltip describeChild placement="top" disableInteractive title={nodeId ? <span>{nodesById.get(nodeId)?.label}</span> : ''}>
+                <Tooltip describeChild placement="top" disableInteractive title={node ? <span>{node.label}</span> : ''}>
                   <Button fullWidth variant="outlined" color={color} aria-label={`Choose ${label.toLowerCase()}`} aria-describedby={`${endpoint}-state`} aria-pressed={selection === endpoint} onClick={() => {
                     setSelection(endpoint)
                     // On phones the open panel can cover the endpoint the user needs to pick.
                     if (phoneBreakdown && showBreakdown) setBreakdown('selecting-endpoint')
                   }} sx={{
-                    px: 1, py: .75, minHeight: 44, justifyContent: 'flex-start', textAlign: 'left', borderRadius: 1.25, overflow: 'hidden',
+                    px: 1, py: .75, gap: .75, minHeight: 44, justifyContent: 'flex-start', textAlign: 'left', borderRadius: 1.25, overflow: 'hidden',
                     [portraitDock]: { py: .5 },
+                    [tightEndpoint]: { px: .5 },
                     borderColor: active ? `${color}.main` : 'divider',
                     bgcolor: active ? surfaces.selected : surfaces.inset,
                   }}>
-                    <Box sx={{ minWidth: 0 }}>
+                    {body && <Box component="span" sx={{
+                      display: 'inline-flex', flexShrink: 0,
+                      [tightEndpoint]: {
+                        position: 'absolute', left: 4, bottom: 2, width: 24, height: 24,
+                        alignItems: 'center', justifyContent: 'center',
+                      },
+                    }}><CelestialBodyImage packId={pack.id} body={body} /></Box>}
+                    <Box component="span" sx={{ minWidth: 0, flex: 1 }}>
                       <Typography component="span" sx={{ display: 'block', fontSize: 12, letterSpacing: '.045em', textTransform: 'uppercase', lineHeight: 1.2, opacity: .9, whiteSpace: 'nowrap', '@media (min-width: 700px) and (max-width: 899px), (max-height: 500px) and (max-width: 699px)': { fontSize: 11, letterSpacing: '.035em' } }}>{endpoint === 'start' ? 'A' : 'B'} · {label}</Typography>
-                      <Typography component="span" id={`${endpoint}-state`} sx={{ display: 'block', fontSize: 14, fontWeight: 700, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', mt: .25, [narrowDock]: { fontSize: 13 } }}>{nodeId ? nodesById.get(nodeId)?.label : `Select ${label.toLowerCase()}`}</Typography>
+                      <Typography component="span" id={`${endpoint}-state`} sx={{
+                        display: 'block', fontSize: 14, fontWeight: 700, overflow: 'hidden',
+                        textOverflow: 'ellipsis', whiteSpace: 'nowrap', mt: .25,
+                        [narrowDock]: { fontSize: 13 },
+                        [tightEndpoint]: { pl: body ? '27px' : 0 },
+                      }}>{node?.label ?? `Select ${label.toLowerCase()}`}</Typography>
                     </Box>
                   </Button>
                 </Tooltip>

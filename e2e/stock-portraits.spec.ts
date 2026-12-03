@@ -1,0 +1,81 @@
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { atmosphereDialog, openAtmosphere } from './helpers/atmosphere'
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const node = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
+
+async function expectPortrait(container: Locator, body: string, size: number) {
+  const portrait = container.locator('img')
+  await expect(portrait).toHaveAttribute('src', new RegExp(`/${body}(?:-[\\w-]+)?\\.png(?:\\?.*)?$`))
+  await expect(portrait).toHaveAttribute('alt', '')
+  await expect(portrait).toHaveAttribute('width', String(size))
+  await expect(portrait).toHaveAttribute('height', String(size))
+  await expect.poll(() => portrait.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+  await expect(portrait).toBeInViewport({ ratio: 1 })
+}
+
+test('keeps Stock portraits decorative and within the existing controls on a narrow phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 })
+  await page.goto('./')
+  const origin = button(page, 'Choose origin')
+  const destination = button(page, 'Choose destination')
+  await expect(origin.locator('img')).toHaveCount(0)
+  await expect(destination.locator('img')).toHaveCount(0)
+  const unselectedHeight = (await origin.boundingBox())!.height
+
+  await node(page, 'stock:kerbin:surface').click()
+  await node(page, 'stock:mun:surface').click()
+  await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
+  await expect(origin).toHaveAccessibleDescription('Kerbin surface')
+  await expect(destination).toHaveAccessibleDescription('Mun surface')
+  expect((await origin.boundingBox())!.height).toBe(unselectedHeight)
+  await expectPortrait(origin, 'kerbin', 24)
+  await expectPortrait(destination, 'mun', 24)
+  expect(await destination.getByText('B · Destination', { exact: true })
+    .evaluate(heading => heading.scrollWidth <= heading.clientWidth)).toBe(true)
+  await expect(page.getByRole('group', { name: /Delta-V state map/ }).locator('image')).toHaveCount(0)
+
+  await button(page, 'Stops (0)').click()
+  const stops = page.getByRole('dialog', { name: 'Mission stops' })
+  const stop = stops.getByRole('combobox', { name: 'Choose a stop' })
+  await stop.fill('Minmus low orbit')
+  await expectPortrait(page.getByRole('option', { name: 'Minmus low orbit', exact: true }), 'minmus', 24)
+  await stop.press('ArrowDown')
+  await stop.press('Enter')
+  await expect(stop).toHaveValue('Minmus low orbit')
+  await expectPortrait(stops.locator('.MuiAutocomplete-root'), 'minmus', 24)
+  await button(page, 'Add stop').click()
+  await expectPortrait(stops.getByRole('listitem', { name: 'Stop 1: Minmus low orbit' }), 'minmus', 24)
+  await button(page, 'Done').click()
+  await expect(button(page, 'Stops (1)')).toBeVisible()
+
+  await openAtmosphere(page)
+  const picker = atmosphereDialog(page).getByRole('combobox', { name: 'Celestial body', exact: true })
+  await expectPortrait(picker, 'kerbin', 24)
+  expect((await picker.locator('..').boundingBox())!.height).toBe(44)
+  await picker.click()
+  const eve = page.getByRole('option', { name: 'Eve', exact: true })
+  await expectPortrait(eve, 'eve', 28)
+  await eve.click()
+  await expectPortrait(picker, 'eve', 24)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+})
+
+test('keeps non-Stock selectors and the collapsed artwork disclosure accessible', async ({ page }) => {
+  await page.goto('./')
+  await button(page, 'OPM').click()
+  await openAtmosphere(page)
+  const picker = atmosphereDialog(page).getByRole('combobox', { name: 'Celestial body', exact: true })
+  await expect(picker).toContainText('Kerbin')
+  await expect(picker.locator('img')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  await button(page, 'Model assumptions and data sources').click()
+  const sources = page.getByRole('tabpanel', { name: 'Sources & assumptions' })
+  const attribution = sources.locator('summary').filter({ hasText: /^Artwork attribution$/ })
+  const credits = sources.getByRole('link', { name: 'artwork credits', exact: true })
+  await expect(credits).toHaveCount(0)
+  await attribution.focus()
+  await attribution.press('Enter')
+  await expect(credits).toHaveAttribute('href', /\/docs\/ARTWORK\.md$/)
+})

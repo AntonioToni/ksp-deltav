@@ -1,4 +1,5 @@
 import { CommNetTopic } from './CommNetSections'
+import CelestialBodyImage from './CelestialBodyImage'
 import { useMemo, useState } from 'react'
 import {
   Box, Button, Dialog, Fade,
@@ -95,14 +96,14 @@ function AtmosphereContent({ pack, plan, isBuiltIn, initialBodyId, onApply, onCl
         <TextField select fullWidth size="small" label="Celestial body" value={bodyId} onChange={event => setBodyId(event.target.value)} sx={{ ...fieldStyles, mb: 1.5 }}
           slotProps={{ select: {
             renderValue: () => <Box sx={{ display: 'flex', alignItems: 'center', gap: .75, minWidth: 0 }}>
-              <Box component="span" sx={{ width: 7, height: 7, flexShrink: 0, borderRadius: '50%', bgcolor: capability?.body.color }} />
+              {capability && <CelestialBodyImage packId={pack.id} body={capability.body} />}
               <Box component="span" sx={{ minWidth: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>{capability?.body.name}</Box>
               <Typography component="span" sx={{ maxWidth: '55%', color: selected?.landingMethod === 'reference' && !selected.capture ? 'text.secondary' : '#92d5c6', fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis' }}>{summary(selected)}</Typography>
             </Box>,
             MenuProps: { slots: { transition: Fade }, slotProps: { paper: { sx: { maxWidth: 'calc(100vw - 24px)' } } } },
           } }}>
           {capabilities.map(option => <MenuItem key={option.body.id} value={option.body.id} aria-label={option.body.name} aria-description={summary(draft.find(choice => choice.bodyId === option.body.id))} sx={{ minWidth: 0, maxWidth: 'calc(100vw - 32px)', minHeight: 44, gap: 1, fontSize: 14 }}>
-            <Box component="span" sx={{ width: 7, height: 7, borderRadius: '50%', flexShrink: 0, bgcolor: option.body.color }} />
+            <CelestialBodyImage packId={pack.id} body={option.body} size={28} />
             <Box component="span" sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{option.body.name}</Box>
             <Typography component="span" sx={{ color: 'text.secondary', fontSize: 12, maxWidth: '60%', overflow: 'hidden', textOverflow: 'ellipsis' }}>{summary(draft.find(choice => choice.bodyId === option.body.id))}</Typography>
           </MenuItem>)}

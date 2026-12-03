@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import CelestialBodyImage from './CelestialBodyImage'
 import {
   Autocomplete, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle,
   IconButton, Stack, TextField, Tooltip, Typography,
@@ -31,6 +32,7 @@ function StopsContent({ pack, waypointIds, startId, endId, onChange, onSelectOnM
   const [selected, setSelected] = useState<RouteNode | null>(null)
   const rowRefs = useRef<Array<HTMLLIElement | null>>([])
   const nodes = new Map(pack.nodes.map(node => [node.id, node]))
+  const bodies = new Map(pack.bodies.map(body => [body.id, body]))
   const atLimit = waypointIds.length >= maxStops
 
   function move(index: number, direction: -1 | 1) {
@@ -68,10 +70,15 @@ function StopsContent({ pack, waypointIds, startId, endId, onChange, onSelectOnM
         </Typography>}
         <Box component="ol" aria-label="Mission stops" sx={{ listStyle: 'none', p: 0, m: 0, display: 'grid', gap: .5 }}>
           {waypointIds.map((id, index) => {
-            const label = nodes.get(id)?.label ?? 'Unavailable stop'
+            const node = nodes.get(id)
+            const label = node?.label ?? 'Unavailable stop'
+            const body = node ? bodies.get(node.bodyId) : undefined
             return <Box component="li" key={index} ref={element => { rowRefs.current[index] = element instanceof HTMLLIElement ? element : null }} tabIndex={-1} aria-label={`Stop ${index + 1}: ${label}`} sx={{ minHeight: 40, display: 'grid', gridTemplateColumns: '22px minmax(0, 1fr) auto', alignItems: 'center', columnGap: .75, px: .5, py: .25, border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: surfaces.inset, '&:focus-visible': { outline: '2px solid #b3e3ff', outlineOffset: 1 } }}>
               <Box component="span" sx={{ width: 22, height: 22, display: 'grid', placeItems: 'center', borderRadius: '50%', bgcolor: '#92d5c61a', color: '#a5e4d5', fontSize: 12, fontWeight: 700 }}>{index + 1}</Box>
-              <Typography sx={{ fontSize: 12, lineHeight: 1.2, overflowWrap: 'anywhere' }}>{label}</Typography>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: .5, minWidth: 0 }}>
+                {body && <CelestialBodyImage packId={pack.id} body={body} />}
+                <Typography sx={{ fontSize: 12, lineHeight: 1.2, overflowWrap: 'anywhere' }}>{label}</Typography>
+              </Box>
               <Stack direction="row" spacing={0}>
                 <Tooltip title={<span>{index === 0 ? 'Already the first stop' : 'Move up'}</span>} describeChild disableInteractive>
                   <Box component="span" sx={{ display: 'inline-flex' }}>
@@ -95,7 +102,30 @@ function StopsContent({ pack, waypointIds, startId, endId, onChange, onSelectOnM
       </Box>
       <Box sx={{ minWidth: 0 }}>
         <Stack direction="row" spacing={.75} sx={{ alignItems: 'center' }}>
-          <Autocomplete<RouteNode> fullWidth size="small" options={pack.nodes} value={selected} onChange={(_, value) => setSelected(value)} getOptionLabel={option => option.label} getOptionKey={option => option.id} isOptionEqualToValue={(option, value) => option.id === value.id} disabled={atLimit} renderInput={params => <TextField {...params} label="Choose a stop" />} sx={{ minWidth: 0, '& .MuiInputBase-root': { fontSize: 12 }, '& .MuiInputLabel-root': { fontSize: 12 } }} slotProps={{ listbox: { sx: { fontSize: 12 } } }} />
+          <Autocomplete<RouteNode>
+            fullWidth size="small" options={pack.nodes} value={selected} onChange={(_, value) => setSelected(value)}
+            getOptionLabel={option => option.label} getOptionKey={option => option.id}
+            isOptionEqualToValue={(option, value) => option.id === value.id} disabled={atLimit}
+            renderOption={({ key, ...props }, option) => {
+              const body = bodies.get(option.bodyId)
+              return <Box component="li" key={key} {...props} sx={{ gap: .75 }}>
+                {body && <CelestialBodyImage packId={pack.id} body={body} />}
+                {option.label}
+              </Box>
+            }}
+            renderInput={params => {
+              const body = selected ? bodies.get(selected.bodyId) : undefined
+              return <TextField {...params} label="Choose a stop" slotProps={{
+                ...params.slotProps,
+                input: {
+                  ...params.slotProps.input,
+                  startAdornment: body && <CelestialBodyImage packId={pack.id} body={body} />,
+                },
+              }} />
+            }}
+            sx={{ minWidth: 0, '& .MuiInputBase-root': { fontSize: 12 }, '& .MuiInputLabel-root': { fontSize: 12 } }}
+            slotProps={{ listbox: { sx: { fontSize: 12 } } }}
+          />
           <Button size="small" variant="outlined" aria-label="Add stop" disabled={!selected || atLimit} onClick={add} sx={{ minWidth: 36, minHeight: 36, px: .5, [phoneStyles]: { minWidth: 44, minHeight: 44 } }}><AddRounded sx={{ fontSize: 20 }} /></Button>
         </Stack>
         <Button size="small" startIcon={<TouchAppRounded sx={{ fontSize: '17px !important' }} />} disabled={atLimit} onClick={onSelectOnMap} sx={{ fontSize: 12, minHeight: 32, mt: .5, px: .5 }}>Select stop on map</Button>
