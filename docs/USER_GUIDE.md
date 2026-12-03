@@ -108,8 +108,13 @@ only starts at the selected destination point without including an outbound
 flight or its arrival conditions. The reserve applies once to the full budget.
 
 **Landing & Capture** distinguishes default assumptions from custom settings.
-Mission notices describe only supported landing or capture burns whose costs
-changed on the selected route. **Edit** opens that body's settings.
+The comparison beneath the mission budget shows changes from supported landing
+or capture choices before adding reserve. Select the comparison to edit the
+affected body’s settings. A white arrow marks available atmospheric braking.
+The arrow turns neon green when assistance is enabled in **Landing & Capture**, even
+before you select a route. The arrow tooltip and maneuver breakdown identify
+assistance used by the mission. A powered landing budget
+of 0 m/s remains an engine-burn allowance.
 **Apply** saves a draft; **Cancel** or Escape discards it.
 **Use map budgets for all** turns off every landing override and capture choice.
 **Restore recommended defaults** instead brings back the active pack's starting
@@ -142,9 +147,10 @@ own departure and capture burns. **Mun low orbit → Minmus low orbit** is a
 Kcalbeloh moon pairs retain their published complete-pair budgets.
 
 **Swap** reverses both the endpoints and the stop order. Changing systems keeps
-map points available in the new pack and removes unsupported stops. **Clear route** removes
-the endpoints, stops, and link allowances, restores the active pack's atmospheric
-defaults, resets the reserve to 0%, returns to **One way**, and hides the breakdown.
+map points available in the new pack and removes unsupported stops. **Clear route**
+removes the endpoints and stops, clears their highlighting, and hides the breakdown.
+The selected system, trip mode, reserve, landing and capture choices, and link
+allowances stay in place.
 Atmospheric choices follow body IDs, so swapping or changing mission modes keeps
 them. Changing systems retains compatible choices, including turning Kerbin's
 landing assumption off. RSS and imported custom packs have no automatic Kerbin

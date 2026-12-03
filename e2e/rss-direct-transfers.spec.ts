@@ -383,6 +383,7 @@ test('continues from the new Mars high arrival to both moons without low circula
   const from = 'rss:ceres:elliptical', high = 'rss:mars:elliptical'
   for (const [body, transfer, capture] of [['phobos', 700, 1264], ['deimos', 306, 910]] as const) {
     await button(page, 'Clear route').click()
+    await missionModeButton(page, 'one-way').click()
     const to = `rss:${body}:orbit`, expected = 3381 + transfer + capture
     await plan(page, from, to)
     await expect(total(page)).toHaveText(formatted(expected))

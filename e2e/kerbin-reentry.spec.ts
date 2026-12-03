@@ -71,6 +71,8 @@ test('defaults only Kerbin landing to atmospheric re-entry and keeps launch and 
   await expect(total(page)).toHaveText('6,840 m/s')
 
   await button(page, 'Clear route').click()
+  await expect(missionModeButton(page, 'round-trip')).toHaveAttribute('aria-pressed', 'true')
+  await missionModeButton(page, 'one-way').click()
   await plan(page, 'stock:kerbin:encounter', 'stock:kerbin:surface')
   await expect(total(page)).toHaveText('950 m/s')
   await openInformation(page)
@@ -80,7 +82,7 @@ test('defaults only Kerbin landing to atmospheric re-entry and keeps launch and 
   await expect(summary(page, 'user')).toHaveCount(0)
 })
 
-test('distinguishes the default assumption from manual zero, preserves overrides, and restores the default on Clear', async ({ page }) => {
+test('distinguishes the default assumption from manual zero and keeps a landing opt-out after clearing a route', async ({ page }) => {
   await plan(page, 'stock:kerbin:orbit', 'stock:kerbin:surface')
   await expect(total(page)).toHaveText('0 m/s')
   await editAtmosphere(page)
@@ -111,6 +113,10 @@ test('distinguishes the default assumption from manual zero, preserves overrides
   await atmosphere(page).getByRole('button', { name: 'Cancel', exact: true }).click()
   await button(page, 'Clear route').click()
   await plan(page, 'stock:kerbin:orbit', 'stock:kerbin:surface')
+  await expect(total(page)).toHaveText('3,400 m/s')
+  await editAtmosphere(page)
+  await atmosphere(page).getByRole('button', { name: 'Restore recommended defaults', exact: true }).click()
+  await apply(page)
   await expect(total(page)).toHaveText('0 m/s')
   await openInformation(page)
   await expect(summary(page, 'ideal')).toContainText('Atmospheric reentry')
@@ -173,7 +179,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 3440, height: 1440
     await page.setViewportSize(viewport)
     await plan(page, 'stock:kerbin:orbit', 'stock:kerbin:surface')
     await expect(total(page)).toHaveText('0 m/s')
-    await expect(page.getByTestId('route-status')).toContainText(/Kerbin.*0 m\/s/i)
+    await expect(page.getByRole('button', { name: 'Edit landing and capture at Kerbin' })).toHaveAccessibleDescription(/Kerbin.*0 m\/s/i)
     await expect(button(page, 'Landing & Capture')).toBeInViewport({ ratio: 1 })
     await editAtmosphere(page)
     await landingMethod(page, 'atmospheric').scrollIntoViewIfNeeded()

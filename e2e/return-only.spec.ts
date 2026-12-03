@@ -224,9 +224,9 @@ test('switches modes, swaps the return direction, and clears a zero-distance mis
   await expect(panel(page).getByText('No maneuvers required.', { exact: true })).toBeVisible()
   await addTwentyPercentReserve(page)
   await page.getByRole('button', { name: 'Clear route', exact: true }).click()
-  await expect(missionModeButton(page, 'one-way')).toHaveAttribute('aria-pressed', 'true')
+  await expect(missionModeButton(page, 'return-only')).toHaveAttribute('aria-pressed', 'true')
   await expect(breakdownDisclosure(page)).toHaveAttribute('aria-expanded', 'false')
-  await expect(page.getByRole('slider', { name: 'Delta-V reserve', exact: true })).toHaveAttribute('aria-valuenow', '0')
+  await expect(page.getByRole('slider', { name: 'Delta-V reserve', exact: true })).toHaveAttribute('aria-valuenow', '20')
   await expect(page.getByTestId('route-total')).toHaveCount(0)
 })
 
@@ -278,8 +278,10 @@ for (const viewport of [
       }
       await expect(page.getByText('Return-only budget', { exact: true })).toBeInViewport({ ratio: 1 })
       await setBreakdown(page, true)
-      await expect(panel(page).getByText(`Start · ${mission.targetName}`, { exact: true })).toBeInViewport({ ratio: 1 })
-      await expect(panel(page).getByText(`End · ${mission.homeName}`, { exact: true })).toBeInViewport({ ratio: 1 })
+      // Allow IntersectionObserver's floating-point error below one thousandth of a pixel.
+      const fullyVisible = { ratio: 0.999999 }
+      await expect(panel(page).getByText(`Start · ${mission.targetName}`, { exact: true })).toBeInViewport(fullyVisible)
+      await expect(panel(page).getByText(`End · ${mission.homeName}`, { exact: true })).toBeInViewport(fullyVisible)
       const bounds = await panel(page).boundingBox()
       const footer = await page.getByRole('contentinfo').boundingBox()
       expect(bounds).not.toBeNull()

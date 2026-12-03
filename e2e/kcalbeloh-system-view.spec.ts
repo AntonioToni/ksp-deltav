@@ -390,8 +390,10 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 667, height: 375 }
       await expect(page.locator('[data-node-id]')).toHaveCount(47)
       await expectMapFits(page)
       if (viewport.width >= 1280) {
+        // Compare rendered dimensions at millipixel precision. Chromium can
+        // report 11 px as 10.999969 px after the SVG viewport transform.
         await expect.poll(() => systemMap(page).locator('[data-body-label]').evaluateAll(labels =>
-          Math.min(...labels.map(label => label.getBoundingClientRect().height))),
+          Math.round(Math.min(...labels.map(label => label.getBoundingClientRect().height)) * 1000) / 1000),
         { message: 'Desktop overview names should remain readable after fitting the canvas' }).toBeGreaterThanOrEqual(11)
       }
       for (const local of localViews) {

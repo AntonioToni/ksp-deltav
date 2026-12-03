@@ -87,7 +87,10 @@ test('keeps the maneuver breakdown off by default and reveals compact base costs
   await expect(breakdown(page)).toHaveCount(0)
   await expect(page.locator('[data-route-edge="true"]')).toHaveCount(4)
   await setBreakdown(page, true)
-  const legs = breakdown(page).getByRole('listitem')
+  const panel = breakdown(page)
+  await expect(panel.getByRole('button', { name: 'Previous stage', exact: true })).toHaveCount(0)
+  await expect(panel.getByRole('button', { name: 'Next stage', exact: true })).toHaveCount(0)
+  const legs = panel.getByRole('listitem')
   await expect(legs).toHaveCount(4)
   for (const [index, cost] of ['3,400', '860', '280', '580'].entries()) {
     await expect(legs.nth(index)).toContainText(`${cost} m/s`)
@@ -122,7 +125,7 @@ test('adds redundancy to the budget without changing the route or its maneuver c
   await setBreakdown(page, true)
   await expect(breakdown(page).getByRole('listitem').first()).toContainText('3,400 m/s')
   await page.getByRole('button', { name: 'Clear route', exact: true }).click()
-  await expect(slider).toHaveAttribute('aria-valuenow', '0')
+  await expect(slider).toHaveAttribute('aria-valuenow', '20')
   await expect(page.getByTestId('route-total')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Swap origin and destination', exact: true })).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Choose origin', exact: true })).toHaveAttribute('aria-pressed', 'true')
@@ -176,7 +179,7 @@ test('keeps the atmospheric landing assumption available as a compact note', asy
   await state(page, 'kerbin', 'orbit').click()
   await state(page, 'kerbin', 'surface').click()
   await expect(page.getByTestId('route-total')).toHaveText('0 m/s')
-  await expect(page.getByTestId('route-status')).toContainText(/Kerbin.*0 m\/s/i)
+  await expect(page.getByRole('button', { name: 'Edit landing and capture at Kerbin' })).toHaveAccessibleDescription(/Kerbin.*0 m\/s/i)
 })
 
 test('shows atmospheric braking opportunities independently of the selected route without changing its budget', async ({ page }) => {
@@ -209,7 +212,9 @@ test('shows atmospheric braking opportunities independently of the selected rout
     .toEqual(eligiblePairs.sort((a, b) => `${a.from}->${a.to}`.localeCompare(`${b.from}->${b.to}`)))
   for (const marker of await markers.all()) {
     await expect(marker).toHaveAttribute('role', 'img')
-    await expect(marker).toHaveAttribute('aria-label', /^Atmospheric braking possible:/)
+    const defaultLanding = await marker.getAttribute('data-aerobraking-edge') === 'stock:kerbin:orbit->stock:kerbin:surface'
+    await expect(marker).toHaveAttribute('aria-label', defaultLanding ? /^Atmospheric braking enabled:/ : /^Atmospheric braking possible:/)
+    await expect(marker.locator('path')).toHaveAttribute('fill', defaultLanding ? '#39FF14' : '#F1F5F9')
     await expect(marker).toHaveAttribute('data-selected', 'false')
     await expect(marker).toBeVisible()
   }

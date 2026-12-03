@@ -162,7 +162,7 @@ test('keeps published local missions, ordered stops, and return modes usable wit
   await missionModeButton(page, 'return-only').click()
   await expect(total(page)).toHaveText('3,931 m/s')
   await setBreakdown(page, true)
-  await expect(page.getByTestId('stage-position')).toHaveText('1 / 2')
+  await expect(page.getByTestId('stage-position')).toHaveText('Leg 1 of 2')
 })
 
 test('explains disconnected cross-system routes including an off-system intermediate stop', async ({ page }) => {
@@ -209,6 +209,10 @@ test('retains local allowances but requires a new wormhole budget after disablin
   await openAllowances(page)
   await field(page, wormholeLink).fill('1000')
   await applyAllowances(page)
+  await expect(total(page)).toHaveText('12,900 m/s')
+  await button(page, 'Clear route').click()
+  await expect(total(page)).toHaveCount(0)
+  await plan(page, 'stock:kerbin:surface', 'kcalbeloh:sera:surface')
   await expect(total(page)).toHaveText('12,900 m/s')
 })
 

@@ -70,8 +70,7 @@ for (const viewport of [
     for (const control of [button(page, 'Choose origin'), button(page, 'Choose destination'), page.getByRole('slider', { name: 'Delta-V reserve', exact: true })]) {
       expect((await bounds(control)).width).toBeLessThan(frame.width / 3)
     }
-    const note = await bounds(page.getByRole('contentinfo').getByText(/Estimates in m\/s/))
-    expect(note.x + note.width).toBeLessThanOrEqual(frame.x + frame.width + 1)
+    await expect(page.getByRole('contentinfo').getByText(/Estimates in m\/s/)).toHaveCount(0)
 
     for (const id of ['stock:kerbin:surface', 'stock:mun:surface']) {
       await page.locator(`[data-node-id="${id}"]`).click()
@@ -100,7 +99,7 @@ for (const viewport of [
     await centralControlsFit(page)
     await button(page, 'Clear route').click()
     await expect(total(page)).toHaveCount(0)
-    await expect(missionModeButton(page, 'one-way')).toHaveAttribute('aria-pressed', 'true')
+    await expect(missionModeButton(page, 'return-only')).toHaveAttribute('aria-pressed', 'true')
     await centralControlsFit(page)
   })
 }
