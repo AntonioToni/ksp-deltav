@@ -412,7 +412,8 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           const enabled = enabledAerobraking.has(edge.id)
           const applied = appliedAerobraking.has(edge.id)
           const state = applied ? 'applied' : enabled ? 'enabled' : 'possible'
-          const label = `Atmospheric braking ${state}: ${nodeById.get(edge.from)?.label} → ${nodeById.get(edge.to)?.label}`
+          const endpoints = `${nodeById.get(edge.from)?.label} → ${nodeById.get(edge.to)?.label}`
+          const label = `Atmospheric braking ${state}: ${endpoints}`
           const adjustment = adjustments.get(edge.id)
           const help = applied
             ? `${adjustment ? adjustmentDescription(edge, adjustment) : 'Applied to this maneuver'}. Entry safety and trajectory are outside the model.`
@@ -421,7 +422,9 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
             : selected && adjustment?.kind === 'landing' ? 'This maneuver uses a custom powered landing budget.'
             : edge.kind === 'transfer' ? 'The transfer budget bundles arrival costs. No separate atmospheric savings.'
             : 'Available in this direction. Enable in Landing & Capture.'
-          return <Tooltip key={`aero-${edge.id}`} describeChild disableTouchListener disableInteractive title={<span>{label}. {help}</span>}>
+          return <Tooltip key={`aero-${edge.id}`} describeChild disableTouchListener disableInteractive title={<Box component="span" sx={{ display: 'block', maxWidth: 'calc(100vw - 48px)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            Atmospheric braking {enabled ? 'enabled' : 'available'}<br />{endpoints}
+          </Box>}>
             <g role="img" aria-label={label}
               aria-description={help} data-assisted={applied ? 'true' : undefined}
               data-aerobraking-state={state} data-aerobraking-edge={edge.id} data-from={edge.from} data-to={edge.to} data-selected={selected ? 'true' : 'false'}

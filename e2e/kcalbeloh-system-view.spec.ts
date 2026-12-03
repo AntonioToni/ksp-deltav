@@ -39,7 +39,7 @@ test.beforeEach(async ({ page }) => {
 test.afterEach(() => expect(errors, 'Map views must not produce browser errors').toEqual([]))
 
 async function configuration(page: Page, name: string | RegExp) {
-  await button(page, 'Custom planet packs').click()
+  await button(page, 'Custom planet packs & add-ons').click()
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: `Use ${name}`, exact: true }).click()
@@ -280,7 +280,7 @@ test('keeps a cross-region route unavailable until its actual directional allowa
 
 test('supports the same overview for a renamed imported pack with wormholes disabled', async ({ page }) => {
   const custom = { ...stockKcalbelohNoWormholesPack, id: 'community-kcalbeloh-overview', name: 'Community Kcalbeloh overview' }
-  await button(page, 'Custom planet packs').click()
+  await button(page, 'Custom planet packs & add-ons').click()
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Custom packs', exact: true }).click()
   await manager.getByLabel('Import planet pack', { exact: true }).setInputFiles({

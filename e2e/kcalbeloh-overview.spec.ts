@@ -21,7 +21,7 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', error => browserErrors.push(error.message))
   page.on('console', message => { if (message.type() === 'error') browserErrors.push(message.text()) })
   await page.goto('./')
-  await expect(button(page, 'Custom planet packs')).toBeVisible()
+  await expect(button(page, 'Custom planet packs & add-ons')).toBeVisible()
 })
 
 test.afterEach(() => {
@@ -29,7 +29,7 @@ test.afterEach(() => {
 })
 
 async function configuration(page: Page, name: string) {
-  await button(page, 'Custom planet packs').click()
+  await button(page, 'Custom planet packs & add-ons').click()
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: `Use ${name}`, exact: true }).click()

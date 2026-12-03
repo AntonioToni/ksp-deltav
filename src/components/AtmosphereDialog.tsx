@@ -1,6 +1,7 @@
+import { CommNetTopic } from './CommNetSections'
 import { useMemo, useState } from 'react'
 import {
-  Box, Button, Dialog, Divider, Fade,
+  Box, Button, Dialog, Fade,
   DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton,
   InputAdornment, MenuItem, Radio, RadioGroup, Stack, Switch, TextField, Tooltip, Typography,
 } from '@mui/material'
@@ -148,12 +149,10 @@ function AtmosphereContent({ pack, plan, isBuiltIn, initialBodyId, onApply, onCl
                 <Typography id="capture-description" component="span" sx={{ display: 'block', fontSize: 12, color: 'text.secondary' }}>Assume a 0 m/s capture burn.</Typography>
               </>} />
           </Box>}
-          <Divider />
-          <Box component="section" aria-labelledby="atmosphere-limits" sx={{ color: 'text.secondary', '& p': { fontSize: 13, lineHeight: 1.5 } }}>
-            <Typography id="atmosphere-limits" component="h3" sx={{ fontSize: 14, fontWeight: 700, color: 'text.primary', mb: .5 }}>Assumptions and limits</Typography>
+          <CommNetTopic title="Assumptions and limits">
             {capability.landing && <Typography>Atmospheric braking and parachutes replace the landing engine burn. A powered budget applies to each supported landing step. Reference landing placeholders give neither a verified cost nor a guaranteed maximum.</Typography>}
-            <Typography sx={{ mt: capability.landing ? .5 : 0 }}>{capability.capture && 'Atmospheric capture replaces the supported capture burn. '}Safe entry is outside the model. Deorbit and correction burns are separate, and complete transfers keep their original budgets when savings cannot be isolated.</Typography>
-          </Box>
+            <Typography>{capability.capture && 'Atmospheric capture replaces the supported capture burn. '}Safe entry is outside the model. Deorbit and correction burns are separate, and complete transfers keep their original budgets when savings cannot be isolated.</Typography>
+          </CommNetTopic>
         </Stack>}
       </>}
     </DialogContent>

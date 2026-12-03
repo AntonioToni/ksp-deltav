@@ -128,7 +128,7 @@ test('keeps the default in built-in Kerbin configurations without applying it to
   await button(page, 'OPM').click()
   await expect(total(page)).toHaveText('0 m/s')
   for (const configuration of ['Stock + Kcalbeloh', 'OPM + Kcalbeloh']) {
-    await button(page, 'Custom planet packs').click()
+    await button(page, 'Custom planet packs & add-ons').click()
     await manager(page).getByRole('tab', { name: 'Add-ons', exact: true }).click()
     await manager(page).getByRole('button', { name: `Use ${configuration}`, exact: true }).click()
     await expect(total(page)).toHaveText('0 m/s')
@@ -142,7 +142,7 @@ test('keeps the default in built-in Kerbin configurations without applying it to
   await plan(page, 'stock:kerbin:orbit', 'stock:kerbin:surface')
   await expect(total(page)).toHaveText('0 m/s')
   const custom = { ...stockPack, id: 'custom:kerbin-reference', name: 'Imported Kerbin reference' }
-  await button(page, 'Custom planet packs').click()
+  await button(page, 'Custom planet packs & add-ons').click()
   await manager(page).getByRole('tab', { name: 'Custom packs', exact: true }).click()
   await manager(page).getByLabel('Import planet pack', { exact: true }).setInputFiles({
     name: 'kerbin-reference.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(custom)),

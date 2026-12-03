@@ -98,7 +98,7 @@ for (const { pack, home, destination, overview } of departures) {
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     const activate = (element: ReturnType<typeof button>) => testInfo.project.use.hasTouch ? element.tap() : element.click()
     if (overview) {
-      await activate(button('Custom planet packs'))
+      await activate(button('Custom planet packs & add-ons'))
       await activate(page.getByRole('tab', { name: 'Add-ons' }))
       await activate(button(`Use ${pack}`))
       await activate(page.getByRole('combobox', { name: 'Map view' }))

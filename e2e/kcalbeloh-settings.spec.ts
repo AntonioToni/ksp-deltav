@@ -24,7 +24,7 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', error => browserErrors.push(error.message))
   page.on('console', message => { if (message.type() === 'error') browserErrors.push(message.text()) })
   await page.goto('./')
-  await expect(button(page, 'Custom planet packs')).toBeVisible()
+  await expect(button(page, 'Custom planet packs & add-ons')).toBeVisible()
 })
 
 test.afterEach(() => {
@@ -32,7 +32,7 @@ test.afterEach(() => {
 })
 
 async function openAddons(page: Page) {
-  await button(page, 'Custom planet packs').click()
+  await button(page, 'Custom planet packs & add-ons').click()
   await manager(page).getByRole('tab', { name: 'Add-ons', exact: true }).click()
 }
 

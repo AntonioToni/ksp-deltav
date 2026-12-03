@@ -84,7 +84,7 @@ async function onScreen(locator: Locator, page: Page) {
 }
 
 async function configuration(page: Page, name: string) {
-  await button(page, 'Custom planet packs').click()
+  await button(page, 'Custom planet packs & add-ons').click()
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: `Use ${name}`, exact: true }).click()
@@ -353,7 +353,7 @@ for (const pack of ['Stock + Kcalbeloh', 'OPM + Kcalbeloh']) {
 
 test('requires user-supplied signal geometry for an unfamiliar imported system', async ({ page }) => {
   const pack = JSON.parse(await readFile('docs/examples/custom-pack.json', 'utf8')) as { name: string }
-  await button(page, 'Custom planet packs').click()
+  await button(page, 'Custom planet packs & add-ons').click()
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Custom packs', exact: true }).click()
   await manager.getByLabel('Import planet pack', { exact: true }).setInputFiles({ name: 'manual-signals.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)) })

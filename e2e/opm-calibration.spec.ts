@@ -52,11 +52,15 @@ test('explains the analytic model and the atmospheric allowances behind the sour
   const info = page.getByRole('dialog', { name: 'About these estimates', exact: true })
   await expect(info).toBeVisible()
   if (phone) await expect(info.getByText('Calculated estimates', { exact: true })).toBeVisible()
+  for (const title of ['Calculation methodology', 'Planetary system limitations']) {
+    await info.locator('summary').getByText(title, { exact: true }).click()
+  }
   await expect(info).toContainText('OPM 2.2.12')
   await expect(info).toContainText("Thatmo's backward orbit")
   await expect(info).toContainText('half the nominal sphere-of-influence radius')
   await expect(info).toContainText('Tekto and Thatmo use older atmospheric launch/landing allowances of 2600 and 950 m/s')
   await expect(info).toContainText('are not verified landing costs or guaranteed maximums')
+  await info.locator('summary').getByText('Data sources', { exact: true }).click()
   await expect(info.getByRole('link', { name: /Official OPM 2.2.12/ })).toHaveAttribute('href', /ffedf02e23d2d620e1018d1467f5e485f7950fa0/)
 })
 
@@ -107,7 +111,7 @@ test('applies optional atmospheric choices to modern captures without discountin
 test('exports modern source costs independently of assistance and preserves the requested Stock Eeloo itinerary', async ({ page }) => {
   await plan(page, 'stock:kerbin:surface', 'opm:tekto:surface')
   await idealTektoArrival(page)
-  await button(page, 'Custom planet packs').click()
+  await button(page, 'Custom planet packs & add-ons').click()
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   const downloading = page.waitForEvent('download')
   await manager.getByRole('button', { name: 'Export current pack', exact: true }).click()

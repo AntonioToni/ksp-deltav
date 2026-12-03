@@ -15,7 +15,7 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', error => browserErrors.push(error.message))
   page.on('console', message => { if (message.type() === 'error') browserErrors.push(message.text()) })
   await page.goto('./')
-  await expect(button(page, 'Custom planet packs')).toBeVisible()
+  await expect(button(page, 'Custom planet packs & add-ons')).toBeVisible()
 })
 
 test.afterEach(() => {
@@ -65,6 +65,7 @@ test('budgets Mun–Minmus without a Kerbin parking stop and animates both direc
   const info = page.getByRole('dialog', { name: 'About these estimates', exact: true })
   await expect(info.locator('[data-budget-summary-kind="model"]')).toContainText('330 m/s')
   await info.getByRole('tab', { name: 'Sources & assumptions', exact: true }).click()
+  await info.locator('summary').getByText('Data sources', { exact: true }).click()
   await expect(info.getByRole('link', { name: /Direct sibling-moon transfers/ })).toHaveAttribute('href', /#direct-sibling-moon-transfers$/)
   await info.getByRole('button', { name: 'Close', exact: true }).click()
   await setBreakdown(page, true)
@@ -132,7 +133,7 @@ test('continues an arriving planetary mission between moons without an extra par
 })
 
 test('retains inherited moon transfers in both Kcalbeloh all-systems views', async ({ page }) => {
-  await button(page, 'Custom planet packs').click()
+  await button(page, 'Custom planet packs & add-ons').click()
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: 'Use Stock + Kcalbeloh', exact: true }).click()
@@ -153,7 +154,8 @@ test('identifies remaining reference parking stops and keeps co-orbital exclusio
   await expect(page.getByTestId('route-status')).toContainText('Map route via Kerbin low orbit')
   await button(page, 'Budget assumptions').click()
   const info = page.getByRole('dialog', { name: 'About these estimates', exact: true })
-  await expect(info).toContainText('other flight plans may avoid it')
+  await info.locator('summary').getByText('Estimate limitations', { exact: true }).click()
+  await expect(info.getByText(/other flight plans may avoid it/)).toBeVisible()
   await info.getByRole('button', { name: 'Close', exact: true }).click()
   await button(page, 'Clear route').click()
   await button(page, 'OPM').click()

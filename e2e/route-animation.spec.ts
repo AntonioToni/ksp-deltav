@@ -206,7 +206,7 @@ test('removes moving highlights for an empty or cleared mission and when switchi
 })
 
 test('keeps regional animation runs separate across an off-screen Kcalbeloh stop', async ({ page }) => {
-  await page.getByRole('button', { name: 'Custom planet packs', exact: true }).click()
+  await page.getByRole('button', { name: 'Custom planet packs & add-ons', exact: true }).click()
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: 'Use Stock + Kcalbeloh', exact: true }).click()

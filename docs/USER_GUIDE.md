@@ -76,7 +76,7 @@ Detailed feature descriptions, instructions, and modeling caveats for
 
 ## How to use it
 
-1. Choose **Stock**, **OPM**, or **RSS**, or open **Custom planet packs** using the
+1. Choose **Stock**, **OPM**, or **RSS**, or open **Custom planet packs & add-ons** using the
    puzzle button beside them. Its **Add-ons** tab offers **Stock + Kcalbeloh**
    and **OPM + Kcalbeloh**. Set **Wormholes** to match your installation, then
    choose **Use** to apply the configuration. **Custom packs** imports your own JSON.
@@ -359,7 +359,8 @@ assumptions, and default landing budgets. **This mission** shows the planning
 total, with base Delta-V, reserve and any rounding listed separately.
 The header information button opens **Sources & assumptions** for the active pack.
 Imported budgets remain author-supplied even when their source metadata names a
-map or model. The **Privacy** tab explains hosting, analytics and local storage.
+map or model. The **Privacy** disclosure under **Sources & assumptions** explains
+hosting, analytics and local storage.
 
 The numbers have three distinct origins: published map budgets, calculated
 reference estimates, and personal allowances or reserves. For example, the

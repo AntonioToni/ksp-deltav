@@ -21,7 +21,7 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', error => browserErrors.push(error.message))
   page.on('console', message => { if (message.type() === 'error') browserErrors.push(message.text()) })
   await page.goto('./')
-  await expect(button(page, 'Custom planet packs')).toBeVisible()
+  await expect(button(page, 'Custom planet packs & add-ons')).toBeVisible()
 })
 
 test.afterEach(() => {
@@ -286,7 +286,7 @@ test('uses OPM sibling-planet estimates without treating its Eeloo moon as a hel
 })
 
 test('inherits selected direct links in both Kcalbeloh compositions and the all-systems overview', async ({ page }) => {
-  await button(page, 'Custom planet packs').click()
+  await button(page, 'Custom planet packs & add-ons').click()
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: 'Use Stock + Kcalbeloh', exact: true }).click()
@@ -304,7 +304,7 @@ test('inherits selected direct links in both Kcalbeloh compositions and the all-
 })
 
 test('inherits moon approaches through high reference orbits in both Kcalbeloh overviews', async ({ page }) => {
-  await button(page, 'Custom planet packs').click()
+  await button(page, 'Custom planet packs & add-ons').click()
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: 'Use Stock + Kcalbeloh', exact: true }).click()

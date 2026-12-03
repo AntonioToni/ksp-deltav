@@ -237,7 +237,7 @@ test('restores RSS and imported-pack reference budgets without adding the Kerbin
   await expect(atmosphereButton(page)).toHaveAttribute('data-assistance-state', 'off')
 
   const custom = { ...stockPack, id: 'custom:landing-methods', name: 'Imported landing methods' }
-  await button(page, 'Custom planet packs').click()
+  await button(page, 'Custom planet packs & add-ons').click()
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Custom packs', exact: true }).click()
   await manager.getByLabel('Import planet pack', { exact: true }).setInputFiles({ name: 'landing-methods.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(custom)) })

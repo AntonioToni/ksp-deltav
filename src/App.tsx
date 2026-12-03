@@ -267,7 +267,6 @@ export default function App() {
   const primaryAtmosphericContext = atmosphericContexts.find(context => context.body.id === nodesById.get(endId ?? '')?.bodyId)
     ?? atmosphericContexts.find(context => context.landingCount > 0) ?? atmosphericContexts[0]
   const estimateNotices = [
-    ...(unavailableInterstellarNotice ? [unavailableInterstellarNotice] : []),
     ...(hasLayover ? [referenceStops.length > 0 ? `${layoverSummary}; other transfers may use less Δv.` : layoverSummary] : []),
     ...(referenceStops.length > 0 ? ['The route uses the orbit stops available in this pack. Direct transfers between moons of different planets, meetings on the same orbital path, or transfers between moons orbiting in opposite directions can need a different calculation. An orbit stop shown here is part of this estimate; other flight plans may avoid it.'] : []),
     ...(directTransferCount > 0 ? [
@@ -602,8 +601,8 @@ export default function App() {
                 {primaryPlanetPacks.map(candidate => <Tooltip key={candidate.id} describeChild placement="top" disableInteractive title={<span>{candidate.name}</span>}>
                   <ToggleButton value={candidate.id}>{candidate.shortName ?? candidate.name}</ToggleButton>
                 </Tooltip>)}
-                <Tooltip describeChild placement="top" disableInteractive title={<span>Custom planet packs</span>}>
-                  <ToggleButton value="custom" aria-label="Custom planet packs" aria-haspopup="dialog" aria-expanded={showPacks} onClick={() => {
+                <Tooltip describeChild placement="top" disableInteractive title={<span>Custom planet packs & add-ons</span>}>
+                  <ToggleButton value="custom" aria-label="Custom planet packs & add-ons" aria-haspopup="dialog" aria-expanded={showPacks} onClick={() => {
                     if (selection === 'stop') setSelection(previousSelection.current)
                     setShowStops(false)
                     setBreakdown('closed')
@@ -804,7 +803,7 @@ export default function App() {
 
       <RelayPlannerDialog key={pack.id} open={showRelays} pack={pack} initialBodyId={nodesById.get(endId ?? '')?.bodyId ?? pack.transferHubBodyId ?? null} onClose={closeRelays} onExited={restoreRelayFocus} />
 
-      <EstimateInfoDialog open={showInfo} initialSection={infoSection} pack={pack} customPack={isCustomPack} groups={basisGroups} budget={budget} notices={estimateNotices} defaultReentry={defaultReentry} atmosphericLanding={atmosphericLanding} idealCapture={idealCapture} onClose={() => setShowInfo(false)} />
+      <EstimateInfoDialog open={showInfo} initialSection={infoSection} pack={pack} customPack={isCustomPack} groups={basisGroups} budget={budget} notices={estimateNotices} warning={unavailableInterstellarNotice} defaultReentry={defaultReentry} atmosphericLanding={atmosphericLanding} idealCapture={idealCapture} onClose={() => setShowInfo(false)} />
     </Box>
   )
 }

@@ -81,6 +81,34 @@ async function pageFits(page: Page) {
   })
 }
 
+test('shows only state and endpoints on atmospheric arrow tooltips', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  for (const { from, to, status } of [
+    { from: 'kerbin:orbit', to: 'kerbin:surface', status: 'enabled' },
+    { from: 'eve:encounter', to: 'eve:elliptical', status: 'available' },
+  ]) {
+    const marker = arrow(page, from, to)
+    const endpoints = (await marker.getAttribute('aria-label'))!.split(': ')[1]
+    await marker.locator('path').hover()
+    const tooltip = page.getByRole('tooltip').filter({ hasText: `Atmospheric braking ${status}` })
+    await expect(tooltip).toBeVisible()
+    expect(await tooltip.innerText()).toBe(`Atmospheric braking ${status}\n${endpoints}`)
+  }
+})
+
+test('keeps landing assumptions collapsed and accessible from the keyboard', async ({ page }) => {
+  await openEditor(page, 'Kerbin')
+  const disclosure = editor(page).locator('summary').filter({ hasText: /^Assumptions and limits$/ })
+  const limitation = editor(page).getByText(/Safe entry is outside the model/)
+  await expect(limitation).toBeHidden()
+  await disclosure.focus()
+  await disclosure.press('Enter')
+  await expect(limitation).toBeVisible()
+  await expect(disclosure).toBeFocused()
+  await disclosure.press('Space')
+  await expect(limitation).toBeHidden()
+})
+
 test('shows enabled atmospheric assistance before planning a route', async ({ page }) => {
   const eveCapture = arrow(page, 'eve:encounter', 'eve:elliptical')
   const eveLanding = arrow(page, 'eve:orbit', 'eve:surface')
@@ -335,7 +363,7 @@ test('keeps atmospheric choices, trip mode and reserve after clearing a route an
 test('exports source costs unchanged after applying atmospheric adjustments', async ({ page }) => {
   await planDuna(page)
   await dunaAssistance(page)
-  await button(page, 'Custom planet packs').click()
+  await button(page, 'Custom planet packs & add-ons').click()
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   const downloading = page.waitForEvent('download')
   await manager.getByRole('button', { name: 'Export current pack', exact: true }).click()
@@ -353,7 +381,7 @@ test('respects imported atmosphere support metadata without inventing assistance
   const pack = JSON.parse(await readFile('docs/examples/custom-pack.json', 'utf8')) as PlanetPack
   pack.bodies = pack.bodies.map(body => body.id === 'example:haven'
     ? { ...body, hasAtmosphere: true, supportsAtmosphericBraking: false } : body)
-  await button(page, 'Custom planet packs').click()
+  await button(page, 'Custom planet packs & add-ons').click()
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByLabel('Import planet pack', { exact: true }).setInputFiles({
     name: 'unsupported-atmosphere.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)),

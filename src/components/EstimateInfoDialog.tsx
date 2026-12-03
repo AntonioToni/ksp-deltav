@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import {
-  Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider,
+  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider,
   Link, Stack, Tab, Tabs, Typography,
 } from '@mui/material'
 import { phoneSheet } from '../responsive'
@@ -8,6 +8,7 @@ import { surfaces } from '../theme'
 import type { PlanetPack } from '../types/planner'
 import type { DeltaVBudget } from '../utils/budget'
 import type { BudgetBasisSummary } from '../utils/estimateBasis'
+import { CommNetTopic } from './CommNetSections'
 import { basisColors } from './estimatePresentation'
 
 export type EstimateSection = 'mission' | 'sources'
@@ -21,6 +22,7 @@ interface Props {
   groups: readonly BudgetBasisSummary[]
   budget: DeltaVBudget | null
   notices: readonly string[]
+  warning: string | null
   defaultReentry: boolean
   atmosphericLanding: boolean
   idealCapture: boolean
@@ -31,15 +33,21 @@ const sectionHeading = { fontSize: 16, fontWeight: 700, mb: .75 } as const
 const supportingText = { fontSize: 14, lineHeight: 1.5, color: 'text.secondary' } as const
 const amount = { fontVariantNumeric: 'tabular-nums', textAlign: 'right', overflowWrap: 'anywhere' } as const
 
-function Content({ initialSection, pack, customPack, groups, budget, notices, defaultReentry, atmosphericLanding, idealCapture }: Omit<Props, 'open' | 'onClose'>) {
-  const [section, setSection] = useState<EstimateSection | 'privacy'>(initialSection)
+function AssumptionList({ notes }: { notes: readonly string[] }) {
+  if (!notes.length) return null
+  return <Stack component="ul" spacing={.75} sx={{ ...supportingText, pl: 2.5, m: 0, overflowWrap: 'anywhere' }}>
+    {notes.map((note, index) => <li key={index}>{note}</li>)}
+  </Stack>
+}
+
+function Content({ initialSection, pack, customPack, groups, budget, notices, warning, defaultReentry, atmosphericLanding, idealCapture }: Omit<Props, 'open' | 'onClose'>) {
+  const [section, setSection] = useState<EstimateSection>(initialSection)
   const reserve = budget ? budget.baseDeltaV * budget.redundancyPercent / 100 : 0
   const rounding = budget ? Math.max(0, budget.extraDeltaV - reserve) : 0
   const limitations = [
     ...(groups.some(group => group.kind === 'reference') ? ['Published map figures assume the orbits and conditions listed by their authors. Your flight may need different Delta-V.'] : []),
     ...(groups.some(group => group.kind === 'model') ? ['Calculated estimates use simplified orbits. They exclude craft-specific flight losses and do not predict exact flight dates.'] : []),
     ...(groups.some(group => group.kind === 'user') ? ['User allowances include any zeros you entered. Source links explain the route but do not verify your numbers.'] : []),
-    ...(groups.some(group => group.kind === 'placeholder') ? ['The reference landing placeholder reuses the source’s launch Delta-V. It is not a verified landing cost or guaranteed maximum. Use Landing & Capture to choose atmospheric landing or a powered budget.'] : []),
     ...(defaultReentry ? ['Kerbin’s default landing assumes braking and parachutes replace the landing engine burn. Ascent and capture keep their own budgets.'] : []),
     ...(atmosphericLanding ? ['Selected atmospheric landings assume braking and parachutes replace the supported landing burns. Powered budgets, including zero, remain user allowances.'] : []),
     ...(idealCapture ? ['Selected captures assume atmospheric braking replaces the supported capture burns. A percentage reserve adds no Delta-V to a 0 m/s burn.'] : []),
@@ -47,16 +55,28 @@ function Content({ initialSection, pack, customPack, groups, budget, notices, de
     ...(groups.some(group => group.kind === 'imported') ? ['Imported budgets are supplied by the pack author. Their sources and methods have not been independently checked.'] : []),
     ...notices,
   ]
+  const general: string[] = []
+  const methodology: string[] = []
+  const packLimits: string[] = []
+  const generalNote = /^(All budgets are in|Assumes favorable launch windows|No atmospheric assistance is included|Default costs include no savings)/
+  const calculationNote = /^(Direct planetary model:|Direct transfers connect|Supported moons orbiting|Routes through Kerbin|Transfers to moons|The source assumes ideal Hohmann|Small costs along|Earth-to-Moon transfer|Original map transfers|Each published transfer|The source-only copy follows|Calculated from official OPM|Uses a Hohmann transfer|The return direction reuses)/
+  for (const note of pack.assumptions) {
+    // Composed packs prefix inherited notes with their base system name.
+    const topic = note.replace(/^(Stock|OPM) base: /, '')
+    if (!customPack && generalNote.test(topic)) general.push(note)
+    else if (!customPack && calculationNote.test(topic)) methodology.push(note)
+    else packLimits.push(note)
+  }
   return <>
     <Tabs value={section} onChange={(_, value: typeof section) => setSection(value)} variant="fullWidth" aria-label="Estimate information"
       sx={{ px: { xs: 1, sm: 2 }, flexShrink: 0, borderBottom: '1px solid', borderColor: 'divider',
         '& .MuiTab-root': { minWidth: 0, minHeight: 44, px: .5, py: .75, fontSize: { xs: 13, sm: 14 }, lineHeight: 1.2, textTransform: 'none' } }}>
       <Tab id="estimate-mission-tab" aria-controls="estimate-mission-panel" label="This mission" value="mission" />
       <Tab id="estimate-sources-tab" aria-controls="estimate-sources-panel" label="Sources & assumptions" value="sources" />
-      <Tab id="estimate-privacy-tab" aria-controls="estimate-privacy-panel" label="Privacy" value="privacy" />
     </Tabs>
     <DialogContent key={section} sx={{ p: 2, minWidth: 0, minHeight: 0 }}>
       <Box role="tabpanel" id="estimate-mission-panel" aria-labelledby="estimate-mission-tab" tabIndex={0} hidden={section !== 'mission'}>
+        {warning && <Alert severity="warning" sx={{ mb: 1 }}>{warning}</Alert>}
         {budget ? <Stack spacing={2}>
           <Box sx={{ p: 1.5, border: '1px solid', borderColor: 'divider', borderRadius: 1.25, bgcolor: surfaces.inset }}>
             <Typography component="h3" sx={{ fontSize: 14, fontWeight: 500 }}>Planning total</Typography>
@@ -81,49 +101,54 @@ function Content({ initialSection, pack, customPack, groups, budget, notices, de
               </Box>)}
             </Stack> : <Typography sx={supportingText}>No maneuvers required.</Typography>}
           </Box>
-          {limitations.length > 0 && <Box component="section" aria-labelledby="estimate-limits-heading">
-            <Typography id="estimate-limits-heading" component="h3" sx={sectionHeading}>Estimate limitations</Typography>
-            <Stack spacing={.75}>{limitations.map(text => <Typography key={text} sx={supportingText}>{text}</Typography>)}</Stack>
-          </Box>}
+          {groups.some(group => group.kind === 'placeholder') && <Alert severity="warning">
+            The reference landing placeholder reuses the source’s launch Delta-V. It is not a verified landing cost or guaranteed maximum. Use Landing &amp; Capture to choose atmospheric landing or a powered budget.
+          </Alert>}
+          {limitations.length > 0 && <CommNetTopic title="Estimate limitations">
+            {limitations.map(text => <Typography key={text} sx={supportingText}>{text}</Typography>)}
+          </CommNetTopic>}
         </Stack> : <Typography sx={supportingText}>Choose an origin and destination with a route between them to see the mission budget.</Typography>}
       </Box>
       <Box role="tabpanel" id="estimate-sources-panel" aria-labelledby="estimate-sources-tab" tabIndex={0} hidden={section !== 'sources'}>
-        <Stack spacing={2} divider={<Divider />}>
+        <Stack spacing={1}>
           <Box component="section" aria-labelledby="estimate-system-heading">
             <Typography id="estimate-system-heading" component="h3" sx={sectionHeading}>Active planetary system</Typography>
             <Typography sx={{ fontSize: 14, fontWeight: 500, overflowWrap: 'anywhere' }}>{pack.name}</Typography>
             <Typography sx={supportingText}>{pack.description}</Typography>
             {pack.dataNotice && <Typography sx={{ ...supportingText, mt: .75, color: 'secondary.main', overflowWrap: 'anywhere' }}>{pack.dataNotice}</Typography>}
-            {customPack && <Typography sx={{ ...supportingText, mt: .75, color: 'secondary.main' }}>Custom pack · Delta-V figures and sources come from the pack author.</Typography>}
           </Box>
-          <Box component="section" aria-labelledby="estimate-data-heading">
-            <Typography id="estimate-data-heading" component="h3" sx={sectionHeading}>Data sources</Typography>
+          <CommNetTopic title="Data sources">
             {pack.sources.length > 0 ? <Stack component="ul" spacing={1} sx={{ listStyle: 'none', m: 0, p: 0 }}>
               {pack.sources.map(source => <Box component="li" key={source.id}>
                 <Link href={source.url} target="_blank" rel="noreferrer" sx={{ fontSize: 14, lineHeight: 1.5, overflowWrap: 'anywhere' }}>{source.title}</Link>
                 <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{source.budgetType === 'reference' ? 'Published Delta-V map' : source.budgetType === 'model' ? 'Calculated estimate' : 'Settings or supporting source'}</Typography>
               </Box>)}
             </Stack> : <Typography sx={supportingText}>This pack lists no source links.</Typography>}
-          </Box>
-          {pack.assumptions.length > 0 && <Box component="section" aria-labelledby="estimate-pack-heading">
-            <Typography id="estimate-pack-heading" component="h3" sx={sectionHeading}>Pack assumptions and limitations</Typography>
-            <Stack component="ul" spacing={.75} sx={{ ...supportingText, pl: 2.5, m: 0, overflowWrap: 'anywhere' }}>
-              {pack.assumptions.map((assumption, index) => <li key={index}>{assumption}</li>)}
-            </Stack>
-          </Box>}
-          <Box component="section" aria-labelledby="estimate-planner-heading">
-            <Typography id="estimate-planner-heading" component="h3" sx={sectionHeading}>About the planner</Typography>
+          </CommNetTopic>
+          <CommNetTopic title="General assumptions">
+            <Typography sx={supportingText}>This mission identifies the sources and allowances used in your budget.</Typography>
+            <AssumptionList notes={general} />
+          </CommNetTopic>
+          <CommNetTopic title="Calculation methodology">
+            <Typography sx={supportingText}>{customPack
+              ? 'The pack author supplies its Delta-V figures and calculation methods.'
+              : 'Published figures follow the linked maps. Calculated estimates use simplified reference orbits.'}</Typography>
+            <AssumptionList notes={methodology} />
+          </CommNetTopic>
+          <CommNetTopic title="Planetary system limitations">
+            {customPack && <Typography sx={supportingText}>The pack author supplies these limitations. Imported figures are not independently verified.</Typography>}
+            <AssumptionList notes={packLimits} />
+            {!packLimits.length && <Typography sx={supportingText}>This pack lists no additional limitations.</Typography>}
+          </CommNetTopic>
+          <CommNetTopic title="About the planner">
             <Typography sx={supportingText}>Plan Delta-V missions and CommNet links without reading save files or routing in game. The relay planner supports antenna arrays, multi-hop paths, conservative signal bounds, and orbital simulations where data is available. Radio presets include Kerbalism and Probes Before Crew.</Typography>
-          </Box>
-        </Stack>
-      </Box>
-      <Box role="tabpanel" id="estimate-privacy-panel" aria-labelledby="estimate-privacy-tab" tabIndex={0} hidden={section !== 'privacy'}>
-        <Typography component="h3" sx={sectionHeading}>Privacy</Typography>
-        <Stack spacing={1.25} sx={{ '& .MuiTypography-root': supportingText }}>
-          <Typography>Cloudflare processes request data such as IP addresses and requested URLs to deliver and protect the site and report aggregate traffic. Request counts include assets and bots and can differ from pageviews. See <Link href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noreferrer">Cloudflare’s privacy policy</Link>.</Typography>
-          <Typography>On the public production site, Cloudflare Web Analytics may automatically load a browser beacon to report visits, referrers and performance metrics. Visitors estimated to be in the EEA, UK or Switzerland are excluded from this monitoring. The beacon does not use cookies or browser storage. See <Link href="https://developers.cloudflare.com/speed/observatory/rum-beacon/" target="_blank" rel="noreferrer">Cloudflare’s RUM documentation</Link>.</Typography>
-          <Typography>The planner sends no custom analytics events. Mission inputs and imported packs are processed in your browser. Imported packs and the relay planner mode are saved in local storage for this site. Export packs before clearing site data or moving hosts.</Typography>
-          <Typography>For questions about request data or applicable privacy rights, contact the <Link href="https://github.com/AntonioToni" target="_blank" rel="noreferrer">site maintainer</Link> without posting personal details publicly.</Typography>
+          </CommNetTopic>
+          <CommNetTopic title="Privacy">
+            <Typography>Cloudflare processes request data such as IP addresses and requested URLs to deliver and protect the site and report aggregate traffic. Request counts include assets and bots and can differ from pageviews. See <Link href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noreferrer">Cloudflare’s privacy policy</Link>.</Typography>
+            <Typography>On the public production site, Cloudflare Web Analytics may automatically load a browser beacon to report visits, referrers and performance metrics. Visitors estimated to be in the EEA, UK or Switzerland are excluded from this monitoring. The beacon does not use cookies or browser storage. See <Link href="https://developers.cloudflare.com/speed/observatory/rum-beacon/" target="_blank" rel="noreferrer">Cloudflare’s RUM documentation</Link>.</Typography>
+            <Typography>The planner sends no custom analytics events. Mission inputs and imported packs are processed in your browser. Imported packs and the relay planner mode are saved in local storage for this site. Export packs before clearing site data or moving hosts.</Typography>
+            <Typography>For questions about request data or applicable privacy rights, contact the <Link href="https://github.com/AntonioToni" target="_blank" rel="noreferrer">site maintainer</Link> without posting personal details publicly.</Typography>
+          </CommNetTopic>
         </Stack>
       </Box>
     </DialogContent>

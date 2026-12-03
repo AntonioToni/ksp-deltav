@@ -6,9 +6,9 @@ import { missionModeButton } from './helpers/missionMode'
 
 const storageKey = 'ksp-deltav:custom-packs:v1'
 const manager = (page: Page) => page.getByRole('dialog', { name: 'Planet packs', exact: true })
-const managerButton = (page: Page) => page.getByRole('button', { name: 'Custom planet packs', exact: true })
+const managerButton = (page: Page) => page.getByRole('button', { name: 'Custom planet packs & add-ons', exact: true })
 const node = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
-const installed = (page: Page) => manager(page).getByRole('list', { name: 'Custom planet packs', exact: true }).getByRole('listitem')
+const installed = (page: Page) => manager(page).getByRole('list', { name: 'Custom planet packs & add-ons', exact: true }).getByRole('listitem')
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })
 
 /** Deliberately asymmetric teaching values, independent of the bundled maps. */
@@ -184,7 +184,11 @@ test('supports repeated display labels and assumptions while keeping a long cust
   await importAndUse(page, pack)
   await assertOnScreen(page.getByText(pack.dataNotice, { exact: true }), page)
   await button(page, 'Model assumptions and data sources').click()
-  await expect(page.getByRole('dialog').getByText('Repeated author assumption.', { exact: true })).toHaveCount(2)
+  await page.getByRole('dialog').locator('summary').getByText('Planetary system limitations', { exact: true }).click()
+  const assumptions = page.getByRole('dialog').getByText('Repeated author assumption.', { exact: true })
+  await expect(assumptions).toHaveCount(2)
+  await expect(assumptions.first()).toBeVisible()
+  await expect(assumptions.last()).toBeVisible()
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
   await button(page, /^Stops \(\d+\)$/).click()
   const stops = page.getByRole('dialog', { name: /^Mission stops\b/ })
@@ -406,7 +410,7 @@ for (const viewport of [
     await assertOnScreen(map, page)
     await expect(page.locator('[data-node-id]')).toHaveCount(6)
     for (const state of await page.locator('[data-node-id]').all()) await assertOnScreen(state, page)
-    for (const name of ['Stock', 'OPM', 'RSS', 'Custom planet packs', 'One way', 'Round trip', 'Return only', /^Stops \(\d+\)$/, 'Choose origin', 'Choose destination']) await assertOnScreen(button(page, name), page)
+    for (const name of ['Stock', 'OPM', 'RSS', 'Custom planet packs & add-ons', 'One way', 'Round trip', 'Return only', /^Stops \(\d+\)$/, 'Choose origin', 'Choose destination']) await assertOnScreen(button(page, name), page)
     const systems = await page.getByRole('group', { name: 'Planet pack', exact: true }).boundingBox()
     const trips = await page.getByRole('group', { name: 'Mission mode', exact: true }).boundingBox()
     expect(systems).not.toBeNull()

@@ -56,7 +56,7 @@ async function revealDetails(page: Page, name: RegExp) {
 
 async function importExample(page: Page) {
   const pack = JSON.parse(await readFile('docs/examples/custom-pack.json', 'utf8')) as { name: string }
-  await page.getByRole('button', { name: 'Custom planet packs', exact: true }).click()
+  await page.getByRole('button', { name: 'Custom planet packs & add-ons', exact: true }).click()
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Custom packs', exact: true }).click()
   await manager.getByLabel('Import planet pack', { exact: true }).setInputFiles({ name: 'basic-mode-body.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)) })

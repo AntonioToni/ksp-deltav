@@ -201,6 +201,7 @@ test('retains the Earth RSS hub while offering direct alternatives and RSS-speci
   await expect(info).toContainText(rssPack.description)
   await expect(info).toContainText('Earth')
   await expect(info).not.toContainText('Kerbin')
+  await info.locator('summary').getByText('Data sources', { exact: true }).click()
   for (const source of rssPack.sources) {
     await expect(info.getByRole('link', { name: source.title, exact: true })).toHaveAttribute('href', source.url)
   }
