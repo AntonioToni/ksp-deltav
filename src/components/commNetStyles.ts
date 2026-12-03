@@ -41,6 +41,20 @@ export const commNetToggle = {
   '& .MuiToggleButton-root': { ...commNetAction, minWidth: 0, py: commNetGap.xs },
 } as const
 
+export const commNetEditorTitle = {
+  ...commNetType.title, px: commNetGap.lg, pt: commNetGap.lg, pb: commNetGap.sm,
+  '@media (max-width: 359px)': { fontSize: 18 },
+} as const
+
+export const commNetEditorContent = {
+  px: commNetGap.lg, minWidth: 0, minHeight: 0, overflowY: 'auto',
+  '&&': { pt: commNetGap.sm, pb: commNetGap.sm },
+} as const
+
+export const commNetEditorActions = {
+  px: commNetGap.lg, py: commNetGap.sm, gap: commNetGap.xs,
+} as const
+
 export const commNetPanel = {
   minWidth: 0, p: commNetGap.md, borderRadius: '12px', border: '1px solid', borderColor: 'divider', bgcolor: surfaces.inset,
   overflowWrap: 'anywhere',

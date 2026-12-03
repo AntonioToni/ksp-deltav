@@ -1,4 +1,4 @@
-import { fillCustomPowerMetres } from './helpers/customPower'
+import { fillCustomPowerMetres, fillCustomRateBytes } from './helpers/customPower'
 import { expect, test, type Page } from '@playwright/test'
 import { exactPower } from './helpers/antennaArray'
 import { customNetworkField, openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
@@ -107,7 +107,7 @@ for (const [width, height] of [[2560, 1440], [1920, 980], [1366, 768], [768, 102
     await choose(page, 'Radio setup', 'Kerbalism + CommNet')
     const relayEditor = await openCustomNetworkAntenna(page, 'Relay')
     await fillCustomPowerMetres(relayEditor, 'Relay power', '5000000')
-    await customNetworkField(relayEditor, 'Relay full-strength rate').fill('100000000000000000')
+    await fillCustomRateBytes(relayEditor, 'Relay full-strength rate', '100000000000000000')
     await saveCustomNetworkAntenna(relayEditor)
     const neighborRate = planner.getByTestId('relay-neighbor-rate')
     await expect(neighborRate).toHaveText(/GB\/s$/)
@@ -115,7 +115,7 @@ for (const [width, height] of [[2560, 1440], [1920, 980], [1366, 768], [768, 102
     expect(await neighborRate.getByText('GB/s', { exact: true }).evaluate(element => element.getClientRects().length)).toBe(1)
     const editor = await openCustomNetworkAntenna(page, 'Surface')
     await fillCustomPowerMetres(editor, 'Surface power', '500000')
-    await customNetworkField(editor, 'Surface full-strength rate').fill('100000000000000000')
+    await fillCustomRateBytes(editor, 'Surface full-strength rate', '100000000000000000')
     await saveCustomNetworkAntenna(editor)
     const performance = planner.getByTestId('network-link-performance')
     const initial = await performance.boundingBox()

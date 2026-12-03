@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
-  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, ListSubheader, MenuItem,
+  Alert, Box, Button, ListSubheader, MenuItem,
   IconButton, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material'
 import { RelayTooltip as Tooltip } from './RelayOverlays'
@@ -32,7 +32,7 @@ import SignalPositionControls from './SignalPositionControls'
 import OrbitalElementsEditor from './OrbitalElementsEditor'
 import ScienceRateField from './ScienceRateField'
 import CommNetNumberField from './CommNetNumberField'
-import CustomAntennaPowerField from './CustomAntennaPowerField'
+import CustomAntennaDialog from './CustomAntennaDialog'
 import UnavailableAntennaAlert from './UnavailableAntennaAlert'
 import SignalEnvelope, { PendingSignalEnvelope, SignalSection } from './SignalEnvelope'
 import { signalAction, signalDisclosureContent, signalDisclosurePanel, signalField, signalGap, signalResultSurface, signalToggle, signalType } from './signalsStyles'
@@ -776,26 +776,19 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
 
     <SignalAssumptions hasRelays={hasRelays} kerbalism={!!radio.kerbalism} alignment={alignmentLabel} notes={catalog.notes} radioDescription={radio.description}
       orbitalSources={catalog.sources} radioSources={[...interplanetarySources.filter(source => source.id === 'commnet-signal-strength'), ...radio.sources]} />
-    {customEdit && <Dialog open fullWidth maxWidth="xs" aria-labelledby="custom-signal-antenna-title" onClose={() => setCustomEdit(null)}>
-      <DialogTitle id="custom-signal-antenna-title">Custom antenna · {typeof customEdit.endpoint === 'number' ? labelFor(customEdit.endpoint) : names[customEdit.endpoint]}</DialogTitle>
-      <DialogContent>
-        <Stack spacing={1.5} sx={{ pt: 1 }}>
-          <CustomAntennaPowerField label="Effective antenna power" metres={customEdit.power} onChange={power => setCustomEdit({ ...customEdit, power })}
-            helperText={(customEdit.endpoint === receivingEndpoint || typeof customEdit.endpoint === 'number') ? 'Enter the combined relay-capable antenna rating. The receiver must be able to relay.' : 'Enter the final combined antenna rating.'} />
-          {radio.kerbalism && <ScienceRateField label="Full-strength science rate" valueBitsPerSecond={customEdit.rate} onChangeBitsPerSecond={rate => setCustomEdit({ ...customEdit, rate })}
-            helperText="Optional. Enter the rate before Antenna speed and damping." />}
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={() => setCustomEdit(null)}>Cancel</Button>
-        <Button variant="contained" disabled={!customValid} onClick={() => {
-          setDraft(customEdit.endpoint, { selection: 'custom', customPower: customEdit.power, customRate: customEdit.rate })
-          setCustomEdit(null)
-        }}>Apply</Button>
-      </DialogActions>
-    </Dialog>}
-    {editingArray !== null && <AntennaArrayDialog open role="client" requireRelay={typeof editingArray === 'number'} title={`${labelFor(editingArray)} antenna array`} description={typeof editingArray === 'number' ? 'Choose at least one relay antenna. The full array is used for sending, and only relay hardware is counted for receiving.' : editingArray === receivingEndpoint ? 'Antennas fitted to the receiving craft. Only relay antennas help receive this link. Direct antennas stay in the loadout for sending; the combined power shown here is the sending rating.' : 'Antennas fitted to one sending craft. Direct and relay antennas may work together. Antennas on separate craft do not combine.'}
+    {customEdit && <CustomAntennaDialog name={typeof customEdit.endpoint === 'number' ? labelFor(customEdit.endpoint) : names[customEdit.endpoint]}
+      powerLabel="Effective antenna power" power={customEdit.power} onPowerChange={power => setCustomEdit({ ...customEdit, power })}
+      receiving={customEdit.endpoint === receivingEndpoint || typeof customEdit.endpoint === 'number'}
+      rate={radio.kerbalism ? {
+        label: 'Full-strength science rate', bits: customEdit.rate, onChange: rate => setCustomEdit({ ...customEdit, rate }),
+      } : undefined}
+      canApply={customValid} onClose={() => setCustomEdit(null)} onApply={() => {
+        setDraft(customEdit.endpoint, { selection: 'custom', customPower: customEdit.power, customRate: customEdit.rate })
+        setCustomEdit(null)
+      }} />}
+    {editingArray !== null && <AntennaArrayDialog open role="client" requireRelay={typeof editingArray === 'number'} title={`${labelFor(editingArray)} antenna array`}
+      showReceivingPower={typeof editingArray === 'number' || editingArray === receivingEndpoint}
       entries={editingDraft.array ?? [{ antennaId: radio.vesselAntennas.some(antenna => antenna.id === editingDraft.selection) ? editingDraft.selection : 'ra-100', count: 1 }]}
-      antennas={radio.vesselAntennas} radioLabel={radio.name} onClose={() => setEditingArray(null)} onApply={entries => { setDraft(editingArray, { selection: 'array', array: entries }); setEditingArray(null) }} />}
+      antennas={radio.vesselAntennas} onClose={() => setEditingArray(null)} onApply={entries => { setDraft(editingArray, { selection: 'array', array: entries }); setEditingArray(null) }} />}
   </Box>
 }

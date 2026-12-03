@@ -17,17 +17,18 @@ export function groupCommNetDecimal(value: string): string {
   return `${sign}${[digits.slice(0, firstLength), ...groups].join(',')}${remainder}`
 }
 
-/** Shift a decimal's magnitude without using floating-point arithmetic on its digits. */
-export function shiftCommNetDecimal(value: string, places: number): string | null {
+/** Scale by a positive integer and a power of ten without rounding the digits. */
+export function shiftCommNetDecimal(value: string, places: number, multiplier = 1): string | null {
   const match = decimal.exec(value)
   if (!match) return null
   const [, sign = '', integer = '', fraction = '', exponent = '0'] = match
   if (!integer && !fraction) return null
   const power = Number(exponent) + places
   if (!Number.isSafeInteger(power)) return null
-  const digits = integer + fraction
-  const point = integer.length + power
+  const digits = multiplier === 1 ? integer + fraction : String(BigInt(integer + fraction) * BigInt(multiplier))
+  const point = digits.length - fraction.length + power
   if (point < -24 || point > digits.length + 24) {
+    if (multiplier !== 1) return `${sign}${digits}e${power - fraction.length}`
     return `${sign}${integer || '0'}${fraction ? `.${fraction}` : ''}e${power}`
   }
   const whole = (point <= 0 ? '0' : digits.slice(0, point).padEnd(point, '0')).replace(/^0+(?=\d)/, '')

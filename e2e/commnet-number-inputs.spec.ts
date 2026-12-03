@@ -87,6 +87,7 @@ test('keeps exact metre ratings through prefix changes, cancellation, applicatio
   await tab(page, 'Signals').click()
   const antenna = planner(page).getByRole('combobox', { name: 'Kerbin antenna', exact: true })
   const editor = await openCustom(planner(page), 'Kerbin antenna')
+  await expect(editor.getByRole('heading', { name: 'Custom antenna - Kerbin', exact: true })).toBeVisible()
   const power = input(editor, 'Effective antenna power')
   const unit = editor.getByRole('combobox', { name: 'Power unit', exact: true })
   await expect(unit).toHaveText('Gm')
@@ -118,6 +119,77 @@ test('keeps exact metre ratings through prefix changes, cancellation, applicatio
   await openCustom(planner(page), 'Kerbin antenna')
   await expect(unit).toHaveText('Gm')
   await expect(equivalentMetres(editor)).toHaveText('125,000,000,000.123456789 m')
+})
+
+test('preserves exact custom science rates across unit changes, cancellation, and reopening', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('/commnet')
+  await tab(page, 'Network').click()
+  await select(planner(page), 'Radio setup', 'Kerbalism + CommNet')
+  const editor = await openCustom(planner(page), 'Surface antenna')
+  await expect(editor.getByRole('heading', { name: 'Custom antenna - Surface', exact: true })).toBeVisible()
+  await input(editor, 'Surface power').fill('500000')
+  const rate = input(editor, 'Surface full-strength rate')
+  const unit = editor.getByRole('combobox', { name: 'Rate unit', exact: true })
+  const apply = editor.getByRole('button', { name: 'Apply', exact: true })
+  await expect(rate).toHaveValue('')
+  await expect(unit).toHaveText('B/s')
+  await expect(rate).toHaveAccessibleDescription(/Optional.*before Antenna speed and damping/)
+  for (const control of [rate, unit, apply]) expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  await rate.fill('1,234,567,890.123456789')
+  for (const [prefix, shown] of [
+    ['kB/s', '1,234,567.890123456789'], ['MB/s', '1,234.567890123456789'],
+    ['GB/s', '1.234567890123456789'], ['B/s', '1,234,567,890.123456789'],
+  ]) {
+    await select(editor, 'Rate unit', prefix)
+    await expect(rate).toHaveValue(shown)
+  }
+  await apply.click()
+  await openCustom(planner(page), 'Surface antenna')
+  await expect(unit).toHaveText('GB/s')
+  await expect(rate).toHaveValue('1.234567890123456789')
+  for (const invalid of ['-1', '1e-', '125000001']) {
+    await rate.fill(invalid)
+    await expect(apply).toBeDisabled()
+    await expect(rate).toHaveAccessibleDescription('Enter 0–1.25 × 10¹⁷ B/s.')
+  }
+  await rate.fill('125000000')
+  await expect(apply).toBeEnabled()
+  await editor.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await openCustom(planner(page), 'Surface antenna')
+  await expect(rate).toHaveValue('1.234567890123456789')
+  await rate.fill('0')
+  await apply.click()
+  await openCustom(planner(page), 'Surface antenna')
+  await expect(rate).toHaveValue('0')
+  await expect(unit).toHaveText('B/s')
+  await rate.fill('')
+  await apply.click()
+  await openCustom(planner(page), 'Surface antenna')
+  await expect(rate).toHaveValue('')
+})
+
+test('shows sending and receiving power for a mixed receiver array', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 375 })
+  await page.goto('/commnet')
+  await tab(page, 'Signals').click()
+  await select(planner(page), 'Duna antenna', 'Antenna array…')
+  const editor = page.getByRole('dialog', { name: 'Endpoint B antenna array', exact: true })
+  await select(editor, 'Antenna 1', 'Communotron HG-55')
+  await expect(editor.getByText('Add a relay-capable antenna to receive this link.', { exact: true })).toBeVisible()
+  await editor.getByRole('button', { name: 'Add antenna', exact: true }).click()
+  await select(editor, 'Antenna 2', 'HG-5')
+  await expect(editor.getByLabel('Receiving power', { exact: true })).toHaveText('5 Mm')
+  await expect(editor.getByTestId('antenna-array-power')).toHaveText('15 Gm')
+  await expect(editor.getByText('Power 15 Gm', { exact: true })).toBeVisible()
+  for (const control of [
+    editor.getByRole('combobox', { name: 'Antenna 2', exact: true }),
+    editor.getByRole('spinbutton', { name: 'Antenna count 2', exact: true }),
+    editor.getByRole('button', { name: 'Remove antenna 2', exact: true }),
+  ]) expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+  await editor.getByRole('button', { name: 'Apply', exact: true }).click()
+  await expect(planner(page).getByTestId('signal-power-b')).toHaveText('Effective power 5 Mm')
+  await expect(planner(page).getByText(/1 direct antenna retained for sending/)).toBeVisible()
 })
 
 test('keeps Network power, body and deployment controls at least 44 px on phones and short landscape', async ({ page }) => {

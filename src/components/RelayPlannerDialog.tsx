@@ -40,9 +40,8 @@ import InterplanetaryPlanner from './InterplanetaryPlanner'
 import KerbalismDampingControls, { type KerbalismDampingMode } from './KerbalismDampingControls'
 import KerbalismRateControls from './KerbalismRateControls'
 import UnavailableAntennaAlert from './UnavailableAntennaAlert'
-import ScienceRateField from './ScienceRateField'
 import CommNetNumberField from './CommNetNumberField'
-import CustomAntennaPowerField from './CustomAntennaPowerField'
+import CustomAntennaDialog from './CustomAntennaDialog'
 import DsnModifierControls, { DsnModifierWarning } from './DsnModifierControls'
 
 interface RelayPlannerDialogProps {
@@ -635,23 +634,13 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
     <DialogActions sx={{ px: 1.5, py: .5, justifyContent: 'flex-end', borderTop: '1px solid', borderColor: 'divider' }}>
       <Button size="small" variant="contained" onClick={onClose} sx={{ minHeight: 34, px: 2, fontSize: 12 }}>Close</Button>
     </DialogActions>
-    {customEdit && <Dialog open fullWidth maxWidth="xs" aria-labelledby="network-custom-antenna-title" onClose={() => setCustomEdit(null)}>
-      <DialogTitle id="network-custom-antenna-title">Custom antenna · {customRoleName}</DialogTitle>
-      <DialogContent>
-        <Stack spacing={1.65} sx={{ pt: .85 }}>
-          <CustomAntennaPowerField label={`${customRoleName} power`} metres={customEdit.power} onChange={power => setCustomEdit({ ...customEdit, power })}
-            helperText="Enter the final combined rating. The radio setup does not multiply custom values again." />
-          {radioProfile.kerbalism && <ScienceRateField label={`${customRoleName} full-strength rate`}
-            valueBitsPerSecond={customEdit.rate} onChangeBitsPerSecond={rate => setCustomEdit({ ...customEdit, rate })}
-            helperText="Before Antenna speed and damping. Leave blank if the rate is unknown." />}
-        </Stack>
-      </DialogContent>
-      <DialogActions sx={{ px: 2, pb: 1.5 }}>
-        <Button onClick={() => setCustomEdit(null)}>Cancel</Button>
-        <Button variant="contained" disabled={!customValid} onClick={applyCustom}>Apply</Button>
-      </DialogActions>
-    </Dialog>}
-    {editingArray && <AntennaArrayDialog open role={editingArray.role} entries={editingArray.entries} antennas={vesselAntennas} radioLabel={radioProfile.name} onApply={applyArray} onClose={() => setEditingArray(null)} />}
+    {customEdit && <CustomAntennaDialog name={customRoleName} powerLabel={`${customRoleName} power`} power={customEdit.power}
+      onPowerChange={power => setCustomEdit({ ...customEdit, power })}
+      rate={radioProfile.kerbalism ? {
+        label: `${customRoleName} full-strength rate`, bits: customEdit.rate, onChange: rate => setCustomEdit({ ...customEdit, rate }),
+      } : undefined}
+      canApply={customValid} onApply={applyCustom} onClose={() => setCustomEdit(null)} />}
+    {editingArray && <AntennaArrayDialog open role={editingArray.role} entries={editingArray.entries} antennas={vesselAntennas} onApply={applyArray} onClose={() => setEditingArray(null)} />}
   </>
 }
 

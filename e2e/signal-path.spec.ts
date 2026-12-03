@@ -1,4 +1,4 @@
-import { fillCustomPowerMetres } from './helpers/customPower'
+import { fillCustomPowerMetres, fillCustomRateBytes } from './helpers/customPower'
 import { expect, test, type Page } from '@playwright/test'
 import { openSignalSimulation } from './helpers/signalGeometry'
 import { selectDuringMenuTransition } from './helpers/stationaryMenu'
@@ -116,8 +116,9 @@ test('retains relay loadouts on reorder and reversal, then simulates the path at
   await select(page, 'Relay 2 body', 'Eve')
   await select(page, 'Relay 2 antenna', 'Custom antenna…')
   const custom = page.getByRole('dialog', { name: 'Custom antenna · Relay 2' })
+  await expect(custom.getByRole('heading', { name: 'Custom antenna - Relay 2', exact: true })).toBeVisible()
   await fillCustomPowerMetres(custom, 'Effective antenna power', '220000000000')
-  await custom.getByRole('spinbutton', { name: 'Full-strength science rate' }).fill('120000')
+  await fillCustomRateBytes(custom, 'Full-strength science rate', '120000')
   await custom.getByRole('button', { name: 'Apply', exact: true }).click()
   const firstHop = planner.getByRole('button', { name: 'Inspect Dres → Duna' })
   await expect(chart(page)).toBeVisible()
@@ -227,6 +228,7 @@ test('comparison distinguishes an unknown custom science rate from zero', async 
   await planner.getByRole('button', { name: 'Add relay', exact: true }).click()
   await select(page, 'Dres antenna', 'Custom antenna…')
   const custom = page.getByRole('dialog', { name: 'Custom antenna · Dres' })
+  await expect(custom.getByRole('heading', { name: 'Custom antenna - Dres', exact: true })).toBeVisible()
   await fillCustomPowerMetres(custom, 'Effective antenna power', '100000000000')
   await custom.getByRole('button', { name: 'Apply', exact: true }).click()
   const comparison = planner.getByTestId('signal-direct-comparison')
@@ -234,7 +236,7 @@ test('comparison distinguishes an unknown custom science rate from zero', async 
   const minRate = comparison.getByRole('row', { name: /Min. science rate/ }).getByRole('cell')
   await expect(minRate).toHaveText(['Unknown', 'Unknown'])
   await select(page, 'Dres antenna', 'Custom antenna…')
-  await custom.getByRole('spinbutton', { name: 'Full-strength science rate' }).fill('0')
+  await fillCustomRateBytes(custom, 'Full-strength science rate', '0')
   await custom.getByRole('button', { name: 'Apply', exact: true }).click()
   // Recomputing the loadout can remount the result panel.
   if (!await minRate.first().isVisible()) await comparison.locator('summary').first().click()

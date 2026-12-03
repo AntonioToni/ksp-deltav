@@ -113,9 +113,10 @@ does not apply another count or assume a combinability exponent for custom
 parts. This uses the same stock range formula with your value; it does not
 switch to a different radio model. Custom powers are final values: changing
 **Radio setup** preserves them and never applies a power multiplier to them.
-With Kerbalism selected, custom craft power also needs a full-strength science
-rate in B/s before antenna speed and damping. Blank means unknown; signal
-and coverage calculations remain available.
+With Kerbalism selected, enter an optional full-strength science rate before
+Antenna speed and damping. Custom antenna dialogs accept B/s, kB/s, MB/s and
+GB/s with decimal conversions. Blank means unknown, while zero is a known
+rate. Signal and coverage calculations remain available when the rate is unknown.
 
 ## Antenna arrays
 

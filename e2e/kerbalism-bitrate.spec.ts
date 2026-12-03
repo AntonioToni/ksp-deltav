@@ -1,4 +1,4 @@
-import { fillCustomPowerMetres } from './helpers/customPower'
+import { fillCustomPowerMetres, fillCustomRateBytes } from './helpers/customPower'
 import { customNetworkField, openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
 import { preferAdvancedRelayMode } from './helpers/relayMode'
 import { chooseSignalAntennaOption, openSignalSimulation, selectCircularSignalReference } from './helpers/signalGeometry'
@@ -337,9 +337,8 @@ test('shares science settings across tabs and profiles while preserving the miss
   for (const [role, power, rate] of [['Relay', '5000000', '4500'], ['Surface', '500000', '2200']] as const) {
     const editor = await openCustomNetworkAntenna(page, role)
     await fillCustomPowerMetres(editor, `${role} power`, power)
-    const rateField = customNetworkField(editor, `${role} full-strength rate`)
-    await rateField.fill(rate)
-    await expect(rateField.locator('..').getByText('B/s', { exact: true })).toBeVisible()
+    await fillCustomRateBytes(editor, `${role} full-strength rate`, rate)
+    await expect(editor.getByRole('combobox', { name: 'Rate unit' })).toHaveText('B/s')
     await saveCustomNetworkAntenna(editor)
   }
   await expect(metric(page, 'relay-neighbor-rate')).toHaveText('91.599 B/s')
@@ -373,8 +372,9 @@ test('shares science settings across tabs and profiles while preserving the miss
   await openRates(page)
   await expect(field(page, 'Antenna speed')).toHaveValue('2')
   await expect(field(page, 'Minimum science rate')).toHaveValue('100')
-  for (const [role, rate] of [['Relay', '4500'], ['Surface', '2200']] as const) {
+  for (const [role, rate] of [['Relay', '4.5'], ['Surface', '2.2']] as const) {
     const editor = await openCustomNetworkAntenna(page, role)
+    await expect(editor.getByRole('combobox', { name: 'Rate unit' })).toHaveText('kB/s')
     await expect(customNetworkField(editor, `${role} full-strength rate`)).toHaveValue(rate)
     await editor.getByRole('button', { name: 'Cancel', exact: true }).click()
   }
@@ -388,7 +388,7 @@ test('opens the Network surface editor during the antenna menu transition', asyn
   await choose(page, 'Radio setup', kerbalism)
   const relayEditor = await openCustomNetworkAntenna(page, 'Relay')
   await fillCustomPowerMetres(relayEditor, 'Relay power', '1000000000')
-  await customNetworkField(relayEditor, 'Relay full-strength rate').fill('4500')
+  await fillCustomRateBytes(relayEditor, 'Relay full-strength rate', '4500')
   await saveCustomNetworkAntenna(relayEditor)
 
   const picker = combo(page, 'Surface antenna')
@@ -429,7 +429,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }
       const editor = await openCustomNetworkAntenna(page, role)
       await fillCustomPowerMetres(editor, `${role} power`, '1000000000')
       const rateField = customNetworkField(editor, `${role} full-strength rate`)
-      await rateField.fill('4500')
+      await fillCustomRateBytes(editor, `${role} full-strength rate`, '4500')
       await onScreen(rateField, page)
       await saveCustomNetworkAntenna(editor)
     }
