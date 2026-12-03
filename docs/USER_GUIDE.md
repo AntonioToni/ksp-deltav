@@ -11,7 +11,7 @@ Detailed feature descriptions, instructions, and modeling caveats for
 
 - [Features](#features)
 - [How to use it](#how-to-use-it)
-- [About the estimates](#about-the-estimates)
+- [About these estimates](#about-these-estimates)
 
 ## Features
 
@@ -89,9 +89,9 @@ Detailed feature descriptions, instructions, and modeling caveats for
    **Choose a stop** or **Select stop on map**, then reorder or remove entries.
    Numbered teal badges identify the stops on the map.
 5. Open **Landing & Capture** in the header (the landing icon on phones).
-   Choose an **Atmospheric body**, then select **Atmospheric landing (0 m/s)**,
-   **Custom powered landing**, or **Use reference map budget**. Open
-   **Orbital capture** to configure supported capture burns independently,
+   Choose a **Celestial body**, then select **Atmospheric landing**,
+   **Powered landing**, or **Reference map budget**. Use
+   **Atmospheric capture** to configure supported capture burns independently,
    then choose **Apply**. Built-in Kerbin maps start with the atmospheric
    landing assumption; capture and other bodies' landing overrides start off.
 6. Adjust **Delta-V reserve** to add a percentage to the full mission budget.
@@ -100,7 +100,7 @@ Detailed feature descriptions, instructions, and modeling caveats for
 
 All budgets are shown in **m/s**. For example, the stock Kerbin surface → Mun
 surface route is **5,120 m/s**, or **6,840 m/s** for a round trip before reserves
-with the default Kerbin landing assumption. Choosing **Use reference map budget**
+with the default Kerbin landing assumption. Choosing **Reference map budget**
 for Kerbin restores the map's **10,240 m/s** powered round-trip budget.
 With stops, One way follows origin → stops → destination. Return only reverses
 that itinerary, and Round trip follows it outward and then in reverse. Return
@@ -116,8 +116,8 @@ before you select a route. The arrow tooltip and maneuver breakdown identify
 assistance used by the mission. A powered landing budget
 of 0 m/s remains an engine-burn allowance.
 **Apply** saves a draft; **Cancel** or Escape discards it.
-**Use map budgets for all** turns off every landing override and capture choice.
-**Restore recommended defaults** instead brings back the active pack's starting
+**Use map budgets** turns off every landing override and capture choice.
+**Restore defaults** instead brings back the active pack's starting
 settings, including Kerbin's reentry assumption in supported built-in packs.
 Neither action takes effect until you choose **Apply**. Other bodies can still
 be configured individually, including a custom landing budget of zero.
@@ -351,13 +351,15 @@ also offers orbital overrides and exact manual distance. The [signal guide](RELA
 explains the supported orbital pairs, alignment definition and model limits.
 
 
-## About the estimates
+## About these estimates
 
 Open **Budget assumptions** beside the total to see the selected mission's
 published map figures, calculated estimates, budgets you entered, atmospheric
-assumptions, and default landing budgets. The dialog lists reserves and final
-rounding separately. **Sources & assumptions** explains the active pack. Imported budgets
-remain author-supplied even when their source metadata names a map or model.
+assumptions, and default landing budgets. **This mission** shows the planning
+total, with base Delta-V, reserve and any rounding listed separately.
+The header information button opens **Sources & assumptions** for the active pack.
+Imported budgets remain author-supplied even when their source metadata names a
+map or model. The **Privacy** tab explains hosting, analytics and local storage.
 
 The numbers have three distinct origins: published map budgets, calculated
 reference estimates, and personal allowances or reserves. For example, the
@@ -406,12 +408,12 @@ OPM, and their Kcalbeloh configurations assume **0 m/s** for Kerbin's landing
 step, using atmospheric braking and parachutes. This leaves ascent, orbital
 capture, and combined transfer costs unchanged. Safe entry and any deorbit or
 correction burns are not calculated. In **Landing & Capture**, choose
-**Custom powered landing** to enter an engine-burn budget, or
-**Use reference map budget** to restore the original landing cost.
+**Powered landing** to enter an engine-burn budget, or
+**Reference map budget** to restore the original landing cost.
 
 Other supported bodies keep their reference landing budgets until you choose a
-different method. **Atmospheric landing (0 m/s)** explicitly assumes no landing
-engine burn; **Custom powered landing** accepts your own amount, including zero.
+different method. **Atmospheric landing** explicitly assumes no landing
+engine burn; **Powered landing** accepts your own amount, including zero.
 Entry heating, guidance, and parachute performance are not modeled.
 The reference option restores the source's original landing budget.
 Built-in atmospheric landing placeholders reuse launch

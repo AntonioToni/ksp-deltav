@@ -100,7 +100,7 @@ export const theme = createTheme({
       thumb: { '&.Mui-focusVisible': focus },
       valueLabel: { backgroundColor: surfaces.overlay, borderRadius: 5, fontSize: 12 },
     } },
-    MuiTooltip: { styleOverrides: {
+    MuiTooltip: { defaultProps: { disableInteractive: true }, styleOverrides: {
       tooltip: ({ theme }) => ({
         backgroundColor: surfaces.overlay, color: theme.palette.text.primary,
         border: `1px solid ${surfaces.controlBorder}`, borderRadius: 7, fontSize: 12, lineHeight: 1.45,

@@ -1,9 +1,9 @@
 import { expect, type Page } from '@playwright/test'
 
 export const landingMethods = {
-  atmospheric: 'Atmospheric landing (0 m/s)',
-  custom: 'Custom powered landing',
-  reference: 'Use reference map budget',
+  atmospheric: 'Atmospheric landing',
+  custom: 'Powered landing',
+  reference: 'Reference map budget',
 } as const
 
 export const atmosphereDialog = (page: Page) => page.getByRole('dialog', { name: 'Landing & Capture', exact: true })
@@ -12,7 +12,7 @@ export const landingInput = (page: Page, body: string) => atmosphereDialog(page)
 export const landingMethod = (page: Page, method: keyof typeof landingMethods) => atmosphereDialog(page).getByRole('radio', { name: landingMethods[method], exact: true })
 
 export async function chooseAtmosphericBody(page: Page, body: string) {
-  const picker = atmosphereDialog(page).getByRole('combobox', { name: 'Atmospheric body', exact: true })
+  const picker = atmosphereDialog(page).getByRole('combobox', { name: 'Celestial body', exact: true })
   await picker.click()
   await page.getByRole('option', { name: body, exact: true }).click()
 }
@@ -33,13 +33,11 @@ export async function setCustomLanding(page: Page, body: string, value: string) 
   await landingInput(page, body).fill(value)
 }
 
-export async function revealCapture(page: Page, body: string) {
+export async function captureSwitch(page: Page, body: string) {
   await chooseAtmosphericBody(page, body)
-  const section = atmosphereDialog(page).getByRole('button', { name: 'Orbital capture', exact: true })
-  if (await section.getAttribute('aria-expanded') !== 'true') await section.click()
-  return atmosphereDialog(page).getByRole('checkbox', { name: `Ideal capture at ${body}`, exact: true })
+  return atmosphereDialog(page).getByRole('switch', { name: `Atmospheric capture at ${body}`, exact: true })
 }
 
 export async function setIdealCapture(page: Page, body: string, enabled = true) {
-  await (await revealCapture(page, body)).setChecked(enabled)
+  await (await captureSwitch(page, body)).setChecked(enabled)
 }

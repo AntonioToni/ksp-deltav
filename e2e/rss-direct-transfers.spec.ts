@@ -234,7 +234,7 @@ test('keeps bundled prices intact while ideal capture opens the new Venus high r
   await expect(circularization).toHaveAttribute('data-assisted', 'true')
   const marker = page.locator('[data-aerobraking-edge="direct:rss:mars:orbit->rss:venus:elliptical"]')
   await expect(marker).toHaveAttribute('data-selected', 'true')
-  await expect(marker).toHaveAccessibleDescription(/Atmospheric options leave this complete budget unchanged/)
+  await expect(marker).toHaveAccessibleDescription(/Includes departure and arrival\. The full transfer budget stays unchanged/)
   await setBreakdown(page, true)
   await expect(rows(page)).toHaveCount(2)
   await expect(rows(page).first()).toHaveAttribute('data-budget-basis', 'model')

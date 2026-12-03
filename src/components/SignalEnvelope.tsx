@@ -202,7 +202,7 @@ export default function SignalEnvelope({ envelope, maximumRangeM, exponent, scie
         <span><Box component="span" sx={{ color: '#92d5c6' }}>▰</Box> Potential {metricLabel[activeMetric].toLowerCase()}</span>
         {envelope.centerRadiusM !== null && <span><Box component="span" sx={{ color: '#e7bd7b' }}>▰</Box> Possible blockage by {envelope.centerName}</span>}
       </Stack>
-      <Stack direction="row" sx={{ mt: 1, pt: .75, borderTop: '1px solid', borderColor: 'divider', alignItems: 'center', justifyContent: 'space-between', fontSize: 13 }}>
+      <Stack direction="row" sx={{ mt: 1.5, pt: 1.5, borderTop: '1px solid', borderColor: 'divider', alignItems: 'center', justifyContent: 'space-between', fontSize: 13 }}>
         <Box component="label" htmlFor="envelope-alignment" sx={{ fontWeight: 700 }}>Explore orbital alignment</Box>
         <Box component="output" sx={{ color: 'primary.main' }}>{alignment}°</Box>
       </Stack>

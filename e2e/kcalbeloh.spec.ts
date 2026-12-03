@@ -259,7 +259,7 @@ test('keeps bundled transfers intact while applying a user landing allowance to 
   await button(page, 'Landing & Capture').click()
   const dialog = page.getByRole('dialog', { name: 'Landing & Capture', exact: true })
   await chooseAtmosphericBody(page, 'Suluco')
-  await expect(dialog.getByRole('checkbox', { name: 'Ideal capture at Suluco', exact: true })).toHaveCount(0)
+  await expect(dialog.getByRole('switch', { name: 'Atmospheric capture at Suluco', exact: true })).toHaveCount(0)
   await setCustomLanding(page, 'Suluco', '100')
   await dialog.getByRole('button', { name: 'Apply', exact: true }).click()
   await expect(total(page)).toHaveText('1,111 m/s')

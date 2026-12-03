@@ -16,6 +16,7 @@ import { mapUnderpasses } from './mapCrossings'
 import { surfaces } from '../theme'
 import { phoneStyles } from '../responsive'
 import { useMapCamera } from './useMapCamera'
+import { atmosphericArrowColors, atmosphericArrowPath } from './atmosphericArrowStyle'
 
 interface DeltaVMapProps {
   pack: PlanetPack
@@ -89,8 +90,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
   const { viewport: container, svg, limit, zoomIn, zoomOut, fit } = useMapCamera(layout, wideLayout, regionId)
   const kcalbelohMap = layout.presentation === 'system' || layout.presentation === 'regional' || layout.presentation === 'overview'
   const connectionWidth = kcalbelohMap ? 12.3 : portrait ? 8 : 13.2
-  const arrowHalfHeight = Math.min(6, connectionWidth / 2)
-  const aerobrakingArrow = `M -8.05 ${-arrowHalfHeight} L 8.05 0 L -8.05 ${arrowHalfHeight} Z`
+  const aerobrakingArrow = atmosphericArrowPath(connectionWidth)
   const isSystemOverview = hasSystemOverview && regionId === kcalbelohSystemViewId
   const isCloseUp = localRegions.some(region => region.id === regionId)
   const viewLabel = isSystemOverview ? 'Kcalbeloh system' : regions.find(region => region.id === regionId)?.label ?? 'All systems'
@@ -220,14 +220,15 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
     return maneuverPoints(edge, layout, visiblePack)
   }
 
-  function adjustmentDescription(adjustment: AtmosphericAdjustment) {
-    const assumption = adjustment.kind === 'capture' ? 'capture fully handled by the atmosphere' : 'configured landing budget'
-    return `${adjustment.deltaV.toLocaleString()} m/s · ${assumption} (before this choice: ${adjustment.originalDeltaV.toLocaleString()} m/s)`
+  function adjustmentDescription(edge: ManeuverEdge, adjustment: AtmosphericAdjustment) {
+    const assumption = adjustment.kind === 'capture' ? 'Atmospheric capture'
+      : enabledAerobraking.has(edge.id) ? 'Atmospheric landing' : 'Custom powered landing'
+    return `${assumption}: ${adjustment.deltaV.toLocaleString()} m/s. Reference: ${adjustment.originalDeltaV.toLocaleString()} m/s`
   }
 
   function edgeDescription(edge: ManeuverEdge) {
     const adjustment = adjustments.get(edge.id)
-    return `${edge.label}: ${adjustment ? adjustmentDescription(adjustment) : `${edge.deltaV.toLocaleString()} m/s`}`
+    return `${edge.label}: ${adjustment ? adjustmentDescription(edge, adjustment) : `${edge.deltaV.toLocaleString()} m/s`}`
   }
 
   return (
@@ -414,18 +415,18 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           const label = `Atmospheric braking ${state}: ${nodeById.get(edge.from)?.label} → ${nodeById.get(edge.to)?.label}`
           const adjustment = adjustments.get(edge.id)
           const help = applied
-            ? `${adjustment ? adjustmentDescription(adjustment) : 'Atmospheric assistance is included in this maneuver'}. Entry safety and the flight path are not calculated.`
-            : enabled ? `Enabled in Landing & Capture.${route?.status === 'success' ? ' This maneuver is outside the selected mission.' : ''}`
-            : edge.directTransfer ? 'This direct-transfer estimate includes departure and arrival burns. Atmospheric options leave this complete budget unchanged.'
+            ? `${adjustment ? adjustmentDescription(edge, adjustment) : 'Applied to this maneuver'}. Entry safety and trajectory are outside the model.`
+            : enabled ? `Enabled in Landing & Capture.${route?.status === 'success' ? ' Outside this mission.' : ''}`
+            : edge.directTransfer ? 'Includes departure and arrival. The full transfer budget stays unchanged.'
             : selected && adjustment?.kind === 'landing' ? 'This maneuver uses a custom powered landing budget.'
-            : edge.kind === 'transfer' ? 'This combined transfer keeps its original cost; its atmospheric savings cannot be changed separately.'
-            : 'Possible atmospheric assistance in this direction. The mission budget does not apply it here.'
+            : edge.kind === 'transfer' ? 'The transfer budget bundles arrival costs. No separate atmospheric savings.'
+            : 'Available in this direction. Enable in Landing & Capture.'
           return <Tooltip key={`aero-${edge.id}`} describeChild disableTouchListener disableInteractive title={<span>{label}. {help}</span>}>
             <g role="img" aria-label={label}
               aria-description={help} data-assisted={applied ? 'true' : undefined}
               data-aerobraking-state={state} data-aerobraking-edge={edge.id} data-from={edge.from} data-to={edge.to} data-selected={selected ? 'true' : 'false'}
               transform={`translate(${arrow.x} ${arrow.y}) rotate(${arrow.angle})`}>
-              <path d={aerobrakingArrow} fill={enabled ? '#39FF14' : '#F1F5F9'} />
+              <path d={aerobrakingArrow} fill={enabled ? atmosphericArrowColors.enabled : atmosphericArrowColors.available} />
             </g>
           </Tooltip>
         })}

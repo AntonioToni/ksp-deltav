@@ -28,6 +28,7 @@ import AtmosphereDialog from './components/AtmosphereDialog'
 import RelayPlannerDialog from './components/RelayPlannerDialog'
 import ConnectionAllowancesDialog from './components/ConnectionAllowancesDialog'
 import EstimateInfoDialog, { type EstimateSection } from './components/EstimateInfoDialog'
+import { atmosphericArrowColors, atmosphericArrowIcon, atmosphericArrowPath } from './components/atmosphericArrowStyle'
 import { basisColors, basisShortNames } from './components/estimatePresentation'
 import { buildGraph } from './utils/buildGraph'
 import { findMissionRoute, type MissionMode } from './utils/mission'
@@ -512,21 +513,33 @@ export default function App() {
           </Box>
         </Stack>
         <Stack direction="row" spacing={{ xs: .5, sm: 1 }} sx={{ alignItems: 'center', minWidth: 0, flexShrink: 0, [phoneStyles]: { '& > :not(style) ~ :not(style)': { ml: .25 } } }}>
-          <Tooltip disableInteractive title={`${assistanceState === 'default' ? 'Using the built-in Kerbin landing default.' : assistanceState === 'custom' ? 'Using your landing or capture choices.' : 'Using reference arrival budgets.'} Choose atmospheric landing, a custom engine-burn budget, or atmospheric orbital capture. White arrows mark available atmospheric braking. Neon green arrows mark assistance enabled in Landing & Capture.`}>
-            <Box role="note" aria-label="Aerobraking legend" aria-description="White arrows mark available atmospheric braking. Neon green arrows mark assistance enabled in Landing & Capture. The maneuver breakdown identifies assistance used by the mission.">
-            <Button aria-label="Landing & Capture" aria-haspopup="dialog" aria-expanded={showAtmosphere} data-assistance-state={assistanceState} onClick={() => openAtmosphere()} sx={{ ...headerButton, color: assistanceState === 'custom' ? 'primary.light' : 'text.primary', bgcolor: assistanceState === 'custom' ? surfaces.selected : undefined }}>
-              <ParaglidingRounded sx={{ fontSize: 18 }} />
-              <Box component="span">
-                <Box component="span" sx={{ display: { xs: 'none', md: 'inline' } }}>Landing &amp; Capture</Box>
-                <Box component="span" sx={{ display: 'inline', '@media (min-width: 900px)': { display: 'none' } }}>Landing</Box>
+          <Box role="note" aria-label="Aerobraking legend" aria-description="White arrows mark available atmospheric braking. Neon green arrows mark assistance enabled in Landing & Capture. The maneuver breakdown identifies assistance used by the mission.">
+            <Tooltip describeChild title={
+              <Box>
+                Configure landing and atmospheric capture.
+                <Stack direction="row" useFlexGap sx={{ gap: 1.5, flexWrap: 'wrap', mt: .5 }}>
+                  {(['available', 'enabled'] as const).map(state => <Box key={state} component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: .5 }}>
+                    <svg {...atmosphericArrowIcon} role="img" aria-label={state === 'available' ? 'White arrow' : 'Neon green arrow'}>
+                      <path d={atmosphericArrowPath()} fill={atmosphericArrowColors[state]} />
+                    </svg>
+                    <span>{state === 'available' ? 'Available' : 'Enabled'}</span>
+                  </Box>)}
+                </Stack>
               </Box>
-              <Box component="span" sx={{ width: 5, height: 5, borderRadius: '50%', bgcolor: assistanceState === 'custom' ? '#73c8fa' : assistanceState === 'default' ? '#92d5c6' : '#7c899f', flexShrink: 0, [phoneStyles]: { width: 4, height: 4 } }} />
-              <Box component="span" sx={{ display: 'none', '@media (min-width: 1100px)': { display: 'inline' }, fontSize: 12, color: 'text.secondary' }}>{assistanceState === 'default' ? 'Default' : assistanceState === 'custom' ? 'Custom' : 'Reference'}</Box>
-              <ExpandMoreRounded sx={{ fontSize: 14, [phoneStyles]: { display: 'none' } }} />
-            </Button>
-            </Box>
-          </Tooltip>
-          <Tooltip disableInteractive title="Plan relays around a body's equator, deployment burns, and interplanetary antenna links">
+            }>
+              <Button aria-label="Landing & Capture" aria-description="Configure landing and atmospheric capture. White arrows mark available assistance. Neon green arrows mark enabled assistance." aria-haspopup="dialog" aria-expanded={showAtmosphere} data-assistance-state={assistanceState} onClick={() => openAtmosphere()} sx={{ ...headerButton, color: assistanceState === 'custom' ? 'primary.light' : 'text.primary', bgcolor: assistanceState === 'custom' ? surfaces.selected : undefined }}>
+                <ParaglidingRounded sx={{ fontSize: 18 }} />
+                <Box component="span">
+                  <Box component="span" sx={{ display: { xs: 'none', md: 'inline' } }}>Landing &amp; Capture</Box>
+                  <Box component="span" sx={{ display: 'inline', '@media (min-width: 900px)': { display: 'none' } }}>Landing</Box>
+                </Box>
+                <Box component="span" sx={{ width: 5, height: 5, borderRadius: '50%', bgcolor: assistanceState === 'custom' ? '#73c8fa' : assistanceState === 'default' ? '#92d5c6' : '#7c899f', flexShrink: 0, [phoneStyles]: { width: 4, height: 4 } }} />
+                <Box component="span" sx={{ display: 'none', '@media (min-width: 1100px)': { display: 'inline' }, fontSize: 12, color: 'text.secondary' }}>{assistanceState === 'default' ? 'Default' : assistanceState === 'custom' ? 'Custom' : 'Reference'}</Box>
+                <ExpandMoreRounded sx={{ fontSize: 14, [phoneStyles]: { display: 'none' } }} />
+              </Button>
+            </Tooltip>
+          </Box>
+          <Tooltip disableInteractive title="Plan relay networks and CommNet links">
             <Button component="a" ref={relayLauncher} href={COMMNET_PATH} role="button" aria-label="CommNet relay planner" aria-haspopup="dialog" aria-expanded={showRelays}
               onClick={event => {
                 if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
@@ -547,7 +560,7 @@ export default function App() {
             </Button>
           </Tooltip>
           <Typography variant="caption" color="text.secondary" aria-description={pack.name} sx={{ display: { xs: 'none', sm: 'block' }, minWidth: 0, fontSize: { sm: 13, md: 14 }, fontWeight: 500, whiteSpace: 'nowrap', maxWidth: { sm: 140, md: 210 }, overflow: 'hidden', textOverflow: 'ellipsis' }}>{pack.shortName ?? pack.name} - KSP 1</Typography>
-          <Tooltip disableInteractive title="Model assumptions and data sources"><IconButton aria-label="Model assumptions and data sources" size="small" sx={{ width: 38, height: 38, [phoneStyles]: { width: 44, height: 44 } }} onClick={() => openInfo('sources')}><InfoOutlined sx={{ fontSize: 21, [landscapeStyles]: { fontSize: 20 } }} /></IconButton></Tooltip>
+          <Tooltip disableInteractive title="About these estimates"><IconButton aria-label="Model assumptions and data sources" size="small" sx={{ width: 38, height: 38, [phoneStyles]: { width: 44, height: 44 } }} onClick={() => openInfo('sources')}><InfoOutlined sx={{ fontSize: 21, [landscapeStyles]: { fontSize: 20 } }} /></IconButton></Tooltip>
         </Stack>
         </Box>
       </Box>
@@ -634,7 +647,7 @@ export default function App() {
                 </Tooltip>
               </Box>
             })}
-            <Tooltip disableInteractive title={!startId || !endId ? 'Choose an origin and destination before swapping.' : 'Swap origin and destination, and reverse the stop order'}><span style={{ gridColumn: 2, gridRow: 1 }}><IconButton aria-label="Swap origin and destination" disabled={!startId || !endId} onClick={() => { setStartId(endId); setEndId(startId); setWaypointIds(ids => [...ids].reverse()); resetDetails() }} size="small" sx={{ color: startId && endId ? 'primary.main' : 'text.disabled', '&.Mui-disabled': { color: 'text.disabled' }, [phoneStyles]: { width: 44, height: 44 } }}><SwapHorizRounded sx={{ fontSize: 20 }} /></IconButton></span></Tooltip>
+            <Tooltip disableInteractive title={!startId || !endId ? 'Select both endpoints to swap' : 'Swap endpoints and reverse stops'}><span style={{ gridColumn: 2, gridRow: 1 }}><IconButton aria-label="Swap origin and destination" disabled={!startId || !endId} onClick={() => { setStartId(endId); setEndId(startId); setWaypointIds(ids => [...ids].reverse()); resetDetails() }} size="small" sx={{ color: startId && endId ? 'primary.main' : 'text.disabled', '&.Mui-disabled': { color: 'text.disabled' }, [phoneStyles]: { width: 44, height: 44 } }}><SwapHorizRounded sx={{ fontSize: 20 }} /></IconButton></span></Tooltip>
           </Box>
 
           <Box sx={{ display: 'contents', [portraitDock]: { display: 'grid', gridArea: 'options', gridTemplateAreas: '"reserve" "actions"', gridTemplateRows: '1fr 44px', rowGap: .75, pt: .25, minWidth: 0 } }}>
@@ -757,7 +770,7 @@ export default function App() {
             </Box>
             <Box ref={maneuverList} component="ol" aria-label="Maneuver breakdown" sx={{ listStyle: 'none', m: 0, p: 0, '@media (max-height: 500px)': { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } }}>
               {visibleManeuvers.map(({ edge }, index) => {
-                const description = `${edge.label}: ${format.format(edge.deltaV)} m/s · ${basisByEdge.get(edge.id)?.label}. ${basisByEdge.get(edge.id)?.description}${adjustments.has(edge.id) ? ` Original figure ${format.format(adjustments.get(edge.id)!.originalDeltaV)} m/s.` : ''}`
+                const description = `${edge.label}: ${format.format(edge.deltaV)} m/s · ${basisByEdge.get(edge.id)?.label}. ${basisByEdge.get(edge.id)?.description}${adjustments.has(edge.id) ? ` Reference: ${format.format(adjustments.get(edge.id)!.originalDeltaV)} m/s.` : ''}`
                 return <Tooltip key={`${edge.id}:${pageStart + index}`} describeChild disableInteractive enterTouchDelay={350} leaveTouchDelay={3000} title={<span>{description}</span>}>
                   <Box component="li" tabIndex={0} aria-description={description} data-budget-basis={basisByEdge.get(edge.id)?.kind} data-assisted={adjustments.has(edge.id) ? 'true' : undefined} sx={{ display: 'flex', alignItems: 'center', gap: .75, px: 1.5, py: .75, bgcolor: index % 2 === 0 ? '#ffffff05' : undefined, minWidth: 0, '&:focus-visible': { outline: `2px solid ${surfaces.focus}`, outlineOffset: -2 }, [compactBreakdown]: { py: .25, '& .MuiTypography-root': { fontSize: 12, lineHeight: 1.3 } } }}>
                     <Box component="span" sx={{ width: 5, height: 5, flexShrink: 0, borderRadius: '50%', bgcolor: bodiesById.get(nodesById.get(edge.to)?.bodyId ?? '')?.color ?? 'primary.main' }} />

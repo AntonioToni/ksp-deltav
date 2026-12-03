@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { stockPack } from '../src/data/stock'
 import {
   atmosphereButton, atmosphereDialog, chooseAtmosphericBody, chooseLandingMethod,
-  landingInput, landingMethod, openAtmosphere, revealCapture, setCustomLanding, setIdealCapture,
+  landingInput, landingMethod, openAtmosphere, captureSwitch, setCustomLanding, setIdealCapture,
 } from './helpers/atmosphere'
 import { missionModeButton } from './helpers/missionMode'
 
@@ -55,7 +55,7 @@ test('applies, persists, and re-enables the Kerbin atmospheric landing method', 
   await expect(button(page, 'Edit landing and capture at Kerbin')).toHaveCount(0)
   await openAtmosphere(page, 'Kerbin')
   await expect(landingMethod(page, 'reference')).toBeChecked()
-  await expect(await revealCapture(page, 'Kerbin')).not.toBeChecked()
+  await expect(await captureSwitch(page, 'Kerbin')).not.toBeChecked()
   await chooseLandingMethod(page, 'Kerbin', 'atmospheric')
   await apply(page)
   await expect(total(page)).toHaveText('6,840 m/s')
@@ -97,7 +97,7 @@ test('distinguishes custom powered landing values and manual zero from the Kerbi
   await munRoundTrip(page)
   await openAtmosphere(page, 'Kerbin')
   await setCustomLanding(page, 'Kerbin', '150')
-  await expect(await revealCapture(page, 'Kerbin')).not.toBeChecked()
+  await expect(await captureSwitch(page, 'Kerbin')).not.toBeChecked()
   await apply(page)
   await expect(total(page)).toHaveText('6,990 m/s')
   await expect(atmosphereButton(page)).toHaveAttribute('data-assistance-state', 'custom')
@@ -134,7 +134,7 @@ test('retains a custom draft across modes and bodies and identifies an invalid h
   await chooseAtmosphericBody(page, 'Kerbin')
   await chooseAtmosphericBody(page, 'Duna')
   await expect(landingInput(page, 'Duna')).toHaveValue('150')
-  await expect(await revealCapture(page, 'Duna')).toBeChecked()
+  await expect(await captureSwitch(page, 'Duna')).toBeChecked()
 
   await landingInput(page, 'Duna').fill('-1')
   await chooseAtmosphericBody(page, 'Kerbin')
@@ -151,7 +151,7 @@ test('remembers another body atmospheric choice while keeping a manually entered
   await plan(page, 'stock:kerbin:surface', 'stock:duna:surface')
   await openAtmosphere(page, 'Duna')
   await chooseLandingMethod(page, 'Duna', 'atmospheric')
-  await expect(await revealCapture(page, 'Duna')).not.toBeChecked()
+  await expect(await captureSwitch(page, 'Duna')).not.toBeChecked()
   await apply(page)
   await expect(total(page)).toHaveText('5,090 m/s')
   await expect(atmosphereButton(page)).toHaveAttribute('data-assistance-state', 'custom')
@@ -171,22 +171,22 @@ test('remembers another body atmospheric choice while keeping a manually entered
   await expect(summary(page, 'ideal')).toHaveCount(0)
 })
 
-test('stages reference-for-all and Restore recommended defaults separately from Apply and Cancel', async ({ page }) => {
+test('stages reference-for-all and Restore defaults separately from Apply and Cancel', async ({ page }) => {
   await munRoundTrip(page)
   await openAtmosphere(page, 'Kerbin')
-  await atmosphereDialog(page).getByRole('button', { name: 'Use map budgets for all', exact: true }).click()
+  await atmosphereDialog(page).getByRole('button', { name: 'Use map budgets', exact: true }).click()
   await expect(landingMethod(page, 'reference')).toBeChecked()
   await expect(total(page)).toHaveText('6,840 m/s')
   await atmosphereDialog(page).getByRole('button', { name: 'Cancel', exact: true }).click()
   await openAtmosphere(page, 'Kerbin')
   await expect(landingMethod(page, 'atmospheric')).toBeChecked()
-  await atmosphereDialog(page).getByRole('button', { name: 'Use map budgets for all', exact: true }).click()
+  await atmosphereDialog(page).getByRole('button', { name: 'Use map budgets', exact: true }).click()
   await apply(page)
   await expect(total(page)).toHaveText('10,240 m/s')
   await openAtmosphere(page, 'Kerbin')
-  await atmosphereDialog(page).getByRole('button', { name: 'Restore recommended defaults', exact: true }).click()
+  await atmosphereDialog(page).getByRole('button', { name: 'Restore defaults', exact: true }).click()
   await expect(landingMethod(page, 'atmospheric')).toBeChecked()
-  await expect(await revealCapture(page, 'Kerbin')).not.toBeChecked()
+  await expect(await captureSwitch(page, 'Kerbin')).not.toBeChecked()
   await expect(total(page)).toHaveText('10,240 m/s')
   await apply(page)
   await expect(total(page)).toHaveText('6,840 m/s')
@@ -198,10 +198,10 @@ test('keeps narrow-screen footer actions clickable while reset tooltips are visi
   await munRoundTrip(page)
   let appliedTotal = '6,840 m/s'
   for (const step of [
-    { action: 'Use map budgets for all', method: 'reference', save: false, total: '6,840 m/s' },
-    { action: 'Use map budgets for all', method: 'reference', save: true, total: '10,240 m/s' },
-    { action: 'Restore recommended defaults', method: 'atmospheric', save: false, total: '10,240 m/s' },
-    { action: 'Restore recommended defaults', method: 'atmospheric', save: true, total: '6,840 m/s' },
+    { action: 'Use map budgets', method: 'reference', save: false, total: '6,840 m/s' },
+    { action: 'Use map budgets', method: 'reference', save: true, total: '10,240 m/s' },
+    { action: 'Restore defaults', method: 'atmospheric', save: false, total: '10,240 m/s' },
+    { action: 'Restore defaults', method: 'atmospheric', save: true, total: '6,840 m/s' },
   ] as const) {
     await openAtmosphere(page, 'Kerbin')
     await expect(landingMethod(page, appliedTotal === '6,840 m/s' ? 'atmospheric' : 'reference')).toBeChecked()
@@ -230,7 +230,7 @@ test('restores RSS and imported-pack reference budgets without adding the Kerbin
   await apply(page)
   await expect(total(page)).toHaveText('200 m/s')
   await openAtmosphere(page, 'Earth')
-  await atmosphereDialog(page).getByRole('button', { name: 'Restore recommended defaults', exact: true }).click()
+  await atmosphereDialog(page).getByRole('button', { name: 'Restore defaults', exact: true }).click()
   await expect(landingMethod(page, 'reference')).toBeChecked()
   await apply(page)
   await expect(total(page)).toHaveText('9,000 m/s')
@@ -249,7 +249,7 @@ test('restores RSS and imported-pack reference budgets without adding the Kerbin
   await expect(total(page)).toHaveText('0 m/s')
   await expect(atmosphereButton(page)).toHaveAttribute('data-assistance-state', 'custom')
   await openAtmosphere(page, 'Kerbin')
-  await atmosphereDialog(page).getByRole('button', { name: 'Restore recommended defaults', exact: true }).click()
+  await atmosphereDialog(page).getByRole('button', { name: 'Restore defaults', exact: true }).click()
   await expect(landingMethod(page, 'reference')).toBeChecked()
   await apply(page)
   await expect(total(page)).toHaveText('3,400 m/s')
@@ -274,7 +274,7 @@ test('foregrounds applied arrival assumptions before reference settings on a mul
   await expect(kerbinEdit).toHaveCount(0)
   await dunaEdit.click()
   await expect(landingInput(page, 'Duna')).toHaveValue('100')
-  await atmosphereDialog(page).getByRole('button', { name: 'Use map budgets for all', exact: true }).click()
+  await atmosphereDialog(page).getByRole('button', { name: 'Use map budgets', exact: true }).click()
   await apply(page)
   await expect(total(page)).toHaveText('13,080 m/s')
   await expect(dunaEdit).toHaveCount(0)
@@ -351,6 +351,44 @@ test('shows only actual custom landing and capture adjustments while retaining e
   await expect(page.getByTestId('atmospheric-change')).toContainText('1,960')
 })
 
+test('shows matching atmospheric arrows in a non-interactive keyboard tooltip', async ({ page }) => {
+  const launcher = atmosphereButton(page)
+  await launcher.focus()
+  const tooltip = page.getByRole('tooltip')
+  await expect(tooltip).toBeVisible()
+  await expect(tooltip).toContainText('Configure landing and atmospheric capture.')
+  await expect(tooltip).toHaveCSS('pointer-events', 'none')
+  await expect(page.getByRole('note', { name: 'Aerobraking legend' })).toHaveAccessibleDescription(/White arrows mark available.*Neon green arrows mark assistance enabled/)
+  const entries = [
+    { label: 'Available', name: 'White arrow', fill: '#F1F5F9', state: 'possible' },
+    { label: 'Enabled', name: 'Neon green arrow', fill: '#39FF14', state: 'enabled' },
+  ]
+  const legendShape = await tooltip.locator('path').first().getAttribute('d')
+  for (const { label, name, fill, state } of entries) {
+    await expect(tooltip.getByText(label, { exact: true })).toBeVisible()
+    const legendArrow = tooltip.getByRole('img', { name, exact: true }).locator('path')
+    await expect(legendArrow).toHaveAttribute('fill', fill)
+    const mapArrow = page.locator(`[data-aerobraking-state="${state}"] path`).first()
+    await expect(mapArrow).toHaveAttribute('fill', fill)
+    await expect(legendArrow).toHaveAttribute('d', legendShape!)
+    await expect(legendArrow).not.toHaveAttribute('stroke', /.+/)
+  }
+  await page.keyboard.press('Escape')
+  await expect(tooltip).toBeHidden()
+  await expect(launcher).toBeFocused()
+  await launcher.press('Enter')
+  await expect(atmosphereDialog(page)).toBeVisible()
+  const capture = await captureSwitch(page, 'Kerbin')
+  await expect(capture).not.toBeChecked()
+  await expect(capture).toHaveAccessibleDescription('Assume a 0 m/s capture burn.')
+  await capture.focus()
+  await capture.press('Space')
+  await expect(capture).toBeChecked()
+  await expect(landingMethod(page, 'atmospheric')).toBeChecked()
+  await page.keyboard.press('Escape')
+  await expect(launcher).toBeFocused()
+})
+
 test('opens the relevant body from the mission result and supports keyboard method selection', async ({ page }) => {
   await munRoundTrip(page)
   const edit = button(page, 'Edit landing and capture at Kerbin')
@@ -380,7 +418,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }
     await openAtmosphere(page, 'Duna')
     await setCustomLanding(page, 'Duna', '100')
     await setIdealCapture(page, 'Duna')
-    for (const name of ['Apply', 'Cancel', 'Use map budgets for all', 'Restore recommended defaults']) {
+    for (const name of ['Apply', 'Cancel', 'Use map budgets', 'Restore defaults']) {
       await expect(atmosphereDialog(page).getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 })
     }
     const content = atmosphereDialog(page).locator('.MuiDialogContent-root')

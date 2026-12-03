@@ -200,7 +200,7 @@ export default function SignalPathEnvelope({ envelope, radio, mode, alignment, o
         {showDirect && <span><Box component="span" sx={{ color: colors.direct }}>┄</Box> Best sampled direct</span>}
         {(isComparison || envelope.centerKnown) && <span><Box component="span" sx={{ color: colors.block }}>▰</Box> {isComparison ? 'Possible interruption (range or blockage)' : `Possible blockage by ${envelope.centerName}`}</span>}
       </Stack>
-      <Stack direction="row" sx={{ justifyContent: 'space-between', mt: .75, pt: .75, borderTop: '1px solid', borderColor: 'divider', fontSize: 13 }}>
+      <Stack direction="row" sx={{ justifyContent: 'space-between', mt: 1.5, pt: 1.5, borderTop: '1px solid', borderColor: 'divider', fontSize: 13 }}>
         <Typography component="span" sx={{ fontSize: 13, fontWeight: 700 }}>Explore orbital alignment</Typography><output>{alignment}°</output>
       </Stack>
       <Slider min={0} max={360} value={alignment} aria-label="Explore orbital alignment" onChange={(_, value) => { if (typeof value === 'number') onAlignment(value) }}

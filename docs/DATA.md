@@ -231,7 +231,7 @@ maneuvers, rather than treating every arrow as a free transfer.
 ## Optional atmospheric assistance
 
 Open **Landing & Capture** in the header (the landing icon on phones), then
-choose an **Atmospheric body**. Its landing methods and orbital capture settings
+choose a **Celestial body**. Its landing methods and orbital capture settings
 are separate; only supported options appear. Choices apply by body ID to every
 eligible visit, including endpoints, ordered stops, and intermediate layovers.
 Built-in Stock, OPM, and their Kcalbeloh configurations start with **Kerbin
@@ -243,8 +243,7 @@ The default Kerbin landing assumes atmospheric braking and parachutes replace
 the landing engine burn. It does not prove that a craft can survive entry, and
 it does not calculate deorbit or correction burns. Kerbin ascent remains
 **3,400 m/s**, separate encounter-to-orbit capture remains **950 m/s**, and
-combined moon-return transfer figures stay unchanged. Select **Custom powered
-landing** to enter a different budget, or **Use reference map budget** to restore
+combined moon-return transfer figures stay unchanged. Select **Powered landing** to enter a different budget, or **Reference map budget** to restore
 the source's **3,400 m/s** descent placeholder. The default is labeled
 **Atmospheric reentry** in Budget assumptions. An explicit atmospheric landing
 on another body is an atmospheric assumption; an amount entered under Custom,
@@ -257,9 +256,9 @@ budget for Kerbin restores the source-only **10,240 m/s** round trip.
 
 The dialog stages edits: **Apply** saves them and recalculates the mission;
 **Cancel** or Escape discards them. Switching bodies or landing methods keeps
-the draft, including a custom value you entered. **Use map budgets for all**
+the draft, including a custom value you entered. **Use map budgets**
 turns off all landing overrides and capture choices, restoring original costs.
-**Restore recommended defaults** instead restores the active pack's starting
+**Restore defaults** instead restores the active pack's starting
 assumptions, including the Kerbin preset where supported. It does not enable
 atmospheric landings in RSS or imported packs. Both actions edit the draft until
 you choose **Apply**; individual bodies remain configurable separately.
@@ -278,21 +277,21 @@ these notices. Budget assumptions and the maneuver breakdown retain the
 distinction between original costs, atmospheric assumptions, and personal inputs,
 including manually entered zero landing budgets.
 
-- **Orbital capture → Use atmospheric capture (0 m/s)** sets separate same-body inward `capture`
+- **Atmospheric capture** sets separate same-body inward `capture`
   segments to zero,
   including encounter → high ellipse/low orbit and high ellipse → low orbit.
   This is an optimistic lower bound on powered burns, not a calculated entry
   trajectory. Capture cleanup burns are excluded and must be planned separately.
   A percentage reserve does not calculate them and adds nothing to a zero budget.
-- **Atmospheric landing (0 m/s)** replaces an eligible same-body low-orbit →
+- **Atmospheric landing** replaces an eligible same-body low-orbit →
   surface `descent` with zero engine-burn Delta-V. It is selected automatically
   only for the supported built-in Kerbin preset. On other bodies it is an
   explicit choice, not a claim that every craft can land without engines.
-- **Custom powered landing** replaces the same supported descent with the
+- **Powered landing** replaces the same supported descent with the
   amount you enter, from **0 to 1,000,000 m/s**, including zero. A higher amount
   can increase the original budget. Selecting the atmospheric method and then
   returning to Custom retains your value while editing.
-- **Use reference map budget** removes that body's landing override and uses
+- **Reference map budget** removes that body's landing override and uses
   its original eligible descent costs. Available source figures are shown in
   the dialog. They come from the active pack, including author-supplied budgets
   in imported packs; they are not inferred from another body or hardcoded to
