@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useMemo, useState } from 'react'
 import { keyframes } from '@emotion/react'
-import { Box, Button, decomposeColor, getContrastRatio, IconButton, ListSubheader, MenuItem, TextField, Tooltip, Typography } from '@mui/material'
+import { Box, Button, IconButton, ListSubheader, MenuItem, TextField, Tooltip, Typography } from '@mui/material'
 import AddRounded from '@mui/icons-material/AddRounded'
 import RemoveRounded from '@mui/icons-material/RemoveRounded'
 import FitScreenRounded from '@mui/icons-material/FitScreenRounded'
@@ -35,19 +35,9 @@ const stateNames: Record<NodeKind, string> = { surface: 'Land', orbit: 'Orbit', 
 const originColor = '#73c8fa'
 const destinationColor = '#e7bd7b'
 const waypointColor = '#8fcdbd'
-const connectionOpacity = { idle: 0.68, inactive: 0.46, selected: 0.98 }
-const canvasChannels = decomposeColor(surfaces.canvas).values
+const connectionOpacity = { idle: 0.68, inactive: 0.40, selected: 0.95 }
 const saturatedStroke = (color: string) => `hsl(from ${color} h calc(s * 1.24) l / alpha)`
-
-function aerobrakingFill(connection: string, opacity: number, applied: boolean) {
-  const { values } = decomposeColor(connection)
-  const visibility = opacity * (values[3] ?? 1)
-  const blended = canvasChannels.map((channel, index) => channel + (values[index]! - channel) * visibility)
-  const stroke = `rgb(${blended.join(', ')})`
-  const light = applied ? '#4ef4ba' : '#e0e8f4'
-  const dark = applied ? '#053329' : '#101829'
-  return getContrastRatio(light, stroke) >= 3 ? light : dark
-}
+const aerobrakingArrow = 'M -7 -6 L 7 0 L -7 6 Z'
 const noWaypoints: readonly string[] = []
 const noAdjustments: ReadonlyMap<string, AtmosphericAdjustment> = new Map()
 const connectionKey = (from: string, to: string) => JSON.stringify([from, to].sort())
@@ -127,8 +117,6 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
     return indexes
   }, [waypointIds])
   const routeEdges = useMemo(() => new Set(route?.status === 'success' ? route.legs.map(leg => leg.edge.id) : []), [route])
-  const flownConnections = useMemo(() => new Map(route?.status === 'success'
-    ? route.legs.map(({ edge }) => [connectionKey(edge.from, edge.to), edge]) : []), [route])
   const routeNodes = useMemo(() => new Set(route?.status === 'success' ? route.nodeIds : []), [route])
   const aerobrakingEdges = useMemo(() => getAerobrakingEdges(visiblePack), [visiblePack])
   const connectionGroups = useMemo(() => {
@@ -330,7 +318,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           },
         }}
       >
-        <desc id={`${prefix}-map-description`}>Select a surface, orbit, reference or flyby point for your mission. Use the map zoom buttons, scroll over the map, or pinch to zoom. Drag to pan. Bright lines mark your route. Neutral arrows mark possible atmospheric braking. Green arrows mark atmospheric assistance applied to the mission.{underpasses.size > 0 ? ' Gaps at crossings indicate separate transfer lines.' : ''}</desc>
+        <desc id={`${prefix}-map-description`}>Select a surface, orbit, reference or flyby point for your mission. Use the map zoom buttons, scroll over the map, or pinch to zoom. Drag to pan. Bright lines mark your route. Outlined arrows mark possible atmospheric braking. Solid green arrows mark atmospheric assistance applied to the mission.{underpasses.size > 0 ? ' Gaps at crossings indicate separate transfer lines.' : ''}</desc>
         {underpasses.size > 0 && <defs>
           {[...underpasses].map(([id, points]) => <mask key={id} id={`${prefix}-underpass-${id}`} maskUnits="userSpaceOnUse"
             x={0} y={0} width={layout.width} height={layout.height} data-map-underpass={id}>
@@ -418,8 +406,6 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           if (!arrow) return null
           const selected = routeEdges.has(edge.id)
           const applied = appliedAerobraking.has(edge.id)
-          const strokeEdge = flownConnections.get(connectionKey(edge.from, edge.to))
-          const arrowFill = aerobrakingFill(edgeColor(strokeEdge ?? edge), strokeEdge ? connectionOpacity.selected : backgroundConnectionOpacity, applied)
           const state = applied ? 'applied' : 'possible'
           const label = `Atmospheric braking ${state}: ${nodeById.get(edge.from)?.label} → ${nodeById.get(edge.to)?.label}`
           const adjustment = adjustments.get(edge.id)
@@ -434,7 +420,8 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
               aria-description={help} data-assisted={applied ? 'true' : undefined}
               data-aerobraking-state={state} data-aerobraking-edge={edge.id} data-from={edge.from} data-to={edge.to} data-selected={selected ? 'true' : 'false'}
               transform={`translate(${arrow.x} ${arrow.y}) rotate(${arrow.angle})`}>
-              <path d="M -7 -6 L 7 0 L -7 6 Z" fill={arrowFill} />
+              <path d={aerobrakingArrow} fill="none" stroke={surfaces.canvas} strokeWidth={applied ? 2 : 3.2} strokeLinejoin="round" />
+              <path d={aerobrakingArrow} fill={applied ? '#64e6b8' : 'none'} stroke={applied ? 'none' : '#e0e8f4'} strokeWidth={1.5} pointerEvents="all" strokeLinejoin="round" />
             </g>
           </Tooltip>
         })}

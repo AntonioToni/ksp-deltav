@@ -12,13 +12,20 @@ export function expectedMission(pack: PlanetPack, start: string, end: string, mo
 }
 
 /** Check every row on every page, then navigate back to the first page. */
-export async function expectBreakdownPages(page: Page, pack: PlanetPack, journey: SuccessfulRoute, pageSize = 8) {
+export async function expectBreakdownPages(page: Page, pack: PlanetPack, journey: SuccessfulRoute, pageLimit = 8) {
   const panel = page.getByRole('region', { name: 'Maneuver breakdown panel', exact: true })
   const rows = panel.getByRole('list', { name: 'Maneuver breakdown', exact: true }).getByRole('listitem')
   const previous = page.getByRole('button', { name: 'Previous maneuvers', exact: true })
   const next = page.getByRole('button', { name: 'Next maneuvers', exact: true })
   const position = page.getByTestId('maneuver-position')
   const missionTotal = await page.getByTestId('route-total').innerText()
+  // Capacity follows the measured space. Verify that every page stays fully
+  // visible and that paging still covers the entire journey in order.
+  await expect(rows.first()).toBeVisible()
+  const pageSize = await rows.count()
+  expect(pageSize).toBeGreaterThan(0)
+  expect(pageSize).toBeLessThanOrEqual(pageLimit)
+  expect(pageSize).toBeLessThanOrEqual(journey.legs.length)
   const pages = Math.ceil(journey.legs.length / pageSize)
   expect(pages).toBeGreaterThanOrEqual(1)
   const nodes = new Map(pack.nodes.map(node => [node.id, node]))
@@ -69,4 +76,5 @@ export async function expectBreakdownPages(page: Page, pack: PlanetPack, journey
     await previous.click()
     await inspect(index)
   }
+  return pageSize
 }

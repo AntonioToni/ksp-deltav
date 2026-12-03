@@ -44,6 +44,7 @@ for (const { viewport, fallbackFont } of [
     const map = page.locator('[data-map-viewport]')
     const height = async () => [(await footer.boundingBox())?.height, (await map.boundingBox())?.height]
     const initial = await height()
+    await expect(footer).not.toContainText(/Select an origin on the map/)
     const unchanged = async () => expect(await height()).toEqual(initial)
     const stops = page.getByRole('button', { name: 'Stops (0)', exact: true })
     const clear = page.getByRole('button', { name: 'Clear route', exact: true })
@@ -65,6 +66,7 @@ for (const { viewport, fallbackFont } of [
       expect(reserve.y).toBeGreaterThan(stopsBox.y + stopsBox.height)
     }
     await page.locator('[data-node-id="stock:kerbin:surface"]').press('Enter')
+    await expect(footer).not.toContainText(/Select a destination on the map/)
     await expect(destination).toHaveCSS('border-top-color', 'rgb(231, 189, 123)')
     await expect(destination).toHaveCSS('border-left-width', '1px')
     await expect(origin).toHaveCSS('border-top-color', 'rgb(41, 53, 72)')
@@ -77,7 +79,7 @@ for (const { viewport, fallbackFont } of [
     await unchanged()
     await page.getByRole('button', { name: 'Swap origin and destination' }).click()
     await unchanged()
-    await expect(page.getByTestId('route-status')).toContainText('Atmospheric braking')
+    await expect(page.getByRole('button', { name: 'Edit landing and capture at Kerbin' })).toHaveAccessibleDescription(/Atmospheric braking/)
     await expect(page.getByTestId('atmospheric-reference')).toBeInViewport({ ratio: 1 })
     await page.getByRole('button', { name: 'Round trip', exact: true }).click()
     await unchanged()

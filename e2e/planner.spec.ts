@@ -179,7 +179,7 @@ test('keeps the atmospheric landing assumption available as a compact note', asy
   await state(page, 'kerbin', 'orbit').click()
   await state(page, 'kerbin', 'surface').click()
   await expect(page.getByTestId('route-total')).toHaveText('0 m/s')
-  await expect(page.getByTestId('route-status')).toContainText(/Kerbin.*0 m\/s/i)
+  await expect(page.getByRole('button', { name: 'Edit landing and capture at Kerbin' })).toHaveAccessibleDescription(/Kerbin.*0 m\/s/i)
 })
 
 test('shows atmospheric braking opportunities independently of the selected route without changing its budget', async ({ page }) => {

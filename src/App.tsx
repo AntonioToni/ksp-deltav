@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   Box, Button, IconButton, Paper, Popper, Slider, Stack, Tab, Tabs,
   ToggleButton, ToggleButtonGroup, Tooltip, Typography, useMediaQuery,
@@ -46,6 +46,7 @@ import { surfaces } from './theme'
 import { phone, phoneStyles, shortLandscape } from './responsive'
 
 const format = new Intl.NumberFormat('en-US')
+const breakdownGap = 8
 const compactBreakdown = '@media (max-height: 500px), (max-width: 699px) and (max-height: 650px)'
 const landscapeStyles = `@media ${shortLandscape}`
 const selectorGroupStyles = {
@@ -98,6 +99,7 @@ const routeAction = {
 export default function App() {
   const compactDetails = useMediaQuery('(max-width: 699px), (max-height: 750px)')
   const phoneBreakdown = useMediaQuery(phone)
+  const shortBreakdown = useMediaQuery('(min-width: 600px) and (max-height: 500px)')
   const [customPackState, setCustomPackState] = useState(() => {
     try { return readCustomPacks(window.localStorage) }
     catch { return { packs: [] as PlanetPack[], warning: 'Browser storage is unavailable. Imported packs will work for this session; export a copy to keep them.' } }
@@ -148,6 +150,10 @@ export default function App() {
   const header = useRef<HTMLElement>(null)
   const [breakdownAnchor, setBreakdownAnchor] = useState<HTMLDivElement | null>(null)
   const breakdownToggle = useRef<HTMLButtonElement>(null)
+  const [breakdownPanel, setBreakdownPanel] = useState<HTMLDivElement | null>(null)
+  const maneuverList = useRef<HTMLOListElement>(null)
+  const maneuverPager = useRef<HTMLDivElement>(null)
+  const [fittedManeuvers, setFittedManeuvers] = useState(Infinity)
   const breakdownPosition = useMemo(() => breakdownAnchor ? {
     contextElement: breakdownAnchor,
     getBoundingClientRect: () => {
@@ -176,8 +182,40 @@ export default function App() {
   const stages = route?.status === 'success' ? showingReturn ? route.returnStages : route.outboundStages : []
   const stageIndex = Math.min(breakdownStage, Math.max(0, stages.length - 1))
   const activeLeg = stages[stageIndex] ?? activeJourney
-  const pageSize = compactDetails || isCustomPack || (activeLeg?.legs.length ?? 0) > 17 ? 8 : activeLeg?.legs.length || 1
-  const pageCount = Math.ceil((activeLeg?.legs.length ?? 0) / pageSize)
+  const maneuverCount = activeLeg?.legs.length ?? 0
+  const pageLimit = compactDetails || isCustomPack || maneuverCount > 17 ? 8 : maneuverCount || 1
+  const pagerHeight = phoneBreakdown ? 45 : 37
+  const pageSize = Math.min(pageLimit, fittedManeuvers)
+  const pageCount = Math.ceil(maneuverCount / pageSize)
+  useLayoutEffect(() => {
+    const panel = breakdownPanel
+    const list = maneuverList.current
+    if (!showBreakdown || !panel || !list || !breakdownAnchor) return
+    const fitPage = () => {
+      const rowHeight = list.firstElementChild?.getBoundingClientRect().height
+      if (!rowHeight) return
+      const headerBottom = header.current?.getBoundingClientRect().bottom ?? 0
+      const available = breakdownAnchor.getBoundingClientRect().top - headerBottom - 2 * breakdownGap
+      const columns = getComputedStyle(list).display === 'grid' ? 2 : 1
+      const panelBorder = panel.offsetHeight - panel.clientHeight
+      const chromeHeight = panel.scrollHeight + panelBorder - list.offsetHeight - (maneuverPager.current?.offsetHeight ?? 0)
+      const listRoom = available - chromeHeight
+      // Account for the pager only if the complete journey cannot fit on one page.
+      const needsPager = maneuverCount > pageLimit || Math.ceil(maneuverCount / columns) * rowHeight > listRoom
+      const fittedRows = Math.floor((listRoom - (needsPager ? pagerHeight : 0) - 1) / rowHeight)
+      setFittedManeuvers(Math.max(1, fittedRows * columns))
+    }
+    const observer = new ResizeObserver(fitPage)
+    observer.observe(panel)
+    observer.observe(list)
+    observer.observe(breakdownAnchor)
+    window.addEventListener('resize', fitPage)
+    fitPage()
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', fitPage)
+    }
+  }, [showBreakdown, breakdownPanel, breakdownAnchor, activeLeg, maneuverCount, pageLimit, pagerHeight])
   const pageIndex = Math.min(breakdownPage, Math.max(0, pageCount - 1))
   const pageStart = pageIndex * pageSize
   const visibleManeuvers = activeLeg?.legs.slice(pageStart, pageStart + pageSize) ?? []
@@ -189,9 +227,6 @@ export default function App() {
   const budgetText = budget ? format.format(budget.totalDeltaV) : ''
   // Reserve enough width for tabular digits, separators, and the smaller unit.
   const budgetTextWidth = [...budgetText].reduce((width, char) => width + (/\d/.test(char) ? .58 : .3), 1.5)
-  const hasAtmosphericLanding = route?.status === 'success' && route.legs.some(({ edge }) =>
-    edge.kind === 'descent' && bodiesById.get(nodesById.get(edge.to)?.bodyId ?? '')?.hasAtmosphere,
-  )
   const directTransferCount = route?.status === 'success' ? route.legs.filter(({ edge }) => edge.directTransfer).length : 0
   const hubName = bodiesById.get(pack.transferHubBodyId ?? '')?.name ?? 'the reference planet'
   const referenceStops = route?.status === 'success'
@@ -199,8 +234,8 @@ export default function App() {
   const hasLayover = referenceStops.length > 0 || route?.status === 'success' && [...route.outboundStages, ...route.returnStages].some(leg => leg.legs.filter(({ edge }) =>
     edge.kind === 'transfer' && nodesById.get(edge.from)?.kind === 'encounter' && nodesById.get(edge.to)?.kind === 'encounter',
   ).length > 1)
-  const layoverNotice = referenceStops.length > 0
-    ? `Map route via ${referenceStops.map(node => node.label).join(', ')}; other transfers may use less Δv.`
+  const layoverSummary = referenceStops.length > 0
+    ? `Map route via ${referenceStops.map(node => node.label).join(', ')}`
     : isCustomPack || pack.mapRegions ? 'Includes intermediate transfers.' : `Includes an intermediate transfer via ${hubName}.`
   const hasUnpricedLinks = (pack.unpricedConnections?.length ?? 0) > 0
   const needsLinkAllowances = useMemo(() => hasUnpricedLinks && route?.status === 'unreachable'
@@ -231,7 +266,7 @@ export default function App() {
     ?? atmosphericContexts.find(context => context.landingCount > 0) ?? atmosphericContexts[0]
   const estimateNotices = [
     ...(unavailableInterstellarNotice ? [unavailableInterstellarNotice] : []),
-    ...(hasLayover ? [layoverNotice] : []),
+    ...(hasLayover ? [referenceStops.length > 0 ? `${layoverSummary}; other transfers may use less Δv.` : layoverSummary] : []),
     ...(referenceStops.length > 0 ? ['The route uses the orbit stops available in this pack. Direct transfers between moons of different planets, meetings on the same orbital path, or transfers between moons orbiting in opposite directions can need a different calculation. An orbit stop shown here is part of this estimate; other flight plans may avoid it.'] : []),
     ...(directTransferCount > 0 ? [
       isCustomPack
@@ -435,20 +470,9 @@ export default function App() {
     setBreakdown('closed')
   }
 
-  const arrivalNotice = primaryAtmosphericContext
-    ? (() => {
-        const { body, landingCount, landingDeltaV, captureCount, captureDeltaV } = primaryAtmosphericContext
-        const choice = atmosphericPlan.find(option => option.bodyId === body.id)
-        const landingMethod = choice?.landingPreset || choice?.landingMethod === 'atmospheric' ? 'Atmospheric braking' : 'Powered landing'
-        const parts = [
-          ...(landingCount ? [`${landingMethod} ${format.format(landingDeltaV)} m/s`] : []),
-          ...(captureCount ? [`${landingCount ? 'capture' : 'Atmospheric braking'} ${format.format(captureDeltaV)} m/s`] : []),
-        ]
-        return `${body.name} · ${parts.join(' · ')}${atmosphericContexts.length > 1 ? ` · +${atmosphericContexts.length - 1} more` : ''}`
-      })()
-    : null
   const routeFeatures = [
-    ...(directTransferCount > 0 ? [`${directTransferCount} ${isCustomPack ? 'pack-supplied' : 'calculated'} direct transfer${directTransferCount === 1 ? '' : 's'}`] : []),
+    ...(hasLayover ? [layoverSummary]
+      : directTransferCount > 0 ? [`${directTransferCount} ${isCustomPack ? 'pack-supplied' : 'calculated'} direct transfer${directTransferCount === 1 ? '' : 's'}`] : []),
     ...(usesLinkAllowances ? ['Includes your link allowances'] : []),
   ]
   const status = selection === 'stop' ? `Select stop ${waypointIds.length + 1} on the map. Escape cancels.`
@@ -456,8 +480,24 @@ export default function App() {
       : route?.status === 'invalid' || route?.status === 'unreachable' ? route.message
         : route?.status === 'success' && route.legs.length === 0 ? 'No maneuvers required.'
           : route?.status === 'success'
-            ? [arrivalNotice ?? `${route.legs.length} maneuver${route.legs.length === 1 ? '' : 's'}`, ...routeFeatures, ...(hasLayover ? [layoverNotice] : [])].join(' · ')
-            : `Select ${selection === 'start' ? 'an origin' : 'a destination'} on the map.`)
+            ? routeFeatures.join(' · ')
+            : '')
+
+  const legNavigation = activeLeg && stages.length > 1 && <Stack direction="row" sx={{ alignItems: 'center', px: shortBreakdown ? 0 : 1.5, gap: .5, borderBottom: shortBreakdown ? 0 : '1px solid', borderColor: 'divider' }}>
+    <IconButton aria-label="Previous stage" disabled={stageIndex === 0} onClick={() => { setBreakdownStage(stageIndex - 1); setBreakdownPage(0) }} sx={breakdownNavigation}><ChevronLeftRounded sx={{ fontSize: 22 }} /></IconButton>
+    <Typography component="output" data-testid="stage-position" aria-live="polite" sx={{ fontSize: 13, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>Leg {stageIndex + 1} of {stages.length}</Typography>
+    <IconButton aria-label="Next stage" disabled={stageIndex === stages.length - 1} onClick={() => { setBreakdownStage(stageIndex + 1); setBreakdownPage(0) }} sx={breakdownNavigation}><ChevronRightRounded sx={{ fontSize: 22 }} /></IconButton>
+    <Typography component="output" data-testid="stage-total" sx={{ ml: 'auto', color: 'text.secondary', fontSize: 13, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{format.format(activeLeg.totalDeltaV)} m/s</Typography>
+  </Stack>
+
+  const tripTabsInHeader = shortBreakdown && stages.length === 1
+  const tripTabs = roundTrip && <Box sx={{ display: 'flex', alignItems: 'center', borderBottom: tripTabsInHeader ? 0 : '1px solid', borderColor: 'divider' }}>
+    <Tabs aria-label="Trip leg" value={breakdownLeg} onChange={(_, value: 'outbound' | 'return') => { setBreakdownLeg(value); setBreakdownStage(0); setBreakdownPage(0) }} sx={{ minHeight: 36, flex: 1, '& .MuiTab-root': { minHeight: 36, minWidth: 72, py: .25, px: 1.25, fontSize: 13, textTransform: 'none', [phoneStyles]: { minHeight: 44 } } }}>
+      <Tab id="outbound-trip-tab" aria-controls="trip-breakdown-panel" value="outbound" label="Outbound" />
+      <Tab id="return-trip-tab" aria-controls="trip-breakdown-panel" value="return" label="Return" />
+    </Tabs>
+    <Typography data-testid="leg-total" sx={{ px: 1.5, fontSize: 13, whiteSpace: 'nowrap', color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{format.format(activeJourney?.totalDeltaV ?? 0)} m/s</Typography>
+  </Box>
 
   return (
     <Box sx={{ width: '100%', height: '100dvh', display: 'grid', gridTemplateRows: '52px minmax(0, 1fr) auto', overflow: 'hidden', '@media (max-height: 500px)': { gridTemplateRows: '42px minmax(0, 1fr) auto' },
@@ -478,8 +518,8 @@ export default function App() {
           </Box>
         </Stack>
         <Stack direction="row" spacing={{ xs: .5, sm: 1 }} sx={{ alignItems: 'center', minWidth: 0, flexShrink: 0, [phoneStyles]: { '& > :not(style) ~ :not(style)': { ml: .25 } } }}>
-          <Tooltip disableInteractive title={`${assistanceState === 'default' ? 'Using the built-in Kerbin landing default.' : assistanceState === 'custom' ? 'Using your landing or capture choices.' : 'Using reference arrival budgets.'} Choose atmospheric landing, a custom engine-burn budget, or atmospheric orbital capture. Neutral arrows show possible braking. Green arrows show assistance used in the mission.`}>
-            <Box role="note" aria-label="Aerobraking legend" aria-description="Neutral arrows show possible atmospheric braking. Green arrows show atmospheric assistance used in the mission.">
+          <Tooltip disableInteractive title={`${assistanceState === 'default' ? 'Using the built-in Kerbin landing default.' : assistanceState === 'custom' ? 'Using your landing or capture choices.' : 'Using reference arrival budgets.'} Choose atmospheric landing, a custom engine-burn budget, or atmospheric orbital capture. Outlined arrows show possible braking. Solid green arrows show assistance used in the mission.`}>
+            <Box role="note" aria-label="Aerobraking legend" aria-description="Outlined arrows show possible atmospheric braking. Solid green arrows show atmospheric assistance used in the mission.">
             <Button aria-label="Landing & Capture" aria-haspopup="dialog" aria-expanded={showAtmosphere} data-assistance-state={assistanceState} onClick={() => openAtmosphere()} sx={{ ...headerButton, color: assistanceState === 'custom' ? 'primary.light' : 'text.primary', bgcolor: assistanceState === 'custom' ? surfaces.selected : undefined }}>
               <ParaglidingRounded sx={{ fontSize: 18 }} />
               <Box component="span">
@@ -512,8 +552,8 @@ export default function App() {
               <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>GitHub</Box>
             </Button>
           </Tooltip>
-          <Typography variant="caption" color="text.secondary" aria-description={pack.name} sx={{ display: { xs: 'none', sm: 'block' }, minWidth: 0, fontSize: 13, whiteSpace: 'nowrap', maxWidth: { sm: 140, md: 200 }, overflow: 'hidden', textOverflow: 'ellipsis' }}>{pack.shortName ?? pack.name} - KSP 1</Typography>
-          <Tooltip disableInteractive title="Model assumptions and data sources"><IconButton aria-label="Model assumptions and data sources" size="small" sx={{ width: 38, height: 38, [phoneStyles]: { width: 44, height: 44 } }} onClick={() => openInfo('sources')}><InfoOutlined sx={{ fontSize: 19 }} /></IconButton></Tooltip>
+          <Typography variant="caption" color="text.secondary" aria-description={pack.name} sx={{ display: { xs: 'none', sm: 'block' }, minWidth: 0, fontSize: { sm: 13, md: 14 }, fontWeight: 500, whiteSpace: 'nowrap', maxWidth: { sm: 140, md: 210 }, overflow: 'hidden', textOverflow: 'ellipsis' }}>{pack.shortName ?? pack.name} - KSP 1</Typography>
+          <Tooltip disableInteractive title="Model assumptions and data sources"><IconButton aria-label="Model assumptions and data sources" size="small" sx={{ width: 38, height: 38, [phoneStyles]: { width: 44, height: 44 } }} onClick={() => openInfo('sources')}><InfoOutlined sx={{ fontSize: 21, [landscapeStyles]: { fontSize: 20 } }} /></IconButton></Tooltip>
         </Stack>
         </Box>
       </Box>
@@ -541,7 +581,7 @@ export default function App() {
           [desktopDock]: {
             gridTemplateColumns: 'minmax(0, 1fr) minmax(215px, .62fr) clamp(180px, 16vw, 220px)',
             gridTemplateAreas: '"selectors actions budget" "mission reserve budget"',
-            px: desktopDockInset,
+            px: desktopDockInset, pb: .125,
           },
           [compactBreakdown]: { pt: .25, pb: .125, rowGap: .5 },
           '@media (max-height: 500px)': { pt: .25, columnGap: 1.5 },
@@ -648,8 +688,8 @@ export default function App() {
             }}>
               {budget ? budgetText : '—'} <Box component="span" sx={{ fontSize: '.55em', color: 'text.secondary', [portraitDock]: { lineHeight: 1 } }}>m/s</Box>
             </Typography>
-            <Typography sx={{ minHeight: '2lh', fontSize: 12, lineHeight: 1.25, color: 'text.secondary', fontVariantNumeric: 'tabular-nums', [wideDock]: { minHeight: '1lh' }, '@container (max-width: 180px)': { minHeight: '2lh' }, [portraitDock]: { lineHeight: 1.15, width: '100%', alignContent: 'center' } }}>
-              {budget ? <><Box component="span" data-testid="route-base" sx={{ whiteSpace: 'nowrap' }}>{format.format(budget.baseDeltaV)} base</Box>{' '}<Box component="span" data-testid="route-margin" sx={{ whiteSpace: 'nowrap' }}>+ {format.format(budget.extraDeltaV)} reserve</Box></> : 'Select two states'}
+            <Typography sx={{ minHeight: '2lh', fontSize: 12, lineHeight: 1.25, color: 'text.secondary', fontVariantNumeric: 'tabular-nums', [wideDock]: { minHeight: '1lh' }, '@container (max-width: 180px)': { minHeight: '2lh' }, [portraitDock]: { minHeight: '1lh', lineHeight: 1.15, width: '100%', alignContent: 'center', '@container (max-width: 150px)': { minHeight: '2lh' } } }}>
+              {budget ? <><Box component="span" data-testid="route-base" sx={{ whiteSpace: 'nowrap' }}>{format.format(budget.baseDeltaV)} base</Box>{' '}<Box component="span" data-testid="route-margin" sx={{ whiteSpace: 'nowrap' }}>+ {format.format(budget.extraDeltaV)} reserve</Box></> : null}
             </Typography>
             <Button ref={breakdownToggle} size="small" aria-expanded={showBreakdown} aria-controls="maneuver-breakdown-panel"
               endIcon={<ExpandMoreRounded sx={{ fontSize: '16px !important', transform: showBreakdown ? 'rotate(180deg)' : undefined }} />}
@@ -659,29 +699,34 @@ export default function App() {
             </Button>
           </Box>
         </Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: .5, px: { xs: 1.25, sm: 2.5 }, pb: .75, [phoneStyles]: { pb: .375 }, [desktopDock]: { px: desktopDockInset, pb: .5 } }}>
-          <Box sx={{ flex: '1 1 0', display: 'flex', alignItems: 'center', columnGap: 1, minWidth: 0, minHeight: 44, [phoneStyles]: { flexBasis: '100%' }, [narrowDock]: { minHeight: 58 } }}>
-            <Box role={selection !== 'stop' && (hasAtmosphericLanding || route?.status === 'invalid' || route?.status === 'unreachable') ? 'alert' : 'status'}
-              aria-description={atmosphericComparison && selection !== 'stop' ? atmosphericComparison : undefined}
-              sx={{ minWidth: 0, color: selection === 'stop' || primaryAtmosphericContext ? '#92d5c6' : 'text.secondary', [desktopDock]: { display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 1.5 } }}>
-              <Typography data-testid="route-status" sx={routeStatusText}>{status}</Typography>
-              {atmosphericDifference !== null && referenceRoute?.status === 'success' && selection !== 'stop' && <Typography sx={{ ...routeStatusText, fontVariantNumeric: 'tabular-nums' }}>
-                <Box component="span" data-testid="atmospheric-change" sx={{ whiteSpace: 'nowrap' }}>{atmosphericDifference > 0 ? '+' : ''}{format.format(atmosphericDifference)} m/s</Box> vs <Box component="span" data-testid="atmospheric-reference" sx={{ whiteSpace: 'nowrap' }}>{format.format(referenceRoute.totalDeltaV)} m/s</Box> reference
-              </Typography>}
-            </Box>
-            {primaryAtmosphericContext && selection !== 'stop' && <Button aria-label={`Edit landing and capture at ${primaryAtmosphericContext.body.name}`} aria-description={atmosphericContexts.map(context => context.label).join('; ')}
-              onClick={() => openAtmosphere(primaryAtmosphericContext.body.id)} sx={{ flexShrink: 0, minWidth: 44, minHeight: 32, px: .5, py: 0, gap: .5, fontSize: 12, [phoneStyles]: { minHeight: 44 } }}>
-              Edit<EditOutlined sx={{ fontSize: 14 }} />
-            </Button>}
-          </Box>
-          {needsLinkAllowances ? <Button size="small" color="secondary" onClick={() => setShowAllowances(true)} sx={{ minHeight: 20, minWidth: 0, px: .25, py: 0, fontSize: 11, whiteSpace: 'nowrap' }}>Link allowances</Button>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: { xs: 1.25, sm: 2.5 }, minHeight: 22,
+          [desktopDock]: { px: desktopDockInset }, [narrowDock]: { gap: .5 },
+        }}>
+          <Typography role={route?.status === 'invalid' || route?.status === 'unreachable' ? 'alert' : 'status'}
+            data-testid="route-status" sx={{ ...routeStatusText, flex: 1, minWidth: 0, minHeight: '1lh', color: selection === 'stop' ? '#92d5c6' : 'text.secondary' }}>
+            {status}
+          </Typography>
+          {needsLinkAllowances ? <Button size="small" color="secondary" onClick={() => setShowAllowances(true)} sx={{ minHeight: 28, minWidth: 0, p: 0, fontSize: 12, whiteSpace: 'nowrap' }}>Link allowances</Button>
             : pack.dataNotice && <Button size="small" color="secondary" onClick={() => openInfo('sources')} aria-description={pack.dataNotice} sx={{ minHeight: 18, minWidth: 0, maxWidth: isCustomPack ? '40%' : pack.mapRegions ? '45%' : undefined, flexShrink: 0, p: 0, fontSize: 10, lineHeight: 1.5, [phoneStyles]: { display: isCustomPack ? undefined : 'none' } }}><Box component="span" sx={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{pack.dataNotice}</Box></Button>}
+          {primaryAtmosphericContext && atmosphericDifference !== null && referenceRoute?.status === 'success' && selection !== 'stop' && <Box role="group" aria-label="Landing and capture budget" sx={{ display: 'flex', flexShrink: 0, maxWidth: '100%', color: '#92d5c6' }}>
+            <Tooltip describeChild title={atmosphericContexts.map(context => context.label).join('. ')}>
+              <Button aria-label={`Edit landing and capture at ${primaryAtmosphericContext.body.name}`}
+                aria-description={`${atmosphericContexts.map(context => context.label).join('. ')}. ${atmosphericComparison}`}
+                onClick={() => openAtmosphere(primaryAtmosphericContext.body.id)}
+                sx={{ minWidth: 0, minHeight: 22, p: 0, gap: .5, color: 'inherit', fontSize: 12, fontVariantNumeric: 'tabular-nums', lineHeight: 1.2, '&:hover': { color: 'text.primary' } }}>
+                <Box component="span">
+                  <Box component="span" data-testid="atmospheric-change" sx={{ whiteSpace: 'nowrap' }}>{atmosphericDifference > 0 ? '+' : ''}{format.format(atmosphericDifference)} m/s</Box> vs <Box component="span" data-testid="atmospheric-reference" sx={{ whiteSpace: 'nowrap' }}>{format.format(referenceRoute.totalDeltaV)} m/s</Box> reference
+                </Box>
+                <EditOutlined sx={{ fontSize: 15 }} />
+              </Button>
+            </Tooltip>
+          </Box>}
         </Box>
         </Box>
       </Box>
 
       <Popper role="presentation" open={showBreakdown} anchorEl={breakdownPosition} placement="top-end" popperOptions={{ strategy: 'fixed' }} modifiers={[
-        { name: 'offset', options: { offset: [0, 8] } },
+        { name: 'offset', options: { offset: [0, breakdownGap] } },
         { name: 'preventOverflow', options: { padding: 8 } },
         { name: 'flip', enabled: !phoneBreakdown },
         {
@@ -689,43 +734,34 @@ export default function App() {
           fn: ({ state }) => {
             // Keep the header and dock reachable when the maneuver list scrolls.
             const headerBottom = header.current?.getBoundingClientRect().bottom ?? 0
-            const availableHeight = state.rects.reference.y - headerBottom - 16
+            const availableHeight = state.rects.reference.y - headerBottom - 2 * breakdownGap
             state.elements.popper.style.setProperty('--breakdown-height', `${Math.max(0, availableHeight)}px`)
             state.rects.popper.height = state.elements.popper.offsetHeight
           },
         },
       ]} sx={{ zIndex: 1200 }}>
-        <Paper id="maneuver-breakdown-panel" role="region" aria-label="Maneuver breakdown panel" sx={{ width: 'min(420px, calc(100vw - 16px))', borderRadius: 1.5, overflowY: 'auto', maxHeight: 'var(--breakdown-height)', overscrollBehaviorY: 'contain', border: '1px solid', borderColor: 'divider', boxShadow: '0 6px 18px #0005', bgcolor: surfaces.overlay,
+        <Paper ref={setBreakdownPanel} id="maneuver-breakdown-panel" role="region" aria-label="Maneuver breakdown panel" sx={{ width: 'min(420px, calc(100vw - 16px))', borderRadius: 1.5, overflowY: 'auto', maxHeight: 'var(--breakdown-height)', overscrollBehaviorY: 'contain', border: '1px solid', borderColor: 'divider', boxShadow: '0 6px 18px #0005', bgcolor: surfaces.overlay,
           '@media (max-height: 500px)': { width: 'min(520px, calc(100vw - 16px))' },
         }}>
           <Box sx={{ px: 1.5, py: .5, display: 'flex', justifyContent: 'space-between', alignItems: 'center', bgcolor: surfaces.panel, borderBottom: '1px solid', borderColor: 'divider', position: 'sticky', top: 0, zIndex: 1, [compactBreakdown]: { py: 0 },
           }}>
             <Typography sx={{ fontSize: 16, fontWeight: 700 }}>Maneuver breakdown</Typography>
+            {shortBreakdown && legNavigation}
+            {tripTabsInHeader && route?.status === 'success' && tripTabs}
             <IconButton aria-label="Close breakdown" onClick={() => { setBreakdown('closed'); breakdownToggle.current?.focus() }} sx={breakdownNavigation}><CloseRounded sx={{ fontSize: 20 }} /></IconButton>
           </Box>
           {route?.status === 'success' && activeLeg && budget ? <>
-            {roundTrip && <Box sx={{ display: 'flex', alignItems: 'center', borderBottom: '1px solid', borderColor: 'divider' }}>
-              <Tabs aria-label="Trip leg" value={breakdownLeg} onChange={(_, value: 'outbound' | 'return') => { setBreakdownLeg(value); setBreakdownStage(0); setBreakdownPage(0) }} sx={{ minHeight: 36, flex: 1, '& .MuiTab-root': { minHeight: 36, minWidth: 72, py: .25, px: 1.25, fontSize: 13, textTransform: 'none', [phoneStyles]: { minHeight: 44 } } }}>
-                <Tab id="outbound-trip-tab" aria-controls="trip-breakdown-panel" value="outbound" label="Outbound" />
-                <Tab id="return-trip-tab" aria-controls="trip-breakdown-panel" value="return" label="Return" />
-              </Tabs>
-              <Typography data-testid="leg-total" sx={{ px: 1.5, fontSize: 13, whiteSpace: 'nowrap', color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{format.format(activeJourney?.totalDeltaV ?? 0)} m/s</Typography>
-            </Box>}
+            {!tripTabsInHeader && tripTabs}
             <Box role={roundTrip ? 'tabpanel' : undefined} id="trip-breakdown-panel" aria-labelledby={roundTrip ? `${breakdownLeg}-trip-tab` : undefined}>
-            {stages.length > 1 && <Stack direction="row" sx={{ alignItems: 'center', px: 1.5, gap: .5, borderBottom: '1px solid', borderColor: 'divider' }}>
-              <IconButton aria-label="Previous stage" disabled={stageIndex === 0} onClick={() => { setBreakdownStage(stageIndex - 1); setBreakdownPage(0) }} sx={breakdownNavigation}><ChevronLeftRounded sx={{ fontSize: 22 }} /></IconButton>
-              <Typography component="output" data-testid="stage-position" aria-live="polite" sx={{ fontSize: 13, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>Leg {stageIndex + 1} of {stages.length}</Typography>
-              <IconButton aria-label="Next stage" disabled={stageIndex === stages.length - 1} onClick={() => { setBreakdownStage(stageIndex + 1); setBreakdownPage(0) }} sx={breakdownNavigation}><ChevronRightRounded sx={{ fontSize: 22 }} /></IconButton>
-              <Typography component="output" data-testid="stage-total" sx={{ ml: 'auto', color: 'text.secondary', fontSize: 13, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{format.format(activeLeg.totalDeltaV)} m/s</Typography>
-            </Stack>}
+            {!shortBreakdown && legNavigation}
             <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', px: 1.5, py: .75, gap: 1,
-              [compactBreakdown]: { py: .5 }, [narrowDock]: { gridTemplateColumns: '1fr', gap: .25 },
+              [compactBreakdown]: { py: .375 }, [narrowDock]: { gap: .5 },
               '& .MuiTypography-root': { fontSize: 13, fontWeight: 500, overflowWrap: 'anywhere' },
             }}>
               <Typography sx={{ color: startColor }}>Start · {nodesById.get(activeStart ?? '')?.label}</Typography>
               <Typography sx={{ color: endColor }}>End · {nodesById.get(activeEnd ?? '')?.label}</Typography>
             </Box>
-            <Box component="ol" aria-label="Maneuver breakdown" sx={{ listStyle: 'none', m: 0, p: 0, '@media (max-height: 500px)': { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } }}>
+            <Box ref={maneuverList} component="ol" aria-label="Maneuver breakdown" sx={{ listStyle: 'none', m: 0, p: 0, '@media (max-height: 500px)': { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } }}>
               {visibleManeuvers.map(({ edge }, index) => {
                 const description = `${edge.label}: ${format.format(edge.deltaV)} m/s · ${basisByEdge.get(edge.id)?.label}. ${basisByEdge.get(edge.id)?.description}${adjustments.has(edge.id) ? ` Original figure ${format.format(adjustments.get(edge.id)!.originalDeltaV)} m/s.` : ''}`
                 return <Tooltip key={`${edge.id}:${pageStart + index}`} describeChild disableInteractive enterTouchDelay={350} leaveTouchDelay={3000} title={<span>{description}</span>}>
@@ -739,14 +775,14 @@ export default function App() {
                 </Tooltip>
               })}
             </Box>
-            {pageCount > 1 && <Stack direction="row" sx={{ px: 1.5, py: .25, gap: .75, alignItems: 'center', justifyContent: 'flex-end', borderTop: '1px solid', borderColor: 'divider' }}>
+            {pageCount > 1 && <Stack ref={maneuverPager} direction="row" sx={{ height: pagerHeight, px: 1.5, gap: .75, alignItems: 'center', justifyContent: 'flex-end', borderTop: '1px solid', borderColor: 'divider' }}>
               <Typography component="output" data-testid="maneuver-position" aria-live="polite" sx={{ mr: 'auto', fontSize: 12, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>{pageStart + 1}–{pageStart + visibleManeuvers.length} of {activeLeg.legs.length}</Typography>
               <IconButton aria-label="Previous maneuvers" disabled={pageIndex === 0} onClick={() => setBreakdownPage(pageIndex - 1)} sx={breakdownNavigation}><ChevronLeftRounded sx={{ fontSize: 20 }} /></IconButton>
               <IconButton aria-label="Next maneuvers" disabled={pageIndex === pageCount - 1} onClick={() => setBreakdownPage(pageIndex + 1)} sx={breakdownNavigation}><ChevronRightRounded sx={{ fontSize: 20 }} /></IconButton>
             </Stack>}
             {activeLeg.legs.length === 0 && <Typography sx={{ px: 1.5, py: 1, fontSize: 12 }}>No maneuvers required.</Typography>}
             </Box>
-            {redundancy > 0 && <Typography sx={{ px: 1.5, py: .75, borderTop: '1px solid', borderColor: 'divider', fontSize: 12, fontVariantNumeric: 'tabular-nums', [compactBreakdown]: { py: .5 } }}>+{redundancy}% reserve · {format.format(budget.extraDeltaV)} m/s reserve + rounding</Typography>}
+            {redundancy > 0 && <Typography sx={{ px: 1.5, py: .75, borderTop: '1px solid', borderColor: 'divider', fontSize: 12, fontVariantNumeric: 'tabular-nums', [phoneStyles]: { display: 'none' }, [compactBreakdown]: { display: 'none' } }}>+{redundancy}% reserve · {format.format(budget.extraDeltaV)} m/s reserve + rounding</Typography>}
           </> : <Typography sx={{ p: 1.5, fontSize: 12, color: 'text.secondary' }}>Select an origin and destination to see the maneuvers.</Typography>}
         </Paper>
       </Popper>

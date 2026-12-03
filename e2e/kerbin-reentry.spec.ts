@@ -173,7 +173,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 3440, height: 1440
     await page.setViewportSize(viewport)
     await plan(page, 'stock:kerbin:orbit', 'stock:kerbin:surface')
     await expect(total(page)).toHaveText('0 m/s')
-    await expect(page.getByTestId('route-status')).toContainText(/Kerbin.*0 m\/s/i)
+    await expect(page.getByRole('button', { name: 'Edit landing and capture at Kerbin' })).toHaveAccessibleDescription(/Kerbin.*0 m\/s/i)
     await expect(button(page, 'Landing & Capture')).toBeInViewport({ ratio: 1 })
     await editAtmosphere(page)
     await landingMethod(page, 'atmospheric').scrollIntoViewIfNeeded()
