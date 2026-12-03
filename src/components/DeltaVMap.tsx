@@ -39,7 +39,6 @@ const waypointColor = '#8fcdbd'
 const connectionOpacity = { idle: 0.68, inactive: 0.40, selected: 0.95 }
 const saturatedStroke = (color: string) => `hsl(from ${color} h calc(s * 1.24) l / alpha)`
 const aerobrakingArrow = 'M -7 -6 L 7 0 L -7 6 Z'
-const airflow = 'M -6 -2 H 2 a 2 2 0 1 0 -2 -2 M -6 2 H 5 a 2 2 0 1 1 -2 2'
 const noWaypoints: readonly string[] = []
 const noAdjustments: ReadonlyMap<string, AtmosphericAdjustment> = new Map()
 const connectionKey = (from: string, to: string) => JSON.stringify([from, to].sort())
@@ -320,7 +319,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           },
         }}
       >
-        <desc id={`${prefix}-map-description`}>Select a surface, orbit, reference or flyby point for your mission. Use the map zoom buttons, scroll over the map, or pinch to zoom. Drag to pan. Bright lines mark your route. White arrows mark possible atmospheric braking. Green airflow marks assistance enabled in Landing &amp; Capture.{underpasses.size > 0 ? ' Gaps at crossings indicate separate transfer lines.' : ''}</desc>
+        <desc id={`${prefix}-map-description`}>Select a surface, orbit, reference or flyby point for your mission. Use the map zoom buttons, scroll over the map, or pinch to zoom. Drag to pan. Bright lines mark your route. White arrows mark available atmospheric braking. Mint arrows mark assistance enabled in Landing &amp; Capture.{underpasses.size > 0 ? ' Gaps at crossings indicate separate transfer lines.' : ''}</desc>
         {underpasses.size > 0 && <defs>
           {[...underpasses].map(([id, points]) => <mask key={id} id={`${prefix}-underpass-${id}`} maskUnits="userSpaceOnUse"
             x={0} y={0} width={layout.width} height={layout.height} data-map-underpass={id}>
@@ -424,9 +423,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
               aria-description={help} data-assisted={applied ? 'true' : undefined}
               data-aerobraking-state={state} data-aerobraking-edge={edge.id} data-from={edge.from} data-to={edge.to} data-selected={selected ? 'true' : 'false'}
               transform={`translate(${arrow.x} ${arrow.y}) rotate(${arrow.angle})`}>
-              <path d={aerobrakingArrow} fill="#f2f6fb" />
-              {enabled && <path d={airflow} transform={`translate(0 -12) rotate(${-arrow.angle})`}
-                data-aerobraking-enabled="true" fill="none" stroke="#64e6b8" strokeWidth={2} strokeLinecap="round" />}
+              <path d={aerobrakingArrow} fill={enabled ? '#4EF4BA' : '#F1F5F9'} />
             </g>
           </Tooltip>
         })}

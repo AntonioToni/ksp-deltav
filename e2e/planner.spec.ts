@@ -214,7 +214,7 @@ test('shows atmospheric braking opportunities independently of the selected rout
     await expect(marker).toHaveAttribute('role', 'img')
     const defaultLanding = await marker.getAttribute('data-aerobraking-edge') === 'stock:kerbin:orbit->stock:kerbin:surface'
     await expect(marker).toHaveAttribute('aria-label', defaultLanding ? /^Atmospheric braking enabled:/ : /^Atmospheric braking possible:/)
-    await expect(marker.locator('[data-aerobraking-enabled]')).toHaveCount(defaultLanding ? 1 : 0)
+    await expect(marker.locator('path')).toHaveAttribute('fill', defaultLanding ? '#4EF4BA' : '#F1F5F9')
     await expect(marker).toHaveAttribute('data-selected', 'false')
     await expect(marker).toBeVisible()
   }

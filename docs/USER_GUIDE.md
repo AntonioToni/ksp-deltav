@@ -110,10 +110,10 @@ flight or its arrival conditions. The reserve applies once to the full budget.
 **Landing & Capture** distinguishes default assumptions from custom settings.
 The comparison beneath the mission budget shows changes from supported landing
 or capture choices before adding reserve. Select the comparison to edit the
-affected body’s settings. Solid white arrows show maneuvers where atmospheric
-braking is possible. Green airflow shows where it is enabled in **Landing &
-Capture**, including before you select a route. The marker tooltip and maneuver
-breakdown identify assistance used by the mission. A powered landing budget
+affected body’s settings. A white arrow marks available atmospheric braking.
+The arrow turns mint when assistance is enabled in **Landing & Capture**, even
+before you select a route. The arrow tooltip and maneuver breakdown identify
+assistance used by the mission. A powered landing budget
 of 0 m/s remains an engine-burn allowance.
 **Apply** saves a draft; **Cancel** or Escape discards it.
 **Use map budgets for all** turns off every landing override and capture choice.
