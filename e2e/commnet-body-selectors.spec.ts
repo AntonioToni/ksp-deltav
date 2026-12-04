@@ -49,7 +49,7 @@ test('reuses illustrated body controls across the planner and preserves their se
   await option(page, 'Mun').click()
   for (const name of ['Deployment', 'Body data']) {
     await tab(page, name).click()
-    await portrait(field(page), 'mun')
+    await portrait(field(page, name === 'Body data' ? 'Celestial body' : 'Relay body'), 'mun')
   }
 
   await tab(page, 'Signals').click()

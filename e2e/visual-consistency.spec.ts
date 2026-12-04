@@ -198,10 +198,10 @@ test('centers the relay planner and shares the body below the tabs', async ({ pa
   await page.getByRole('button', { name: 'CommNet relay planner', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'CommNet relay planner' })
   const tabs = dialog.getByRole('tablist', { name: 'Relay planner sections' })
-  const body = dialog.getByRole('combobox', { name: 'Relay body' })
+  const relayBody = dialog.getByRole('combobox', { name: 'Relay body', exact: true })
   await dialog.getByRole('tab', { name: 'Deployment' }).click()
   const tabOffset = await tabs.evaluate(el => el.getBoundingClientRect().top - el.closest('[role="dialog"]')!.getBoundingClientRect().top)
-  await body.click()
+  await relayBody.click()
   await page.getByRole('option', { name: 'Mun', exact: true }).click()
   for (const name of ['Body data', 'Signals', 'Network', 'Deployment']) {
     await dialog.getByRole('tab', { name, exact: true }).click()
@@ -209,6 +209,7 @@ test('centers the relay planner and shares the body below the tabs', async ({ pa
       const paper = el.closest('[role="dialog"]')!.getBoundingClientRect()
       return [Math.round(paper.x * 2 + paper.width), Math.round(paper.y * 2 + paper.height), Math.round(el.getBoundingClientRect().top - paper.top)]
     })).toEqual([viewport.width, viewport.height, Math.round(tabOffset)])
+    const body = name === 'Body data' ? dialog.getByRole('combobox', { name: 'Celestial body', exact: true }) : relayBody
     if (name === 'Signals') {
       await expect(body).toHaveCount(0)
     } else {

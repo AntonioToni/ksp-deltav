@@ -377,7 +377,7 @@ test('labels Kerbalism stock and RSS Normal occlusion from the selected radio pr
   await choose(page, 'Occlusion', 'KSP normal')
   await openRelayHelpTopic(planner(page), 'Body field guide', 'Signal and orbit limits')
   await expect(panel(page).getByText(/Signal blocking uses 0\.75 × the body radius \(KSP normal\)/)).toBeVisible()
-  await choose(page, 'Relay body', 'Mun')
+  await choose(page, 'Celestial body', 'Mun')
   await expect(panel(page).getByText(/Signal blocking uses 0\.90 × the body radius \(KSP normal\)/)).toBeVisible()
   for (const name of [kerbalismRss, kerbalismCbk]) {
     await section(page, 'Network')

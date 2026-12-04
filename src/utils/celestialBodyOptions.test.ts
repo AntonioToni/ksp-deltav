@@ -34,6 +34,19 @@ describe('celestial body options', () => {
     expect(options.map(({ body }) => body.id).sort()).toEqual([...catalog.selectableBodyIds].sort())
   })
 
+  it('adds stellar roots as selectable rows only when requested, preserving their actual parents', () => {
+    const pack = planetPacks.find(pack => pack.id === 'opm-kcalbeloh')!
+    const catalog = getSignalOrbitalCatalog(pack)
+    const groups = groupCelestialBodyOptions(catalog.bodies, true)
+    const options = groups.flatMap(group => group.options)
+    expect(options.filter(({ body }) => body.kind === 'star').map(({ body }) => body.id).sort())
+      .toEqual(catalog.bodies.filter(body => body.kind === 'star').map(body => body.id).sort())
+    expect(groups.find(group => group.root?.id === 'kcalbeloh:aralcb')?.options[0])
+      .toMatchObject({ body: { id: 'kcalbeloh:aralcb' }, parent: { id: 'kcalbeloh:aralca' }, depth: 0 })
+    expect(options.some(({ body }) => body.kind === 'black-hole')).toBe(false)
+    expect(forPack('opm-kcalbeloh').flatMap(group => group.options).some(({ body }) => body.kind === 'star')).toBe(false)
+  })
+
   it('uses custom parent relationships and preserves declared sibling order without orbital distances', () => {
     const body = (id: string, kind: SignalOrbitalBody['kind'], parentBodyId: string | null): SignalOrbitalBody =>
       ({ id, name: id, kind, parentBodyId, radiusM: NaN, color: '#ffffff' })

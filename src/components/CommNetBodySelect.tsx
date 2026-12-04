@@ -42,11 +42,11 @@ export default function CommNetBodySelect({ packId, systems, eligibleBodies, val
       </Box>,
     } }}>
     {visibleSystems.flatMap(({ root, options }) => [
-      ...(root && visibleSystems.length > 1 ? [<SystemHeading key={root.id}>{root.name}</SystemHeading>] : []),
+      ...(root && visibleSystems.length > 1 && !eligible.has(root.id) ? [<SystemHeading key={root.id}>{root.name}</SystemHeading>] : []),
       ...options.map(({ body, parent, depth }) => {
         const showParent = depth > 0 && parent && !eligible.has(parent.id)
         return <MenuItem key={body.id} value={body.id} aria-label={body.name} aria-description={parent && `Orbits ${parent.name}`}
-          sx={{ ...commNetType.body, ...row, minHeight: 44, fontWeight: body.kind === 'planet' ? 500 : 400, pl: `${16 + Math.min(depth, 2) * 21}px`, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
+          sx={{ ...commNetType.body, ...row, minHeight: 44, fontWeight: body.kind === 'planet' || body.kind === 'star' ? 500 : 400, pl: `${16 + Math.min(depth, 2) * 21}px`, whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
           <Box component="span" sx={icon}><CelestialBodyImage packId={packId} body={body} size={28} lazy /></Box>
           <Box component="span" sx={{ minWidth: 0 }}>
             {body.name}

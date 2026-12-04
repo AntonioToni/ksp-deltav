@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Fade,
   IconButton, MenuItem, Stack, Tab, Tabs, TextField, ThemeProvider,
@@ -24,6 +24,8 @@ import { formatScienceRateBitsPerSecond } from '../utils/formatScienceRate'
 import { readRelayModePreference, writeRelayModePreference, type RelayMode } from '../utils/relayMode'
 import AdvancedSettingsNotice from './AdvancedSettingsNotice'
 import RelayBodyReference, { RelayBodyHelp } from './RelayBodyReference'
+import RelayBodyOverview from './RelayBodyOverview'
+import RelayBodyCharacteristics from './RelayBodyCharacteristics'
 import AntennaArrayDialog from './AntennaArrayDialog'
 import { RelayOverlayScope, RelaySelect, RelayTooltip as Tooltip } from './RelayOverlays'
 import RelayDiagram from './RelayDiagram'
@@ -164,11 +166,30 @@ function bodyValueDisplay(value: string, scientific = false): string | null {
 function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerDialogProps, 'onExited'>) {
   const catalog = useMemo(() => getSignalOrbitalCatalog(pack), [pack])
   const bodySystems = useMemo(() => groupCelestialBodyOptions(catalog.bodies), [catalog])
+  const bodyDataSystems = useMemo(() => groupCelestialBodyOptions(catalog.bodies, true), [catalog])
+  const stellarReferences = useMemo(() => new Map(catalog.bodies
+    .filter(candidate => candidate.kind === 'star' && candidate.sourceId).map(candidate => [candidate.id, candidate])), [catalog])
   const bodies = pack.bodies.filter(body => body.kind === 'planet' || body.kind === 'moon')
   const first = bodies.find(body => body.id === initialBodyId) ?? bodies.find(body => body.id === pack.transferHubBodyId) ?? bodies[0]
   const [bodyId, setBodyId] = useState(first?.id ?? '')
+  // Only stellar browsing diverges from the shared relay body selection.
+  const [viewedStarId, setViewedStarId] = useState<string>()
+  const viewedBodyId = viewedStarId ?? bodyId
+  const bodyOverviewHeading = useRef<HTMLHeadingElement>(null)
+  const focusBodyOverview = useRef(false)
+  useEffect(() => {
+    if (focusBodyOverview.current) {
+      focusBodyOverview.current = false
+      bodyOverviewHeading.current?.focus()
+    }
+  }, [viewedBodyId])
   const [profiles, setProfiles] = useState(() => new Map(first ? [[first.id, profile(first)]] : []))
   const body = bodies.find(candidate => candidate.id === bodyId) ?? first
+  const browsableBodies = [...bodies, ...pack.bodies.filter(candidate => stellarReferences.has(candidate.id))]
+  const viewedBody = browsableBodies.find(candidate => candidate.id === viewedBodyId) ?? body
+  const selectableParent = browsableBodies.find(candidate => candidate.id === viewedBody?.parentId)
+  const stellarReference = stellarReferences.get(viewedBodyId)
+  const stellarSource = catalog.sources.find(candidate => candidate.id === stellarReference?.sourceId)
   const current = profiles.get(bodyId) ?? profile(body)
   const preset = body ? findRelayBodyPreset(body) : undefined
   const source = commNetSources.find(candidate => candidate.id === preset?.sourceId)
@@ -227,6 +248,7 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
   }
 
   function openAdvanced(section: RelayTab = tab) {
+    if (section === 'body') setViewedStarId(undefined)
     changeMode('advanced')
     setTab(section)
   }
@@ -285,9 +307,22 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
       ? { ...cached, altitude: automaticAltitude(cached, numeric(safetyMargin)) }
       : cached ?? profile(nextBody, numeric(safetyMargin))
     setProfiles(previous => new Map(previous).set(id, next))
+    setViewedStarId(undefined)
     setBodyId(id)
     setPhase(0)
     if (!Number.isFinite(numeric(next.radius)) || !Number.isFinite(numeric(next.mu))) setTab('body')
+  }
+
+  function browseBody(id: string) {
+    if (stellarReferences.has(id)) setViewedStarId(id)
+    else if (viewedStarId && id === bodyId) setViewedStarId(undefined)
+    else changeBody(id)
+  }
+
+  function navigateBody(id: string) {
+    if (id === viewedBodyId) return
+    focusBodyOverview.current = true
+    browseBody(id)
   }
 
   const input: RelayNetworkInput = {
@@ -407,8 +442,10 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
     </TextField>
   }
 
-  const bodyField = <CommNetBodySelect packId={pack.id} systems={bodySystems} eligibleBodies={bodies}
-    label="Relay body" value={bodyId} onChange={changeBody} />
+  const bodyField = <CommNetBodySelect packId={pack.id}
+    systems={tab === 'body' ? bodyDataSystems : bodySystems} eligibleBodies={tab === 'body' ? browsableBodies : bodies}
+    label={tab === 'body' ? 'Celestial body' : 'Relay body'} value={tab === 'body' ? viewedBodyId : bodyId}
+    onChange={tab === 'body' ? browseBody : changeBody} />
 
   const networkError = missingIds.length ? <UnavailableAntennaAlert names={missingNames} restoreLabel={getRadioProfile(restoreProfileId).name} onRestore={() => setRadioId(restoreProfileId)}
     replaceLabel={missingArrayRole ? 'Edit antenna array' : missingRelay.length ? 'Use HG-5' : 'Use Communotron 16'} onReplace={() => {
@@ -587,9 +624,21 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
         <DeploymentFieldGuide source={source} />
       </Stack>}
 
-      {body && tab === 'body' && <Box role="tabpanel" id="relay-body-panel" aria-labelledby="relay-body-tab" sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: commNetGap.lg, alignItems: 'start', '@media (min-width: 600px)': { gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)' } }}>
-        <Stack spacing={1.5} sx={{ minWidth: 0, containerType: 'inline-size' }}>
-          {advanced ? <Stack component="section" spacing={1.5} sx={commNetPanel}>
+      {viewedBody && tab === 'body' && <Box role="tabpanel" id="relay-body-panel" aria-labelledby="relay-body-tab" sx={{
+        display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gridTemplateAreas: '"reference" "overview" "characteristics" "guide"',
+        gap: commNetGap.lg, alignItems: 'start',
+        '@media (min-width: 600px)': {
+          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gridTemplateRows: 'auto 1fr auto',
+          gridTemplateAreas: '"reference overview" "characteristics overview" "guide guide"',
+        },
+      }}>
+        <Stack spacing={1.5} sx={{ minWidth: 0, containerType: 'inline-size', gridArea: 'reference' }}>
+          {stellarReference ? <RelayBodyReference bodyName={viewedBody.name} reference values={{
+            radius: String(stellarReference.radiusM / 1000), mu: String(stellarReference.gravitationalParameter ?? ''),
+            atmosphere: '', soi: '',
+          }}>
+            {bodyField}
+          </RelayBodyReference> : advanced ? <Stack component="section" spacing={1.5} sx={commNetPanel}>
             <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: commNetGap.xs }}>
               <CommNetSection>{preset ? current.edited ? 'Edited reference body data' : 'Reference body preset' : 'Custom body data'}</CommNetSection>
               {preset && <Button size="small" onClick={() => setProfiles(previous => new Map(previous).set(bodyId, profile(body, numeric(safetyMargin))))} sx={commNetAction}>Restore preset</Button>}
@@ -611,27 +660,29 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
               </TextField>
               <Box sx={{ gridArea: 'multiplier', minWidth: 0 }}><CommNetNumberField label="Range multiplier" value={rangeMultiplier} min={Number.MIN_VALUE} onChange={setRangeMultiplier} /></Box>
             </Box>
+            {result.status === 'invalid' && invalidSettingsSection('network') === 'body' && <Alert severity="warning" sx={commNetType.secondary}>{result.errors[0]}</Alert>}
             {!current.soi.trim() && <Typography sx={{ ...commNetType.secondary, color: 'text.secondary' }}>Sphere of influence unknown. Outer orbit limit unchecked.</Typography>}
           </Stack> : <>
-            <RelayBodyReference bodyName={body.name} values={current} reference={Boolean(preset) && !bodyOverrides} onEdit={() => openAdvanced('body')}>
+            <RelayBodyReference bodyName={viewedBody.name} values={current} reference={Boolean(preset) && !bodyOverrides} onEdit={() => openAdvanced('body')}>
               {bodyField}
             </RelayBodyReference>
             {bodySettingsActive && <AdvancedSettingsNotice onOpen={() => openAdvanced('body')} />}
           </>}
-          <RelayBodyHelp source={source} radioSources={radioProfile.sources}
-            blockingRadius={occlusion === 'full' ? 'the full body radius' : `${normalOcclusionFactor.toFixed(2)} × the body radius (${radioProfile.normalOcclusionLabel.replace(/ \(.*\)$/, '')})`} />
         </Stack>
-
-        <Box sx={commNetPanel}>
-          {success
-            ? <RelayDiagram input={input} result={success} bodyName={body.name} bodyColor={body.color} kerbalism={radioProfile.kerbalism} onRotate={() => setPhase(value => (value + 15) % 360)} />
-            : <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
-              <CommNetSection>Relay geometry</CommNetSection>
-              <Typography sx={{ ...commNetType.secondary, color: 'text.secondary' }}>{result.status === 'invalid' ? result.errors[0] : 'Enter valid body and orbit data to preview the relay positions.'}</Typography>
-              {!advanced && invalidSettingsSection('body') !== 'body' && <Button size="small" onClick={() => openAdvanced(invalidSettingsSection('body'))} sx={commNetAction}>Fix radio settings in Advanced mode</Button>}
-            </Stack>}
-          {success && !body.hasSurface && <Typography sx={{ mt: commNetGap.sm, ...commNetType.secondary, color: 'text.secondary' }}>No landable surface. The diagram shows orbital relay links.</Typography>}
-          {success?.warnings.map((warning, index) => <Typography key={index} sx={{ mt: commNetGap.sm, ...commNetType.secondary, color: 'warning.light' }}>{warning}</Typography>)}
+        <Box sx={{ gridArea: 'overview', minWidth: 0 }}>
+          <RelayBodyOverview body={viewedBody} pack={pack} parent={selectableParent}
+            headingRef={bodyOverviewHeading} onSelectBody={navigateBody}
+            orbitingBodies={bodyDataSystems.flatMap(({ options }) => options
+              .map(({ body: candidate }) => candidate).filter(candidate => candidate.parentBodyId === viewedBody.id
+                && (candidate.kind === 'moon' || viewedBody.kind === 'star'
+                  && (candidate.kind === 'planet' || stellarReferences.has(candidate.id)))))} />
+        </Box>
+        <Box sx={{ gridArea: 'characteristics', minWidth: 0 }}>
+          <RelayBodyCharacteristics body={viewedBody} pack={pack} catalog={catalog} />
+        </Box>
+        <Box sx={{ gridArea: 'guide', minWidth: 0 }}>
+          <RelayBodyHelp source={stellarReference ? stellarSource : source} radioSources={stellarReference ? [] : radioProfile.sources} stellar={Boolean(stellarReference)}
+            blockingRadius={occlusion === 'full' ? 'the full body radius' : `${normalOcclusionFactor.toFixed(2)} × the body radius (${radioProfile.normalOcclusionLabel.replace(/ \(.*\)$/, '')})`} />
         </Box>
       </Box>}
     </DialogContent>
