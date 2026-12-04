@@ -14,8 +14,7 @@ const thumbnailBrightness: Readonly<Record<string, number | undefined>> = {
   'stock:kerbin': 1.12,
   'stock:mun': 1.15,
   'stock:duna': 1.12,
-  'stock:jool': 1.12,
-  'stock:laythe': 1.18,
+  'stock:laythe': 1.10,
 }
 
 /** Decorative next to the existing body label, with the body color as a fallback. */

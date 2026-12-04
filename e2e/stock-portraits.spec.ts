@@ -61,14 +61,33 @@ test('keeps Stock portraits decorative and within the existing controls on a nar
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
 })
 
-test('keeps non-Stock selectors and the collapsed artwork disclosure accessible', async ({ page }) => {
+test('shares Stock portraits with OPM and uses RSS-specific portraits', async ({ page }) => {
   await page.goto('./')
   await button(page, 'OPM').click()
   await openAtmosphere(page)
   const picker = atmosphereDialog(page).getByRole('combobox', { name: 'Celestial body', exact: true })
   await expect(picker).toContainText('Kerbin')
-  await expect(picker.locator('img')).toHaveCount(0)
+  await expectPortrait(picker, 'kerbin', 24)
+  await picker.click()
+  await expectPortrait(page.getByRole('option', { name: 'Tekto', exact: true }), 'tekto', 28)
   await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+
+  await button(page, 'RSS').click()
+  await openAtmosphere(page, 'Earth')
+  await expectPortrait(picker, 'earth', 24)
+  await page.keyboard.press('Escape')
+})
+
+test('keeps the collapsed artwork credits accessible and falls back on a failed image load', async ({ page }) => {
+  await page.route(/\/kerbin(?:-[\w-]+)?\.png(?:\?.*)?$/, route => (
+    route.request().resourceType() === 'image' ? route.abort() : route.continue()
+  ))
+  await page.goto('./')
+  const origin = button(page, 'Choose origin')
+  await node(page, 'stock:kerbin:surface').click()
+  await expect(origin).toHaveAccessibleDescription('Kerbin surface')
+  await expect(origin.locator('img')).toHaveCount(0)
 
   await button(page, 'Model assumptions and data sources').click()
   const sources = page.getByRole('tabpanel', { name: 'Sources & assumptions' })
@@ -78,4 +97,5 @@ test('keeps non-Stock selectors and the collapsed artwork disclosure accessible'
   await attribution.focus()
   await attribution.press('Enter')
   await expect(credits).toHaveAttribute('href', /\/docs\/ARTWORK\.md$/)
+  await expect(sources.getByRole('link', { name: 'CC BY-NC-SA 4.0' })).toBeVisible()
 })
