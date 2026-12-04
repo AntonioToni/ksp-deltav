@@ -115,6 +115,6 @@ RSS uses the source terms below. Creator names describe the published credits fo
 
 ## Thumbnail preparation and delivery
 
-The 17 Stock, 15 OPM and 33 RSS PNGs fit a 56 × 56 px footprint with transparent edges. Resizing uses Lanczos resampling. Palette optimization is applied only where the colors and transparency remain close to the full-color thumbnail. Each file is served locally on demand. Selected endpoints display at 36 CSS px in the desktop dock and 24 CSS px elsewhere. Dropdown and stop images display at 24–28 CSS px. Built-in combinations reuse the base system’s portraits. Kcalbeloh-specific bodies, custom packs and missing images use the existing body-color markers.
+The 17 Stock, 15 OPM and 33 RSS PNGs fit a 56 × 56 px footprint with transparent edges. Resizing uses Lanczos resampling. Palette optimization is applied only where the colors and transparency remain close to the full-color thumbnail. Each file is served locally on demand. Selected endpoints display at 24 CSS px below a 900 px viewport, 28 CSS px from 900 to 1023 px, and 36 CSS px from 1024 px. Dropdown and stop images display at 24–28 CSS px. Built-in combinations reuse the base system’s portraits. Kcalbeloh-specific bodies, custom packs and missing images use the existing body-color markers.
 
 Third-party artwork retains the terms described above when it is shared separately or alongside the planner. The repository’s GPL-3.0-only software license is unchanged.

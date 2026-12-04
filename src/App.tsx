@@ -65,6 +65,7 @@ const wideDock = '@media (min-width: 700px), (min-width: 600px) and (max-height:
 const narrowDock = '@media (max-width: 359px)'
 const tightEndpoint = '@media (max-width: 359px), (min-width: 600px) and (max-width: 899px) and (max-height: 500px)'
 const desktopDock = '@media (min-width: 900px)'
+const compactDesktopDock = '@media (min-width: 900px) and (max-width: 1023px)'
 const portraitDock = `${phoneStyles} and (orientation: portrait)`
 const desktopDockInset = 'max(20px, (100% - 1440px) / 2)'
 const headerButton = {
@@ -640,13 +641,14 @@ export default function App() {
                     px: 1, py: .75, gap: .75, minHeight: 44, justifyContent: 'flex-start', textAlign: 'left', borderRadius: 1.25, overflow: 'hidden',
                     [portraitDock]: { py: .5 },
                     [tightEndpoint]: { px: .5 },
-                    '@media (min-width: 900px) and (max-width: 1023px)': { gap: .5 },
+                    [compactDesktopDock]: { gap: .5, pr: .75 },
                     borderColor: active ? `${color}.main` : 'divider',
                     bgcolor: active ? surfaces.selected : surfaces.inset,
                   }}>
                     {body && <Box component="span" sx={{
                       display: 'inline-flex', flexShrink: 0,
                       [desktopDock]: { '--body-image-size': '36px' },
+                      [compactDesktopDock]: { '--body-image-size': '28px' },
                       [tightEndpoint]: {
                         position: 'absolute', left: 4, bottom: 2, width: 24, height: 24,
                         alignItems: 'center', justifyContent: 'center',

@@ -61,7 +61,7 @@ test('keeps Stock portraits decorative and within the existing controls on a nar
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
 })
 
-test('enlarges only selected endpoint portraits at the desktop dock breakpoint', async ({ page }) => {
+test('enlarges endpoint portraits across desktop layouts while keeping long labels readable', async ({ page }) => {
   await page.setViewportSize({ width: 899, height: 850 })
   await page.goto('./')
   await node(page, 'stock:kerbin:surface').click()
@@ -72,18 +72,28 @@ test('enlarges only selected endpoint portraits at the desktop dock breakpoint',
     await expect(endpoint.locator('img')).toHaveCSS('width', '24px')
   }
 
-  await page.setViewportSize({ width: 900, height: 850 })
-  for (const endpoint of [origin, destination]) {
-    const portrait = endpoint.locator('img')
-    await expect(portrait).toHaveCSS('width', '36px')
-    await expect(portrait).toHaveCSS('height', '36px')
-    await expect(portrait).toHaveCSS('object-fit', 'contain')
-    const bounds = (await endpoint.boundingBox())!
-    const image = (await portrait.boundingBox())!
-    expect(image.y + image.height / 2).toBeCloseTo(bounds.y + bounds.height / 2, 1)
+  await page.evaluate(() => document.fonts.ready)
+  const label = destination.locator('#end-state')
+  for (const [width, size] of [[900, '28px'], [901, '28px'], [1023, '28px'], [1024, '36px'], [1440, '36px'], [2560, '36px']] as const) {
+    await page.setViewportSize({ width, height: 850 })
+    for (const endpoint of [origin, destination]) {
+      const portrait = endpoint.locator('img')
+      await expect(portrait).toHaveCSS('width', size)
+      await expect(portrait).toHaveCSS('height', size)
+      await expect(portrait).toHaveCSS('object-fit', 'contain')
+      const bounds = (await endpoint.boundingBox())!
+      const image = (await portrait.boundingBox())!
+      expect(image.y + image.height / 2).toBeCloseTo(bounds.y + bounds.height / 2, 1)
+    }
+    expect(await label.evaluate(element => element.scrollWidth <= element.clientWidth), `Label at ${width}px`).toBe(true)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
   }
+
   await expect(destination).toHaveAccessibleDescription('Duna elliptical orbit')
-  expect(await destination.locator('#end-state').evaluate(label => label.scrollWidth <= label.clientWidth)).toBe(true)
+  await page.setViewportSize({ width: 900, height: 850 })
+  // Keep the label readable while the bundled font is still loading.
+  await page.addStyleTag({ content: '#end-state { font-family: sans-serif !important }' })
+  expect(await label.evaluate(element => element.scrollWidth <= element.clientWidth), 'Label with fallback font at 900px').toBe(true)
 })
 
 test('shares Stock portraits with OPM and uses RSS-specific portraits', async ({ page }) => {
