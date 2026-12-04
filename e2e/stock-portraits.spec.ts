@@ -61,6 +61,31 @@ test('keeps Stock portraits decorative and within the existing controls on a nar
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
 })
 
+test('enlarges only selected endpoint portraits at the desktop dock breakpoint', async ({ page }) => {
+  await page.setViewportSize({ width: 899, height: 850 })
+  await page.goto('./')
+  await node(page, 'stock:kerbin:surface').click()
+  await node(page, 'stock:duna:elliptical').click()
+  const origin = button(page, 'Choose origin')
+  const destination = button(page, 'Choose destination')
+  for (const endpoint of [origin, destination]) {
+    await expect(endpoint.locator('img')).toHaveCSS('width', '24px')
+  }
+
+  await page.setViewportSize({ width: 900, height: 850 })
+  for (const endpoint of [origin, destination]) {
+    const portrait = endpoint.locator('img')
+    await expect(portrait).toHaveCSS('width', '36px')
+    await expect(portrait).toHaveCSS('height', '36px')
+    await expect(portrait).toHaveCSS('object-fit', 'contain')
+    const bounds = (await endpoint.boundingBox())!
+    const image = (await portrait.boundingBox())!
+    expect(image.y + image.height / 2).toBeCloseTo(bounds.y + bounds.height / 2, 1)
+  }
+  await expect(destination).toHaveAccessibleDescription('Duna elliptical orbit')
+  expect(await destination.locator('#end-state').evaluate(label => label.scrollWidth <= label.clientWidth)).toBe(true)
+})
+
 test('shares Stock portraits with OPM and uses RSS-specific portraits', async ({ page }) => {
   await page.goto('./')
   await button(page, 'OPM').click()

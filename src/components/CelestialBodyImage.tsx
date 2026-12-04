@@ -23,14 +23,15 @@ export default function CelestialBodyImage({ packId, body, size = 24 }: Props) {
   const brightness = thumbnailBrightness[body.id]
   const [failedSrc, setFailedSrc] = useState<string>()
   const showImage = src !== undefined && src !== failedSrc
+  const displaySize = src ? `var(--body-image-size, ${size}px)` : 7
 
   return <Box component="span" aria-hidden="true" sx={{
-    width: src ? size : 7, height: src ? size : 7, flexShrink: 0,
+    width: displaySize, height: displaySize, flexShrink: 0,
     display: 'inline-flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none',
   }}>
     {showImage
       ? <img src={src} width={size} height={size} alt="" draggable={false} onError={() => setFailedSrc(src)}
-        style={{ objectFit: 'contain', filter: brightness ? `brightness(${brightness})` : undefined }} />
+        style={{ width: '100%', height: '100%', objectFit: 'contain', filter: brightness ? `brightness(${brightness})` : undefined }} />
       : <Box component="span" sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: body.color }} />}
   </Box>
 }
