@@ -27,7 +27,7 @@ export async function inspectSite(directory, build) {
       if ((relative === 'assets' || (relative === '.well-known' && build.kind === 'production')) && info.isDirectory()) { await walk(relative); continue }
       if (!info.isFile() || info.size > assetLimit) throw new Error(`Invalid static asset ${relative}.`)
       if (relative === 'deployment.json') continue
-      if (!topLevel.has(relative) && !(build.kind === 'production' && relative === '.well-known/security.txt') && !/^assets\/[\w.-]+\.(?:js|css|woff2?|png|svg)$/.test(relative)) throw new Error(`Unexpected deployment asset ${relative}.`)
+      if (!topLevel.has(relative) && !(build.kind === 'production' && relative === '.well-known/security.txt') && !/^assets\/[\w.-]+\.(?:js|css|woff2?|png|svg|webp)$/.test(relative)) throw new Error(`Unexpected deployment asset ${relative}.`)
       entries.push([relative, digest(await readFile(path)), info.size])
     }
   }
