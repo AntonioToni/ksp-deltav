@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { artifactName, assetLimit, downloadSnapshot, inspectSite, verifySite } from './cloudflare-build.mjs'
 import { choosePreviewRun, deployProductionVersion, discoverPreviewRun, isCurrent, previewUrl, productionOrigin, sameRepository, uploadedVersion, retryReceiptVerification, verifyPreviewReceipt, verifyProductionReceipt } from './cloudflare-ci.mjs'
-import { deploymentHeaders, resolveDeploymentContext, SECURITY_TXT } from '../../src/build/deployment.ts'
+import { DEPLOYMENT_HEAD_SLOT, deploymentHeaders, deploymentHtml, resolveDeploymentContext, SECURITY_TXT } from '../../src/build/deployment.ts'
 
 const current = 'a'.repeat(40), prior = 'b'.repeat(40)
 const repository = { id: 2, full_name: 'AntonioToni/ksp-deltav', default_branch: 'main' }
@@ -23,7 +23,7 @@ async function site(t, build = manifest) {
   const context = resolveDeploymentContext({ target: 'cloudflare', previewPRNumber: build.prNumber?.toString(), production: true })
   await mkdir(join(path, 'assets'))
   await Promise.all([
-    writeFile(join(path, 'index.html'), `<head><link rel="canonical" href="${context.canonicalUrl}"><meta name="ksp-deployment" content="cloudflare-${build.kind}"><script type="module" src="/assets/test.js"></script></head>`),
+    writeFile(join(path, 'index.html'), deploymentHtml(`<head>${DEPLOYMENT_HEAD_SLOT}<link rel="canonical" href="${context.canonicalUrl}"><script type="module" src="/assets/test.js"></script></head>`, context)),
     writeFile(join(path, '_headers'), deploymentHeaders(context)),
     writeFile(join(path, 'robots.txt'), 'User-agent: *\nDisallow: /\n'),
     writeFile(join(path, 'assets', 'test.js'), 'void 0'),
@@ -71,6 +71,11 @@ test('rejects asset rules from the artifact and enforces the Free file size limi
   await writeFile(join(path, '_redirects'), '/ /somewhere 302')
   await assert.rejects(inspectSite(path, manifest), /Unexpected deployment asset/)
   await rm(join(path, '_redirects'))
+  for (const relative of ['assets/payload.wasm', 'portrait.webp', 'assets/bad portrait.webp']) {
+    await writeFile(join(path, relative), 'unexpected')
+    await assert.rejects(inspectSite(path, manifest), /Unexpected deployment asset/)
+    await rm(join(path, relative))
+  }
   await truncate(join(path, 'assets', 'test.js'), assetLimit + 1)
   await assert.rejects(inspectSite(path, manifest), /Invalid static asset/)
 })
@@ -99,32 +104,48 @@ test('rejects the disclosure directory in preview snapshots', async t => {
   await assert.rejects(inspectSite(path, manifest), /Invalid static asset/)
 })
 
-test('requires the exact GitHub artifact digest and build identity before serving its bytes', async t => {
-  const identity = { schema: 1, provider: 'cloudflare', kind: 'production', sourceSha: current,
-    buildSha: current, basePath: '/', runAttempt: 1, runId: 12 }
-  const path = await site(t, identity)
-  const { siteDigest } = await inspectSite(path, identity)
-  const receipt = { ...identity, siteDigest }
-  await writeFile(join(path, 'deployment.json'), JSON.stringify(receipt))
-  const archive = join(path, 'snapshot.zip')
-  execFileSync('python3', ['-c', `import pathlib, sys, zipfile
+for (const kind of ['preview', 'production']) {
+  test(`verifies WebP bytes, GitHub artifact digest, and build identity for ${kind}`, async t => {
+    const identity = { schema: 1, provider: 'cloudflare', kind, sourceSha: current,
+      buildSha: current, basePath: '/', runAttempt: 1, runId: 12,
+      ...(kind === 'preview' ? { prNumber: pr.number, mergeSha: current, baseSha: prior } : {}) }
+    const path = await site(t, identity)
+    const asset = 'assets/ariel-portrait-C3R3KQQf.webp'
+    // Lossless 1×1 WebP fixture.
+    const webp = Buffer.from('UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=', 'base64')
+    const baseline = await inspectSite(path, identity)
+    await writeFile(join(path, asset), webp)
+    const { siteDigest, files } = await inspectSite(path, identity)
+    assert.equal(files, baseline.files + 1)
+    assert.notEqual(siteDigest, baseline.siteDigest)
+    const receipt = { ...identity, siteDigest }
+    await writeFile(join(path, 'deployment.json'), JSON.stringify(receipt))
+    const archive = join(path, 'snapshot.zip')
+    execFileSync('python3', ['-c', `import pathlib, sys, zipfile
 site, archive = map(pathlib.Path, sys.argv[1:3])
 with zipfile.ZipFile(archive, 'w') as out:
     out.writestr('build.json', sys.argv[3])
     for file in sorted(site.rglob('*')):
         if file.is_file() and file != archive:
             out.write(file, 'site/' + file.relative_to(site).as_posix())`, path, archive, JSON.stringify(receipt)])
-  const bytes = await readFile(archive)
-  const artifact = { id: 3, size_in_bytes: bytes.length, name: artifactName(identity), digest: `sha256:${createHash('sha256').update(bytes).digest('hex')}` }
-  const github = { rest: { actions: { downloadArtifact: async input => {
-    assert.equal(input.artifact_id, 3)
-    return { data: bytes }
-  } } } }
-  await assert.rejects(downloadSnapshot(github, {}, { ...artifact, digest: `sha256:${'0'.repeat(64)}` }, join(path, 'bad-digest'), identity), /checksum/)
-  await assert.rejects(downloadSnapshot(github, {}, artifact, join(path, 'wrong-run'), { ...identity, runId: 13 }), /provenance.*runId/)
-  assert.deepEqual(await downloadSnapshot(github, {}, artifact, join(path, 'verified'), identity), receipt)
-  assert.equal(await readFile(join(path, 'verified', 'site', '.well-known', 'security.txt'), 'utf8'), SECURITY_TXT)
-})
+    const bytes = await readFile(archive)
+    const artifact = { id: 3, size_in_bytes: bytes.length, name: artifactName(identity), digest: `sha256:${createHash('sha256').update(bytes).digest('hex')}` }
+    const github = { rest: { actions: { downloadArtifact: async input => {
+      assert.equal(input.artifact_id, 3)
+      return { data: bytes }
+    } } } }
+    await assert.rejects(downloadSnapshot(github, {}, { ...artifact, digest: `sha256:${'0'.repeat(64)}` }, join(path, 'bad-digest'), identity), /checksum/)
+    await assert.rejects(downloadSnapshot(github, {}, artifact, join(path, 'wrong-run'), { ...identity, runId: 13 }), /provenance.*runId/)
+    assert.deepEqual(await downloadSnapshot(github, {}, artifact, join(path, 'verified'), identity), receipt)
+    const verified = join(path, 'verified', 'site')
+    if (kind === 'production') assert.equal(await readFile(join(verified, '.well-known', 'security.txt'), 'utf8'), SECURITY_TXT)
+    assert.deepEqual(await readFile(join(verified, asset)), webp)
+    const modifiedWebp = Buffer.from(webp)
+    modifiedWebp[modifiedWebp.length - 1] ^= 1
+    await writeFile(join(verified, asset), modifiedWebp)
+    await assert.rejects(verifySite(verified, receipt), /differs from the validated snapshot/)
+  })
+}
 
 test('uses only successful current preview builds from the expected workflow and repository', () => {
   const runs = [run, { ...run, id: 2 }, { ...run, id: 3, head_sha: prior }, { ...run, id: 4, conclusion: 'failure' }, { ...run, id: 5, head_repository: { id: 3 } }, { ...run, id: 6, workflow_id: 5 }]
