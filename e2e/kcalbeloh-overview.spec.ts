@@ -7,7 +7,7 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const state = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
 const overview = (page: Page) => page.getByRole('group', { name: 'All systems Delta-V state map', exact: true })
 const configurations = [
-  { name: 'Stock + Kcalbeloh', id: 'stock', nodes: 97, pack: stockKcalbelohPack, gateway: 'Jool', outbound: '12,900 m/s', inbound: '10,500 m/s', roundTrip: '23,400 m/s' },
+  { name: 'Stock + Kcalbeloh', id: 'stock', nodes: 97, pack: stockKcalbelohPack, gateway: 'Jool', outbound: '12,880 m/s', inbound: '10,480 m/s', roundTrip: '23,360 m/s' },
   { name: 'OPM + Kcalbeloh', id: 'opm', nodes: 143, pack: opmKcalbelohPack, gateway: 'Sarnus', outbound: '12,100 m/s', inbound: '9,700 m/s', roundTrip: '21,800 m/s' },
 ] as const
 const desktopCases = configurations.flatMap(config => [

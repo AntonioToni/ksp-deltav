@@ -106,7 +106,7 @@ async function expectOrderedVisits(page: Page, ids: string[]) {
 test('moves a decorative highlight from Kerbin toward Duna while retaining atmospheric markers', async ({ page }) => {
   const atmosphericMarkers = await page.locator('[data-aerobraking-edge]').count()
   await plan(page)
-  await expect(total(page)).toHaveText('6,540 m/s')
+  await expect(total(page)).toHaveText('6,520 m/s')
   await expectDirection(page, 'stock:kerbin:surface', 'stock:duna:surface')
   await expect(flow(page)).toHaveAttribute('aria-hidden', 'true')
   await expect(flow(page)).toHaveAttribute('pointer-events', 'none')
@@ -115,7 +115,7 @@ test('moves a decorative highlight from Kerbin toward Duna while retaining atmos
   expect(await trail(page).evaluate(element => getComputedStyle(element).animationName)).not.toBe('none')
   const initialOffset = await trail(page).evaluate(element => Number.parseFloat(getComputedStyle(element).strokeDashoffset))
   await expect.poll(() => trail(page).evaluate(element => Number.parseFloat(getComputedStyle(element).strokeDashoffset))).toBeLessThan(initialOffset - 0.01)
-  await expect(total(page)).toHaveText('6,540 m/s')
+  await expect(total(page)).toHaveText('6,520 m/s')
 })
 
 test('reverses travel for return-only and swapped endpoints', async ({ page }) => {
@@ -127,7 +127,7 @@ test('reverses travel for return-only and swapped endpoints', async ({ page }) =
   await missionModeButton(page, 'one-way').click()
   await page.getByRole('button', { name: 'Swap origin and destination', exact: true }).click()
   await expectDirection(page, 'stock:duna:surface', 'stock:kerbin:surface')
-  await expect(total(page)).toHaveText('3,140 m/s')
+  await expect(total(page)).toHaveText('3,120 m/s')
 })
 
 test('follows and reorders multiple stops, retaining outward and inward passes over shared lines', async ({ page }) => {
@@ -184,7 +184,7 @@ test('honors reduced motion while retaining the route, budget, and atmospheric-b
   await expect(flow(page)).toBeHidden()
   expect(await highlighted(page).evaluateAll(elements => elements.map(element => element.getAttribute('data-edge-id')))).toEqual(highlightIds)
   await expect(page.locator('[data-aerobraking-edge]')).toHaveCount(markerCount)
-  await expect(total(page)).toHaveText('6,540 m/s')
+  await expect(total(page)).toHaveText('6,520 m/s')
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await expect(flow(page)).toBeVisible()
   await expect(trail(page)).toHaveAttribute('d', path!)

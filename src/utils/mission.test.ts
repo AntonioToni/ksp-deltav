@@ -349,16 +349,16 @@ describe('return-only missions', () => {
     expect(direct).toMatchObject({ status: 'success', totalDeltaV: 11927 })
     if (direct.status !== 'success') throw new Error('Expected a homeward reference route')
     // Tekto ascent/escape, Sarnus departure, then the original Kerbin branch.
-    expect(direct.legs.map(({ edge }) => edge.deltaV)).toEqual([2600, 464, 1393, 1534, 281, 1305, 950, 3400])
+    expect(direct.legs.map(({ edge }) => edge.deltaV)).toEqual([2600, 464, 1393, 1534, 281, 1325, 930, 3400])
     expect(direct.nodeIds.some(id => id.startsWith('stock:jool:'))).toBe(false)
 
     const stopped = findMissionRoute(graph, home, target, 'return-only', ['stock:jool:elliptical'])
-    expect(stopped).toMatchObject({ status: 'success', totalDeltaV: 11546 })
+    expect(stopped).toMatchObject({ status: 'success', totalDeltaV: 11526 })
     if (stopped.status !== 'success') throw new Error('Expected the requested Jool parking itinerary')
     // The cheaper two-system itinerary remains available with both burns paid.
-    expect(stopped.legs.map(({ edge }) => edge.deltaV)).toEqual([2600, 464, 1393, 1599, 160, 980, 950, 3400])
+    expect(stopped.legs.map(({ edge }) => edge.deltaV)).toEqual([2600, 464, 1393, 1599, 160, 980, 930, 3400])
     expect(stopped.nodeIds).toContain('stock:jool:elliptical')
-    expect(stopped.returnStages.map(stage => stage.totalDeltaV)).toEqual([6056, 5490])
+    expect(stopped.returnStages.map(stage => stage.totalDeltaV)).toEqual([6056, 5470])
   })
 
   it('does not add an unused outbound cost that would overflow a finite return budget', () => {

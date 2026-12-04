@@ -413,7 +413,7 @@ inclination, so Thatmo's retrograde orbit is not treated as a prograde encounter
 This is a local velocity estimate, not a general plane-change or flight-date
 solver. High ellipses share the low-orbit periapsis and place apoapsis at half the
 body's sphere-of-influence radius. The Kerbin interplanetary increment subtracts
-the existing 950 m/s escape segment from the required 80 km parking-orbit burn,
+the existing 930 m/s escape segment from the required 80 km parking-orbit burn,
 avoiding double charging.
 
 Tekto and Thatmo surface edges retain historical atmospheric allowances under a

@@ -239,7 +239,7 @@ test('shows atmospheric braking opportunities independently of the selected rout
   // Starting at the encounter includes both atmospheric capture and descent.
   await page.getByRole('button', { name: 'Choose origin', exact: true }).click()
   await state(page, 'kerbin', 'encounter').click()
-  await expect(page.getByTestId('route-total')).toHaveText('950 m/s')
+  await expect(page.getByTestId('route-total')).toHaveText('930 m/s')
   await expect(markers).toHaveCount(14)
   await expect(selectedMarkers).toHaveCount(2)
   expect(await selectedMarkers.evaluateAll(elements => elements.map(element => element.getAttribute('data-aerobraking-edge')).sort()))
@@ -251,7 +251,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }
     await page.setViewportSize(viewport)
     await state(page, 'mun', 'orbit').click()
     await state(page, 'laythe', 'surface').click()
-    await expect(page.getByTestId('route-total')).toHaveText('7,950 m/s')
+    await expect(page.getByTestId('route-total')).toHaveText('7,930 m/s')
     await missionModeButton(page, 'round-trip').click()
     const slider = page.getByRole('slider', { name: 'Delta-V reserve', exact: true })
     await slider.focus()
@@ -264,9 +264,9 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }
     const panel = page.getByRole('region', { name: 'Maneuver breakdown panel', exact: true })
     const journey = expectedMission(stockPack, 'stock:mun:orbit', 'stock:laythe:surface', 'round-trip').returnRoute!
     expect(journey.legs).toHaveLength(10)
-    // Outward 7,950 + contextual return 13,510, including Jool's 2,780 m/s
+    // Outward 7,930 + contextual return 13,490, including Jool's 2,780 m/s
     // low capture and raise; 100% reserve doubles that complete round trip.
-    await expect(page.getByTestId('route-total')).toHaveText('42,920 m/s')
+    await expect(page.getByTestId('route-total')).toHaveText('42,840 m/s')
     await expectBreakdownPages(page, stockPack, journey)
     await assertOnScreen(panel, page)
     const panelBounds = await panel.boundingBox()

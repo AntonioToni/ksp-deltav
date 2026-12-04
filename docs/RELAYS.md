@@ -303,7 +303,11 @@ enter custom effective power and a science rate. Custom relay power represents
 one rating for both directions and assumes relay-capable hardware. The DSN
 can receive only at the homeworld. **Reverse route** is available when the
 receiver is a vessel and the original transmitter can receive; it preserves
-each craft's loadout and reverses the relay order.
+each craft's loadout and reverses the relay order. At a selected phase or date,
+the bodies keep their positions and the distances appear in reverse order.
+Raw route strength is symmetric when the link ratings are symmetric. A change
+of direction can still change antenna eligibility, science rate and the limiting
+hop.
 
 **Path selection** defaults to **Best available path** when you add the first
 relay. It compares the direct link with the complete configured chain. Use
@@ -421,6 +425,11 @@ body along that sweep. Changing the first body's angle changes the sweep
 and its closest/farthest estimates. **Reference time (UT)** controls ancestor,
 relay, and other time-propagated positions during these sweeps. It is
 independent of the selected in-game date.
+
+For a shared-parent relay path, the transmitter when the first relay was added
+sets the phase reference endpoint. **Reverse route** keeps that reference and
+the selected phase. The orbital signal envelope's alignment is a separate
+control that describes the two endpoints in radio route order.
 
 ### In-game date
 
@@ -950,6 +959,21 @@ Preset values are reference facts for the pinned versions. Relay coverage and
 deployment calculations remain separate from the calculated OPM maneuver model
 described in the [data guide](DATA.md). These presets do not guarantee
 compatibility with a different mod release or radio overhaul.
+
+### OPM tracking-station extension
+
+In OPM and OPM + Kcalbeloh, enable **OPM + CustomBarnKit DSN** in Advanced radio
+settings if your installation uses CustomBarnKit without Galileo's Planet Pack
+(GPP). The option defaults off. The pinned OPM 2.2.12 patch supplies 2 Gm,
+50 Gm, 250 Gm and 2 Tm at tracking levels 1 through 4.
+[Pinned OPM CommNet configuration](https://github.com/Poodmund/Outer-Planets-Mod/blob/ffedf02e23d2d620e1018d1467f5e485f7950fa0/GameData/OPM/Patches/OPM_CommNet.cfg)
+
+Network and Signals share the setting. It works with Stock CommNet, Kerbalism,
+PBC and PBC + Kerbalism and leaves the selected profile's vessel antenna ratings
+intact. The DSN modifier scales the station presets once. Enter custom station
+powers as final effective ratings. Automatic Kerbalism damping uses the maximum
+effective preset even when the link uses a lower tracking level. RSS radio
+profiles keep their own tracking configuration.
 
 ### RSS radio configuration
 

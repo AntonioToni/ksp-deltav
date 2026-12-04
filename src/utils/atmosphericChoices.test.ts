@@ -106,7 +106,7 @@ describe('landing-method UI adapter', () => {
     const plan = toAtmosphericPlan(stockPack, update(draft(), duna, { capture: true, landingMethod: 'atmospheric' }), true)
     const result = applyAtmosphericAssistance(reference, stockPack, plan)
     expect(edge(result.graph, `${kerbin}:surface->${kerbin}:orbit`).deltaV).toBe(3400)
-    expect(edge(result.graph, `${kerbin}:encounter->${kerbin}:orbit`).deltaV).toBe(950)
+    expect(edge(result.graph, `${kerbin}:encounter->${kerbin}:orbit`).deltaV).toBe(930)
     expect(edge(result.graph, 'stock:mun:encounter->stock:kerbin:orbit').deltaV).toBe(860)
     expect(edge(result.graph, `${duna}:orbit->${duna}:surface`).deltaV).toBe(0)
     expect(edge(result.graph, `${duna}:encounter->${duna}:elliptical`).deltaV).toBe(0)

@@ -28,6 +28,14 @@ describe('the reviewed stock reference pack', () => {
     }
   })
 
+  it('uses the pinned map’s 930 m/s between Kerbin low orbit and encounter in both directions', () => {
+    const orbit = 'stock:kerbin:orbit'
+    const encounter = 'stock:kerbin:encounter'
+    for (const [from, to, kind] of [[orbit, encounter, 'escape'], [encounter, orbit, 'capture']]) {
+      expect(stockPack.maneuvers.find(edge => edge.from === from && edge.to === to)).toMatchObject({ kind, deltaV: 930 })
+    }
+  })
+
   it('uses the map high-orbit branches rather than incorrect low-orbit moon shortcuts', () => {
     for (const parent of ['eve', 'duna', 'jool']) {
       const moonIds = stockPack.bodies.filter((body) => body.parentId === `stock:${parent}`).map((body) => body.id)
@@ -43,18 +51,18 @@ describe('the reviewed stock reference pack', () => {
   it.each([
     ['mun', 5120],
     ['minmus', 4660],
-    ['moho', 8380],
-    ['eve', 13820],
-    ['gilly', 5020],
-    ['duna', 6540],
-    ['ike', 5300],
-    ['dres', 6690],
-    ['laythe', 10210],
-    ['vall', 7820],
-    ['tylo', 9210],
-    ['bop', 6830],
-    ['pol', 6590],
-    ['eeloo', 7480],
+    ['moho', 8360],
+    ['eve', 13800],
+    ['gilly', 5000],
+    ['duna', 6520],
+    ['ike', 5280],
+    ['dres', 6670],
+    ['laythe', 10190],
+    ['vall', 7800],
+    ['tylo', 9190],
+    ['bop', 6810],
+    ['pol', 6570],
+    ['eeloo', 7460],
   ])('sums source map segments from Kerbin surface to %s surface as %i m/s', (body, expected) => {
     const sourceMap = { ...stockPack, maneuvers: stockPack.maneuvers.filter(edge => !edge.directTransfer) }
     const route = findLowestCostPath(buildGraph(sourceMap), 'stock:kerbin:surface', `stock:${body}:surface`)

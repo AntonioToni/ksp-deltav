@@ -80,6 +80,33 @@ describe('directional relay radio', () => {
 })
 
 describe('shared route orbits', () => {
+  it.each(['circular', 'actual'] as const)('keeps every %s body position when reversing up to three relays', geometry => {
+    const { bodies } = getSignalOrbitalCatalog(stockPack)
+    const a = 'stock:dres'
+    const b = 'stock:kerbin'
+    const relays = ['stock:duna', 'stock:eve', 'stock:moho']
+    for (const count of [0, 1, 2, 3]) {
+      const path = [a, ...relays.slice(0, count), b]
+      for (const positionMode of ['phase', 'date'] as const) {
+        const input = { ...dated(bodies), geometry, positionMode, utS: 11_000_000, referenceTrueAnomalyDeg: 23 }
+        const forward = prepareOrbitalPath(input, path, a)
+        const reverse = prepareOrbitalPath(input, path.toReversed(), a)
+        if (forward.status !== 'success' || reverse.status !== 'success') throw new Error('Expected modeled paths')
+        for (const sample of positionMode === 'phase' ? [0, 90, 359, 360] : [0, 11_000_000]) {
+          const original = forward.sample(sample)
+          const reversed = reverse.sample(sample)
+          if (original.status !== 'success' || reversed.status !== 'success') throw new Error('Expected shared positions')
+          expect(reversed.positions).toEqual(original.positions)
+          expect(reversed.direct).toEqual(original.direct)
+          expect(reversed.links).toEqual(original.links.toReversed())
+          const strength = (links: typeof original.links) => links.map(link =>
+            evaluatePathHop({ name: 'Symmetric 100 Gm link', maximumRangeM: 100e9, baseRate: null }, link.distanceM, undefined, link.blockers.length > 0))
+          expect(combineSignalPath(strength(reversed.links)).signal).toBeCloseTo(combineSignalPath(strength(original.links)).signal, 14)
+        }
+      }
+    }
+  })
+
   it('recovers circular dense-reference extrema and exposes positive, partial and absent sampled coverage', () => {
     const geometry = preparePathEnvelope(circles, ids, false)
     const envelope = samplePathEnvelope(geometry, radio(), 1)

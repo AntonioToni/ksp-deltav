@@ -15,8 +15,8 @@ function evaluate(sample: Extract<DatedPathSample, { status: 'success' }>, radio
   return { links, route, direct }
 }
 
-export default function SignalPathSimulation({ input, pathIds, radio, mode, dateWindowUT, formatTime, onPosition, calendar }: {
-  input: OrbitalSignalInput; pathIds: readonly string[]; radio: PathRadio; mode: PathSelectionMode; dateWindowUT: number
+export default function SignalPathSimulation({ input, pathIds, phaseReferenceBodyId, radio, mode, dateWindowUT, formatTime, onPosition, calendar }: {
+  input: OrbitalSignalInput; pathIds: readonly string[]; phaseReferenceBodyId: string; radio: PathRadio; mode: PathSelectionMode; dateWindowUT: number
   formatTime: (value: number) => string; onPosition: (value: number) => void; calendar: CalendarKind
 }) {
   const { positionMode, utS, phaseDeg, ...settings } = input
@@ -26,7 +26,7 @@ export default function SignalPathSimulation({ input, pathIds, radio, mode, date
   const geometryAt = useMemo(() => prepareOrbitalPath({
     bodies, geometry, referenceTrueAnomalyDeg, sweepBodyId, fixedTrueAnomaliesDeg, occlusionFactor, utS: anchorUT,
     positionMode, bodyAId: pathIds[0]!, bodyBId: pathIds.at(-1)!, phaseDeg: 0, powerA: 1, powerB: 1, rangeMultiplier: 1,
-  }, pathIds), [bodies, geometry, referenceTrueAnomalyDeg, sweepBodyId, fixedTrueAnomaliesDeg, occlusionFactor, anchorUT, positionMode, pathIds])
+  }, pathIds, phaseReferenceBodyId), [bodies, geometry, referenceTrueAnomalyDeg, sweepBodyId, fixedTrueAnomaliesDeg, occlusionFactor, anchorUT, positionMode, pathIds, phaseReferenceBodyId])
   const parameter = isDate ? utS ?? 0 : phaseDeg
   const selected = geometryAt.status === 'success' && Number.isFinite(parameter) ? geometryAt.sample(parameter) : null
   const samples = useMemo(() => {
