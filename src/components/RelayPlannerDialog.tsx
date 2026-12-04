@@ -179,7 +179,7 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
   }, [bodyId])
   const [profiles, setProfiles] = useState(() => new Map(first ? [[first.id, profile(first)]] : []))
   const body = bodies.find(candidate => candidate.id === bodyId) ?? first
-  const parentBodyId = body?.parentId
+  const selectableParent = bodies.find(candidate => candidate.id === body?.parentId)
   const current = profiles.get(bodyId) ?? profile(body)
   const preset = body ? findRelayBodyPreset(body) : undefined
   const source = commNetSources.find(candidate => candidate.id === preset?.sourceId)
@@ -640,13 +640,12 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
           </>}
         </Stack>
         <Box sx={{ gridArea: 'overview', minWidth: 0 }}>
-          <RelayBodyOverview body={body} pack={pack} headingRef={bodyOverviewHeading} onSelectBody={id => changeBody(id, true)}
+          <RelayBodyOverview body={body} pack={pack} parent={selectableParent} headingRef={bodyOverviewHeading} onSelectBody={id => changeBody(id, true)}
             satellites={bodySystems.flatMap(({ options }) => options
             .map(({ body: candidate }) => candidate).filter(candidate => candidate.kind === 'moon' && candidate.parentBodyId === body.id))} />
         </Box>
         <Box sx={{ gridArea: 'characteristics', minWidth: 0 }}>
-          <RelayBodyCharacteristics body={body} pack={pack} catalog={catalog}
-            onSelectParent={parentBodyId && bodies.some(candidate => candidate.id === parentBodyId) ? () => changeBody(parentBodyId, true) : undefined} />
+          <RelayBodyCharacteristics body={body} pack={pack} catalog={catalog} />
         </Box>
         <Box sx={{ gridArea: 'guide', minWidth: 0 }}>
           <RelayBodyHelp source={source} radioSources={radioProfile.sources}

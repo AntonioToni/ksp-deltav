@@ -1,11 +1,11 @@
-import { Box, ButtonBase, Stack, Typography } from '@mui/material'
+import { Box, Stack, Typography } from '@mui/material'
 import { planetPacks } from '../data/planetPacks'
 import type { SignalOrbitalCatalog } from '../data/signalOrbitalCatalog'
 import type { BodyKind, CelestialBody, PlanetPack } from '../types/planner'
 import { EARTH_DAY_SECONDS, KERBIN_DAY_SECONDS } from '../utils/gameTime'
 import { deriveOrbitalPeriod } from '../utils/orbitalGeometry'
 import { CommNetSection } from './CommNetSections'
-import { commNetBodyNavigation, commNetGap, commNetPanel, commNetType } from './commNetStyles'
+import { commNetGap, commNetPanel, commNetType } from './commNetStyles'
 
 const bodyKinds: Record<BodyKind, string> = {
   star: 'Star', 'black-hole': 'Black hole', barycenter: 'Barycenter',
@@ -44,27 +44,23 @@ interface Fact {
   label: string
   value: string
   detail?: string
-  onSelect?: () => void
 }
 
 function Facts({ facts }: { facts: Fact[] }) {
   return <Box component="dl" sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
     columnGap: commNetGap.md, rowGap: commNetGap.sm, m: 0, mt: commNetGap.sm }}>
-    {facts.map(({ label, value, detail, onSelect }) => <Box key={label} sx={{ minWidth: 0 }}>
+    {facts.map(({ label, value, detail }) => <Box key={label} sx={{ minWidth: 0 }}>
       <Typography component="dt" sx={{ ...commNetType.secondary, color: 'text.secondary' }}>{label}</Typography>
       <Typography component="dd" sx={{ ...commNetType.body, m: 0, fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>
-        {onSelect ? <ButtonBase type="button" aria-label={`Select ${value}`} onClick={onSelect}
-          sx={{ ...commNetBodyNavigation, mx: '-4px', alignItems: 'flex-start', fontWeight: 500, color: 'primary.light', maxWidth: '100%', overflowWrap: 'anywhere' }}>
-          {value}
-        </ButtonBase> : value}
+        {value}
         {detail && <Box component="span" sx={{ display: 'block', ...commNetType.caption, fontWeight: 400, color: 'text.secondary' }}>{detail}</Box>}
       </Typography>
     </Box>)}
   </Box>
 }
 
-export default function RelayBodyCharacteristics({ body, pack, catalog, onSelectParent }: {
-  body: CelestialBody; pack: PlanetPack; catalog: SignalOrbitalCatalog; onSelectParent?: () => void
+export default function RelayBodyCharacteristics({ body, pack, catalog }: {
+  body: CelestialBody; pack: PlanetPack; catalog: SignalOrbitalCatalog
 }) {
   const reference = catalog.bodies.find(candidate => candidate.id === body.id)
   const parent = pack.bodies.find(candidate => candidate.id === body.parentId)
@@ -72,7 +68,7 @@ export default function RelayBodyCharacteristics({ body, pack, catalog, onSelect
   const lowOrbit = pack.nodes.find(node => node.bodyId === body.id && node.kind === 'orbit' && positive(node.altitudeKm))?.altitudeKm
   const physical: Fact[] = [
     { label: 'Body type', value: referenceType ?? bodyKinds[body.kind] },
-    ...(parent ? [{ label: 'Parent body', value: parent.name, onSelect: onSelectParent }] : []),
+    ...(parent ? [{ label: 'Parent body', value: parent.name }] : []),
     { label: 'Atmosphere', value: body.hasAtmosphere ? 'Yes' : 'No' },
     { label: 'Landable surface', value: body.hasSurface ? 'Yes' : 'No' },
   ]

@@ -63,13 +63,20 @@ test('keeps pack facts read-only across both modes and technical overrides', asy
   await expect(fact(facts, 'Escape velocity at reference radius')).toHaveText('9.70 km/s')
   await expect(fact(facts, 'Semi-major axis')).toHaveText('68,773,560 km')
   await expect(fact(facts, 'Orbital period')).toContainText('4,845.44 d')
-  await expect(button(page, 'Select Kerbol')).toHaveCount(0)
+  await expect(button(page, 'View parent body: Kerbol')).toHaveCount(0)
   const jool = overview(page, 'Jool').locator('img[src*=".webp"]')
   await expect.poll(() => jool.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(384)
   expect(portraitRequests).toEqual([
     expect.stringMatching(/\/kerbin-portrait(?:-[\w-]+)?\.webp$/),
     expect.stringMatching(/\/jool-portrait(?:-[\w-]+)?\.webp$/),
   ])
+  await overview(page, 'Jool').getByRole('button', { name: 'Select Laythe' }).click()
+  const returnToJool = overview(page, 'Laythe').getByRole('button', { name: 'View parent body: Jool' })
+  await expect(returnToJool.locator('img')).toHaveAttribute('width', '28')
+  await expect(fact(facts, 'Parent body')).toHaveText('Jool')
+  await expect(fact(facts, 'Parent body').getByRole('button')).toHaveCount(0)
+  await returnToJool.press('Enter')
+  await expect(overview(page, 'Jool').getByRole('heading', { name: 'Jool' })).toBeFocused()
   await expect(planner(page).locator('summary').filter({ hasText: /^Body field guide$/ }).locator('..')).not.toHaveAttribute('open', '')
 })
 
@@ -85,7 +92,7 @@ test('shows OPM Eeloo under Sarnus and stacks the overview on a narrow phone', a
   await expect(fact(characteristics(page), 'Parent body')).toHaveText('Sarnus')
   await expect(fact(characteristics(page), 'Semi-major axis')).toHaveText('19,106 km')
   await expect(eeloo.getByRole('heading', { name: /^Natural satellites/ })).toHaveCount(0)
-  const image = eeloo.locator('img')
+  const image = eeloo.locator('img[src*=".webp"]')
   await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
   await expect(image).toHaveCSS('object-fit', 'contain')
   await expect(image).toHaveCSS('width', '192px')
@@ -102,7 +109,7 @@ test('shows OPM Eeloo under Sarnus and stacks the overview on a narrow phone', a
   await page.setViewportSize({ width: 667, height: 375 })
   await chooseBody(page, 'Sarnus')
   const sarnus = overview(page, 'Sarnus')
-  await expect(sarnus.getByRole('heading', { name: 'Natural satellites (5)', exact: true })).toBeVisible()
+  await expect(sarnus.getByRole('heading', { name: 'Natural satellites', exact: true })).toBeVisible()
   await expect(sarnus.getByRole('listitem')).toHaveText(['Hale', 'Ovok', 'Eeloo', 'Slate', 'Tekto'])
   const ringedPortrait = sarnus.locator('img[src*=".webp"]')
   await expect(ringedPortrait).toHaveCSS('object-fit', 'contain')
@@ -110,7 +117,8 @@ test('shows OPM Eeloo under Sarnus and stacks the overview on a narrow phone', a
   expect(await sarnus.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
   await button(page, 'Select Eeloo').click()
   await expect(overview(page, 'Eeloo').getByRole('heading', { name: 'Eeloo' })).toBeFocused()
-  await fact(characteristics(page), 'Parent body').getByRole('button', { name: 'Select Sarnus' }).click()
+  await expect(fact(characteristics(page), 'Parent body').getByRole('button')).toHaveCount(0)
+  await overview(page, 'Eeloo').getByRole('button', { name: 'View parent body: Sarnus' }).click()
   await expect(sarnus.getByRole('heading', { name: 'Sarnus' })).toBeFocused()
 })
 
@@ -128,10 +136,10 @@ for (const pack of ['Stock + Kcalbeloh', 'OPM + Kcalbeloh']) {
     await expect(suluco.getByRole('listitem')).toHaveText('Tot')
     await expect(suluco.getByText('Portrait unavailable')).toBeVisible()
     await expect(suluco.locator('img')).toHaveCount(0)
-    await expect(button(page, 'Select Sunorc')).toHaveCount(0)
+    await expect(button(page, 'View parent body: Sunorc')).toHaveCount(0)
     await button(page, 'Select Tot').click()
     await expect(overview(page, 'Tot')).toBeVisible()
-    await button(page, 'Select Suluco').click()
+    await button(page, 'View parent body: Suluco').click()
     await expect(suluco).toBeVisible()
   })
 }
@@ -148,6 +156,8 @@ test('uses Earth days in RSS and omits unavailable custom reference physics', as
   await button(page, 'Select Charon').click()
   await expect(fact(facts, 'Orbital inclination')).toHaveText('0.001°')
   await expect(fact(facts, 'Orbital eccentricity')).toHaveText('5.08E-5')
+  await overview(page, 'Charon').getByRole('button', { name: 'View parent body: Pluto' }).click()
+  await expect(overview(page, 'Pluto').getByRole('heading', { name: 'Pluto' })).toBeFocused()
   await planner(page).getByRole('button', { name: 'Close', exact: true }).click()
 
   await button(page, 'Custom planet packs & add-ons').click()
@@ -163,10 +173,10 @@ test('uses Earth days in RSS and omits unavailable custom reference physics', as
   await expect(fact(facts, 'Parent body')).toHaveText('Ember')
   await expect(fact(facts, 'Surface gravity')).toHaveCount(0)
   await expect(facts.getByText('Reference orbital data unavailable')).toBeVisible()
-  await expect(button(page, 'Select Ember')).toHaveCount(0)
+  await expect(button(page, 'View parent body: Ember')).toHaveCount(0)
   await button(page, 'Select Pebble').click()
   await expect(overview(page, 'Pebble')).toBeVisible()
-  await button(page, 'Select Haven').click()
+  await button(page, 'View parent body: Haven').click()
   await expect(overview(page, 'Haven')).toBeVisible()
 })
 
@@ -192,7 +202,7 @@ test('navigates with keyboard and touch while retaining Advanced and per-body re
   await expect(dialog.getByRole('combobox', { name: 'Celestial body', exact: true })).toHaveText('Mun')
   await field('Body radius').fill('201.234567')
 
-  const parent = button(page, 'Select Kerbin')
+  const parent = button(page, 'View parent body: Kerbin')
   if (hasTouch) {
     expect((await parent.boundingBox())!.height).toBeGreaterThanOrEqual(44)
     await parent.tap()

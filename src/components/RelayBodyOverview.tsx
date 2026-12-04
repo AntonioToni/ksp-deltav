@@ -1,7 +1,9 @@
 import { useId, useState, type Ref } from 'react'
 import { Box, ButtonBase, Stack, Typography } from '@mui/material'
+import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded'
 import { celestialBodyPortrait } from '../data/celestialBodyImages'
 import { phoneSheet } from '../responsive'
+import { surfaces } from '../theme'
 import type { CelestialBody, PlanetPack } from '../types/planner'
 import CelestialBodyImage from './CelestialBodyImage'
 import { CommNetSection } from './CommNetSections'
@@ -10,12 +12,13 @@ import { commNetBodyNavigation, commNetGap, commNetPanel, commNetType } from './
 interface Props {
   body: CelestialBody
   pack: PlanetPack
+  parent?: Pick<CelestialBody, 'id' | 'name' | 'color'>
   headingRef: Ref<HTMLHeadingElement>
   onSelectBody: (id: string) => void
   satellites: readonly Pick<CelestialBody, 'id' | 'name' | 'color'>[]
 }
 
-export default function RelayBodyOverview({ body, pack, satellites, headingRef, onSelectBody }: Props) {
+export default function RelayBodyOverview({ body, pack, parent, satellites, headingRef, onSelectBody }: Props) {
   const titleId = useId()
   const src = celestialBodyPortrait(pack.id, body.id)
   const [failedSrc, setFailedSrc] = useState<string>()
@@ -35,13 +38,29 @@ export default function RelayBodyOverview({ body, pack, satellites, headingRef, 
         <Box component="span" aria-hidden="true" sx={{ width: 16, height: 16, borderRadius: '50%', bgcolor: body.color }} />
         <Typography sx={{ ...commNetType.secondary, color: 'text.secondary' }}>Portrait unavailable</Typography>
       </Stack>}
+    {parent && <ButtonBase type="button" aria-label={`View parent body: ${parent.name}`} onClick={() => onSelectBody(parent.id)}
+      sx={{
+        ...commNetBodyNavigation, px: commNetGap.md, py: commNetGap.sm, gap: commNetGap.sm, color: 'text.primary',
+        border: '1px solid', borderColor: 'divider', borderRadius: '8px', bgcolor: surfaces.panel,
+        '&:hover, &.Mui-focusVisible': { bgcolor: surfaces.control, borderColor: surfaces.controlBorder },
+      }}>
+      <Box component="span" sx={{ display: 'grid', placeItems: 'center', width: 28, height: 28, flexShrink: 0 }}>
+        <CelestialBodyImage packId={pack.id} body={parent} size={28} />
+      </Box>
+      <Box component="span" sx={{ display: 'grid', flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+        <Box component="span" sx={{ ...commNetType.caption, color: 'text.secondary' }}>View parent body</Box>
+        <Box component="span" sx={{ fontWeight: 500 }}>{parent.name}</Box>
+      </Box>
+      <ChevronRightRounded sx={{ flexShrink: 0, color: 'text.secondary', fontSize: 18 }} />
+    </ButtonBase>}
     {satellites.length > 0 && <Box sx={{ borderTop: '1px solid', borderColor: 'divider', pt: commNetGap.md }}>
-      <CommNetSection level="h4">Natural satellites ({satellites.length})</CommNetSection>
+      <CommNetSection level="h4">Natural satellites</CommNetSection>
       <Box component="ul" sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 112px), 1fr))',
         listStyle: 'none', p: 0, m: 0, mt: commNetGap.sm, gap: commNetGap.sm }}>
         {satellites.map(moon => <Box component="li" key={moon.id} sx={{ minWidth: 0 }}>
           <ButtonBase type="button" aria-label={`Select ${moon.name}`} onClick={() => onSelectBody(moon.id)}
-            sx={{ ...commNetBodyNavigation, width: '100%', gap: commNetGap.sm, overflowWrap: 'anywhere' }}>
+            sx={{ ...commNetBodyNavigation, width: '100%', gap: commNetGap.sm, overflowWrap: 'anywhere',
+              '&:hover, &.Mui-focusVisible': { bgcolor: 'action.hover', color: 'primary.light' } }}>
             <Box component="span" sx={{ display: 'grid', placeItems: 'center', width: 28, height: 28, flexShrink: 0 }}>
               <CelestialBodyImage packId={pack.id} body={moon} size={28} lazy />
             </Box>
