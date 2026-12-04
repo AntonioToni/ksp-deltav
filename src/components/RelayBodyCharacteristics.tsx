@@ -69,7 +69,7 @@ export default function RelayBodyCharacteristics({ body, pack, catalog }: {
   const physical: Fact[] = [
     { label: 'Body type', value: referenceType ?? bodyKinds[body.kind] },
     ...(parent ? [{ label: 'Parent body', value: parent.name }] : []),
-    { label: 'Atmosphere', value: body.hasAtmosphere ? 'Yes' : 'No' },
+    ...(body.kind !== 'star' ? [{ label: 'Atmosphere', value: body.hasAtmosphere ? 'Yes' : 'No' }] : []),
     { label: 'Landable surface', value: body.hasSurface ? 'Yes' : 'No' },
   ]
   if (positive(reference?.radiusM) && positive(reference.gravitationalParameter)) {
@@ -105,10 +105,10 @@ export default function RelayBodyCharacteristics({ body, pack, catalog }: {
       <Typography sx={{ ...commNetType.caption, color: 'text.secondary', mt: commNetGap.xs }}>Pack reference values</Typography>
       <Facts facts={physical} />
     </Box>
-    <Box sx={{ borderTop: '1px solid', borderColor: 'divider', pt: commNetGap.md }}>
+    {(orbital.length > 0 || body.kind !== 'star') && <Box sx={{ borderTop: '1px solid', borderColor: 'divider', pt: commNetGap.md }}>
       <CommNetSection>Orbital characteristics</CommNetSection>
       {orbital.length > 0 ? <Facts facts={orbital} />
         : <Typography sx={{ ...commNetType.secondary, color: 'text.secondary', mt: commNetGap.sm }}>Reference orbital data unavailable</Typography>}
-    </Box>
+    </Box>}
   </Stack>
 }
