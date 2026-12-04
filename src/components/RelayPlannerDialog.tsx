@@ -25,6 +25,7 @@ import { readRelayModePreference, writeRelayModePreference, type RelayMode } fro
 import AdvancedSettingsNotice from './AdvancedSettingsNotice'
 import RelayBodyReference, { RelayBodyHelp } from './RelayBodyReference'
 import RelayBodyOverview from './RelayBodyOverview'
+import RelayBodyCharacteristics from './RelayBodyCharacteristics'
 import AntennaArrayDialog from './AntennaArrayDialog'
 import { RelayOverlayScope, RelaySelect, RelayTooltip as Tooltip } from './RelayOverlays'
 import RelayDiagram from './RelayDiagram'
@@ -588,8 +589,15 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
         <DeploymentFieldGuide source={source} />
       </Stack>}
 
-      {body && tab === 'body' && <Box role="tabpanel" id="relay-body-panel" aria-labelledby="relay-body-tab" sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: commNetGap.lg, alignItems: 'start', '@media (min-width: 600px)': { gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)' } }}>
-        <Stack spacing={1.5} sx={{ minWidth: 0, containerType: 'inline-size' }}>
+      {body && tab === 'body' && <Box role="tabpanel" id="relay-body-panel" aria-labelledby="relay-body-tab" sx={{
+        display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gridTemplateAreas: '"reference" "overview" "characteristics" "guide"',
+        gap: commNetGap.lg, alignItems: 'start',
+        '@media (min-width: 600px)': {
+          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gridTemplateRows: 'auto 1fr auto',
+          gridTemplateAreas: '"reference overview" "characteristics overview" "guide guide"',
+        },
+      }}>
+        <Stack spacing={1.5} sx={{ minWidth: 0, containerType: 'inline-size', gridArea: 'reference' }}>
           {advanced ? <Stack component="section" spacing={1.5} sx={commNetPanel}>
             <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: commNetGap.xs }}>
               <CommNetSection>{preset ? current.edited ? 'Edited reference body data' : 'Reference body preset' : 'Custom body data'}</CommNetSection>
@@ -621,8 +629,14 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
             {bodySettingsActive && <AdvancedSettingsNotice onOpen={() => openAdvanced('body')} />}
           </>}
         </Stack>
-        <RelayBodyOverview body={body} pack={pack} />
-        <Box sx={{ gridColumn: '1 / -1', minWidth: 0 }}>
+        <Box sx={{ gridArea: 'overview', minWidth: 0 }}>
+          <RelayBodyOverview body={body} pack={pack} satellites={bodySystems.flatMap(({ options }) => options
+            .map(({ body: candidate }) => candidate).filter(candidate => candidate.kind === 'moon' && candidate.parentBodyId === body.id))} />
+        </Box>
+        <Box sx={{ gridArea: 'characteristics', minWidth: 0 }}>
+          <RelayBodyCharacteristics body={body} pack={pack} catalog={catalog} />
+        </Box>
+        <Box sx={{ gridArea: 'guide', minWidth: 0 }}>
           <RelayBodyHelp source={source} radioSources={radioProfile.sources}
             blockingRadius={occlusion === 'full' ? 'the full body radius' : `${normalOcclusionFactor.toFixed(2)} × the body radius (${radioProfile.normalOcclusionLabel.replace(/ \(.*\)$/, '')})`} />
         </Box>

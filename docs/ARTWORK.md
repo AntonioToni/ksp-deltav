@@ -34,7 +34,7 @@ Feinbube’s Delta-V Planner links the portraits to their Wiki articles. Blaarki
 
 ### Replacement originals
 
-The contributor supplied these exact PNGs in `ksp-stock-replacement-images.zip` for issue #59. The names describe the supplied copies. Their exact Wiki file association, creators, uploaders and individual reuse terms remain unconfirmed. The existing Stock fan-content attribution approach applies. Only the optimized thumbnails are bundled. The original fingerprints below identify the files for a future portrait pass.
+The contributor supplied these exact PNGs in `ksp-stock-replacement-images.zip` for issue #59. The names describe the supplied copies. Their exact Wiki file association, creators, uploaders and individual reuse terms remain unconfirmed. The existing Stock fan-content attribution approach applies. The original fingerprints below identify the inputs to both published variants, which contain only the prepared artwork.
 
 | Body | Original PNG SHA-256 | Treatment before resizing |
 | --- | --- | --- |
@@ -45,7 +45,7 @@ The contributor supplied these exact PNGs in `ksp-stock-replacement-images.zip` 
 
 ## Outer Planets Mod
 
-These 15 portraits adapt the official [Outer Planets Mod 2.2.12 release](https://github.com/Poodmund/Outer-Planets-Mod/releases/tag/2.2.12) and remain under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Credit goes to the Outer Planets Mod contributors under its [pinned license](https://github.com/Poodmund/Outer-Planets-Mod/blob/ffedf02e23d2d620e1018d1467f5e485f7950fa0/LICENSE.md). The published source files and matching body configurations were checked individually against the release tree. They do not carry separate creator or third-party notices. The separately licensed Community Terrain Texture Pack, Stock normals and visual overhaul assets are outside this set.
+The 15 OPM body images adapt the official [Outer Planets Mod 2.2.12 release](https://github.com/Poodmund/Outer-Planets-Mod/releases/tag/2.2.12) and remain under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Credit goes to the Outer Planets Mod contributors under its [pinned license](https://github.com/Poodmund/Outer-Planets-Mod/blob/ffedf02e23d2d620e1018d1467f5e485f7950fa0/LICENSE.md). The published source files and matching body configurations were checked individually against the release tree. They do not carry separate creator or third-party notices. The separately licensed Community Terrain Texture Pack, Stock normals and visual overhaul assets are outside this set.
 
 Changes include orthographic rendering, directional shading, transparent framing and thumbnail optimization. Sarnus uses the configured ring proportions. Urlum’s ring gap is condensed, and its ring profile is broadened and brightened to preserve legibility at selector size. Four small-moon silhouettes use the linked height maps. Hale uses an approximate oblate silhouette with its original color map. These are identification portraits rather than scaled diagram assets. The other 17 OPM bodies reuse the Stock files, including Eeloo after its move to Sarnus.
 
@@ -69,7 +69,7 @@ Changes include orthographic rendering, directional shading, transparent framing
 
 ## Real Solar System
 
-RSS uses the source terms below. Creator names describe the published credits for the selected inputs. All maps were projected into lit, transparent portraits and resized. The NASA lunar image was cut out from its original background. The Venus and Titan images depict their atmospheres. Saturn’s rings use the linked opacity strip. Other faint ring systems are omitted at selector scale. Some NASA maps contain incomplete observational coverage. The shaded views use representative longitudes and omit flight or map geometry.
+RSS uses the source terms below. Creator names describe the published credits for the selected inputs. All maps were projected into lit, transparent portraits and resized. The NASA lunar image was cut out from its original background. The Venus and Titan images depict their atmospheres. Saturn’s rings use the linked opacity strip. The other faint ring systems are omitted from this artwork set. Some NASA maps contain incomplete observational coverage. The shaded views use representative longitudes and omit flight or map geometry.
 
 - **NASA 3D Resources.** Credit NASA and its mission teams for the linked files from its [pinned official collection](https://github.com/nasa/NASA-3D-Resources/tree/11ebb4ee043715aefbba6aeec8a61746fad67fa7). NASA describes these resources as free and without copyright, subject to its [media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/). The selected files carry no separate creator or third-party copyright notice.
 - **Solar System Scope.** Credit Solar System Scope and its underlying NASA data under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Inputs are the pinned 2K copies of the [Solar System Scope textures](https://www.solarsystemscope.com/textures/). The official site was inaccessible in the review workspace. Public copies corroborate the source, including byte-identical Venus atmosphere and Saturn ring assets under their original 2K names. [Mirror credit and terms](https://github.com/homer-jay/solar-system-textures/tree/1963fc53d652b94e4f4157cb7dec4607d2d8f180)
@@ -118,3 +118,18 @@ RSS uses the source terms below. Creator names describe the published credits fo
 The 17 Stock, 15 OPM and 33 RSS PNGs fit a 56 × 56 px footprint with transparent edges. Resizing uses Lanczos resampling. Palette optimization is applied only where the colors and transparency remain close to the full-color thumbnail. Each file is served locally on demand. Selected endpoints display at 24 CSS px below a 900 px viewport, 28 CSS px from 900 to 1023 px, and 36 CSS px from 1024 px. Dropdown and stop images display at 24–28 CSS px. Built-in combinations reuse the base system’s portraits. Kcalbeloh-specific bodies, custom packs and missing images use the existing body-color markers.
 
 Third-party artwork retains the terms described above when it is shared separately or alongside the planner. The repository’s GPL-3.0-only software license is unchanged.
+
+## Body data portraits
+
+Body data uses a separate transparent WebP variant. Stock files come from the same pinned portraits and supplied originals listed above. The OPM and RSS variants use the original 384 px renders from the artwork review, projected from the pinned input files above. The higher-resolution renders retain the reviewed silhouettes, shading, and rings, including the documented Urlum ring adjustment. The 56 px selector PNGs are unchanged.
+
+Stock inputs were cropped to their existing alpha bounds and downsampled where appropriate. Gilly, Mun, and Eeloo retain their original detail at smaller dimensions. All variants were framed with transparent padding and encoded as WebP at quality 92 with full alpha quality. The existing credit and asset-specific reuse terms apply to both variants. Stock file-level licensing remains unconfirmed. Kcalbeloh-specific and custom bodies without a matching approved portrait use a labeled color marker.
+
+| Source set | Files | Dimensions | Total bytes | Smallest–largest in bytes |
+| --- | ---: | --- | ---: | ---: |
+| Stock | 17 | 278–384 px square | 364,924 | 7,446–31,298 |
+| OPM | 15 | 384 × 384 px | 324,364 | 11,258–45,234 |
+| RSS | 33 | 384 × 384 px | 829,820 | 9,808–47,464 |
+| Total | 65 | | 1,519,108 | |
+
+Only the selected Body data portrait is requested. Natural satellite rows use the existing thumbnails. Stock assets are shared with OPM and the supported Kcalbeloh combinations.

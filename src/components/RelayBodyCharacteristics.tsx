@@ -1,0 +1,96 @@
+import { Box, Stack, Typography } from '@mui/material'
+import { planetPacks } from '../data/planetPacks'
+import type { SignalOrbitalCatalog } from '../data/signalOrbitalCatalog'
+import type { BodyKind, CelestialBody, PlanetPack } from '../types/planner'
+import { EARTH_DAY_SECONDS, KERBIN_DAY_SECONDS } from '../utils/gameTime'
+import { deriveOrbitalPeriod } from '../utils/orbitalGeometry'
+import { CommNetSection } from './CommNetSections'
+import { commNetGap, commNetPanel, commNetType } from './commNetStyles'
+
+const bodyKinds: Record<BodyKind, string> = {
+  star: 'Star', 'black-hole': 'Black hole', barycenter: 'Barycenter',
+  wormhole: 'Wormhole', planet: 'Planet', moon: 'Moon',
+}
+
+// The orbital category in the pack does not always describe the body's composition.
+const referenceTypes: Record<string, string | undefined> = {
+  'stock:moho': 'Terrestrial planet', 'stock:eve': 'Terrestrial planet',
+  'stock:kerbin': 'Terrestrial planet', 'stock:duna': 'Terrestrial planet',
+  'stock:jool': 'Gas giant', 'opm:sarnus': 'Gas giant',
+  'rss:mercury': 'Terrestrial planet', 'rss:venus': 'Terrestrial planet',
+  'rss:earth': 'Terrestrial planet', 'rss:mars': 'Terrestrial planet',
+  'rss:jupiter': 'Gas giant', 'rss:saturn': 'Gas giant',
+  'rss:uranus': 'Ice giant', 'rss:neptune': 'Ice giant',
+  'rss:ceres': 'Dwarf planet', 'rss:pluto': 'Dwarf planet', 'rss:vesta': 'Asteroid',
+}
+
+const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 })
+const positive = (value: number | undefined): value is number => value !== undefined && Number.isFinite(value) && value > 0
+
+interface Fact {
+  label: string
+  value: string
+  detail?: string
+}
+
+function Facts({ facts }: { facts: Fact[] }) {
+  return <Box component="dl" sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+    columnGap: commNetGap.md, rowGap: commNetGap.sm, m: 0, mt: commNetGap.sm }}>
+    {facts.map(({ label, value, detail }) => <Box key={label} sx={{ minWidth: 0 }}>
+      <Typography component="dt" sx={{ ...commNetType.secondary, color: 'text.secondary' }}>{label}</Typography>
+      <Typography component="dd" sx={{ ...commNetType.body, m: 0, fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>
+        {value}
+        {detail && <Box component="span" sx={{ display: 'block', ...commNetType.caption, fontWeight: 400, color: 'text.secondary' }}>{detail}</Box>}
+      </Typography>
+    </Box>)}
+  </Box>
+}
+
+export default function RelayBodyCharacteristics({ body, pack, catalog }: { body: CelestialBody; pack: PlanetPack; catalog: SignalOrbitalCatalog }) {
+  const reference = catalog.bodies.find(candidate => candidate.id === body.id)
+  const parent = pack.bodies.find(candidate => candidate.id === body.parentId)
+  const referenceType = planetPacks.some(candidate => candidate.id === pack.id) ? referenceTypes[body.id] : undefined
+  const lowOrbit = pack.nodes.find(node => node.bodyId === body.id && node.kind === 'orbit' && positive(node.altitudeKm))?.altitudeKm
+  const physical: Fact[] = [
+    { label: 'Body type', value: referenceType ?? bodyKinds[body.kind] },
+    ...(parent ? [{ label: 'Parent body', value: parent.name }] : []),
+    { label: 'Atmosphere', value: body.hasAtmosphere ? 'Yes' : 'No' },
+    { label: 'Landable surface', value: body.hasSurface ? 'Yes' : 'No' },
+  ]
+  if (positive(reference?.radiusM) && positive(reference.gravitationalParameter)) {
+    const radius = reference.radiusM
+    const mu = reference.gravitationalParameter
+    physical.push(
+      { label: body.hasSurface ? 'Surface gravity' : 'Gravity at reference radius', value: `${number.format(mu / radius ** 2)} m/s²` },
+      { label: body.hasSurface ? 'Escape velocity' : 'Escape velocity at reference radius', value: `${number.format(Math.sqrt(2 * mu / radius) / 1000)} km/s` },
+    )
+  }
+  if (positive(lowOrbit)) physical.push({ label: 'Reference low orbit altitude', value: `${number.format(lowOrbit)} km` })
+
+  const orbit = reference?.orbit
+  const period = positive(orbit?.periodS) ? orbit.periodS
+    : deriveOrbitalPeriod(orbit?.semiMajorAxisM ?? NaN, catalog.bodies.find(candidate => candidate.id === body.parentId)?.gravitationalParameter ?? NaN)
+  const kerbin = catalog.calendar === 'kerbin'
+  const orbital: Fact[] = []
+  if (positive(orbit?.semiMajorAxisM)) orbital.push({ label: 'Semi-major axis', value: `${number.format(orbit.semiMajorAxisM / 1000)} km` })
+  if (positive(period)) orbital.push({
+    label: 'Orbital period',
+    value: `${number.format(period / (kerbin ? KERBIN_DAY_SECONDS : EARTH_DAY_SECONDS))} d`,
+    detail: kerbin ? 'Kerbin days · 6 h each' : 'Earth days · 24 h each',
+  })
+  if (orbit?.inclinationDeg !== undefined && Number.isFinite(orbit.inclinationDeg)) orbital.push({ label: 'Orbital inclination', value: `${number.format(orbit.inclinationDeg)}°` })
+  if (orbit?.eccentricity !== undefined && Number.isFinite(orbit.eccentricity)) orbital.push({ label: 'Orbital eccentricity', value: number.format(orbit.eccentricity) })
+
+  return <Stack component="section" aria-label="Reference characteristics" sx={{ ...commNetPanel, gap: commNetGap.md }}>
+    <Box>
+      <CommNetSection>Physical characteristics</CommNetSection>
+      <Typography sx={{ ...commNetType.caption, color: 'text.secondary', mt: commNetGap.xs }}>Pack reference values</Typography>
+      <Facts facts={physical} />
+    </Box>
+    <Box sx={{ borderTop: '1px solid', borderColor: 'divider', pt: commNetGap.md }}>
+      <CommNetSection>Orbital characteristics</CommNetSection>
+      {orbital.length > 0 ? <Facts facts={orbital} />
+        : <Typography sx={{ ...commNetType.secondary, color: 'text.secondary', mt: commNetGap.sm }}>Reference orbital data unavailable</Typography>}
+    </Box>
+  </Stack>
+}

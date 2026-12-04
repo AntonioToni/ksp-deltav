@@ -1,55 +1,48 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { Box, Stack, Typography } from '@mui/material'
-import { planetPacks } from '../data/planetPacks'
-import type { BodyKind, CelestialBody, PlanetPack } from '../types/planner'
+import { celestialBodyPortrait } from '../data/celestialBodyImages'
+import { phoneSheet } from '../responsive'
+import type { CelestialBody, PlanetPack } from '../types/planner'
 import CelestialBodyImage from './CelestialBodyImage'
+import { CommNetSection } from './CommNetSections'
 import { commNetGap, commNetPanel, commNetType } from './commNetStyles'
 
-const bodyKinds: Record<BodyKind, string> = {
-  star: 'Star', 'black-hole': 'Black hole', barycenter: 'Barycenter',
-  wormhole: 'Wormhole', planet: 'Planet', moon: 'Moon',
+interface Props {
+  body: CelestialBody
+  pack: PlanetPack
+  satellites: readonly Pick<CelestialBody, 'id' | 'name' | 'color'>[]
 }
 
-// The orbital category in the pack does not always describe the body's composition.
-const referenceTypes: Record<string, string | undefined> = {
-  'stock:jool': 'Gas giant',
-  'opm:sarnus': 'Gas giant',
-  'rss:jupiter': 'Gas giant',
-  'rss:saturn': 'Gas giant',
-  'rss:uranus': 'Ice giant',
-  'rss:neptune': 'Ice giant',
-  'rss:ceres': 'Dwarf planet',
-  'rss:pluto': 'Dwarf planet',
-  'rss:vesta': 'Asteroid',
-}
-
-export default function RelayBodyOverview({ body, pack }: { body: CelestialBody; pack: PlanetPack }) {
+export default function RelayBodyOverview({ body, pack, satellites }: Props) {
   const titleId = useId()
-  const parent = pack.bodies.find(candidate => candidate.id === body.parentId)
-  const referenceType = planetPacks.some(candidate => candidate.id === pack.id) ? referenceTypes[body.id] : undefined
-  const facts = [
-    { label: 'Body type', value: referenceType ?? bodyKinds[body.kind] },
-    ...(parent ? [{ label: 'Parent body', value: parent.name }] : []),
-    { label: 'Atmosphere', value: body.hasAtmosphere ? 'Yes' : 'No' },
-    { label: 'Landable surface', value: body.hasSurface ? 'Yes' : 'No' },
-  ]
+  const src = celestialBodyPortrait(pack.id, body.id)
+  const [failedSrc, setFailedSrc] = useState<string>()
+  const hasPortrait = src && src !== failedSrc
 
-  return <Stack component="section" aria-labelledby={titleId} sx={{ ...commNetPanel, gap: commNetGap.md, p: commNetGap.lg }}>
+  return <Stack component="section" aria-labelledby={titleId} sx={{ ...commNetPanel, gap: commNetGap.lg, p: commNetGap.lg }}>
     <Box sx={{ textAlign: 'center' }}>
       <Typography id={titleId} component="h3" sx={commNetType.title}>{body.name}</Typography>
       <Typography sx={{ ...commNetType.secondary, mt: commNetGap.xs, color: 'text.secondary' }}>{pack.shortName ?? pack.name}</Typography>
     </Box>
-    <Box sx={{ width: 'clamp(132px, 30vw, 168px)', maxWidth: '100%', mx: 'auto', display: 'flex' }}>
-      <CelestialBodyImage packId={pack.id} body={body} variant="portrait" />
-    </Box>
-    <Box component="dl" sx={{
-      display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: commNetGap.md, m: 0,
-      pt: commNetGap.md, borderTop: '1px solid', borderColor: 'divider',
-    }}>
-      {facts.map(({ label, value }) => <Box key={label} sx={{ minWidth: 0 }}>
-        <Typography component="dt" sx={{ ...commNetType.secondary, color: 'text.secondary' }}>{label}</Typography>
-        <Typography component="dd" sx={{ ...commNetType.body, fontWeight: 500, m: 0 }}>{value}</Typography>
-      </Box>)}
-    </Box>
+    {hasPortrait
+      ? <Box component="img" src={src} alt="" draggable={false} onError={() => setFailedSrc(src)}
+        sx={{ display: 'block', width: { xs: 192, sm: 240, md: 264 }, maxWidth: '100%', aspectRatio: '1', objectFit: 'contain', mx: 'auto',
+          [phoneSheet]: { maxWidth: 'min(100%, 192px)' } }} />
+      : <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'center', gap: commNetGap.sm }}>
+        <Box component="span" aria-hidden="true" sx={{ width: 16, height: 16, borderRadius: '50%', bgcolor: body.color }} />
+        <Typography sx={{ ...commNetType.secondary, color: 'text.secondary' }}>Portrait unavailable</Typography>
+      </Stack>}
+    {satellites.length > 0 && <Box sx={{ borderTop: '1px solid', borderColor: 'divider', pt: commNetGap.md }}>
+      <CommNetSection level="h4">Natural satellites</CommNetSection>
+      <Box component="ul" sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 112px), 1fr))',
+        listStyle: 'none', p: 0, m: 0, mt: commNetGap.sm, gap: commNetGap.sm }}>
+        {satellites.map(moon => <Box component="li" key={moon.id} sx={{ ...commNetType.body, minWidth: 0, display: 'flex', alignItems: 'center', gap: commNetGap.sm }}>
+          <Box sx={{ display: 'grid', placeItems: 'center', width: 28, height: 28, flexShrink: 0 }}>
+            <CelestialBodyImage packId={pack.id} body={moon} size={28} lazy />
+          </Box>
+          {moon.name}
+        </Box>)}
+      </Box>
+    </Box>}
   </Stack>
 }
