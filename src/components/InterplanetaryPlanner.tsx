@@ -12,7 +12,9 @@ import SwapHorizRounded from '@mui/icons-material/SwapHorizRounded'
 import { phoneSheet } from '../responsive'
 import type { PlanetPack } from '../types/planner'
 import { interplanetarySources } from '../data/interplanetary'
-import { getSignalOrbitalCatalog } from '../data/signalOrbitalCatalog'
+import type { SignalOrbitalCatalog } from '../data/signalOrbitalCatalog'
+import type { groupCelestialBodyOptions } from '../utils/celestialBodyOptions'
+import CommNetBodySelect from './CommNetBodySelect'
 import { getEffectiveDsnLevels, getRadioProfile, radioProfileOptions, type RadioProfileId } from '../data/radioProfiles'
 import { getKerbalismRadioProfileId } from '../data/kerbalism'
 import { calculateAntennaArray, type AntennaArrayEntry } from '../utils/antennaArray'
@@ -53,6 +55,8 @@ interface InterplanetaryPlannerProps {
   onOpenAdvanced: () => void
   advancedRadioSettingsActive: boolean
   pack: PlanetPack
+  catalog: SignalOrbitalCatalog
+  bodySystems: ReturnType<typeof groupCelestialBodyOptions>
   initialBodyId: string | null
   radioId: RadioProfileId
   onRadioChange: (id: RadioProfileId) => void
@@ -99,9 +103,8 @@ function Metric({ label, value, testId, color, secondary, description, rateText,
   </Box></Tooltip>
 }
 
-export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvanced, advancedRadioSettingsActive, pack, initialBodyId, radioId, onRadioChange, dsnModifier, onDsnModifierChange, rangeMultiplier, onRangeMultiplierChange, dampingExponent, dampingControls, antennaSpeed, minimumBitsPerSecond, rateControls }: InterplanetaryPlannerProps) {
+export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvanced, advancedRadioSettingsActive, pack, catalog, bodySystems, initialBodyId, radioId, onRadioChange, dsnModifier, onDsnModifierChange, rangeMultiplier, onRangeMultiplierChange, dampingExponent, dampingControls, antennaSpeed, minimumBitsPerSecond, rateControls }: InterplanetaryPlannerProps) {
   const advanced = mode === 'advanced'
-  const catalog = useMemo(() => getSignalOrbitalCatalog(pack), [pack])
   const candidates = catalog.bodies.filter(body => catalog.selectableBodyIds.includes(body.id))
   const firstA = candidates.find(body => body.id === pack.transferHubBodyId) ?? candidates[0]
   const firstB = candidates.find(body => body.id === initialBodyId && body.id !== firstA?.id)
@@ -414,13 +417,9 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
     const label = `${role} body`
     const primary = endpoint === 'a'
     const options = primary ? candidates : bOptions
-    return <TextField select fullWidth size="small" label="Body" data-signal-body={endpoint}
-      slotProps={{ select: { SelectDisplayProps: { 'aria-label': label, 'aria-labelledby': undefined } } }} value={(primary ? orbitA : orbitB)?.id ?? ''} onChange={event => changeBody(endpoint, event.target.value)} sx={signalField}>
-      {primary ? catalog.bodies.filter(parent => options.some(body => body.parentBodyId === parent.id)).flatMap(parent => [
-        <ListSubheader key={`parent:${parent.id}`} sx={{ fontSize: 12, lineHeight: '24px' }}>{parent.name}</ListSubheader>,
-        ...options.filter(body => body.parentBodyId === parent.id).map(body => <MenuItem key={body.id} value={body.id} sx={signalType.body}>{body.name}</MenuItem>),
-      ]) : options.map(body => <MenuItem key={body.id} value={body.id} sx={signalType.body}>{body.name}</MenuItem>)}
-    </TextField>
+    return <CommNetBodySelect packId={pack.id} systems={bodySystems} eligibleBodies={options}
+      label="Body" accessibleLabel={label} endpoint={endpoint} value={(primary ? orbitA : orbitB)?.id ?? ''}
+      onChange={bodyId => changeBody(endpoint, bodyId)} />
   }
 
   const signalResults = useRef<HTMLDivElement>(null)
@@ -543,14 +542,12 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
         </Stack>
       </Stack>
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: .75 }}>
-        <TextField select size="small" fullWidth label="Body" slotProps={{ select: { SelectDisplayProps: { 'aria-label': `Relay ${index + 1} body`, 'aria-labelledby': undefined } } }} value={candidates.some(body => body.id === relay.bodyId) ? relay.bodyId : ''}
-          onChange={event => {
-            const bodyId = event.target.value
+        <CommNetBodySelect packId={pack.id} systems={bodySystems} eligibleBodies={candidates}
+          label="Body" accessibleLabel={`Relay ${index + 1} body`} value={candidates.some(body => body.id === relay.bodyId) ? relay.bodyId : ''}
+          onChange={bodyId => {
             setRelays(previous => previous.map(item => item.id === relay.id ? { ...item, bodyId } : item))
             setScope(-1)
-          }} sx={signalField}>
-          {candidates.map(body => <MenuItem key={body.id} value={body.id} sx={{ fontSize: 14, whiteSpace: 'normal' }}>{body.name}</MenuItem>)}
-        </TextField>
+          }} />
         {endpointFields(relay.id)}
       </Box>
     </Box>)}

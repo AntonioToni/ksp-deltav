@@ -42,6 +42,9 @@ import KerbalismRateControls from './KerbalismRateControls'
 import UnavailableAntennaAlert from './UnavailableAntennaAlert'
 import CommNetNumberField from './CommNetNumberField'
 import CustomAntennaDialog from './CustomAntennaDialog'
+import CommNetBodySelect from './CommNetBodySelect'
+import { getSignalOrbitalCatalog } from '../data/signalOrbitalCatalog'
+import { groupCelestialBodyOptions } from '../utils/celestialBodyOptions'
 import DsnModifierControls, { DsnModifierWarning } from './DsnModifierControls'
 
 interface RelayPlannerDialogProps {
@@ -159,6 +162,8 @@ function bodyValueDisplay(value: string, scientific = false): string | null {
 }
 
 function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerDialogProps, 'onExited'>) {
+  const catalog = useMemo(() => getSignalOrbitalCatalog(pack), [pack])
+  const bodySystems = useMemo(() => groupCelestialBodyOptions(catalog.bodies), [catalog])
   const bodies = pack.bodies.filter(body => body.kind === 'planet' || body.kind === 'moon')
   const first = bodies.find(body => body.id === initialBodyId) ?? bodies.find(body => body.id === pack.transferHubBodyId) ?? bodies[0]
   const [bodyId, setBodyId] = useState(first?.id ?? '')
@@ -402,9 +407,8 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
     </TextField>
   }
 
-  const bodyField = <TextField select fullWidth size="small" label="Relay body" value={bodyId} onChange={event => changeBody(event.target.value)} sx={commNetField}>
-    {bodies.map(candidate => <MenuItem key={candidate.id} value={candidate.id} sx={commNetType.body}>{candidate.name}</MenuItem>)}
-  </TextField>
+  const bodyField = <CommNetBodySelect packId={pack.id} systems={bodySystems} eligibleBodies={bodies}
+    label="Relay body" value={bodyId} onChange={changeBody} />
 
   const networkError = missingIds.length ? <UnavailableAntennaAlert names={missingNames} restoreLabel={getRadioProfile(restoreProfileId).name} onRestore={() => setRadioId(restoreProfileId)}
     replaceLabel={missingArrayRole ? 'Edit antenna array' : missingRelay.length ? 'Use HG-5' : 'Use Communotron 16'} onReplace={() => {
@@ -444,7 +448,7 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
       },
     }}>
       <Box role="tabpanel" id="relay-signals-panel" aria-labelledby="relay-signals-tab" hidden={tab !== 'signals'} sx={{ display: tab === 'signals' ? 'block' : 'none', minWidth: 0 }}>
-        {signalsOpened && <InterplanetaryPlanner plannerOpen={open} pack={pack} initialBodyId={initialBodyId} radioId={radioId} onRadioChange={setRadioId} dsnModifier={dsnModifier} onDsnModifierChange={setDsnModifier} rangeMultiplier={rangeMultiplier} onRangeMultiplierChange={setRangeMultiplier} dampingExponent={dampingExponent} dampingControls={dampingControls} antennaSpeed={numeric(antennaSpeed)} minimumBitsPerSecond={numeric(minimumBitsPerSecond)} rateControls={rateControls} mode={mode} onOpenAdvanced={() => openAdvanced('signals')} advancedRadioSettingsActive={advancedRadioSettingsActive} />}
+        {signalsOpened && <InterplanetaryPlanner plannerOpen={open} pack={pack} catalog={catalog} bodySystems={bodySystems} initialBodyId={initialBodyId} radioId={radioId} onRadioChange={setRadioId} dsnModifier={dsnModifier} onDsnModifierChange={setDsnModifier} rangeMultiplier={rangeMultiplier} onRangeMultiplierChange={setRangeMultiplier} dampingExponent={dampingExponent} dampingControls={dampingControls} antennaSpeed={numeric(antennaSpeed)} minimumBitsPerSecond={numeric(minimumBitsPerSecond)} rateControls={rateControls} mode={mode} onOpenAdvanced={() => openAdvanced('signals')} advancedRadioSettingsActive={advancedRadioSettingsActive} />}
       </Box>
       {tab === 'network' && body && <Stack role="tabpanel" id="relay-network-panel" aria-labelledby="relay-network-tab" spacing={1.5} sx={{ minWidth: 0 }}>
         <Box sx={{ display: 'grid', gap: commNetGap.lg, alignItems: 'start', gridTemplateColumns: 'minmax(0, 1fr)',
