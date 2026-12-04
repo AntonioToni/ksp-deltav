@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Fade,
   IconButton, MenuItem, Stack, Tab, Tabs, TextField, ThemeProvider,
@@ -169,8 +169,17 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
   const bodies = pack.bodies.filter(body => body.kind === 'planet' || body.kind === 'moon')
   const first = bodies.find(body => body.id === initialBodyId) ?? bodies.find(body => body.id === pack.transferHubBodyId) ?? bodies[0]
   const [bodyId, setBodyId] = useState(first?.id ?? '')
+  const bodyOverviewHeading = useRef<HTMLHeadingElement>(null)
+  const focusBodyOverview = useRef(false)
+  useEffect(() => {
+    if (focusBodyOverview.current) {
+      focusBodyOverview.current = false
+      bodyOverviewHeading.current?.focus()
+    }
+  }, [bodyId])
   const [profiles, setProfiles] = useState(() => new Map(first ? [[first.id, profile(first)]] : []))
   const body = bodies.find(candidate => candidate.id === bodyId) ?? first
+  const parentBodyId = body?.parentId
   const current = profiles.get(bodyId) ?? profile(body)
   const preset = body ? findRelayBodyPreset(body) : undefined
   const source = commNetSources.find(candidate => candidate.id === preset?.sourceId)
@@ -279,7 +288,7 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
     setProfiles(previous => new Map(previous).set(bodyId, next))
   }
 
-  function changeBody(id: string) {
+  function changeBody(id: string, fromHierarchy = false) {
     const nextBody = bodies.find(candidate => candidate.id === id)
     if (!nextBody) return
     const cached = profiles.get(id)
@@ -287,6 +296,7 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
       ? { ...cached, altitude: automaticAltitude(cached, numeric(safetyMargin)) }
       : cached ?? profile(nextBody, numeric(safetyMargin))
     setProfiles(previous => new Map(previous).set(id, next))
+    if (fromHierarchy && id !== bodyId) focusBodyOverview.current = true
     setBodyId(id)
     setPhase(0)
     if (!Number.isFinite(numeric(next.radius)) || !Number.isFinite(numeric(next.mu))) setTab('body')
@@ -410,7 +420,7 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
   }
 
   const bodyField = <CommNetBodySelect packId={pack.id} systems={bodySystems} eligibleBodies={bodies}
-    label="Relay body" value={bodyId} onChange={changeBody} />
+    label={tab === 'body' ? 'Celestial body' : 'Relay body'} value={bodyId} onChange={changeBody} />
 
   const networkError = missingIds.length ? <UnavailableAntennaAlert names={missingNames} restoreLabel={getRadioProfile(restoreProfileId).name} onRestore={() => setRadioId(restoreProfileId)}
     replaceLabel={missingArrayRole ? 'Edit antenna array' : missingRelay.length ? 'Use HG-5' : 'Use Communotron 16'} onReplace={() => {
@@ -630,11 +640,13 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
           </>}
         </Stack>
         <Box sx={{ gridArea: 'overview', minWidth: 0 }}>
-          <RelayBodyOverview body={body} pack={pack} satellites={bodySystems.flatMap(({ options }) => options
+          <RelayBodyOverview body={body} pack={pack} headingRef={bodyOverviewHeading} onSelectBody={id => changeBody(id, true)}
+            satellites={bodySystems.flatMap(({ options }) => options
             .map(({ body: candidate }) => candidate).filter(candidate => candidate.kind === 'moon' && candidate.parentBodyId === body.id))} />
         </Box>
         <Box sx={{ gridArea: 'characteristics', minWidth: 0 }}>
-          <RelayBodyCharacteristics body={body} pack={pack} catalog={catalog} />
+          <RelayBodyCharacteristics body={body} pack={pack} catalog={catalog}
+            onSelectParent={parentBodyId && bodies.some(candidate => candidate.id === parentBodyId) ? () => changeBody(parentBodyId, true) : undefined} />
         </Box>
         <Box sx={{ gridArea: 'guide', minWidth: 0 }}>
           <RelayBodyHelp source={source} radioSources={radioProfile.sources}

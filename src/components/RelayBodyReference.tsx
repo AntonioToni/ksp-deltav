@@ -94,6 +94,7 @@ export function RelayBodyHelp({ source, radioSources, blockingRadius }: {
     && reference.id !== source?.id).map(reference => [reference.id, reference])).values()]
   return <CommNetHelp title="Body field guide">
     <CommNetTopic title="Physical values and precision">
+      <Typography>Body selection is shared with Network and Deployment. Edits are saved per body during the planner session.</Typography>
       <Typography>Body radius is measured from the center to the surface. Atmosphere height is measured above that surface. Gravitational parameter (GM) uses m³/s² and is distinct from surface gravity in m/s². Calculations use every digit entered in Advanced mode.</Typography>
     </CommNetTopic>
     <CommNetTopic title="Signal and orbit limits">

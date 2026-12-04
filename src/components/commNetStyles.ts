@@ -37,6 +37,12 @@ export const commNetAction = {
   [phoneSheet]: { minHeight: 44 },
 } as const
 
+export const commNetBodyNavigation = {
+  ...commNetType.body, minHeight: 32, px: commNetGap.xs, borderRadius: '6px',
+  textAlign: 'left', justifyContent: 'flex-start', '&:hover': { bgcolor: 'action.hover' },
+  [phoneSheet]: { minHeight: 44 },
+} as const
+
 export const commNetToggle = {
   '& .MuiToggleButton-root': { ...commNetAction, minWidth: 0, py: commNetGap.xs },
 } as const

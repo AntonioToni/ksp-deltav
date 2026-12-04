@@ -111,7 +111,7 @@ test('honors explicit Kcalbeloh sphere-of-influence overrides and mass-based pla
   await expect(field(page, 'Atmosphere height')).toHaveValue('80')
   expect(Number((await field(page, 'Gravitational parameter').inputValue()).replaceAll(',', ''))).toBeCloseTo(22_305_876_583_200, 0)
   expect(Number((await field(page, 'Sphere of influence').inputValue()).replaceAll(',', ''))).toBeCloseTo(27_251.2542938285, 7)
-  await choose(page, 'Relay body', 'Iomena')
+  await choose(page, 'Celestial body', 'Iomena')
   await expect(field(page, 'Body radius')).toHaveValue('400')
   await expect(field(page, 'Atmosphere height')).toHaveValue('80')
   expect(Number((await field(page, 'Sphere of influence').inputValue()).replaceAll(',', ''))).toBeCloseTo(9_233.32814499067, 7)
@@ -134,7 +134,7 @@ test('provides catalog-only asteroid and binary-giant presets while excluding te
     { name: 'Simetra', radius: '4,800', atmosphere: '190', soi: 15_000 },
     { name: 'Simeht', radius: '4,000', atmosphere: '177', soi: 12_000 },
   ]) {
-    await choose(page, 'Relay body', giant.name)
+    await choose(page, 'Celestial body', giant.name)
     await expect(field(page, 'Body radius')).toHaveValue(giant.radius)
     await expect(field(page, 'Atmosphere height')).toHaveValue(giant.atmosphere)
     expect(Number((await field(page, 'Sphere of influence').inputValue()).replaceAll(',', ''))).toBe(giant.soi)
@@ -234,12 +234,12 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }
     await section(page, 'Body data')
     await field(page, 'Sphere of influence').scrollIntoViewIfNeeded()
     await expect(field(page, 'Body radius')).toHaveValue('520')
-    for (const control of [combo(page, 'Relay body'), field(page, 'Sphere of influence'), planner(page).getByRole('button', { name: 'Restore preset', exact: true })]) {
+    for (const control of [combo(page, 'Celestial body'), field(page, 'Sphere of influence'), planner(page).getByRole('button', { name: 'Restore preset', exact: true })]) {
       await control.scrollIntoViewIfNeeded()
       await expect(control).toBeInViewport({ ratio: 1 })
       await onScreen(control, page)
     }
-    await expect(combo(page, 'Relay body')).toHaveText('Suluco')
+    await expect(combo(page, 'Celestial body')).toHaveText('Suluco')
     await onScreen(planner(page), page)
     await onScreen(planner(page).getByRole('button', { name: 'Close', exact: true }), page)
     await section(page, 'Deployment')
