@@ -113,21 +113,24 @@ for (const example of [
 test('continues an arriving planetary mission between moons without an extra parent capture', async ({ page }) => {
   await plan(page, 'stock:kerbin:orbit', 'stock:vall:orbit')
   await addStop(page, 'Laythe low orbit')
-  // 3,910 from the source map to Laythe, then the complete 1,176 local pair.
-  await expect(total(page)).toHaveText('5,086 m/s')
+  // Kerbin escape (930) + Jool transfer (980) + Jool high capture (160)
+  // + Laythe transfer (930) + Laythe capture (890) = 3,890 m/s to Laythe.
+  // The complete 1,176 m/s sibling transfer brings the total to 5,066 m/s.
+  await expect(total(page)).toHaveText('5,066 m/s')
   await expect(sibling(page)).toHaveAttribute('data-edge-id', 'sibling:stock:laythe:orbit->stock:vall:orbit')
   await expect(selected(page).and(page.locator('[data-edge-id*="stock:jool:orbit"]'))).toHaveCount(0)
   await setBreakdown(page, true)
-  await expect(page.getByTestId('stage-total')).toHaveText('3,910 m/s')
+  await expect(page.getByTestId('stage-total')).toHaveText('3,890 m/s')
   await button(page, 'Next stage').click()
   await expect(page.getByTestId('stage-total')).toHaveText('1,176 m/s')
   await missionModeButton(page, 'round-trip').click()
   // The legacy incoming Jool context survives the moon visits. Its reference
-  // departure pays the 2,780 m/s low capture and raise instead of visiting Duna.
-  await expect(total(page)).toHaveText('15,732 m/s')
+  // departure pays 2,780 m/s each for low capture and the raise back to high
+  // orbit. The round trip is 2 × 5,066 + 2 × 2,780 = 15,692 m/s.
+  await expect(total(page)).toHaveText('15,692 m/s')
   await expect(selected(page).and(page.locator('[data-edge-id*="stock:duna:"]'))).toHaveCount(0)
   await missionModeButton(page, 'return-only').click()
-  await expect(total(page)).toHaveText('5,086 m/s')
+  await expect(total(page)).toHaveText('5,066 m/s')
   await expect(sibling(page)).toHaveAttribute('data-edge-id', 'sibling:stock:vall:orbit->stock:laythe:orbit')
   await pageFits(page)
 })
