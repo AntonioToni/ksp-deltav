@@ -24,6 +24,7 @@ import { formatScienceRateBitsPerSecond } from '../utils/formatScienceRate'
 import { readRelayModePreference, writeRelayModePreference, type RelayMode } from '../utils/relayMode'
 import AdvancedSettingsNotice from './AdvancedSettingsNotice'
 import RelayBodyReference, { RelayBodyHelp } from './RelayBodyReference'
+import RelayBodyOverview from './RelayBodyOverview'
 import AntennaArrayDialog from './AntennaArrayDialog'
 import { RelayOverlayScope, RelaySelect, RelayTooltip as Tooltip } from './RelayOverlays'
 import RelayDiagram from './RelayDiagram'
@@ -611,6 +612,7 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
               </TextField>
               <Box sx={{ gridArea: 'multiplier', minWidth: 0 }}><CommNetNumberField label="Range multiplier" value={rangeMultiplier} min={Number.MIN_VALUE} onChange={setRangeMultiplier} /></Box>
             </Box>
+            {result.status === 'invalid' && invalidSettingsSection('network') === 'body' && <Alert severity="warning" sx={commNetType.secondary}>{result.errors[0]}</Alert>}
             {!current.soi.trim() && <Typography sx={{ ...commNetType.secondary, color: 'text.secondary' }}>Sphere of influence unknown. Outer orbit limit unchecked.</Typography>}
           </Stack> : <>
             <RelayBodyReference bodyName={body.name} values={current} reference={Boolean(preset) && !bodyOverrides} onEdit={() => openAdvanced('body')}>
@@ -618,20 +620,11 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
             </RelayBodyReference>
             {bodySettingsActive && <AdvancedSettingsNotice onOpen={() => openAdvanced('body')} />}
           </>}
+        </Stack>
+        <RelayBodyOverview body={body} pack={pack} />
+        <Box sx={{ gridColumn: '1 / -1', minWidth: 0 }}>
           <RelayBodyHelp source={source} radioSources={radioProfile.sources}
             blockingRadius={occlusion === 'full' ? 'the full body radius' : `${normalOcclusionFactor.toFixed(2)} × the body radius (${radioProfile.normalOcclusionLabel.replace(/ \(.*\)$/, '')})`} />
-        </Stack>
-
-        <Box sx={commNetPanel}>
-          {success
-            ? <RelayDiagram input={input} result={success} bodyName={body.name} bodyColor={body.color} kerbalism={radioProfile.kerbalism} onRotate={() => setPhase(value => (value + 15) % 360)} />
-            : <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
-              <CommNetSection>Relay geometry</CommNetSection>
-              <Typography sx={{ ...commNetType.secondary, color: 'text.secondary' }}>{result.status === 'invalid' ? result.errors[0] : 'Enter valid body and orbit data to preview the relay positions.'}</Typography>
-              {!advanced && invalidSettingsSection('body') !== 'body' && <Button size="small" onClick={() => openAdvanced(invalidSettingsSection('body'))} sx={commNetAction}>Fix radio settings in Advanced mode</Button>}
-            </Stack>}
-          {success && !body.hasSurface && <Typography sx={{ mt: commNetGap.sm, ...commNetType.secondary, color: 'text.secondary' }}>No landable surface. The diagram shows orbital relay links.</Typography>}
-          {success?.warnings.map((warning, index) => <Typography key={index} sx={{ mt: commNetGap.sm, ...commNetType.secondary, color: 'warning.light' }}>{warning}</Typography>)}
         </Box>
       </Box>}
     </DialogContent>
