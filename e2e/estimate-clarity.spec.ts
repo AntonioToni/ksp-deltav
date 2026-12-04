@@ -144,7 +144,7 @@ test('opens the requested estimate tab and keeps privacy collapsed and keyboard 
   await missionTab.press('ArrowRight')
   await expect(sourcesTab).toBeFocused()
   await expect(sources.locator('details > summary')).toHaveText([
-    'Data sources', 'General assumptions', 'Calculation methodology', 'Planetary system limitations', 'About the planner', 'Privacy',
+    'Data sources', 'General assumptions', 'Calculation methodology', 'Planetary system limitations', 'About the planner', 'Artwork attribution', 'Privacy',
   ])
   await expect(sources.locator('details[open]')).toHaveCount(0)
   await expect(sources.getByRole('link', { name: 'Cloudflare’s privacy policy' })).toHaveCount(0)

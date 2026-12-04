@@ -141,7 +141,13 @@ function Content({ initialSection, pack, customPack, groups, budget, notices, wa
             {!packLimits.length && <Typography sx={supportingText}>This pack lists no additional limitations.</Typography>}
           </CommNetTopic>
           <CommNetTopic title="About the planner">
+            <Typography sx={supportingText}>KSP Delta-V Planner is an unofficial fan-made tool.</Typography>
             <Typography sx={supportingText}>Plan Delta-V missions and CommNet links without reading save files or routing in game. The relay planner supports antenna arrays, multi-hop paths, conservative signal bounds, and orbital simulations where data is available. Radio presets include Kerbalism and Probes Before Crew.</Typography>
+          </CommNetTopic>
+          <CommNetTopic title="Artwork attribution">
+            <Typography sx={supportingText}>Stock portraits credit the <Link href="https://wiki.kerbalspaceprogram.com/" target="_blank" rel="noreferrer">Kerbal Space Program Wiki</Link> and community sources. Individual reuse terms remain unconfirmed. Kerbal Space Program and its game artwork belong to their respective rights holders. See the <Link href="https://support.privatedivision.com/hc/en-us/articles/37998960126099" target="_blank" rel="noreferrer">Private Division fan-content policy</Link>.</Typography>
+            <Typography sx={supportingText}>OPM portraits adapt Outer Planets Mod contributors’ textures under <Link href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer">CC BY-NC-SA 4.0</Link>. RSS portraits credit NASA and its mission teams, Solar System Scope, Celestia contributors, and the Real Solar System Textures team.</Typography>
+            <Typography sx={supportingText}>The <Link href="https://github.com/AntonioToni/ksp-deltav/blob/main/docs/ARTWORK.md" target="_blank" rel="noreferrer">artwork credits</Link> list each source and its terms separately from the software license.</Typography>
           </CommNetTopic>
           <CommNetTopic title="Privacy">
             <Typography>Cloudflare processes request data such as IP addresses and requested URLs to deliver and protect the site and report aggregate traffic. Request counts include assets and bots and can differ from pageviews. See <Link href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noreferrer">Cloudflare’s privacy policy</Link>.</Typography>
