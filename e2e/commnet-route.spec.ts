@@ -103,6 +103,15 @@ test('direct navigation and refresh open the existing dialog, and closing a dire
   await expect(launcher(page)).toBeFocused()
 })
 
+test('describes the relay markers and surface craft on the diagram image', async ({ page }) => {
+  await page.goto('/commnet')
+  const diagram = dialog(page).getByRole('img', { name: 'Kerbin equatorial relay diagram', exact: true })
+  await expect(diagram).toHaveAccessibleDescription(/3 equally spaced relays.*Markers are numbered 1 through 3.*example surface craft at longitude 0°/)
+  await expect(diagram.locator('g[data-relay-station]')).toHaveCount(1)
+  await expect(diagram.locator('g[data-relay-satellite]')).toHaveCount(3)
+  await expect(diagram.locator('g[aria-label], g[aria-labelledby]')).toHaveCount(0)
+})
+
 test('serves distinct initial HTML and preserves deployment indexing rules', async ({ browser, baseURL, request }, testInfo) => {
   const response = await request.get('/commnet')
   await expect(response).toBeOK()
