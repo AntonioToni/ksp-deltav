@@ -104,7 +104,14 @@ export default function RelayDiagram({ input, result, bodyName, bodyColor, kerba
     <Box component="svg" role="img" aria-label={`${bodyName} equatorial relay diagram`} aria-describedby={`${prefix}-description`}
       viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="xMidYMid meet"
       sx={{ display: 'block', width: '100%', height: compact ? 100 : { xs: 195, sm: 227 }, minHeight: 100, maxHeight: 260, overflow: 'hidden' }}>
-      <desc id={`${prefix}-description`}>View of the equatorial plane. {input.satelliteCount} equally spaced relays in a circular orbit above {bodyName}'s equator, {format.format(input.altitudeM / 1000)} km above the surface. Body and orbit sizes use the same scale. Lines show which nearby relays can communicate. Mint surface arcs mark the parts of the equator that can reach a relay; they do not show whole-surface coverage or a route home.{input.occlusionFactor < 1 ? ` The dashed inner circle is the radio-blocking radius, ${input.occlusionFactor} times the body's radius.` : ''}</desc>
+      <desc id={`${prefix}-description`}>
+        View of the equatorial plane. {input.satelliteCount} equally spaced relays in a circular orbit above {bodyName}'s equator,
+        {' '}{format.format(input.altitudeM / 1000)} km above the surface. Markers are numbered 1 through {input.satelliteCount}.
+        {input.hasSurface && ` The blue diamond marks the example surface craft at longitude ${format.format(input.stationLongitudeDeg)}°.`}
+        {' '}Body and orbit sizes use the same scale. Lines show which nearby relays can communicate. Mint surface arcs mark the parts
+        of the equator that can reach a relay; they do not show whole-surface coverage or a route home.
+        {input.occlusionFactor < 1 ? ` The dashed inner circle is the radio-blocking radius, ${input.occlusionFactor} times the body's radius.` : ''}
+      </desc>
       <circle cx={centerX} cy={centerY} r={orbitRadius} fill="none" stroke="#647e9d" strokeOpacity={.5} strokeDasharray="3 5" strokeWidth={1} />
       {result.neighborLinks.map(link => {
         const from = satellites[link.fromIndex]
@@ -139,10 +146,10 @@ export default function RelayDiagram({ input, result, bodyName, bodyColor, kerba
           stroke={link.status === 'marginal' ? diagramColors.marginal : '#73c8fa'} strokeWidth={strokeWidth} strokeDasharray="2 3" strokeOpacity={.9}
           data-relay-station-link={link.satelliteIndex} data-link-status={link.status} data-raw-signal={link.signalStrength} data-damped-signal={link.dampedStrength} />, link.satelliteIndex)
       })}
-      {input.hasSurface && <g transform={`translate(${station.x} ${station.y})`} data-relay-station="true" aria-label={`Example surface craft at longitude ${format.format(input.stationLongitudeDeg)}°`}>
+      {input.hasSurface && <g transform={`translate(${station.x} ${station.y})`} data-relay-station="true">
         <path d="M 0 -4.5 L 4.5 0 L 0 4.5 L -4.5 0 Z" fill="#73c8fa" stroke="#101b2f" strokeWidth={1} />
       </g>}
-      {satellites.map((satellite, index) => <g key={index} transform={`translate(${satellite.x} ${satellite.y})`} data-relay-satellite={index} aria-label={`Relay ${index + 1}`}>
+      {satellites.map((satellite, index) => <g key={index} transform={`translate(${satellite.x} ${satellite.y})`} data-relay-satellite={index}>
         <circle r={markerRadius} fill="#172d42" stroke="#b3e3ff" strokeWidth={1.2} />
         <text y={.5} dominantBaseline="central" textAnchor="middle" fill="#e9f5ff" fontSize={compact ? 8 : 10} fontWeight={500}>{index + 1}</text>
       </g>)}
