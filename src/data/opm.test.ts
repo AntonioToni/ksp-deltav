@@ -122,8 +122,8 @@ describe('the reviewed OPM planning pack', () => {
 
   it('charges the Kerbin parking-orbit departure once, rather than adding its escape segment twice', () => {
     const escape = stockPack.maneuvers.find(edge => edge.from === 'stock:kerbin:orbit' && edge.to === 'stock:kerbin:encounter')!
-    expect(escape.deltaV).toBe(950)
-    for (const [bodyId, incrementalBudget] of [['opm:sarnus', 1305], ['opm:urlum', 1535], ['opm:neidon', 1628], ['opm:plock', 1665]] as const) {
+    expect(escape.deltaV).toBe(930)
+    for (const [bodyId, incrementalBudget] of [['opm:sarnus', 1325], ['opm:urlum', 1555], ['opm:neidon', 1648], ['opm:plock', 1685]] as const) {
       const reference = opmReferences.find(row => row.bodyId === bodyId)!
       // Independent vis-viva calculation, without the orbital-budget utility.
       const r1 = opmHomeReference.semiMajorAxisM
@@ -212,6 +212,6 @@ describe('the reviewed OPM planning pack', () => {
       'opm:sarnus:encounter', 'stock:kerbin:encounter', 'stock:kerbin:orbit',
       'stock:kerbin:encounter', 'opm:urlum:encounter',
     ])
-    expect(route.totalDeltaV).toBe(1305 + 950 + 950 + 1535)
+    expect(route.totalDeltaV).toBe(1325 + 930 + 930 + 1555)
   })
 })

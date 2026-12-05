@@ -1,8 +1,32 @@
 import { describe, expect, it } from 'vitest'
 import { clientAntennas, dsnLevels, relayAntennas, vesselAntennas } from './commnet'
-import { defaultRadioProfileId, getRadioProfile, radioProfileOptions } from './radioProfiles'
+import { defaultRadioProfileId, getEffectiveDsnLevels, getRadioProfile, radioProfileOptions } from './radioProfiles'
 import { calculateRelayPlan, type RelayNetworkInput } from '../utils/relay'
 import { calculateAntennaArray } from '../utils/antennaArray'
+
+import { calibrateKerbalismDamping, commNetSignalStrength } from '../utils/signalStrength'
+
+it('matches the pinned OPM + CustomBarnKit DSN powers and the audit’s RA-100 link', () => {
+  const profile = getRadioProfile('pbc-kerbalism')
+  expect(getEffectiveDsnLevels(profile).map(level => level.power)).toEqual([2e9, 50e9, 250e9])
+  const levels = getEffectiveDsnLevels(profile, 1, true)
+  expect(levels.map(level => level.power)).toEqual([2e9, 50e9, 250e9, 2e12])
+  const power = profile.vesselAntennas.find(antenna => antenna.id === 'ra-100')!.power
+  expect(power).toBe(100e9)
+  const range = Math.sqrt(power * levels.at(-1)!.power)
+  expect(range).toBeCloseTo(447.2135955e9, -1)
+  expect(commNetSignalStrength(200e9, range)).toBeCloseTo(0.5788854382, 9)
+  const maximum = getEffectiveDsnLevels(profile, .35, true).at(-1)!.power
+  expect(maximum).toBe(700e9)
+  expect(calibrateKerbalismDamping(13_599_840_256, maximum).exponent).toBeCloseTo(45.5114588, 6)
+  for (const id of ['stock', 'kerbalism', 'pbc', 'pbc-kerbalism'] as const) {
+    expect(getEffectiveDsnLevels(getRadioProfile(id), .35, true).map(level => level.power)).toEqual([.7e9, 17.5e9, 87.5e9, 700e9])
+  }
+  for (const id of ['rss', 'rss-cbk', 'rss-kerbalism', 'rss-cbk-kerbalism'] as const) {
+    const rss = getRadioProfile(id)
+    expect(getEffectiveDsnLevels(rss, .35, true)).toBe(rss.dsnLevels)
+  }
+})
 
 const kerbalismProfiles = [
   { id: 'kerbalism', baseId: 'stock', name: 'Kerbalism + CommNet', shortAntennaPower: 250_000 },

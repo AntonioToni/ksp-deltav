@@ -10,7 +10,8 @@ import type { CelestialBody, PlanetPack } from '../types/planner'
 import {
   commNetSources, findRelayBodyPreset,
 } from '../data/commnet'
-import { defaultRadioProfileId, getEffectiveDsnLevels, getRadioProfile, radioProfileOptions, type RadioProfileId } from '../data/radioProfiles'
+import { defaultRadioProfileId, getEffectiveDsnLevels, getRadioProfile, opmDsnSource, radioProfileOptions, supportsOpmDsnExtension, type RadioProfileId } from '../data/radioProfiles'
+import { getBasePackId } from '../data/planetPacks'
 import { getKerbalismHomeOrbitRadiusM, getKerbalismRadioProfileId } from '../data/kerbalism'
 import { calibrateKerbalismDamping } from '../utils/signalStrength'
 import { calculateAntennaArray, type AntennaArrayEntry, type AntennaArrayRole } from '../utils/antennaArray'
@@ -47,7 +48,7 @@ import CustomAntennaDialog from './CustomAntennaDialog'
 import CommNetBodySelect from './CommNetBodySelect'
 import { getSignalOrbitalCatalog } from '../data/signalOrbitalCatalog'
 import { groupCelestialBodyOptions } from '../utils/celestialBodyOptions'
-import DsnModifierControls, { DsnModifierWarning } from './DsnModifierControls'
+import DsnModifierControls, { DsnModifierWarning, OpmDsnControl } from './DsnModifierControls'
 
 interface RelayPlannerDialogProps {
   open: boolean
@@ -198,7 +199,16 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
   const radioProfile = getRadioProfile(radioId)
   const { relayAntennas, clientAntennas, vesselAntennas } = radioProfile
   const [dsnModifier, setDsnModifier] = useState('1')
-  const dsnLevels = getEffectiveDsnLevels(radioProfile, numeric(dsnModifier))
+  const [extendOpmDsn, setExtendOpmDsn] = useState(false)
+  const canExtendOpmDsn = getBasePackId(pack.id) === 'opm' && supportsOpmDsnExtension(radioProfile)
+  const opmDsnActive = canExtendOpmDsn && extendOpmDsn
+  const dsnModifierActive = radioProfile.pbc || opmDsnActive
+  const dsnLevels = getEffectiveDsnLevels(radioProfile, numeric(dsnModifier), opmDsnActive)
+  const radioSources = opmDsnActive ? [...radioProfile.sources, opmDsnSource] : radioProfile.sources
+  const dsnControls = (networkStyle = false) => <>
+    {canExtendOpmDsn && <OpmDsnControl checked={extendOpmDsn} onChange={setExtendOpmDsn} />}
+    {dsnModifierActive && <DsnModifierControls value={dsnModifier} onChange={setDsnModifier} pbc={radioProfile.pbc === true} networkStyle={networkStyle} />}
+  </>
   const dsnSettingsValid = dsnLevels.every(level => Number.isFinite(level.power) && level.power > 0)
   const [dampingMode, setDampingMode] = useState<KerbalismDampingMode>('automatic')
   const [customExponent, setCustomExponent] = useState('6')
@@ -219,7 +229,8 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
   const [satelliteCount, setSatelliteCount] = useState(3)
   const [relayId, setRelayId] = useState(relayAntennas.find(antenna => antenna.id === 'hg-5')?.id ?? relayAntennas[0]?.id ?? '')
   const [clientId, setClientId] = useState(clientAntennas.find(antenna => antenna.id === 'communotron-16')?.id ?? clientAntennas[0]?.id ?? '')
-  const [dsnId, setDsnId] = useState(dsnLevels.at(-1)?.id ?? '')
+  const [selectedDsnId, setDsnId] = useState(dsnLevels.at(-1)?.id ?? '')
+  const dsnId = selectedDsnId === 'dsn4' && !opmDsnActive ? 'dsn3' : selectedDsnId
   const [relayCustomPower, setRelayCustomPower] = useState('')
   const [clientCustomPower, setClientCustomPower] = useState('')
   const [dsnCustomPower, setDsnCustomPower] = useState('')
@@ -376,8 +387,8 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
   const advancedRadioSettingsActive = Boolean(radioProfile.kerbalism && (dampingMode !== 'automatic'
     || numeric(antennaSpeed) !== DEFAULT_KERBALISM_ANTENNA_SPEED
     || numeric(minimumBitsPerSecond) !== DEFAULT_KERBALISM_MINIMUM_BITS_PER_SECOND
-    || radioProfile.pbc && numeric(dsnModifier) !== 1))
-  const advancedAntennaSettingsActive = Boolean(radioProfile.pbc && numeric(dsnModifier) !== 1) || dsnId === 'custom'
+    || dsnModifierActive && numeric(dsnModifier) !== 1))
+  const advancedAntennaSettingsActive = opmDsnActive || Boolean(dsnModifierActive && numeric(dsnModifier) !== 1) || dsnId === 'custom'
     || dsnId !== dsnLevels.at(-1)?.id
   const clearanceSettingsActive = numeric(safetyMargin) !== 10
   const networkSettingsActive = bodySettingsActive || advancedRadioSettingsActive || advancedAntennaSettingsActive || clearanceSettingsActive
@@ -485,7 +496,7 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
       },
     }}>
       <Box role="tabpanel" id="relay-signals-panel" aria-labelledby="relay-signals-tab" hidden={tab !== 'signals'} sx={{ display: tab === 'signals' ? 'block' : 'none', minWidth: 0 }}>
-        {signalsOpened && <InterplanetaryPlanner plannerOpen={open} pack={pack} catalog={catalog} bodySystems={bodySystems} initialBodyId={initialBodyId} radioId={radioId} onRadioChange={setRadioId} dsnModifier={dsnModifier} onDsnModifierChange={setDsnModifier} rangeMultiplier={rangeMultiplier} onRangeMultiplierChange={setRangeMultiplier} dampingExponent={dampingExponent} dampingControls={dampingControls} antennaSpeed={numeric(antennaSpeed)} minimumBitsPerSecond={numeric(minimumBitsPerSecond)} rateControls={rateControls} mode={mode} onOpenAdvanced={() => openAdvanced('signals')} advancedRadioSettingsActive={advancedRadioSettingsActive} />}
+        {signalsOpened && <InterplanetaryPlanner plannerOpen={open} pack={pack} catalog={catalog} bodySystems={bodySystems} initialBodyId={initialBodyId} radioId={radioId} onRadioChange={setRadioId} dsnModifier={dsnModifier} dsnControls={dsnControls()} opmDsnActive={opmDsnActive} rangeMultiplier={rangeMultiplier} onRangeMultiplierChange={setRangeMultiplier} dampingExponent={dampingExponent} dampingControls={dampingControls} antennaSpeed={numeric(antennaSpeed)} minimumBitsPerSecond={numeric(minimumBitsPerSecond)} rateControls={rateControls} mode={mode} onOpenAdvanced={() => openAdvanced('signals')} advancedRadioSettingsActive={advancedRadioSettingsActive} />}
       </Box>
       {tab === 'network' && body && <Stack role="tabpanel" id="relay-network-panel" aria-labelledby="relay-network-tab" spacing={1.5} sx={{ minWidth: 0 }}>
         <Box sx={{ display: 'grid', gap: commNetGap.lg, alignItems: 'start', gridTemplateColumns: 'minmax(0, 1fr)',
@@ -561,7 +572,7 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
             <CommNetTopic open title="Radio and DSN settings">
               <Box sx={{ display: 'grid', gap: commNetGap.md, gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' } }}>
                 {antennaField('DSN level', dsnId, setDsnId, dsnLevels)}
-                {radioProfile.pbc && <DsnModifierControls value={dsnModifier} onChange={setDsnModifier} networkStyle />}
+                {dsnControls(true)}
                 {dsnId === 'custom' && <CommNetNumberField grouped unitSize={13} label="DSN power" value={dsnCustomPower} onChange={setDsnCustomPower} unit="m" min={Number.MIN_VALUE}
                   helperText="Enter the final effective power." />}
                 <CommNetNumberField label="Range multiplier" value={rangeMultiplier} min={Number.MIN_VALUE} onChange={setRangeMultiplier} />
@@ -576,7 +587,7 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
             </Stack>}
           </Box>
         </Stack>}
-        <RelayNetworkAssumptions profile={radioProfile.description} bodySource={source} radioSources={radioProfile.sources} kerbalism={radioProfile.kerbalism} pbc={radioProfile.pbc} home={homeName} />
+        <RelayNetworkAssumptions profile={radioProfile.description} bodySource={source} radioSources={radioSources} kerbalism={radioProfile.kerbalism} pbc={radioProfile.pbc} home={homeName} />
       </Stack>}
       {tab === 'deployment' && body && <Stack role="tabpanel" id="relay-deployment-panel" aria-labelledby="relay-deployment-tab" spacing={1.5} sx={{ minWidth: 0 }}>
         <Box sx={{ display: 'grid', gap: commNetGap.lg, alignItems: 'start', gridTemplateColumns: 'minmax(0, 1fr)',

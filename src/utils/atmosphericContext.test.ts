@@ -59,7 +59,7 @@ describe('mission arrival settings context', () => {
 
   it('shows only the changed landing when the same journey keeps a reference capture burn', () => {
     const { route, adjustments } = run(defaults, 'stock:kerbin:encounter', 'stock:kerbin:surface')
-    expect(route.totalDeltaV).toBe(950)
+    expect(route.totalDeltaV).toBe(930)
     expect(atmosphericRouteContexts(stockPack, route.legs, defaults, adjustments)).toMatchObject([
       { landingCount: 1, landingDeltaV: 0, captureCount: 0, captureDeltaV: 0 },
     ])

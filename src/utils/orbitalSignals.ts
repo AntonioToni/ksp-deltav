@@ -541,12 +541,15 @@ export type DatedPathSample = { status: 'success'; links: PathSegment[]; direct:
 
 /** A single common frame and position table serve every segment and the
  * direct baseline at each chosen UT or fixed-reference phase. */
-export function prepareOrbitalPath(input: OrbitalSignalInput, ids: readonly string[]) {
+export function prepareOrbitalPath(input: OrbitalSignalInput, ids: readonly string[], phaseReferenceBodyId?: string) {
   if (input.geometry === 'manual-distance' || ids.length < 2 || ids[0] === ids.at(-1)
     || ids.some((id, index) => !input.bodies.some(body => body.id === id) || index > 0 && id === ids[index - 1])) {
     return { status: 'invalid', errors: ['Choose bodies with known orbits and distinct bodies at both ends of each hop and the complete route.'] } as const
   }
-  const evaluator = createEvaluator({ ...input, bodyAId: ids[0]!, bodyBId: ids.at(-1)!, powerA: 1, powerB: 1 }, ids)
+  // Keep the relative phase tied to the same endpoints when the radio path reverses.
+  const reversePhaseFrame = input.positionMode === 'phase' && phaseReferenceBodyId === ids.at(-1)
+  const [bodyAId, bodyBId] = reversePhaseFrame ? [ids.at(-1)!, ids[0]!] : [ids[0]!, ids.at(-1)!]
+  const evaluator = createEvaluator({ ...input, bodyAId, bodyBId, powerA: 1, powerB: 1 }, ids)
   if ('status' in evaluator) return evaluator
   return { status: 'success', interval: evaluator.interval, sample: (parameter: number) => {
     try { return evaluator.evaluatePath!(parameter) }

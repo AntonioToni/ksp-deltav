@@ -115,7 +115,7 @@ for (const reference of opmReferences) {
     const transfer = hohmannTransfer(opmCentralMu, opmHomeReference.semiMajorAxisM, reference.semiMajorAxisM)
     arrivalExcessSpeed = hohmannArrivalSpeed(opmCentralMu, opmHomeReference.semiMajorAxisM, reference.semiMajorAxisM, reference.inclinationDeg)
     const fullHomeBurn = parkingOrbitBurn(opmHomeReference.gravitationalParameter, homeParkingRadius, transfer.departureDeltaV)
-    // The shared Kerbin edge already charges 950 m/s in either direction.
+    // The shared Kerbin edge already charges its reference budget in either direction.
     // Rounding the full burn before subtracting preserves its rounded total.
     const increment = Math.max(0, Math.ceil(fullHomeBurn) - homeEscapeBudget)
     addPair('stock:kerbin:encounter', nodeId(bodyId, 'encounter'), increment, 'transfer', 'transfer', `Kerbin → ${name} transfer`, `${name} → Kerbin transfer`, [

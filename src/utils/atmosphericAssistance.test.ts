@@ -119,7 +119,7 @@ describe('default Kerbin landing assumption', () => {
       [edgeId('kerbin', 'orbit', 'surface'), { kind: 'landing', originalDeltaV: 3400, deltaV: 0 }],
     ])
     expect(edge(result.graph, edgeId('kerbin', 'surface', 'orbit'))?.deltaV).toBe(3400)
-    expect(edge(result.graph, edgeId('kerbin', 'encounter', 'orbit'))?.deltaV).toBe(950)
+    expect(edge(result.graph, edgeId('kerbin', 'encounter', 'orbit'))?.deltaV).toBe(930)
     expect(edge(result.graph, 'stock:mun:encounter->stock:kerbin:orbit')?.deltaV).toBe(860)
     expect(edge(result.graph, edgeId('kerbin', 'orbit', 'surface'))?.assumptions.at(-1)).toContain('Default Kerbin reentry')
     expect(findMissionRoute(result.graph, 'stock:kerbin:surface', 'stock:mun:surface', 'one-way')).toMatchObject({ status: 'success', totalDeltaV: 5120 })
@@ -195,9 +195,9 @@ describe('effective atmospheric graph', () => {
 
 describe('atmospheric mission optimization', () => {
   it.each<[{ capture: boolean; landing: boolean; expected: number[] }]>([
-    [{ capture: true, landing: false, expected: [5930, 6540, 12470] }],
-    [{ capture: false, landing: true, expected: [5190, 6540, 11730] }],
-    [{ capture: true, landing: true, expected: [4580, 6540, 11120] }],
+    [{ capture: true, landing: false, expected: [5910, 6520, 12430] }],
+    [{ capture: false, landing: true, expected: [5170, 6520, 11690] }],
+    [{ capture: true, landing: true, expected: [4560, 6520, 11080] }],
   ])('uses selected options in all mission directions: %j', ({ capture, landing, expected }) => {
     const reference = buildGraph(stockPack)
     const { graph } = applyAtmosphericAssistance(reference, stockPack, [duna(capture, landing)])
@@ -205,17 +205,17 @@ describe('atmospheric mission optimization', () => {
       const route = findMissionRoute(graph, start, end, mode)
       expect(route).toMatchObject({ status: 'success', totalDeltaV: expected[index] })
     }
-    expect(findMissionRoute(reference, start, end, 'round-trip')).toMatchObject({ status: 'success', totalDeltaV: 13080 })
+    expect(findMissionRoute(reference, start, end, 'round-trip')).toMatchObject({ status: 'success', totalDeltaV: 13040 })
   })
 
   it('handles origin options, ordered stops, reverse stages and one complete reserve', () => {
     const { graph } = applyAtmosphericAssistance(buildGraph(stockPack), stockPack, [duna(), kerbin])
     const route = findMissionRoute(graph, start, end, 'round-trip', ['stock:duna:elliptical'])
-    expect(route).toMatchObject({ status: 'success', totalDeltaV: 6820 })
+    expect(route).toMatchObject({ status: 'success', totalDeltaV: 6800 })
     if (route.status !== 'success') throw new Error('Expected a complete atmospheric mission')
-    expect(route.outboundStages.map(stage => stage.totalDeltaV)).toEqual([4480, 100])
+    expect(route.outboundStages.map(stage => stage.totalDeltaV)).toEqual([4460, 100])
     expect(route.returnStages.map(stage => stage.totalDeltaV)).toEqual([1810, 430])
-    expect(calculateBudget(route.totalDeltaV, 20)).toMatchObject({ totalDeltaV: 8184, extraDeltaV: 1364 })
+    expect(calculateBudget(route.totalDeltaV, 20)).toMatchObject({ totalDeltaV: 8160, extraDeltaV: 1360 })
     expect(findMissionRoute(graph, start, end, 'return-only', ['stock:duna:elliptical'])).toMatchObject({ status: 'success', totalDeltaV: 2240 })
   })
 

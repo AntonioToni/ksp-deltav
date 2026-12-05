@@ -196,32 +196,32 @@ describe('complete coplanar direct-transfer estimates', () => {
     const home = 'stock:kerbin:surface'
     const target = 'stock:moho:orbit'
     expect(findMissionRoute(buildGraph(withoutDirect(stockPack)), home, target, 'return-only'))
-      .toMatchObject({ status: 'success', totalDeltaV: 7510 })
+      .toMatchObject({ status: 'success', totalDeltaV: 7490 })
     const graph = buildGraph(stockPack)
     const direct = findMissionRoute(graph, home, target, 'return-only')
-    expect(direct).toMatchObject({ status: 'success', totalDeltaV: 2400 + 760 + 950 + 3400,
+    expect(direct).toMatchObject({ status: 'success', totalDeltaV: 2400 + 760 + 930 + 3400,
       nodeIds: [target, 'stock:moho:encounter', 'stock:kerbin:encounter', 'stock:kerbin:orbit', home] })
     const result = findMissionRoute(graph, home, target, 'return-only', ['stock:eve:elliptical'])
-    // Complete Moho-to-Eve-high model1,968 + reference80+90+950+3,400.
-    expect(result).toMatchObject({ status: 'success', totalDeltaV: 6488 })
+    // Complete Moho-to-Eve-high model1,968 + reference80+90+930+3,400.
+    expect(result).toMatchObject({ status: 'success', totalDeltaV: 6468 })
     if (result.status !== 'success') throw new Error(result.message)
     expect(result.nodeIds).toEqual([
       target, 'stock:eve:elliptical', 'stock:eve:encounter',
       'stock:kerbin:encounter', 'stock:kerbin:orbit', home,
     ])
-    expect(result.legs.map(({ edge }) => edge.deltaV)).toEqual([1968, 80, 90, 950, 3400])
+    expect(result.legs.map(({ edge }) => edge.deltaV)).toEqual([1968, 80, 90, 930, 3400])
   })
 
   it('requires explicit Duna and Jool stops for the cheaper multi-planet Eeloo itinerary', () => {
     const graph = buildGraph(stockPack)
     const direct = findMissionRoute(graph, 'stock:kerbin:surface', 'stock:eeloo:surface', 'one-way')
-    expect(direct).toMatchObject({ status: 'success', totalDeltaV: 3400 + 950 + 1140 + 1370 + 620 })
+    expect(direct).toMatchObject({ status: 'success', totalDeltaV: 3400 + 930 + 1140 + 1370 + 620 })
     if (direct.status !== 'success') throw new Error(direct.message)
     expect(direct.nodeIds.some(id => id.startsWith('stock:duna:') || id.startsWith('stock:jool:'))).toBe(false)
     const result = findMissionRoute(graph, 'stock:kerbin:surface', 'stock:eeloo:surface', 'one-way',
       ['stock:duna:orbit', 'stock:jool:elliptical'])
-    // Paid Kerbin→Duna low5,090, then complete1,414+297 pairs and620 descent.
-    expect(result).toMatchObject({ status: 'success', totalDeltaV: 7421 })
+    // Paid Kerbin→Duna low5,070, then complete1,414+297 pairs and620 descent.
+    expect(result).toMatchObject({ status: 'success', totalDeltaV: 7401 })
     if (result.status !== 'success') throw new Error(result.message)
     expect(result.nodeIds).toEqual([
       'stock:kerbin:surface', 'stock:kerbin:orbit', 'stock:kerbin:encounter',
@@ -238,13 +238,13 @@ describe('complete coplanar direct-transfer estimates', () => {
     const assisted = applyAtmosphericAssistance(buildGraph(stockPack), stockPack, plan).graph
     const from = 'stock:kerbin:surface'
     const to = 'stock:dres:surface'
-    expect(findMissionRoute(oldGraph, from, to, 'one-way')).toMatchObject({ status: 'success', totalDeltaV: 6690 })
+    expect(findMissionRoute(oldGraph, from, to, 'one-way')).toMatchObject({ status: 'success', totalDeltaV: 6670 })
     const direct = findMissionRoute(assisted, from, to, 'one-way')
-    expect(direct).toMatchObject({ status: 'success', totalDeltaV: 6690 })
+    expect(direct).toMatchObject({ status: 'success', totalDeltaV: 6670 })
     if (direct.status !== 'success') throw new Error(direct.message)
     expect(direct.nodeIds.some(id => id.startsWith('stock:duna:'))).toBe(false)
     const result = findMissionRoute(assisted, from, to, 'one-way', ['stock:duna:orbit'])
-    expect(result).toMatchObject({ status: 'success', totalDeltaV: 6442 })
+    expect(result).toMatchObject({ status: 'success', totalDeltaV: 6422 })
     if (result.status !== 'success') throw new Error(result.message)
     expect(result.nodeIds).toContain('stock:duna:orbit')
     expect(result.legs.find(leg => leg.edge.directTransfer)?.edge.deltaV).toBe(1532)

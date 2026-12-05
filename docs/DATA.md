@@ -242,7 +242,7 @@ landing assumption, even if a custom pack reuses Stock body IDs.
 The default Kerbin landing assumes atmospheric braking and parachutes replace
 the landing engine burn. It does not prove that a craft can survive entry, and
 it does not calculate deorbit or correction burns. Kerbin ascent remains
-**3,400 m/s**, separate encounter-to-orbit capture remains **950 m/s**, and
+**3,400 m/s**, separate encounter-to-orbit capture remains **930 m/s**, and
 combined moon-return transfer figures stay unchanged. Select **Powered landing** to enter a different budget, or **Reference map budget** to restore
 the source's **3,400 m/s** descent placeholder. The default is labeled
 **Atmospheric reentry** in Budget assumptions. An explicit atmospheric landing
@@ -325,16 +325,16 @@ For example, Stock **Kerbin surface → Duna surface** has the following budgets
 
 | Selected assumptions | Budget before reserve (m/s) |
 | --- | ---: |
-| Original powered estimate | 6,540 |
-| Ideal Duna capture: remove separate 250 + 360 m/s capture segments | 5,930 |
-| Also enter a Duna powered landing allowance of 100 m/s, replacing 1,450 m/s | 4,580 |
+| Original powered estimate | 6,520 |
+| Ideal Duna capture: remove separate 250 + 360 m/s capture segments | 5,910 |
+| Also enter a Duna powered landing allowance of 100 m/s, replacing 1,450 m/s | 4,560 |
 
 The **100 m/s** landing value is a user-selected example, not a default or a
 validated Duna descent estimate. A 20% reserve on that adjusted one-way budget
-gives **5,496 m/s**. With only these Duna choices enabled, the round trip is
-**11,120 m/s** before reserve if Kerbin's default landing assumption is turned
-off: 4,580 outward plus the 6,540 powered return. Keeping the default Kerbin
-landing instead gives **7,720 m/s**: 4,580 outward plus 3,140 return.
+gives **5,472 m/s**. With only these Duna choices enabled, the round trip is
+**11,080 m/s** before reserve if Kerbin's default landing assumption is turned
+off: 4,560 outward plus the 6,520 powered return. Keeping the default Kerbin
+landing instead gives **7,680 m/s**: 4,560 outward plus 3,120 return.
 Duna ascent still costs 1,450 m/s in either case.
 
 These controls do not simulate atmospheric entry heating, guidance, parachute
@@ -359,18 +359,18 @@ and excluding reserves and plane changes:
 | --- | ---: |
 | Mun | 5,120 |
 | Minmus | 4,660 |
-| Duna | 6,540 |
-| Ike | 5,300 |
-| Moho | 8,380 |
-| Eve | 13,820 |
-| Gilly | 5,020 |
-| Dres | 6,690 |
-| Laythe | 10,210 |
-| Vall | 7,820 |
-| Tylo | 9,210 |
-| Bop | 6,830 |
-| Pol | 6,590 |
-| Eeloo | 7,480 |
+| Duna | 6,520 |
+| Ike | 5,280 |
+| Moho | 8,360 |
+| Eve | 13,800 |
+| Gilly | 5,000 |
+| Dres | 6,670 |
+| Laythe | 10,190 |
+| Vall | 7,800 |
+| Tylo | 9,190 |
+| Bop | 6,810 |
+| Pol | 6,570 |
+| Eeloo | 7,460 |
 
 Some printed body totals in the source map differ from the sum of their revised
 segments. The planner sums selected directed maneuver costs rather than
@@ -378,7 +378,7 @@ substituting printed body totals. Original source-segment values remain intact.
 Historical map revisions also differ (for example, the old Mun capture figure
 was 310 m/s; this pinned source uses 280 m/s).
 
-The Eeloo figure follows the original source branch at **7,480 m/s**. A previous
+The Eeloo figure follows the original source branch at **7,460 m/s**. A previous
 Delta-V-only search selected a **7,421 m/s** route through unrequested Duna low
 and Jool high states. The current preference keeps that detour out of the default
 itinerary; choosing those states explicitly under **Stops** requests the
@@ -545,10 +545,10 @@ departure and powered high capture are still charged in full. This does not
 validate entry, capture cleanup, or the geometry of a real aerobraking flight.
 
 For example, with atmospheric capture enabled for Duna, Kerbin surface → Dres low orbit
-remains **6,260 m/s** by default. Adding **Duna low orbit** as an explicit stop
-gives a separate **6,012 m/s** estimate: **4,480 m/s** to reach that stop, then
+remains **6,240 m/s** by default. Adding **Duna low orbit** as an explicit stop
+gives a separate **5,992 m/s** estimate: **4,460 m/s** to reach that stop, then
 the unchanged **1,532 m/s** direct transfer to Dres. Adding Dres powered descent
-gives **6,442 m/s** to its surface for that requested detour. The stop is a paid
+gives **6,422 m/s** to its surface for that requested detour. The stop is a paid
 parking visit, not a free flyby, and its timing/orientation compatibility is
 outside the reference model.
 
@@ -824,12 +824,12 @@ physical properties and inclinations determine their separate captures.
 For the four outer planets, `r1` is Kerbin's solar semi-major axis and `r2` the
 target's solar semi-major axis. The departure excess speed is converted to a
 burn from Kerbin's 80 km parking orbit. The existing Stock graph already charges
-**950 m/s** to reach Kerbin encounter, so the interplanetary edge stores only:
+**930 m/s** to reach Kerbin encounter, so the interplanetary edge stores only:
 
 ```text
 requiredKerbinBurn = sqrt(departure² + 2muKerbin / rpKerbin)
                     - sqrt(muKerbin / rpKerbin)
-transferIncrement = ceil(requiredKerbinBurn) - 950
+transferIncrement = ceil(requiredKerbinBurn) - 930
 ```
 
 This avoids charging Kerbin escape twice. The target's local capture uses its

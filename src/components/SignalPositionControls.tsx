@@ -29,6 +29,7 @@ interface Props {
   circular: boolean
   manualOrbits: boolean
   path?: boolean
+  pathReferenceName?: string
   hierarchy?: {
     options: readonly { id: string; label: string }[]
     selected: string
@@ -73,7 +74,7 @@ function dateDraft(ut: string, calendar: CalendarKind) {
   }
 }
 
-export default function SignalPositionControls({ mode, onModeChange, phase, onPhaseChange, ut, onUTChange, onNavigateUT, calendar, referenceUT, onReferenceUTChange, referenceAngle, onReferenceAngleChange, sweep, orbitalPositions, circular, manualOrbits, path = false, hierarchy }: Props) {
+export default function SignalPositionControls({ mode, onModeChange, phase, onPhaseChange, ut, onUTChange, onNavigateUT, calendar, referenceUT, onReferenceUTChange, referenceAngle, onReferenceAngleChange, sweep, orbitalPositions, circular, manualOrbits, path = false, pathReferenceName, hierarchy }: Props) {
   const [draft, setDraft] = useState(() => ({ ut, calendar, ...dateDraft(ut, calendar), errors: [] as string[] }))
   if (draft.ut !== ut || draft.calendar !== calendar) setDraft({ ut, calendar, ...dateDraft(ut, calendar), errors: [] })
 
@@ -152,7 +153,7 @@ export default function SignalPositionControls({ mode, onModeChange, phase, onPh
       {(hierarchy || circular) && <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>
         {hierarchy ? 'The selected body and its moons move together. Other orbital angles stay fixed.' : 'Circular reference positions; no in-game date is implied.'}
       </Typography>}
-      {!circular && !hierarchy && <AngleField label={path ? 'Transmitter reference angle' : 'Planet A reference angle'} value={referenceAngle} onChange={onReferenceAngleChange} />}
+      {!circular && !hierarchy && <AngleField label={pathReferenceName ? `${pathReferenceName} reference angle` : 'Planet A reference angle'} value={referenceAngle} onChange={onReferenceAngleChange} />}
     </>}
     {mode === 'phase' && hierarchy && hierarchy.options.length > 1 && <Box component="details" sx={signalDisclosure}>
       <Box component="summary">Set fixed orbital angles</Box>

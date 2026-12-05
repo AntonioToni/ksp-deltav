@@ -1,4 +1,4 @@
-import { Alert, Button, InputAdornment, TextField, Typography } from '@mui/material'
+import { Alert, Button, Checkbox, FormControlLabel, InputAdornment, TextField, Typography } from '@mui/material'
 import { MAX_DSN_MODIFIER } from '../data/radioProfiles'
 import { commNetField, commNetTouchField } from './commNetStyles'
 
@@ -6,6 +6,7 @@ interface DsnModifierControlsProps {
   value: string
   onChange: (value: string) => void
   networkStyle?: boolean
+  pbc?: boolean
 }
 
 export function DsnModifierWarning({ onEdit }: { onEdit?: () => void }) {
@@ -15,15 +16,22 @@ export function DsnModifierWarning({ onEdit }: { onEdit?: () => void }) {
   </Alert>
 }
 
-/** PBC recommends a save setting; it does not patch ground-station powers. */
-export default function DsnModifierControls({ value, onChange, networkStyle }: DsnModifierControlsProps) {
+export function OpmDsnControl({ checked, onChange }: { checked: boolean; onChange: (checked: boolean) => void }) {
+  return <FormControlLabel control={<Checkbox size="small" checked={checked} onChange={event => onChange(event.target.checked)} />}
+    label={<Typography sx={{ fontSize: 13 }}>OPM + CustomBarnKit DSN
+      <Typography component="span" sx={{ display: 'block', fontSize: 12, color: 'text.secondary' }}>Adds level 4 (2 Tm). Requires CustomBarnKit and no GPP.</Typography>
+    </Typography>} />
+}
+
+export default function DsnModifierControls({ value, onChange, networkStyle, pbc = true }: DsnModifierControlsProps) {
   const modifier = value.trim() === '' ? NaN : Number(value)
   const invalid = !Number.isFinite(modifier) || modifier <= 0 || modifier > MAX_DSN_MODIFIER
   return <TextField fullWidth size="small" type="number" label="DSN modifier" value={value}
     error={invalid} onChange={event => onChange(event.target.value)}
-    helperText={invalid ? `Enter a multiplier greater than 0, up to ${MAX_DSN_MODIFIER}.` : networkStyle
-      ? 'Match your save. PBC recommends 0.35×.'
-      : 'Match your save’s DSN Modifier. PBC recommends 0.35×; 1× keeps stock ground-station powers. This scales DSN presets only, separately from Range multiplier. Custom effective powers stay as entered.'}
+    helperText={invalid ? `Enter a multiplier greater than 0, up to ${MAX_DSN_MODIFIER}.` : [
+      'Match your save’s DSN Modifier.', pbc && 'PBC recommends 0.35×.',
+      !networkStyle && 'This scales DSN presets only. Custom effective powers stay as entered.',
+    ].filter(Boolean).join(' ')}
     slotProps={{
       htmlInput: { 'aria-label': 'DSN modifier', min: Number.MIN_VALUE, max: MAX_DSN_MODIFIER, step: 'any' },
       input: { endAdornment: <InputAdornment position="end"><Typography sx={{ fontSize: 13 }}>×</Typography></InputAdornment> },

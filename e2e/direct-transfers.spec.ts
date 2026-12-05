@@ -220,7 +220,7 @@ test('charges both transfer burns once between surface maneuvers and preserves h
   await expect(direct(page)).toHaveCount(0)
   await reset(page)
   await plan(page, 'stock:kerbin:surface', 'stock:duna:surface')
-  await expect(total(page)).toHaveText('6,540 m/s')
+  await expect(total(page)).toHaveText('6,520 m/s')
   await expect(direct(page)).toHaveCount(0)
 })
 

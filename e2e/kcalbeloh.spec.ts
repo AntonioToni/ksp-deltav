@@ -155,8 +155,8 @@ test('leaves missing source links unavailable until each directional wormhole al
   await expect(total(page)).toHaveCount(0)
   await expect(button(page, 'Link allowances')).toBeVisible()
   await enterLinks(page, [{ label: wormhole, forward: '1000' }])
-  // Kerbin surface→Jool parking8270 + complete gateway allowance1000 + Sera surface3630.
-  await expect(total(page)).toHaveText('12,900 m/s')
+  // Kerbin surface → Jool parking 8250 + complete gateway allowance 1000 + Sera surface 3630.
+  await expect(total(page)).toHaveText('12,880 m/s')
   await view(page, 'All systems')
   await expect(page.locator('[data-route-edge="true"][data-edge-id="allowance:kcalbeloh:wormhole:forward"]')).toHaveCount(1)
   await missionModeButton(page, 'return-only').click()
@@ -164,9 +164,9 @@ test('leaves missing source links unavailable until each directional wormhole al
   await openAllowances(page)
   await allowance(page, wormhole, 'Reverse').fill('2000')
   await apply(page)
-  await expect(total(page)).toHaveText('10,500 m/s')
+  await expect(total(page)).toHaveText('10,480 m/s')
   await missionModeButton(page, 'round-trip').click()
-  await expect(total(page)).toHaveText('23,400 m/s')
+  await expect(total(page)).toHaveText('23,360 m/s')
 })
 
 test('stages invalid, blank and explicit zero allowances without inventing a free connection', async ({ page }) => {
@@ -276,7 +276,7 @@ test('calculates global missions and searched stops while regional views change 
     { label: maelgLink, forward: '400', reverse: '400' },
   ])
   await plan(page, 'stock:kerbin:surface', 'kcalbeloh:mehtna:surface')
-  await expect(total(page)).toHaveText('26,790 m/s')
+  await expect(total(page)).toHaveText('26,770 m/s')
   await expect(map(page)).toHaveAttribute('data-map-region', 'maelg')
   await expect(page.getByText('Route: Kerbol system → Sunorc → Maelg', { exact: true })).toBeVisible()
   await button(page, /^Stops \(\d+\)$/).click()
@@ -285,11 +285,11 @@ test('calculates global missions and searched stops while regional views change 
   await page.getByRole('option', { name: 'Suluco surface', exact: true }).click()
   await stops.getByRole('button', { name: 'Add stop', exact: true }).click()
   await stops.getByRole('button', { name: 'Done', exact: true }).click()
-  await expect(total(page)).toHaveText('32,630 m/s')
+  await expect(total(page)).toHaveText('32,610 m/s')
   await expect(map(page)).toHaveAttribute('data-map-region', 'sunorc')
   await expect(state(page, 'kcalbeloh:suluco:surface')).toHaveAttribute('data-waypoint-indexes', '1')
   await view(page, 'Kcalbeloh')
-  await expect(total(page)).toHaveText('32,630 m/s')
+  await expect(total(page)).toHaveText('32,610 m/s')
   await expect(page.locator('[data-unpriced-id="kcalbeloh:connect-black-hole"]')).toHaveCount(1)
 })
 

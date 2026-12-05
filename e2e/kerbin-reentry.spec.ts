@@ -74,11 +74,11 @@ test('defaults only Kerbin landing to atmospheric re-entry and keeps launch and 
   await expect(missionModeButton(page, 'round-trip')).toHaveAttribute('aria-pressed', 'true')
   await missionModeButton(page, 'one-way').click()
   await plan(page, 'stock:kerbin:encounter', 'stock:kerbin:surface')
-  await expect(total(page)).toHaveText('950 m/s')
+  await expect(total(page)).toHaveText('930 m/s')
   await openInformation(page)
   await expect(summary(page, 'ideal')).toContainText('Atmospheric reentry')
   await expect(summary(page, 'ideal')).toContainText('0 m/s')
-  await expect(summary(page, 'reference')).toContainText('950 m/s')
+  await expect(summary(page, 'reference')).toContainText('930 m/s')
   await expect(summary(page, 'user')).toHaveCount(0)
 })
 

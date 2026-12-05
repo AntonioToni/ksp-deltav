@@ -1,4 +1,5 @@
 import type { DataSource } from '../types/planner'
+import { opmConfigCommit } from './opmReference'
 import { kerbalismRateSources } from './kerbalismRates'
 import {
   clientAntennas, commNetSources, dsnLevels, relayAntennas,
@@ -223,16 +224,31 @@ export const radioProfileOptions: readonly CommNetRadioProfile[] = Object.freeze
   profilesById.pbc, profilesById['pbc-kerbalism'],
 ])
 
+export const opmDsnSource: DataSource = Object.freeze({
+  id: 'commnet-opm-cbk-dsn',
+  title: 'OPM 2.2.12 CustomBarnKit tracking levels · pinned configuration',
+  url: `https://github.com/Poodmund/Outer-Planets-Mod/blob/${opmConfigCommit}/GameData/OPM/Patches/OPM_CommNet.cfg`,
+})
+
+const opmDsnLevel4 = Object.freeze({ id: 'dsn4', name: 'DSN level 4', power: 2_000_000_000_000 })
+const opmDsnLevels = Object.freeze([...stockDsnLevels, opmDsnLevel4])
+
+export function supportsOpmDsnExtension(profile: CommNetRadioProfile): boolean {
+  return !profile.id.startsWith('rss')
+}
+
 export const MAX_DSN_MODIFIER = 100
 
 /** PBC's DSN recommendation is a save setting, not an automatic mod patch.
  * Apply it once to preset ground stations only; custom final powers bypass this
  * catalog and the independent link range multiplier is applied by the engines.
  */
-export function getEffectiveDsnLevels(profile: CommNetRadioProfile, dsnModifier = 1): readonly CommNetPowerPreset[] {
-  if (!profile.pbc || dsnModifier === 1) return profile.dsnLevels
+export function getEffectiveDsnLevels(profile: CommNetRadioProfile, dsnModifier = 1, extendOpmDsn = false): readonly CommNetPowerPreset[] {
+  const opmDsn = extendOpmDsn && supportsOpmDsnExtension(profile)
+  const levels = opmDsn ? opmDsnLevels : profile.dsnLevels
+  if (!(profile.pbc || opmDsn) || dsnModifier === 1) return levels
   const valid = Number.isFinite(dsnModifier) && dsnModifier > 0 && dsnModifier <= MAX_DSN_MODIFIER
-  return Object.freeze(profile.dsnLevels.map(level => Object.freeze({
+  return Object.freeze(levels.map(level => Object.freeze({
     ...level, power: valid ? level.power * dsnModifier : NaN,
   })))
 }

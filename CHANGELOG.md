@@ -10,9 +10,12 @@
 - Advanced can sweep a selected planet or moon orbit while carrying its descendants. The in-game date overview uses a shared UT for every hop and the direct link, and retains longer planetary variation on routes that include fast moons.
 - Separate raw CommNet strength from Kerbalism transmission efficiency. Display science rates in decimal B/s, kB/s, MB/s or GB/s; keep the minimum-rate configuration in bit/s.
 - Add Probes Before Crew 3.3.2 radio profiles, optional Kerbalism support and a configurable DSN modifier.
+- Preserve the selected planetary positions when reversing a configured relay path.
+- Offer OPM’s optional CustomBarnKit tracking station with a fourth DSN level rated at 2 Tm when enabled.
 
 ### Maps and interface
 
+- Use the pinned Stock map’s 930 m/s Kerbin interplanetary escape and powered capture budget in both directions.
 - Add map zoom, pan and fit-to-view controls, including keyboard and touch navigation.
 - Refine Kcalbeloh regional maps and the combined All systems view.
 - Refresh the mission controls and Network, Deployment and Signals views, and improve usability on small screens.

@@ -5,6 +5,72 @@ distinguishes source transcription, calculation correctness, and physical
 feasibility. It does not certify flight-ready trajectories or compatibility
 with arbitrary mod patches.
 
+## Issue #11 calculation corrections
+
+The audit reproduced the discrepancies on production baseline
+`b177b72f5a958949c2b2330f0b21547ecf2e6ed0`. The table gives model or source
+checks. The December 2 comparisons below are separate in-game observations.
+
+| Reproduction and independent expectation | Baseline planner | Corrected planner |
+| --- | --- | --- |
+| Stock Dres → Duna → Kerbin, one RA-100 per craft, circular reference, 90° and reference UT 11,000,000 s. Forward hop distances are 31.273851 and 13.842436 Gm. Reversal exchanges them, retaining 72.77% raw route strength and the Best available path selection of the relay. | Reverse hops 15.548923 and 58.029413 Gm, 35.59%, selects direct | Reverse hops 13.842436 and 31.273851 Gm, 72.77%, selects relay |
+| OPM 2.2.12 with CustomBarnKit and without GPP, RA-100 at 200 Gm, range and DSN modifiers 1. Geometric range from a 100 Gm antenna and a 2 Tm station is 447.2135955 Gm. The CommNet curve gives 57.88854382%. | No level 4. Level 3 gives 158.1138830 Gm and 0%. | Opt-in level 4 gives 447.2135955 Gm and 57.88854382%. Level 3 retains its baseline result. |
+| Stock powered Kerbin surface → Duna surface. The pinned map totals 3,400 + 930 + 130 + 250 + 360 + 1,450 = 6,520 m/s. | 950 m/s Kerbin escape or powered capture, 6,540 m/s outbound total | 930 m/s in both directions, 6,520 m/s outbound total |
+
+- **Relay geometry.** Compare all body positions in the same frame and exchange
+  hop order. In the circular fixture, place Dres at 0°, Kerbin at 90°, and
+  Duna at `3.140000104910371 + 2π × 11000000 / 17315400.142569773` radians.
+  The three radii in that order are 40,839,348,203 m, 13,599,840,256 m and
+  20,726,155,264 m. Use Euclidean separations and multiply the two raw signal
+  values for the 100 Gm hop ranges. The browser fixture checks the audited distances within 0.05 m
+  and the displayed strength to 0.01 percentage points. The existing date
+  control at UT 0 retains 88.19% raw route strength. The unit fixtures cover
+  circular and Actual orbits, direct and one-to-three relay paths and phase
+  boundaries. Directional radio eligibility and science can differ on reversal.
+  [Pinned Stock orbital reference](https://github.com/Arrowstar/ksptot/blob/9972b57398742263af12374652799db210395499/bodies.ini)
+- **OPM DSN.** OPM's four pins are 2, 50, 250 and 2,000 Gm. With
+  `x = distance / sqrt(vessel power × effective DSN power)`, the independent
+  raw signal inside range is `1 − 3x² + 2x³`. The unit fixture compares signal
+  to within `5 × 10⁻¹⁰`. With a 0.35 DSN modifier, the effective maximum is
+  700 Gm and the Kerbalism automatic damping exponent is about 45.51146. At
+  modifier 1 the calibration uses its `k = 6` fallback. The extension leaves
+  vessel powers and RSS tracking profiles intact.
+  [OPM 2.2.12 patch](https://github.com/Poodmund/Outer-Planets-Mod/blob/ffedf02e23d2d620e1018d1467f5e485f7950fa0/GameData/OPM/Patches/OPM_CommNet.cfg) ·
+  [Kerbalism 3.44 calibration](https://github.com/Kerbalism/Kerbalism/blob/39f9f43afe8b4f77aff0086c3866044287694475/src/Kerbalism/Sim.cs#L1819)
+- **Stock map.** SVG `tspan4977` labels the 80 km Kerbin rail 930 m/s.
+  The commit introducing 950 m/s gave no separate derivation. The correction
+  is an exact map transcription. Stock-derived systems inherit it, and OPM's
+  separate home transfer increment adjusts by 20 m/s so the calculated full
+  OPM burn still sums to its original total. Atmospheric choices still apply
+  only to the selected arrival legs. A 100 m/s custom Duna landing with ideal
+  capture yields 4,560 m/s, or 5,472 m/s with a 20% reserve.
+  [Pinned Stock map](https://github.com/Kowgan/ksp_cheat_sheets/blob/ca2d4910dd98e5fd14277b04ec686e61cd6967ce/delta_v_map_vanilla/DvMap_A4.svg)
+
+Reproduce the corrections locally using the same inputs and expected values.
+
+```sh
+npx vitest run src/utils/signalPath.test.ts src/data/radioProfiles.test.ts src/data/stock.test.ts src/utils/atmosphericAssistance.test.ts src/utils/mission.test.ts
+npm run test:e2e -- e2e/signal-path.spec.ts e2e/pbc-radio-profiles.spec.ts e2e/orbital-signals.spec.ts --grep 'audited circular|retains relay loadouts|optional OPM DSN|three-dimensional configuration'
+```
+
+The audit also identified limits outside these corrections. The planner uses a
+global link-distance multiplier and a small tolerance for the marginal range
+label. Extreme near-parabolic custom elements can lose phase precision near
+periapsis. Analytic high ellipses use a chosen reference energy or SOI convention.
+The relay model compares supplied body-centre routes, with same-body craft
+positions and local horizons unknown. Short obstruction events can fall between
+overview samples. Equatorial coverage and impulsive deployment use idealized
+geometry. Kcalbeloh dates still depend on verified epochs and applicable patches.
+
+Additional flight checks should record the post-patch settings and effective DSN
+levels with and without CustomBarnKit and GPP, and compare matched vessel–vessel
+and vessel–DSN links at a non-default game range modifier. For routed science,
+record simultaneous UT, spacecraft positions, antenna loadouts, path choice,
+per-hop status and rates in downstream-limited and obstructed cases. The December
+2 comparisons did not independently measure those full input sets. Precise
+pack-specific flight budgets and SOI constraints need controlled trajectories and
+craft details before comparison with the planner's reference estimates.
+
 ## In-game validation
 
 These comparisons use observations from a running KSP save and the public
@@ -423,9 +489,9 @@ These totals retain the existing surface allowances, including Mars and Venus
 powered-descent placeholders.
 
 The Stock atmospheric example also changes: with ideal capture at Duna,
-Kerbin surface → Dres low orbit stays **6,260 m/s** by default, while an explicit
-Duna low-orbit stop gives **6,012 m/s**. Kerbin surface → Eeloo surface returns
-to the **7,480 m/s** source branch unless the detour is deliberately requested.
+Kerbin surface → Dres low orbit stays **6,240 m/s** by default, while an explicit
+Duna low-orbit stop gives **5,992 m/s**. Kerbin surface → Eeloo surface returns
+to the **7,460 m/s** source branch unless the detour is deliberately requested.
 Earlier change counts in this record describe the former Delta-V-only search;
 they are historical comparisons, not assertions about the current preference.
 
