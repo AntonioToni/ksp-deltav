@@ -299,16 +299,17 @@ describe.each([opmPack, rssPack])('$shortName branch clearance', (pack) => {
   })
 })
 
-it.each<MapMode>(['wide', 'short'])('routes the RSS %s Earth–Vesta band clear of other reference bands', mode => {
+it.each<MapMode>(['wide', 'short'])('keeps the RSS %s Vesta and Moon transfers straight and clear of other reference bands', mode => {
   const layout = createMapLayout(rssPack, mode)
-  const vesta = rssPack.maneuvers.find(edge => edge.from === layout.hubId && edge.to === 'rss:vesta:encounter')!
-  const points = maneuverPoints(vesta, layout, rssPack)
-  for (const edge of rssPack.maneuvers) {
-    if (edge.directTransfer || [edge.from, edge.to].includes(vesta.from) || [edge.from, edge.to].includes(vesta.to)) continue
-    const other = maneuverPoints(edge, layout, rssPack)
-    for (const [i, end] of points.slice(1).entries()) {
+  for (const [from, to] of [['rss:earth:encounter', 'rss:vesta:encounter'], ['rss:earth:orbit', 'rss:moon:encounter']] as const) {
+    const transfer = rssPack.maneuvers.find(edge => edge.from === from && edge.to === to)!
+    const points = maneuverPoints(transfer, layout, rssPack)
+    expect(points).toEqual([layout.nodePositions.get(from), layout.nodePositions.get(to)])
+    for (const edge of rssPack.maneuvers) {
+      if (edge.directTransfer || [edge.from, edge.to].includes(from) || [edge.from, edge.to].includes(to)) continue
+      const other = maneuverPoints(edge, layout, rssPack)
       for (const [j, otherEnd] of other.slice(1).entries()) {
-        expect(segmentCrossing(points[i]!, end, other[j]!, otherEnd), `Vesta band crosses ${edge.id}`).toBeUndefined()
+        expect(segmentCrossing(points[0]!, points[1]!, other[j]!, otherEnd), `${transfer.id} crosses ${edge.id}`).toBeUndefined()
       }
     }
   }

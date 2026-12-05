@@ -199,12 +199,12 @@ const rssStates: Record<string, BodyStates> = {
   mercury: { surface: p(140, 610), orbit: p(280, 610), elliptical: p(420, 610), encounter: p(560, 610) },
   venus: { surface: p(140, 740), orbit: p(280, 740), elliptical: p(420, 740), encounter: p(560, 740) },
   earth: { surface: p(800, 1100), orbit: p(800, 850), encounter: p(800, 650) },
-  moon: { surface: p(260, 1090), orbit: p(440, 1030), encounter: p(620, 970) },
+  moon: { surface: p(260, 1240), orbit: p(440, 1180), encounter: p(620, 1120) },
   mars: { surface: p(140, 480), orbit: p(280, 480), elliptical: p(420, 480), encounter: p(560, 480) },
   phobos: { surface: p(140, 80), orbit: p(140, 180), encounter: p(140, 280) },
   deimos: { surface: p(280, 80), orbit: p(280, 180), encounter: p(280, 280) },
   ceres: { surface: p(140, 870), orbit: p(280, 870), elliptical: p(420, 870), encounter: p(560, 870) },
-  vesta: { surface: p(140, 1250), orbit: p(280, 1250), elliptical: p(420, 1250), encounter: p(560, 1250) },
+  vesta: { surface: p(140, 1010), orbit: p(280, 1010), elliptical: p(420, 1010), encounter: p(560, 1010) },
   jupiter: { orbit: p(1300, 520), elliptical: p(1160, 520), encounter: p(1020, 520) },
   io: { surface: p(1000, 80), orbit: p(1000, 215), encounter: p(1000, 350) },
   europa: { surface: p(1130, 80), orbit: p(1130, 215), encounter: p(1130, 350) },
@@ -235,12 +235,12 @@ const rssLabels: Record<string, Point & { anchor?: BodyLabel['anchor'] }> = {
   venus: { ...p(100, 748), anchor: 'end' },
   mars: { ...p(100, 488), anchor: 'end' },
   ceres: { ...p(100, 878), anchor: 'end' },
-  vesta: { ...p(100, 1258), anchor: 'end' },
+  vesta: { ...p(100, 1018), anchor: 'end' },
   jupiter: { ...p(1370, 528), anchor: 'start' },
   saturn: { ...p(2270, 578), anchor: 'start' },
   uranus: { ...p(1960, 858), anchor: 'end' },
   neptune: { ...p(1560, 708), anchor: 'start' },
-  earth: p(800, 1150), moon: p(260, 1140), pluto: p(1420, 1160), charon: p(1700, 1230),
+  earth: p(800, 1150), moon: p(260, 1290), pluto: p(1420, 1160), charon: p(1700, 1230),
   titania: { ...p(2725, 578), anchor: 'start' },
   oberon: { ...p(2725, 718), anchor: 'start' },
   umbriel: { ...p(2725, 858), anchor: 'start' },
@@ -979,14 +979,11 @@ export function connectionPoints(from: RouteNode, to: RouteNode, layout: MapLayo
   if (layout.presentation === 'regional' || layout.presentation === 'system') return regionalConnectionPoints(from, to, layout, pack)
   if (layout.presentation === 'rss' && (from.id === layout.hubId || to.id === layout.hubId)) {
     const forward = from.id === layout.hubId
-    const destination = forward ? to : from
-    const planet = shortId(destination.bodyId)
+    const planet = shortId(forward ? to.bodyId : from.bodyId)
     // Keep outer solar branches in the clear corridor between Jupiter's states
     // and the lower Neptune/Pluto families, including compressed landscapes.
-    // Vesta approaches its existing flyby from below Earth, clear of the Moon band.
     const bends = planet === 'saturn' ? [p(1160, 590), p(1840, 590)]
-      : planet === 'uranus' ? [p(1160, 620), p(1800, 620)]
-        : planet === 'vesta' && destination.kind === 'encounter' ? [p(955, 1250)] : []
+      : planet === 'uranus' ? [p(1160, 620), p(1800, 620)] : []
     if (bends.length) {
       const points = [forward ? a : b,
         ...bends.map(point => layout.mode === 'short' ? p(point.x, 40 + point.y * 0.54) : point),
