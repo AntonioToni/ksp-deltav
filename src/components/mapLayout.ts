@@ -139,7 +139,7 @@ const shortId = (id: string) => id.split(':').at(-1) ?? id
 // only uses a preset when every actual node has its own known position.
 const opmStates: Record<string, BodyStates> = {
   dres: { surface: p(200, 80), orbit: p(390, 80), encounter: p(680, 260) },
-  ike: { surface: p(220, 180), orbit: p(350, 180), encounter: p(500, 180) },
+  ike: { surface: p(220, 180), orbit: p(350, 180), encounter: p(440, 180) },
   duna: { surface: p(200, 290), orbit: p(350, 290), elliptical: p(500, 290), encounter: p(640, 390) },
   gilly: { surface: p(200, 420), orbit: p(350, 420), encounter: p(500, 420) },
   eve: { surface: p(200, 530), orbit: p(350, 530), elliptical: p(500, 530), encounter: p(640, 530) },
@@ -238,7 +238,7 @@ const rssLabels: Record<string, Point & { anchor?: BodyLabel['anchor'] }> = {
   vesta: { ...p(100, 1258), anchor: 'end' },
   jupiter: { ...p(1370, 528), anchor: 'start' },
   saturn: { ...p(2270, 578), anchor: 'start' },
-  uranus: { ...p(2080, 858), anchor: 'start' },
+  uranus: { ...p(1960, 858), anchor: 'end' },
   neptune: { ...p(1560, 708), anchor: 'start' },
   earth: p(800, 1150), moon: p(260, 1140), pluto: p(1420, 1160), charon: p(1700, 1230),
   titania: { ...p(2725, 578), anchor: 'start' },
@@ -420,7 +420,7 @@ function createStockLayout(pack: PlanetPack, mode: MapMode): MapLayout {
       if (point) nodePositions.set(node.id, mode === 'short' ? stockShortStates[id]?.[node.kind] ?? p(point.x, 25 + point.y * 0.56) : point)
     }
     const surface = positions?.surface
-    const label = id === 'jool' ? p(1145, 394)
+    const label = id === 'jool' ? p(1122, 394)
       : id === 'kerbin' ? p(620, 724)
         : id === 'minmus' ? p(1070, 708)
           : id === 'mun' ? p(140, 705)
@@ -979,11 +979,14 @@ export function connectionPoints(from: RouteNode, to: RouteNode, layout: MapLayo
   if (layout.presentation === 'regional' || layout.presentation === 'system') return regionalConnectionPoints(from, to, layout, pack)
   if (layout.presentation === 'rss' && (from.id === layout.hubId || to.id === layout.hubId)) {
     const forward = from.id === layout.hubId
-    const planet = shortId(forward ? to.bodyId : from.bodyId)
+    const destination = forward ? to : from
+    const planet = shortId(destination.bodyId)
     // Keep outer solar branches in the clear corridor between Jupiter's states
     // and the lower Neptune/Pluto families, including compressed landscapes.
+    // Vesta approaches its existing flyby from below Earth, clear of the Moon band.
     const bends = planet === 'saturn' ? [p(1160, 590), p(1840, 590)]
-      : planet === 'uranus' ? [p(1160, 620), p(1800, 620)] : []
+      : planet === 'uranus' ? [p(1160, 620), p(1800, 620)]
+        : planet === 'vesta' && destination.kind === 'encounter' ? [p(955, 1250)] : []
     if (bends.length) {
       const points = [forward ? a : b,
         ...bends.map(point => layout.mode === 'short' ? p(point.x, 40 + point.y * 0.54) : point),
