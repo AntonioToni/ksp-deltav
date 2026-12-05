@@ -1,6 +1,7 @@
 import { setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
+import { expectPaintedPath, expectRouteAnimationDisabled } from './helpers/routePaint'
 
 const node = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
 const flow = (page: Page) => page.locator('[data-route-animation="true"]')
@@ -81,8 +82,13 @@ function samePoint(actual: { x: number; y: number }, expected: { x: number; y: n
   expect(actual.y).toBeCloseTo(expected.y, 3)
 }
 
+async function expectMovingHighlight(page: Page) {
+  await expect(flow(page)).toHaveCount(1)
+  await expectPaintedPath(trail(page), 'animated')
+}
+
 async function expectDirection(page: Page, from: string, to: string) {
-  await expect(flow(page)).toBeVisible()
+  await expectMovingHighlight(page)
   const { paths, points } = await geometry(page, [from, to])
   expect(paths).toHaveLength(1)
   samePoint(paths[0].start, points[from])
@@ -181,12 +187,12 @@ test('honors reduced motion while retaining the route, budget, and atmospheric-b
   const highlightIds = await highlighted(page).evaluateAll(elements => elements.map(element => element.getAttribute('data-edge-id')))
   const markerCount = await page.locator('[data-aerobraking-edge]').count()
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await expect(flow(page)).toBeHidden()
+  await expectRouteAnimationDisabled(flow(page))
   expect(await highlighted(page).evaluateAll(elements => elements.map(element => element.getAttribute('data-edge-id')))).toEqual(highlightIds)
   await expect(page.locator('[data-aerobraking-edge]')).toHaveCount(markerCount)
   await expect(total(page)).toHaveText('6,520 m/s')
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await expect(flow(page)).toBeVisible()
+  await expectMovingHighlight(page)
   await expect(trail(page)).toHaveAttribute('d', path!)
 })
 
@@ -195,7 +201,7 @@ test('removes moving highlights for an empty or cleared mission and when switchi
   await expect(total(page)).toHaveText('0 m/s')
   await expect(flow(page)).toHaveCount(0)
   await node(page, 'stock:duna:surface').click()
-  await expect(flow(page)).toBeVisible()
+  await expectMovingHighlight(page)
   await page.getByRole('button', { name: 'Clear route', exact: true }).click()
   await expect(flow(page)).toHaveCount(0)
   await expect(highlighted(page)).toHaveCount(0)

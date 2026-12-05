@@ -2,6 +2,7 @@ import { setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
 import { setIdealCapture } from './helpers/atmosphere'
+import { expectPaintedPath } from './helpers/routePaint'
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })
 const node = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
@@ -41,7 +42,8 @@ async function addStop(page: Page, label: string) {
 
 async function direction(page: Page, from: string, to: string, via?: string) {
   const flow = page.locator('[data-route-animation="true"]')
-  await expect(flow).toBeVisible()
+  await expect(flow).toHaveCount(1)
+  await expectPaintedPath(flow.locator('path.route-flow-trail:last-child'), 'animated')
   const geometry = await page.evaluate(ids => {
     const points = Object.fromEntries(ids.map(id => {
       const matrix = document.querySelector<SVGGElement>(`[data-node-id="${id}"]`)?.transform.baseVal.consolidate()?.matrix
