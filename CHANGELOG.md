@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 — 5 December 2026
 
 ### CommNet Signals and radio profiles
 
@@ -35,7 +35,7 @@
 - Replace GoatCounter with Cloudflare HTTP Traffic Analytics and Web Analytics for eligible production visits. Cloudflare may inject a browser performance beacon; EEA, UK and Swiss visitors are excluded from RUM. No application-embedded analytics script or custom tracking events. See [Privacy](docs/PRIVACY.md).
 - Validate PRs and production using desktop/mobile regression checks; production deploys the exact tested artifact and verifies the live receipt. Native PR previews use separate origins and indexing safeguards.
 
-These are planning estimates, not flight trajectories or automatic in-game network routing. See the [relay guide](docs/RELAYS.md) and [validation record](docs/VALIDATION.md) for model limits and evidence. Final release validation remains pending.
+These are planning estimates, not flight trajectories or automatic in-game network routing. See the [relay guide](docs/RELAYS.md) and [validation record](docs/VALIDATION.md) for model limits and evidence.
 
 ## 1.1.0 — 16 November 2026
 
