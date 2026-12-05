@@ -139,7 +139,7 @@ const shortId = (id: string) => id.split(':').at(-1) ?? id
 // only uses a preset when every actual node has its own known position.
 const opmStates: Record<string, BodyStates> = {
   dres: { surface: p(200, 80), orbit: p(390, 80), encounter: p(680, 260) },
-  ike: { surface: p(220, 180), orbit: p(350, 180), encounter: p(500, 180) },
+  ike: { surface: p(220, 180), orbit: p(350, 180), encounter: p(440, 180) },
   duna: { surface: p(200, 290), orbit: p(350, 290), elliptical: p(500, 290), encounter: p(640, 390) },
   gilly: { surface: p(200, 420), orbit: p(350, 420), encounter: p(500, 420) },
   eve: { surface: p(200, 530), orbit: p(350, 530), elliptical: p(500, 530), encounter: p(640, 530) },
@@ -199,12 +199,12 @@ const rssStates: Record<string, BodyStates> = {
   mercury: { surface: p(140, 610), orbit: p(280, 610), elliptical: p(420, 610), encounter: p(560, 610) },
   venus: { surface: p(140, 740), orbit: p(280, 740), elliptical: p(420, 740), encounter: p(560, 740) },
   earth: { surface: p(800, 1100), orbit: p(800, 850), encounter: p(800, 650) },
-  moon: { surface: p(260, 1090), orbit: p(440, 1030), encounter: p(620, 970) },
+  moon: { surface: p(260, 1240), orbit: p(440, 1180), encounter: p(620, 1120) },
   mars: { surface: p(140, 480), orbit: p(280, 480), elliptical: p(420, 480), encounter: p(560, 480) },
   phobos: { surface: p(140, 80), orbit: p(140, 180), encounter: p(140, 280) },
   deimos: { surface: p(280, 80), orbit: p(280, 180), encounter: p(280, 280) },
   ceres: { surface: p(140, 870), orbit: p(280, 870), elliptical: p(420, 870), encounter: p(560, 870) },
-  vesta: { surface: p(140, 1250), orbit: p(280, 1250), elliptical: p(420, 1250), encounter: p(560, 1250) },
+  vesta: { surface: p(140, 1010), orbit: p(280, 1010), elliptical: p(420, 1010), encounter: p(560, 1010) },
   jupiter: { orbit: p(1300, 520), elliptical: p(1160, 520), encounter: p(1020, 520) },
   io: { surface: p(1000, 80), orbit: p(1000, 215), encounter: p(1000, 350) },
   europa: { surface: p(1130, 80), orbit: p(1130, 215), encounter: p(1130, 350) },
@@ -235,12 +235,12 @@ const rssLabels: Record<string, Point & { anchor?: BodyLabel['anchor'] }> = {
   venus: { ...p(100, 748), anchor: 'end' },
   mars: { ...p(100, 488), anchor: 'end' },
   ceres: { ...p(100, 878), anchor: 'end' },
-  vesta: { ...p(100, 1258), anchor: 'end' },
+  vesta: { ...p(100, 1018), anchor: 'end' },
   jupiter: { ...p(1370, 528), anchor: 'start' },
   saturn: { ...p(2270, 578), anchor: 'start' },
-  uranus: { ...p(2080, 858), anchor: 'start' },
+  uranus: { ...p(1960, 858), anchor: 'end' },
   neptune: { ...p(1560, 708), anchor: 'start' },
-  earth: p(800, 1150), moon: p(260, 1140), pluto: p(1420, 1160), charon: p(1700, 1230),
+  earth: p(800, 1150), moon: p(260, 1290), pluto: p(1420, 1160), charon: p(1700, 1230),
   titania: { ...p(2725, 578), anchor: 'start' },
   oberon: { ...p(2725, 718), anchor: 'start' },
   umbriel: { ...p(2725, 858), anchor: 'start' },
@@ -420,7 +420,7 @@ function createStockLayout(pack: PlanetPack, mode: MapMode): MapLayout {
       if (point) nodePositions.set(node.id, mode === 'short' ? stockShortStates[id]?.[node.kind] ?? p(point.x, 25 + point.y * 0.56) : point)
     }
     const surface = positions?.surface
-    const label = id === 'jool' ? p(1145, 394)
+    const label = id === 'jool' ? p(1122, 394)
       : id === 'kerbin' ? p(620, 724)
         : id === 'minmus' ? p(1070, 708)
           : id === 'mun' ? p(140, 705)
