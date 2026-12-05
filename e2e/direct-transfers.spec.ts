@@ -2,6 +2,7 @@ import { setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
 import { setCustomLanding, setIdealCapture } from './helpers/atmosphere'
+import { expectPaintedPath, expectRouteAnimationDisabled } from './helpers/routePaint'
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })
 const node = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
@@ -79,7 +80,8 @@ function samePoint(actual: { x: number; y: number }, expected: { x: number; y: n
 }
 
 async function expectDirection(page: Page, from: string, to: string) {
-  await expect(flow(page)).toBeVisible()
+  await expect(flow(page)).toHaveCount(1)
+  await expectPaintedPath(trail(page), 'animated')
   const result = await geometry(page, [from, to])
   expect(result.paths).toHaveLength(1)
   samePoint(result.paths[0].start, result.points[from])
@@ -340,8 +342,9 @@ test('keeps direct paths and their moving highlight within narrow and desktop ma
     }
     await pageFits(page)
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await expect(flow(page)).toBeHidden()
-    await expect(direct(page)).toBeVisible()
+    await expectRouteAnimationDisabled(flow(page))
+    await expect(direct(page)).toHaveAttribute('d', path.d!)
+    await expectPaintedPath(direct(page), 'static')
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await reset(page)
     await plan(page, 'stock:duna:orbit', 'stock:gilly:orbit')

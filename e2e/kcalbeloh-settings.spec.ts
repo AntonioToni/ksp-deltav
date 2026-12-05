@@ -4,6 +4,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { PlanetPack } from '../src/types/planner'
 import { stockKcalbelohPack } from '../src/data/kcalbeloh'
 import { missionModeButton } from './helpers/missionMode'
+import { expectPaintedPath } from './helpers/routePaint'
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })
 const manager = (page: Page) => page.getByRole('dialog', { name: 'Planet packs', exact: true })
@@ -156,7 +157,9 @@ test('keeps published local missions, ordered stops, and return modes usable wit
   await addStop(page, 'Suluco low orbit')
   await expect(state(page, 'kcalbeloh:suluco:orbit')).toHaveAttribute('data-waypoint-indexes', '1')
   await expect(total(page)).toHaveText('3,931 m/s')
-  await expect(page.locator('[data-route-animation="true"]')).toBeVisible()
+  const flow = page.locator('[data-route-animation="true"]')
+  await expect(flow).toHaveCount(1)
+  await expectPaintedPath(flow.locator('path.route-flow-trail').first(), 'animated')
   await missionModeButton(page, 'round-trip').click()
   await expect(total(page)).toHaveText('7,862 m/s')
   await missionModeButton(page, 'return-only').click()

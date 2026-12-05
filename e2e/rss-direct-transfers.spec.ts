@@ -2,6 +2,7 @@ import { setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
 import { setIdealCapture } from './helpers/atmosphere'
+import { expectPaintedPath, expectRouteAnimationDisabled } from './helpers/routePaint'
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })
 const node = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
@@ -51,12 +52,12 @@ async function geometry(page: Page, ids: string[]) {
       return [id, { x: matrix.e, y: matrix.f }]
     }))
     const paths = Array.from(document.querySelectorAll<SVGPathElement>('[data-flow-run] path.route-flow-trail:last-child')).map(path => {
-      const values = (path.getAttribute('d')?.match(/[-+]?(?:\d*\.)?\d+(?:e[-+]?\d+)?/gi) ?? []).map(Number)
+      const d = path.getAttribute('d') ?? ''
+      const values = (d.match(/[-+]?(?:\d*\.)?\d+(?:e[-+]?\d+)?/gi) ?? []).map(Number)
       const start = path.getPointAtLength(0)
       const end = path.getPointAtLength(path.getTotalLength())
       return {
-        start: { x: start.x, y: start.y }, end: { x: end.x, y: end.y },
-        length: path.getTotalLength(),
+        d, start: { x: start.x, y: start.y }, end: { x: end.x, y: end.y },
         vertices: Array.from({ length: values.length / 2 }, (_, index) => ({ x: values[index * 2], y: values[index * 2 + 1] })),
       }
     })
@@ -71,28 +72,9 @@ function samePoint(actual: { x: number; y: number }, expected: { x: number; y: n
 
 async function direction(page: Page, from: string, to: string, via: string[] = []) {
   await expect(flow(page)).toHaveCount(1)
-  // A painted horizontal/vertical SVG stroke has a zero-area geometric box,
-  // so Playwright's box-based visibility check would reject a valid route.
-  // Check the actual paint/animation styles and nonzero path length instead.
-  const paint = await flow(page).evaluate(group => {
-    let hidden = false
-    for (let element: Element | null = group; element; element = element.parentElement) {
-      const style = getComputedStyle(element)
-      if (style.display === 'none' || style.visibility !== 'visible' || Number.parseFloat(style.opacity) === 0) hidden = true
-    }
-    const trail = group.querySelector<SVGPathElement>('path.route-flow-trail:last-child')!
-    const style = getComputedStyle(trail)
-    return { hidden, stroke: style.stroke, width: Number.parseFloat(style.strokeWidth),
-      opacity: Number.parseFloat(style.strokeOpacity), animation: style.animationName }
-  })
-  expect(paint.hidden).toBe(false)
-  expect(paint.stroke).not.toBe('none')
-  expect(paint.width).toBeGreaterThan(0)
-  expect(paint.opacity).toBeGreaterThan(0)
-  expect(paint.animation).not.toBe('none')
+  await expectPaintedPath(flow(page).locator('path.route-flow-trail:last-child'), 'animated')
   const { points, paths } = await geometry(page, [from, to, ...via])
   expect(paths).toHaveLength(1)
-  expect(paths[0].length).toBeGreaterThan(0)
   samePoint(paths[0].start, points[from])
   samePoint(paths[0].end, points[to])
   let previousVertex = -1
@@ -101,6 +83,7 @@ async function direction(page: Page, from: string, to: string, via: string[] = [
     expect(vertex, `Flow should pass through ${id} in itinerary order`).toBeGreaterThan(previousVertex)
     previousVertex = vertex
   }
+  return paths[0]
 }
 
 async function noEarthVisit(page: Page) {
@@ -511,7 +494,7 @@ test('fits RSS direct paths and their animations on narrow, landscape, and deskt
     await plan(page, 'rss:vesta:orbit', 'rss:ceres:orbit')
     await expect(total(page)).toHaveText('1,102 m/s')
     await expect(direct(page)).toHaveCount(1)
-    await direction(page, 'rss:vesta:orbit', 'rss:ceres:orbit')
+    const path = await direction(page, 'rss:vesta:orbit', 'rss:ceres:orbit')
     const bounds = await direct(page).boundingBox()
     expect(bounds).not.toBeNull()
     if (bounds) {
@@ -523,8 +506,10 @@ test('fits RSS direct paths and their animations on narrow, landscape, and deskt
     await pageFits(page)
     if (testInfo.project.name === 'desktop') await page.screenshot({ path: `/tmp/rss-direct-${viewport.width}.png`, animations: 'disabled' })
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await expect(flow(page)).toBeHidden()
-    await expect(direct(page)).toBeVisible()
+    await expectRouteAnimationDisabled(flow(page))
+    await expect(direct(page)).toHaveAttribute('d', path.d)
+    await expectPaintedPath(direct(page), 'static')
+    await expect(total(page)).toHaveText('1,102 m/s')
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await button(page, 'Clear route').click()
     await plan(page, 'rss:mars:orbit', 'rss:europa:orbit')
