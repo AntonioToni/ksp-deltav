@@ -790,7 +790,10 @@ export default function App() {
             </Box>
             <Box ref={maneuverList} component="ol" aria-label="Maneuver breakdown" sx={{ listStyle: 'none', m: 0, p: 0, '@media (max-height: 500px)': { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' } }}>
               {visibleManeuvers.map(({ edge }, index) => {
-                const description = `${edge.label}: ${format.format(edge.deltaV)} m/s · ${basisByEdge.get(edge.id)?.label}. ${basisByEdge.get(edge.id)?.description}${adjustments.has(edge.id) ? ` Reference: ${format.format(adjustments.get(edge.id)!.originalDeltaV)} m/s.` : ''}`
+                const reference = adjustments.get(edge.id)?.originalDeltaV
+                const description = [edge.label, basisByEdge.get(edge.id)?.label,
+                  reference !== undefined && reference !== edge.deltaV ? `Reference: ${format.format(reference)} m/s` : undefined,
+                ].filter(Boolean).join(' · ')
                 return <Tooltip key={`${edge.id}:${pageStart + index}`} describeChild disableInteractive enterTouchDelay={350} leaveTouchDelay={3000} title={<span>{description}</span>}>
                   <Box component="li" tabIndex={0} aria-description={description} data-budget-basis={basisByEdge.get(edge.id)?.kind} data-assisted={adjustments.has(edge.id) ? 'true' : undefined} sx={{ display: 'flex', alignItems: 'center', gap: .75, px: 1.5, py: .75, bgcolor: index % 2 === 0 ? '#ffffff05' : undefined, minWidth: 0, '&:focus-visible': { outline: `2px solid ${surfaces.focus}`, outlineOffset: -2 }, [compactBreakdown]: { py: .25, '& .MuiTypography-root': { fontSize: 12, lineHeight: 1.3 } } }}>
                     <Box component="span" sx={{ width: 5, height: 5, flexShrink: 0, borderRadius: '50%', bgcolor: bodiesById.get(nodesById.get(edge.to)?.bodyId ?? '')?.color ?? 'primary.main' }} />

@@ -1,7 +1,7 @@
 import { setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test } from '@playwright/test'
 
-test('keeps precise maneuver details accessible with a keyboard tooltip', async ({ page }) => {
+test('keeps concise maneuver source hints accessible with keyboard and touch', async ({ page, hasTouch }) => {
   await page.goto('./')
   const system = page.getByRole('group', { name: 'Planet pack' })
   await expect(system.getByRole('button', { name: 'Stock', exact: true })).toHaveAttribute('aria-pressed', 'true')
@@ -18,13 +18,36 @@ test('keeps precise maneuver details accessible with a keyboard tooltip', async 
 
   const breakdown = page.getByRole('region', { name: 'Maneuver breakdown panel' })
   const firstManeuver = breakdown.getByRole('listitem').first()
-  await expect(firstManeuver).toHaveAccessibleDescription(/3,400 m\/s/)
+  await expect(firstManeuver).toContainText('3,400 m/s')
+  await expect(firstManeuver).toHaveAccessibleDescription('Kerbin ascent · Reference map')
   await expect(firstManeuver).not.toHaveAttribute('title')
   await breakdown.getByRole('button', { name: 'Close breakdown' }).focus()
   await page.keyboard.press('Tab')
   await expect(firstManeuver).toBeFocused()
   await expect(firstManeuver).toHaveCSS('outline-style', 'solid')
-  await expect(page.getByRole('tooltip', { name: /Kerbin ascent: 3,400 m\/s/ })).toBeVisible()
+  const tooltip = page.getByRole('tooltip', { name: 'Kerbin ascent · Reference map', exact: true })
+  await expect(tooltip).toBeVisible()
+  await expect(tooltip).toHaveText('Kerbin ascent · Reference map')
+  if (hasTouch) {
+    await firstManeuver.blur()
+    await expect(tooltip).toBeHidden()
+    const bounds = (await firstManeuver.boundingBox())!
+    const session = await page.context().newCDPSession(page)
+    try {
+      await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }] })
+      await expect(tooltip).toBeVisible()
+      await expect(tooltip).toHaveText('Kerbin ascent · Reference map')
+    } finally {
+      await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await session.detach()
+    }
+  } else {
+    await firstManeuver.blur()
+    await expect(tooltip).toBeHidden()
+    await firstManeuver.hover()
+    await expect(tooltip).toBeVisible()
+  }
+  await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
 })
 
 for (const { viewport, fallbackFont } of [

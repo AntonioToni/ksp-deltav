@@ -189,6 +189,15 @@ test('distinguishes the retained Stock map escape from OPM modeled transfers and
   await setBreakdown(page, true)
   await expect(basisRows(page, 'model')).toHaveCount(3)
   await expect(basisRows(page, 'reference')).toHaveCount(1)
+  const modeled = basisRows(page, 'model').first()
+  await modeled.focus()
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Tab')
+  await expect(modeled).toHaveAttribute('aria-description', /^.+ · Calculated estimate$/)
+  const tooltip = page.getByRole('tooltip').filter({ hasText: 'Calculated estimate' })
+  await expect(tooltip).toBeVisible()
+  await expect(tooltip).toHaveText(/^.+ · Calculated estimate$/)
+  await expect(total(page)).toHaveText('4,070 m/s')
 })
 
 test('keeps an equal-valued personal landing distinct from the atmospheric placeholder', async ({ page }) => {
@@ -208,7 +217,9 @@ test('keeps an equal-valued personal landing distinct from the atmospheric place
   await expect(summary(page, 'placeholder')).toHaveCount(0)
   await info(page).getByRole('button', { name: 'Close', exact: true }).click()
   await setBreakdown(page, true)
-  await expect(basisRows(page, 'user').filter({ hasText: 'Duna surface' })).toContainText('Yours')
+  const descent = basisRows(page, 'user').filter({ hasText: 'Duna surface' })
+  await expect(descent).toContainText('Yours')
+  await expect(descent).toHaveAttribute('aria-description', /^.+ · Your allowance$/)
 })
 
 test('counts explicit zero ideal capture maneuvers separately from map values', async ({ page }) => {
@@ -393,7 +404,20 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }
     await topic(page, 'Data sources').click()
     await info(page).getByRole('link').last().scrollIntoViewIfNeeded()
     await onScreen(info(page).getByRole('button', { name: 'Close', exact: true }), page)
+    await topic(page, 'Artwork attribution').click()
     await topic(page, 'Privacy').click()
+    const artworkText = topic(page, 'Artwork attribution').locator('..').locator('p').first()
+    const privacyText = topic(page, 'Privacy').locator('..').locator('p')
+    await expect(privacyText).toHaveCount(4)
+    const supportingStyle = await artworkText.evaluate(element => {
+      const { fontSize, lineHeight, color } = getComputedStyle(element)
+      return { fontSize, lineHeight, color }
+    })
+    for (const paragraph of await privacyText.all()) {
+      await expect(paragraph).toHaveCSS('font-size', supportingStyle.fontSize)
+      await expect(paragraph).toHaveCSS('line-height', supportingStyle.lineHeight)
+      await expect(paragraph).toHaveCSS('color', supportingStyle.color)
+    }
     await info(page).getByRole('link', { name: 'site maintainer' }).scrollIntoViewIfNeeded()
     await onScreen(info(page).getByRole('button', { name: 'Close', exact: true }), page)
     const content = info(page).locator('.MuiDialogContent-root')
