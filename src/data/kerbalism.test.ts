@@ -3,6 +3,7 @@ import { getKerbalismHomeOrbitRadiusM, getKerbalismRadioProfileId } from './kerb
 import { stockPack } from './stock'
 import { opmPack } from './opm'
 import { rssPack } from './rss'
+import { getInterplanetaryPresets } from './interplanetary'
 import {
   stockKcalbelohPack, opmKcalbelohPack,
   stockKcalbelohNoWormholesPack, opmKcalbelohNoWormholesPack,
@@ -18,6 +19,12 @@ describe('Kerbalism home-system references', () => {
 
   it('uses the pinned Earth orbit for RSS rather than scaling the stock orbit', () => {
     expect(getKerbalismHomeOrbitRadiusM(rssPack)).toBe(149_598_261_150.4425)
+  })
+
+  it('resolves a reviewed home orbit even without a second planet for pair selection', () => {
+    const homeOnly = { ...stockPack, bodies: stockPack.bodies.filter(body => ['stock:kerbin', 'stock:kerbol'].includes(body.id)) }
+    expect(getInterplanetaryPresets(homeOnly).orbits).toEqual([])
+    expect(getKerbalismHomeOrbitRadiusM(homeOnly)).toBe(13_599_840_256)
   })
 
   it('does not infer custom or rescaled home-system physics from stock-looking body IDs', () => {

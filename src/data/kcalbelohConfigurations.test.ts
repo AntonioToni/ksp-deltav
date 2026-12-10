@@ -9,7 +9,7 @@ import {
   stockKcalbelohNoWormholesPack, opmKcalbelohNoWormholesPack,
 } from './kcalbeloh'
 import { kcalbelohBodies, kcalbelohRegions } from './kcalbelohReference'
-import { findRelayBodyPreset } from './commnet'
+import { createPlanetaryReferenceResolver } from './planetaryReferences'
 
 const configurations = [
   { enabled: stockKcalbelohPack, disabled: stockKcalbelohNoWormholesPack, bodies: 48, states: 97, maneuvers: 292 },
@@ -82,10 +82,12 @@ describe('Kcalbeloh installations with wormholes disabled', () => {
     const targets = disabled.bodies.filter(body => body.id.startsWith('kcalbeloh:')
       && (body.kind === 'planet' || body.kind === 'moon'))
     expect(targets).toHaveLength(25)
+    const withWormholes = createPlanetaryReferenceResolver(enabled)
+    const withoutWormholes = createPlanetaryReferenceResolver(disabled)
     for (const body of targets) {
-      const preset = findRelayBodyPreset(body)
+      const preset = withoutWormholes.relayPreset(body.id)
       expect(preset, body.id).toBeDefined()
-      expect(preset).toEqual(findRelayBodyPreset(enabled.bodies.find(candidate => candidate.id === body.id)!))
+      expect(preset).toEqual(withWormholes.relayPreset(body.id))
     }
   })
 

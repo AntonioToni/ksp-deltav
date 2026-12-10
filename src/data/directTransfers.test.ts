@@ -9,7 +9,7 @@ import { stockPack } from './stock'
 import { opmPack } from './opm'
 import { opmCentralMu, opmReferences } from './opmReference'
 import { stockCentralMu, stockPhysicalReferences, stockPhysicsSource } from './stockPhysics'
-import { findRelayBodyPreset } from './commnet'
+import { createPlanetaryReferenceResolver } from './planetaryReferences'
 
 const withoutDirect = (pack: PlanetPack): PlanetPack => ({
   ...pack, maneuvers: pack.maneuvers.filter(edge => !edge.directTransfer),
@@ -269,9 +269,9 @@ describe('complete coplanar direct-transfer estimates', () => {
 
   it('retains the shared relay physical data and source context after moving the Stock fact table', () => {
     expect(stockPhysicalReferences).toHaveLength(16)
+    const references = createPlanetaryReferenceResolver(stockPack)
     for (const reference of stockPhysicalReferences) {
-      const body = stockPack.bodies.find(body => body.id === reference.bodyId)!
-      expect(findRelayBodyPreset(body)).toMatchObject({
+      expect(references.relayPreset(reference.bodyId)).toMatchObject({
         bodyId: reference.bodyId, parentBodyId: reference.parentBodyId,
         radiusM: reference.radiusM, gravitationalParameter: reference.gravitationalParameter,
         atmosphereHeightM: reference.atmosphereHeightM,

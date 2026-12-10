@@ -1,15 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Fade,
+  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Fade, Link,
   IconButton, MenuItem, Stack, Tab, Tabs, TextField, ThemeProvider,
   ToggleButton, ToggleButtonGroup, Typography, useMediaQuery,
 } from '@mui/material'
 import type { Theme } from '@mui/material/styles'
 import CloseRounded from '@mui/icons-material/CloseRounded'
 import type { CelestialBody, PlanetPack } from '../types/planner'
-import {
-  commNetSources, findRelayBodyPreset,
-} from '../data/commnet'
+import { commNetSources } from '../data/commnet'
+import { createPlanetaryReferenceResolver, type RelayBodyPreset } from '../data/planetaryReferences'
 import { defaultRadioProfileId, getEffectiveDsnLevels, getRadioProfile, opmDsnSource, radioProfileOptions, supportsOpmDsnExtension, type RadioProfileId } from '../data/radioProfiles'
 import { getBasePackId } from '../data/planetPacks'
 import { getKerbalismHomeOrbitRadiusM, getKerbalismRadioProfileId } from '../data/kerbalism'
@@ -66,6 +65,7 @@ interface BodyDraft {
   altitude: string
   altitudeAutomatic: boolean
   edited: boolean
+  adoptedPreset?: RelayBodyPreset
 }
 
 type RelayTab = 'network' | 'deployment' | 'body' | 'signals'
@@ -125,8 +125,7 @@ function automaticAltitude(draft: Pick<BodyDraft, 'radius' | 'atmosphere' | 'soi
   return suggestRelayAltitudeKm(numeric(draft.radius), numeric(draft.atmosphere), marginKm, numeric(draft.soi))
 }
 
-function profile(body: CelestialBody | undefined, marginKm = 10): BodyDraft {
-  const preset = body ? findRelayBodyPreset(body) : undefined
+function profile(body: CelestialBody | undefined, preset: RelayBodyPreset | undefined, marginKm = 10): BodyDraft {
   return {
     radius: preset ? String(preset.radiusM / 1000) : '',
     mu: preset ? String(preset.gravitationalParameter) : '',
@@ -165,7 +164,8 @@ function bodyValueDisplay(value: string, scientific = false): string | null {
 }
 
 function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerDialogProps, 'onExited'>) {
-  const catalog = useMemo(() => getSignalOrbitalCatalog(pack), [pack])
+  const references = useMemo(() => createPlanetaryReferenceResolver(pack), [pack])
+  const catalog = useMemo(() => getSignalOrbitalCatalog(pack, references), [pack, references])
   const bodySystems = useMemo(() => groupCelestialBodyOptions(catalog.bodies), [catalog])
   const bodyDataSystems = useMemo(() => groupCelestialBodyOptions(catalog.bodies, true), [catalog])
   const stellarReferences = useMemo(() => new Map(catalog.bodies
@@ -184,16 +184,19 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
       bodyOverviewHeading.current?.focus()
     }
   }, [viewedBodyId])
-  const [profiles, setProfiles] = useState(() => new Map(first ? [[first.id, profile(first)]] : []))
+  const [profiles, setProfiles] = useState(() => new Map(first ? [[first.id, profile(first, references.relayPreset(first.id))]] : []))
   const body = bodies.find(candidate => candidate.id === bodyId) ?? first
   const browsableBodies = [...bodies, ...pack.bodies.filter(candidate => stellarReferences.has(candidate.id))]
   const viewedBody = browsableBodies.find(candidate => candidate.id === viewedBodyId) ?? body
   const selectableParent = browsableBodies.find(candidate => candidate.id === viewedBody?.parentId)
   const stellarReference = stellarReferences.get(viewedBodyId)
   const stellarSource = catalog.sources.find(candidate => candidate.id === stellarReference?.sourceId)
-  const current = profiles.get(bodyId) ?? profile(body)
-  const preset = body ? findRelayBodyPreset(body) : undefined
+  const builtInPreset = references.relayPreset(bodyId)
+  const current = profiles.get(bodyId) ?? profile(body, builtInPreset)
+  const preset = builtInPreset ?? current.adoptedPreset
   const source = commNetSources.find(candidate => candidate.id === preset?.sourceId)
+  const matchingPreset = references.matchingRelayPreset(bodyId)
+  const matchingSource = commNetSources.find(candidate => candidate.id === matchingPreset?.preset.sourceId)
   const usesRssBodyData = preset?.sourceId === 'commnet-rss-bodies'
   const [radioId, setRadioId] = useState<RadioProfileId>(() => defaultRadioProfileId(pack.id))
   const radioProfile = getRadioProfile(radioId)
@@ -212,7 +215,7 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
   const dsnSettingsValid = dsnLevels.every(level => Number.isFinite(level.power) && level.power > 0)
   const [dampingMode, setDampingMode] = useState<KerbalismDampingMode>('automatic')
   const [customExponent, setCustomExponent] = useState('6')
-  const homeOrbitRadiusM = getKerbalismHomeOrbitRadiusM(pack)
+  const homeOrbitRadiusM = getKerbalismHomeOrbitRadiusM(pack, references)
   const maximumDsnPowerM = dsnLevels.at(-1)?.power ?? NaN
   const calibration = calibrateKerbalismDamping(homeOrbitRadiusM, maximumDsnPowerM)
   const dampingExponent = radioProfile.kerbalism ? dampingMode === 'automatic' ? dsnSettingsValid ? calibration.exponent : NaN : numeric(customExponent) : 1
@@ -224,7 +227,7 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
   const rateControls = radioProfile.kerbalism ? <KerbalismRateControls {...rateSettings} /> : null
   const [mode, setMode] = useState<RelayMode>(() => readRelayModePreference())
   const advanced = mode === 'advanced'
-  const [tab, setTab] = useState<RelayTab>(() => !first ? 'signals' : findRelayBodyPreset(first) ? 'network' : 'body')
+  const [tab, setTab] = useState<RelayTab>(() => !first ? 'signals' : references.relayPreset(first.id) ? 'network' : 'body')
   const [signalsOpened, setSignalsOpened] = useState(!first)
   const [satelliteCount, setSatelliteCount] = useState(3)
   const [relayId, setRelayId] = useState(relayAntennas.find(antenna => antenna.id === 'hg-5')?.id ?? relayAntennas[0]?.id ?? '')
@@ -310,13 +313,18 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
     setProfiles(previous => new Map(previous).set(bodyId, next))
   }
 
+  function applyMatchingPreset(preset: RelayBodyPreset) {
+    const { radius, mu, atmosphere, soi } = profile(body, preset)
+    changeProfile({ radius, mu, atmosphere, soi, edited: false, adoptedPreset: preset })
+  }
+
   function changeBody(id: string) {
     const nextBody = bodies.find(candidate => candidate.id === id)
     if (!nextBody) return
     const cached = profiles.get(id)
     const next = cached?.altitudeAutomatic
       ? { ...cached, altitude: automaticAltitude(cached, numeric(safetyMargin)) }
-      : cached ?? profile(nextBody, numeric(safetyMargin))
+      : cached ?? profile(nextBody, references.relayPreset(id), numeric(safetyMargin))
     setProfiles(previous => new Map(previous).set(id, next))
     setViewedStarId(undefined)
     setBodyId(id)
@@ -651,10 +659,22 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
             {bodyField}
           </RelayBodyReference> : advanced ? <Stack component="section" spacing={1.5} sx={commNetPanel}>
             <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: commNetGap.xs }}>
-              <CommNetSection>{preset ? current.edited ? 'Edited reference body data' : 'Reference body preset' : 'Custom body data'}</CommNetSection>
-              {preset && <Button size="small" onClick={() => setProfiles(previous => new Map(previous).set(bodyId, profile(body, numeric(safetyMargin))))} sx={commNetAction}>Restore preset</Button>}
+              <CommNetSection>{builtInPreset ? current.edited ? 'Edited reference body data' : 'Reference body preset' : 'Custom body data'}</CommNetSection>
+              {builtInPreset && <Button size="small" onClick={() => setProfiles(previous => new Map(previous).set(bodyId, profile(body, builtInPreset, numeric(safetyMargin))))} sx={commNetAction}>Restore preset</Button>}
             </Stack>
             {bodyField}
+            {matchingPreset && matchingSource && <Stack spacing={.5} sx={{ alignItems: 'flex-start' }}>
+              <Typography sx={{ ...commNetType.secondary, color: 'text.secondary' }}>
+                {current.adoptedPreset ? 'Preset source' : 'Available preset'} · {matchingPreset.pack.shortName ?? matchingPreset.pack.name} ·{' '}
+                <Link href={matchingSource.url} target="_blank" rel="noreferrer">{matchingSource.title}</Link>
+              </Typography>
+              <Typography id="relay-matching-preset-help" sx={{ ...commNetType.caption, color: 'text.secondary' }}>
+                Use this only if it matches your installation. Applying it replaces the four physical inputs below.
+              </Typography>
+              <Button size="small" aria-describedby="relay-matching-preset-help" onClick={() => applyMatchingPreset(matchingPreset.preset)} sx={commNetAction}>
+                {current.adoptedPreset ? 'Restore matching built-in preset' : 'Use matching built-in preset'}
+              </Button>
+            </Stack>}
             <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gridTemplateAreas: '"radius atmosphere" "mu soi" "occlusion multiplier"', columnGap: commNetGap.sm, rowGap: commNetGap.md, '@container (max-width: 399px)': { gridTemplateAreas: '"radius atmosphere" "mu mu" "soi soi" "occlusion multiplier"' } }}>
               <Box sx={{ gridArea: 'radius', minWidth: 0 }}><CommNetNumberField grouped unitSize={13} label="Body radius" value={current.radius} unit="km" min={Number.MIN_VALUE} onChange={value => changeProfile({ radius: value, edited: true })} /></Box>
               <Box sx={{ gridArea: 'atmosphere', minWidth: 0 }}><CommNetNumberField grouped unitSize={13} label="Atmosphere height" min={0} value={current.atmosphere} unit="km" onChange={value => changeProfile({ atmosphere: value, edited: true })} /></Box>
@@ -674,7 +694,7 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
             {result.status === 'invalid' && invalidSettingsSection('network') === 'body' && <Alert severity="warning" sx={commNetType.secondary}>{result.errors[0]}</Alert>}
             {!current.soi.trim() && <Typography sx={{ ...commNetType.secondary, color: 'text.secondary' }}>Sphere of influence unknown. Outer orbit limit unchecked.</Typography>}
           </Stack> : <>
-            <RelayBodyReference bodyName={viewedBody.name} values={current} reference={Boolean(preset) && !bodyOverrides} onEdit={() => openAdvanced('body')}>
+            <RelayBodyReference bodyName={viewedBody.name} values={current} reference={Boolean(builtInPreset) && !bodyOverrides} onEdit={() => openAdvanced('body')}>
               {bodyField}
             </RelayBodyReference>
             {bodySettingsActive && <AdvancedSettingsNotice onOpen={() => openAdvanced('body')} />}
@@ -689,7 +709,7 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
                   && (candidate.kind === 'planet' || stellarReferences.has(candidate.id)))))} />
         </Box>
         <Box sx={{ gridArea: 'characteristics', minWidth: 0 }}>
-          <RelayBodyCharacteristics body={viewedBody} pack={pack} catalog={catalog} />
+          <RelayBodyCharacteristics body={viewedBody} pack={pack} catalog={catalog} references={references} />
         </Box>
         <Box sx={{ gridArea: 'guide', minWidth: 0 }}>
           <RelayBodyHelp source={stellarReference ? stellarSource : source} radioSources={stellarReference ? [] : radioProfile.sources} stellar={Boolean(stellarReference)}

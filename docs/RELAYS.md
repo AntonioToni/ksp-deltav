@@ -44,8 +44,8 @@ view never restores defaults or changes a calculation by itself.
 
 ## Using the workspace
 
-1. Choose a **Relay body**. A recognized reference preset supplies the physical
-   inputs shown under **Body data**. For an unfamiliar custom body, choose
+1. Choose a **Relay body**. Reviewed built-in presets supply the physical
+   inputs shown under **Body data**. For an imported body, choose
    **Edit in Advanced mode** and enter its radius, gravitational parameter (GM,
    for calculating orbits), and atmosphere height. Supply its sphere of
    influence—the radius of KSP's gravity region around that body—when known.
@@ -862,11 +862,11 @@ within `10⁻¹²` in dimensionless units.
 
 ## Sources and body presets
 
-Physical presets are separate from Delta-V map costs. Matching uses the body ID
-and parent context: Eeloo's sphere of influence differs between Stock and OPM.
-Known values remain editable; custom bodies without a matching preset require
-their own physical inputs. No radius or gravity is inferred from a maneuver
-budget or silently substituted from Kerbin.
+Physical presets are separate from Delta-V map costs. Matching uses the exact
+configuration, body ID, kind, and parent context. Eeloo's sphere of influence
+differs between Stock and OPM. Built-in values remain editable. Imported bodies
+start with manual inputs and can explicitly use a source-labelled preset when
+their metadata matches a reviewed body. See the [custom-pack relay guide](CUSTOM_PACKS.md#relay-planning-for-custom-bodies).
 
 Under **Body data**, Basic displays read-only radius, atmosphere height, GM,
 and sphere-of-influence cards. **Edit in Advanced mode** opens the full-precision

@@ -1,5 +1,5 @@
 import { Box, Stack, Typography } from '@mui/material'
-import { planetPacks } from '../data/planetPacks'
+import type { PlanetaryReferenceResolver } from '../data/planetaryReferences'
 import type { SignalOrbitalCatalog } from '../data/signalOrbitalCatalog'
 import type { BodyKind, CelestialBody, PlanetPack } from '../types/planner'
 import { EARTH_DAY_SECONDS, KERBIN_DAY_SECONDS } from '../utils/gameTime'
@@ -59,12 +59,12 @@ function Facts({ facts }: { facts: Fact[] }) {
   </Box>
 }
 
-export default function RelayBodyCharacteristics({ body, pack, catalog }: {
-  body: CelestialBody; pack: PlanetPack; catalog: SignalOrbitalCatalog
+export default function RelayBodyCharacteristics({ body, pack, catalog, references }: {
+  body: CelestialBody; pack: PlanetPack; catalog: SignalOrbitalCatalog; references: PlanetaryReferenceResolver
 }) {
   const reference = catalog.bodies.find(candidate => candidate.id === body.id)
-  const parent = pack.bodies.find(candidate => candidate.id === body.parentId)
-  const referenceType = planetPacks.some(candidate => candidate.id === pack.id) ? referenceTypes[body.id] : undefined
+  const parent = body.parentId === null ? undefined : references.bodies.get(body.parentId)
+  const referenceType = references.resolve(body.id).status === 'available' && Object.hasOwn(referenceTypes, body.id) ? referenceTypes[body.id] : undefined
   const lowOrbit = pack.nodes.find(node => node.bodyId === body.id && node.kind === 'orbit' && positive(node.altitudeKm))?.altitudeKm
   const physical: Fact[] = [
     { label: 'Body type', value: referenceType ?? bodyKinds[body.kind] },

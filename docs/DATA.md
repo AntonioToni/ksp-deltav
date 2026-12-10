@@ -14,6 +14,32 @@ signal references. CommNet calculations remain separate from maneuver budgets.
 Stock, OPM, and RSS share their pinned physical
 constants with the analytic direct-transfer model documented below.
 
+## Planetary reference ownership
+
+The pack defines body identity, parentage, and kind. It also owns the route
+graph, maneuver budgets, schematic map geometry, and parking orbit altitudes.
+The [planetary reference resolver](../src/data/planetaryReferences.ts) reads the
+pinned physical and orbital tables separately. It associates each fact with
+its reference source and resolves reviewed configurations by exact pack ID,
+full body ID, and the body kind and parent chain. This distinguishes both
+Eeloo parent contexts and each Kcalbeloh configuration.
+
+Physical radii, atmospheric heights, spheres of influence, and orbital
+semi-major axes in the reference tables are in metres. Gravitational parameters
+are in m³/s². Orbital periods and epochs are in seconds. Orbital angles are in
+degrees except mean anomaly at epoch, which is in radians. A missing value stays
+unknown. An explicit period takes precedence over a derived one where the
+consumer supports both.
+
+Network and Deployment use local physical presets and editable session inputs.
+Signals retains its own orbital elements, calendars, and eligibility rules.
+Body data distinguishes pack reference facts from the effective inputs used in
+calculations. Common-center pair selection requires two eligible orbits, while
+Kerbalism calibration can use a reviewed home orbit by itself. Existing manual
+geometry and calibration fallbacks remain available when references are missing.
+Imported packs can explicitly use matching local physical presets under
+[Body data](CUSTOM_PACKS.md#relay-planning-for-custom-bodies).
+
 ## Interplanetary signal references
 
 **Relays → Signals** uses the pinned semi-major axes already supplied by the

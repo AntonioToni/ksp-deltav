@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findRelayBodyPreset } from './commnet'
+import { createPlanetaryReferenceResolver } from './planetaryReferences'
 import { opmPack } from './opm'
 import { stockPack } from './stock'
 import { opmCentralMu, opmConfigBase, opmConfigCommit, opmConfigSource, opmHomeReference, opmReferences } from './opmReference'
@@ -29,9 +29,9 @@ describe('pinned modern OPM physical and orbital references', () => {
   })
 
   it('uses SI physical constants that agree with the shared relay catalog', () => {
+    const references = createPlanetaryReferenceResolver(opmPack)
     for (const reference of opmReferences) {
-      const body = opmPack.bodies.find(body => body.id === reference.bodyId)!
-      const relay = findRelayBodyPreset(body)!
+      const relay = references.relayPreset(reference.bodyId)!
       expect(reference.radiusM, reference.bodyId).toBe(relay.radiusM)
       expect(reference.gravitationalParameter, reference.bodyId).toBe(relay.gravitationalParameter)
       expect(reference.atmosphereHeightM, reference.bodyId).toBe(relay.atmosphereHeightM)
@@ -67,7 +67,7 @@ describe('pinned modern OPM physical and orbital references', () => {
     expect(opmReferences.find(row => row.bodyId === 'opm:ovok')?.sphereOfInfluenceM).toBe(94_000)
     expect(opmReferences.find(row => row.bodyId === 'stock:eeloo')?.sphereOfInfluenceM).toBeCloseTo(1_159_066.1568048117, 5)
     expect(opmReferences.find(row => row.bodyId === 'opm:karen')?.sphereOfInfluenceM).toBeCloseTo(939_354.3242775212, 5)
-    expect(findRelayBodyPreset(stockPack.bodies.find(body => body.id === 'stock:eeloo')!)?.sphereOfInfluenceM).toBeCloseTo(119_082_941.64778017, 5)
+    expect(createPlanetaryReferenceResolver(stockPack).relayPreset('stock:eeloo')?.sphereOfInfluenceM).toBeCloseTo(119_082_941.64778017, 5)
   })
 
   it('pins an official source and one auditable config path per contextual body', () => {
