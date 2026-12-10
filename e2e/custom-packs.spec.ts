@@ -8,6 +8,7 @@ const storageKey = 'ksp-deltav:custom-packs:v1'
 const manager = (page: Page) => page.getByRole('dialog', { name: 'Planet packs', exact: true })
 const managerButton = (page: Page) => page.getByRole('button', { name: 'Custom planet packs & add-ons', exact: true })
 const node = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
+const done = (page: Page) => manager(page).getByRole('button', { name: 'Done', exact: true })
 const installed = (page: Page) => manager(page).getByRole('list', { name: 'Custom planet packs', exact: true }).getByRole('listitem')
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })
 
@@ -156,8 +157,14 @@ test('uses imported directed costs for all mission modes, ordered stops, and one
 
 test('rejects malformed, reserved, duplicate and unsafe presentation data without changing the installed pack', async ({ page }) => {
   await openManager(page)
+  await expect(manager(page).getByText('No custom packs yet.', { exact: true })).toBeVisible()
+  await expect(manager(page).getByRole('heading', { name: 'Your packs', exact: true })).toBeVisible()
+  await expect(manager(page).getByText('0/5', { exact: true })).toBeVisible()
   await importJson(page, customPack())
   await expect(installed(page)).toHaveCount(1)
+  await expect(installed(page)).toContainText('v1.0 · 3 bodies · 6 map points')
+  await expect(manager(page).getByRole('status')).toContainText('Test planetary system imported.')
+  await expect(manager(page).getByText('1/5', { exact: true })).toBeVisible()
   for (const [value, message] of [
     ['{bad JSON', /not valid JSON/],
     [customPack('stock'), /reserved/],
@@ -243,6 +250,9 @@ test('restores saved packs after reload and safely removes the active custom sys
   await node(page, 'test:moon:surface').click()
   await expect(page.getByTestId('route-total')).toHaveText('1,410 m/s')
   await openManager(page)
+  await expect(installed(page)).toHaveAttribute('aria-current', 'true')
+  await expect(installed(page).getByText('Active', { exact: true })).toBeVisible()
+  await expect(installed(page).getByRole('button', { name: 'Use Test planetary system', exact: true })).toHaveCount(0)
   await manager(page).getByRole('button', { name: 'Remove Test planetary system', exact: true }).click()
   await expect(installed(page)).toHaveCount(0)
   await expect(manager(page).getByText('Current pack: Stock Kerbol system', { exact: true })).toBeVisible()
@@ -295,10 +305,36 @@ test('caps imported packs at five and rejects an oversized file before reading i
   await expect(installed(page)).toHaveCount(5)
 })
 
-test('opens the manager with the keyboard and restores focus after Escape', async ({ page }) => {
+test('navigates the dialog tabs and controls with the keyboard and restores focus after Escape', async ({ page }) => {
   await managerButton(page).focus()
   await managerButton(page).press('Enter')
-  await expect(manager(page)).toBeVisible()
+  const dialog = manager(page)
+  const custom = dialog.getByRole('tab', { name: 'Custom packs', exact: true })
+  const addons = dialog.getByRole('tab', { name: 'Add-ons', exact: true })
+  const guide = dialog.getByRole('link', { name: 'Pack format guide', exact: true })
+  const importButton = dialog.getByRole('button', { name: 'Import JSON', exact: true })
+  await expect(custom).toHaveAttribute('aria-selected', 'true')
+  await expect(dialog.getByRole('tabpanel', { name: 'Custom packs', exact: true })).toBeVisible()
+  await expect(guide).toBeVisible()
+  await expect(importButton).toHaveAccessibleDescription('Files stay in this browser.')
+  await page.keyboard.press('Tab')
+  await expect(custom).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await expect(addons).toBeFocused()
+  await expect(addons).toHaveCSS('outline-style', 'solid')
+  await page.keyboard.press('Enter')
+  await expect(addons).toHaveAttribute('aria-selected', 'true')
+  await expect(dialog.getByRole('tabpanel', { name: 'Add-ons', exact: true })).toBeVisible()
+  await expect(dialog.getByRole('heading', { name: 'Built-in configurations', exact: true })).toBeVisible()
+  await expect(guide).toHaveCount(0)
+  await page.keyboard.press('ArrowRight')
+  await expect(custom).toBeFocused()
+  await page.keyboard.press('Space')
+  await page.keyboard.press('Tab')
+  await expect(importButton).toBeFocused()
+  const fileChooser = page.waitForEvent('filechooser')
+  await page.keyboard.press('Enter')
+  expect(await fileChooser).toBeTruthy()
   await page.keyboard.press('Escape')
   await expect(manager(page)).not.toBeVisible()
   await expect(managerButton(page)).toBeFocused()
@@ -400,11 +436,12 @@ test('fits a large imported mission budget at phone and landscape widths', async
 
 for (const viewport of [
   { width: 320, height: 568 }, { width: 390, height: 844 },
-  { width: 667, height: 375 }, { width: 700, height: 900 },
+  { width: 667, height: 375 }, { width: 700, height: 900 }, { width: 1920, height: 1080 },
 ]) {
   test(`keeps custom maps, pack controls and the manager within ${viewport.width}×${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport)
-    await importAndUse(page)
+    const pack = customPack('long-pack-name', 'TestPlanetarySystem'.repeat(4))
+    await importAndUse(page, pack)
     await expect(page.getByText(viewport.height <= 500 ? 'Test system - KSP 1' : 'System · Test system', { exact: true })).toBeVisible()
     const map = page.getByRole('group', { name: 'Test star system Delta-V state map', exact: true })
     await assertOnScreen(map, page)
@@ -423,7 +460,36 @@ for (const viewport of [
     expect(geometry.documentWidth).toBeLessThanOrEqual(geometry.width)
     expect(geometry.documentHeight).toBeLessThanOrEqual(geometry.height)
     await openManager(page)
-    await assertOnScreen(manager(page), page)
-    for (const name of ['Import JSON', 'Export current pack', 'Done', 'Use Test planetary system', 'Remove Test planetary system']) await assertOnScreen(manager(page).getByRole('button', { name, exact: true }), page)
+    const dialog = manager(page)
+    await assertOnScreen(dialog, page)
+    const tablist = dialog.getByRole('tablist', { name: 'Planet pack sections', exact: true })
+    const content = dialog.locator('.MuiDialogContent-root')
+    const importButton = dialog.getByRole('button', { name: 'Import JSON', exact: true })
+    const exportButton = dialog.getByRole('button', { name: 'Export current pack', exact: true })
+    const removeButton = dialog.getByRole('button', { name: `Remove ${pack.name}`, exact: true })
+    const [importBox, exportBox, doneBox, panelBox] = await Promise.all([
+      importButton.boundingBox(), exportButton.boundingBox(), done(page).boundingBox(), content.boundingBox(),
+    ])
+    expect(importBox).not.toBeNull()
+    expect(exportBox).not.toBeNull()
+    expect(doneBox).not.toBeNull()
+    expect(panelBox).not.toBeNull()
+    if (importBox && exportBox && doneBox && panelBox) {
+      if (viewport.width < 600) {
+        expect(importBox.y + importBox.height).toBeLessThanOrEqual(exportBox.y)
+        expect(doneBox.width).toBeCloseTo(importBox.width)
+      } else {
+        expect(importBox.y).toBeCloseTo(exportBox.y)
+        expect(doneBox.width).toBeLessThan(panelBox.width / 2)
+      }
+    }
+    await removeButton.scrollIntoViewIfNeeded()
+    await expect(removeButton).toBeInViewport({ ratio: 1 })
+    await expect(tablist).toBeInViewport({ ratio: 1 })
+    await expect(done(page)).toBeInViewport({ ratio: 1 })
+    await expect(dialog.getByRole('link', { name: 'Pack format guide', exact: true })).toBeInViewport({ ratio: 1 })
+    for (const scroller of [dialog, content]) {
+      expect(await scroller.evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1)
+    }
   })
 }
