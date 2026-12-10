@@ -1,20 +1,9 @@
-import type { CelestialBody, DataSource } from '../types/planner'
-import { opmReferences } from './opmReference'
+import type { DataSource } from '../types/planner'
 import { kcalbelohConfigSource } from './kcalbelohReference'
-import { kcalbelohGravitySource, kcalbelohPhysicalReferences, kcalbelohSoiSource } from './kcalbelohPhysics'
-import { stockPhysicalReferences } from './stockPhysics'
-import { rssPhysicalReferences, rssPhysicsSource } from './rssPhysics'
-
-export interface RelayBodyPreset {
-  bodyId: string
-  /** Parent context distinguishes stock Eeloo from its OPM orbit. */
-  parentBodyId?: string | null
-  radiusM: number
-  gravitationalParameter: number
-  atmosphereHeightM: number
-  sphereOfInfluenceM?: number
-  sourceId: string
-}
+import { kcalbelohGravitySource, kcalbelohSoiSource } from './kcalbelohPhysics'
+import { rssPhysicsSource } from './rssPhysics'
+import { stockPhysicsSource } from './stockPhysics'
+import { opmConfigSource } from './opmReference'
 
 export interface CommNetPowerPreset {
   id: string
@@ -30,8 +19,8 @@ export interface CommNetAntenna extends CommNetPowerPreset {
 }
 
 export const commNetSources: readonly DataSource[] = [
-  { id: 'commnet-stock-bodies', title: 'KSP Trajectory Optimization Tool stock body constants · pinned revision', url: 'https://github.com/Arrowstar/ksptot/blob/9972b57398742263af12374652799db210395499/bodies.ini' },
-  { id: 'commnet-opm-bodies', title: 'Official OPM body constants · pinned revision', url: 'https://github.com/Poodmund/Outer-Planets-Mod/tree/ffedf02e23d2d620e1018d1467f5e485f7950fa0/GameData/OPM/KopernicusConfigs' },
+  { id: 'commnet-stock-bodies', title: 'KSP Trajectory Optimization Tool stock body constants · pinned revision', url: stockPhysicsSource.url },
+  { id: 'commnet-opm-bodies', title: 'Official OPM body constants · pinned revision', url: opmConfigSource.url },
   { id: 'commnet-rss-bodies', title: 'Official RSS body constants and equatorial-radius patches · pinned revision', url: rssPhysicsSource.url },
   { id: 'commnet-kcalbeloh-bodies', title: 'Official Kcalbeloh 1.1.8 body constants · default 1× configuration', url: kcalbelohConfigSource.url },
   kcalbelohGravitySource,
@@ -40,63 +29,6 @@ export const commNetSources: readonly DataSource[] = [
   { id: 'commnet-normal-settings', title: 'Stock Normal CommNet settings · LunaMultiplayer reference', url: 'https://github.com/LunaMultiplayer/LunaMultiplayer/blob/b3b9efce0cb6d18d5ae3723eb3aeb0b3f90eccbc/Server/Settings/Definition/GameplaySettingsDefinition.cs' },
   { id: 'commnet-antenna-combination', title: 'Stock CommNet antenna combination semantics · Kerbalism adapter', url: 'https://github.com/Kerbalism/Kerbalism4/blob/bc3d7ccbbe5f4b20455b3de7d25b6e9812f8672f/src/Kerbalism/Comms/CommHandlerEditorCommNet.cs' },
 ]
-
-// Numbers are reorganized reference facts, not copied config code or artwork.
-// Every length is meters and every gravitational parameter is m³/s².
-
-type PhysicalRow = readonly [bodyId: string, parentBodyId: string, radiusM: number,
-  gravitationalParameter: number, atmosphereHeightM: number, semiMajorAxisM: number,
-  sphereOfInfluenceOverrideM?: number]
-
-const stockRows: readonly PhysicalRow[] = stockPhysicalReferences.map(reference => [
-  reference.bodyId, reference.parentBodyId, reference.radiusM,
-  reference.gravitationalParameter, reference.atmosphereHeightM, reference.semiMajorAxisM,
-])
-
-// Share the pinned OPM physical constants with the orbital budget model.
-const opmRows: readonly PhysicalRow[] = opmReferences.map(reference => [
-  reference.bodyId, reference.parentBodyId, reference.radiusM,
-  reference.gravitationalParameter, reference.atmosphereHeightM,
-  reference.semiMajorAxisM, reference.sphereOfInfluenceM,
-])
-
-// RSS references separately apply their equatorial-radius and SOI patches.
-// OPM Eeloo inherits the stock radius/gravity but has a different parent and SOI.
-const gravitationalParameters = new Map<string, number>([
-  ['stock:kerbol', 1172332794832490500],
-  ...[...stockRows, ...opmRows].map(row => [row[0], row[3]] as const),
-])
-
-function bodyPreset(row: PhysicalRow, sourceId: string): RelayBodyPreset {
-  const [bodyId, parentBodyId, radiusM, gravitationalParameter, atmosphereHeightM, semiMajorAxisM, override] = row
-  const laplaceSoiM = semiMajorAxisM * (gravitationalParameter / gravitationalParameters.get(parentBodyId)!) ** (2 / 5)
-  const sphereOfInfluenceM = override ?? laplaceSoiM
-  return { bodyId, parentBodyId, radiusM, gravitationalParameter, atmosphereHeightM, sphereOfInfluenceM, sourceId }
-}
-
-export const relayBodyPresets: readonly RelayBodyPreset[] = [
-  ...stockRows.map(row => bodyPreset(row, 'commnet-stock-bodies')),
-  ...opmRows.map(row => bodyPreset(row, 'commnet-opm-bodies')),
-  ...rssPhysicalReferences.map(({ bodyId, parentBodyId, radiusM, gravitationalParameter, atmosphereHeightM, sphereOfInfluenceM }) => ({
-    bodyId, parentBodyId, radiusM, gravitationalParameter, atmosphereHeightM, sphereOfInfluenceM,
-    sourceId: 'commnet-rss-bodies',
-  })),
-  ...kcalbelohPhysicalReferences.map(reference => ({
-    bodyId: reference.bodyId,
-    parentBodyId: reference.parentBodyId,
-    radiusM: reference.radiusM,
-    gravitationalParameter: reference.gravitationalParameter,
-    atmosphereHeightM: reference.atmosphereHeightM,
-    sphereOfInfluenceM: reference.sphereOfInfluenceM,
-    sourceId: 'commnet-kcalbeloh-bodies',
-  })),
-]
-
-/** Match known state identities and parent context; unknown bodies need manual physics. */
-export function findRelayBodyPreset(body: CelestialBody): RelayBodyPreset | undefined {
-  return relayBodyPresets.find(preset => preset.bodyId === body.id
-    && (preset.parentBodyId === undefined || preset.parentBodyId === body.parentId))
-}
 
 /*! Stock antenna catalog attribution: Copyright 2019 Igaguri.
  * Licensed under the MIT License; see docs/RELAYS.md for the retained notice.

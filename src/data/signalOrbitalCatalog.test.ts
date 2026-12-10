@@ -142,12 +142,12 @@ describe('reviewed Signals orbital catalogs', () => {
       bodies: stockPack.bodies.map(body => body.id === 'stock:duna' ? { ...body, parentId: 'stock:jool' }
         : body.id === 'stock:eve' ? { ...body, kind: 'moon' as const } : body),
     })
-    for (const id of ['stock:duna', 'stock:eve']) {
+    for (const id of ['stock:duna', 'stock:eve', 'stock:ike', 'stock:gilly']) {
       const body = catalog.bodies.find(candidate => candidate.id === id)!
       expect(body.orbit).toBeUndefined()
       expect(Number.isNaN(body.radiusM)).toBe(true)
     }
-    expect(catalog.notes).toHaveLength(2)
+    expect(catalog.notes).toHaveLength(4)
   })
 
   it('keeps radio geometry independent of wormhole availability', () => {

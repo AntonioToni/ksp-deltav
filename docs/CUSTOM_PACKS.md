@@ -268,8 +268,20 @@ reference data and state the remaining assumptions.
 ## Relay planning for custom bodies
 
 The separate [Relays workspace](RELAYS.md) can use bodies from an imported pack.
-Recognized body IDs and parent contexts can use a reference physical preset.
-Other bodies need their radius, gravitational parameter, and atmosphere height
-entered under **Body data**; add a sphere of influence when known. These are
-session inputs, not additional fields in the imported JSON, and editing them does
-not rewrite the pack. The radio model remains stock CommNet.
+Imported bodies now start with manual inputs, including bodies that previously
+loaded a built-in preset automatically. Open **Body data → Edit in Advanced
+mode** and enter radius and atmosphere height (km), gravitational parameter
+(m³/s²), and sphere of influence (km) when known.
+
+**Use matching built-in preset** appears when the full body ID, kind, parent
+chain, and surface and atmosphere flags match a reviewed configuration. The
+action shows that configuration and its pinned source. A match can still have
+different physics in a rescaled or patched installation. If the values fit your
+installation, the action fills the four physical inputs for Network and
+Deployment and recalculates an automatic target altitude. You can edit the
+inputs or restore the preset. A manually entered target altitude stays in place.
+
+The choice and edits apply to that body for the current relay session. They
+leave the imported JSON and Delta-V routes unchanged. Signals still requires
+manual geometry or user-supplied orbital elements for imported packs. A local
+physical preset cannot supply a reviewed home orbit for Kerbalism calibration.

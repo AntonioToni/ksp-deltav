@@ -1,7 +1,7 @@
 import { openRelayHelpTopic, preferAdvancedRelayMode } from './helpers/relayMode'
 import { chooseSignalAntennaOption, openSignalSimulation, selectCircularSignalReference } from './helpers/signalGeometry'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { findRelayBodyPreset } from '../src/data/commnet'
+import { createPlanetaryReferenceResolver } from '../src/data/planetaryReferences'
 import { stockPack } from '../src/data/stock'
 import { calculateRelayPlan, type RelayNetworkInput, type SuccessfulRelayPlan } from '../src/utils/relay'
 
@@ -13,6 +13,7 @@ const combo = (page: Page, name: string) => /^Antenna [AB]$/.test(name)
 const metric = (page: Page, id: string) => planner(page).getByTestId(id)
 const deployment = (page: Page) => metric(page, 'deployment-diagram')
 const button = (page: Page, name: string) => planner(page).getByRole('button', { name, exact: true })
+const stockReferences = createPlanetaryReferenceResolver(stockPack)
 let errors: string[]
 
 test.beforeEach(async ({ page }) => {
@@ -42,8 +43,8 @@ async function choose(page: Page, name: string, option: string) {
 }
 
 function inputFor(bodyId = 'stock:kerbin', altitudeKm = 800, mode: 'lower' | 'higher' = 'lower', marginKm = 10): RelayNetworkInput {
-  const body = stockPack.bodies.find(candidate => candidate.id === bodyId)!
-  const preset = findRelayBodyPreset(body)!
+  const body = stockReferences.bodies.get(bodyId)!
+  const preset = stockReferences.relayPreset(bodyId)!
   return {
     body: {
       radiusM: preset.radiusM,

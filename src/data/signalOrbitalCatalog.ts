@@ -1,10 +1,10 @@
 import type { OrbitalBody, OrbitalElements } from '../types/orbital'
 import type { BodyKind, DataSource, PlanetPack } from '../types/planner'
-import { stockCentralMu, stockPhysicalReferences, stockPhysicsSource } from './stockPhysics'
-import { opmConfigSource, opmReferences } from './opmReference'
-import { rssCentralMu, rssPhysicalReferences, rssPhysicsSource } from './rssPhysics'
-import { kcalbelohBodies, kcalbelohBodyFacts, kcalbelohConfigSource } from './kcalbelohReference'
-import { kcalbelohGravitySource, kcalbelohPhysicalReferences } from './kcalbelohPhysics'
+import { stockPhysicsSource } from './stockPhysics'
+import { opmConfigSource } from './opmReference'
+import { rssPhysicsSource } from './rssPhysics'
+import { kcalbelohConfigSource } from './kcalbelohReference'
+import { kcalbelohGravitySource } from './kcalbelohPhysics'
 import { stockOrbitalElements, stockOrbitalElementsSource } from './stockOrbitalElements'
 import { opmOrbitalElements, opmOrbitalElementsSource } from './opmOrbitalElements'
 import { rssOrbitalElements, rssOrbitalSources } from './rssOrbitalElements'
@@ -13,6 +13,7 @@ import {
   kcalbelohOrbitalGravitationalParameters, kcalbelohOrbitalRadiusOverrides,
   kcalbelohOrbitalLimitations,
 } from './kcalbelohOrbitalElements'
+import { createPlanetaryReferenceResolver, referenceKey } from './planetaryReferences'
 
 export interface SignalOrbitalBody extends OrbitalBody {
   name: string
@@ -34,16 +35,6 @@ export interface SignalOrbitalCatalog {
   notes: string[]
 }
 
-interface PhysicalReference {
-  bodyId: string
-  parentBodyId: string | null
-  kind: BodyKind
-  radiusM: number
-  gravitationalParameter?: number
-  orbit?: Partial<OrbitalElements>
-  sourceId: string
-}
-
 interface OrbitReference {
   bodyId: string
   parentBodyId: string
@@ -51,106 +42,43 @@ interface OrbitReference {
   sourceId: string
 }
 
-const supportedPackIds = new Set([
-  'stock', 'opm', 'rss', 'stock-kcalbeloh', 'opm-kcalbeloh',
-  'stock-kcalbeloh-no-wormholes', 'opm-kcalbeloh-no-wormholes',
-])
-
-const referenceKey = (bodyId: string, parentBodyId: string | null) => `${bodyId}|${parentBodyId ?? ''}`
-const physicalOrbit = (reference: {
-  semiMajorAxisM: number; eccentricity: number; inclinationDeg: number;
-  longitudeOfAscendingNodeDeg: number
-}): Partial<OrbitalElements> => ({
-  semiMajorAxisM: reference.semiMajorAxisM,
-  eccentricity: reference.eccentricity,
-  inclinationDeg: reference.inclinationDeg,
-  longitudeAscendingNodeDeg: reference.longitudeOfAscendingNodeDeg,
-})
-
 /** Reviewed default configurations only. No name-based inference or parameters
  * borrowed from a similarly named imported pack are used for dated positions.
  */
-export function getSignalOrbitalCatalog(pack: PlanetPack): SignalOrbitalCatalog {
-  const trusted = supportedPackIds.has(pack.id)
-  const rss = pack.id === 'rss'
-  const opm = pack.id === 'opm' || pack.id.startsWith('opm-kcalbeloh')
-  const kcalbeloh = pack.id.includes('kcalbeloh')
-  const physical: PhysicalReference[] = []
+export function getSignalOrbitalCatalog(pack: PlanetPack, resolver = createPlanetaryReferenceResolver(pack)): SignalOrbitalCatalog {
+  const { configuration } = resolver
+  const trusted = configuration !== undefined
+  const rss = configuration?.basePackId === 'rss'
+  const opm = configuration?.basePackId === 'opm'
+  const kcalbeloh = configuration?.addons.includes('Kcalbeloh')
   const orbits: OrbitReference[] = []
   const sources: DataSource[] = []
   const notes: string[] = []
 
   if (trusted && !rss) {
-    physical.push({
-      bodyId: 'stock:kerbol', parentBodyId: null, kind: 'star',
-      radiusM: 261_600_000, gravitationalParameter: stockCentralMu,
-      sourceId: stockPhysicsSource.id,
-    }, ...stockPhysicalReferences.map(reference => ({
-      bodyId: reference.bodyId, parentBodyId: reference.parentBodyId,
-      kind: reference.parentBodyId === 'stock:kerbol' ? 'planet' as const : 'moon' as const,
-      radiusM: reference.radiusM, gravitationalParameter: reference.gravitationalParameter,
-      orbit: physicalOrbit(reference), sourceId: stockPhysicsSource.id,
-    })))
     orbits.push(...stockOrbitalElements)
     sources.push(stockPhysicsSource, stockOrbitalElementsSource)
   }
-  if (trusted && opm) {
-    physical.push(...opmReferences.map(reference => ({
-      bodyId: reference.bodyId, parentBodyId: reference.parentBodyId,
-      kind: reference.parentBodyId === 'stock:kerbol' ? 'planet' as const : 'moon' as const,
-      radiusM: reference.radiusM, gravitationalParameter: reference.gravitationalParameter,
-      orbit: physicalOrbit(reference), sourceId: opmConfigSource.id,
-    })))
+  if (opm) {
     orbits.push(...opmOrbitalElements)
     sources.push(opmConfigSource, opmOrbitalElementsSource)
   }
-  if (trusted && rss) {
-    physical.push({
-      bodyId: 'rss:sun', parentBodyId: null, kind: 'star',
-      radiusM: 696_342_000, gravitationalParameter: rssCentralMu,
-      sourceId: rssPhysicsSource.id,
-    }, ...rssPhysicalReferences.map(reference => ({
-      bodyId: reference.bodyId, parentBodyId: reference.parentBodyId,
-      kind: reference.parentBodyId === 'rss:sun' ? 'planet' as const : 'moon' as const,
-      radiusM: reference.radiusM, gravitationalParameter: reference.gravitationalParameter,
-      orbit: physicalOrbit(reference), sourceId: rssPhysicsSource.id,
-    })))
+  if (rss) {
     orbits.push(...rssOrbitalElements)
     sources.push(rssPhysicsSource, ...rssOrbitalSources)
   }
-  if (trusted && kcalbeloh) {
-    const hierarchy = new Map(kcalbelohBodies.map(body => [body.id, body]))
-    const bodyPhysics = new Map(kcalbelohPhysicalReferences.map(reference => [reference.bodyId, reference]))
-    physical.push(...kcalbelohBodyFacts.flatMap(fact => {
-      const body = hierarchy.get(fact.bodyId)
-      if (!body || body.kind === 'wormhole') return []
-      return [{
-        bodyId: fact.bodyId, parentBodyId: body.parentId, kind: body.kind,
-        radiusM: fact.radiusM,
-        gravitationalParameter: bodyPhysics.get(fact.bodyId)?.gravitationalParameter
-          ?? kcalbelohOrbitalGravitationalParameters[fact.bodyId],
-        orbit: {
-          semiMajorAxisM: fact.semiMajorAxisM,
-          eccentricity: fact.eccentricity,
-          inclinationDeg: fact.inclinationDeg,
-        },
-        sourceId: kcalbelohConfigSource.id,
-      }]
-    }))
+  if (kcalbeloh) {
     orbits.push(...kcalbelohOrbitalElements)
     sources.push(kcalbelohConfigSource, kcalbelohGravitySource, ...kcalbelohOrbitalSources)
   }
 
-  const physicalByKey = new Map(physical.map(reference => [referenceKey(reference.bodyId, reference.parentBodyId), reference]))
   const orbitByKey = new Map(orbits.map(reference => [referenceKey(reference.bodyId, reference.parentBodyId), reference]))
   if (!trusted) notes.push('This custom or imported configuration has no reviewed orbital elements. Enter orbital data in Advanced mode, or use Manual link distance.')
 
   const bodies: SignalOrbitalBody[] = pack.bodies.filter(body => body.kind !== 'wormhole').map(body => {
     const key = referenceKey(body.id, body.parentId)
-    const candidate = physicalByKey.get(key)
-    // A familiar ID under a different parent or kind does not identify the
-    // reviewed orbit. In particular, OPM Eeloo must never reuse its solar orbit.
-    const reference = candidate?.kind === body.kind ? candidate : undefined
+    const result = resolver.resolve(body.id)
+    const reference = result.status === 'available' ? result.reference : undefined
     const orbitalReference = reference ? orbitByKey.get(key) : undefined
     if (trusted && !reference) notes.push(`No reviewed physical or orbital data matches ${body.name} in this hierarchy.`)
     const radiusOverride = trusted && kcalbeloh && reference ? kcalbelohOrbitalRadiusOverrides[body.id] : undefined
@@ -165,7 +93,7 @@ export function getSignalOrbitalCatalog(pack: PlanetPack): SignalOrbitalCatalog 
       } : {}),
       ...(reference ? {
         sourceId: radiusOverride !== undefined || muOverride !== undefined
-          ? kcalbelohConfigSource.id : orbitalReference?.sourceId ?? reference.sourceId,
+          ? kcalbelohConfigSource.id : orbitalReference?.sourceId ?? reference.source.id,
       } : {}),
       ...(trusted && kcalbeloh && reference && kcalbelohOrbitalLimitations[body.id]
         ? { limitations: [kcalbelohOrbitalLimitations[body.id]!] } : {}),

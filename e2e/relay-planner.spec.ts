@@ -3,6 +3,7 @@ import { openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/ne
 import { openRelayHelpTopic, preferAdvancedRelayMode } from './helpers/relayMode'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { stockPack } from '../src/data/stock'
 import type { PlanetPack } from '../src/types/planner'
 import { missionModeButton } from './helpers/missionMode'
 
@@ -36,6 +37,13 @@ async function openPlanner(page: Page) {
 
 async function section(page: Page, name: 'Network' | 'Deployment' | 'Body data') {
   await planner(page).getByRole('tab', { name, exact: true }).click()
+}
+
+async function useCustomPack(page: Page, pack: PlanetPack) {
+  await button(page, 'Custom planet packs & add-ons').click()
+  const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
+  await manager.getByLabel('Import planet pack', { exact: true }).setInputFiles({ name: 'custom.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)) })
+  await manager.getByRole('button', { name: `Use ${pack.name}`, exact: true }).click()
 }
 
 async function choose(page: Page, label: string, name: string | RegExp) {
@@ -154,10 +162,7 @@ test('does not depict opposite two-relay satellites as a connected ring', async 
 
 test('requires real manual body inputs for an unknown custom system and rejects invalid physics', async ({ page }) => {
   const pack = JSON.parse(await readFile('docs/examples/custom-pack.json', 'utf8')) as PlanetPack
-  await button(page, 'Custom planet packs & add-ons').click()
-  const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
-  await manager.getByLabel('Import planet pack', { exact: true }).setInputFiles({ name: 'custom.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)) })
-  await manager.getByRole('button', { name: `Use ${pack.name}`, exact: true }).click()
+  await useCustomPack(page, pack)
   await openPlanner(page)
   await expect(planner(page).getByRole('tab', { name: 'Body data', exact: true })).toHaveAttribute('aria-selected', 'true')
   await expect(field(page, 'Body radius')).toHaveValue('')
@@ -171,6 +176,53 @@ test('requires real manual body inputs for an unknown custom system and rejects 
   await section(page, 'Network')
   await expect(field(page, 'Orbit altitude')).toHaveValue('800')
   await expect(metric(page, 'relay-coverage')).toHaveText('100%')
+  await expect(metric(page, 'relay-period')).toHaveText('1h 32m 18s')
+})
+
+test('requires explicit selection of a source-labelled preset for a matching imported body', async ({ page }) => {
+  await useCustomPack(page, { ...stockPack, id: 'matching-stock', name: 'Matching custom Stock' })
+  await openPlanner(page)
+  await expect(planner(page).getByRole('tab', { name: 'Body data', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await expect(field(page, 'Body radius')).toHaveValue('')
+  await expect(field(page, 'Gravitational parameter')).toHaveValue('')
+  await expect(planner(page).getByText(/Available preset · Stock/)).toBeVisible()
+  await field(page, 'Body radius').fill('610')
+  await section(page, 'Network')
+  await section(page, 'Body data')
+  await expect(field(page, 'Body radius')).toHaveValue('610')
+
+  await planner(page).getByRole('button', { name: 'Use matching built-in preset' }).click()
+  await expect(planner(page).getByText(/Preset source · Stock/)).toBeVisible()
+  await expect(field(page, 'Body radius')).toHaveValue('600')
+  await expect(field(page, 'Atmosphere height')).toHaveValue('70')
+  await expect(planner(page).getByText('Reference orbital data unavailable')).toBeVisible()
+  await section(page, 'Network')
+  await expect(metric(page, 'relay-coverage')).toHaveText('100%')
+  await expect(metric(page, 'relay-period')).toHaveText('1h 32m 18s')
+  await section(page, 'Deployment')
+  await expect(metric(page, 'relay-circularization')).toHaveText('269.3 m/s')
+  await field(page, 'Target orbit altitude').fill('900')
+  await section(page, 'Body data')
+  await field(page, 'Body radius').fill('620')
+  await planner(page).getByRole('button', { name: 'Restore matching built-in preset' }).click()
+  await expect(field(page, 'Body radius')).toHaveValue('600')
+  await section(page, 'Deployment')
+  await expect(field(page, 'Target orbit altitude')).toHaveValue('900')
+})
+
+test('keeps an imported body with incompatible metadata manual despite a matching ID and parent', async ({ page }) => {
+  const bodies = stockPack.bodies.map(body => body.id === 'stock:kerbin'
+    ? { ...body, hasAtmosphere: false, supportsAtmosphericBraking: false }
+    : body)
+  await useCustomPack(page, { ...stockPack, id: 'airless-stock', name: 'Airless custom Stock', bodies })
+  await openPlanner(page)
+  await expect(field(page, 'Body radius')).toHaveValue('')
+  await expect(planner(page).getByRole('button', { name: /matching built-in preset/ })).toHaveCount(0)
+  await expect(planner(page).getByText('Reference orbital data unavailable')).toBeVisible()
+  await field(page, 'Body radius').fill('600')
+  await field(page, 'Gravitational parameter').fill('3531600000000')
+  await expect(field(page, 'Atmosphere height')).toHaveValue('0')
+  await section(page, 'Network')
   await expect(metric(page, 'relay-period')).toHaveText('1h 32m 18s')
 })
 

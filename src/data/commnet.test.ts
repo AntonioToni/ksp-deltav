@@ -4,15 +4,17 @@ import { opmPack } from './opm'
 import { rssPack } from './rss'
 import { stockKcalbelohPack, opmKcalbelohPack } from './kcalbeloh'
 import { calculateRelayPlan } from '../utils/relay'
+import { createPlanetaryReferenceResolver, relayBodyPresets } from './planetaryReferences'
 import {
-  clientAntennas, commNetSources, dsnLevels, findRelayBodyPreset,
-  relayAntennas, relayBodyPresets, vesselAntennas,
+  clientAntennas, commNetSources, dsnLevels,
+  relayAntennas, vesselAntennas,
 } from './commnet'
 
 describe('CommNet reference catalog', () => {
   it.each([stockPack, opmPack, rssPack, stockKcalbelohPack, opmKcalbelohPack])('covers every physical $shortName body in its correct parent context', pack => {
+    const references = createPlanetaryReferenceResolver(pack)
     for (const body of pack.bodies) {
-      const preset = findRelayBodyPreset(body)
+      const preset = references.relayPreset(body.id)
       if (body.kind !== 'planet' && body.kind !== 'moon') expect(preset).toBeUndefined()
       else {
         expect(preset, body.id).toBeDefined()
@@ -41,8 +43,7 @@ describe('CommNet reference catalog', () => {
   })
 
   it('converts stock kilometer and km³/s² reference units to SI without using a transfer-map altitude', () => {
-    const body = stockPack.bodies.find(candidate => candidate.id === 'stock:kerbin')!
-    const kerbin = findRelayBodyPreset(body)!
+    const kerbin = createPlanetaryReferenceResolver(stockPack).relayPreset('stock:kerbin')!
     expect(kerbin.radiusM).toBe(600_000)
     expect(kerbin.gravitationalParameter).toBe(3.5316e12)
     expect(kerbin.atmosphereHeightM).toBe(70_000)
@@ -52,8 +53,8 @@ describe('CommNet reference catalog', () => {
   })
 
   it('keeps shared Eeloo radius and gravity while changing the OPM parent-dependent SOI', () => {
-    const original = findRelayBodyPreset(stockPack.bodies.find(body => body.id === 'stock:eeloo')!)!
-    const moved = findRelayBodyPreset(opmPack.bodies.find(body => body.id === 'stock:eeloo')!)!
+    const original = createPlanetaryReferenceResolver(stockPack).relayPreset('stock:eeloo')!
+    const moved = createPlanetaryReferenceResolver(opmPack).relayPreset('stock:eeloo')!
     expect(original.radiusM).toBe(moved.radiusM)
     expect(original.gravitationalParameter).toBe(moved.gravitationalParameter)
     expect(original.sphereOfInfluenceM).toBeCloseTo(119_082_941.64778017, 5)
@@ -61,13 +62,13 @@ describe('CommNet reference catalog', () => {
   })
 
   it('uses official OPM gravity and atmospheric ceilings instead of legacy Delta-V map orbit labels', () => {
-    const sarnus = findRelayBodyPreset(opmPack.bodies.find(body => body.id === 'opm:sarnus')!)!
+    const sarnus = createPlanetaryReferenceResolver(opmPack).relayPreset('opm:sarnus')!
     expect(sarnus.radiusM).toBe(5_300_000)
     expect(sarnus.gravitationalParameter).toBe(82_089_701_953_000)
     expect(sarnus.atmosphereHeightM).toBe(580_000)
-    const tekto = findRelayBodyPreset(opmPack.bodies.find(body => body.id === 'opm:tekto')!)!
+    const tekto = createPlanetaryReferenceResolver(opmPack).relayPreset('opm:tekto')!
     expect(tekto.atmosphereHeightM).toBe(95_000)
-    const thatmo = findRelayBodyPreset(opmPack.bodies.find(body => body.id === 'opm:thatmo')!)!
+    const thatmo = createPlanetaryReferenceResolver(opmPack).relayPreset('opm:thatmo')!
     expect(thatmo.atmosphereHeightM).toBe(35_000)
   })
 
@@ -77,19 +78,19 @@ describe('CommNet reference catalog', () => {
       [rssPack, 'rss:phobos', 47_000], [rssPack, 'rss:deimos', 45_000],
       [rssPack, 'rss:mimas', 396_000],
     ] as const) {
-      expect(findRelayBodyPreset(pack.bodies.find(body => body.id === id)!)?.sphereOfInfluenceM).toBe(expected)
+      expect(createPlanetaryReferenceResolver(pack).relayPreset(id)?.sphereOfInfluenceM).toBe(expected)
     }
   })
 
   it('uses final RSS config properties, including oblate equatorial radii and the last Titan gravity assignment', () => {
-    const earth = findRelayBodyPreset(rssPack.bodies.find(body => body.id === 'rss:earth')!)!
+    const earth = createPlanetaryReferenceResolver(rssPack).relayPreset('rss:earth')!
     expect(earth.radiusM).toBe(6_371_000)
     expect(earth.gravitationalParameter).toBe(Number('3.9860043543609598e14'))
     expect(earth.atmosphereHeightM).toBe(140_000)
-    const jupiter = findRelayBodyPreset(rssPack.bodies.find(body => body.id === 'rss:jupiter')!)!
+    const jupiter = createPlanetaryReferenceResolver(rssPack).relayPreset('rss:jupiter')!
     expect(jupiter.radiusM).toBeCloseTo(70_941_833.41677266, 6)
     expect(jupiter.atmosphereHeightM).toBe(1_550_000)
-    const titan = findRelayBodyPreset(rssPack.bodies.find(body => body.id === 'rss:titan')!)!
+    const titan = createPlanetaryReferenceResolver(rssPack).relayPreset('rss:titan')!
     expect(titan.gravitationalParameter).toBe(8.9778648e12)
     expect(titan.atmosphereHeightM).toBe(600_000)
   })
@@ -98,7 +99,7 @@ describe('CommNet reference catalog', () => {
     { bodyId: 'rss:enceladus', effectiveSoiM: 504_200, orbitRadiusM: 500_000 },
     { bodyId: 'rss:miranda', effectiveSoiM: 471_400, orbitRadiusM: 465_000 },
   ])('uses the default Kopernicus minimum SOI for $bodyId when validating relay orbits', ({ bodyId, effectiveSoiM, orbitRadiusM }) => {
-    const preset = findRelayBodyPreset(rssPack.bodies.find(body => body.id === bodyId)!)!
+    const preset = createPlanetaryReferenceResolver(rssPack).relayPreset(bodyId)!
     // These radii are outside the raw Laplace estimates (488,586.743 m and
     // 459,755.119 m) but inside the game's 2R minimum spheres of influence.
     expect(preset.sphereOfInfluenceM).toBe(effectiveSoiM)
@@ -116,26 +117,18 @@ describe('CommNet reference catalog', () => {
     if (boundary.status === 'invalid') expect(boundary.errors).toContain('Lower the relay orbit so it stays inside the body’s sphere of influence.')
   })
 
-  it('never substitutes a familiar name or a changed hierarchy for missing custom physical data', () => {
-    const kerbin = stockPack.bodies.find(body => body.id === 'stock:kerbin')!
-    expect(findRelayBodyPreset({ ...kerbin, id: 'custom:kerbin' })).toBeUndefined()
-    expect(findRelayBodyPreset({ ...kerbin, parentId: 'custom:sun' })).toBeUndefined()
-    expect(findRelayBodyPreset({ ...kerbin, name: 'Renamed compatible planet' })?.radiusM).toBe(600_000)
-    const noira = stockKcalbelohPack.bodies.find(body => body.id === 'kcalbeloh:noira')!
-    expect(findRelayBodyPreset({ ...noira, parentId: 'kcalbeloh:simetra' })).toBeUndefined()
-    expect(findRelayBodyPreset({ ...noira, id: 'custom:noira' })).toBeUndefined()
-  })
-
   it('adds Kcalbeloh presets without changing retained base catalog values', () => {
     const suluco = stockKcalbelohPack.bodies.find(body => body.id === 'kcalbeloh:suluco')!
-    const preset = findRelayBodyPreset(suluco)!
+    const preset = createPlanetaryReferenceResolver(stockKcalbelohPack).relayPreset(suluco.id)!
     expect(preset.sourceId).toBe('commnet-kcalbeloh-bodies')
     expect(preset).toMatchObject({ radiusM: 520_000, gravitationalParameter: 2_253_960_436_000, atmosphereHeightM: 65_000 })
-    expect(findRelayBodyPreset(opmKcalbelohPack.bodies.find(body => body.id === suluco.id)!)).toBe(preset)
+    expect(createPlanetaryReferenceResolver(opmKcalbelohPack).relayPreset(suluco.id)).toBe(preset)
     for (const pack of [stockPack, opmPack]) {
       const composed = pack.id === 'stock' ? stockKcalbelohPack : opmKcalbelohPack
+      const composedReferences = createPlanetaryReferenceResolver(composed)
+      const baseReferences = createPlanetaryReferenceResolver(pack)
       for (const body of pack.bodies.filter(body => body.kind === 'planet' || body.kind === 'moon')) {
-        expect(findRelayBodyPreset(composed.bodies.find(candidate => candidate.id === body.id)!)).toBe(findRelayBodyPreset(body))
+        expect(composedReferences.relayPreset(body.id)).toBe(baseReferences.relayPreset(body.id))
       }
     }
   })

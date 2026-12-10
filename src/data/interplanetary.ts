@@ -1,8 +1,9 @@
 import type { DataSource, PlanetPack } from '../types/planner'
-import { kcalbelohBodies, kcalbelohBodyFacts, kcalbelohConfigSource } from './kcalbelohReference'
-import { opmConfigSource, opmReferences } from './opmReference'
-import { rssConfigBase, rssPhysicalReferences, rssPhysicsSource } from './rssPhysics'
-import { stockPhysicalReferences, stockPhysicsSource } from './stockPhysics'
+import { kcalbelohConfigSource } from './kcalbelohReference'
+import { opmConfigSource } from './opmReference'
+import { rssConfigBase, rssPhysicsSource } from './rssPhysics'
+import { stockPhysicsSource } from './stockPhysics'
+import { createPlanetaryReferenceResolver } from './planetaryReferences'
 
 export interface SignalOrbitPreset {
   id: string
@@ -43,70 +44,29 @@ export const interplanetarySources: readonly DataSource[] = Object.freeze([
   },
 ].map(source => Object.freeze({ ...source })))
 
-interface OrbitReference {
-  bodyId: string
-  parentBodyId: string
-  semiMajorAxisM: number
-  eccentricity: number
-  sourceId: string
-}
-
-const kcalbelohParents = new Map(kcalbelohBodies.map(body => [body.id, body.parentId]))
-const orbitReferences: readonly OrbitReference[] = [
-  ...stockPhysicalReferences.map(reference => ({ ...reference, sourceId: stockPhysicsSource.id })),
-  ...opmReferences.map(reference => ({ ...reference, sourceId: opmConfigSource.id })),
-  ...rssPhysicalReferences.map(reference => ({ ...reference, sourceId: rssPhysicsSource.id })),
-  ...kcalbelohBodyFacts.flatMap(fact => {
-    const parentBodyId = kcalbelohParents.get(fact.bodyId)
-    return parentBodyId ? [{ ...fact, parentBodyId, sourceId: kcalbelohConfigSource.id }] : []
-  }),
-]
-
-// Full physical radii are used by default. Stellar technical atmospheres do
-// not identify the appropriate game occlusion factor for this reference model.
-const centerReferences = new Map<string, { radiusM: number; sourceId: string }>([
-  ['stock:kerbol', { radiusM: 261_600_000, sourceId: stockCenterSource.id }],
-  ['rss:sun', { radiusM: 696_342_000, sourceId: rssCenterSource.id }],
-  ...kcalbelohBodyFacts.map(fact => [fact.bodyId, {
-    // The shared facts already include the default RealisticStarSize patch.
-    radiusM: fact.radiusM, sourceId: kcalbelohConfigSource.id,
-  }] as const),
-])
-
-const supportedPackIds = new Set([
-  'stock', 'opm', 'rss', 'stock-kcalbeloh', 'opm-kcalbeloh',
-  'stock-kcalbeloh-no-wormholes', 'opm-kcalbeloh-no-wormholes',
-])
-
 /** Reviewed default-scale common-center pairs; unfamiliar packs need manual geometry. */
 export function getInterplanetaryPresets(pack: PlanetPack): {
   orbits: SignalOrbitPreset[]
   centers: SignalCenterPreset[]
 } {
-  if (!supportedPackIds.has(pack.id)) return { orbits: [], centers: [] }
-  const bodies = new Map(pack.bodies.map(body => [body.id, body]))
+  const resolver = createPlanetaryReferenceResolver(pack)
+  if (!resolver.configuration) return { orbits: [], centers: [] }
+  const centersById = new Map<string, SignalCenterPreset>()
   const candidates: SignalOrbitPreset[] = pack.bodies.flatMap(body => {
-    if (body.kind !== 'planet' || body.parentId === null) return []
-    const parent = bodies.get(body.parentId)
-    const center = centerReferences.get(body.parentId)
-    const reference = orbitReferences.find(candidate => candidate.bodyId === body.id
-      && candidate.parentBodyId === body.parentId)
-    if (!parent || !['star', 'black-hole'].includes(parent.kind) || !center || !reference
-      || !Number.isFinite(reference.semiMajorAxisM) || reference.semiMajorAxisM <= center.radiusM) return []
+    const orbit = resolver.commonCenterOrbit(body.id)
+    if (!orbit) return []
+    const { parent, center } = orbit
+    const sourceId = parent.id === 'stock:kerbol' ? stockCenterSource.id
+      : parent.id === 'rss:sun' ? rssCenterSource.id : center.source.id
+    centersById.set(parent.id, { id: parent.id, name: parent.name, color: parent.color, radiusM: center.radiusM, sourceId })
     return [{
-      id: body.id, name: body.name, color: body.color, parentBodyId: body.parentId,
-      semiMajorAxisM: reference.semiMajorAxisM, eccentricity: reference.eccentricity,
-      sourceId: reference.sourceId,
+      id: body.id, name: body.name, color: body.color, parentBodyId: parent.id,
+      semiMajorAxisM: orbit.semiMajorAxisM, eccentricity: orbit.eccentricity, sourceId: orbit.source.id,
     }]
   })
   const eligibleCenters = new Set(candidates.filter(candidate =>
     candidates.filter(other => other.parentBodyId === candidate.parentBodyId).length >= 2,
   ).map(candidate => candidate.parentBodyId))
   const orbits = candidates.filter(candidate => eligibleCenters.has(candidate.parentBodyId))
-  const centers = [...eligibleCenters].map(id => {
-    const body = bodies.get(id)!
-    const reference = centerReferences.get(id)!
-    return { id, name: body.name, color: body.color, radiusM: reference.radiusM, sourceId: reference.sourceId }
-  })
-  return { orbits, centers }
+  return { orbits, centers: [...eligibleCenters].map(id => centersById.get(id)!) }
 }
