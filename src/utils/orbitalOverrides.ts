@@ -2,7 +2,7 @@ import type { OrbitalBody, OrbitalElements } from '../types/orbital'
 import { deriveOrbitalPeriod } from './orbitalGeometry'
 
 export type OrbitalElementDraft = Partial<Record<keyof OrbitalElements, string>>
-export type OrbitalOverrideDrafts = Record<string, OrbitalElementDraft>
+export type OrbitalOverrideDrafts = ReadonlyMap<string, OrbitalElementDraft>
 
 export const orbitalElementFields = [
   { key: 'semiMajorAxisM', label: 'Semi-major axis', unit: 'Gm', scale: 1e9 },
@@ -16,7 +16,7 @@ export const orbitalElementFields = [
 ] as const
 
 export function orbitalDraftValue(body: OrbitalBody, key: keyof OrbitalElements, drafts: OrbitalOverrideDrafts): string {
-  const override = drafts[body.id]?.[key]
+  const override = drafts.get(body.id)?.[key]
   if (override !== undefined) return override
   const value = body.orbit?.[key]
   const scale = orbitalElementFields.find(field => field.key === key)!.scale
@@ -40,7 +40,7 @@ export function applyOrbitalOverrides<T extends OrbitalBody>(bodies: readonly T[
   const byId = new Map(bodies.map(body => [body.id, body]))
   return {
     bodies: bodies.map(body => {
-      const draft = drafts[body.id]
+      const draft = drafts.get(body.id)
       if (!draft || Object.keys(draft).length === 0) return body
       const orbit = { ...body.orbit }
       for (const field of orbitalElementFields) {

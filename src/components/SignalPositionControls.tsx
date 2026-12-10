@@ -34,7 +34,7 @@ interface Props {
     options: readonly { id: string; label: string }[]
     selected: string
     onSelect: (id: string) => void
-    angles: Readonly<Record<string, string>>
+    angles: ReadonlyMap<string, string>
     onAngle: (id: string, value: string) => void
   }
 }
@@ -159,7 +159,7 @@ export default function SignalPositionControls({ mode, onModeChange, phase, onPh
       <Box component="summary">Set fixed orbital angles</Box>
       <Stack spacing={.75} sx={{ mt: 1 }}>
         {hierarchy.options.filter(orbit => orbit.id !== hierarchy.selected).map(({ id, label }) =>
-          <AngleField key={id} label={label} value={hierarchy.angles[id] ?? ''} onChange={value => hierarchy.onAngle(id, value)} placeholder="Use reference UT" />)}
+          <AngleField key={id} label={label} value={hierarchy.angles.get(id) ?? ''} onChange={value => hierarchy.onAngle(id, value)} placeholder="Use reference UT" />)}
       </Stack>
     </Box>}
     {!isDate && <Box component="details" sx={signalDisclosure}>

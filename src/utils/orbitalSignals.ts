@@ -21,6 +21,11 @@ const MAX_ORBIT_AXIS_M = 1e16
 const MAX_OCCULTATION_REFINEMENTS = 100_000
 class OrbitalSamplingError extends Error {}
 
+/** Signal tables are indexed by pack-defined body IDs. */
+function bodyIdTable<Value>(): Record<string, Value> {
+  return Object.create(null) as Record<string, Value>
+}
+
 const usesLinkedTiming = (body: OrbitalBody) => body.parentBodyId === 'kcalbeloh:simesystem'
 
 function spatialMissing(body: OrbitalBody) {
@@ -87,7 +92,7 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[]): E
       interval: { start: 0, end: 0, kind: 'phase', label: 'Manual link distance; positions and blocking are unknown.' },
       evaluate: () => ({ status: 'success', geometryUsed: 'manual-distance', positionMode: input.positionMode,
         phaseDeg: input.phaseDeg, utS: input.utS ?? 0, ...radioResult(input, input.distanceM!, []),
-        pointA: null, pointB: null, centerId: null, bodyPositions: {}, orbitPaths: [], minimumClearanceM: null,
+        pointA: null, pointB: null, centerId: null, bodyPositions: bodyIdTable<Vector3>(), orbitPaths: [], minimumClearanceM: null,
         blockingBodyIds: [], fallbackReasons: [], uncheckedBodyIds: [] }),
     }
   }
@@ -224,7 +229,8 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[]): E
   }
   const frameId: string = centerId
   function positionsAt(parameter: number, requiredPath?: Set<string>) {
-    const positions: Record<string, Vector3> = { [frameId]: zero }
+    const positions = bodyIdTable<Vector3>()
+    positions[frameId] = zero
     const queue = [frameId]
     for (let index = 0; index < queue.length; index++) {
       const id = queue[index]!
@@ -254,7 +260,7 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[]): E
     let minimumClearanceM: number | null = null
     const blockingBodyIds: string[] = []
     let onLimb = false
-    const occluderClearancesM: Record<string, number> = {}
+    const occluderClearancesM = bodyIdTable<number>()
     const uncheckedBodyIds: string[] = []
     for (const body of occluderId ? [byId.get(occluderId)!] : input.bodies) {
       if (body.id === aId || body.id === bId) continue
@@ -314,7 +320,7 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[]): E
         status: 'success', geometryUsed: actual ? 'actual' : 'circular', positionMode: input.positionMode,
         phaseDeg: normalizeDegrees(input.positionMode === 'date' ? anomalyAtDate(input.bodyBId) - anomalyAtDate(input.bodyAId) : parameter), utS: input.positionMode === 'date' ? parameter : utS,
         ...radioResult(input, distanceM, blockingBodyIds, onLimb),
-        pointA, pointB, centerId, bodyPositions: detailed || includePositions ? positions : {}, orbitPaths, minimumClearanceM,
+        pointA, pointB, centerId, bodyPositions: detailed || includePositions ? positions : bodyIdTable<Vector3>(), orbitPaths, minimumClearanceM,
         blockingBodyIds, occluderClearancesM, fallbackReasons, uncheckedBodyIds, localVisibilityUnknown,
       }
     },
@@ -495,7 +501,7 @@ function calculateSweep(input: OrbitalSignalInput): OrbitalSignalSweepResult {
     } finally {
       // Only coarse poses are reused by other occluders. Discard adaptive
       // diagnostic poses immediately to bound memory during long date scans.
-      if (!coarseParameters.has(middle.parameter)) middle.bodyPositions = {}
+      if (!coarseParameters.has(middle.parameter)) middle.bodyPositions = bodyIdTable<Vector3>()
     }
   }
   for (let index = 1; index < coarse.length; index++) {
