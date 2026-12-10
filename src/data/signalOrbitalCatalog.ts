@@ -48,9 +48,9 @@ interface OrbitReference {
 export function getSignalOrbitalCatalog(pack: PlanetPack, resolver = createPlanetaryReferenceResolver(pack)): SignalOrbitalCatalog {
   const { configuration } = resolver
   const trusted = configuration !== undefined
-  const rss = configuration?.pack.id === 'rss'
-  const opm = configuration?.pack.id === 'opm' || configuration?.composition?.basePackId === 'opm'
-  const kcalbeloh = configuration?.composition?.addons.includes('Kcalbeloh')
+  const rss = configuration?.basePackId === 'rss'
+  const opm = configuration?.basePackId === 'opm'
+  const kcalbeloh = configuration?.addons.includes('Kcalbeloh')
   const orbits: OrbitReference[] = []
   const sources: DataSource[] = []
   const notes: string[] = []

@@ -10,7 +10,6 @@ import type { CelestialBody, PlanetPack } from '../types/planner'
 import { commNetSources } from '../data/commnet'
 import { createPlanetaryReferenceResolver, type RelayBodyPreset } from '../data/planetaryReferences'
 import { defaultRadioProfileId, getEffectiveDsnLevels, getRadioProfile, opmDsnSource, radioProfileOptions, supportsOpmDsnExtension, type RadioProfileId } from '../data/radioProfiles'
-import { getBasePackId } from '../data/planetPacks'
 import { getKerbalismHomeOrbitRadiusM, getKerbalismRadioProfileId } from '../data/kerbalism'
 import { calibrateKerbalismDamping } from '../utils/signalStrength'
 import { calculateAntennaArray, type AntennaArrayEntry, type AntennaArrayRole } from '../utils/antennaArray'
@@ -203,7 +202,7 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
   const { relayAntennas, clientAntennas, vesselAntennas } = radioProfile
   const [dsnModifier, setDsnModifier] = useState('1')
   const [extendOpmDsn, setExtendOpmDsn] = useState(false)
-  const canExtendOpmDsn = getBasePackId(pack.id) === 'opm' && supportsOpmDsnExtension(radioProfile)
+  const canExtendOpmDsn = references.configuration?.basePackId === 'opm' && supportsOpmDsnExtension(radioProfile)
   const opmDsnActive = canExtendOpmDsn && extendOpmDsn
   const dsnModifierActive = radioProfile.pbc || opmDsnActive
   const dsnLevels = getEffectiveDsnLevels(radioProfile, numeric(dsnModifier), opmDsnActive)

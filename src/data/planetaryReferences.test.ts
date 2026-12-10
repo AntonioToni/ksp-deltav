@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CelestialBody } from '../types/planner'
-import { stockKcalbelohPack } from './kcalbeloh'
+import { stockKcalbelohNoWormholesPack, stockKcalbelohPack } from './kcalbeloh'
 import { opmPack } from './opm'
 import { createPlanetaryReferenceResolver } from './planetaryReferences'
 import { stockPack } from './stock'
@@ -23,6 +23,9 @@ describe('planetary reference resolution', () => {
     const portal = stockKcalbelohPack.bodies.find(body => body.kind === 'wormhole')!
     expect(resolver.bodies.get(portal.id)).toBe(portal)
     expect(resolver.resolve(portal.id)).toEqual({ status: 'unavailable', reason: 'missing-reference' })
+    const disconnected = createPlanetaryReferenceResolver(stockKcalbelohNoWormholesPack)
+    expect(disconnected.configuration).toEqual({ id: 'stock-kcalbeloh-no-wormholes', basePackId: 'stock', addons: ['Kcalbeloh'] })
+    expect(disconnected.resolve(portal.id)).toEqual({ status: 'unavailable', reason: 'unknown-body' })
   })
 
   it('resolves a property-name ID as an authored body only if the pack contains it', () => {

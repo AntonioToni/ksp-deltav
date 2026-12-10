@@ -52,40 +52,52 @@ function fromPhysicalRow(row: StockPhysicalReference & { sphereOfInfluenceM?: nu
 
 const kcalbelohParents = new Map(kcalbelohBodies.filter(body => body.kind !== 'wormhole').map(body => [body.id, body.parentId]))
 const kcalbelohRelayRows = new Map(kcalbelohPhysicalReferences.map(row => [row.bodyId, row]))
-const references = new Map<string, BodyReference>([
+const stockFacts = new Map<string, BodyReference>([
   [referenceKey('stock:kerbol', null), { radiusM: 261_600_000, gravitationalParameter: stockCentralMu, source: stockPhysicsSource }],
-  [referenceKey('rss:sun', null), { radiusM: 696_342_000, gravitationalParameter: rssCentralMu, source: rssPhysicsSource }],
   ...stockPhysicalReferences.map(row => fromPhysicalRow(row, stockPhysicsSource, 'commnet-stock-bodies')),
-  ...opmReferences.map(row => fromPhysicalRow(row, opmConfigSource, 'commnet-opm-bodies')),
-  ...rssPhysicalReferences.map(row => fromPhysicalRow(row, rssPhysicsSource, 'commnet-rss-bodies')),
-  ...kcalbelohBodyFacts.flatMap(({ bodyId, radiusM, semiMajorAxisM, eccentricity, inclinationDeg }) => {
-    const parentBodyId = kcalbelohParents.get(bodyId)
-    if (parentBodyId === undefined) return []
-    const row = kcalbelohRelayRows.get(bodyId)
-    return [[referenceKey(bodyId, parentBodyId), {
-      radiusM, source: kcalbelohConfigSource,
-      gravitationalParameter: row?.gravitationalParameter ?? kcalbelohOrbitalGravitationalParameters[bodyId],
-      orbit: { semiMajorAxisM, eccentricity, inclinationDeg },
-      ...(row && { relay: {
-        bodyId, parentBodyId: row.parentBodyId, radiusM: row.radiusM,
-        gravitationalParameter: row.gravitationalParameter, atmosphereHeightM: row.atmosphereHeightM,
-        sphereOfInfluenceM: row.sphereOfInfluenceM, sourceId: 'commnet-kcalbeloh-bodies',
-      } }),
-    }] as const]
-  }),
 ])
+const opmFacts = new Map<string, BodyReference>(opmReferences.map(row => fromPhysicalRow(row, opmConfigSource, 'commnet-opm-bodies')))
+const rssFacts = new Map<string, BodyReference>([
+  [referenceKey('rss:sun', null), { radiusM: 696_342_000, gravitationalParameter: rssCentralMu, source: rssPhysicsSource }],
+  ...rssPhysicalReferences.map(row => fromPhysicalRow(row, rssPhysicsSource, 'commnet-rss-bodies')),
+])
+const kcalbelohFacts = new Map<string, BodyReference>(kcalbelohBodyFacts.flatMap(({ bodyId, radiusM, semiMajorAxisM, eccentricity, inclinationDeg }) => {
+  const parentBodyId = kcalbelohParents.get(bodyId)
+  if (parentBodyId === undefined) return []
+  const row = kcalbelohRelayRows.get(bodyId)
+  return [[referenceKey(bodyId, parentBodyId), {
+    radiusM, source: kcalbelohConfigSource,
+    gravitationalParameter: row?.gravitationalParameter ?? kcalbelohOrbitalGravitationalParameters[bodyId],
+    orbit: { semiMajorAxisM, eccentricity, inclinationDeg },
+    ...(row && { relay: {
+      bodyId, parentBodyId: row.parentBodyId, radiusM: row.radiusM,
+      gravitationalParameter: row.gravitationalParameter, atmosphereHeightM: row.atmosphereHeightM,
+      sphereOfInfluenceM: row.sphereOfInfluenceM, sourceId: 'commnet-kcalbeloh-bodies',
+    } }),
+  }] as const]
+}))
 
-export const relayBodyPresets = [...references.values()].flatMap(reference => reference.relay ? [reference.relay] : [])
+export const relayBodyPresets = [stockFacts, opmFacts, rssFacts, kcalbelohFacts].flatMap(facts =>
+  [...facts.values()].flatMap(reference => reference.relay ? [reference.relay] : []),
+)
 
-const reviewedPacks = new Map(planetPacks.map(pack => [pack.id, {
-  pack,
-  composition: builtInConfigurations.find(configuration => configuration.pack.id === pack.id),
-  bodies: new Map(pack.bodies.map(body => [body.id, body])),
-}]))
+const baseFacts = new Map([
+  ['stock', stockFacts],
+  ['opm', new Map([...stockFacts, ...opmFacts])],
+  ['rss', rssFacts],
+])
+const reviewedPacks = new Map(planetPacks.map(pack => {
+  const composition = builtInConfigurations.find(configuration => configuration.pack.id === pack.id)
+  const basePackId = composition?.basePackId ?? pack.id
+  const addons = composition?.addons ?? []
+  const base = baseFacts.get(basePackId)
+  const facts = addons.includes('Kcalbeloh') ? new Map([...(base ?? []), ...kcalbelohFacts]) : base
+  return [pack.id, { pack, configuration: { id: pack.id, basePackId, addons }, facts, bodies: new Map(pack.bodies.map(body => [body.id, body])) }]
+}))
 
 export function createPlanetaryReferenceResolver(pack: PlanetPack) {
   const bodies: ReadonlyMap<string, CelestialBody> = new Map(pack.bodies.map(body => [body.id, body]))
-  const configuration = reviewedPacks.get(pack.id)
+  const reviewed = reviewedPacks.get(pack.id)
 
   function matches(body: CelestialBody, reviewed: ReadonlyMap<string, CelestialBody>, checkPhysicalFlags: boolean): boolean {
     let candidate: CelestialBody | undefined = body
@@ -103,9 +115,9 @@ export function createPlanetaryReferenceResolver(pack: PlanetPack) {
   function resolve(bodyId: string): ReferenceResult {
     const body = bodies.get(bodyId)
     if (!body) return { status: 'unavailable', reason: 'unknown-body' }
-    if (!configuration) return { status: 'unavailable', reason: 'unreviewed-pack' }
-    if (!matches(body, configuration.bodies, false)) return { status: 'unavailable', reason: 'incompatible-body' }
-    const reference = references.get(referenceKey(bodyId, body.parentId))
+    if (!reviewed) return { status: 'unavailable', reason: 'unreviewed-pack' }
+    if (!matches(body, reviewed.bodies, false)) return { status: 'unavailable', reason: 'incompatible-body' }
+    const reference = reviewed.facts?.get(referenceKey(bodyId, body.parentId))
     return reference ? { status: 'available', reference } : { status: 'unavailable', reason: 'missing-reference' }
   }
 
@@ -117,11 +129,12 @@ export function createPlanetaryReferenceResolver(pack: PlanetPack) {
   /** A structural match can suggest local relay values for explicit use. */
   function matchingRelayPreset(bodyId: string) {
     const body = bodies.get(bodyId)
-    if (configuration || !body) return undefined
-    const preset = references.get(referenceKey(bodyId, body.parentId))?.relay
-    if (!preset) return undefined
-    const match = [...reviewedPacks.values()].find(candidate => matches(body, candidate.bodies, true))
-    return match && { preset, pack: match.pack }
+    if (reviewed || !body) return undefined
+    const key = referenceKey(bodyId, body.parentId)
+    for (const candidate of reviewedPacks.values()) {
+      const preset = candidate.facts?.get(key)?.relay
+      if (preset && matches(body, candidate.bodies, true)) return { preset, pack: candidate.pack }
+    }
   }
 
   function commonCenterOrbit(bodyId: string) {
@@ -138,7 +151,7 @@ export function createPlanetaryReferenceResolver(pack: PlanetPack) {
     return { body, parent, semiMajorAxisM, eccentricity, source: orbit.reference.source, center: center.reference }
   }
 
-  return { bodies, configuration, resolve, relayPreset, matchingRelayPreset, commonCenterOrbit }
+  return { bodies, configuration: reviewed?.configuration, resolve, relayPreset, matchingRelayPreset, commonCenterOrbit }
 }
 
 export type PlanetaryReferenceResolver = ReturnType<typeof createPlanetaryReferenceResolver>
