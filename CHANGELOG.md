@@ -4,6 +4,7 @@
 
 - Make the Privacy section easier to read with consistent text styling. Shorten maneuver breakdown tooltips and accessible descriptions to clarify the source of each Delta-V estimate. [#96](https://github.com/AntonioToni/ksp-deltav/issues/96)
 - Improve the Planet packs dialog on desktop and mobile. Highlight the active configuration, clarify when wormhole changes take effect, and make JSON import and export easier to find. [#97](https://github.com/AntonioToni/ksp-deltav/issues/97)
+- Update the minimatch development dependency from 11.0.9 to 11.0.12 to incorporate upstream security fixes. [#101](https://github.com/AntonioToni/ksp-deltav/pull/101)
 
 ## 1.2.0 — 5 December 2026
 
