@@ -65,9 +65,9 @@ export function createPortraitMap(pack: PlanetPack, hubId: string | undefined): 
   for (const body of pack.bodies) {
     const nodes = pack.nodes.filter(node => node.bodyId === body.id)
     if (!nodes.length) continue
-    const branch = schematic[body.id.split(':').at(-1)!]
-    if (!branch || nodes.some(node => !stateOrder.includes(node.kind))) return
-    const [column, elevation, direction] = branch
+    const shortId = body.id.split(':').at(-1)!
+    if (!Object.hasOwn(schematic, shortId) || nodes.some(node => !stateOrder.includes(node.kind))) return
+    const [column, elevation, direction] = schematic[shortId]!
     const step = directions[direction]
     nodes.sort((a, b) => stateOrder.indexOf(a.kind) - stateOrder.indexOf(b.kind))
     nodes.forEach((node, i) => nodePositions.set(node.id, { x: (column + i * step.x) * pitch, y: (-elevation + i * step.y) * pitch }))

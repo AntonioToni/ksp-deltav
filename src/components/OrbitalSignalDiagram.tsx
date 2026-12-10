@@ -140,7 +140,9 @@ export default function OrbitalSignalDiagram({ input, sweep, nameA, nameB, color
           if (!screenTransform) return
           const clicked = new DOMPoint(event.clientX, event.clientY).matrixTransform(screenTransform.inverse())
           const nearest = sweep.samples.flatMap(sample => {
-            const position = input.sweepBodyId ? sample.bodyPositions[input.sweepBodyId] : sample.pointB
+            const sweepId = input.sweepBodyId
+            const position = sweepId === undefined ? sample.pointB
+              : Object.hasOwn(sample.bodyPositions, sweepId) ? sample.bodyPositions[sweepId] : undefined
             return position ? [{ sample, projected: point(position) }] : []
           })
             .sort((left, right) => Math.hypot(left.projected.x - clicked.x, left.projected.y - clicked.y) - Math.hypot(right.projected.x - clicked.x, right.projected.y - clicked.y))[0]

@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { getSignalOrbitalCatalog } from '../src/data/signalOrbitalCatalog'
 import { stockPack } from '../src/data/stock'
 import { calculateOrbitalSignal } from '../src/utils/orbitalSignals'
+import type { PlanetPack } from '../src/types/planner'
 
 const planner = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })
 const signals = (page: Page) => planner(page).getByTestId('interplanetary-planner')
@@ -361,13 +362,19 @@ test('preserves Advanced orbital edits in Basic and restores the pinned data wit
   await expect(combo(page, 'Radio setup')).toHaveText('Stock CommNet')
 })
 
-test('keeps missing custom-pack data unknown and offers exact distance entry without invented orbits', async ({ page }) => {
-  const pack = JSON.parse(await readFile('docs/examples/custom-pack.json', 'utf8')) as { name: string }
+async function importSignalsPack(page: Page, pack: PlanetPack) {
   await page.getByRole('button', { name: 'Custom planet packs & add-ons', exact: true }).click()
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Custom packs', exact: true }).click()
-  await manager.getByLabel('Import planet pack', { exact: true }).setInputFiles({ name: 'orbital-missing.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)) })
+  await manager.getByLabel('Import planet pack', { exact: true }).setInputFiles({
+    name: 'signals-pack.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)),
+  })
   await manager.getByRole('button', { name: `Use ${pack.name}`, exact: true }).click()
+}
+
+test('keeps missing custom-pack data unknown and offers exact distance entry without invented orbits', async ({ page }) => {
+  const pack = JSON.parse(await readFile('docs/examples/custom-pack.json', 'utf8')) as PlanetPack
+  await importSignalsPack(page, pack)
   await openSignals(page)
   await expect(metric(page, 'signal-strength')).toHaveCount(0)
   await expect(metric(page, 'signals-orbit-diagram')).toHaveCount(0)
@@ -379,6 +386,77 @@ test('keeps missing custom-pack data unknown and offers exact distance entry wit
   await expect(metric(page, 'signal-strength')).toHaveText('84.38%')
   await expect(metric(page, 'signals-orbit-diagram')).toHaveCount(0)
   await expect(metric(page, 'signals-strength-chart')).toHaveCount(0)
+})
+
+test('keeps authored body IDs distinct from orbital editor endpoint shortcuts', async ({ page }) => {
+  const pack = JSON.parse(await readFile('docs/examples/custom-pack.json', 'utf8')) as PlanetPack
+  const moon = pack.bodies.find(body => body.id === 'example:pebble')!
+  pack.bodies.push({ ...moon, id: 'a', name: 'Authored A' }, { ...moon, id: 'b', name: 'Authored B' })
+  await importSignalsPack(page, pack)
+  await openSignals(page)
+  await modeGroup(page).getByRole('button', { name: 'Advanced', exact: true }).click()
+  await choose(page, 'Signal geometry', 'Actual orbits')
+  await choose(page, 'Planet A', 'Haven')
+  await choose(page, 'Planet B', 'Pebble')
+  await openDetails(page, 'Orbital elements and overrides')
+
+  await choose(page, 'Orbital data body', 'Authored A')
+  await field(page, 'Eccentricity').fill('0')
+  await choose(page, 'Orbital data body', 'A · Haven')
+  await expect(field(page, 'Eccentricity')).toHaveValue('')
+  await choose(page, 'Orbital data body', 'Authored B')
+  await field(page, 'Reference epoch').fill('0')
+  await choose(page, 'Orbital data body', 'B · Pebble')
+  await expect(field(page, 'Reference epoch')).toHaveValue('')
+  await choose(page, 'Orbital data body', 'Authored A')
+  await expect(field(page, 'Eccentricity')).toHaveValue('0')
+  await planner(page).getByRole('button', { name: 'Restore this body', exact: true }).click()
+  await expect(field(page, 'Eccentricity')).toHaveValue('')
+  await choose(page, 'Orbital data body', 'Authored B')
+  await expect(field(page, 'Reference epoch')).toHaveValue('0')
+  await planner(page).getByRole('button', { name: 'Restore all orbital data', exact: true }).click()
+  await expect(field(page, 'Reference epoch')).toHaveValue('')
+})
+
+test('edits and clears orbit settings for an imported body with a property-name ID', async ({ page }) => {
+  const pack = JSON.parse(await readFile('docs/examples/custom-pack.json', 'utf8')) as PlanetPack
+  const planet = pack.bodies.find(body => body.id === pack.transferHubBodyId)!
+  pack.bodies.push({ ...planet, id: 'constructor', name: 'Outer planet' })
+  await importSignalsPack(page, pack)
+  await openSignals(page)
+  await modeGroup(page).getByRole('button', { name: 'Advanced', exact: true }).click()
+  await choose(page, 'Signal geometry', 'Actual orbits')
+  await choose(page, 'Planet A', 'Outer planet')
+  await choose(page, 'Planet B', 'Pebble')
+  await expect(combo(page, 'Planet A')).toHaveText('Outer planet')
+
+  await openDetails(page, 'Orbital elements and overrides')
+  await choose(page, 'Orbital data body', 'A · Outer planet')
+  const restore = planner(page).getByRole('button', { name: 'Restore this body', exact: true })
+  await expect(restore).toBeDisabled()
+  await expect(field(page, 'Eccentricity')).toHaveValue('')
+  await field(page, 'Eccentricity').fill('0')
+  await expect(restore).toBeEnabled()
+  await expect(field(page, 'Eccentricity')).toHaveValue('0')
+  await restore.click()
+  await expect(restore).toBeDisabled()
+  await expect(field(page, 'Eccentricity')).toHaveValue('')
+
+  await openSignalSimulation(page)
+  await choose(page, 'Orbit to sweep', 'Pebble around Haven')
+  await openDetails(page, 'Set fixed orbital angles')
+  const angle = field(page, 'Outer planet around Ember')
+  await expect(angle).toHaveValue('')
+  await angle.fill('0')
+  await expect(angle).toHaveValue('0')
+  await angle.fill('')
+  await expect(angle).toHaveValue('')
+
+  await choose(page, 'Signal geometry', 'Manual link distance')
+  await field(page, 'Link distance').fill('25')
+  await expect(metric(page, 'signal-strength')).toHaveText('84.38%')
+  await planner(page).getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Custom planet packs & add-ons', exact: true })).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('uses the RSS Earth epoch and leap-day calendar for exact universal-time entry', async ({ page }) => {

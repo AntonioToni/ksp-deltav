@@ -137,8 +137,8 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
   const [referenceAngle, setReferenceAngle] = useState('0')
   const [positionBDraft, setPositionBDraft] = useState<string | null>(null)
   const [sweepBodyId, setSweepBodyId] = useState('')
-  const [fixedAngles, setFixedAngles] = useState<Record<string, string>>({})
-  const [orbitalDrafts, setOrbitalDrafts] = useState<OrbitalOverrideDrafts>({})
+  const [fixedAngles, setFixedAngles] = useState<ReadonlyMap<string, string>>(() => new Map())
+  const [orbitalDrafts, setOrbitalDrafts] = useState<OrbitalOverrideDrafts>(() => new Map())
   const [orbitalEditorSelection, setOrbitalEditorSelection] = useState('a')
   const [occlusionFactor, setOcclusionFactor] = useState('1')
   const [savedADraft, setADraft] = useState<EndpointDraft>(defaultLoadout)
@@ -188,8 +188,10 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
     ? hierarchySweepOrbits(bodies, hasRelays ? pathIds : [selectedAId, selectedBId]) : [],
   [reference, bodies, hasRelays, pathIds, selectedAId, selectedBId])
   const sweepOrbit = sweepOrbits.find(orbit => orbit.id === sweepBodyId) ?? sweepOrbits[0]
-  const fixedTrueAnomaliesDeg = useMemo(() => Object.fromEntries(sweepOrbits.flatMap(({ id }) =>
-    id !== sweepOrbit?.id && fixedAngles[id]?.trim() ? [[id, numeric(fixedAngles[id]!)]] : [])), [sweepOrbits, sweepOrbit, fixedAngles])
+  const fixedTrueAnomaliesDeg = useMemo(() => Object.fromEntries(sweepOrbits.flatMap(({ id }) => {
+    const angle = fixedAngles.get(id)
+    return id !== sweepOrbit?.id && angle !== undefined && angle.trim() !== '' ? [[id, numeric(angle)]] : []
+  })), [sweepOrbits, sweepOrbit, fixedAngles])
   const powerA = endpointA.status === 'success' ? Number(endpointA.power) : NaN
   const powerB = endpointB.status === 'success' ? Number(endpointB.power) : NaN
   const numericRange = numeric(rangeMultiplier)
@@ -286,7 +288,7 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
   })
   const firstMissing = missingEndpoints[0]
   const restoreRadio = getRadioProfile(getKerbalismRadioProfileId(radioId))
-  const advancedSettingsActive = geometry !== 'actual' || Object.keys(orbitalDrafts).length > 0 || numeric(referenceAngle) !== 0
+  const advancedSettingsActive = geometry !== 'actual' || orbitalDrafts.size > 0 || numeric(referenceAngle) !== 0
     || numeric(referenceUT) !== 0 || numeric(rangeMultiplier) !== 1 || numeric(occlusionFactor) !== 1
     || (opmDsnActive || radio.pbc === true && numeric(dsnModifier) !== 1) && [aDraft.selection, bDraft.selection].some(selection => selection.startsWith('dsn:'))
     || radio.kerbalism === true && advancedRadioSettingsActive
@@ -419,7 +421,7 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
     orbitalPositions={independentOrbitalPositions ? { nameA: names.a, nameB: names.b, positionB, onChange: changeOrbitalPosition } : undefined}
     sweep={sweep} path={hasRelays} pathReferenceName={hasRelays ? names[pathPhaseAnchor] : undefined}
     hierarchy={sweepOrbit ? { options: sweepOrbits, selected: sweepOrbit.id, onSelect: setSweepBodyId, angles: fixedAngles,
-      onAngle: (id, value) => setFixedAngles(previous => ({ ...previous, [id]: value })) } : undefined} circular={geometry === 'reference' || geometry === 'manual'} manualOrbits={geometry === 'manual'} />
+      onAngle: (id, value) => setFixedAngles(previous => new Map(previous).set(id, value)) } : undefined} circular={geometry === 'reference' || geometry === 'manual'} manualOrbits={geometry === 'manual'} />
   function bodyField(endpoint: 'a' | 'b') {
     const role = endpoint === receivingEndpoint ? 'Receiver' : 'Transmitter'
     const label = `${role} body`
@@ -738,8 +740,13 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
           {radio.kerbalism && dampingControls}
           {radio.kerbalism && rateControls}
           {geometry === 'actual' && <OrbitalElementsEditor bodies={overridden.bodies} bodyAId={aId} bodyBId={bId} drafts={orbitalDrafts} selection={orbitalEditorSelection} onSelectionChange={setOrbitalEditorSelection}
-            onChange={(id, key, value) => setOrbitalDrafts(previous => ({ ...previous, [id]: { ...previous[id], [key]: value } }))}
-            onRestore={id => setOrbitalDrafts(previous => { if (!id) return {}; const next = { ...previous }; delete next[id]; return next })} />}
+            onChange={(id, key, value) => setOrbitalDrafts(previous => new Map(previous).set(id, { ...previous.get(id), [key]: value }))}
+            onRestore={id => setOrbitalDrafts(previous => {
+              if (id === undefined) return new Map()
+              const next = new Map(previous)
+              next.delete(id)
+              return next
+            })} />}
         </Stack>
         {!manualLink && <Box component="details" data-testid="signal-simulation" open={simulate} onToggle={event => setSimulate(event.currentTarget.open)} sx={signalDisclosurePanel}>
           <Box component="summary">Simulate specific orbital positions</Box>

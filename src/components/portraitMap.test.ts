@@ -8,6 +8,7 @@ import { mapModeForViewport, mapViewportFit, phoneOverviewMode } from './mapView
 import { mapUnderpasses, segmentCrossing } from './mapCrossings'
 import { atmosphericArrowIcon } from './atmosphericArrowStyle'
 import { getAerobrakingEdges } from '../utils/aerobraking'
+import { createPortraitMap } from './portraitMap'
 
 function distanceFromBand(point: Point, from: Point, to: Point) {
   const dx = to.x - from.x, dy = to.y - from.y
@@ -30,6 +31,14 @@ function overlappingBands(a: Point, b: Point, c: Point, d: Point) {
 }
 
 describe('phone planetary schematics', () => {
+  it('only uses authored schematic branches', () => {
+    const bodyId = 'test:constructor'
+    const body = { ...stockPack.bodies.find(body => body.id === 'stock:mun')!, id: bodyId }
+    const node = { id: 'test:moon:orbit', bodyId, kind: 'orbit' as const, label: 'Test moon orbit' }
+    const pack = { ...stockPack, bodies: [...stockPack.bodies, body], nodes: [...stockPack.nodes, node] }
+    expect(createPortraitMap(pack, 'stock:kerbin:encounter')).toBeUndefined()
+  })
+
   it.each([stockPack, opmPack, rssPack])('keeps every $id state and transfer on the map', pack => {
     const layout = createMapLayout(pack, 'phone')
     expect(layout.presentation).toBe('branching')

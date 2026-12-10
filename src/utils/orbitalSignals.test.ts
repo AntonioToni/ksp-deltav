@@ -50,6 +50,21 @@ describe('orbital signal geometry', () => {
     expect(actual.dampedStrength).toBeCloseTo(legacy.dampedStrength, 14)
     expect(actual.linkStatus).toBe(legacy.linkStatus)
   })
+  it('keeps orbital positions and clearance entries independent of object properties', () => {
+    const keyedBodies = [
+      bodies[0]!, { ...bodies[1]!, id: 'constructor' }, bodies[2]!,
+      { id: 'toString', parentBodyId: 'star', radiusM: 10 },
+    ]
+    const input = { ...base, bodies: keyedBodies, bodyAId: 'constructor', sweepBodyId: 'b', utS: 25 }
+    const timed = success(input)
+    expect(timed.bodyPositions.constructor).toMatchObject({ x: expect.closeTo(0, 5), y: 1e9 })
+    const fixed = success({ ...input, fixedTrueAnomaliesDeg: { constructor: 0 } })
+    expect(fixed.bodyPositions.constructor).toEqual({ x: 1e9, y: 0, z: 0 })
+    expect(fixed.bodyPositions.toString).toBeUndefined()
+    expect(fixed.occluderClearancesM?.toString).toBeUndefined()
+    expect(fixed.uncheckedBodyIds).toContain('toString')
+  })
+
   it('uses inclined three-dimensional distance and blocking rather than the projection', () => {
     const inclined = bodies.map(body => body.id === 'b' ? { ...body, orbit: orbit(2e9, { inclinationDeg: 90, argumentOfPeriapsisDeg: 90 }) } : body)
     const result = success({ ...base, bodies: inclined, phaseDeg: 0 })
