@@ -51,6 +51,11 @@ A region can contain up to 100 body IDs. Text and collection limits are also
 checked to keep imported data manageable. Large systems use the automatic
 schematic layout, so concise names and regional views help readability.
 
+The [planetary compatibility contract](DEVELOPMENT.md#planetary-configuration-compatibility)
+uses a versioned fingerprint of validated planning data. Two files with the
+same pack ID and author version can carry different planning data. The existing
+file format and import validation apply when checking pack compatibility.
+
 ## Working example
 
 Download the [example JSON](examples/custom-pack.json) using GitHub's **Raw**

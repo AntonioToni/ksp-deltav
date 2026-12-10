@@ -25,9 +25,13 @@ export function orbitalDraftValue(body: OrbitalBody, key: keyof OrbitalElements,
 
 export function validOrbitalDraft(key: keyof OrbitalElements, text: string): boolean {
   const value = text.trim() === '' ? NaN : Number(text)
-  if (!Number.isFinite(value)) return false
   const scale = orbitalElementFields.find(field => field.key === key)!.scale
-  if (!Number.isFinite(value * scale)) return false
+  return validOrbitalOverrideValue(key, value * scale)
+}
+
+/** Validate a single override in the units of OrbitalElements. */
+export function validOrbitalOverrideValue(key: keyof OrbitalElements, value: unknown): value is number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return false
   if (key === 'semiMajorAxisM' || key === 'periodS') return value > 0
   if (key === 'eccentricity') return value >= 0 && value < 1
   if (key === 'inclinationDeg') return value >= 0 && value <= 180

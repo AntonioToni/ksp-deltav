@@ -288,6 +288,101 @@ moon systems; optional presets can refine presentation. Add data, topology,
 routing, and layout checks for the new pack. See the [data guide](DATA.md) before
 changing reference figures.
 
+## Planetary configuration compatibility
+
+The [compatibility API](../src/utils/planetaryCompatibility.ts) supplies the
+planetary part of the future plan contract in [#24](https://github.com/AntonioToni/ksp-deltav/issues/24).
+It takes plain data and reports compatibility without attaching a saved plan to
+the current planner. Live pack switching keeps its existing rules.
+
+1. Call `preparePlanetaryCompatibility` for the exact built-in configuration
+   ID, or pass custom pack JSON through its custom input. The custom path uses
+   the normal [pack importer](CUSTOM_PACKS.md), including the 1 MiB file limit,
+   collection limits, and topology validation, before computing a fingerprint.
+   The pack's author-supplied version is descriptive.
+2. Record the prepared `identity` and `version: 1` in
+   `PlanetaryRequirements`. Capture every body, state, and connection the
+   plan uses through the prepared context. Keep the whole record returned by
+   each accessor. State identity includes its full ID, associated body, kind,
+   and altitude in km. Connection identity includes both state records, the
+   directed maneuver kinds, and the source ID. Record both directions of each
+   allowance in m/s. A value of `null` leaves that direction unpriced and zero
+   is an explicit budget.
+3. Before applying a plan, prepare the installed or supplied pack and pass it
+   with the expected requirements to `checkPlanetaryCompatibility`. The ID
+   and kind must match exactly, including Kcalbeloh's wormhole-specific IDs.
+   The result identifies data changes at pack level and returns issue codes,
+   item IDs and paths for invalid, unavailable, or incompatible references.
+   Use those issues to explain the mismatch and let the user choose a recovery
+   path. Inspecting a pack neither imports nor replaces it. Normal import and
+   duplicate-ID checks still apply even when a fingerprint matches.
+
+For Network and Deployment, `physicalReference` captures the reviewed
+built-in preset and the expected values. For edited or manual settings,
+including an explicitly adopted custom-pack preset, record a physical
+requirement in `effective` mode with the full effective inputs. Store radius,
+atmosphere height and optional SOI in metres, and gravitational parameter in
+m³/s². On restore, apply those values directly. An omitted SOI stays unknown
+and an atmosphere height of zero stays zero. Preset provenance can be recorded
+separately for display.
+
+For Signals, use `orbitalReference` to capture a body's reference context.
+Attach any partial `OrbitalElements` overrides in their internal units
+(metres, degrees, radians for mean anomaly, and seconds), and any fixed true
+anomaly in degrees. Omit an untouched field. A finite zero is explicit where
+the field permits it. The contract checks context and numeric validity.
+The existing Signals engine still determines which geometries a complete
+configuration can calculate and when manual distance is needed. A custom
+reference context can describe an absence of reviewed orbital facts.
+
+### Fingerprints in version 1
+
+Both fingerprints use SHA-256 via Web Crypto in a secure context. The input
+is the UTF-8 bytes of the versioned prefix followed by compact
+`JSON.stringify` output of the fixed tuples below. The result uses the same
+prefix followed by 64 lowercase hex characters. JSON whitespace, input key
+order, equivalent number spellings, and the sign of zero have no effect.
+IDs are exact strings and retain their namespaces and case.
+
+The `planet-pack-v1:sha256:` payload is the following ordered tuple.
+
+| Position | Value or row fields in order |
+| --- | --- |
+| 1–2 | Pack ID, transfer hub body ID or null |
+| 3 | Bodies with ID, parent ID or null, kind, surface flag, atmosphere flag, and effective atmospheric braking eligibility |
+| 4 | States with ID, body ID, kind, and altitude in km or null |
+| 5 | Maneuvers with ID, from, to, kind, budget in m/s, source ID, and direct-transfer flag |
+| 6 | Unpriced connections with ID, from, to, forward kind, reverse kind, and source ID |
+| 7 | Sources with ID and declared budget type or null, sorted by ID using code-unit order |
+
+Body, state, maneuver and connection arrays retain their order so changes
+that can affect default selections, routing tie breaks or allowance order are
+visible. Omitted connections equal an empty array. An omitted direct-transfer
+flag equals false. Atmospheric braking eligibility follows the current body kind,
+atmosphere and opt-out flag. Labels, names, descriptions, source URLs and
+titles, assumptions, colors, map regions, data notices, author versions and
+unsupported fields are excluded. The fingerprint still covers all planning
+data in the pack, so a change outside the selected route can block automatic
+restoration.
+
+The `planet-references-v1:sha256:` payload contains the pack ID, Signals
+calendar and epoch year, rows sorted by full body ID, selectable Signals IDs
+sorted by full ID, and Kerbalism home-orbit radius or null. Each row contains
+the full ID, parent ID, kind, Signals radius and GM, the eight orbital fields
+in `orbitalFields` order, and the four local relay inputs in
+`physicalFields` order or null if no preset is available. Missing numeric facts
+use null. This digest uses the reviewed resolver and the Signals projection,
+including configuration-specific reference values and period policies. It
+changes when those facts change even if the built-in ID and maneuver budgets
+stay the same. Reference source display text and calculation-engine code are
+outside the hashes. Version future changes to either projection instead of
+reinterpreting old hashes.
+
+The contract covers planetary dependencies, so #24 still owns full snapshot
+size limits, migration and serialization, and validation of mission, radio,
+and other inputs. Recalculate outputs after a successful restore. A hash is
+for compatibility and provides no attestation of pack accuracy or authenticity.
+
 ## Direct interplanetary estimates
 
 `directTransfers.ts` augments Stock, OPM, and reviewed RSS states with complete
