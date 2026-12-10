@@ -10,6 +10,14 @@ export interface ConnectionAllowance {
 
 export type ConnectionPlan = readonly ConnectionAllowance[]
 
+export function isConnectionAllowanceCost(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1_000_000
+}
+
+export function connectionAllowanceEdgeId(connectionId: string, direction: 'forward' | 'reverse'): string {
+  return `allowance:${connectionId}:${direction}`
+}
+
 /** Add only explicitly entered directional costs to an otherwise immutable graph. */
 export function applyConnectionAllowances(graph: PlannerGraph, pack: PlanetPack, plan: ConnectionPlan): {
   graph: PlannerGraph
@@ -35,7 +43,7 @@ export function applyConnectionAllowances(graph: PlannerGraph, pack: PlanetPack,
     for (const direction of ['forward', 'reverse'] as const) {
       const value = row[direction]
       if (value === null) continue
-      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1_000_000) {
+      if (!isConnectionAllowanceCost(value)) {
         throw new RangeError('Connection allowances must be null or a finite value from 0 to 1,000,000 m/s.')
       }
       const from = direction === 'forward' ? connection.from : connection.to
@@ -43,7 +51,7 @@ export function applyConnectionAllowances(graph: PlannerGraph, pack: PlanetPack,
       if (!graph.nodes.has(from) || !graph.nodes.has(to) || !graph.adjacency.has(from)) {
         throw new RangeError('The graph is missing a connection endpoint.')
       }
-      const id = `allowance:${connection.id}:${direction}`
+      const id = connectionAllowanceEdgeId(connection.id, direction)
       if (usedEdgeIds.has(id)) throw new RangeError('The graph already contains a connection allowance edge.')
       usedEdgeIds.add(id)
       edges.push({
