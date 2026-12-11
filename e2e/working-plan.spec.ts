@@ -272,3 +272,59 @@ test('native revision transactions allow one winner and keep a stale writer from
   expect(result.removed).toMatchObject({ status: 'saved', entry: { value: { draft: null } } })
   expect(result.resurrected).toEqual({ status: 'conflict', entry: result.removed.entry })
 })
+
+test('keeps edits paused when the saved plan is cleared between conflict and Load', async ({ page }) => {
+  await page.goto('./')
+  await node(page, 'stock:kerbin:surface').press('Enter')
+  await expect.poll(async () => (await access(page))?.draft.inputs.mission.startId).toBe('stock:kerbin:surface')
+  const baseline = (await access(page))!
+  await access(page, { ...baseline, revision: 'newer' })
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  const load = page.getByRole('button', { name: 'Load saved plan', exact: true })
+  await expect(load).toBeVisible()
+  await node(page, 'stock:mun:surface').press('Enter')
+  await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
+
+  const cleared = { ...baseline, revision: 'cleared', draft: null }
+  await access(page, cleared)
+  await load.click()
+  await expect(page.getByText(/There is no saved working plan to load/)).toBeVisible()
+  await expect(load).toHaveCount(0)
+  await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
+  expect(await access(page)).toEqual(cleared)
+
+  await page.getByRole('button', { name: 'Replace saved plan with this one' }).click()
+  await expect.poll(async () => (await access(page))?.draft?.inputs.mission.endId).toBe('stock:mun:surface')
+})
+
+test('retries an interrupted startup verification without overwriting the saved plan', async ({ page }) => {
+  await fixture(page)
+  const { draft } = await page.evaluate(() => window.planningFixture.working('opm', 'mission'))
+  const baseline = envelope(draft)
+  await access(page, baseline)
+  await page.addInitScript(() => {
+    const open = IDBObjectStore.prototype.openCursor
+    let reads = 0
+    IDBObjectStore.prototype.openCursor = function (...args) {
+      const cursor = open.apply(this, args)
+      if (this.name === 'working' && ++reads === 2) {
+        IDBObjectStore.prototype.openCursor = open
+        cursor.addEventListener('success', () => this.transaction.abort(), { once: true })
+      }
+      return cursor
+    }
+  })
+  await page.goto('./')
+  await expect(page.getByText(/The local save was interrupted/)).toBeVisible()
+  for (const id of ['stock:kerbin:surface', 'stock:mun:surface']) await node(page, id).press('Enter')
+  await page.getByRole('button', { name: 'Retry local save' }).click()
+  const load = page.getByRole('button', { name: 'Load saved plan', exact: true })
+  await expect(load).toBeVisible()
+  await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
+  expect(await access(page)).toEqual(baseline)
+
+  await load.click()
+  await expect(page.getByRole('button', { name: 'OPM', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('route-total')).toHaveCount(0)
+  expect(await access(page)).toEqual(baseline)
+})

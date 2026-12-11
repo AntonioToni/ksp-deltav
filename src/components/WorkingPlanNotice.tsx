@@ -12,7 +12,9 @@ export default function WorkingPlanNotice({ status, onLoad, onKeep, onRetry }: P
   switch (status.kind) {
     case 'conflict':
       return <Alert severity="warning">
-        The saved plan changed in another tab. Your edits are still in this tab.
+        {status.canLoad
+          ? 'The saved working plan needs your review. Your current plan is still in this tab.'
+          : 'There is no saved working plan to load. Your current plan is still in this tab.'}
         <Stack direction="row" sx={{ flexWrap: 'wrap', gap: .5, mt: .5 }}>
           {status.canLoad && <Button size="small" onClick={onLoad}>Load saved plan</Button>}
           <Button size="small" onClick={onKeep}>Replace saved plan with this one</Button>

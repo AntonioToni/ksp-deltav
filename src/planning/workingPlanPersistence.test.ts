@@ -154,6 +154,74 @@ describe('working plan coordination', () => {
     expect(notified).not.toHaveBeenCalled()
   })
 
+  it.each([
+    { target: 'removed', dirty: false },
+    { target: 'removed', dirty: true },
+    { target: 'tombstoned', dirty: false },
+    { target: 'tombstoned', dirty: true },
+  ])('keeps the in-memory plan when a load target is $target (dirty=$dirty)', async ({ target, dirty }) => {
+    const { controller, edit, remote, repo, status, store, notified } = fixture(record(await draft(stockPack, 10)))
+    await controller.start()
+    remote(record(await draft(stockPack, 30)))
+    await controller.check()
+    expect(status()).toEqual({ kind: 'conflict', canLoad: true })
+    if (dirty) edit(20)
+    const missing = target === 'removed' ? empty : record(null)
+    remote(missing)
+
+    await controller.load()
+    expect(store.getState().mission.redundancy).toBe(dirty ? 20 : 10)
+    if (!dirty) edit(25)
+    controller.flush()
+    expect(await repo.read()).toEqual(missing)
+    expect(repo.write).not.toHaveBeenCalled()
+    expect(notified).not.toHaveBeenCalled()
+    expect(status()).toEqual({ kind: 'conflict', canLoad: false })
+
+    controller.keep()
+    await vi.waitFor(() => expect(notified).toHaveBeenCalledTimes(1))
+    expect(repo.write).toHaveBeenCalledExactlyOnceWith(missing, expect.objectContaining({
+      inputs: expect.objectContaining({ mission: expect.objectContaining({ redundancy: dirty ? 20 : 25 }) }),
+    }))
+  })
+
+  it.each(['validation', 'verification read'])('requires a decision after a transient startup %s failure', async step => {
+    const baseline = record(await draft(stockPack, 30))
+    const error = new DOMException('temporary failure', 'InvalidStateError')
+    const validate = vi.fn(validatePlanningSnapshot)
+    const { controller, edit, repo, status, store, notified } = fixture(baseline, { validate })
+    if (step === 'validation') validate.mockRejectedValueOnce(error)
+    else vi.mocked(repo.read).mockResolvedValueOnce(baseline).mockRejectedValueOnce(error)
+    await controller.start()
+    expect(status()).toEqual({ kind: 'warning', problem: 'unavailable' })
+    edit(20)
+
+    await controller.retry()
+    expect(store.getState().mission.redundancy).toBe(20)
+    expect(await repo.read()).toEqual(baseline)
+    expect(repo.write).not.toHaveBeenCalled()
+    expect(notified).not.toHaveBeenCalled()
+    expect(status()).toEqual({ kind: 'conflict', canLoad: true })
+
+    await controller.load()
+    expect(store.getState().mission.redundancy).toBe(30)
+    expect(status()).toEqual({ kind: 'saved' })
+    expect(repo.write).not.toHaveBeenCalled()
+  })
+
+  it('can retry a lost connection against a previously hydrated revision', async () => {
+    const baseline = record(await draft(stockPack, 10))
+    const { controller, edit, repo, status, notified } = fixture(baseline)
+    vi.mocked(repo.write).mockRejectedValueOnce(new DOMException('connection closed', 'InvalidStateError'))
+    await controller.start()
+    edit(20)
+    await vi.waitFor(() => expect(status()).toEqual({ kind: 'warning', problem: 'unavailable' }))
+    expect(await repo.read()).toEqual(baseline)
+    await controller.retry()
+    await vi.waitFor(() => expect(notified).toHaveBeenCalledTimes(1))
+    expect((await repo.read()).value).toMatchObject({ draft: { inputs: { mission: { redundancy: 20 } } } })
+  })
+
   it.each(['QuotaExceededError', 'AbortError'])('keeps the previous revision through %s and permits retry', async name => {
     const baseline = record(await draft())
     const { controller, repo, edit, status, notified } = fixture(baseline)

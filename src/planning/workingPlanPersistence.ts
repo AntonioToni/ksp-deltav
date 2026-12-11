@@ -41,7 +41,9 @@ export function createWorkingPlanPersistence({
   capture = captureWorkingDraft, validate = validatePlanningSnapshot,
 }: Options) {
   let repository: WorkingRepository | undefined
-  let base: WorkingRead | undefined
+  // Recovery can display an observed revision before it is safe to autosave against it.
+  let observed: WorkingRead | undefined
+  let writeBaseline: WorkingRead | undefined
   let paused = true
   let restoring = false
   let disposed = false
@@ -60,7 +62,8 @@ export function createWorkingPlanPersistence({
   function conflict(entry: WorkingRead) {
     paused = true
     cancelTimer()
-    base = entry
+    observed = entry
+    writeBaseline = undefined
     const record = readWorkingRecord(entry.value)
     status({ kind: 'conflict', canLoad: entry.present && record?.draft !== null })
   }
@@ -75,6 +78,7 @@ export function createWorkingPlanPersistence({
     try {
       await saving
       if (obsolete()) return
+      if (mode !== 'retry') writeBaseline = undefined
       if (!repository) {
         const opened = await open()
         if (obsolete()) { opened.close(); return }
@@ -82,36 +86,39 @@ export function createWorkingPlanPersistence({
       }
       const entry = await repository.read()
       if (obsolete()) return
-      const previous = base
-      base = entry
-      if (mode === 'retry' && dirty && previous && sameWorkingRevision(previous, entry)) {
+      const previous = observed
+      observed = entry
+      if (mode === 'retry' && dirty && writeBaseline && sameWorkingRevision(writeBaseline, entry)) {
         paused = false
         return
       }
-      if (edit !== edited || mode === 'keep' || mode !== 'load' && dirty) {
-        if (entry.present) conflict(entry)
-        else {
-          paused = false
-          status({ kind: 'ready' })
-        }
+      writeBaseline = undefined
+      const draft = readWorkingRecord(entry.value)?.draft
+      const missing = !entry.present || draft === null
+      if (missing && (mode === 'load' || mode === 'retry' && previous && !sameWorkingRevision(previous, entry))) {
+        conflict(entry)
         return
       }
-      const record = readWorkingRecord(entry.value)
-      if (!entry.present || record?.draft === null) {
+      if (entry.present && (edit !== edited || mode === 'keep' || mode !== 'load' && dirty)) {
+        conflict(entry)
+        return
+      }
+      if (missing) {
+        writeBaseline = entry
         paused = false
         status({ kind: 'ready' })
         return
       }
-      if (!record) {
+      if (!draft) {
         const unsupported = isRecord(entry.value) && Number.isInteger(entry.value.version) && entry.value.version !== WORKING_RECORD_VERSION
         status({ kind: 'recovery', problem: unsupported ? 'unsupported' : 'invalid' })
         return
       }
-      const inputs: unknown = record.draft.inputs
+      const inputs: unknown = draft.inputs
       const packId = isRecord(inputs) && isRecord(inputs.mission) && typeof inputs.mission.packId === 'string'
         ? inputs.mission.packId : undefined
       const custom = packId === undefined ? undefined : installedPack(packId)
-      const checked = await validate(record.draft, custom)
+      const checked = await validate(draft, custom)
       if (obsolete()) return
       const current = await repository.read()
       if (obsolete()) return
@@ -135,6 +142,7 @@ export function createWorkingPlanPersistence({
       applying = true
       try { apply(checked.value, custom) }
       finally { applying = false }
+      writeBaseline = entry
       dirty = false
       paused = false
       status({ kind: 'saved' })
@@ -180,7 +188,8 @@ export function createWorkingPlanPersistence({
         conflict(written.entry)
         return
       }
-      base = written.entry
+      observed = written.entry
+      writeBaseline = written.entry
       if (edit === edited) {
         dirty = false
         status({ kind: 'saved' })
@@ -201,9 +210,9 @@ export function createWorkingPlanPersistence({
 
   function flush() {
     cancelTimer()
-    if (disposed || paused || saving || !dirty || !repository || !base) return
+    if (disposed || paused || saving || !dirty || !repository || !writeBaseline) return
     const edit = edited
-    saving = save(repository, base, edit).finally(() => {
+    saving = save(repository, writeBaseline, edit).finally(() => {
       saving = undefined
       if (edited !== edit && !timer) flush()
     })
@@ -222,19 +231,19 @@ export function createWorkingPlanPersistence({
 
   async function check() {
     checkRequested = true
-    if (disposed || restoring || checking || !repository || !base) return
+    if (disposed || restoring || checking || !repository || !observed) return
     checking = true
     const activeRequest = request
     try {
       while (checkRequested && !disposed && activeRequest === request && !restoring) {
         checkRequested = false
         await saving
-        if (disposed || activeRequest !== request || restoring || !repository || !base) return
+        if (disposed || activeRequest !== request || restoring || !repository || !observed) return
         const db = repository
-        const observed: WorkingRead = base
+        const previous: WorkingRead = observed
         const current = await db.read()
-        if (disposed || activeRequest !== request || restoring || base !== observed) continue
-        if (!sameWorkingRevision(observed, current)) conflict(current)
+        if (disposed || activeRequest !== request || restoring || observed !== previous) continue
+        if (!sameWorkingRevision(previous, current)) conflict(current)
       }
     } catch {
       // Notifications are advisory. The next write still compares revisions.
@@ -246,11 +255,12 @@ export function createWorkingPlanPersistence({
     start: (choice: 'restore' | 'keep-current' = 'restore') => restore(choice === 'restore' ? 'startup' : 'keep'),
     load: () => restore('load'),
     retry() {
-      if (!repository || !base) return restore('retry')
+      if (!repository || !observed) return restore('retry')
       flush()
     },
     keep() {
-      if (restoring || !base || !repository) return
+      if (restoring || !observed || !repository) return
+      writeBaseline = observed
       paused = false
       changed('commit')
     },

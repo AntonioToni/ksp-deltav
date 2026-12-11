@@ -519,8 +519,14 @@ Tabs use BroadcastChannel or a localStorage notification when available.
 Focus, visibility, and transactional revision checks cover missed
 notifications. When a newer revision wins, this tab retains its edits
 in memory. The user can load the saved plan or replace the observed
-revision with this tab's plan. Unreadable records, unsupported versions,
-and incompatible packs are preserved while the planner runs in memory.
+revision with this tab's plan. If the record disappears or is cleared before
+the user chooses Load, the tab keeps its current plan and waits for an
+explicit replacement. An ordinary save retry can reuse a revision after
+successful restoration, confirmed empty startup, an acknowledged save, or
+explicit replacement approval. Observing a revision during a failed
+startup restoration does not authorize replacing it. Unreadable records,
+unsupported versions, and incompatible packs are preserved while the
+planner runs in memory.
 When the database itself has a newer schema, use the corresponding
 planner version to recover it. The recovery controls can retry a read
 or save without clearing browser storage.
