@@ -1,30 +1,10 @@
-import { fileURLToPath } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
-import react from '@vitejs/plugin-react'
-import { build } from 'vite'
+import { buildPlanningFixture } from './fixtures/planningBundle'
 import type {} from './fixtures/planningWorkspace'
 import type { WorkingPlanningDraft } from '../src/planning/snapshots'
 
-// The harness mounts the same App with a supplied store. It is an in-memory
-// test bundle, separate from the deployed app and its browser storage.
 let browserFixture: string
-test.beforeAll(async () => {
-  const result = await build({
-    configFile: false, logLevel: 'silent', plugins: [react()],
-    define: {
-      'process.env.NODE_ENV': JSON.stringify('production'),
-      'import.meta.env.VITE_DEPLOY_TARGET': JSON.stringify('cloudflare'),
-    },
-    build: { write: false, lib: {
-      entry: fileURLToPath(new URL('./fixtures/planningWorkspace.tsx', import.meta.url)), name: 'PlanningFixture', formats: ['iife'],
-    } },
-  })
-  const output = (Array.isArray(result) ? result[0] : result)
-  if (!output || !('output' in output)) throw new Error('Planning test bundle is missing.')
-  const chunk = output.output.find(file => file.type === 'chunk')
-  if (!chunk || chunk.type !== 'chunk') throw new Error('Planning test entry is missing.')
-  browserFixture = chunk.code
-})
+test.beforeAll(async () => { browserFixture = await buildPlanningFixture() })
 
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })
 const open = (page: Page) => page.getByRole('button', { name: 'CommNet relay planner', exact: true }).click()

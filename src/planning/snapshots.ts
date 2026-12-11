@@ -57,27 +57,40 @@ const planetaryIssue = (issue: PlanetaryCompatibilityIssue) => ({
   status: 'invalid', issues: [{ code: 'planetary-compatibility', issue }],
 } as const)
 
+const builtInPreparation = new Map<string, Promise<SnapshotResult<PreparedPack>>>()
+const customPreparation = new WeakMap<PlanetPack, { json: string; result: Promise<SnapshotResult<PreparedPack>> }>()
+
 async function preparePack(id: string, custom?: PlanetPack): Promise<SnapshotResult<PreparedPack>> {
   const builtIn = planetPacks.find(pack => pack.id === id)
   if (builtIn) {
     if (custom) return invalid('customPack')
-    const result = await preparePlanetaryCompatibility({ kind: 'built-in', packId: id })
-    return result.status === 'ready'
-      ? { status: 'valid', value: { pack: builtIn, context: result.context } }
-      : planetaryIssue(result.issue)
+    const cached = builtInPreparation.get(id)
+    if (cached) return cached
+    const preparation = preparePlanetaryCompatibility({ kind: 'built-in', packId: id }).then(result => {
+      if (result.status === 'ready') return { status: 'valid', value: { pack: builtIn, context: result.context } } as const
+      builtInPreparation.delete(id)
+      return planetaryIssue(result.issue)
+    })
+    builtInPreparation.set(id, preparation)
+    return preparation
   }
   if (!custom || custom.id !== id) return planetaryIssue({ code: 'missing-pack', kind: 'custom', packId: id })
   let json: string
   try { json = JSON.stringify(custom) }
   catch { return invalid('customPack') }
+  const cached = customPreparation.get(custom)
+  if (cached?.json === json) return cached.result
   const parsed = parsePlanetPackJson(json)
   if (parsed.status === 'error') {
     return planetaryIssue({ code: 'invalid-configuration', path: 'source.json', reason: 'invalid-pack', errors: parsed.errors })
   }
-  const result = await preparePlanetaryCompatibility({ kind: 'custom', json })
-  return result.status === 'ready'
-    ? { status: 'valid', value: { pack: parsed.pack, context: result.context } }
-    : planetaryIssue(result.issue)
+  const result = preparePlanetaryCompatibility({ kind: 'custom', json }).then(prepared => {
+    if (prepared.status === 'ready') return { status: 'valid', value: { pack: parsed.pack, context: prepared.context } } as const
+    if (customPreparation.get(custom)?.json === json) customPreparation.delete(custom)
+    return planetaryIssue(prepared.issue)
+  })
+  customPreparation.set(custom, { json, result })
+  return result
 }
 
 function validateInputs(state: PlanningState, { pack, context }: PreparedPack, portable: boolean) {
@@ -118,7 +131,7 @@ export async function capturePortablePlan(state: PlanningState, custom?: PlanetP
   if (result.status === 'invalid') return result
   return {
     status: 'valid', value: {
-      kind: 'ksp-deltav-plan', ...result.snapshot, ...(result.customPack && { customPack: result.customPack }),
+      kind: 'ksp-deltav-plan', ...result.snapshot, ...(result.customPack && { customPack: structuredClone(result.customPack) }),
     },
   }
 }

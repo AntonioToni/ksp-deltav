@@ -13,8 +13,8 @@ export function usePlanningSlice<K extends PlanningSlice>(store: PlanningStore, 
   const value = useSyncExternalStore(store.subscribe, () => store.getState()[key])
   const [seed] = useState(() => store.getState()[key] ?? initialize())
   const session = store.getSession()
-  const update: (change: (previous: Slice<K>) => Slice<K>) => void = useCallback((change: (previous: Slice<K>) => Slice<K>) => {
-    if (store.getSession() === session) store.change(key, change, seed)
+  const update = useCallback((change: (previous: Slice<K>) => Slice<K>, urgency: 'edit' | 'commit' = key === 'mission' ? 'commit' : 'edit') => {
+    if (store.getSession() === session) store.change(key, change, seed, urgency)
   }, [store, key, seed, session])
 
   // First visits publish the seed once. A previously restored slice always wins.
@@ -22,7 +22,8 @@ export function usePlanningSlice<K extends PlanningSlice>(store: PlanningStore, 
 
   const fields = useMemo(() => {
     function setter<F extends keyof Slice<K>>(field: F) {
-      return (action: SetStateAction<Slice<K>[F]>) => update(previous => changeField<Slice<K>, F>(previous, field, action))
+      return (action: SetStateAction<Slice<K>[F]>) => update(previous => changeField<Slice<K>, F>(previous, field, action),
+        field === 'redundancy' ? 'edit' : undefined)
     }
     return Object.fromEntries((Object.keys(seed) as (keyof Slice<K>)[]).map(field => [field, setter(field)])) as FieldSetters<Slice<K>>
   }, [seed, update])

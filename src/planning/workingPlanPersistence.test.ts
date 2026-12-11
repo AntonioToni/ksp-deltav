@@ -1,0 +1,170 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { planetPacks } from '../data/planetPacks'
+import { stockPack } from '../data/stock'
+import { captureWorkingDraft, validatePlanningSnapshot, type WorkingPlanningDraft } from './snapshots'
+import { defaultMission } from './state'
+import { createPlanningStore } from './store'
+import { sameWorkingRevision, type WorkingRead, type WorkingRepository } from './workingPlanDatabase'
+import { createWorkingPlanPersistence, type WorkingStatus } from './workingPlanPersistence'
+
+const empty: WorkingRead = { present: false, revision: null, value: undefined }
+let revision = 0
+
+function record(draft: WorkingPlanningDraft | null): WorkingRead {
+  const token = String(++revision)
+  return { present: true, revision: token, value: { version: 1, revision: token, createdAt: 1, updatedAt: 1, draft } }
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>(done => { resolve = done })
+  return { promise, resolve }
+}
+
+async function draft(pack = stockPack, reserve = 0) {
+  const result = await captureWorkingDraft({ mission: { ...defaultMission(pack, true), redundancy: reserve } })
+  if (result.status !== 'valid') throw new Error(JSON.stringify(result.issues))
+  return result.value
+}
+
+const cleanups: (() => void)[] = []
+afterEach(() => {
+  for (const close of cleanups.splice(0)) close()
+})
+
+function fixture(initial = empty, overrides: Partial<Parameters<typeof createWorkingPlanPersistence>[0]> = {}) {
+  let entry = initial
+  let latest: WorkingStatus | undefined
+  const repo: WorkingRepository = {
+    read: vi.fn(async () => entry),
+    write: vi.fn<WorkingRepository['write']>(async (expected, saved) => {
+      if (!sameWorkingRevision(expected, entry)) return { status: 'conflict', entry }
+      entry = record(saved)
+      return { status: 'saved', entry }
+    }),
+    close: vi.fn(),
+  }
+  const mission = defaultMission(stockPack, true)
+  const store = createPlanningStore({ mission })
+  const notified = vi.fn()
+  const controller = createWorkingPlanPersistence({
+    store, open: async () => repo, activePack: () => undefined, installedPack: () => undefined,
+    onStatus: next => { latest = next }, onSaved: notified,
+    ...overrides,
+  })
+  cleanups.push(controller.close)
+  return {
+    repo, store, controller, notified, status: () => latest,
+    edit: (reserve: number) => store.change('mission', previous => ({ ...previous, redundancy: reserve }), mission, 'commit'),
+    remote: (next: WorkingRead) => { entry = next },
+  }
+}
+
+describe('working plan coordination', () => {
+  it.each(planetPacks)('hydrates $id before saving and never initializes missing slices', async pack => {
+    const saved = await draft(pack)
+    const { store, repo, controller, status } = fixture(record(saved))
+    await controller.start()
+    expect(status()?.kind).toBe('saved')
+    expect(store.getState()).toEqual({ mission: saved.inputs.mission })
+    expect(repo.write).not.toHaveBeenCalled()
+  })
+
+  it('holds writes until startup and keeps intervening edits while a saved record is validated', async () => {
+    const gate = deferred<boolean>()
+    const { controller, repo, store, status, edit } = fixture(record(await draft(stockPack, 25)), {
+      validate: async (...args) => { await gate.promise; return validatePlanningSnapshot(...args) },
+    })
+    const startup = controller.start()
+    await vi.waitFor(() => expect(repo.read).toHaveBeenCalledTimes(1))
+    edit(10)
+    gate.resolve(true)
+    await startup
+    expect(store.getState().mission.redundancy).toBe(10)
+    expect(repo.write).not.toHaveBeenCalled()
+    expect(status()?.kind).toBe('conflict')
+  })
+
+  it('lets an incoming-plan decision supersede an earlier restore', async () => {
+    const pending = deferred<boolean>()
+    const checked = vi.fn(async (...args: Parameters<typeof validatePlanningSnapshot>) => {
+      await pending.promise
+      return validatePlanningSnapshot(...args)
+    })
+    const { controller, store, repo, status } = fixture(record(await draft(stockPack, 30)), { validate: checked })
+    const first = controller.start()
+    await vi.waitFor(() => expect(checked).toHaveBeenCalled())
+    await controller.start('keep-current')
+    pending.resolve(true)
+    await first
+    expect(status()?.kind).toBe('conflict')
+    expect(store.getState().mission.redundancy).toBe(0)
+    expect(repo.write).not.toHaveBeenCalled()
+  })
+
+  it('skips an obsolete detached capture and writes the latest edit', async () => {
+    const gate = deferred<boolean>()
+    const capture = vi.fn<typeof captureWorkingDraft>()
+      .mockImplementationOnce(async (...args) => {
+        const detached = captureWorkingDraft(...args)
+        await gate.promise
+        return detached
+      }).mockImplementation(captureWorkingDraft)
+    const { controller, repo, edit, notified } = fixture(empty, { capture })
+    await controller.start()
+    expect(repo.write).not.toHaveBeenCalled()
+    edit(5)
+    edit(15)
+    expect(notified).not.toHaveBeenCalled()
+    gate.resolve(true)
+    await vi.waitFor(() => expect(notified).toHaveBeenCalledTimes(1))
+    expect(repo.write).toHaveBeenCalledExactlyOnceWith(empty, expect.objectContaining({ inputs: expect.objectContaining({
+      mission: expect.objectContaining({ redundancy: 15 }),
+    }) }))
+  })
+
+  it('serializes a pending transaction and acknowledges only a committed write', async () => {
+    const gate = deferred<boolean>()
+    const { controller, repo, edit, notified } = fixture()
+    const write = repo.write
+    vi.spyOn(repo, 'write').mockImplementationOnce(async (...args) => { await gate.promise; return write(...args) })
+    await controller.start()
+    edit(5)
+    await vi.waitFor(() => expect(repo.write).toHaveBeenCalledTimes(1))
+    edit(10)
+    expect(notified).not.toHaveBeenCalled()
+    gate.resolve(true)
+    await vi.waitFor(() => expect(notified).toHaveBeenCalledTimes(2))
+    expect((await repo.read()).value).toMatchObject({ draft: { inputs: { mission: { redundancy: 10 } } } })
+  })
+
+  it('protects against a stale capture after the durable record was replaced with a tombstone', async () => {
+    const gate = deferred<boolean>()
+    const { controller, edit, remote, repo, status, store, notified } = fixture(record(await draft()), {
+      capture: async (...args) => { await gate.promise; return captureWorkingDraft(...args) },
+    })
+    await controller.start()
+    edit(20)
+    const deleted = record(null)
+    remote(deleted)
+    gate.resolve(true)
+    await vi.waitFor(() => expect(status()).toEqual({ kind: 'conflict', canLoad: false }))
+    expect(store.getState().mission.redundancy).toBe(20)
+    expect(await repo.read()).toEqual(deleted)
+    expect(notified).not.toHaveBeenCalled()
+  })
+
+  it.each(['QuotaExceededError', 'AbortError'])('keeps the previous revision through %s and permits retry', async name => {
+    const baseline = record(await draft())
+    const { controller, repo, edit, status, notified } = fixture(baseline)
+    vi.spyOn(repo, 'write').mockRejectedValueOnce(new DOMException('test', name))
+    await controller.start()
+    edit(25)
+    await vi.waitFor(() => expect(status()?.kind).toBe('warning'))
+    expect(await repo.read()).toEqual(baseline)
+    expect(notified).not.toHaveBeenCalled()
+    controller.retry()
+    await vi.waitFor(() => expect(notified).toHaveBeenCalledTimes(1))
+    expect((await repo.read()).value).toMatchObject({ draft: { inputs: { mission: { redundancy: 25 } } } })
+  })
+})

@@ -1,3 +1,4 @@
+import { accessWorkingRecord } from './fixtures/workingRecords'
 import { fillCustomPowerMetres } from './helpers/customPower'
 import { openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
 import { openRelayHelpTopic, preferAdvancedRelayMode } from './helpers/relayMode'
@@ -287,7 +288,7 @@ test('preserves the Delta-V mission and reopens the same relay session', async (
   await expect(field(page, 'Orbit altitude')).toHaveValue('900')
 })
 
-test('opens and closes with the keyboard and starts a fresh relay session after reload', async ({ page }) => {
+test('opens and closes with the keyboard and restores the relay altitude after reload', async ({ page }) => {
   await launcher(page).focus()
   await launcher(page).press('Enter')
   await expect(planner(page)).toBeVisible()
@@ -295,9 +296,10 @@ test('opens and closes with the keyboard and starts a fresh relay session after 
   await page.keyboard.press('Escape')
   await expect(planner(page)).not.toBeVisible()
   await expect(launcher(page)).toBeFocused()
+  await expect.poll(async () => (await accessWorkingRecord(page))?.draft.inputs.relay?.profiles[0]?.[1]).toMatchObject({ altitude: '900' })
   await page.reload()
   await openPlanner(page)
-  await expect(field(page, 'Orbit altitude')).toHaveValue('800')
+  await expect(field(page, 'Orbit altitude')).toHaveValue('900')
 })
 
 for (const viewport of [
