@@ -11,6 +11,7 @@ import type { OrbitalOverrideDrafts } from '../utils/orbitalOverrides'
 import type { PathSelectionMode } from '../utils/signalPath'
 import { DEFAULT_KERBALISM_ANTENNA_SPEED, DEFAULT_KERBALISM_MINIMUM_BITS_PER_SECOND } from '../utils/kerbalismBitrate'
 import { suggestRelayAltitudeKm } from '../utils/relayDefaults'
+import type { CalendarDateDraft } from '../utils/gameTime'
 
 export interface MissionPlanning {
   packId: string
@@ -86,6 +87,7 @@ export interface SignalPlanning {
   pathPhaseAnchor: 'a' | 'b'
   positionMode: OrbitalPositionMode
   ut: string
+  calendarDraft?: CalendarDateDraft
   windowUT: string
   referenceUT: string
   referenceAngle: string
@@ -104,6 +106,10 @@ export interface PlanningState {
   radio?: RadioPlanning
   relay?: RelayPlanning
   signals?: SignalPlanning
+}
+
+export function usesSignalDate(geometry: SignalPlanning['geometry'], positionMode: OrbitalPositionMode): boolean {
+  return positionMode === 'date' && (geometry === 'actual' || geometry === 'reference')
 }
 
 export function defaultMission(pack: PlanetPack, builtIn: boolean): MissionPlanning {

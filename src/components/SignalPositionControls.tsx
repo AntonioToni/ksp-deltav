@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Box, Button, InputAdornment, MenuItem, Slider, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material'
 import { signalAction, signalDisclosure, signalField, signalGap, signalToggle, signalType } from './signalsStyles'
 import type { OrbitalPositionMode, OrbitalSignalSweep } from '../types/orbital'
-import { gameDateToUT, utToGameDate, type CalendarKind } from '../utils/gameTime'
+import { parseCalendarDateDraft, utToGameDate, type CalendarDateDraft, type CalendarKind, type GameDateResult } from '../utils/gameTime'
 import { normalizeDegrees } from '../utils/orbitalGeometry'
 import CommNetNumberField from './CommNetNumberField'
 
@@ -15,6 +15,8 @@ interface Props {
   onUTChange: (ut: string) => void
   onNavigateUT: (ut: string) => void
   calendar: CalendarKind
+  calendarDraft?: CalendarDateDraft
+  onCalendarChange: (draft: CalendarDateDraft, result: GameDateResult) => void
   referenceUT: string
   onReferenceUTChange: (ut: string) => void
   referenceAngle: string
@@ -74,23 +76,20 @@ function dateDraft(ut: string, calendar: CalendarKind) {
   }
 }
 
-export default function SignalPositionControls({ mode, onModeChange, phase, onPhaseChange, ut, onUTChange, onNavigateUT, calendar, referenceUT, onReferenceUTChange, referenceAngle, onReferenceAngleChange, sweep, orbitalPositions, circular, manualOrbits, path = false, pathReferenceName, hierarchy }: Props) {
-  const [draft, setDraft] = useState(() => ({ ut, calendar, ...dateDraft(ut, calendar), errors: [] as string[] }))
-  if (draft.ut !== ut || draft.calendar !== calendar) setDraft({ ut, calendar, ...dateDraft(ut, calendar), errors: [] })
+export default function SignalPositionControls({ mode, onModeChange, phase, onPhaseChange, ut, onUTChange, onNavigateUT, calendar, calendarDraft, onCalendarChange, referenceUT, onReferenceUTChange, referenceAngle, onReferenceAngleChange, sweep, orbitalPositions, circular, manualOrbits, path = false, pathReferenceName, hierarchy }: Props) {
+  // Keep the clock's spelling while editing these fields so formatting a
+  // valid HH:MM prefix does not interrupt typing or round entered seconds.
+  const [clockEntry, setClockEntry] = useState<{ ut: string; calendar: CalendarKind; text: string } | null>(null)
+  const draft = calendarDraft ?? dateDraft(ut, calendar)
+  const clock = !calendarDraft && clockEntry?.ut === ut && clockEntry.calendar === calendar ? clockEntry.text : draft.time
+  const parsedDraft = calendarDraft && parseCalendarDateDraft(calendarDraft, calendar)
+  const error = parsedDraft?.status === 'invalid' ? parsedDraft.errors[0] : undefined
 
-  function changeDate(field: 'year' | 'day' | 'time', value: string) {
-    const next = { ...draft, [field]: value }
-    const time = /^(\d{1,2}):(\d{2})(?::(\d{2}(?:\.\d+)?))?$/.exec(next.time)
-    const result = gameDateToUT({
-      year: next.year.trim() ? Number(next.year) : NaN,
-      day: next.day.trim() ? Number(next.day) : NaN,
-      hour: time ? Number(time[1]) : NaN,
-      minute: time ? Number(time[2]) : NaN,
-      second: time ? Number(time[3] ?? 0) : NaN,
-    }, calendar)
-    const nextUT = result.status === 'success' ? String(result.utS) : ''
-    setDraft({ ...next, ut: nextUT, errors: result.status === 'invalid' ? result.errors : [] })
-    onUTChange(nextUT)
+  function changeDate(field: keyof CalendarDateDraft, value: string) {
+    const next = { ...draft, time: clock, [field]: value }
+    const result = parseCalendarDateDraft(next, calendar)
+    setClockEntry(result.status === 'success' ? { ut: String(result.utS), calendar, text: next.time } : null)
+    onCalendarChange(next, result)
   }
 
   function navigate(which: 'closest' | 'farthest') {
@@ -130,15 +129,16 @@ export default function SignalPositionControls({ mode, onModeChange, phase, onPh
       </Stack>}
     </Stack>
     {isDate ? <Stack sx={{ gap: signalGap.md, pt: signalGap.xs }}>
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, .8fr) minmax(0, .75fr) minmax(0, 1.3fr)', gap: signalGap.sm }}>
-        <TextField size="small" type="number" label="Year" value={draft.year} onChange={event => changeDate('year', event.target.value)} error={draft.errors.length > 0}
+      <Box onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setClockEntry(null) }}
+        sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, .8fr) minmax(0, .75fr) minmax(0, 1.3fr)', gap: signalGap.sm }}>
+        <TextField size="small" type="number" label="Year" value={draft.year} onChange={event => changeDate('year', event.target.value)} error={Boolean(error)}
           slotProps={{ htmlInput: { 'aria-label': 'In-game year', min: 1, max: 9999, step: 1 } }} sx={signalField} />
-        <TextField size="small" type="number" label="Day" value={draft.day} onChange={event => changeDate('day', event.target.value)} error={draft.errors.length > 0}
+        <TextField size="small" type="number" label="Day" value={draft.day} onChange={event => changeDate('day', event.target.value)} error={Boolean(error)}
           slotProps={{ htmlInput: { 'aria-label': 'In-game day', min: 1, max: calendar === 'kerbin' ? 426 : 366, step: 1 } }} sx={signalField} />
-        <TextField size="small" label="Time" value={draft.time} onChange={event => changeDate('time', event.target.value)} error={draft.errors.length > 0}
+        <TextField size="small" label="Time" value={clock} onChange={event => changeDate('time', event.target.value)} error={Boolean(error)}
           placeholder="HH:MM:SS" slotProps={{ htmlInput: { 'aria-label': 'In-game time' } }} sx={signalField} />
       </Box>
-      {draft.errors.length > 0 && <Typography role="alert" sx={{ ...signalType.caption, color: 'error.main' }}>{draft.errors[0]}</Typography>}
+      {error && <Typography role="alert" sx={{ ...signalType.caption, color: 'error.main' }}>{error}</Typography>}
       {timeControl}
     </Stack> : orbitalPositions ? <Stack sx={{ gap: signalGap.sm }}>
       <OrbitPositionSlider name={orbitalPositions.nameA} angle={referenceAngle} onChange={value => orbitalPositions.onChange('a', value)} />

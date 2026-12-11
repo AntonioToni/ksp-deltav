@@ -6,7 +6,7 @@ import { stockPack } from '../../src/data/stock'
 import { createPlanetaryReferenceResolver } from '../../src/data/planetaryReferences'
 import { getSignalOrbitalCatalog } from '../../src/data/signalOrbitalCatalog'
 import { defaultMission, defaultRadio, defaultRelay, defaultSignals, type PlanningState } from '../../src/planning/state'
-import { captureWorkingDraft, validatePlanningSnapshot } from '../../src/planning/snapshots'
+import { capturePortablePlan, captureWorkingDraft, validatePlanningSnapshot } from '../../src/planning/snapshots'
 import { createPlanningStore } from '../../src/planning/store'
 
 function planningFixture() {
@@ -57,6 +57,7 @@ function planningFixture() {
       store.replace(state)
     },
     capture: () => captureWorkingDraft(store.getState()),
+    capturePortable: () => capturePortablePlan(store.getState()),
     async restore(snapshot: unknown) {
       const result = await validatePlanningSnapshot(snapshot)
       if (result.status === 'valid') store.replace(result.value)

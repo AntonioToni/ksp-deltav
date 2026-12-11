@@ -429,6 +429,22 @@ serialize as key/value arrays with unique keys. Stops, allowances, antenna
 arrays and relay instances preserve their order. A custom body profile
 retains the originally adopted preset separately from its edited values.
 
+Signals stores a completed calendar date as authoritative UT in seconds.
+An unfinished or invalid calendar edit is held as Year, Day, and Time
+text in an optional `signals.calendarDraft`, with an empty `ut`. Working
+drafts and named snapshots preserve that text, and the calendar controls
+derive any validation errors when displayed. A separate direct UT edit or
+navigation to another time clears the calendar draft. Portable plans
+require any unfinished calendar edit to be completed or cleared first,
+even if relative phase is currently selected.
+
+Portable validation requires the selected UT to be representable in the
+pack's calendar when In-game date is in use. The relative-phase reference
+UT and the date sweep's window anchor are signed, finite seconds. Retained
+time fields outside the selected workflow may be blank or finite and do
+not have to convert to dates. Manual link distance uses none of these
+time fields.
+
 ### Capture and atomic replacement
 
 Call `captureWorkingDraft` or `capturePortablePlan` with the current

@@ -8,8 +8,8 @@ import { MAX_KERBALISM_ANTENNA_SPEED, MAX_KERBALISM_RATE_BITS_PER_SECOND } from 
 import { MAX_DAMPING_EXPONENT } from '../utils/signalStrength'
 import { orbitalElementFields, validOrbitalDraft } from '../utils/orbitalOverrides'
 import { isPhysicalRequirementValues } from '../utils/planetaryCompatibility'
-import { utToGameDate } from '../utils/gameTime'
-import { numericDraft, relayBodyInput, type EndpointDraft, type PlanningState } from './state'
+import { parseCalendarDateDraft, utToGameDate } from '../utils/gameTime'
+import { numericDraft, relayBodyInput, usesSignalDate, type EndpointDraft, type PlanningState } from './state'
 
 export interface ConsumerIssue {
   code: 'invalid-input'
@@ -123,9 +123,19 @@ export function validatePlanningConsumers(state: PlanningState, pack: PlanetPack
     for (const [key, value] of Object.entries(signals.manual)) {
       if (typeof value === 'string') number(`signals.manual.${key}`, value, Number.MIN_VALUE, key === 'center' ? 1e9 : 1e7, true)
     }
-    for (const [path, value] of [['ut', signals.ut], ['referenceUT', signals.referenceUT], ['windowUT', signals.windowUT]]) {
-      if (portable && value?.trim() && !utToGameDate(numericDraft(value), getBasePackId(pack.id) === 'rss' ? 'earth' : 'kerbin')) invalid(`signals.${path}`)
+    const calendar = builtIn && getBasePackId(pack.id) === 'rss' ? 'earth' : 'kerbin'
+    const dateMode = usesSignalDate(geometry, signals.positionMode)
+    if (signals.calendarDraft) {
+      if (portable || signals.ut !== '' || parseCalendarDateDraft(signals.calendarDraft, calendar).status === 'success') invalid('signals.calendarDraft')
+    } else if (portable && dateMode) {
+      if (!utToGameDate(numericDraft(signals.ut), calendar)) invalid('signals.ut')
+    } else {
+      number('signals.ut', signals.ut, -Number.MAX_VALUE, Number.MAX_VALUE, true)
     }
+    // Orbital phase and sweep-window anchors accept signed UT independently
+    // of the calendar. Manual-distance calculations use neither anchor.
+    number('signals.referenceUT', signals.referenceUT, -Number.MAX_VALUE, Number.MAX_VALUE, dateMode || geometry === 'manual-distance')
+    number('signals.windowUT', signals.windowUT, -Number.MAX_VALUE, Number.MAX_VALUE, !dateMode)
     number('signals.referenceAngle', signals.referenceAngle, -Number.MAX_VALUE, Number.MAX_VALUE, true)
     if (signals.positionBDraft !== null) number('signals.positionBDraft', signals.positionBDraft, -Number.MAX_VALUE, Number.MAX_VALUE)
     for (const [id, angle] of signals.fixedAngles) number(`signals.fixedAngles[${id}]`, angle, -Number.MAX_VALUE, Number.MAX_VALUE, true)

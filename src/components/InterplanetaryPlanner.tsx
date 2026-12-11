@@ -1,5 +1,5 @@
 import type { PlanningStore } from '../planning/store'
-import { defaultSignals, defaultSignalLoadout as defaultLoadout, type EndpointDraft } from '../planning/state'
+import { defaultSignals, defaultSignalLoadout as defaultLoadout, usesSignalDate, type EndpointDraft } from '../planning/state'
 import { usePlanningSlice } from '../planning/usePlanningSlice'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
@@ -108,11 +108,11 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
   const hasReferenceOrbits = candidates.some(body => body.orbit?.semiMajorAxisM)
   const [signals, fields, updateSignals] = usePlanningSlice(store, 'signals', () => defaultSignals(candidates, pack.transferHubBodyId, initialBodyId))
   const { geometry, aId, bId, manual, manualDistance, alignment, relays, relayLoadouts, pathMode, phase,
-    pathPhaseAnchor, positionMode, ut, windowUT, referenceUT, referenceAngle, positionBDraft, sweepBodyId,
+    pathPhaseAnchor, positionMode, ut, calendarDraft, windowUT, referenceUT, referenceAngle, positionBDraft, sweepBodyId,
     fixedAngles, orbitalDrafts, occlusionFactor, savedADraft, savedBDraft, receivingEndpoint } = signals
   const { geometry: setGeometry, aId: setAId, bId: setBId, manual: setManual, manualDistance: setManualDistance,
     alignment: setAlignment, relays: setRelays, relayLoadouts: setRelayLoadouts, pathMode: setPathMode,
-    phase: setPhase, positionMode: setPositionMode, ut: setUT, referenceUT: setReferenceUT,
+    phase: setPhase, positionMode: setPositionMode, referenceUT: setReferenceUT,
     referenceAngle: setReferenceAngle, positionBDraft: setPositionBDraft, sweepBodyId: setSweepBodyId,
     fixedAngles: setFixedAngles, orbitalDrafts: setOrbitalDrafts, occlusionFactor: setOcclusionFactor,
     receivingEndpoint: setReceivingEndpoint } = fields
@@ -142,7 +142,7 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
     ?? overridden.bodies.find(body => body.id === bOptions[0]?.id)
   const reference = geometry === 'actual' || geometry === 'reference'
   const manualLink = geometry === 'manual-distance'
-  const effectivePositionMode = geometry === 'manual' || geometry === 'manual-distance' ? 'phase' : positionMode
+  const effectivePositionMode = usesSignalDate(geometry, positionMode) ? 'date' : 'phase'
   const arrayA = aDraft.array ? calculateAntennaArray(aDraft.array, 'client', radio.vesselAntennas) : null
   const arrayB = bDraft.array ? calculateAntennaArray(bDraft.array, 'client', radio.vesselAntennas) : null
   const endpointA = resolveSignalEndpointPower(aDraft, receivingEndpoint === 'a' ? 'receiver' : 'sender', radio.vesselAntennas, dsnLevels)
@@ -354,11 +354,16 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
     ? success.linkStatus === 'out-of-range' ? 'Out of antenna range · blocking unknown' : 'Within antenna range · blocking unknown'
     : ({ available: 'Link available', marginal: 'Link at boundary', blocked: `Blocked by ${blockers(success.blockingBodyIds) || names.center}`, 'out-of-range': 'Out of antenna range' } as const)[success.linkStatus] : ''
   const editingDraft = editingArray !== null ? draftFor(editingArray) : defaultLoadout
-  function changeTime(value: string) {
-    updateSignals(previous => ({ ...previous, ut: value,
-      ...(value.trim() !== '' && Number.isFinite(Number(value)) && { windowUT: value }),
-    }))
+  function changeTime(value: string, reanchor = true) {
+    updateSignals(previous => {
+      const next = { ...previous, ut: value,
+        ...(reanchor && Number.isFinite(numeric(value)) && { windowUT: value }),
+      }
+      delete next.calendarDraft
+      return next
+    })
   }
+  const navigateTime = (value: string) => changeTime(value, false)
   function formatGameTime(value: number) {
     const date = utToGameDate(value, catalog.calendar)
     if (!date) return `UT ${format.format(value)} s`
@@ -394,10 +399,16 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
     }
   }
   const phaseControl = !manualLink && <SignalPositionControls mode={effectivePositionMode}
-    onModeChange={value => updateSignals(previous => ({ ...previous, positionMode: value, ...(value === 'date' && { windowUT: previous.ut }) }))}
-    phase={phase} onPhaseChange={choosePhase} ut={ut} onUTChange={changeTime} onNavigateUT={setUT}
+    onModeChange={value => updateSignals(previous => ({ ...previous, positionMode: value,
+      ...(value === 'date' && Number.isFinite(numeric(previous.ut)) && { windowUT: previous.ut }),
+    }))}
+    phase={phase} onPhaseChange={choosePhase} ut={ut} onUTChange={changeTime} onNavigateUT={navigateTime}
     referenceUT={referenceUT} onReferenceUTChange={setReferenceUT}
-    calendar={catalog.calendar} referenceAngle={referenceAngle}
+    calendar={catalog.calendar} calendarDraft={calendarDraft} onCalendarChange={(draft, result) => {
+      if (result.status === 'success') changeTime(String(result.utS))
+      else updateSignals(previous => ({ ...previous, ut: '', calendarDraft: draft }))
+    }}
+    referenceAngle={referenceAngle}
     onReferenceAngleChange={value => { setPositionBDraft(null); setReferenceAngle(value) }}
     orbitalPositions={independentOrbitalPositions ? { nameA: names.a, nameB: names.b, positionB, onChange: changeOrbitalPosition } : undefined}
     sweep={sweep} path={hasRelays} pathReferenceName={hasRelays ? names[pathPhaseAnchor] : undefined}
@@ -742,7 +753,7 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
             {phaseControl}
             {pathRadio?.status === 'success' && !planningError && calendarErrors.length === 0
               ? <SignalPathSimulation input={input} pathIds={pathIds} phaseReferenceBodyId={phaseReferenceBodyId} radio={pathRadio} mode={pathMode} dateWindowUT={sweepUT} calendar={catalog.calendar} formatTime={formatGameTime}
-                  onPosition={value => { if (effectivePositionMode === 'date') setUT(String(value)); else choosePhase(value) }} />
+                  onPosition={value => { if (effectivePositionMode === 'date') navigateTime(String(value)); else choosePhase(value) }} />
               : <Typography sx={{ fontSize: 12, color: 'warning.light' }}>{pathError ?? calendarErrors[0] ?? 'Check the path configuration.'}</Typography>}
           </Stack>}
           {showSimulation && <Stack spacing={1} sx={signalDisclosureContent}>
@@ -751,7 +762,7 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
             {success && sweepResult?.status === 'invalid' && <Alert severity="info" data-testid="signal-sweep-notice" sx={{ fontSize: 12, '& .MuiAlert-message': { minWidth: 0 } }}>Graph unavailable: {sweepResult.errors[0]} The selected-position result above is still calculated.</Alert>}
             {reference && [...new Set([...(orbitA?.limitations ?? []), ...(orbitB?.limitations ?? [])])].map(note => <Typography key={note} sx={{ fontSize: 12, lineHeight: 1.4, color: 'text.secondary' }}>{note}</Typography>)}
             {phaseControl}
-            {success && sweep && !manualLink && <OrbitalSignalDiagram input={input} sweep={sweep} kerbalism={radio.kerbalism} receivingEndpoint={receivingEndpoint} nameA={names.a} nameB={names.b} centerName={names.center} colorA={orbitA?.color ?? '#73c8fa'} colorB={orbitB?.color ?? '#e7bd7b'} centerColor={center?.color} onPhaseChange={choosePhase} onTimeChange={value => setUT(String(value))} formatTime={formatGameTime} calendarDayS={catalog.calendar === 'kerbin' ? 21600 : 86400} />}
+            {success && sweep && !manualLink && <OrbitalSignalDiagram input={input} sweep={sweep} kerbalism={radio.kerbalism} receivingEndpoint={receivingEndpoint} nameA={names.a} nameB={names.b} centerName={names.center} colorA={orbitA?.color ?? '#73c8fa'} colorB={orbitB?.color ?? '#e7bd7b'} centerColor={center?.color} onPhaseChange={choosePhase} onTimeChange={value => navigateTime(String(value))} formatTime={formatGameTime} calendarDayS={catalog.calendar === 'kerbin' ? 21600 : 86400} />}
             {success && sweep && !manualLink && <Box sx={{ mt: .5 }}>
               <Typography data-testid="signal-extrema-scope" sx={{ ...signalType.caption, mb: signalGap.sm, color: 'text.secondary' }}>
                 Range-only signal · {sweep.interval.overview ? 'Displayed samples' : effectivePositionMode === 'date' ? 'Selected time window' : 'Selected orbital sweep'}

@@ -74,7 +74,7 @@ const signals = record({
   referenceAngle: text, positionBDraft: nullable(text), sweepBodyId: idOrEmpty, fixedAngles: entries(id, text, bodies),
   orbitalDrafts: entries(id, orbitalDraft, bodies), occlusionFactor: text, savedADraft: endpoint, savedBDraft: endpoint,
   receivingEndpoint: of('a', 'b'),
-})
+}, { calendarDraft: record({ year: text, day: text, time: text }) })
 const inputs = record({ mission }, { radio, relay, signals })
 
 type DraftFields = NonNullable<PlanningState['signals']>['orbitalDrafts'] extends ReadonlyMap<string, infer T> ? T : never

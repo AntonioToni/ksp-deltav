@@ -15,6 +15,7 @@ import { calculateOrbitalSignal } from '../utils/orbitalSignals'
 import { calculateKerbalismBitrate } from '../utils/kerbalismBitrate'
 import { calibrateKerbalismDamping } from '../utils/signalStrength'
 import { applyOrbitalOverrides } from '../utils/orbitalOverrides'
+import { parseCalendarDateDraft } from '../utils/gameTime'
 import { defaultMission, defaultRadio, defaultRelay, defaultSignals, relayBodyInput, type PlanningState } from './state'
 import { createPlanningStore } from './store'
 import { capturePortablePlan, captureWorkingDraft, createNamedSnapshot, validatePlanningSnapshot } from './snapshots'
@@ -65,7 +66,8 @@ function results(state: PlanningState, pack: PlanetPack) {
   const orbital = calculateOrbitalSignal({
     bodies: applyOrbitalOverrides(getSignalOrbitalCatalog(pack).bodies, signals!.orbitalDrafts).bodies,
     bodyAId: signals!.aId, bodyBId: signals!.bId, positionMode: signals!.positionMode,
-    geometry: 'actual', powerA: 100e9, powerB: 250e9, phaseDeg: signals!.phase, utS: Number(signals!.ut),
+    geometry: 'actual', powerA: 100e9, powerB: 250e9, phaseDeg: signals!.phase,
+    utS: Number(signals!.positionMode === 'date' ? signals!.ut : signals!.referenceUT),
     rangeMultiplier: Number(radio!.rangeMultiplier), occlusionFactor: Number(signals!.occlusionFactor), dampingExponent: damping.exponent,
   })
   const bitrate = orbital.status === 'success' ? calculateKerbalismBitrate({
@@ -243,5 +245,79 @@ describe('planning snapshot contract', () => {
     unknown.inputs.relay!.relayId = 'communotron-16'
     const portable = { ...unknown, kind: 'ksp-deltav-plan' as const }
     expect(await validatePlanningSnapshot(portable)).toMatchObject({ status: 'invalid', issues: [{ path: 'relay.relayLoadout' }] })
+  })
+})
+
+describe('Signals time inputs in snapshots', () => {
+  const invalidAt = (path: string) => ({ status: 'invalid', issues: [{ code: 'invalid-input', path }] })
+
+  it('round-trips an unfinished calendar in working and independent named drafts', async () => {
+    const state = complete()
+    const unfinished = { year: '8', day: '', time: '01:02:03.123456' }
+    Object.assign(state.signals!, { positionMode: 'date', ut: '', calendarDraft: { ...unfinished } })
+    const working = valid(await captureWorkingDraft(state))
+    const named = createNamedSnapshot('date', 'Unfinished date', working)
+    working.inputs.signals!.calendarDraft!.day = '214'
+    const restored = valid(await validatePlanningSnapshot(roundTrip(named.draft)))
+    expect(restored.signals).toMatchObject({ ut: '', windowUT: '0' })
+    expect(restored.signals?.calendarDraft).toEqual(unfinished)
+    expect(await capturePortablePlan(restored)).toEqual(invalidAt('signals.calendarDraft'))
+    restored.signals!.positionMode = 'phase'
+    expect(await capturePortablePlan(restored)).toEqual(invalidAt('signals.calendarDraft'))
+    expect(await validatePlanningSnapshot({ ...named.draft, kind: 'ksp-deltav-plan' })).toEqual(invalidAt('signals.calendarDraft'))
+    expect(await validatePlanningSnapshot(working)).toEqual(invalidAt('signals.calendarDraft'))
+    expect(await validatePlanningSnapshot({
+      ...named.draft, inputs: { ...named.draft.inputs, signals: { ...named.draft.inputs.signals, ut: '0' } },
+    })).toEqual(invalidAt('signals.calendarDraft'))
+  })
+
+  it.each([
+    { pack: stockPack, calendar: 'kerbin', date: { year: '8', day: '214', time: '01:02:03.123456' }, ut: 69015723.123456 },
+    { pack: planetPacks.find(pack => pack.id === 'rss')!, calendar: 'earth', date: { year: '1950', day: '365', time: '23:59:58.123456' }, ut: -1.8765439999988303 },
+  ] as const)('retains the full authoritative $calendar date UT', async ({ pack, calendar, date, ut }) => {
+    const state = complete(pack)
+    const result = parseCalendarDateDraft(date, calendar)
+    expect(result).toEqual({ status: 'success', utS: ut })
+    Object.assign(state.signals!, { positionMode: 'date', ut: String(ut), windowUT: '-20.125', referenceUT: '' })
+    const snapshot = valid(await capturePortablePlan(state))
+    const restored = valid(await validatePlanningSnapshot(roundTrip(snapshot)))
+    expect(restored.signals).toEqual(state.signals)
+    expect(restored.signals).not.toHaveProperty('calendarDraft')
+  })
+
+  it('round-trips a negative Stock reference UT with the same relative-phase results', async () => {
+    const state = complete()
+    Object.assign(state.signals!, { referenceUT: '-12.125', ut: '-5.25', windowUT: '' })
+    const before = results(state, stockPack)
+    expect(before.orbital).toMatchObject({ status: 'success', utS: -12.125 })
+    const snapshot = valid(await capturePortablePlan(state))
+    const restored = valid(await validatePlanningSnapshot(roundTrip(snapshot)))
+    expect(restored.signals).toEqual(state.signals)
+    expect(results(restored, stockPack)).toEqual(before)
+  })
+
+  it('checks active calendar and numeric requirements while retaining dormant times', async () => {
+    const state = complete()
+    const signals = state.signals!
+    signals.positionMode = 'date'
+    signals.ut = '-1'
+    expect(await capturePortablePlan(state)).toEqual(invalidAt('signals.ut'))
+    signals.ut = '0'
+    signals.windowUT = ''
+    expect(await capturePortablePlan(state)).toEqual(invalidAt('signals.windowUT'))
+    signals.windowUT = '-1'
+    signals.referenceUT = '-1'
+    expect((await capturePortablePlan(state)).status).toBe('valid')
+    signals.positionMode = 'phase'
+    signals.referenceUT = ''
+    expect(await capturePortablePlan(state)).toEqual(invalidAt('signals.referenceUT'))
+    signals.positionMode = 'date'
+    signals.geometry = 'manual-distance'
+    signals.ut = ''
+    signals.windowUT = ''
+    expect((await capturePortablePlan(state)).status).toBe('valid')
+    signals.referenceUT = '1e309'
+    expect(await capturePortablePlan(state)).toEqual(invalidAt('signals.referenceUT'))
+    expect((await captureWorkingDraft(state)).status).toBe('valid')
   })
 })
