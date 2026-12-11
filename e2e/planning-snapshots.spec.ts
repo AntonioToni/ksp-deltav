@@ -1,0 +1,113 @@
+import { fileURLToPath } from 'node:url'
+import { expect, test, type Page } from '@playwright/test'
+import react from '@vitejs/plugin-react'
+import { build } from 'vite'
+import type {} from './fixtures/planningWorkspace'
+import type { WorkingPlanningDraft } from '../src/planning/snapshots'
+
+// The harness mounts the same App with a supplied store. It is an in-memory
+// test bundle, separate from the deployed app and its browser storage.
+let browserFixture: string
+test.beforeAll(async () => {
+  const result = await build({
+    configFile: false, logLevel: 'silent', plugins: [react()],
+    define: {
+      'process.env.NODE_ENV': JSON.stringify('production'),
+      'import.meta.env.VITE_DEPLOY_TARGET': JSON.stringify('cloudflare'),
+    },
+    build: { write: false, lib: {
+      entry: fileURLToPath(new URL('./fixtures/planningWorkspace.tsx', import.meta.url)), name: 'PlanningFixture', formats: ['iife'],
+    } },
+  })
+  const output = (Array.isArray(result) ? result[0] : result)
+  if (!output || !('output' in output)) throw new Error('Planning test bundle is missing.')
+  const chunk = output.output.find(file => file.type === 'chunk')
+  if (!chunk || chunk.type !== 'chunk') throw new Error('Planning test entry is missing.')
+  browserFixture = chunk.code
+})
+
+const dialog = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })
+const open = (page: Page) => page.getByRole('button', { name: 'CommNet relay planner', exact: true }).click()
+const tab = (page: Page, name: string) => dialog(page).getByRole('tab', { name, exact: true }).click()
+
+async function loadFixture(page: Page, initialDraft?: WorkingPlanningDraft) {
+  await page.route('**/__planning-fixture', route => route.fulfill({
+    contentType: 'text/html', body: '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><div id="root"></div>',
+  }))
+  await page.goto('./__planning-fixture')
+  const scriptError = page.waitForEvent('pageerror').then(error => { throw error })
+  await page.addScriptTag({ content: browserFixture })
+  const result = await Promise.race([
+    page.evaluate(async snapshot => {
+      const restored = snapshot ? await window.planningFixture.restore(snapshot) : 'valid'
+      window.planningFixture.mount()
+      return restored
+    }, initialDraft),
+    scriptError,
+  ])
+  expect(result).toBe('valid')
+}
+
+async function capture(page: Page) {
+  const result = await page.evaluate(() => window.planningFixture.capture())
+  expect(result.status).toBe('valid')
+  if (result.status !== 'valid') throw new Error(JSON.stringify(result.issues))
+  return JSON.parse(JSON.stringify(result.value)) as WorkingPlanningDraft
+}
+
+async function metric(page: Page, id: string) {
+  const value = page.getByTestId(id)
+  await expect(value).toBeVisible()
+  return value.innerText()
+}
+
+async function readResults(page: Page) {
+  const mission = await metric(page, 'route-total')
+  await open(page)
+  const orbit = await metric(page, 'relay-period')
+  const coverage = await metric(page, 'relay-coverage')
+  await tab(page, 'Deployment')
+  const deployment = await metric(page, 'relay-circularization')
+  await tab(page, 'Signals')
+  const strength = await metric(page, 'signal-strength')
+  const science = await metric(page, 'signal-science-rate')
+  return { mission, orbit, coverage, deployment, strength, science }
+}
+
+test('replays a complete captured plan before the relay or Signals views have mounted', async ({ page }) => {
+  await loadFixture(page)
+  await expect(page.getByTestId('interplanetary-planner')).toHaveCount(0)
+  expect(await page.evaluate(() => window.planningFixture.sections())).toEqual([false, false, false])
+  await page.evaluate(() => window.planningFixture.fixture('direct'))
+  const before = await readResults(page)
+  const snapshot = await capture(page)
+  await dialog(page).getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(dialog(page)).toBeHidden()
+
+  // Use a clean workspace and keep the normal Basic preference.
+  await loadFixture(page, snapshot)
+  expect(await page.evaluate(() => window.planningFixture.sections())).toEqual([true, true, true])
+  await expect(page.getByTestId('interplanetary-planner')).toHaveCount(0)
+  expect(await readResults(page)).toEqual(before)
+  await expect(dialog(page).getByRole('button', { name: 'Basic', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  expect(await capture(page)).toEqual(snapshot)
+})
+
+test('keeps restored relay loadouts attached to their instances during reorder and reversal', async ({ page }) => {
+  await loadFixture(page)
+  await page.evaluate(() => window.planningFixture.fixture('chain'))
+  const snapshot = await capture(page)
+  expect(await page.evaluate(snapshot => window.planningFixture.restore(snapshot), snapshot)).toBe('valid')
+  await open(page)
+  await expect(page.getByTestId('interplanetary-planner')).toHaveCount(0)
+  await tab(page, 'Signals')
+  await expect(dialog(page).getByTestId('signal-direction')).toHaveText('Kerbin → Eve → Dres → Duna')
+  await expect(dialog(page).getByRole('combobox', { name: 'Relay 1 antenna', exact: true })).toHaveText('Array (2)')
+  await dialog(page).getByRole('button', { name: 'Move relay 2 up' }).click()
+  await expect(dialog(page).getByRole('combobox', { name: 'Relay 1 antenna', exact: true })).toHaveText('Custom antenna')
+  await dialog(page).getByRole('button', { name: 'Reverse route', exact: true }).click()
+  const restored = await capture(page)
+  expect(restored.inputs.signals?.relays.map(row => row.id)).toEqual([8, 2])
+  expect(restored.inputs.signals?.relayLoadouts).toEqual(snapshot.inputs.signals?.relayLoadouts)
+  expect(restored.inputs.signals?.receivingEndpoint).toBe('a')
+})

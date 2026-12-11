@@ -187,7 +187,7 @@ function sameConnection(expected: ConnectionIdentity, actual: ConnectionIdentity
     && expected.forwardKind === actual.forwardKind && expected.reverseKind === actual.reverseKind
 }
 
-function validPhysical(value: unknown): value is RelayBodyData {
+export function isPhysicalRequirementValues(value: unknown): value is RelayBodyData {
   if (!record(value)) return false
   const { radiusM, gravitationalParameter, atmosphereHeightM, sphereOfInfluenceM } = value
   return finite(radiusM) && radiusM >= 1 && radiusM <= 1e11
@@ -298,7 +298,7 @@ export function checkPlanetaryCompatibility(input: unknown, context?: PlanetaryC
   const seenPhysical = new Set<string>()
   checkRows('physical', (row, path) => {
     if (!record(row) || !isBody(row.body) || (row.mode !== 'effective' && row.mode !== 'reference')) return invalid(path)
-    if (!validPhysical(row.values)) return invalid(`${path}.values`)
+    if (!isPhysicalRequirementValues(row.values)) return invalid(`${path}.values`)
     const { body, values } = row
     if (!unique(seenPhysical, body.id, path) || !checkBody(body, `${path}.body`)) return
     const preset = context.physicalReference(body.id)

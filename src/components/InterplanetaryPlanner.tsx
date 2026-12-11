@@ -1,3 +1,6 @@
+import type { PlanningStore } from '../planning/store'
+import { defaultSignals, defaultSignalLoadout as defaultLoadout, type EndpointDraft } from '../planning/state'
+import { usePlanningSlice } from '../planning/usePlanningSlice'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   Alert, Box, Button, ListSubheader, MenuItem,
@@ -17,12 +20,12 @@ import type { groupCelestialBodyOptions } from '../utils/celestialBodyOptions'
 import CommNetBodySelect from './CommNetBodySelect'
 import { getEffectiveDsnLevels, getRadioProfile, opmDsnSource, radioProfileOptions, type RadioProfileId } from '../data/radioProfiles'
 import { getKerbalismRadioProfileId } from '../data/kerbalism'
-import { calculateAntennaArray, type AntennaArrayEntry } from '../utils/antennaArray'
+import { calculateAntennaArray } from '../utils/antennaArray'
 import { calculateOrbitalSignal, sampleOrbitalSignals, supportsIndependentOrbitalPositions } from '../utils/orbitalSignals'
-import { applyOrbitalOverrides, type OrbitalOverrideDrafts } from '../utils/orbitalOverrides'
+import { applyOrbitalOverrides } from '../utils/orbitalOverrides'
 import { utToGameDate } from '../utils/gameTime'
 import { normalizeDegrees } from '../utils/orbitalGeometry'
-import type { OrbitalBody, OrbitalPositionMode, OrbitalSignalInput, OrbitalSignalResult, OrbitalSignalSample } from '../types/orbital'
+import type { OrbitalBody, OrbitalSignalInput, OrbitalSignalResult, OrbitalSignalSample } from '../types/orbital'
 import { resolveSignalEndpointPower } from '../utils/signalEndpoint'
 import { calculateKerbalismBitrate, resolveKerbalismBaseRate } from '../utils/kerbalismBitrate'
 import { formatScienceRateBitsPerSecond } from '../utils/formatScienceRate'
@@ -50,6 +53,8 @@ import { buildPathEnvelope, preparePathEnvelope, type PathEnvelope } from '../ut
 import { MAX_SIGNAL_RELAYS, preparePathRadio, type PathSelectionMode } from '../utils/signalPath'
 
 interface InterplanetaryPlannerProps {
+  store: PlanningStore
+  active: boolean
   plannerOpen: boolean
   mode: RelayMode
   onOpenAdvanced: () => void
@@ -72,16 +77,8 @@ interface InterplanetaryPlannerProps {
   rateControls: ReactNode
 }
 
-interface EndpointDraft {
-  selection: string
-  customPower: string
-  customRate: string
-  array: AntennaArrayEntry[] | null
-}
-
 type Endpoint = 'a' | 'b' | number
 
-const defaultLoadout: EndpointDraft = { selection: 'ra-100', customPower: '', customRate: '', array: null }
 
 const format = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 })
 const percent = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
@@ -104,50 +101,32 @@ function Metric({ label, value, testId, color, secondary, description, rateText,
   </Box></Tooltip>
 }
 
-export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvanced, advancedRadioSettingsActive, pack, catalog, bodySystems, initialBodyId, radioId, onRadioChange, dsnModifier, dsnControls, opmDsnActive, rangeMultiplier, onRangeMultiplierChange, dampingExponent, dampingControls, antennaSpeed, minimumBitsPerSecond, rateControls }: InterplanetaryPlannerProps) {
+export default function InterplanetaryPlanner({ store, active, plannerOpen, mode, onOpenAdvanced, advancedRadioSettingsActive, pack, catalog, bodySystems, initialBodyId, radioId, onRadioChange, dsnModifier, dsnControls, opmDsnActive, rangeMultiplier, onRangeMultiplierChange, dampingExponent, dampingControls, antennaSpeed, minimumBitsPerSecond, rateControls }: InterplanetaryPlannerProps) {
   const advanced = mode === 'advanced'
   const candidates = catalog.bodies.filter(body => catalog.selectableBodyIds.includes(body.id))
   const firstA = candidates.find(body => body.id === pack.transferHubBodyId) ?? candidates[0]
-  const firstB = candidates.find(body => body.id === initialBodyId && body.id !== firstA?.id)
-    ?? candidates.find(body => ['stock:duna', 'rss:mars'].includes(body.id))
-    ?? candidates.find(body => body.id !== firstA?.id)
   const hasReferenceOrbits = candidates.some(body => body.orbit?.semiMajorAxisM)
-  const [geometry, setGeometry] = useState<'actual' | 'reference' | 'manual' | 'manual-distance'>(hasReferenceOrbits ? 'actual' : 'manual')
-  const [aId, setAId] = useState(firstA?.id ?? '')
-  const [bId, setBId] = useState(firstB?.id ?? '')
-  const [manual, setManual] = useState({ a: '', b: '', center: '', initialized: false })
-  const [manualDistance, setManualDistance] = useState('')
-  const [alignment, setAlignment] = useState(0)
+  const [signals, fields, updateSignals] = usePlanningSlice(store, 'signals', () => defaultSignals(candidates, pack.transferHubBodyId, initialBodyId))
+  const { geometry, aId, bId, manual, manualDistance, alignment, relays, relayLoadouts, pathMode, phase,
+    pathPhaseAnchor, positionMode, ut, windowUT, referenceUT, referenceAngle, positionBDraft, sweepBodyId,
+    fixedAngles, orbitalDrafts, occlusionFactor, savedADraft, savedBDraft, receivingEndpoint } = signals
+  const { geometry: setGeometry, aId: setAId, bId: setBId, manual: setManual, manualDistance: setManualDistance,
+    alignment: setAlignment, relays: setRelays, relayLoadouts: setRelayLoadouts, pathMode: setPathMode,
+    phase: setPhase, positionMode: setPositionMode, ut: setUT, referenceUT: setReferenceUT,
+    referenceAngle: setReferenceAngle, positionBDraft: setPositionBDraft, sweepBodyId: setSweepBodyId,
+    fixedAngles: setFixedAngles, orbitalDrafts: setOrbitalDrafts, occlusionFactor: setOcclusionFactor,
+    receivingEndpoint: setReceivingEndpoint } = fields
   const [simulate, setSimulate] = useState(false)
   const [customEdit, setCustomEdit] = useState<{ endpoint: Endpoint; power: string; rate: string } | null>(null)
-  const [relays, setRelays] = useState<{ id: number; bodyId: string }[]>([])
-  const [relayLoadouts, setRelayLoadouts] = useState<Record<number, EndpointDraft>>({})
   const [scope, setScope] = useState(-1)
   const [linksExpanded, setLinksExpanded] = useState<boolean | null>(null)
-  const [pathMode, setPathMode] = useState<PathSelectionMode>('best')
-  const nextRelayId = useRef(1)
   const hasRelays = relays.length > 0
-  const [phase, setPhase] = useState(90)
   // The endpoint slot that anchors a shared-parent path phase when the chain is created.
-  const [pathPhaseAnchor, setPathPhaseAnchor] = useState<'a' | 'b'>('a')
-  const [positionMode, setPositionMode] = useState<OrbitalPositionMode>('phase')
-  const [ut, setUT] = useState('0')
-  const [windowUT, setWindowUT] = useState('0')
-  const [referenceUT, setReferenceUT] = useState('0')
-  const [referenceAngle, setReferenceAngle] = useState('0')
-  const [positionBDraft, setPositionBDraft] = useState<string | null>(null)
-  const [sweepBodyId, setSweepBodyId] = useState('')
-  const [fixedAngles, setFixedAngles] = useState<ReadonlyMap<string, string>>(() => new Map())
-  const [orbitalDrafts, setOrbitalDrafts] = useState<OrbitalOverrideDrafts>(() => new Map())
   const [orbitalEditorSelection, setOrbitalEditorSelection] = useState('a')
-  const [occlusionFactor, setOcclusionFactor] = useState('1')
-  const [savedADraft, setADraft] = useState<EndpointDraft>(defaultLoadout)
-  const [savedBDraft, setBDraft] = useState<EndpointDraft>(defaultLoadout)
   const aDraft = useMemo(() => !opmDsnActive && savedADraft.selection === 'dsn:dsn4'
     ? { ...savedADraft, selection: 'dsn:dsn3' } : savedADraft, [opmDsnActive, savedADraft])
   const bDraft = useMemo(() => !opmDsnActive && savedBDraft.selection === 'dsn:dsn4'
     ? { ...savedBDraft, selection: 'dsn:dsn3' } : savedBDraft, [opmDsnActive, savedBDraft])
-  const [receivingEndpoint, setReceivingEndpoint] = useState<'a' | 'b'>('b')
   const [editingArray, setEditingArray] = useState<Endpoint | null>(null)
   if (!plannerOpen) {
     if (customEdit) setCustomEdit(null)
@@ -218,7 +197,7 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
   const sweepInput = useMemo<OrbitalSignalInput>(() => ({ ...baseInput, positionMode: effectivePositionMode, phaseDeg: 0, utS: sweepUT }), [baseInput, effectivePositionMode, sweepUT])
   // Moving B or navigating the graph changes the selected marker without
   // rebuilding the sweep. Moving A changes the sweep's reference position.
-  const showSimulation = advanced && simulate && !manualLink && !hasRelays
+  const showSimulation = active && advanced && simulate && !manualLink && !hasRelays
   const sweepResult = useMemo(() => showSimulation ? sampleOrbitalSignals(sweepInput) : null, [sweepInput, showSimulation])
   const calculated = showSimulation || manualLink && !hasRelays ? calculateOrbitalSignal(input) : null
   const radioCheck = calculateOrbitalSignal({ ...input, geometry: 'manual-distance', distanceM: 0 })
@@ -227,9 +206,9 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
     [bodies, selectedAId, selectedBId, circularEnvelope, manualLink, hasRelays])
   const [envelopeResult, setEnvelopeResult] = useState<{ inputs: typeof envelopeInputs; value: OrbitalEnvelope } | null>(null)
   useEffect(() => {
-    if (!envelopeInputs) return
+    if (!active || !envelopeInputs) return
     return scheduleOrbitalEnvelope([...envelopeInputs], value => setEnvelopeResult({ inputs: envelopeInputs, value }))
-  }, [envelopeInputs])
+  }, [active, envelopeInputs])
   const envelope = envelopeResult?.inputs === envelopeInputs ? envelopeResult?.value ?? null : null
   const sweep = sweepResult?.status === 'success' && calculated?.status === 'success' ? { ...sweepResult, current: calculated } : null
   const manualErrors = geometry === 'manual' ? [
@@ -265,18 +244,19 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
   const scienceDirection = receivingEndpoint === 'a' ? 'B → A' : 'A → B'
   const names = { a: reference ? orbitA?.name ?? 'Planet A' : 'Endpoint A', b: reference ? orbitB?.name ?? 'Planet B' : 'Endpoint B', center: reference ? center?.name ?? 'Common reference' : 'Manual central body' }
   const nameFor = (id: string) => bodies.find(body => body.id === id)?.name ?? id
-  const draftFor = (endpoint: Endpoint) => endpoint === 'a' ? aDraft : endpoint === 'b' ? bDraft : relayLoadouts[endpoint] ?? defaultLoadout
+  const draftFor = (endpoint: Endpoint) => endpoint === 'a' ? aDraft : endpoint === 'b' ? bDraft : relayLoadouts.get(endpoint) ?? defaultLoadout
   const labelFor = (endpoint: Endpoint) => typeof endpoint === 'number' ? `Relay ${relays.findIndex(relay => relay.id === endpoint) + 1}` : `Endpoint ${endpoint.toUpperCase()}`
   const setDraft = (endpoint: Endpoint, changes: Partial<EndpointDraft>) => {
     if (typeof endpoint === 'number') {
-      setRelayLoadouts(previous => ({ ...previous, [endpoint]: { ...(previous[endpoint] ?? defaultLoadout), ...changes } }))
+      setRelayLoadouts(previous => new Map(previous).set(endpoint, { ...(previous.get(endpoint) ?? defaultLoadout), ...changes }))
       return
     }
-    if (changes.selection?.startsWith('dsn:')) {
-      if (endpoint !== receivingEndpoint) setScope(-1)
-      setReceivingEndpoint(endpoint)
-    }
-    ;(endpoint === 'a' ? setADraft : setBDraft)(previous => ({ ...previous, ...changes }))
+    const chooseDsn = changes.selection?.startsWith('dsn:')
+    if (chooseDsn && endpoint !== receivingEndpoint) setScope(-1)
+    const key = endpoint === 'a' ? 'savedADraft' : 'savedBDraft'
+    updateSignals(previous => ({
+      ...previous, [key]: { ...previous[key], ...changes }, ...(chooseDsn && { receivingEndpoint: endpoint }),
+    }))
   }
   const allowDsn = (endpoint: 'a' | 'b') => !reference || (endpoint === 'a' ? orbitA?.id : orbitB?.id) === pack.transferHubBodyId
   const allAntennas = radioProfileOptions.flatMap(profile => profile.vesselAntennas)
@@ -375,8 +355,9 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
     : ({ available: 'Link available', marginal: 'Link at boundary', blocked: `Blocked by ${blockers(success.blockingBodyIds) || names.center}`, 'out-of-range': 'Out of antenna range' } as const)[success.linkStatus] : ''
   const editingDraft = editingArray !== null ? draftFor(editingArray) : defaultLoadout
   function changeTime(value: string) {
-    setUT(value)
-    if (value.trim() !== '' && Number.isFinite(Number(value))) setWindowUT(value)
+    updateSignals(previous => ({ ...previous, ut: value,
+      ...(value.trim() !== '' && Number.isFinite(Number(value)) && { windowUT: value }),
+    }))
   }
   function formatGameTime(value: number) {
     const date = utToGameDate(value, catalog.calendar)
@@ -413,7 +394,7 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
     }
   }
   const phaseControl = !manualLink && <SignalPositionControls mode={effectivePositionMode}
-    onModeChange={value => { setPositionMode(value); if (value === 'date') setWindowUT(ut) }}
+    onModeChange={value => updateSignals(previous => ({ ...previous, positionMode: value, ...(value === 'date' && { windowUT: previous.ut }) }))}
     phase={phase} onPhaseChange={choosePhase} ut={ut} onUTChange={changeTime} onNavigateUT={setUT}
     referenceUT={referenceUT} onReferenceUTChange={setReferenceUT}
     calendar={catalog.calendar} referenceAngle={referenceAngle}
@@ -442,7 +423,7 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
   const receiverDraft = receivingEndpoint === 'a' ? aDraft : bDraft
   const pathRadio = useMemo(() => {
     if (!hasRelays) return null
-    const loadouts = [senderDraft, ...relays.map(relay => relayLoadouts[relay.id] ?? defaultLoadout), receiverDraft]
+    const loadouts = [senderDraft, ...relays.map(relay => relayLoadouts.get(relay.id) ?? defaultLoadout), receiverDraft]
     return preparePathRadio(pathIds.map((id, index) => ({
       bodyId: id, name: bodies.find(body => body.id === id)?.name ?? id, loadout: loadouts[index]!,
     })), { antennas: radio.vesselAntennas, dsnLevels, homeId: pack.transferHubBodyId ?? '', rangeMultiplier: numericRange,
@@ -457,10 +438,10 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
     ? { geometry: pathGeometry, radio: pathRadio, occlusion: numericOcclusion } : null, [pathGeometry, pathRadio, pathValid, numericOcclusion])
   const [pathResult, setPathResult] = useState<{ input: typeof pathInput; envelope: PathEnvelope } | null>(null)
   useEffect(() => {
-    if (!pathInput) return
+    if (!active || !pathInput) return
     return scheduleOrbitalSampling(buildPathEnvelope(pathInput.geometry, pathInput.radio, pathInput.occlusion),
       result => setPathResult({ input: pathInput, envelope: result }))
-  }, [pathInput])
+  }, [active, pathInput])
   const pathEnvelope = pathResult?.input === pathInput ? pathResult?.envelope : undefined
   const separation = useMemo(() => reference ? {
     hops: pathIds.slice(1).map((id, index) => boundOrbitalSeparation(bodies, pathIds[index]!, id, circularEnvelope)),
@@ -484,13 +465,14 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
     const body = unused.find(body => body.parentBodyId === parent && ['stock:duna', 'rss:mars'].includes(body.id))
       ?? unused.find(body => body.parentBodyId === parent) ?? unused[0] ?? candidates.find(body => body.id !== receiverId)
     if (!body || relays.length >= MAX_SIGNAL_RELAYS) return
-    const id = nextRelayId.current++
-    setRelays(previous => [...previous, { id, bodyId: body.id }])
-    if (!hasRelays) {
-      setPathPhaseAnchor(transmittingEndpoint)
-      setPathMode('best')
-      if (receivingEndpoint === 'a') setAlignment(previous => (360 - previous) % 360)
-    }
+    updateSignals(previous => ({
+      ...previous,
+      relays: [...previous.relays, { id: Math.max(0, ...previous.relays.map(relay => relay.id)) + 1, bodyId: body.id }],
+      ...(hasRelays ? {} : {
+        pathPhaseAnchor: transmittingEndpoint, pathMode: 'best',
+        alignment: receivingEndpoint === 'a' ? (360 - previous.alignment) % 360 : previous.alignment,
+      }),
+    }))
     setScope(-1)
   }
 
@@ -504,13 +486,14 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
   }
 
   function removeRelay(id: number) {
-    setRelayLoadouts(previous => {
-      const next = { ...previous }
-      delete next[id]
-      return next
+    updateSignals(previous => {
+      const remainingLoadouts = new Map(previous.relayLoadouts)
+      remainingLoadouts.delete(id)
+      return {
+        ...previous, relayLoadouts: remainingLoadouts, relays: previous.relays.filter(relay => relay.id !== id),
+        alignment: previous.relays.length === 1 && receivingEndpoint === 'a' ? (360 - previous.alignment) % 360 : previous.alignment,
+      }
     })
-    setRelays(previous => previous.filter(relay => relay.id !== id))
-    if (relays.length === 1 && receivingEndpoint === 'a') setAlignment(previous => (360 - previous) % 360)
     setScope(-1)
   }
 
@@ -519,10 +502,11 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
   }
 
   function reversePath() {
-    reverseLink()
-    setRelays(previous => previous.toReversed())
-    if (sweepOrbit) setSweepBodyId(sweepOrbit.id)
-    setAlignment(previous => previous === 0 || previous === 360 ? previous : 360 - previous)
+    updateSignals(previous => ({
+      ...previous, receivingEndpoint: transmittingEndpoint, relays: previous.relays.toReversed(),
+      sweepBodyId: sweepOrbit?.id ?? previous.sweepBodyId,
+      alignment: previous.alignment === 0 || previous.alignment === 360 ? previous.alignment : 360 - previous.alignment,
+    }))
     setScope(previous => previous < 0 ? previous : relays.length - previous)
   }
 
@@ -750,7 +734,7 @@ export default function InterplanetaryPlanner({ plannerOpen, mode, onOpenAdvance
         </Stack>
         {!manualLink && <Box component="details" data-testid="signal-simulation" open={simulate} onToggle={event => setSimulate(event.currentTarget.open)} sx={signalDisclosurePanel}>
           <Box component="summary">Simulate specific orbital positions</Box>
-          {hasRelays && simulate && reference && <Stack spacing={1} sx={signalDisclosureContent}>
+          {active && hasRelays && simulate && reference && <Stack spacing={1} sx={signalDisclosureContent}>
             {phaseControl}
             {pathRadio?.status === 'success' && !planningError && calendarErrors.length === 0
               ? <SignalPathSimulation input={input} pathIds={pathIds} phaseReferenceBodyId={phaseReferenceBodyId} radio={pathRadio} mode={pathMode} dateWindowUT={sweepUT} calendar={catalog.calendar} formatTime={formatGameTime}
