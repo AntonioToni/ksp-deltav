@@ -1,3 +1,4 @@
+import { accessWorkingRecord } from './fixtures/workingRecords'
 import { breakdownDisclosure, setBreakdown } from './helpers/breakdownDisclosure'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
@@ -241,11 +242,13 @@ test('restores saved packs after reload and safely removes the active custom sys
   const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? 'null'), storageKey)
   expect(saved.version).toBe(1)
   expect(saved.packs).toHaveLength(1)
+  await expect.poll(async () => (await accessWorkingRecord(page))?.draft.inputs.mission.packId).toBe(saved.packs[0].id)
   await page.reload()
-  await expect(button(page, 'Stock')).toHaveAttribute('aria-pressed', 'true')
+  await expect(managerButton(page)).toHaveAttribute('aria-pressed', 'true')
   await openManager(page)
   await expect(installed(page)).toHaveCount(1)
-  await manager(page).getByRole('button', { name: 'Use Test planetary system', exact: true }).click()
+  await expect(installed(page)).toHaveAttribute('aria-current', 'true')
+  await done(page).click()
   await node(page, 'test:home:surface').click()
   await node(page, 'test:moon:surface').click()
   await expect(page.getByTestId('route-total')).toHaveText('1,410 m/s')
@@ -262,6 +265,7 @@ test('restores saved packs after reload and safely removes the active custom sys
   await expect(page.getByTestId('route-total')).toHaveCount(0)
   await expect(button(page, 'Choose origin')).toContainText('Select origin')
   await expect(button(page, 'Choose destination')).toContainText('Select destination')
+  await expect.poll(async () => (await accessWorkingRecord(page))?.draft.inputs.mission.packId).toBe('stock')
   await page.reload()
   await openManager(page)
   await expect(installed(page)).toHaveCount(0)

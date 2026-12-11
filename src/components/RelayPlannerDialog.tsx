@@ -57,6 +57,7 @@ interface RelayPlannerDialogProps {
   initialBodyId: string | null
   onClose: () => void
   onExited: () => void
+  notice?: React.ReactNode
 }
 
 type RelayTab = 'network' | 'deployment' | 'body' | 'signals'
@@ -239,7 +240,7 @@ function RelayContent({ store, open, pack, initialBodyId, onClose }: Omit<RelayP
     const { role } = editingArray
     updateRelay(previous => role === 'relay'
       ? { ...previous, relayArray: entries, relayId: 'array' }
-      : { ...previous, clientArray: entries, clientId: 'array' })
+      : { ...previous, clientArray: entries, clientId: 'array' }, 'commit')
     setEditingArray(null)
   }
 
@@ -254,19 +255,19 @@ function RelayContent({ store, open, pack, initialBodyId, onClose }: Omit<RelayP
     const { role, power, rate } = customEdit
     updateRelay(previous => role === 'relay'
       ? { ...previous, relayCustomPower: power, relayCustomRate: rate, relayId: 'custom' }
-      : { ...previous, clientCustomPower: power, clientCustomRate: rate, clientId: 'custom' })
+      : { ...previous, clientCustomPower: power, clientCustomRate: rate, clientId: 'custom' }, 'commit')
     setCustomEdit(null)
   }
 
-  function changeProfile(changes: Partial<BodyDraft>) {
+  function changeProfile(changes: Partial<BodyDraft>, urgency: 'edit' | 'commit' = 'edit') {
     const next = { ...current, ...changes }
     if (next.altitudeAutomatic) next.altitude = automaticAltitude(next, numeric(safetyMargin))
-    setProfiles(previous => new Map(previous).set(bodyId, next))
+    updateRelay(previous => ({ ...previous, profiles: new Map(previous.profiles).set(bodyId, next) }), urgency)
   }
 
   function applyMatchingPreset(preset: RelayBodyPreset) {
     const { radius, mu, atmosphere, soi } = profile(body, preset)
-    changeProfile({ radius, mu, atmosphere, soi, edited: false, adoptedPreset: preset })
+    changeProfile({ radius, mu, atmosphere, soi, edited: false, adoptedPreset: preset }, 'commit')
   }
 
   function changeBody(id: string) {
@@ -705,7 +706,7 @@ function relayPlannerTheme(theme: Theme): Theme {
 }
 
 /** Mount the editable session on its first opening, then preserve it while closed. */
-export default function RelayPlannerDialog({ store, open, pack, initialBodyId, onClose, onExited }: RelayPlannerDialogProps) {
+export default function RelayPlannerDialog({ store, open, pack, initialBodyId, onClose, onExited, notice }: RelayPlannerDialogProps) {
   const [opened, setOpened] = useState(open)
   if (open && !opened) setOpened(true)
   return <Dialog open={open} onClose={onClose} onTransitionExited={onExited} keepMounted fullWidth maxWidth="lg" aria-labelledby="relay-planner-heading" sx={{
@@ -716,6 +717,7 @@ export default function RelayPlannerDialog({ store, open, pack, initialBodyId, o
       pl: 'env(safe-area-inset-left)', pr: 'env(safe-area-inset-right)',
     },
   } }}>
+    {notice && <Box sx={{ flexShrink: 0, m: 1 }}>{notice}</Box>}
     {opened && <ThemeProvider theme={relayPlannerTheme}>
       <RelayOverlayScope active={open}>
         <RelayContent store={store} open={open} pack={pack} initialBodyId={initialBodyId} onClose={onClose} />

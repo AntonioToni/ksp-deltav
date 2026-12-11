@@ -477,14 +477,71 @@ fresh working plan with explicitly reviewed inputs. Preserve the original
 saved copy. A general field-by-field migration editor is outside this
 contract.
 
-PR 2 will own persistence and revision conflicts. Keep working and named
-records separate when autosaving. Custom packs remain in their current
-browser storage. For an explicitly accepted portable plan, verify or
-install its pack through the normal custom pack rules before committing a
-durable working record. The custom pack write and the future IndexedDB
-transaction have separate failure modes. If the pack is available only in
-memory, keep the old durable draft and tell the user that the new working
-configuration is session-only. The snapshot APIs do not install packs.
+### Browser working plan
+
+IndexedDB database `appStorageKey('ksp-deltav:planning')` uses schema version
+1. The `working` store holds one record at key `current`. The independent
+`named` store is reserved for PR 3 and uses key path `id`. Preview builds
+use their existing PR-specific storage prefix. No calculation results or
+dialog presentation state are stored.
+
+A version 1 working record has an opaque revision token, creation and
+update timestamps in Unix milliseconds, and a versioned working draft.
+The draft may be null for a revisioned tombstone. Replace a record or
+write a tombstone with the observed revision in the same read/write
+transaction. Transaction completion acknowledges the save. Future clear
+operations should write tombstones so a writer that previously observed
+an empty store can still detect the change. Named snapshots should use
+their own revision checks and timestamps. Saving the working draft never
+updates a named snapshot.
+
+Startup reads the record before mounting the planner or allowing writes.
+The controller validates the saved draft against the installed pack and
+applies it with one atomic store replacement. Unvisited relay and Signals
+slices stay absent. Validation is discarded if the store changes or a
+different restoration request supersedes it. PR 4 can hold the initial
+`start` call until the incoming-plan decision resolves. Call
+`start('restore')` to resume normal startup or `start('keep-current')`
+to keep the incoming configuration in memory. An existing durable
+revision then needs an explicit replacement decision before it can be
+overwritten. This coordination does not interpret URLs.
+
+Accepted state changes are serialized through one save queue. Continuous
+edits are debounced and discrete mission changes are saved promptly.
+Leaving a field or backgrounding the page prompts a best-effort flush.
+An obsolete capture is discarded before writing, and a transaction
+already in progress completes before the next write is attempted. Browser
+termination can still lose edits whose transaction has not committed.
+The snapshot layer reuses prepared built-in fingerprints and reuses a
+custom pack preparation only while its JSON content remains identical.
+
+Tabs use BroadcastChannel or a localStorage notification when available.
+Focus, visibility, and transactional revision checks cover missed
+notifications. When a newer revision wins, this tab retains its edits
+in memory. The user can load the saved plan or replace the observed
+revision with this tab's plan. If the record disappears or is cleared before
+the user chooses Load, the tab keeps its current plan and waits for an
+explicit replacement. An ordinary save retry can reuse a revision after
+successful restoration, confirmed empty startup, an acknowledged save, or
+explicit replacement approval. Observing a revision during a failed
+startup restoration does not authorize replacing it. Unreadable records,
+unsupported versions, and incompatible packs are preserved while the
+planner runs in memory.
+When the database itself has a newer schema, use the corresponding
+planner version to recover it. The recovery controls can retry a read
+or save without clearing browser storage.
+
+Custom packs and the Basic/Advanced preference keep their existing keys.
+Only validated, separately installed custom pack data is used for
+restoration. For autosave, an active custom pack must match the installed
+copy; a session-only pack leaves the previous durable draft intact.
+An explicit pack removal may leave a working record referring to that
+pack until the new configuration commits. On reload, a missing or
+changed pack requires recovery with the original pack or an explicit
+working-record replacement. LocalStorage pack mutations and IndexedDB
+writes are separate operations and can fail independently. For a future
+portable plan, verify or install its pack through the normal rules before
+accepting a durable save.
 
 The transport stage will validate limits before decoding input. The agreed
 limits are a preferred 2,000-character URL and a maximum 4,096-character

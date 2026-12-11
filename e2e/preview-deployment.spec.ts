@@ -157,6 +157,10 @@ test('keeps mission planning, header controls, preview identification and relay 
 
 test('isolates preview preferences and imported packs while preserving production and other PR state', async ({ page }) => {
   await loadPlanner(page)
+  const databases = await page.evaluate(async () => (await indexedDB.databases()).map(database => database.name))
+  expect(databases).toContain(`${storagePrefix}ksp-deltav:planning`)
+  if (preview) expect(databases).not.toContain('ksp-deltav:planning')
+
   const productionSaved = JSON.stringify({ version: 1, packs: [storagePack('production-saved', 'Production saved pack')] })
   await page.evaluate(({ relayKey, packsKey, otherPrefix, productionSaved }) => {
     localStorage.setItem(relayKey, 'advanced')

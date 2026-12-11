@@ -111,7 +111,7 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
     pathPhaseAnchor, positionMode, ut, calendarDraft, windowUT, referenceUT, referenceAngle, positionBDraft, sweepBodyId,
     fixedAngles, orbitalDrafts, occlusionFactor, savedADraft, savedBDraft, receivingEndpoint } = signals
   const { geometry: setGeometry, aId: setAId, bId: setBId, manual: setManual, manualDistance: setManualDistance,
-    alignment: setAlignment, relays: setRelays, relayLoadouts: setRelayLoadouts, pathMode: setPathMode,
+    alignment: setAlignment, relays: setRelays, pathMode: setPathMode,
     phase: setPhase, positionMode: setPositionMode, referenceUT: setReferenceUT,
     referenceAngle: setReferenceAngle, positionBDraft: setPositionBDraft, sweepBodyId: setSweepBodyId,
     fixedAngles: setFixedAngles, orbitalDrafts: setOrbitalDrafts, occlusionFactor: setOcclusionFactor,
@@ -248,7 +248,9 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
   const labelFor = (endpoint: Endpoint) => typeof endpoint === 'number' ? `Relay ${relays.findIndex(relay => relay.id === endpoint) + 1}` : `Endpoint ${endpoint.toUpperCase()}`
   const setDraft = (endpoint: Endpoint, changes: Partial<EndpointDraft>) => {
     if (typeof endpoint === 'number') {
-      setRelayLoadouts(previous => new Map(previous).set(endpoint, { ...(previous.get(endpoint) ?? defaultLoadout), ...changes }))
+      updateSignals(previous => ({ ...previous, relayLoadouts: new Map(previous.relayLoadouts).set(endpoint, {
+        ...(previous.relayLoadouts.get(endpoint) ?? defaultLoadout), ...changes,
+      }) }), 'commit')
       return
     }
     const chooseDsn = changes.selection?.startsWith('dsn:')
@@ -256,7 +258,7 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
     const key = endpoint === 'a' ? 'savedADraft' : 'savedBDraft'
     updateSignals(previous => ({
       ...previous, [key]: { ...previous[key], ...changes }, ...(chooseDsn && { receivingEndpoint: endpoint }),
-    }))
+    }), 'commit')
   }
   const allowDsn = (endpoint: 'a' | 'b') => !reference || (endpoint === 'a' ? orbitA?.id : orbitB?.id) === pack.transferHubBodyId
   const allAntennas = radioProfileOptions.flatMap(profile => profile.vesselAntennas)

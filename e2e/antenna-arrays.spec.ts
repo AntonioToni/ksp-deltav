@@ -1,3 +1,4 @@
+import { accessWorkingRecord } from './fixtures/workingRecords'
 import { fillCustomPowerMetres } from './helpers/customPower'
 import { openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
 import { exactPower } from './helpers/antennaArray'
@@ -237,7 +238,7 @@ test('keeps preset and custom effective craft power separate from a saved array'
   await expect(planner(page).getByRole('textbox', { name: 'Relay power', exact: true })).toHaveCount(0)
 })
 
-test('preserves the Delta-V mission and loadout session, then resets on pack change and reload', async ({ page }) => {
+test('preserves the mission, resets the loadout on pack change, and restores the new loadout on reload', async ({ page }) => {
   await page.locator('[data-node-id="stock:kerbin:surface"]').click()
   await page.locator('[data-node-id="stock:mun:surface"]').click()
   await missionModeButton(page, 'round-trip').click()
@@ -258,9 +259,10 @@ test('preserves the Delta-V mission and loadout session, then resets on pack cha
   const next = await openArray(page)
   await count(next).fill('2')
   await apply(next)
+  await expect.poll(async () => (await accessWorkingRecord(page))?.draft.inputs.relay?.relayId).toBe('array')
   await page.reload()
   await expect(planner(page)).toBeVisible()
-  await expect(combo(page, 'Relay antenna')).toHaveText('HG-5')
+  await expect(combo(page, 'Relay antenna')).toHaveText('Array (2)')
 })
 
 for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }, { width: 700, height: 900 }]) {

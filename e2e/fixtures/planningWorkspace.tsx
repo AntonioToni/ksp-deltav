@@ -2,11 +2,13 @@ import { createRoot } from 'react-dom/client'
 import { CssBaseline, ThemeProvider } from '@mui/material'
 import App from '../../src/App'
 import { theme } from '../../src/theme'
+import { planetPacks } from '../../src/data/planetPacks'
 import { stockPack } from '../../src/data/stock'
 import { createPlanetaryReferenceResolver } from '../../src/data/planetaryReferences'
 import { getSignalOrbitalCatalog } from '../../src/data/signalOrbitalCatalog'
 import { defaultMission, defaultRadio, defaultRelay, defaultSignals, type PlanningState } from '../../src/planning/state'
 import { capturePortablePlan, captureWorkingDraft, validatePlanningSnapshot } from '../../src/planning/snapshots'
+import { openWorkingPlanDatabase } from '../../src/planning/workingPlanDatabase'
 import { createPlanningStore } from '../../src/planning/store'
 
 function planningFixture() {
@@ -55,6 +57,57 @@ function planningFixture() {
       }
       const state: PlanningState = { mission, radio, relay, signals }
       store.replace(state)
+    },
+    async working(packId: string, variant: 'calendar' | 'mission' | 'custom') {
+      const pack = variant === 'custom' ? { ...structuredClone(stockPack), id: packId, name: 'My stock copy' }
+        : planetPacks.find(candidate => candidate.id === packId)!
+      const mission = defaultMission(pack, variant !== 'custom')
+      mission.startId = pack.nodes.find(node => node.bodyId === pack.transferHubBodyId && node.kind === 'surface')!.id
+      const connection = pack.unpricedConnections?.[0]
+      if (connection) mission.connectionPlan = [{ connectionId: connection.id, forward: null, reverse: 0 }]
+      const state: PlanningState = { mission }
+      if (variant !== 'mission') {
+        const resolver = createPlanetaryReferenceResolver(pack)
+        const body = resolver.bodies.get(pack.transferHubBodyId!)!
+        state.radio = defaultRadio(pack.id)
+        state.relay = defaultRelay(body, resolver.relayPreset(body.id), state.radio)
+        if (variant === 'custom') {
+          const adoptedPreset = resolver.matchingRelayPreset(body.id)!.preset
+          state.relay.profiles = new Map([[body.id, {
+            ...state.relay.profiles.get(body.id)!, adoptedPreset, radius: '612.3456789012345',
+            mu: '3531600000000.123', atmosphere: '0', soi: '', altitude: '845.123456789', altitudeAutomatic: false, edited: true,
+          }]])
+        } else {
+          const catalog = getSignalOrbitalCatalog(pack)
+          const candidates = catalog.bodies.filter(candidate => catalog.selectableBodyIds.includes(candidate.id))
+          state.signals = defaultSignals(candidates, body.id, 'stock:duna')
+          Object.assign(state.signals, {
+            positionMode: 'date', ut: '', calendarDraft: { year: '8', day: '', time: '01:02:03.123456' },
+            referenceUT: '-12.125', manualDistance: '-', relays: [{ id: 8, bodyId: 'stock:eve' }, { id: 2, bodyId: 'stock:dres' }],
+          })
+          state.relay.safetyMargin = ''
+        }
+      }
+      const result = await captureWorkingDraft(state, variant === 'custom' ? pack : undefined)
+      if (result.status !== 'valid') throw new Error(JSON.stringify(result.issues))
+      return { draft: result.value, pack }
+    },
+    async competingTransactions() {
+      const first = await openWorkingPlanDatabase(indexedDB)
+      const second = await openWorkingPlanDatabase(indexedDB)
+      try {
+        const [expected, stale] = await Promise.all([first.read(), second.read()])
+        const captured = await captureWorkingDraft(store.getState())
+        if (captured.status !== 'valid') throw new Error(JSON.stringify(captured.issues))
+        const results = await Promise.all([first.write(expected, captured.value), second.write(stale, captured.value)])
+        const winner = await first.read()
+        const removed = await second.write(winner, null)
+        const resurrected = await first.write(expected, captured.value)
+        return { results: results.map(result => result.status), removed, resurrected }
+      } finally {
+        first.close()
+        second.close()
+      }
     },
     capture: () => captureWorkingDraft(store.getState()),
     capturePortable: () => capturePortablePlan(store.getState()),
