@@ -464,15 +464,19 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
     const unused = candidates.filter(body => !pathIds.includes(body.id))
     const body = unused.find(body => body.parentBodyId === parent && ['stock:duna', 'rss:mars'].includes(body.id))
       ?? unused.find(body => body.parentBodyId === parent) ?? unused[0] ?? candidates.find(body => body.id !== receiverId)
-    if (!body || relays.length >= MAX_SIGNAL_RELAYS) return
-    updateSignals(previous => ({
-      ...previous,
-      relays: [...previous.relays, { id: Math.max(0, ...previous.relays.map(relay => relay.id)) + 1, bodyId: body.id }],
-      ...(hasRelays ? {} : {
-        pathPhaseAnchor: transmittingEndpoint, pathMode: 'best',
-        alignment: receivingEndpoint === 'a' ? (360 - previous.alignment) % 360 : previous.alignment,
-      }),
-    }))
+    if (!body) return
+    updateSignals(previous => {
+      if (previous.relays.length >= MAX_SIGNAL_RELAYS) return previous
+      const used = new Set(previous.relays.map(relay => relay.id))
+      const id = Array.from({ length: MAX_SIGNAL_RELAYS }, (_, index) => index + 1).find(id => !used.has(id))!
+      return {
+        ...previous, relays: [...previous.relays, { id, bodyId: body.id }],
+        ...(previous.relays.length ? {} : {
+          pathPhaseAnchor: transmittingEndpoint, pathMode: 'best',
+          alignment: receivingEndpoint === 'a' ? (360 - previous.alignment) % 360 : previous.alignment,
+        }),
+      }
+    })
     setScope(-1)
   }
 

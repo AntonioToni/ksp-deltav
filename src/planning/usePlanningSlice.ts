@@ -12,13 +12,10 @@ function changeField<T, K extends keyof T>(previous: T, field: K, action: SetSta
 export function usePlanningSlice<K extends PlanningSlice>(store: PlanningStore, key: K, initialize: () => Slice<K>) {
   const value = useSyncExternalStore(store.subscribe, () => store.getState()[key])
   const [seed] = useState(() => store.getState()[key] ?? initialize())
-  const packId = store.getState().mission.packId
-  const replacement = store.getReplacement()
+  const session = store.getSession()
   const update: (change: (previous: Slice<K>) => Slice<K>) => void = useCallback((change: (previous: Slice<K>) => Slice<K>) => {
-    if (store.getReplacement() === replacement && store.getState().mission.packId === packId) {
-      store.change(key, change, seed)
-    }
-  }, [store, key, seed, packId, replacement])
+    if (store.getSession() === session) store.change(key, change, seed)
+  }, [store, key, seed, session])
 
   // First visits publish the seed once. A previously restored slice always wins.
   useLayoutEffect(() => { update(previous => previous) }, [update])

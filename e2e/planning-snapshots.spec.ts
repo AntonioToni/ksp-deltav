@@ -110,4 +110,6 @@ test('keeps restored relay loadouts attached to their instances during reorder a
   expect(restored.inputs.signals?.relays.map(row => row.id)).toEqual([8, 2])
   expect(restored.inputs.signals?.relayLoadouts).toEqual(snapshot.inputs.signals?.relayLoadouts)
   expect(restored.inputs.signals?.receivingEndpoint).toBe('a')
+  await dialog(page).getByRole('button', { name: 'Add relay', exact: true }).click()
+  expect((await capture(page)).inputs.signals?.relays.map(row => row.id)).toEqual([8, 2, 1])
 })

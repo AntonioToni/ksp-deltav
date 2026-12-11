@@ -6,6 +6,7 @@ export type Slice<K extends PlanningSlice> = NonNullable<PlanningState[K]>
 export function createPlanningStore(initial: PlanningState) {
   let state = structuredClone(initial)
   let replacement = 0
+  let session = 0
   const listeners = new Set<() => void>()
 
   function publish(next: PlanningState) {
@@ -16,6 +17,7 @@ export function createPlanningStore(initial: PlanningState) {
   return {
     getState: () => state,
     getReplacement: () => replacement,
+    getSession: () => session,
     subscribe(listener: () => void) {
       listeners.add(listener)
       return () => { listeners.delete(listener) }
@@ -27,12 +29,14 @@ export function createPlanningStore(initial: PlanningState) {
     },
     /** Interactive pack changes retain only the reconciled mission. */
     switchPack(mission: MissionPlanning) {
+      session++
       publish({ mission })
     },
     /** Replace a validated configuration in one publication, owning an independent copy. */
     replace(next: PlanningState) {
       const copy = structuredClone(next)
       replacement++
+      session++
       publish(copy)
     },
   }
