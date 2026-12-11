@@ -383,6 +383,116 @@ size limits, migration and serialization, and validation of mission, radio,
 and other inputs. Recalculate outputs after a successful restore. A hash is
 for compatibility and provides no attestation of pack accuracy or authenticity.
 
+## Planning snapshots
+
+The App owns one in-memory planning store. Its mission, shared radio,
+Network/Deployment, and Signals slices hold calculation inputs. The map
+subscribes to the mission slice. Relay and Signals subscribe to the slices
+they consume. Radio and relay defaults initialize on the first opening of
+Relay, and Signals defaults initialize on the first visit to Signals. An
+already restored slice wins over the view's seed. Merely capturing the
+workspace leaves unvisited slices absent.
+
+The store keeps pack selection with the mission. Interactive pack changes
+continue to reconcile supported endpoints, stops, atmosphere choices and
+allowances, then drop relay and Signals state. Snapshot replacement follows
+a separate path and publishes every supplied slice together. The
+replacement remounts workspace presentation while retaining the browser's
+Basic/Advanced preference and the installed custom pack list. Calculated
+results, charts, focus, selected tabs, and unapplied modal edits stay in
+the view. Hidden Signals tabs and closed relay dialogs do not schedule new
+orbital samples.
+
+### Version 1 record types
+
+- `ksp-deltav-working` contains `version`, `inputs`, and the #105
+  `requirements`. It can hold a missing mission endpoint, blank or invalid
+  numeric text, and an incomplete physical or orbital draft. It references
+  custom packs that are available separately.
+- `ksp-deltav-named` holds an independent working draft with an ID and a
+  name. Capturing or updating the working draft never updates this copy.
+  Persistence can add revision and timestamp metadata around the record.
+- `ksp-deltav-plan` is the portable envelope. It can include one normalized
+  `customPack` accepted by the existing pack parser. The format can describe
+  an incomplete mission. It rejects invalid authored calculation fields
+  such as a partial edited physical profile or invalid orbital override.
+
+Snapshot inputs preserve the live draft text and units. Blank fields,
+zero, absent fields and automatic policies retain their separate meanings.
+This keeps typed digits and avoids converting authoritative values back
+through rounded display text. Automatic relay altitude is recalculated from
+the restored body and clearance margin. Only manual altitude stores a value.
+Planetary evidence keeps the effective
+physical and orbital values in the units of the #105 contract. Per-body
+profiles, fixed angles, orbital drafts, and per-instance relay loadouts
+serialize as key/value arrays with unique keys. Stops, allowances, antenna
+arrays and relay instances preserve their order. A custom body profile
+retains the originally adopted preset separately from its edited values.
+
+Signals stores a completed calendar date as authoritative UT in seconds.
+An unfinished or invalid calendar edit is held as Year, Day, and Time
+text in an optional `signals.calendarDraft`, with an empty `ut`. Working
+drafts and named snapshots preserve that text, and the calendar controls
+derive any validation errors when displayed. A separate direct UT edit or
+navigation to another time clears the calendar draft. Portable plans
+require any unfinished calendar edit to be completed or cleared first,
+even if relative phase is currently selected.
+
+Portable validation requires the selected UT to be representable in the
+pack's calendar when In-game date is in use. The relative-phase reference
+UT and the date sweep's window anchor are signed, finite seconds. Retained
+time fields outside the selected workflow may be blank or finite and do
+not have to convert to dates. Manual link distance uses none of these
+time fields.
+
+### Capture and atomic replacement
+
+Call `captureWorkingDraft` or `capturePortablePlan` with the current
+planning state and the active validated custom pack when applicable. Call
+`validatePlanningSnapshot` on plain snapshot data before applying it.
+Validation returns detached planning state or structured issues. An embedded
+pack can be examined for preview. Supplying an installed custom pack also
+checks the original evidence against that pack and reports a same-ID
+conflict.
+
+The same dependency walk drives capture and restore coverage. It includes
+selected states, applied atmosphere choices, directional allowances,
+retained body profiles, Signals endpoints and relay instances, sweep
+choices, fixed angles, and orbital overrides. The #105 checker first
+compares the sender's evidence with the candidate reference context.
+Coverage then rejects omissions, duplicates, contradictions and orphan
+entries. Restore never regenerates the sender's evidence. The consumer
+validator separately checks radio and antenna selections, atmospheric
+eligibility, direction, numeric constraints, and relay-instance identity.
+Working drafts retain invalid text for repair without presenting it as
+valid effective physical data.
+
+Once an explicit restore decision is made and the corresponding pack is
+available to App, call `store.replace(validated.value)`. The store takes
+an independent copy and emits one notification for the new configuration.
+The controller should discard obsolete asynchronous validation results
+whenever the requested plan or active configuration changes. Allow a user
+to resolve incompatibilities by choosing an exact compatible pack or a
+fresh working plan with explicitly reviewed inputs. Preserve the original
+saved copy. A general field-by-field migration editor is outside this
+contract.
+
+PR 2 will own persistence and revision conflicts. Keep working and named
+records separate when autosaving. Custom packs remain in their current
+browser storage. For an explicitly accepted portable plan, verify or
+install its pack through the normal custom pack rules before committing a
+durable working record. The custom pack write and the future IndexedDB
+transaction have separate failure modes. If the pack is available only in
+memory, keep the old durable draft and tell the user that the new working
+configuration is session-only. The snapshot APIs do not install packs.
+
+The transport stage will validate limits before decoding input. The agreed
+limits are a preferred 2,000-character URL and a maximum 4,096-character
+generated URL, 128 KiB maximum inflated fragment data, and 1.5 MiB maximum
+plan JSON with the existing 1 MiB custom pack limit. Gzip fragments will
+serve built-in configurations. Portable plans with custom packs will use
+JSON. This snapshot layer consumes plain data and does not decode files or URLs.
+
 ## Direct interplanetary estimates
 
 `directTransfers.ts` augments Stock, OPM, and reviewed RSS states with complete

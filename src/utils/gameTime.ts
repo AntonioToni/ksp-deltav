@@ -1,6 +1,7 @@
 export type CalendarKind = 'kerbin' | 'earth'
 
 export interface GameDate { year: number; day: number; hour: number; minute: number; second: number }
+export interface CalendarDateDraft { year: string; day: string; time: string }
 export type GameDateResult = { status: 'success'; utS: number } | { status: 'invalid'; errors: string[] }
 
 export const KERBIN_DAY_SECONDS = 21_600
@@ -10,6 +11,17 @@ export const EARTH_DAY_SECONDS = 86_400
 export const EARTH_EPOCH_YEAR = 1951
 const earthEpochMs = Date.UTC(EARTH_EPOCH_YEAR, 0, 1)
 const leapYear = (year: number) => year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
+
+export function parseCalendarDateDraft({ year, day, time }: CalendarDateDraft, calendar: CalendarKind): GameDateResult {
+  const clock = /^(\d{1,2}):(\d{2})(?::(\d{2}(?:\.\d+)?))?$/.exec(time)
+  return gameDateToUT({
+    year: year.trim() ? Number(year) : NaN,
+    day: day.trim() ? Number(day) : NaN,
+    hour: clock ? Number(clock[1]) : NaN,
+    minute: clock ? Number(clock[2]) : NaN,
+    second: clock ? Number(clock[3] ?? 0) : NaN,
+  }, calendar)
+}
 
 export function gameDateToUT(date: GameDate, calendar: CalendarKind): GameDateResult {
   const { year, day, hour, minute, second } = date

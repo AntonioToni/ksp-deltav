@@ -1,0 +1,194 @@
+import { fileURLToPath } from 'node:url'
+import { expect, test, type Page } from '@playwright/test'
+import react from '@vitejs/plugin-react'
+import { build } from 'vite'
+import type {} from './fixtures/planningWorkspace'
+import type { WorkingPlanningDraft } from '../src/planning/snapshots'
+
+// The harness mounts the same App with a supplied store. It is an in-memory
+// test bundle, separate from the deployed app and its browser storage.
+let browserFixture: string
+test.beforeAll(async () => {
+  const result = await build({
+    configFile: false, logLevel: 'silent', plugins: [react()],
+    define: {
+      'process.env.NODE_ENV': JSON.stringify('production'),
+      'import.meta.env.VITE_DEPLOY_TARGET': JSON.stringify('cloudflare'),
+    },
+    build: { write: false, lib: {
+      entry: fileURLToPath(new URL('./fixtures/planningWorkspace.tsx', import.meta.url)), name: 'PlanningFixture', formats: ['iife'],
+    } },
+  })
+  const output = (Array.isArray(result) ? result[0] : result)
+  if (!output || !('output' in output)) throw new Error('Planning test bundle is missing.')
+  const chunk = output.output.find(file => file.type === 'chunk')
+  if (!chunk || chunk.type !== 'chunk') throw new Error('Planning test entry is missing.')
+  browserFixture = chunk.code
+})
+
+const dialog = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })
+const open = (page: Page) => page.getByRole('button', { name: 'CommNet relay planner', exact: true }).click()
+const tab = (page: Page, name: string) => dialog(page).getByRole('tab', { name, exact: true }).click()
+
+async function loadFixture(page: Page, initialDraft?: WorkingPlanningDraft) {
+  await page.route('**/__planning-fixture', route => route.fulfill({
+    contentType: 'text/html', body: '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><div id="root"></div>',
+  }))
+  await page.goto('./__planning-fixture')
+  const scriptError = page.waitForEvent('pageerror').then(error => { throw error })
+  await page.addScriptTag({ content: browserFixture })
+  const result = await Promise.race([
+    page.evaluate(async snapshot => {
+      const restored = snapshot ? await window.planningFixture.restore(snapshot) : 'valid'
+      window.planningFixture.mount()
+      return restored
+    }, initialDraft),
+    scriptError,
+  ])
+  expect(result).toBe('valid')
+}
+
+async function capture(page: Page) {
+  const result = await page.evaluate(() => window.planningFixture.capture())
+  expect(result.status).toBe('valid')
+  if (result.status !== 'valid') throw new Error(JSON.stringify(result.issues))
+  return JSON.parse(JSON.stringify(result.value)) as WorkingPlanningDraft
+}
+
+async function metric(page: Page, id: string) {
+  const value = page.getByTestId(id)
+  await expect(value).toBeVisible()
+  return value.innerText()
+}
+
+async function readResults(page: Page) {
+  const mission = await metric(page, 'route-total')
+  await open(page)
+  const orbit = await metric(page, 'relay-period')
+  const coverage = await metric(page, 'relay-coverage')
+  await tab(page, 'Deployment')
+  const deployment = await metric(page, 'relay-circularization')
+  await tab(page, 'Signals')
+  const strength = await metric(page, 'signal-strength')
+  const science = await metric(page, 'signal-science-rate')
+  return { mission, orbit, coverage, deployment, strength, science }
+}
+
+test('replays a complete captured plan before the relay or Signals views have mounted', async ({ page }) => {
+  await loadFixture(page)
+  await expect(page.getByTestId('interplanetary-planner')).toHaveCount(0)
+  expect(await page.evaluate(() => window.planningFixture.sections())).toEqual([false, false, false])
+  await page.evaluate(() => window.planningFixture.fixture('direct'))
+  const before = await readResults(page)
+  const snapshot = await capture(page)
+  await dialog(page).getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(dialog(page)).toBeHidden()
+
+  // Use a clean workspace and keep the normal Basic preference.
+  await loadFixture(page, snapshot)
+  expect(await page.evaluate(() => window.planningFixture.sections())).toEqual([true, true, true])
+  await expect(page.getByTestId('interplanetary-planner')).toHaveCount(0)
+  expect(await readResults(page)).toEqual(before)
+  await expect(dialog(page).getByRole('button', { name: 'Basic', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  expect(await capture(page)).toEqual(snapshot)
+})
+
+test('keeps restored relay loadouts attached to their instances during reorder and reversal', async ({ page }) => {
+  await loadFixture(page)
+  await page.evaluate(() => window.planningFixture.fixture('chain'))
+  const snapshot = await capture(page)
+  expect(await page.evaluate(snapshot => window.planningFixture.restore(snapshot), snapshot)).toBe('valid')
+  await open(page)
+  await expect(page.getByTestId('interplanetary-planner')).toHaveCount(0)
+  await tab(page, 'Signals')
+  await expect(dialog(page).getByTestId('signal-direction')).toHaveText('Kerbin → Eve → Dres → Duna')
+  await expect(dialog(page).getByRole('combobox', { name: 'Relay 1 antenna', exact: true })).toHaveText('Array (2)')
+  await dialog(page).getByRole('button', { name: 'Move relay 2 up' }).click()
+  await expect(dialog(page).getByRole('combobox', { name: 'Relay 1 antenna', exact: true })).toHaveText('Custom antenna')
+  await dialog(page).getByRole('button', { name: 'Reverse route', exact: true }).click()
+  const restored = await capture(page)
+  expect(restored.inputs.signals?.relays.map(row => row.id)).toEqual([8, 2])
+  expect(restored.inputs.signals?.relayLoadouts).toEqual(snapshot.inputs.signals?.relayLoadouts)
+  expect(restored.inputs.signals?.receivingEndpoint).toBe('a')
+  await dialog(page).getByRole('button', { name: 'Add relay', exact: true }).click()
+  expect((await capture(page)).inputs.signals?.relays.map(row => row.id)).toEqual([8, 2, 1])
+})
+
+async function showSimulation(page: Page) {
+  await dialog(page).getByRole('button', { name: 'Advanced', exact: true }).click()
+  await tab(page, 'Signals')
+  await dialog(page).getByText('Simulate specific orbital positions', { exact: true }).click()
+}
+
+test('restores unfinished calendar fields and reconciles calendar and UT edits', async ({ page }) => {
+  await loadFixture(page)
+  await open(page)
+  await showSimulation(page)
+  await dialog(page).getByRole('button', { name: 'In-game date', exact: true }).click()
+  const year = dialog(page).getByLabel('In-game year', { exact: true })
+  const day = dialog(page).getByLabel('In-game day', { exact: true })
+  const time = dialog(page).getByLabel('In-game time', { exact: true })
+  await year.fill('8')
+  await day.fill('')
+  await time.fill('01:02:03.123456')
+  const snapshot = await capture(page)
+  expect(snapshot.inputs.signals?.ut).toBe('')
+  expect(snapshot.inputs.signals?.calendarDraft).toEqual({ year: '8', day: '', time: '01:02:03.123456' })
+  await dialog(page).getByRole('button', { name: 'Close', exact: true }).click()
+  await loadFixture(page, snapshot)
+  await open(page)
+  await showSimulation(page)
+  await expect(year).toHaveValue('8')
+  await expect(day).toHaveValue('')
+  await expect(time).toHaveValue('01:02:03.123456')
+  await expect(dialog(page).getByText(/Enter a valid year, day/)).toBeVisible()
+
+  await day.fill('214')
+  const completed = (await capture(page)).inputs.signals
+  expect(completed).toMatchObject({ ut: '69015723.123456', windowUT: '69015723.123456' })
+  expect(completed).not.toHaveProperty('calendarDraft')
+  await expect(dialog(page).getByText(/Enter a valid year, day/)).toHaveCount(0)
+
+  await dialog(page).getByRole('button', { name: 'Closest', exact: true }).click()
+  const navigated = (await capture(page)).inputs.signals
+  expect(navigated?.ut).not.toBe(completed?.ut)
+  expect(navigated?.windowUT).toBe(completed?.windowUT)
+  expect(navigated).not.toHaveProperty('calendarDraft')
+
+  // A valid hh:mm prefix must leave room to continue typing seconds.
+  await time.fill('')
+  await time.pressSequentially('01:02:03.5')
+  await expect(time).toHaveValue('01:02:03.5')
+  await time.fill('01:02:')
+  expect((await capture(page)).inputs.signals?.calendarDraft?.time).toBe('01:02:')
+  await dialog(page).getByLabel('Universal time', { exact: true }).fill('0.125')
+  await expect(year).toHaveValue('1')
+  await expect(day).toHaveValue('1')
+  await expect(time).toHaveValue('00:00:00.125')
+  const edited = (await capture(page)).inputs.signals
+  expect(edited).toMatchObject({ ut: '0.125', windowUT: '0.125' })
+  expect(edited).not.toHaveProperty('calendarDraft')
+})
+
+test('round-trips negative reference UT entered in Stock relative phase', async ({ page }) => {
+  await loadFixture(page)
+  await open(page)
+  await showSimulation(page)
+  const reference = dialog(page).getByLabel('Reference time (UT)', { exact: true })
+  await dialog(page).getByText('Reference settings', { exact: true }).click()
+  await reference.fill('-12.125')
+  const distance = await metric(page, 'signal-distance')
+  const portable = await page.evaluate(() => window.planningFixture.capturePortable())
+  expect(portable.status).toBe('valid')
+  if (portable.status !== 'valid') throw new Error(JSON.stringify(portable.issues))
+  expect(portable.value.inputs.signals?.referenceUT).toBe('-12.125')
+  await dialog(page).getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(dialog(page)).toBeHidden()
+  expect(await page.evaluate(plan => window.planningFixture.restore(plan), portable.value)).toBe('valid')
+  await expect(page.getByTestId('interplanetary-planner')).toHaveCount(0)
+  await open(page)
+  await showSimulation(page)
+  await dialog(page).getByText('Reference settings · Modified time', { exact: true }).click()
+  await expect(reference).toHaveValue('-12.125')
+  expect(await metric(page, 'signal-distance')).toBe(distance)
+})

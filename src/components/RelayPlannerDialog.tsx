@@ -6,15 +6,17 @@ import {
 } from '@mui/material'
 import type { Theme } from '@mui/material/styles'
 import CloseRounded from '@mui/icons-material/CloseRounded'
-import type { CelestialBody, PlanetPack } from '../types/planner'
+import type { PlanetPack } from '../types/planner'
+import { automaticRelayAltitude as automaticAltitude, defaultBodyDraft as profile, defaultRadio, defaultRelay, numericDraft as numeric, relayBodyInput, type BodyDraft } from '../planning/state'
+import type { PlanningStore } from '../planning/store'
+import { usePlanningSlice } from '../planning/usePlanningSlice'
 import { commNetSources } from '../data/commnet'
 import { createPlanetaryReferenceResolver, type RelayBodyPreset } from '../data/planetaryReferences'
-import { defaultRadioProfileId, getEffectiveDsnLevels, getRadioProfile, opmDsnSource, radioProfileOptions, supportsOpmDsnExtension, type RadioProfileId } from '../data/radioProfiles'
+import { getEffectiveDsnLevels, getRadioProfile, opmDsnSource, radioProfileOptions, supportsOpmDsnExtension, type RadioProfileId } from '../data/radioProfiles'
 import { getKerbalismHomeOrbitRadiusM, getKerbalismRadioProfileId } from '../data/kerbalism'
 import { calibrateKerbalismDamping } from '../utils/signalStrength'
 import { calculateAntennaArray, type AntennaArrayEntry, type AntennaArrayRole } from '../utils/antennaArray'
 import { calculateRelayPlan, calculateSurfaceExtremumRate, calculateSurfaceRotationExtrema, WEAK_SURFACE_SIGNAL, type RelayNetworkInput } from '../utils/relay'
-import { suggestRelayAltitudeKm } from '../utils/relayDefaults'
 import {
   calculateKerbalismBitrate, resolveKerbalismBaseRate,
   DEFAULT_KERBALISM_ANTENNA_SPEED, DEFAULT_KERBALISM_MINIMUM_BITS_PER_SECOND, MAX_KERBALISM_RATE_BITS_PER_SECOND,
@@ -38,7 +40,7 @@ import { commNetAction, commNetField, commNetGap, commNetPanel, commNetToggle, c
 import DeploymentDiagram from './DeploymentDiagram'
 import { DeploymentFieldGuide, DeploymentInstructions, DeploymentPlan, DeploymentValidity } from './RelayDeploymentResults'
 import InterplanetaryPlanner from './InterplanetaryPlanner'
-import KerbalismDampingControls, { type KerbalismDampingMode } from './KerbalismDampingControls'
+import KerbalismDampingControls from './KerbalismDampingControls'
 import KerbalismRateControls from './KerbalismRateControls'
 import UnavailableAntennaAlert from './UnavailableAntennaAlert'
 import CommNetNumberField from './CommNetNumberField'
@@ -49,22 +51,12 @@ import { groupCelestialBodyOptions } from '../utils/celestialBodyOptions'
 import DsnModifierControls, { DsnModifierWarning, OpmDsnControl } from './DsnModifierControls'
 
 interface RelayPlannerDialogProps {
+  store: PlanningStore
   open: boolean
   pack: PlanetPack
   initialBodyId: string | null
   onClose: () => void
   onExited: () => void
-}
-
-interface BodyDraft {
-  radius: string
-  mu: string
-  atmosphere: string
-  soi: string
-  altitude: string
-  altitudeAutomatic: boolean
-  edited: boolean
-  adoptedPreset?: RelayBodyPreset
 }
 
 type RelayTab = 'network' | 'deployment' | 'body' | 'signals'
@@ -116,27 +108,6 @@ function useSurfaceRotationPerformance({
     kerbalism, baseRate, antennaSpeed, minimumBitsPerSecond])
 }
 
-function numeric(text: string): number {
-  return text.trim() === '' ? NaN : Number(text)
-}
-
-function automaticAltitude(draft: Pick<BodyDraft, 'radius' | 'atmosphere' | 'soi'>, marginKm: number): string {
-  return suggestRelayAltitudeKm(numeric(draft.radius), numeric(draft.atmosphere), marginKm, numeric(draft.soi))
-}
-
-function profile(body: CelestialBody | undefined, preset: RelayBodyPreset | undefined, marginKm = 10): BodyDraft {
-  return {
-    radius: preset ? String(preset.radiusM / 1000) : '',
-    mu: preset ? String(preset.gravitationalParameter) : '',
-    atmosphere: preset ? String(preset.atmosphereHeightM / 1000) : body?.hasAtmosphere ? '' : '0',
-    soi: preset?.sphereOfInfluenceM !== undefined ? String(preset.sphereOfInfluenceM / 1000) : '',
-    altitude: preset ? suggestRelayAltitudeKm(preset.radiusM / 1000, preset.atmosphereHeightM / 1000, marginKm,
-      preset.sphereOfInfluenceM === undefined ? undefined : preset.sphereOfInfluenceM / 1000) : '',
-    altitudeAutomatic: true,
-    edited: false,
-  }
-}
-
 function duration(seconds: number): string {
   const total = Math.round(seconds)
   const hours = Math.floor(total / 3600)
@@ -162,7 +133,7 @@ function bodyValueDisplay(value: string, scientific = false): string | null {
   return scientificNumber.format(parsed).replace(/E([+-]?\d+)/, (_, exponent: string) => ` × 10${[...exponent].map(character => superscript[character]).join('')}`)
 }
 
-function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerDialogProps, 'onExited'>) {
+function RelayContent({ store, open, pack, initialBodyId, onClose }: Omit<RelayPlannerDialogProps, 'onExited'>) {
   const references = useMemo(() => createPlanetaryReferenceResolver(pack), [pack])
   const catalog = useMemo(() => getSignalOrbitalCatalog(pack, references), [pack, references])
   const bodySystems = useMemo(() => groupCelestialBodyOptions(catalog.bodies), [catalog])
@@ -171,7 +142,18 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
     .filter(candidate => candidate.kind === 'star' && candidate.sourceId).map(candidate => [candidate.id, candidate])), [catalog])
   const bodies = pack.bodies.filter(body => body.kind === 'planet' || body.kind === 'moon')
   const first = bodies.find(body => body.id === initialBodyId) ?? bodies.find(body => body.id === pack.transferHubBodyId) ?? bodies[0]
-  const [bodyId, setBodyId] = useState(first?.id ?? '')
+  const [radio, radioFields] = usePlanningSlice(store, 'radio', () => defaultRadio(pack.id))
+  const { radioId, dsnModifier, extendOpmDsn, dampingMode, customExponent, antennaSpeed, minimumBitsPerSecond, rangeMultiplier } = radio
+  const { radioId: setRadioId, dsnModifier: setDsnModifier, extendOpmDsn: setExtendOpmDsn,
+    dampingMode: setDampingMode, customExponent: setCustomExponent, antennaSpeed: setAntennaSpeed,
+    minimumBitsPerSecond: setMinimumBitsPerSecond, rangeMultiplier: setRangeMultiplier } = radioFields
+  const [relay, relayFields, updateRelay] = usePlanningSlice(store, 'relay', () =>
+    defaultRelay(first, first && references.relayPreset(first.id), radio, references.configuration?.basePackId === 'opm' && radio.extendOpmDsn))
+  const { bodyId, profiles, satelliteCount, relayId, clientId, selectedDsnId, relayCustomPower, clientCustomPower,
+    dsnCustomPower, relayCustomRate, clientCustomRate, relayArray, clientArray, occlusion, safetyMargin, deploymentMode, phase } = relay
+  const { profiles: setProfiles, satelliteCount: setSatelliteCount, relayId: setRelayId,
+    clientId: setClientId, selectedDsnId: setDsnId, dsnCustomPower: setDsnCustomPower, occlusion: setOcclusion,
+    deploymentMode: setDeploymentMode, phase: setPhase } = relayFields
   // Only stellar browsing diverges from the shared relay body selection.
   const [viewedStarId, setViewedStarId] = useState<string>()
   const viewedBodyId = viewedStarId ?? bodyId
@@ -183,7 +165,6 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
       bodyOverviewHeading.current?.focus()
     }
   }, [viewedBodyId])
-  const [profiles, setProfiles] = useState(() => new Map(first ? [[first.id, profile(first, references.relayPreset(first.id))]] : []))
   const body = bodies.find(candidate => candidate.id === bodyId) ?? first
   const browsableBodies = [...bodies, ...pack.bodies.filter(candidate => stellarReferences.has(candidate.id))]
   const viewedBody = browsableBodies.find(candidate => candidate.id === viewedBodyId) ?? body
@@ -195,13 +176,11 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
   const preset = builtInPreset ?? current.adoptedPreset
   const source = commNetSources.find(candidate => candidate.id === preset?.sourceId)
   const matchingPreset = references.matchingRelayPreset(bodyId)
-  const matchingSource = commNetSources.find(candidate => candidate.id === matchingPreset?.preset.sourceId)
+  const selectablePreset = current.adoptedPreset ?? matchingPreset?.preset
+  const matchingSource = commNetSources.find(candidate => candidate.id === selectablePreset?.sourceId)
   const usesRssBodyData = preset?.sourceId === 'commnet-rss-bodies'
-  const [radioId, setRadioId] = useState<RadioProfileId>(() => defaultRadioProfileId(pack.id))
   const radioProfile = getRadioProfile(radioId)
   const { relayAntennas, clientAntennas, vesselAntennas } = radioProfile
-  const [dsnModifier, setDsnModifier] = useState('1')
-  const [extendOpmDsn, setExtendOpmDsn] = useState(false)
   const canExtendOpmDsn = references.configuration?.basePackId === 'opm' && supportsOpmDsnExtension(radioProfile)
   const opmDsnActive = canExtendOpmDsn && extendOpmDsn
   const dsnModifierActive = radioProfile.pbc || opmDsnActive
@@ -212,45 +191,25 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
     {dsnModifierActive && <DsnModifierControls value={dsnModifier} onChange={setDsnModifier} pbc={radioProfile.pbc === true} networkStyle={networkStyle} />}
   </>
   const dsnSettingsValid = dsnLevels.every(level => Number.isFinite(level.power) && level.power > 0)
-  const [dampingMode, setDampingMode] = useState<KerbalismDampingMode>('automatic')
-  const [customExponent, setCustomExponent] = useState('6')
   const homeOrbitRadiusM = getKerbalismHomeOrbitRadiusM(pack, references)
   const maximumDsnPowerM = dsnLevels.at(-1)?.power ?? NaN
   const calibration = calibrateKerbalismDamping(homeOrbitRadiusM, maximumDsnPowerM)
   const dampingExponent = radioProfile.kerbalism ? dampingMode === 'automatic' ? dsnSettingsValid ? calibration.exponent : NaN : numeric(customExponent) : 1
   const dampingSettings = { mode: dampingMode, customExponent, onModeChange: setDampingMode, onExponentChange: setCustomExponent, calibration, homeOrbitRadiusM, maximumDsnPowerM }
   const dampingControls = radioProfile.kerbalism ? <KerbalismDampingControls {...dampingSettings} /> : null
-  const [antennaSpeed, setAntennaSpeed] = useState(String(DEFAULT_KERBALISM_ANTENNA_SPEED))
-  const [minimumBitsPerSecond, setMinimumBitsPerSecond] = useState(String(DEFAULT_KERBALISM_MINIMUM_BITS_PER_SECOND))
   const rateSettings = { antennaSpeed, minimumBitsPerSecond, onSpeedChange: setAntennaSpeed, onMinimumChange: setMinimumBitsPerSecond }
   const rateControls = radioProfile.kerbalism ? <KerbalismRateControls {...rateSettings} /> : null
   const [mode, setMode] = useState<RelayMode>(() => readRelayModePreference())
   const advanced = mode === 'advanced'
-  const [tab, setTab] = useState<RelayTab>(() => !first ? 'signals' : references.relayPreset(first.id) ? 'network' : 'body')
-  const [signalsOpened, setSignalsOpened] = useState(!first)
-  const [satelliteCount, setSatelliteCount] = useState(3)
-  const [relayId, setRelayId] = useState(relayAntennas.find(antenna => antenna.id === 'hg-5')?.id ?? relayAntennas[0]?.id ?? '')
-  const [clientId, setClientId] = useState(clientAntennas.find(antenna => antenna.id === 'communotron-16')?.id ?? clientAntennas[0]?.id ?? '')
-  const [selectedDsnId, setDsnId] = useState(dsnLevels.at(-1)?.id ?? '')
+  const [tab, setTab] = useState<RelayTab>(() => !body ? 'signals' : references.relayPreset(body.id) || current.adoptedPreset ? 'network' : 'body')
+  const [signalsOpened, setSignalsOpened] = useState(!body)
   const dsnId = selectedDsnId === 'dsn4' && !opmDsnActive ? 'dsn3' : selectedDsnId
-  const [relayCustomPower, setRelayCustomPower] = useState('')
-  const [clientCustomPower, setClientCustomPower] = useState('')
-  const [dsnCustomPower, setDsnCustomPower] = useState('')
-  const [relayCustomRate, setRelayCustomRate] = useState('')
-  const [clientCustomRate, setClientCustomRate] = useState('')
-  const [relayArray, setRelayArray] = useState<AntennaArrayEntry[] | null>(null)
-  const [clientArray, setClientArray] = useState<AntennaArrayEntry[] | null>(null)
   const [customEdit, setCustomEdit] = useState<{ role: AntennaArrayRole; power: string; rate: string } | null>(null)
   const [editingArray, setEditingArray] = useState<{ role: AntennaArrayRole; entries: AntennaArrayEntry[] } | null>(null)
   if (!open) {
     if (customEdit) setCustomEdit(null)
     if (editingArray) setEditingArray(null)
   }
-  const [occlusion, setOcclusion] = useState<'full' | 'normal'>('full')
-  const [rangeMultiplier, setRangeMultiplier] = useState('1')
-  const [safetyMargin, setSafetyMargin] = useState('10')
-  const [deploymentMode, setDeploymentMode] = useState<'lower' | 'higher'>('lower')
-  const [phase, setPhase] = useState(0)
   const relayArrayResult = relayArray ? calculateAntennaArray(relayArray, 'relay', vesselAntennas) : null
   const clientArrayResult = clientArray ? calculateAntennaArray(clientArray, 'client', vesselAntennas) : null
   const normalOcclusionFactor = numeric(current.atmosphere) > 0 ? radioProfile.normalOcclusion.atmospheric : radioProfile.normalOcclusion.vacuum
@@ -276,13 +235,11 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
   }
 
   function applyArray(entries: AntennaArrayEntry[]) {
-    if (editingArray?.role === 'relay') {
-      setRelayArray(entries)
-      setRelayId('array')
-    } else if (editingArray?.role === 'client') {
-      setClientArray(entries)
-      setClientId('array')
-    }
+    if (!editingArray) return
+    const { role } = editingArray
+    updateRelay(previous => role === 'relay'
+      ? { ...previous, relayArray: entries, relayId: 'array' }
+      : { ...previous, clientArray: entries, clientId: 'array' })
     setEditingArray(null)
   }
 
@@ -294,21 +251,16 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
 
   function applyCustom() {
     if (!customEdit || !customValid) return
-    if (customEdit.role === 'relay') {
-      setRelayCustomPower(customEdit.power)
-      setRelayCustomRate(customEdit.rate)
-      setRelayId('custom')
-    } else {
-      setClientCustomPower(customEdit.power)
-      setClientCustomRate(customEdit.rate)
-      setClientId('custom')
-    }
+    const { role, power, rate } = customEdit
+    updateRelay(previous => role === 'relay'
+      ? { ...previous, relayCustomPower: power, relayCustomRate: rate, relayId: 'custom' }
+      : { ...previous, clientCustomPower: power, clientCustomRate: rate, clientId: 'custom' })
     setCustomEdit(null)
   }
 
-  function changeProfile(changes: Partial<BodyDraft>, marginKm = numeric(safetyMargin)) {
+  function changeProfile(changes: Partial<BodyDraft>) {
     const next = { ...current, ...changes }
-    if (next.altitudeAutomatic) next.altitude = automaticAltitude(next, marginKm)
+    if (next.altitudeAutomatic) next.altitude = automaticAltitude(next, numeric(safetyMargin))
     setProfiles(previous => new Map(previous).set(bodyId, next))
   }
 
@@ -324,10 +276,8 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
     const next = cached?.altitudeAutomatic
       ? { ...cached, altitude: automaticAltitude(cached, numeric(safetyMargin)) }
       : cached ?? profile(nextBody, references.relayPreset(id), numeric(safetyMargin))
-    setProfiles(previous => new Map(previous).set(id, next))
+    updateRelay(previous => ({ ...previous, bodyId: id, phase: 0, profiles: new Map(previous.profiles).set(id, next) }))
     setViewedStarId(undefined)
-    setBodyId(id)
-    setPhase(0)
     if (!Number.isFinite(numeric(next.radius)) || !Number.isFinite(numeric(next.mu))) setTab('body')
   }
 
@@ -344,12 +294,7 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
   }
 
   const input: RelayNetworkInput = {
-    body: {
-      radiusM: numeric(current.radius) * 1000,
-      gravitationalParameter: numeric(current.mu),
-      atmosphereHeightM: numeric(current.atmosphere) * 1000,
-      ...(current.soi.trim() ? { sphereOfInfluenceM: numeric(current.soi) * 1000 } : {}),
-    },
+    body: relayBodyInput(current),
     hasSurface: body?.hasSurface ?? false,
     satelliteCount,
     altitudeM: numeric(current.altitude) * 1000,
@@ -503,7 +448,7 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
       },
     }}>
       <Box role="tabpanel" id="relay-signals-panel" aria-labelledby="relay-signals-tab" hidden={tab !== 'signals'} sx={{ display: tab === 'signals' ? 'block' : 'none', minWidth: 0 }}>
-        {signalsOpened && <InterplanetaryPlanner plannerOpen={open} pack={pack} catalog={catalog} bodySystems={bodySystems} initialBodyId={initialBodyId} radioId={radioId} onRadioChange={setRadioId} dsnModifier={dsnModifier} dsnControls={dsnControls()} opmDsnActive={opmDsnActive} rangeMultiplier={rangeMultiplier} onRangeMultiplierChange={setRangeMultiplier} dampingExponent={dampingExponent} dampingControls={dampingControls} antennaSpeed={numeric(antennaSpeed)} minimumBitsPerSecond={numeric(minimumBitsPerSecond)} rateControls={rateControls} mode={mode} onOpenAdvanced={() => openAdvanced('signals')} advancedRadioSettingsActive={advancedRadioSettingsActive} />}
+        {signalsOpened && <InterplanetaryPlanner store={store} active={open && tab === 'signals'} plannerOpen={open} pack={pack} catalog={catalog} bodySystems={bodySystems} initialBodyId={initialBodyId} radioId={radioId} onRadioChange={setRadioId} dsnModifier={dsnModifier} dsnControls={dsnControls()} opmDsnActive={opmDsnActive} rangeMultiplier={rangeMultiplier} onRangeMultiplierChange={setRangeMultiplier} dampingExponent={dampingExponent} dampingControls={dampingControls} antennaSpeed={numeric(antennaSpeed)} minimumBitsPerSecond={numeric(minimumBitsPerSecond)} rateControls={rateControls} mode={mode} onOpenAdvanced={() => openAdvanced('signals')} advancedRadioSettingsActive={advancedRadioSettingsActive} />}
       </Box>
       {tab === 'network' && body && <Stack role="tabpanel" id="relay-network-panel" aria-labelledby="relay-network-tab" spacing={1.5} sx={{ minWidth: 0 }}>
         <Box sx={{ display: 'grid', gap: commNetGap.lg, alignItems: 'start', gridTemplateColumns: 'minmax(0, 1fr)',
@@ -612,8 +557,12 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
             <Box sx={{ display: 'grid', gridTemplateColumns: advanced ? 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))' : 'minmax(0, 1fr)', gap: commNetGap.md }}>
               <CommNetNumberField grouped unitSize={13} label="Target orbit altitude" min={0} value={current.altitude} unit="km" onChange={value => changeProfile({ altitude: value, altitudeAutomatic: false })} />
               {advanced && <CommNetNumberField label="Clearance margin" min={0} unitSize={13} value={safetyMargin} unit="km" onChange={value => {
-                setSafetyMargin(value)
-                if (current.altitudeAutomatic) changeProfile({}, numeric(value))
+                updateRelay(previous => ({
+                  ...previous, safetyMargin: value,
+                  ...(current.altitudeAutomatic && { profiles: new Map(previous.profiles).set(bodyId, {
+                    ...current, altitude: automaticAltitude(current, numeric(value)),
+                  }) }),
+                }))
               }} />}
             </Box>
             <Box component="dl" sx={{ m: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) fit-content(54%)', gap: commNetGap.xs, ...commNetType.secondary,
@@ -662,15 +611,15 @@ function RelayContent({ open, pack, initialBodyId, onClose }: Omit<RelayPlannerD
               {builtInPreset && <Button size="small" onClick={() => setProfiles(previous => new Map(previous).set(bodyId, profile(body, builtInPreset, numeric(safetyMargin))))} sx={commNetAction}>Restore preset</Button>}
             </Stack>
             {bodyField}
-            {matchingPreset && matchingSource && <Stack spacing={.5} sx={{ alignItems: 'flex-start' }}>
+            {selectablePreset && matchingSource && <Stack spacing={.5} sx={{ alignItems: 'flex-start' }}>
               <Typography sx={{ ...commNetType.secondary, color: 'text.secondary' }}>
-                {current.adoptedPreset ? 'Preset source' : 'Available preset'} · {matchingPreset.pack.shortName ?? matchingPreset.pack.name} ·{' '}
+                {current.adoptedPreset ? 'Preset source' : 'Available preset'} · {matchingPreset && <>{matchingPreset.pack.shortName ?? matchingPreset.pack.name} · </>}
                 <Link href={matchingSource.url} target="_blank" rel="noreferrer">{matchingSource.title}</Link>
               </Typography>
               <Typography id="relay-matching-preset-help" sx={{ ...commNetType.caption, color: 'text.secondary' }}>
                 Use this only if it matches your installation. Applying it replaces the four physical inputs below.
               </Typography>
-              <Button size="small" aria-describedby="relay-matching-preset-help" onClick={() => applyMatchingPreset(matchingPreset.preset)} sx={commNetAction}>
+              <Button size="small" aria-describedby="relay-matching-preset-help" onClick={() => applyMatchingPreset(selectablePreset)} sx={commNetAction}>
                 {current.adoptedPreset ? 'Restore matching built-in preset' : 'Use matching built-in preset'}
               </Button>
             </Stack>}
@@ -756,7 +705,7 @@ function relayPlannerTheme(theme: Theme): Theme {
 }
 
 /** Mount the editable session on its first opening, then preserve it while closed. */
-export default function RelayPlannerDialog({ open, pack, initialBodyId, onClose, onExited }: RelayPlannerDialogProps) {
+export default function RelayPlannerDialog({ store, open, pack, initialBodyId, onClose, onExited }: RelayPlannerDialogProps) {
   const [opened, setOpened] = useState(open)
   if (open && !opened) setOpened(true)
   return <Dialog open={open} onClose={onClose} onTransitionExited={onExited} keepMounted fullWidth maxWidth="lg" aria-labelledby="relay-planner-heading" sx={{
@@ -769,7 +718,7 @@ export default function RelayPlannerDialog({ open, pack, initialBodyId, onClose,
   } }}>
     {opened && <ThemeProvider theme={relayPlannerTheme}>
       <RelayOverlayScope active={open}>
-        <RelayContent open={open} pack={pack} initialBodyId={initialBodyId} onClose={onClose} />
+        <RelayContent store={store} open={open} pack={pack} initialBodyId={initialBodyId} onClose={onClose} />
       </RelayOverlayScope>
     </ThemeProvider>}
   </Dialog>

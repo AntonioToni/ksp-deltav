@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   Box, Button, IconButton, Paper, Popper, Slider, Stack, Tab, Tabs,
   ToggleButton, ToggleButtonGroup, Tooltip, Typography, useMediaQuery,
@@ -17,6 +17,9 @@ import ParaglidingRounded from '@mui/icons-material/ParaglidingRounded'
 import EditOutlined from '@mui/icons-material/EditOutlined'
 import SatelliteAltRounded from '@mui/icons-material/SatelliteAltRounded'
 import GitHub from '@mui/icons-material/GitHub'
+import { defaultMission } from './planning/state'
+import { createPlanningStore, type PlanningStore } from './planning/store'
+import { usePlanningSlice } from './planning/usePlanningSlice'
 import { stockPack } from './data/stock'
 import { builtInConfigurations, changeBaseConfiguration, getBasePackId, planetPacks, primaryPlanetPacks } from './data/planetPacks'
 import type { PlanetPack } from './types/planner'
@@ -35,8 +38,8 @@ import { buildGraph } from './utils/buildGraph'
 import { findMissionRoute, type MissionMode } from './utils/mission'
 import { calculateBudget } from './utils/budget'
 import { readCustomPacks, saveCustomPacks, validateCustomPackAddition } from './utils/customPacks'
-import { applyAtmosphericAssistance, getDefaultAtmosphericPlan, getEnabledAerobraking, reconcileAtmosphericPlan, type AtmosphericPlan } from './utils/atmosphericAssistance'
-import { applyConnectionAllowances, type ConnectionPlan } from './utils/connectionAllowances'
+import { applyAtmosphericAssistance, getEnabledAerobraking, reconcileAtmosphericPlan } from './utils/atmosphericAssistance'
+import { applyConnectionAllowances } from './utils/connectionAllowances'
 import { hasPotentialConnectionRoute } from './utils/connectionAvailability'
 import { describeManeuverBasis, summarizeBudgetBasis } from './utils/estimateBasis'
 import { referenceParkingStops } from './utils/referenceParking'
@@ -100,17 +103,30 @@ const routeAction = {
   [landscapeStyles]: { minHeight: 44 },
 } as const
 
-export default function App() {
-  const compactDetails = useMediaQuery('(max-width: 699px), (max-height: 750px)')
-  const phoneBreakdown = useMediaQuery(phone)
-  const shortBreakdown = useMediaQuery('(min-width: 600px) and (max-height: 500px)')
+export default function App({ planningStore }: { planningStore?: PlanningStore }) {
+  const [store] = useState(() => planningStore ?? createPlanningStore({ mission: defaultMission(stockPack, true) }))
+  const replacement = useSyncExternalStore(store.subscribe, store.getReplacement)
   const [customPackState, setCustomPackState] = useState(() => {
     try { return readCustomPacks(window.localStorage) }
     catch { return { packs: [] as PlanetPack[], warning: 'Browser storage is unavailable. Imported packs will work for this session; export a copy to keep them.' } }
   })
+  return <PlanningWorkspace key={replacement} store={store} customPackState={customPackState} setCustomPackState={setCustomPackState} />
+}
+
+function PlanningWorkspace({ store, customPackState, setCustomPackState }: {
+  store: PlanningStore
+  customPackState: ReturnType<typeof readCustomPacks>
+  setCustomPackState: (value: ReturnType<typeof readCustomPacks>) => void
+}) {
+  const [mission, fields, updateMission] = usePlanningSlice(store, 'mission', () => defaultMission(stockPack, true))
+  const { packId, connectionPlan, atmosphericPlan, startId, endId, waypointIds, redundancy, missionMode } = mission
+  const { connectionPlan: setConnectionPlan, atmosphericPlan: setAtmosphericPlan,
+    startId: setStartId, endId: setEndId, waypointIds: setWaypointIds, redundancy: setRedundancy, missionMode: setMissionMode } = fields
+  const compactDetails = useMediaQuery('(max-width: 699px), (max-height: 750px)')
+  const phoneBreakdown = useMediaQuery(phone)
+  const shortBreakdown = useMediaQuery('(min-width: 600px) and (max-height: 500px)')
   const customPacks = customPackState.packs
   const availablePacks = useMemo(() => [...planetPacks, ...customPacks], [customPacks])
-  const [packId, setPackId] = useState('stock')
   const pack = availablePacks.find(candidate => candidate.id === packId) ?? stockPack
   const isCustomPack = customPacks.some(candidate => candidate.id === pack.id)
   const activeConfiguration = builtInConfigurations.find(configuration => configuration.pack.id === pack.id)
@@ -122,9 +138,7 @@ export default function App() {
   const relayClosing = useRef(false)
   const relayLauncher = useRef<HTMLAnchorElement>(null)
   const [showAllowances, setShowAllowances] = useState(false)
-  const [connectionPlan, setConnectionPlan] = useState<ConnectionPlan>([])
   const [mapFocusNodeId, setMapFocusNodeId] = useState<string | null>(null)
-  const [atmosphericPlan, setAtmosphericPlan] = useState<AtmosphericPlan>(() => getDefaultAtmosphericPlan(stockPack, true))
   const hasAtmosphericOptions = atmosphericPlan.some(option => option.capture || option.landing)
   const kerbinReentryEnabled = atmosphericPlan.some(option => option.landing && option.landingPreset === 'kerbin-reentry')
   const assistanceState = !hasAtmosphericOptions ? 'off' : atmosphericPlan.some(option => option.capture || option.landing && !option.landingPreset) ? 'custom' : 'default'
@@ -134,14 +148,9 @@ export default function App() {
   const { graph, adjustments } = useMemo(() => applyAtmosphericAssistance(allowanceGraph, pack, atmosphericPlan), [allowanceGraph, pack, atmosphericPlan])
   const nodesById = useMemo(() => new Map(pack.nodes.map(node => [node.id, node])), [pack])
   const bodiesById = useMemo(() => new Map(pack.bodies.map(body => [body.id, body])), [pack])
-  const [startId, setStartId] = useState<string | null>(null)
-  const [endId, setEndId] = useState<string | null>(null)
-  const [selection, setSelection] = useState<'start' | 'end' | 'stop'>('start')
+  const [selection, setSelection] = useState<'start' | 'end' | 'stop'>(() => startId !== null && endId === null ? 'end' : 'start')
   const previousSelection = useRef<'start' | 'end'>('start')
-  const [waypointIds, setWaypointIds] = useState<string[]>([])
   const [showStops, setShowStops] = useState(false)
-  const [redundancy, setRedundancy] = useState(0)
-  const [missionMode, setMissionMode] = useState<MissionMode>('one-way')
   const roundTrip = missionMode === 'round-trip'
   const returnOnly = missionMode === 'return-only'
   const [breakdownLeg, setBreakdownLeg] = useState<'outbound' | 'return'>('outbound')
@@ -415,19 +424,19 @@ export default function App() {
     const available = new Set(nextPack.nodes.map(node => node.id))
     const nextStart = startId !== null && available.has(startId) ? startId : null
     const nextEnd = endId !== null && available.has(endId) ? endId : null
-    setPackId(id)
     setMapFocusNodeId(nextEnd ?? nextStart)
-    setStartId(nextStart)
-    setEndId(nextEnd)
-    setWaypointIds(ids => ids.filter(nodeId => available.has(nodeId)))
     const currentConnections = new Map((pack.unpricedConnections ?? []).map(connection => [connection.id, connection]))
     const compatibleConnections = new Set((nextPack.unpricedConnections ?? []).filter(connection => {
       const previous = currentConnections.get(connection.id)
       return previous?.from === connection.from && previous.to === connection.to
         && previous.forwardKind === connection.forwardKind && previous.reverseKind === connection.reverseKind
     }).map(connection => connection.id))
-    setConnectionPlan(options => options.filter(option => compatibleConnections.has(option.connectionId)))
-    setAtmosphericPlan(options => reconcileAtmosphericPlan(nextPack, options, !customPacks.some(candidate => candidate.id === nextPack.id)))
+    store.switchPack({
+      ...mission, packId: id, startId: nextStart, endId: nextEnd,
+      waypointIds: waypointIds.filter(nodeId => available.has(nodeId)),
+      connectionPlan: connectionPlan.filter(option => compatibleConnections.has(option.connectionId)),
+      atmosphericPlan: reconcileAtmosphericPlan(nextPack, atmosphericPlan, !customPacks.some(candidate => candidate.id === nextPack.id)),
+    })
     setSelection(nextStart === null ? 'start' : nextEnd === null || selection === 'stop' ? 'end' : selection)
     setShowStops(false)
     setBreakdown('closed')
@@ -457,11 +466,9 @@ export default function App() {
   }
 
   function clearRoute() {
-    setStartId(null)
+    updateMission(previous => ({ ...previous, startId: null, endId: null, waypointIds: [] }))
     setMapFocusNodeId(null)
-    setEndId(null)
     setSelection('start')
-    setWaypointIds([])
     setShowStops(false)
     resetDetails()
     setBreakdown('closed')
@@ -667,7 +674,7 @@ export default function App() {
                 </Tooltip>
               </Box>
             })}
-            <Tooltip disableInteractive title={!startId || !endId ? 'Select both endpoints to swap' : 'Swap endpoints and reverse stops'}><span style={{ gridColumn: 2, gridRow: 1 }}><IconButton aria-label="Swap origin and destination" disabled={!startId || !endId} onClick={() => { setStartId(endId); setEndId(startId); setWaypointIds(ids => [...ids].reverse()); resetDetails() }} size="small" sx={{ color: startId && endId ? 'primary.main' : 'text.disabled', '&.Mui-disabled': { color: 'text.disabled' }, [phoneStyles]: { width: 44, height: 44 } }}><SwapHorizRounded sx={{ fontSize: 20 }} /></IconButton></span></Tooltip>
+            <Tooltip disableInteractive title={!startId || !endId ? 'Select both endpoints to swap' : 'Swap endpoints and reverse stops'}><span style={{ gridColumn: 2, gridRow: 1 }}><IconButton aria-label="Swap origin and destination" disabled={!startId || !endId} onClick={() => { updateMission(previous => ({ ...previous, startId: previous.endId, endId: previous.startId, waypointIds: previous.waypointIds.toReversed() })); resetDetails() }} size="small" sx={{ color: startId && endId ? 'primary.main' : 'text.disabled', '&.Mui-disabled': { color: 'text.disabled' }, [phoneStyles]: { width: 44, height: 44 } }}><SwapHorizRounded sx={{ fontSize: 20 }} /></IconButton></span></Tooltip>
           </Box>
 
           <Box sx={{ display: 'contents', [portraitDock]: { display: 'grid', gridArea: 'options', gridTemplateAreas: '"reserve" "actions"', gridTemplateRows: '1fr 44px', rowGap: .75, pt: .25, minWidth: 0 } }}>
@@ -825,7 +832,7 @@ export default function App() {
 
       <AtmosphereDialog open={showAtmosphere} pack={pack} plan={atmosphericPlan} isBuiltIn={!isCustomPack} initialBodyId={atmosphereBodyId} onApply={options => { setAtmosphericPlan(options); setShowAtmosphere(false); resetDetails() }} onClose={() => setShowAtmosphere(false)} />
 
-      <RelayPlannerDialog key={pack.id} open={showRelays} pack={pack} initialBodyId={nodesById.get(endId ?? '')?.bodyId ?? pack.transferHubBodyId ?? null} onClose={closeRelays} onExited={restoreRelayFocus} />
+      <RelayPlannerDialog key={pack.id} store={store} open={showRelays} pack={pack} initialBodyId={nodesById.get(endId ?? '')?.bodyId ?? pack.transferHubBodyId ?? null} onClose={closeRelays} onExited={restoreRelayFocus} />
 
       <EstimateInfoDialog open={showInfo} initialSection={infoSection} pack={pack} customPack={isCustomPack} groups={basisGroups} budget={budget} notices={estimateNotices} warning={unavailableInterstellarNotice} defaultReentry={defaultReentry} atmosphericLanding={atmosphericLanding} idealCapture={idealCapture} onClose={() => setShowInfo(false)} />
     </Box>
