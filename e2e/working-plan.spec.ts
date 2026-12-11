@@ -254,7 +254,12 @@ test('restores every exact built-in configuration without mounting a relay sessi
     await page.goto('./')
     await page.getByRole('button', { name: 'Custom planet packs & add-ons' }).click()
     await packDialog(page).getByRole('tab', { name: 'Custom packs' }).click()
-    await expect(packDialog(page).getByText(pack.name, { exact: true })).toBeVisible()
+    const customPanel = packDialog(page).getByRole('tabpanel', { name: 'Custom packs' })
+    await expect(customPanel.getByText(pack.name, { exact: true })).toBeVisible()
+    if (pack.id.includes('kcalbeloh')) {
+      await packDialog(page).getByRole('tab', { name: 'Add-ons' }).click()
+      await expect(packDialog(page).locator('#planet-packs-wormholes')).toBeChecked({ checked: !pack.id.endsWith('-no-wormholes') })
+    }
     await expect(page.getByTestId('interplanetary-planner')).toHaveCount(0)
     expect(await access(page)).toEqual(envelope(draft))
   }
