@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import {
-  Box, Button, IconButton, Paper, Popper, Slider, Stack, Tab, Tabs,
+  Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Paper, Popper, Slider, Stack, Tab, Tabs,
   ToggleButton, ToggleButtonGroup, Tooltip, Typography, useMediaQuery,
 } from '@mui/material'
 import { flushSync } from 'react-dom'
@@ -18,10 +18,12 @@ import ParaglidingRounded from '@mui/icons-material/ParaglidingRounded'
 import EditOutlined from '@mui/icons-material/EditOutlined'
 import SatelliteAltRounded from '@mui/icons-material/SatelliteAltRounded'
 import FolderOutlined from '@mui/icons-material/FolderOutlined'
+import { paper as planPaper, planAction } from './components/planPresentation'
 import SavedPlansDialog from './components/SavedPlansDialog'
 import GitHub from '@mui/icons-material/GitHub'
 import { defaultMission } from './planning/state'
 import { createPlanningStore, type PlanningStore } from './planning/store'
+import { useIncomingPlan, type Incoming } from './planning/useIncomingPlan'
 import { usePlanningSlice } from './planning/usePlanningSlice'
 import { observeWorkingPlan, readInstalledPacks } from './planning/browserWorkingPlan'
 import { openWorkingPlanDatabase } from './planning/workingPlanDatabase'
@@ -120,6 +122,8 @@ export default function App({ planningStore }: { planningStore?: PlanningStore }
   const packsRef = useRef(customPackState)
   const persistenceRef = useRef<ReturnType<typeof createWorkingPlanPersistence> | null>(null)
 
+  const { incoming, begin, pending, unsaved, acknowledge } = useIncomingPlan(store, persistenceRef, packsRef)
+
   const changeCustomPacks = useCallback((value: ReturnType<typeof readInstalledPacks>) => {
     packsRef.current = value
     setCustomPackState(value)
@@ -151,13 +155,14 @@ export default function App({ planningStore }: { planningStore?: PlanningStore }
     })
     const observer = observeWorkingPlan(persistence)
     persistenceRef.current = persistence
+    persistence.preview(!!pending.current.input)
     void persistence.start()
     return () => {
       persistenceRef.current = null
       observer.close()
       persistence.close()
     }
-  }, [store, planningStore])
+  }, [store, planningStore, pending])
 
   if (workingStatus.kind === 'loading') {
     return <Typography role="status" sx={{ p: 2, color: 'text.secondary' }}>Opening the planner…</Typography>
@@ -168,10 +173,19 @@ export default function App({ planningStore }: { planningStore?: PlanningStore }
       onKeep={() => persistenceRef.current?.keep()}
       onRetry={() => { void persistenceRef.current?.retry() }} />
     : undefined
-  return <PlanningWorkspace key={replacement} getPersistence={() => persistenceRef.current} store={store} customPackState={customPackState} setCustomPackState={changeCustomPacks} notice={notice} />
+  return <>
+    <PlanningWorkspace key={replacement} incoming={incoming} onImport={begin} getPersistence={() => persistenceRef.current} store={store} customPackState={customPackState} setCustomPackState={changeCustomPacks} notice={notice} />
+    {unsaved && <Dialog open maxWidth="xs" sx={planPaper} aria-labelledby="unsaved-plan">
+      <DialogTitle id="unsaved-plan">Loaded in this tab only</DialogTitle>
+      <DialogContent>Local saving did not complete. Keep {typeof unsaved === 'string' ? 'a copy of the address before closing this message' : 'the JSON file'} for recovery. Review the local save warning before refreshing.</DialogContent>
+      <DialogActions><Button size="small" sx={planAction} onClick={acknowledge}>Continue in this tab</Button></DialogActions>
+    </Dialog>}
+  </>
 }
 
-function PlanningWorkspace({ getPersistence, store, customPackState, setCustomPackState, notice }: {
+function PlanningWorkspace({ incoming, onImport, getPersistence, store, customPackState, setCustomPackState, notice }: {
+  incoming?: Incoming
+  onImport: (file: File) => void
   getPersistence: () => WorkingPersistence | null
   store: PlanningStore
   customPackState: ReturnType<typeof readInstalledPacks>
@@ -197,6 +211,9 @@ function PlanningWorkspace({ getPersistence, store, customPackState, setCustomPa
   const [showAtmosphere, setShowAtmosphere] = useState(false)
   const [atmosphereBodyId, setAtmosphereBodyId] = useState<string | null>(null)
   const [showRelays, setShowRelays] = useState(() => isCommnetPath(window.location.pathname))
+  const [deferRelay, setDeferRelay] = useState(!!incoming)
+  if (deferRelay && !incoming) setDeferRelay(false)
+  const planController = plans ?? (incoming && getPersistence())
   const relayClosing = useRef(false)
   const relayLauncher = useRef<HTMLAnchorElement>(null)
   const [showAllowances, setShowAllowances] = useState(false)
@@ -381,7 +398,7 @@ function PlanningWorkspace({ getPersistence, store, customPackState, setCustomPa
     if (relayClosing.current) return
     prepareRelays()
     if (!isCommnetPath(window.location.pathname)) {
-      window.history.pushState({ kspCommnetEntry: true }, '', COMMNET_PATH)
+      window.history.pushState({ kspCommnetEntry: true }, '', COMMNET_PATH + location.search + location.hash)
     }
     setShowRelays(true)
   }
@@ -396,7 +413,7 @@ function PlanningWorkspace({ getPersistence, store, customPackState, setCustomPa
         return
       }
       // A direct link has no known previous map entry; never navigate off-site on close.
-      window.history.replaceState(null, '', '/')
+      window.history.replaceState(history.state, '', '/' + location.search + location.hash)
     }
     setShowRelays(false)
   }
@@ -912,9 +929,10 @@ function PlanningWorkspace({ getPersistence, store, customPackState, setCustomPa
 
       <AtmosphereDialog open={showAtmosphere} pack={pack} plan={atmosphericPlan} isBuiltIn={!isCustomPack} initialBodyId={atmosphereBodyId} onApply={options => { setAtmosphericPlan(options); setShowAtmosphere(false); resetDetails() }} onClose={() => setShowAtmosphere(false)} />
 
-      {plans && <SavedPlansDialog store={store} pack={pack} persistence={plans} onClose={() => setPlans(null)} />}
+      <RelayPlannerDialog onPlans={openPlans} key={pack.id} store={store} open={showRelays && !deferRelay} pack={pack} initialBodyId={nodesById.get(endId ?? '')?.bodyId ?? pack.transferHubBodyId ?? null} onClose={closeRelays} onExited={restoreRelayFocus} notice={showRelays ? notice : undefined} />
 
-      <RelayPlannerDialog onPlans={openPlans} key={pack.id} store={store} open={showRelays} pack={pack} initialBodyId={nodesById.get(endId ?? '')?.bodyId ?? pack.transferHubBodyId ?? null} onClose={closeRelays} onExited={restoreRelayFocus} notice={showRelays ? notice : undefined} />
+      {planController && <SavedPlansDialog key={incoming?.key ?? 'local'} local={customPackState} incoming={incoming} onImport={onImport}
+        store={store} pack={pack} persistence={planController} onClose={() => setPlans(null)} />}
 
       <EstimateInfoDialog open={showInfo} initialSection={infoSection} pack={pack} customPack={isCustomPack} groups={basisGroups} budget={budget} notices={estimateNotices} warning={unavailableInterstellarNotice} defaultReentry={defaultReentry} atmosphericLanding={atmosphericLanding} idealCapture={idealCapture} onClose={() => setShowInfo(false)} />
     </Box>

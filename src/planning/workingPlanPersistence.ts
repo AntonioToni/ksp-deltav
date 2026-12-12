@@ -46,6 +46,7 @@ export function createWorkingPlanPersistence({
   let writeBaseline: WorkingRead | undefined
   let source: PlanSource | undefined
   let paused = true
+  let previewing = false
   let restoring = false
   let disposed = false
   let applying = false
@@ -175,7 +176,7 @@ export function createWorkingPlanPersistence({
     const state = store.getState()
     const id = state.mission.packId
     const custom = activePack(id)
-    const old = () => disposed || paused || edit !== edited
+    const old = () => disposed || paused || previewing || edit !== edited
     try {
       const result = await capture(state, custom)
       if (old()) return
@@ -220,7 +221,7 @@ export function createWorkingPlanPersistence({
 
   function flush() {
     cancelTimer()
-    if (disposed || paused || saving || !dirty || !repository || !writeBaseline) return
+    if (disposed || paused || previewing || saving || !dirty || !repository || !writeBaseline) return
     if (current.kind !== 'pending') status({ kind: 'pending' })
     const edit = edited
     saving = save(repository, writeBaseline, edit).finally(() => {
@@ -281,7 +282,33 @@ export function createWorkingPlanPersistence({
       try { apply(state, pack) }
       catch (error) { source = previous; throw error }
     },
-    /** Start after any incoming preview decision. A held startup cannot write. */
+    // Independent of recovery. Releasing this gate never grants a write baseline.
+    preview(hold: boolean) {
+      previewing = hold
+      if (hold) cancelTimer()
+      else flush()
+    },
+    async settled() {
+      // The /commnet remount may seed a lazy slice while capture is pending.
+      // Drain that queued edit too, without retrying a failed transaction.
+      while (saving || timer) {
+        if (saving) await saving
+        else flush()
+      }
+      return !dirty && current.kind === 'saved'
+    },
+    async verifyPreview() {
+      await saving
+      if (!previewing || disposed || restoring || current.kind === 'conflict' || current.kind === 'recovery') return false
+      if (!repository || !writeBaseline) return current.kind === 'warning' && paused
+      const latest = await repository.read()
+      if (!previewing || disposed || restoring || !writeBaseline) return false
+      if (!sameWorkingRevision(latest, writeBaseline)) {
+        conflict(latest)
+        return false
+      }
+      return true
+    },
     start: (choice: 'restore' | 'keep-current' = 'restore') => restore(choice === 'restore' ? 'startup' : 'keep'),
     load: () => restore('load'),
     retry() {

@@ -412,7 +412,7 @@ orbital samples.
 - `ksp-deltav-named` holds an independent working draft with an ID and a
   name. Capturing or updating the working draft never updates this copy.
   IndexedDB adds revision and timestamp metadata to the local record.
-- `ksp-deltav-plan` is the portable envelope. It can include one normalized
+- `ksp-deltav-plan` is the portable envelope. A custom system requires one normalized
   `customPack` accepted by the existing pack parser. The format can describe
   an incomplete mission. It rejects invalid authored calculation fields
   such as a partial edited physical profile or invalid orbital override.
@@ -499,12 +499,10 @@ Startup reads the record before mounting the planner or allowing writes.
 The controller validates the saved draft against the installed pack and
 applies it with one atomic store replacement. Unvisited relay and Signals
 slices stay absent. Validation is discarded if the store changes or a
-different restoration request supersedes it. PR 4 can hold the initial
-`start` call until the incoming-plan decision resolves. Call
-`start('restore')` to resume normal startup or `start('keep-current')`
-to keep the incoming configuration in memory. An existing durable
-revision then needs an explicit replacement decision before it can be
-overwritten. This coordination does not interpret URLs.
+different restoration request supersedes it. A separate preview gate allows
+normal restoration while holding writes, including lazy defaults. Neither
+releasing that gate nor using `start('keep-current')` grants authorization
+to replace a previously observed durable record.
 
 Accepted state changes are serialized through one save queue. Continuous
 edits are debounced and discrete mission changes are saved promptly.
@@ -539,9 +537,8 @@ An explicit pack removal may leave a working record referring to that
 pack until the new configuration commits. On reload, a missing or
 changed pack requires recovery with the original pack or an explicit
 working-record replacement. LocalStorage pack mutations and IndexedDB
-writes are separate operations and can fail independently. For a future
-portable plan, verify or install its pack through the normal rules before
-accepting a durable save.
+writes are separate operations and can fail independently. Portable loads check or install the pack before
+submitting the working draft to the normal save queue.
 
 ### Named plans and working copies
 
@@ -589,16 +586,85 @@ normal working save queue. New keeps the active pack and resets mission
 inputs and all lazy slices. A mounted CommNet route can initialize its
 ordinary defaults immediately. Browser mode preferences remain independent.
 
-PR 4 must keep `source` out of portable data. Validate incoming plans
-separately, protect local edits and clear the association on explicit
-acceptance. Use the existing startup gate and working revision safeguards.
+### Selective portable plans
 
-The transport stage will validate limits before decoding input. The agreed
-limits are a preferred 2,000-character URL and a maximum 4,096-character
-generated URL, 128 KiB maximum inflated fragment data, and 1.5 MiB maximum
-plan JSON with the existing 1 MiB custom pack limit. Gzip fragments will
-serve built-in configurations. Portable plans with custom packs will use
-JSON. This snapshot layer consumes plain data and does not decode files or URLs.
+The first published portable format is version 1. Its previously internal
+envelope gains required `sections` before release. There is no migration
+for experimental payloads, and no change to working, named or database
+versions. A file contains exactly `kind: "ksp-deltav-plan"`, `version: 1`,
+`sections`, `inputs`, `requirements` and, for custom systems only,
+`customPack`. Unknown versions, local records and standalone packs are
+rejected. The file name reflects section keys only. No local names, IDs,
+revisions, timestamps, associations, preference flags or results travel.
+
+`capturePortablePlan` projects before validation and evidence collection.
+`sections` is a nonempty array of unique keys emitted in the following
+order. Each key requires exactly its corresponding input slice.
+
+- `mission` carries endpoints, ordered stops, mode, reserve, atmospheric
+  assistance and directional allowances. Without it there is no mission
+  object or mission evidence. Validation builds the internal default
+  mission from the verified pack identified by `requirements.identity.packId`.
+- `relay` carries Network and Deployment together, including all retained
+  physical drafts, preset baselines, altitude policies and loadouts.
+- `signals` carries the directed endpoints, ordered relay instances,
+  antenna settings, geometry, overrides, dates and simulation inputs.
+  The relay array order already follows the transmitter, even for B → A.
+
+Exactly one `radio` slice is required if either CommNet section is
+included. Both consume the profile, range, DSN settings, Kerbalism
+calibration and rates. Signals uses its own endpoint loadouts and
+occlusion, independently of the constellation or Network DSN selection.
+Optional omitted slices stay absent until visited. Automatic altitude
+is reconstructed from retained inputs. Blank mission endpoints are valid.
+An unfinished calendar draft blocks only exports that include Signals.
+
+Named sharing reads the requested revision with `openPlan`, verifies the
+original draft evidence against the installed system and rechecks the
+revision before projection. Working sharing takes a detached in-memory
+copy. Each projection captures only its dependencies. The receiver checks
+the sender's original evidence, coverage and portable consumer constraints.
+Compatibility fingerprints detect mismatches and do not authenticate authors.
+
+### Link codec and incoming decisions
+
+`planTransport.ts` emits `#plan=1.gz.PAYLOAD` (native gzip) or
+`#plan=1.raw.PAYLOAD` (no compression available). PAYLOAD is canonical
+unpadded Base64URL of the compressed or raw UTF-8 bytes of the exact JSON
+download. Production uses the canonical application URL. Preview builds
+use their own origin and deployment base path. No URL is read from the
+payload. The preferred full length is 2,000 characters, with a hard
+generated cap of 4,096 including the base. Incoming fragments over 4,096
+characters fail before decoding. Streaming inflation stops at 128 KiB.
+The decoder rejects malformed streams, bad UTF-8 and unsupported codecs.
+Larger plans and all custom systems use JSON only (1.5 MiB file limit
+before reading, 1 MiB for the embedded JSON pack under normal importer rules).
+
+`useIncomingPlan` captures the fragment before startup, observes hash and
+history changes and invalidates obsolete requests. It holds working writes
+while the local record hydrates and the independent preview validates.
+Direct CommNet startup defers mounting the planner behind a pending link.
+Cancel removes only the recognized fragment with history replacement.
+Loading uses the same replacement prompt as Open, with optional Save as.
+Immediately before acceptance the controller checks the request, in-memory
+state, installed packs and durable revision. Conflict or recovery requires
+review. The store receives a single independent unnamed replacement. The
+write gate releases into normal transactional revision checks. The link
+remains until transaction completion or explicit acknowledgment of an
+in-memory load. Refresh before that can offer the preview again. A JSON
+recipient must retain the original file. Back or Forward to another entry
+can leave a preview without accepting it.
+
+Embedded packs pass the ordinary importer and the plan must validate
+against both embedded and matching installed data. A conflicting ID,
+full collection or unsafe local collection blocks installation. Installation
+requires explicit consent and a fresh collection check. Web Locks serialize
+cooperating portable installers where available. Local storage has no
+general cross-tab compare-and-swap. A separate IndexedDB failure can leave
+an installed pack without a saved working plan. A failed pack write stops
+loading, with no automatic session-only substitution or eviction. A failed
+working write keeps the accepted inputs in memory and the previous durable
+record intact. Neither operation implicitly updates named snapshots.
 
 ## Direct interplanetary estimates
 

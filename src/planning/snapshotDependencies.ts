@@ -26,9 +26,9 @@ interface Dependencies {
 }
 
 /** Collect the dependencies of retained inputs, even when their controls are hidden or inactive. */
-export function planningDependencies(state: PlanningState, pack: PlanetPack): Dependencies {
+export function planningDependencies(state: PlanningState, pack: PlanetPack, includeMission = true): Dependencies {
   const { mission, relay, signals, radio } = state
-  const bodies = new Set(mission.atmosphericPlan.map(row => row.bodyId))
+  const bodies = new Set(includeMission ? mission.atmosphericPlan.map(row => row.bodyId) : [])
   const states = new Set([mission.startId, ...mission.waypointIds, mission.endId].filter(id => id !== null))
   const connections = new Map(mission.connectionPlan.map(row => [row.connectionId, { forward: row.forward, reverse: row.reverse }]))
   const physical: Dependencies['physical'] = new Map()

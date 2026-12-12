@@ -191,6 +191,41 @@ that needs a custom planet pack, install the original matching pack.
 Plans stay in this browser profile on this site. Clearing site data
 removes them.
 
+### Share or import a plan
+
+Choose **Plans → Share / Export** for current inputs, including unsaved edits.
+Use **Share / Export** in a saved plan’s three-dot menu for that saved copy.
+Choose one or more sections. The planner preselects every section you have
+visited. You can share a partial mission or a relay setup on its own.
+
+- **Delta-V mission** includes the route, stops, mode, reserve, landing and
+  capture settings and link allowances.
+- **Network & Deployment** includes the constellation, retained body
+  profiles, antennas and deployment controls.
+- **Signals** includes the directed chain, antenna choices, geometry and
+  time settings. Both CommNet options include shared radio settings.
+
+Complete any flagged inputs or deselect their section. **Copy link** and
+**Export JSON** use the same selection and planetary system. The planner
+works locally. Anyone with the link or file can read the included inputs.
+Local plan names stay private to this browser. Links over 2,000 characters
+can be awkward to send. Use JSON if a link is cut short or exceeds 4,096
+characters or 128 KiB unpacked. Custom systems always use JSON, including
+the whole pack (1 MiB maximum) within the 1.5 MiB file limit.
+
+Open a link or choose **Plans → Import** for a plan file. Review the
+preview, then cancel or load. Loading starts an unnamed working copy.
+It replaces your inputs and omitted sections start with defaults. Save
+a copy of existing edits when prompted if you want to keep them. Named
+plans stay unchanged. A missing custom pack needs your permission to
+install. If the ID conflicts, check **Planet packs** and back up your
+data before making room or changing an installed system.
+
+Keep the link or file until saving finishes. If browser storage is full
+or interrupted, a loaded plan may exist only in the tab. A custom pack
+can be installed even if the working save later fails. Resolve any
+working-plan conflicts before trying to load again.
+
 ### Zoom and navigate the map
 
 Scroll the wheel or trackpad over the map to zoom around the pointer. The

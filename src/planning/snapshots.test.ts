@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { resolveDeploymentContext } from '../build/deployment'
+import { decodeFragment, encodePlan, readPlanFile } from './planTransport'
+import { planSections } from './snapshots'
 import exampleJson from '../../docs/examples/custom-pack.json?raw'
 import { stockPack } from '../data/stock'
 import { planetPacks } from '../data/planetPacks'
@@ -82,7 +85,10 @@ describe('planning snapshot contract', () => {
   it.each(planetPacks)('preserves numerical results and exact configuration in $id', async pack => {
     const original = complete(pack)
     const snapshot = valid(await capturePortablePlan(original))
-    const restored = valid(await validatePlanningSnapshot(roundTrip(snapshot)))
+    const encoded = await encodePlan(snapshot, resolveDeploymentContext({}), 'https://ignored.invalid')
+    const decoded = await decodeFragment(new URL(encoded.url!).hash)
+    expect(decoded).toEqual(await readPlanFile(new Blob([encoded.json])))
+    const restored = valid(await validatePlanningSnapshot(decoded))
     expect(snapshot.requirements.identity.packId).toBe(pack.id)
     expect(restored).toEqual(original)
     const before = results(original, pack)
@@ -243,7 +249,7 @@ describe('planning snapshot contract', () => {
     unknown.inputs.relay!.relayId = 'toString'
     expect(await validatePlanningSnapshot(unknown)).toMatchObject({ status: 'invalid', issues: [{ path: 'relay.relayLoadout' }] })
     unknown.inputs.relay!.relayId = 'communotron-16'
-    const portable = { ...unknown, kind: 'ksp-deltav-plan' as const }
+    const portable = { ...unknown, sections: ['mission', 'relay', 'signals'], kind: 'ksp-deltav-plan' as const }
     expect(await validatePlanningSnapshot(portable)).toMatchObject({ status: 'invalid', issues: [{ path: 'relay.relayLoadout' }] })
   })
 })
@@ -264,7 +270,7 @@ describe('Signals time inputs in snapshots', () => {
     expect(await capturePortablePlan(restored)).toEqual(invalidAt('signals.calendarDraft'))
     restored.signals!.positionMode = 'phase'
     expect(await capturePortablePlan(restored)).toEqual(invalidAt('signals.calendarDraft'))
-    expect(await validatePlanningSnapshot({ ...named.draft, kind: 'ksp-deltav-plan' })).toEqual(invalidAt('signals.calendarDraft'))
+    expect(await validatePlanningSnapshot({ ...named.draft, sections: ['mission', 'relay', 'signals'], kind: 'ksp-deltav-plan' })).toEqual(invalidAt('signals.calendarDraft'))
     expect(await validatePlanningSnapshot(working)).toEqual(invalidAt('signals.calendarDraft'))
     expect(await validatePlanningSnapshot({
       ...named.draft, inputs: { ...named.draft.inputs, signals: { ...named.draft.inputs.signals, ut: '0' } },
@@ -319,5 +325,52 @@ describe('Signals time inputs in snapshots', () => {
     signals.referenceUT = '1e309'
     expect(await capturePortablePlan(state)).toEqual(invalidAt('signals.referenceUT'))
     expect((await captureWorkingDraft(state)).status).toBe('valid')
+  })
+})
+
+describe('portable projection', () => {
+  it.each([1, 2, 3, 4, 5, 6, 7])('keeps only selected inputs and evidence for mask %i', async mask => {
+    const pack = planetPacks.find(pack => pack.id === 'stock-kcalbeloh')!
+    const state = complete(pack)
+    state.mission.connectionPlan = [{ connectionId: pack.unpricedConnections![0]!.id, forward: 0, reverse: null }]
+    state.signals!.referenceUT = '-12.012345678901234'
+    state.signals!.relays = [{ id: 8, bodyId: 'stock:eve' }, { id: 3, bodyId: 'stock:dres' }]
+    const original = structuredClone(state)
+    const selection = planSections.filter((_, i) => mask & (1 << i))
+    const plan = valid(await capturePortablePlan(state, undefined, selection))
+    const transport = await encodePlan(plan, resolveDeploymentContext({}), '')
+    const restored = valid(await validatePlanningSnapshot(await decodeFragment(new URL(transport.url!).hash)))
+    expect(Object.keys(plan.inputs).sort()).toEqual([...selection, ...(mask & 6 ? ['radio'] : [])].sort())
+    expect(plan.sections).toEqual(selection)
+    expect(plan.requirements.states?.length).toBe(mask & 1 ? 2 : 0)
+    expect(plan.requirements.connections?.length).toBe(mask & 1 ? 1 : 0)
+    expect(plan.requirements.physical?.length).toBe(mask & 2 ? 1 : 0)
+    expect(plan.requirements.orbital?.length).toBe(mask & 4 ? 4 : 0)
+    expect(restored).toEqual({
+      mission: mask & 1 ? original.mission : defaultMission(pack, true),
+      radio: mask & 6 ? original.radio : undefined,
+      relay: mask & 2 ? original.relay : undefined,
+      signals: mask & 4 ? original.signals : undefined,
+    })
+    expect(state).toEqual(original)
+    restored.mission.redundancy = 99
+    expect(state).toEqual(original)
+  })
+
+  it('excludes unfinished, unvisited and unrelated drafts before portable validation', async () => {
+    const state = complete()
+    Object.assign(state.signals!, { calendarDraft: { year: '', day: '1', time: '' }, ut: '' })
+    state.relay!.safetyMargin = '-'
+    expect((await capturePortablePlan(state)).status).toBe('invalid')
+    const only = valid(await capturePortablePlan(state, undefined, ['mission']))
+    expect(only.inputs).toEqual({ mission: state.mission })
+    expect((await capturePortablePlan({ mission: state.mission }, undefined, ['relay'])).status).toBe('invalid')
+    for (const sections of [[], ['relay'], ['mission', 'mission'], ['unknown'], undefined]) {
+      expect((await validatePlanningSnapshot({ ...only, sections })).status).toBe('invalid')
+    }
+    for (const extra of [{ radio: state.radio }, { signals: state.signals }]) {
+      expect((await validatePlanningSnapshot({ ...only, inputs: { ...only.inputs, ...extra } })).status).toBe('invalid')
+    }
+    expect((await validatePlanningSnapshot({ ...only, source: {} })).status).toBe('invalid')
   })
 })

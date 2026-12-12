@@ -343,3 +343,14 @@ test('legacy redirect uses the fixed canonical URL without forwarding query or f
     await context.close()
   }
 })
+
+test('keeps generated plan links on the expected deployment origin', async ({ page }) => {
+  await loadPlanner(page)
+  await page.getByRole('button', { name: 'Plans', exact: true }).click()
+  await page.getByRole('button', { name: 'Share / Export', exact: true }).click()
+  const field = page.getByLabel(preview ? 'Preview link' : 'Shareable link', { exact: true })
+  const link = new URL(await field.inputValue())
+  expect(link.origin).toBe(new URL(preview ? page.url() : canonical).origin)
+  expect(link.pathname).toBe('/')
+  expect(link.hash).toMatch(/^#plan=1\.gz\./)
+})
