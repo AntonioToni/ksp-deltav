@@ -3,7 +3,6 @@ import { appStorageKey } from '../build/runtime'
 import { CUSTOM_PACK_STORAGE_KEY, readCustomPacks } from '../utils/customPacks'
 
 const packStorageKey = appStorageKey(CUSTOM_PACK_STORAGE_KEY)
-const notificationKey = appStorageKey('ksp-deltav:working-plan-change')
 let cachedPacks: { raw: string | null; result: ReturnType<typeof readCustomPacks> } | undefined
 
 export function readInstalledPacks() {
@@ -16,7 +15,8 @@ export function readInstalledPacks() {
   }
 }
 
-export function observeWorkingPlan(actions: { check: () => void; flush: () => void; packsChanged: () => void }) {
+export function observeWorkingPlan(actions: { check: () => void; flush: () => void; packsChanged: () => void }, scope: 'working' | 'named' = 'working') {
+  const notificationKey = appStorageKey(`ksp-deltav:${scope}-plan-change`)
   let channel: BroadcastChannel | undefined
   try { channel = new BroadcastChannel(notificationKey) } catch { /* Storage events or focus can still detect changes. */ }
   channel?.addEventListener('message', actions.check)

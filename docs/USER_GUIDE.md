@@ -11,6 +11,7 @@ Detailed feature descriptions, instructions, and modeling caveats for
 
 - [Features](#features)
 - [How to use it](#how-to-use-it)
+- [Saved plans](#saved-plans)
 - [About these estimates](#about-these-estimates)
 
 ## Features
@@ -161,6 +162,34 @@ in this browser; files are not uploaded. If browser storage is unavailable, pack
 remain usable for the session. Use **Export current pack** to save a copy or start
 editing a new pack. See the [custom pack guide](CUSTOM_PACKS.md) for the format
 and a small working example.
+
+### Saved plans
+
+Choose **Plans** (the folder in the map header or the button at the bottom
+of CommNet) in either Basic or Advanced mode. The planner automatically
+saves one working configuration in this browser when local storage is
+available. You can save a partial route, a relay setup without a mission,
+or unfinished inputs. Wait for the local save to finish before closing
+the tab.
+
+- **Save as** keeps an independent named copy. Use up to 80 characters
+  and a distinct name. Names ignore capitalization and surrounding spaces.
+  You can keep up to 100 plans, subject to browser storage space.
+- **Open** loads a working copy. Later edits autosave to the working plan.
+  Use **Update** to write those changes to the opened named plan.
+- **New plan** keeps the selected planetary system and resets the route,
+  allowances, assumptions and CommNet inputs. It keeps your Basic or
+  Advanced preference and every named plan. Before replacing changed
+  inputs, save a copy, continue without saving, or cancel.
+- Use the three-dot menu to **Rename**, **Duplicate** or **Delete** a plan.
+  Deleting the current named copy leaves your working inputs in place.
+
+If another tab changes a named plan, save your work separately or open
+the newer copy. If working autosave pauses, close Plans to review the
+warning before deciding which working copy to keep. To reopen a plan
+that needs a custom planet pack, install the original matching pack.
+Plans stay in this browser profile on this site. Clearing site data
+removes them.
 
 ### Zoom and navigate the map
 

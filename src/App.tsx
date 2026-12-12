@@ -17,13 +17,15 @@ import AirRounded from '@mui/icons-material/AirRounded'
 import ParaglidingRounded from '@mui/icons-material/ParaglidingRounded'
 import EditOutlined from '@mui/icons-material/EditOutlined'
 import SatelliteAltRounded from '@mui/icons-material/SatelliteAltRounded'
+import FolderOutlined from '@mui/icons-material/FolderOutlined'
+import SavedPlansDialog from './components/SavedPlansDialog'
 import GitHub from '@mui/icons-material/GitHub'
 import { defaultMission } from './planning/state'
 import { createPlanningStore, type PlanningStore } from './planning/store'
 import { usePlanningSlice } from './planning/usePlanningSlice'
 import { observeWorkingPlan, readInstalledPacks } from './planning/browserWorkingPlan'
 import { openWorkingPlanDatabase } from './planning/workingPlanDatabase'
-import { createWorkingPlanPersistence, type WorkingStatus } from './planning/workingPlanPersistence'
+import { createWorkingPlanPersistence, type WorkingPersistence, type WorkingStatus } from './planning/workingPlanPersistence'
 import WorkingPlanNotice from './components/WorkingPlanNotice'
 import { stockPack } from './data/stock'
 import { builtInConfigurations, changeBaseConfiguration, getBasePackId, planetPacks, primaryPlanetPacks } from './data/planetPacks'
@@ -76,6 +78,7 @@ const desktopDock = '@media (min-width: 900px)'
 const compactDesktopDock = '@media (min-width: 900px) and (max-width: 1023px)'
 const portraitDock = `${phoneStyles} and (orientation: portrait)`
 const desktopDockInset = 'max(20px, (100% - 1440px) / 2)'
+const compactHeader = '@media (min-width: 600px) and (max-width: 749px)'
 const headerButton = {
   minWidth: 36, minHeight: 38, px: { xs: .5, sm: 1.25 }, gap: .75, fontSize: { xs: 12, sm: 14 }, lineHeight: 1.2, borderRadius: '999px', whiteSpace: 'nowrap',
   color: 'text.secondary', border: '1px solid', borderColor: 'divider',
@@ -87,6 +90,7 @@ const headerButton = {
     '&[data-assistance-state="custom"]::before': { bgcolor: surfaces.selected, zIndex: -1 },
   },
   '@media (max-height: 500px) and (min-width: 600px)': { minHeight: 36 },
+  [compactHeader]: { px: .5 },
   [narrowDock]: { px: .375, gap: .25 },
 } as const
 
@@ -164,10 +168,11 @@ export default function App({ planningStore }: { planningStore?: PlanningStore }
       onKeep={() => persistenceRef.current?.keep()}
       onRetry={() => { void persistenceRef.current?.retry() }} />
     : undefined
-  return <PlanningWorkspace key={replacement} store={store} customPackState={customPackState} setCustomPackState={changeCustomPacks} notice={notice} />
+  return <PlanningWorkspace key={replacement} getPersistence={() => persistenceRef.current} store={store} customPackState={customPackState} setCustomPackState={changeCustomPacks} notice={notice} />
 }
 
-function PlanningWorkspace({ store, customPackState, setCustomPackState, notice }: {
+function PlanningWorkspace({ getPersistence, store, customPackState, setCustomPackState, notice }: {
+  getPersistence: () => WorkingPersistence | null
   store: PlanningStore
   customPackState: ReturnType<typeof readInstalledPacks>
   setCustomPackState: (value: ReturnType<typeof readInstalledPacks>) => void
@@ -186,6 +191,8 @@ function PlanningWorkspace({ store, customPackState, setCustomPackState, notice 
   const isCustomPack = customPacks.some(candidate => candidate.id === pack.id)
   const activeConfiguration = builtInConfigurations.find(configuration => configuration.pack.id === pack.id)
   const activeAddons = activeConfiguration?.addons ?? []
+  const [plans, setPlans] = useState<WorkingPersistence | null>(null)
+  const openPlans = () => setPlans(getPersistence())
   const [showPacks, setShowPacks] = useState(false)
   const [showAtmosphere, setShowAtmosphere] = useState(false)
   const [atmosphereBodyId, setAtmosphereBodyId] = useState<string | null>(null)
@@ -357,6 +364,7 @@ function PlanningWorkspace({ store, customPackState, setCustomPackState, notice 
   useEffect(() => {
     const onPopState = () => {
       relayClosing.current = false
+      setPlans(null)
       const open = isCommnetPath(window.location.pathname)
       if (open) prepareRelays()
       setShowRelays(open)
@@ -567,8 +575,8 @@ function PlanningWorkspace({ store, customPackState, setCustomPackState, notice 
       pt: 'env(safe-area-inset-top)', pb: 'env(safe-area-inset-bottom)',
       pl: 'env(safe-area-inset-left)', pr: 'env(safe-area-inset-right)' }}>
       <Box component="header" ref={header} sx={{ minWidth: 0, borderBottom: '1px solid', borderColor: 'divider', bgcolor: surfaces.header }}>
-        <Box sx={{ width: '100%', maxWidth: 1800, height: '100%', mx: 'auto', minWidth: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: { xs: 1.25, sm: 2.5 }, gap: 1, [phoneStyles]: { px: .75, gap: .5 } }}>
-        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: 0, flex: '1 1 auto',
+        <Box sx={{ width: '100%', maxWidth: 1800, height: '100%', mx: 'auto', minWidth: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: { xs: 1.25, sm: 2.5 }, gap: 1, [compactHeader]: { px: 1 }, [phoneStyles]: { px: .75, gap: .5 } }}>
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: { xs: 0, sm: 'max-content' }, flex: '1 1 auto',
           [phoneStyles]: { '& > :not(style) ~ :not(style)': { ml: 0 } },
         }}>
           <Box component="img" src="/favicon.svg" alt="" width={21} height={21} sx={{ flexShrink: 0, [phoneStyles]: { display: 'none' } }} />
@@ -578,7 +586,7 @@ function PlanningWorkspace({ store, customPackState, setCustomPackState, notice 
             {deployment.isPreview && <Typography component="span" data-testid="preview-build-badge" sx={{ display: 'block', fontSize: 10, lineHeight: 1.1, color: '#e7bd7b', whiteSpace: 'nowrap' }}>Preview · PR #{deployment.previewPRNumber}</Typography>}
           </Box>
         </Stack>
-        <Stack direction="row" spacing={{ xs: .5, sm: 1 }} sx={{ alignItems: 'center', minWidth: 0, flexShrink: 0, [phoneStyles]: { '& > :not(style) ~ :not(style)': { ml: .25 } } }}>
+        <Stack direction="row" spacing={{ xs: .5, sm: 1 }} sx={{ alignItems: 'center', minWidth: 0, '& > :not(.MuiTypography-root)': { flexShrink: 0 }, [phoneStyles]: { flexShrink: 0, '& > :not(style) ~ :not(style)': { ml: .25 } } }}>
           <Box role="note" aria-label="Aerobraking legend" aria-description="White arrows mark available atmospheric braking. Neon green arrows mark assistance enabled in Landing & Capture. The maneuver breakdown identifies assistance used by the mission.">
             <Tooltip describeChild title={
               <Box>
@@ -597,7 +605,7 @@ function PlanningWorkspace({ store, customPackState, setCustomPackState, notice 
                 <ParaglidingRounded sx={{ fontSize: 18 }} />
                 <Box component="span">
                   <Box component="span" sx={{ display: { xs: 'none', md: 'inline' } }}>Landing &amp; Capture</Box>
-                  <Box component="span" sx={{ display: 'inline', '@media (min-width: 900px)': { display: 'none' } }}>Landing</Box>
+                  <Box component="span" sx={{ display: 'inline', '@media (max-width: 389px)': { display: 'none' }, '@media (min-width: 900px)': { display: 'none' } }}>Landing</Box>
                 </Box>
                 <Box component="span" sx={{ width: 5, height: 5, borderRadius: '50%', bgcolor: assistanceState === 'custom' ? '#73c8fa' : assistanceState === 'default' ? '#92d5c6' : '#7c899f', flexShrink: 0, [phoneStyles]: { width: 4, height: 4 } }} />
                 <Box component="span" sx={{ display: 'none', '@media (min-width: 1100px)': { display: 'inline' }, fontSize: 12, color: 'text.secondary' }}>{assistanceState === 'default' ? 'Default' : assistanceState === 'custom' ? 'Custom' : 'Reference'}</Box>
@@ -605,6 +613,12 @@ function PlanningWorkspace({ store, customPackState, setCustomPackState, notice 
               </Button>
             </Tooltip>
           </Box>
+          <Tooltip disableInteractive title="Saved plans">
+            <Button id="map-plans" aria-label="Plans" aria-haspopup="dialog" onClick={openPlans} sx={headerButton}>
+              <FolderOutlined sx={{ fontSize: 18 }} />
+              <Box component="span" sx={{ display: { xs: 'none', md: 'inline' } }}>Plans</Box>
+            </Button>
+          </Tooltip>
           <Tooltip disableInteractive title="Plan relay networks and CommNet links">
             <Button component="a" ref={relayLauncher} href={COMMNET_PATH} role="button" aria-label="CommNet relay planner" aria-haspopup="dialog" aria-expanded={showRelays}
               onClick={event => {
@@ -616,7 +630,7 @@ function PlanningWorkspace({ store, customPackState, setCustomPackState, notice 
               onKeyUp={event => { if (event.key === ' ') { event.preventDefault(); openRelays() } }}
               sx={{ ...headerButton, color: 'primary.main' }}>
               <SatelliteAltRounded sx={{ fontSize: 18 }} />
-              Relays
+              <Box component="span" sx={{ '@media (max-width: 389px)': { display: 'none' } }}>Relays</Box>
             </Button>
           </Tooltip>
           <Tooltip disableInteractive title="GitHub project (opens in a new tab)">
@@ -625,7 +639,7 @@ function PlanningWorkspace({ store, customPackState, setCustomPackState, notice 
               <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>GitHub</Box>
             </Button>
           </Tooltip>
-          <Typography variant="caption" color="text.secondary" aria-description={pack.name} sx={{ display: { xs: 'none', sm: 'block' }, minWidth: 0, fontSize: { sm: 13, md: 14 }, fontWeight: 500, whiteSpace: 'nowrap', maxWidth: { sm: 140, md: 210 }, overflow: 'hidden', textOverflow: 'ellipsis' }}>{pack.shortName ?? pack.name} - KSP 1</Typography>
+          <Typography variant="caption" color="text.secondary" aria-description={pack.name} sx={{ display: { xs: 'none', sm: 'block' }, minWidth: 0, fontSize: { sm: 13, md: 14 }, fontWeight: 500, whiteSpace: 'nowrap', maxWidth: { sm: 140, md: 210 }, [compactHeader]: { display: 'none' }, overflow: 'hidden', textOverflow: 'ellipsis' }}>{pack.shortName ?? pack.name} - KSP 1</Typography>
           <Tooltip disableInteractive title="About these estimates"><IconButton aria-label="Model assumptions and data sources" size="small" sx={{ width: 38, height: 38, [phoneStyles]: { width: 44, height: 44 } }} onClick={() => openInfo('sources')}><InfoOutlined sx={{ fontSize: 21, [landscapeStyles]: { fontSize: 20 } }} /></IconButton></Tooltip>
         </Stack>
         </Box>
@@ -890,7 +904,9 @@ function PlanningWorkspace({ store, customPackState, setCustomPackState, notice 
 
       <AtmosphereDialog open={showAtmosphere} pack={pack} plan={atmosphericPlan} isBuiltIn={!isCustomPack} initialBodyId={atmosphereBodyId} onApply={options => { setAtmosphericPlan(options); setShowAtmosphere(false); resetDetails() }} onClose={() => setShowAtmosphere(false)} />
 
-      <RelayPlannerDialog key={pack.id} store={store} open={showRelays} pack={pack} initialBodyId={nodesById.get(endId ?? '')?.bodyId ?? pack.transferHubBodyId ?? null} onClose={closeRelays} onExited={restoreRelayFocus} notice={showRelays ? notice : undefined} />
+      {plans && <SavedPlansDialog store={store} pack={pack} persistence={plans} onClose={() => setPlans(null)} />}
+
+      <RelayPlannerDialog onPlans={openPlans} key={pack.id} store={store} open={showRelays} pack={pack} initialBodyId={nodesById.get(endId ?? '')?.bodyId ?? pack.transferHubBodyId ?? null} onClose={closeRelays} onExited={restoreRelayFocus} notice={showRelays ? notice : undefined} />
 
       <EstimateInfoDialog open={showInfo} initialSection={infoSection} pack={pack} customPack={isCustomPack} groups={basisGroups} budget={budget} notices={estimateNotices} warning={unavailableInterstellarNotice} defaultReentry={defaultReentry} atmosphericLanding={atmosphericLanding} idealCapture={idealCapture} onClose={() => setShowInfo(false)} />
     </Box>

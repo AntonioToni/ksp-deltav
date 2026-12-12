@@ -157,6 +157,10 @@ export function defaultBodyDraft(body: CelestialBody | undefined, preset: RelayB
   }
 }
 
+export function initialRelayBody(bodies: readonly CelestialBody[], initialId: string | null, homeId?: string) {
+  return bodies.find(body => body.id === initialId) ?? bodies.find(body => body.id === homeId) ?? bodies[0]
+}
+
 export function defaultRelay(body: CelestialBody | undefined, preset: RelayBodyPreset | undefined, radio: RadioPlanning, extendOpmDsn = false): RelayPlanning {
   const profile = getRadioProfile(radio.radioId)
   return {

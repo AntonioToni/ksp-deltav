@@ -8,7 +8,14 @@ export const WORKING_RECORD_VERSION = 1
 const workingStore = 'working'
 const workingKey = 'current'
 
+export interface PlanSource {
+  id: string
+  revision: string
+  name: string
+}
+
 export interface WorkingRecord {
+  source?: PlanSource
   version: typeof WORKING_RECORD_VERSION
   revision: string
   createdAt: number
@@ -25,7 +32,7 @@ export interface WorkingRead {
 
 export interface WorkingRepository {
   read(): Promise<WorkingRead>
-  write(expected: WorkingRead, draft: WorkingPlanningDraft | null): Promise<
+  write(expected: WorkingRead, draft: WorkingPlanningDraft | null, source?: PlanSource): Promise<
     { status: 'saved' | 'conflict'; entry: WorkingRead }
   >
   close(): void
@@ -40,6 +47,10 @@ export function readWorkingRecord(value: unknown): WorkingRecord | undefined {
     || typeof value.createdAt !== 'number' || !Number.isFinite(value.createdAt) || value.createdAt < 0
     || typeof value.updatedAt !== 'number' || !Number.isFinite(value.updatedAt) || value.updatedAt < value.createdAt
     || (value.draft !== null && (!isRecord(value.draft) || value.draft.kind !== 'ksp-deltav-working'))) return
+  if (value.source !== undefined && (!isRecord(value.source) || !value.draft
+    || typeof value.source.id !== 'string' || !value.source.id
+    || typeof value.source.revision !== 'string' || !value.source.revision
+    || typeof value.source.name !== 'string' || !value.source.name.trim())) return
   return value as unknown as WorkingRecord
 }
 
@@ -48,17 +59,17 @@ function entry(cursor: IDBCursorWithValue | null): WorkingRead {
   return { present: cursor !== null, revision: isRecord(value) && typeof value.revision === 'string' ? value.revision : null, value }
 }
 
-function transaction<T>(db: IDBDatabase, mode: IDBTransactionMode, work: (store: IDBObjectStore, result: (value: T) => void) => void): Promise<T> {
+export function planTransaction<T>(db: IDBDatabase, storeName: 'working' | 'named', mode: IDBTransactionMode, work: (store: IDBObjectStore, result: (value: T) => void) => void): Promise<T> {
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(workingStore, mode)
+    const tx = db.transaction(storeName, mode)
     let result: T
     tx.oncomplete = () => resolve(result)
     tx.onabort = () => reject(tx.error ?? new DOMException('The local save was interrupted.', 'AbortError'))
-    work(tx.objectStore(workingStore), value => { result = value })
+    work(tx.objectStore(storeName), value => { result = value })
   })
 }
 
-export function openWorkingPlanDatabase(factory: IDBFactory, name = WORKING_PLAN_DATABASE): Promise<WorkingRepository> {
+export function openPlanDatabase(factory: IDBFactory, name = WORKING_PLAN_DATABASE): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = factory.open(name, WORKING_PLAN_DATABASE_VERSION)
     const timeout = setTimeout(() => fail(new DOMException('Opening local planning storage timed out.', 'TimeoutError')), 3000)
@@ -86,33 +97,39 @@ export function openWorkingPlanDatabase(factory: IDBFactory, name = WORKING_PLAN
         return
       }
       db.onversionchange = () => db.close()
-      resolve({
-        read: () => transaction(db, 'readonly', (store, result) => {
-          const cursor = store.openCursor(workingKey)
-          cursor.onsuccess = () => result(entry(cursor.result))
-        }),
-        write: (expected, draft) => {
-          const revision = crypto.randomUUID()
-          return transaction(db, 'readwrite', (store, result) => {
-            const cursor = store.openCursor(workingKey)
-            cursor.onsuccess = () => {
-              const current = entry(cursor.result)
-              if (!sameWorkingRevision(expected, current)) {
-                result({ status: 'conflict', entry: current })
-                return
-              }
-              const previous = readWorkingRecord(current.value)
-              const createdAt = previous?.createdAt ?? Date.now()
-              const value: WorkingRecord = {
-                version: WORKING_RECORD_VERSION, revision, createdAt, updatedAt: Math.max(previous?.updatedAt ?? createdAt, Date.now()), draft,
-              }
-              store.put(value, workingKey)
-              result({ status: 'saved', entry: { present: true, revision, value } })
-            }
-          })
-        },
-        close: () => db.close(),
-      })
+      resolve(db)
     }
   })
+}
+
+export async function openWorkingPlanDatabase(factory: IDBFactory, name?: string): Promise<WorkingRepository> {
+  const db = await openPlanDatabase(factory, name)
+  return {
+    read: () => planTransaction(db, workingStore, 'readonly', (store, result) => {
+      const cursor = store.openCursor(workingKey)
+      cursor.onsuccess = () => result(entry(cursor.result))
+    }),
+    write: (expected, draft, source) => {
+      const revision = crypto.randomUUID()
+      return planTransaction(db, workingStore, 'readwrite', (store, result) => {
+        const cursor = store.openCursor(workingKey)
+        cursor.onsuccess = () => {
+          const current = entry(cursor.result)
+          if (!sameWorkingRevision(expected, current)) {
+            result({ status: 'conflict', entry: current })
+            return
+          }
+          const previous = readWorkingRecord(current.value)
+          const createdAt = previous?.createdAt ?? Date.now()
+          const value: WorkingRecord = {
+            version: WORKING_RECORD_VERSION, revision, createdAt, ...(source && { source }),
+            updatedAt: Math.max(previous?.updatedAt ?? createdAt, Date.now()), draft,
+          }
+          store.put(value, workingKey)
+          result({ status: 'saved', entry: { present: true, revision, value } })
+        }
+      })
+    },
+    close: () => db.close(),
+  }
 }

@@ -411,7 +411,7 @@ orbital samples.
   custom packs that are available separately.
 - `ksp-deltav-named` holds an independent working draft with an ID and a
   name. Capturing or updating the working draft never updates this copy.
-  Persistence can add revision and timestamp metadata around the record.
+  IndexedDB adds revision and timestamp metadata to the local record.
 - `ksp-deltav-plan` is the portable envelope. It can include one normalized
   `customPack` accepted by the existing pack parser. The format can describe
   an incomplete mission. It rejects invalid authored calculation fields
@@ -481,7 +481,7 @@ contract.
 
 IndexedDB database `appStorageKey('ksp-deltav:planning')` uses schema version
 1. The `working` store holds one record at key `current`. The independent
-`named` store is reserved for PR 3 and uses key path `id`. Preview builds
+`named` store uses key path `id`. Preview builds
 use their existing PR-specific storage prefix. No calculation results or
 dialog presentation state are stored.
 
@@ -491,8 +491,8 @@ The draft may be null for a revisioned tombstone. Replace a record or
 write a tombstone with the observed revision in the same read/write
 transaction. Transaction completion acknowledges the save. Future clear
 operations should write tombstones so a writer that previously observed
-an empty store can still detect the change. Named snapshots should use
-their own revision checks and timestamps. Saving the working draft never
+an empty store can still detect the change. Named snapshots use their own
+revision checks and timestamps. Saving the working draft never
 updates a named snapshot.
 
 Startup reads the record before mounting the planner or allowing writes.
@@ -542,6 +542,56 @@ working-record replacement. LocalStorage pack mutations and IndexedDB
 writes are separate operations and can fail independently. For a future
 portable plan, verify or install its pack through the normal rules before
 accepting a durable save.
+
+### Named plans and working copies
+
+`namedPlans.ts` defines the record rules. `namedPlanDatabase.ts` opens the
+same version 1 database and uses the same transaction completion and abort
+handling as the working store. Each named record extends the version 1
+`NamedPlanningSnapshot` with `createdAt` and `updatedAt` in Unix milliseconds
+and a fresh opaque UUID revision. Save as and Duplicate allocate new UUID
+keys with `add`. Rename and Update keep the ID and creation time. Only
+Update changes the saved draft. Duplicate and Rename retain the original
+evidence and inputs, including unfinished fields. Delete removes only the
+confirmed revision. Deleted IDs are never reused.
+
+The collection is small by design. A limit of 100 records bounds the list
+scan, compatibility checks and transactional name comparisons without an
+index migration. Trim surrounding whitespace, reject empty names, control
+characters and names over 80 UTF-16 code units, and compare trimmed names
+using JavaScript lowercase. The same read/write transaction checks the
+source ID and revision, uniqueness and capacity before making a change.
+Sort by descending update time with ID as the tie-breaker. Named change
+notifications and focus refreshes are advisory. A stale mutation fails
+even if a tab missed every notification. Never evict records on failure.
+
+The working envelope can contain an optional local `source` with the
+named ID, name and revision. Older drafts are unnamed. Save as, Update
+and Rename of the associated revision advance this pointer only after
+the named transaction completes. Deleting the associated record clears
+the pointer and keeps the inputs. Working autosave persists that change
+independently. A quota error, conflict or tab close between transactions
+can leave an older working copy or association. Never treat a pointer as
+authority to replace a different named revision or to resume a paused
+working writer. A missing or newer named revision requires a deliberate
+Open or Save as. Reopening validates the saved draft and installed pack
+and rechecks the revision before replacing the workspace. An unavailable
+pack, unreadable record or unsupported version stays in the list for
+recovery. Custom pack data remains outside the database.
+
+Compare encoded inputs against the validated named revision, excluding
+timestamps, evidence, derived automatic altitude and map insertion order.
+If visiting CommNet seeded a previously absent section, compare against
+its default inputs for the saved mission. This comparison never populates
+the store. Preserve ordered arrays, manual policies and raw drafts.
+Open and New replace the workspace in one publication and enter the
+normal working save queue. New keeps the active pack and resets mission
+inputs and all lazy slices. A mounted CommNet route can initialize its
+ordinary defaults immediately. Browser mode preferences remain independent.
+
+PR 4 must keep `source` out of portable data. Validate incoming plans
+separately, protect local edits and clear the association on explicit
+acceptance. Use the existing startup gate and working revision safeguards.
 
 The transport stage will validate limits before decoding input. The agreed
 limits are a preferred 2,000-character URL and a maximum 4,096-character
