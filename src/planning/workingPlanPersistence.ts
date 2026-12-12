@@ -3,13 +3,13 @@ import { captureWorkingDraft, validatePlanningSnapshot } from './snapshots'
 import { isRecord } from './snapshotInputs'
 import type { PlanningStore } from './store'
 import type { PlanningState } from './state'
-import { readWorkingRecord, sameWorkingRevision, WORKING_RECORD_VERSION, type WorkingRead, type WorkingRepository } from './workingPlanDatabase'
+import { readWorkingRecord, sameWorkingRevision, WORKING_RECORD_VERSION, type PlanSource, type WorkingRead, type WorkingRepository } from './workingPlanDatabase'
 
 export const WORKING_SAVE_DELAY = 350
 
 type Problem = 'blocked' | 'unavailable' | 'interrupted' | 'quota' | 'unsupported' | 'invalid' | 'pack-missing' | 'pack-changed' | 'session-pack' | 'invalid-edit'
 export type WorkingStatus =
-  | { kind: 'loading' | 'ready' | 'saved' }
+  | { kind: 'loading' | 'ready' | 'pending' | 'saved' }
   | { kind: 'conflict'; canLoad: boolean }
   | { kind: 'recovery'; problem: Problem; packId?: string }
   | { kind: 'warning'; problem: Problem }
@@ -44,6 +44,7 @@ export function createWorkingPlanPersistence({
   // Recovery can display an observed revision before it is safe to autosave against it.
   let observed: WorkingRead | undefined
   let writeBaseline: WorkingRead | undefined
+  let source: PlanSource | undefined
   let paused = true
   let restoring = false
   let disposed = false
@@ -57,7 +58,14 @@ export function createWorkingPlanPersistence({
   let checking = false
 
   const cancelTimer = () => { clearTimeout(timer); timer = undefined }
-  const status = (next: WorkingStatus) => { if (!disposed) onStatus(next) }
+  let current: WorkingStatus = { kind: 'loading' }
+  const listeners = new Set<() => void>()
+  function status(next: WorkingStatus) {
+    if (disposed) return
+    current = next
+    if (next.kind !== 'pending') onStatus(next)
+    for (const listener of listeners) listener()
+  }
 
   function conflict(entry: WorkingRead) {
     paused = true
@@ -93,7 +101,8 @@ export function createWorkingPlanPersistence({
         return
       }
       writeBaseline = undefined
-      const draft = readWorkingRecord(entry.value)?.draft
+      const record = readWorkingRecord(entry.value)
+      const draft = record?.draft
       const missing = !entry.present || draft === null
       if (missing && (mode === 'load' || mode === 'retry' && previous && !sameWorkingRevision(previous, entry))) {
         conflict(entry)
@@ -142,6 +151,7 @@ export function createWorkingPlanPersistence({
       applying = true
       try { apply(checked.value, custom) }
       finally { applying = false }
+      source = record.source
       writeBaseline = entry
       dirty = false
       paused = false
@@ -182,7 +192,7 @@ export function createWorkingPlanPersistence({
           return
         }
       }
-      const written = await db.write(expected, result.value)
+      const written = source ? await db.write(expected, result.value, source) : await db.write(expected, result.value)
       if (disposed) return
       if (written.status === 'conflict') {
         conflict(written.entry)
@@ -211,6 +221,7 @@ export function createWorkingPlanPersistence({
   function flush() {
     cancelTimer()
     if (disposed || paused || saving || !dirty || !repository || !writeBaseline) return
+    if (current.kind !== 'pending') status({ kind: 'pending' })
     const edit = edited
     saving = save(repository, writeBaseline, edit).finally(() => {
       saving = undefined
@@ -223,6 +234,7 @@ export function createWorkingPlanPersistence({
     edited++
     dirty = true
     if (paused) return
+    if (current.kind !== 'pending') status({ kind: 'pending' })
     cancelTimer()
     if (urgency === 'commit') flush()
     else timer = setTimeout(flush, WORKING_SAVE_DELAY)
@@ -251,6 +263,24 @@ export function createWorkingPlanPersistence({
   }
 
   return {
+    subscribe(listener: () => void) {
+      listeners.add(listener)
+      return () => { listeners.delete(listener) }
+    },
+    getStatus: () => current,
+    getSource: () => source,
+    associate(next?: PlanSource) {
+      source = next
+      changed('commit')
+      for (const listener of listeners) listener()
+    },
+    // A named Open or New is an edit, never permission to bypass working recovery.
+    replace(state: PlanningState, pack?: PlanetPack, next?: PlanSource) {
+      const previous = source
+      source = next
+      try { apply(state, pack) }
+      catch (error) { source = previous; throw error }
+    },
     /** Start after any incoming preview decision. A held startup cannot write. */
     start: (choice: 'restore' | 'keep-current' = 'restore') => restore(choice === 'restore' ? 'startup' : 'keep'),
     load: () => restore('load'),
@@ -276,3 +306,5 @@ export function createWorkingPlanPersistence({
     },
   }
 }
+
+export type WorkingPersistence = ReturnType<typeof createWorkingPlanPersistence>

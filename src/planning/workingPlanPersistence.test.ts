@@ -102,6 +102,39 @@ describe('working plan coordination', () => {
     expect(repo.write).not.toHaveBeenCalled()
   })
 
+  it('keeps the working source outside inputs and waits for transaction completion', async () => {
+    const source = { name: 'Landing', id: 'named', revision: 'original' }
+    const { controller, repo, notified } = fixture()
+    await controller.start()
+    const gate = deferred<boolean>()
+    const write = repo.write
+    vi.spyOn(repo, 'write').mockImplementationOnce(async (...args) => { await gate.promise; return write(...args) })
+    controller.associate(source)
+    expect(controller.getStatus().kind).toBe('pending')
+    await vi.waitFor(() => expect(repo.write).toHaveBeenCalledWith(empty, expect.objectContaining({ kind: 'ksp-deltav-working' }), source))
+    expect(notified).not.toHaveBeenCalled()
+    gate.resolve(true)
+    await vi.waitFor(() => expect(controller.getStatus().kind).toBe('saved'))
+    expect(controller.getSource()).toEqual(source)
+  })
+
+  it('never grants working write authority by opening or saving a named copy', async () => {
+    const { controller, remote, repo, store } = fixture()
+    await controller.start()
+    remote(record(await draft(stockPack, 25)))
+    await controller.check()
+    const source = { name: 'Landing', id: 'named', revision: 'original' }
+    controller.replace({ mission: defaultMission(stockPack, true) }, undefined, source)
+    controller.associate({ ...source, revision: 'updated' })
+    controller.flush()
+    expect(controller.getStatus().kind).toBe('conflict')
+    expect(store.getState().mission.redundancy).toBe(0)
+    expect(repo.write).not.toHaveBeenCalled()
+    await controller.load()
+    expect(controller.getSource()).toBeUndefined()
+    expect(store.getState().mission.redundancy).toBe(25)
+  })
+
   it('skips an obsolete detached capture and writes the latest edit', async () => {
     const gate = deferred<boolean>()
     const capture = vi.fn<typeof captureWorkingDraft>()

@@ -161,6 +161,8 @@ test('opens the requested estimate tab and keeps privacy collapsed and keyboard 
   await expect(privacy.getByRole('link', { name: 'site maintainer' })).toHaveAttribute('href', 'https://github.com/AntonioToni')
   await expect(privacy).toContainText('EEA, UK or Switzerland')
   await expect(privacy).toContainText('no custom analytics events')
+  await expect(privacy).toContainText('Your working plan and named saved plans, including the names you enter, are stored in this browser’s IndexedDB.')
+  await expect(privacy).toContainText('Clearing site data removes those plans.')
   await expect(privacy).toContainText('Export packs before clearing site data')
   await privacyToggle.press('Space')
   await expect(privacy).not.toHaveAttribute('open', '')

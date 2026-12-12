@@ -5,9 +5,10 @@ import {
   ToggleButton, ToggleButtonGroup, Typography, useMediaQuery,
 } from '@mui/material'
 import type { Theme } from '@mui/material/styles'
+import FolderOutlined from '@mui/icons-material/FolderOutlined'
 import CloseRounded from '@mui/icons-material/CloseRounded'
 import type { PlanetPack } from '../types/planner'
-import { automaticRelayAltitude as automaticAltitude, defaultBodyDraft as profile, defaultRadio, defaultRelay, numericDraft as numeric, relayBodyInput, type BodyDraft } from '../planning/state'
+import { automaticRelayAltitude as automaticAltitude, defaultBodyDraft as profile, defaultRadio, defaultRelay, initialRelayBody, numericDraft as numeric, relayBodyInput, type BodyDraft } from '../planning/state'
 import type { PlanningStore } from '../planning/store'
 import { usePlanningSlice } from '../planning/usePlanningSlice'
 import { commNetSources } from '../data/commnet'
@@ -56,6 +57,7 @@ interface RelayPlannerDialogProps {
   pack: PlanetPack
   initialBodyId: string | null
   onClose: () => void
+  onPlans: () => void
   onExited: () => void
   notice?: React.ReactNode
 }
@@ -134,7 +136,7 @@ function bodyValueDisplay(value: string, scientific = false): string | null {
   return scientificNumber.format(parsed).replace(/E([+-]?\d+)/, (_, exponent: string) => ` × 10${[...exponent].map(character => superscript[character]).join('')}`)
 }
 
-function RelayContent({ store, open, pack, initialBodyId, onClose }: Omit<RelayPlannerDialogProps, 'onExited'>) {
+function RelayContent({ store, open, pack, initialBodyId, onPlans, onClose }: Omit<RelayPlannerDialogProps, 'onExited'>) {
   const references = useMemo(() => createPlanetaryReferenceResolver(pack), [pack])
   const catalog = useMemo(() => getSignalOrbitalCatalog(pack, references), [pack, references])
   const bodySystems = useMemo(() => groupCelestialBodyOptions(catalog.bodies), [catalog])
@@ -142,7 +144,7 @@ function RelayContent({ store, open, pack, initialBodyId, onClose }: Omit<RelayP
   const stellarReferences = useMemo(() => new Map(catalog.bodies
     .filter(candidate => candidate.kind === 'star' && candidate.sourceId).map(candidate => [candidate.id, candidate])), [catalog])
   const bodies = pack.bodies.filter(body => body.kind === 'planet' || body.kind === 'moon')
-  const first = bodies.find(body => body.id === initialBodyId) ?? bodies.find(body => body.id === pack.transferHubBodyId) ?? bodies[0]
+  const first = initialRelayBody(bodies, initialBodyId, pack.transferHubBodyId)
   const [radio, radioFields] = usePlanningSlice(store, 'radio', () => defaultRadio(pack.id))
   const { radioId, dsnModifier, extendOpmDsn, dampingMode, customExponent, antennaSpeed, minimumBitsPerSecond, rangeMultiplier } = radio
   const { radioId: setRadioId, dsnModifier: setDsnModifier, extendOpmDsn: setExtendOpmDsn,
@@ -667,6 +669,8 @@ function RelayContent({ store, open, pack, initialBodyId, onClose }: Omit<RelayP
       </Box>}
     </DialogContent>
     <DialogActions sx={{ px: 1.5, py: .5, justifyContent: 'flex-end', borderTop: '1px solid', borderColor: 'divider' }}>
+      <Button id="relay-plans" aria-haspopup="dialog" size="small" startIcon={<FolderOutlined />} onClick={onPlans}
+        sx={{ mr: 'auto', minHeight: 34, [phoneStyles]: { minHeight: 44 } }}>Plans</Button>
       <Button size="small" variant="contained" onClick={onClose} sx={{ minHeight: 34, px: 2, fontSize: 12 }}>Close</Button>
     </DialogActions>
     {customEdit && <CustomAntennaDialog name={customRoleName} powerLabel={`${customRoleName} power`} power={customEdit.power}
@@ -706,7 +710,7 @@ function relayPlannerTheme(theme: Theme): Theme {
 }
 
 /** Mount the editable session on its first opening, then preserve it while closed. */
-export default function RelayPlannerDialog({ store, open, pack, initialBodyId, onClose, onExited, notice }: RelayPlannerDialogProps) {
+export default function RelayPlannerDialog({ store, open, pack, initialBodyId, onPlans, onClose, onExited, notice }: RelayPlannerDialogProps) {
   const [opened, setOpened] = useState(open)
   if (open && !opened) setOpened(true)
   return <Dialog open={open} onClose={onClose} onTransitionExited={onExited} keepMounted fullWidth maxWidth="lg" aria-labelledby="relay-planner-heading" sx={{
@@ -720,7 +724,7 @@ export default function RelayPlannerDialog({ store, open, pack, initialBodyId, o
     {notice && <Box sx={{ flexShrink: 0, m: 1 }}>{notice}</Box>}
     {opened && <ThemeProvider theme={relayPlannerTheme}>
       <RelayOverlayScope active={open}>
-        <RelayContent store={store} open={open} pack={pack} initialBodyId={initialBodyId} onClose={onClose} />
+        <RelayContent store={store} open={open} pack={pack} initialBodyId={initialBodyId} onPlans={onPlans} onClose={onClose} />
       </RelayOverlayScope>
     </ThemeProvider>}
   </Dialog>
