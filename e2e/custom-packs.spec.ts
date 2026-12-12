@@ -438,6 +438,36 @@ test('fits a large imported mission budget at phone and landscape widths', async
   }
 })
 
+test('keeps long configuration names and header controls usable through tablet and landscape widths', async ({ page }) => {
+  const pack = customPack('long-header-name', 'TestPlanetarySystem'.repeat(4))
+  delete pack.shortName
+  await importAndUse(page, pack)
+  const header = page.getByRole('banner')
+  const label = header.getByText(`${pack.name} - KSP 1`, { exact: true })
+  await expect(label).toHaveAttribute('title', pack.name)
+
+  for (const width of [600, 667, 749, 750, 768, 899, 900]) {
+    for (const height of [375, 800]) {
+      await page.setViewportSize({ width, height })
+      const layout = await header.evaluate((element, packName) => {
+        const label = Array.from(element.querySelectorAll('[title]')).find(item => item.getAttribute('title') === packName)!
+        const title = element.querySelector('h1')!
+        const controls = Array.from(element.querySelectorAll('button, a'))
+        return {
+          labelFits: label.clientWidth >= 48 && getComputedStyle(label).textOverflow === 'ellipsis',
+          titleFits: title.scrollWidth <= title.clientWidth,
+          headerFits: element.scrollWidth <= element.clientWidth,
+          visibleControls: controls.filter(control => {
+            const bounds = control.getBoundingClientRect()
+            return bounds.width > 0 && bounds.height > 0 && bounds.left >= 0 && bounds.right <= innerWidth
+          }).length,
+        }
+      }, pack.name)
+      expect(layout, `${width}×${height}`).toEqual({ labelFits: true, titleFits: true, headerFits: true, visibleControls: 5 })
+    }
+  }
+})
+
 for (const viewport of [
   { width: 320, height: 568 }, { width: 390, height: 844 },
   { width: 667, height: 375 }, { width: 700, height: 900 }, { width: 1920, height: 1080 },

@@ -90,7 +90,7 @@ const headerButton = {
     '&[data-assistance-state="custom"]::before': { bgcolor: surfaces.selected, zIndex: -1 },
   },
   '@media (max-height: 500px) and (min-width: 600px)': { minHeight: 36 },
-  [compactHeader]: { px: .5 },
+  [compactHeader]: { px: .5, gap: .5 },
   [narrowDock]: { px: .375, gap: .25 },
 } as const
 
@@ -586,7 +586,11 @@ function PlanningWorkspace({ getPersistence, store, customPackState, setCustomPa
             {deployment.isPreview && <Typography component="span" data-testid="preview-build-badge" sx={{ display: 'block', fontSize: 10, lineHeight: 1.1, color: '#e7bd7b', whiteSpace: 'nowrap' }}>Preview · PR #{deployment.previewPRNumber}</Typography>}
           </Box>
         </Stack>
-        <Stack direction="row" spacing={{ xs: .5, sm: 1 }} sx={{ alignItems: 'center', minWidth: 0, '& > :not(.MuiTypography-root)': { flexShrink: 0 }, [phoneStyles]: { flexShrink: 0, '& > :not(style) ~ :not(style)': { ml: .25 } } }}>
+        <Stack direction="row" spacing={{ xs: .5, sm: 1 }} sx={{
+          alignItems: 'center', minWidth: 0, '& > :not(.MuiTypography-root)': { flexShrink: 0 },
+          [compactHeader]: { '& > :not(style) ~ :not(style)': { ml: .5 } },
+          [phoneStyles]: { flexShrink: 0, '& > :not(style) ~ :not(style)': { ml: .25 } },
+        }}>
           <Box role="note" aria-label="Aerobraking legend" aria-description="White arrows mark available atmospheric braking. Neon green arrows mark assistance enabled in Landing & Capture. The maneuver breakdown identifies assistance used by the mission.">
             <Tooltip describeChild title={
               <Box>
@@ -609,7 +613,7 @@ function PlanningWorkspace({ getPersistence, store, customPackState, setCustomPa
                 </Box>
                 <Box component="span" sx={{ width: 5, height: 5, borderRadius: '50%', bgcolor: assistanceState === 'custom' ? '#73c8fa' : assistanceState === 'default' ? '#92d5c6' : '#7c899f', flexShrink: 0, [phoneStyles]: { width: 4, height: 4 } }} />
                 <Box component="span" sx={{ display: 'none', '@media (min-width: 1100px)': { display: 'inline' }, fontSize: 12, color: 'text.secondary' }}>{assistanceState === 'default' ? 'Default' : assistanceState === 'custom' ? 'Custom' : 'Reference'}</Box>
-                <ExpandMoreRounded sx={{ fontSize: 14, [phoneStyles]: { display: 'none' } }} />
+                <ExpandMoreRounded sx={{ fontSize: 14, [compactHeader]: { display: 'none' }, [phoneStyles]: { display: 'none' } }} />
               </Button>
             </Tooltip>
           </Box>
@@ -639,7 +643,11 @@ function PlanningWorkspace({ getPersistence, store, customPackState, setCustomPa
               <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>GitHub</Box>
             </Button>
           </Tooltip>
-          <Typography variant="caption" color="text.secondary" aria-description={pack.name} sx={{ display: { xs: 'none', sm: 'block' }, minWidth: 0, fontSize: { sm: 13, md: 14 }, fontWeight: 500, whiteSpace: 'nowrap', maxWidth: { sm: 140, md: 210 }, [compactHeader]: { display: 'none' }, overflow: 'hidden', textOverflow: 'ellipsis' }}>{pack.shortName ?? pack.name} - KSP 1</Typography>
+          <Typography variant="caption" color="text.secondary" aria-description={pack.name} title={pack.name} sx={{
+            display: { xs: 'none', sm: 'block' }, flexShrink: 1, minWidth: 0,
+            fontSize: { sm: 13, md: 14 }, fontWeight: 500, maxWidth: { sm: 140, md: 210 },
+            whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+          }}>{pack.shortName ?? pack.name} - KSP 1</Typography>
           <Tooltip disableInteractive title="About these estimates"><IconButton aria-label="Model assumptions and data sources" size="small" sx={{ width: 38, height: 38, [phoneStyles]: { width: 44, height: 44 } }} onClick={() => openInfo('sources')}><InfoOutlined sx={{ fontSize: 21, [landscapeStyles]: { fontSize: 20 } }} /></IconButton></Tooltip>
         </Stack>
         </Box>

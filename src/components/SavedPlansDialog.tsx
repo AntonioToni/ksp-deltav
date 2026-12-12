@@ -19,7 +19,7 @@ import type { PlanningState } from '../planning/state'
 import type { PlanningStore } from '../planning/store'
 import type { PlanSource } from '../planning/workingPlanDatabase'
 import type { WorkingPersistence, WorkingStatus } from '../planning/workingPlanPersistence'
-import { phoneStyles } from '../responsive'
+import { phoneSheetQuery, phoneStyles, shortLandscape } from '../responsive'
 import { surfaces } from '../theme'
 import type { PlanetPack } from '../types/planner'
 import CelestialBodyImage from './CelestialBodyImage'
@@ -41,6 +41,15 @@ const paper = { '& .MuiDialog-paper': { m: 1, width: 'calc(100% - 16px)', maxHei
 const heading = { fontSize: 16, fontWeight: 500 }
 const detail = { fontSize: 13, lineHeight: 1.4, color: 'text.secondary' }
 const panel = { borderRadius: 1, border: '1px solid', borderColor: 'divider', bgcolor: surfaces.inset }
+const landscape = `@media ${shortLandscape}`
+const touchActions = `@media ${phoneSheetQuery}, (pointer: coarse)`
+const actionSize = { minHeight: 36, [touchActions]: { minHeight: 44 } } as const
+const planAction = {
+  ...actionSize, px: 1.5, fontSize: 14,
+  '& .MuiButton-startIcon': { ml: 0, mr: .75, '& > svg': { fontSize: '18px !important' } },
+} as const
+const rowAction = { ...actionSize, minWidth: 36, flexShrink: 0, [touchActions]: { minWidth: 44, minHeight: 44 } } as const
+const menuAction = { ...actionSize, fontSize: 14 } as const
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 function summary({ mission, relay, signals }: PlanningState, pack: PlanetPack) {
@@ -178,7 +187,7 @@ export default function SavedPlansDialog({ store, pack, persistence, onClose }: 
 
   const title = prompt && { save: 'Save as', rename: 'Rename plan', duplicate: 'Duplicate plan', delete: 'Delete plan?', replace: 'Save this working plan?' }[prompt.kind]
   return <Dialog open fullWidth maxWidth="sm" onClose={busy ? undefined : onClose} aria-labelledby="plans-heading" sx={paper}>
-    <DialogTitle id="plans-heading" sx={{ px: 2, py: 1.25 }}>Saved plans</DialogTitle>
+    <DialogTitle id="plans-heading" sx={{ px: 2, py: 1.25, [landscape]: { py: .75 } }}>Saved plans</DialogTitle>
     <DialogContent sx={{ px: 2, pb: 1.5, [phoneStyles]: { px: 1.5 } }}>
       <Typography component="h3" sx={{ ...heading, mb: .75 }}>Current working plan</Typography>
       <Box sx={{ ...panel, p: 1.25 }}>
@@ -200,21 +209,21 @@ export default function SavedPlansDialog({ store, pack, persistence, onClose }: 
             {selected ? 'The named plan changed or is incompatible. Open the latest copy or use Save as.' : 'The named plan was deleted or is unreadable. Use Save as to keep a separate copy.'}
           </Typography>}
         </Box>
-        <Stack direction="row" sx={{ gap: .75, mt: 1, flexWrap: 'wrap', '& button': { minWidth: 0, px: 1.25, [phoneStyles]: { px: .75, fontSize: 13 } } }}>
-          <Button variant="contained" disabled={busy || !available} onClick={() => ask({ kind: 'save' })}
-            startIcon={<SaveOutlined />} sx={{ '@media (max-width: 359px)': { '& .MuiButton-startIcon': { display: 'none' } } }}>Save as</Button>
-          {source && associated && changed && <Button variant="outlined" disabled={busy || !available} onClick={() => void run(async () => {
+        <Stack direction="row" sx={{ gap: .75, mt: 1, flexWrap: 'wrap' }}>
+          <Button size="small" variant="contained" disabled={busy || !available} onClick={() => ask({ kind: 'save' })}
+            startIcon={<SaveOutlined />} sx={{ ...planAction, '@media (max-width: 359px)': { '& .MuiButton-startIcon': { display: 'none' } } }}>Save as</Button>
+          {source && associated && changed && <Button size="small" variant="outlined" sx={planAction} disabled={busy || !available} onClick={() => void run(async () => {
             await commit({ kind: 'update', expected: source, draft: await captureNamedDraft(state, pack, installedPack) })
           })}>Update</Button>}
-          <Button sx={{ ml: 'auto' }} disabled={busy || (!rows && !listError)} onClick={() => requestReplacement('new')}>New plan</Button>
+          <Button size="small" sx={{ ...planAction, ml: 'auto' }} disabled={busy || (!rows && !listError)} onClick={() => requestReplacement('new')}>New plan</Button>
         </Stack>
       </Box>
-      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'baseline', mt: 1.75, mb: .75 }}>
+      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'baseline', mt: 1.75, mb: .75, [landscape]: { mt: 1 } }}>
         <Typography component="h3" sx={heading}>Your plans</Typography>
-        <Typography sx={detail}>{rows?.length ?? '…'}</Typography>
+        {rows && <Typography sx={detail}>{rows.length} {rows.length === 1 ? 'plan' : 'plans'}</Typography>}
       </Stack>
-      {listError && <Alert severity="warning" action={<Button onClick={() => void refresh()}>Retry</Button>}>{listError}</Alert>}
-      {!listError && !rows?.length && <Typography sx={{ ...panel, ...detail, py: 2, textAlign: 'center' }}>{rows ? 'No saved plans yet.' : 'Checking saved plans…'}</Typography>}
+      {listError && <Alert severity="warning" action={<Button size="small" sx={planAction} onClick={() => void refresh()}>Retry</Button>}>{listError}</Alert>}
+      {!listError && !rows?.length && <Typography sx={{ ...panel, ...detail, py: 2, [landscape]: { py: 1 }, textAlign: 'center' }}>{rows ? 'No saved plans yet.' : 'Checking saved plans…'}</Typography>}
       <Box component="ul" aria-label="Your plans" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gap: .75 }}>
         {rows?.map((row, i) => {
           const record = row.record
@@ -230,29 +239,33 @@ export default function SavedPlansDialog({ store, pack, persistence, onClose }: 
               <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{record?.name ?? 'Unreadable plan'}
                 {active && <Box component="span" sx={{ color: 'primary.main', fontSize: 12 }}> · Current</Box>}
               </Typography>
-              {info && <Typography sx={detail}>{[info.route ?? info.network ?? info.link, info.system,
-                info.route && info.network && 'Network', (info.route || info.network) && info.link && 'Signals'].filter(Boolean).join(' · ')}</Typography>}
+              {info && <>
+                {info.route && <Typography sx={detail}>{info.route} · {info.mode}</Typography>}
+                <Typography sx={detail}>{info.system}</Typography>
+                {info.network && <Typography sx={detail}>Network · {info.network}</Typography>}
+                {info.link && <Typography sx={detail}>Signals · {info.link}</Typography>}
+              </>}
               {row.problem && <Typography sx={{ ...detail, color: 'warning.main' }}>{row.problem}</Typography>}
               {record && <Typography sx={{ ...detail, fontSize: 12 }}>{date.format(record.updatedAt)}</Typography>}
             </Box>
             {record && <>
-              <Button size="small" sx={{ minWidth: 44, px: .5 }} disabled={busy || !available || !info} aria-label={`Open ${record.name}`} onClick={() => requestReplacement(sourceOf(record))}>Open</Button>
-              <IconButton aria-label={`More actions for ${record.name}`} aria-haspopup="menu" disabled={busy || !available} sx={{ width: 44, height: 44 }}
-                onClick={event => setMenu({ anchor: event.currentTarget, plan: sourceOf(record) })}><MoreVertRounded /></IconButton>
+              <Button size="small" sx={{ ...rowAction, px: .75 }} disabled={busy || !available || !info} aria-label={`Open ${record.name}`} onClick={() => requestReplacement(sourceOf(record))}>Open</Button>
+              <IconButton size="small" aria-label={`More actions for ${record.name}`} aria-haspopup="menu" disabled={busy || !available} sx={{ ...rowAction, p: 0 }}
+                onClick={event => setMenu({ anchor: event.currentTarget, plan: sourceOf(record) })}><MoreVertRounded fontSize="small" /></IconButton>
             </>}
           </Box>
         })}
       </Box>
     </DialogContent>
     {problem && !prompt && <Alert severity="error">{problem}</Alert>}
-    <DialogActions sx={{ px: 2, py: 1, borderTop: '1px solid', borderColor: 'divider' }}>
-      <Typography sx={{ ...detail, mr: 'auto' }}>Plans stay in this browser.</Typography>
-      <Button variant="contained" disabled={busy} onClick={onClose}>Done</Button>
+    <DialogActions disableSpacing sx={{ px: 2, py: 1, gap: 1, flexShrink: 0, borderTop: '1px solid', borderColor: 'divider' }}>
+      <Typography sx={{ ...detail, flex: 1, fontSize: 12 }}>Plans are stored in this browser. Clearing site data removes them.</Typography>
+      <Button size="small" variant="contained" sx={planAction} disabled={busy} onClick={onClose}>Done</Button>
     </DialogActions>
     {menu && <Menu open anchorEl={menu.anchor} onClose={() => setMenu(undefined)}>
-      <MenuItem sx={{ fontSize: 14 }} onClick={() => ask({ kind: 'rename', plan: menu.plan })}>Rename</MenuItem>
-      <MenuItem sx={{ fontSize: 14 }} onClick={() => ask({ kind: 'duplicate', plan: menu.plan })}>Duplicate</MenuItem>
-      <MenuItem sx={{ color: 'error.main', fontSize: 14 }} onClick={() => ask({ kind: 'delete', plan: menu.plan })}>Delete</MenuItem>
+      <MenuItem sx={menuAction} onClick={() => ask({ kind: 'rename', plan: menu.plan })}>Rename</MenuItem>
+      <MenuItem sx={menuAction} onClick={() => ask({ kind: 'duplicate', plan: menu.plan })}>Duplicate</MenuItem>
+      <MenuItem sx={{ ...menuAction, color: 'error.main' }} onClick={() => ask({ kind: 'delete', plan: menu.plan })}>Delete</MenuItem>
     </Menu>}
     {prompt && <Dialog key={prompt.kind} open fullWidth maxWidth="xs" aria-labelledby="plan-action" onClose={busy ? undefined : cancel} sx={paper}>
       <DialogTitle id="plan-action" sx={{ pb: 1.25 }}>{title}</DialogTitle>
@@ -265,11 +278,11 @@ export default function SavedPlansDialog({ store, pack, persistence, onClose }: 
           {problem && <Alert sx={{ mt: 1 }} severity="error">{problem}</Alert>}
         </DialogContent>
         <DialogActions disableSpacing sx={{ px: 2, pb: 1.5, flexWrap: 'wrap', gap: .5 }}>
-          <Button onClick={cancel} disabled={busy}>Cancel</Button>
-          {prompt.kind === 'replace' && <Button type="submit" disabled={busy}>Continue without saving</Button>}
+          <Button size="small" sx={planAction} onClick={cancel} disabled={busy}>Cancel</Button>
+          {prompt.kind === 'replace' && <Button size="small" sx={planAction} type="submit" disabled={busy}>Continue without saving</Button>}
           {prompt.kind === 'replace'
-            ? <Button variant="contained" disabled={busy || !available} onClick={() => ask({ kind: 'save', then: prompt.target })}>Save as</Button>
-            : <Button type="submit" variant="contained" disabled={busy} color={prompt.kind === 'delete' ? 'error' : 'primary'}>
+            ? <Button size="small" sx={planAction} variant="contained" disabled={busy || !available} onClick={() => ask({ kind: 'save', then: prompt.target })}>Save as</Button>
+            : <Button size="small" sx={planAction} type="submit" variant="contained" disabled={busy} color={prompt.kind === 'delete' ? 'error' : 'primary'}>
               {busy ? 'Working…' : { save: 'Save', rename: 'Rename', duplicate: 'Duplicate', delete: 'Delete' }[prompt.kind]}
             </Button>}
         </DialogActions>

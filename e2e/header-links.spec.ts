@@ -15,6 +15,7 @@ for (const viewport of [
     const github = header.getByRole('link', { name: 'GitHub project (opens in a new tab)', exact: true })
     await expect(title).toBeVisible()
     expect(await title.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
+    if (viewport.width >= 600) await expect(header.getByText('Stock - KSP 1', { exact: true })).toBeVisible()
     await expect(github).toHaveAttribute('href', 'https://github.com/AntonioToni/ksp-deltav')
     await expect(github).toHaveAttribute('target', '_blank')
     expect(await github.evaluate(element => ({ tag: element.tagName, rel: (element as HTMLAnchorElement).rel.split(/\s+/).sort() }))).toEqual({
