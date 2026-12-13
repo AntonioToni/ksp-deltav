@@ -2,7 +2,7 @@ name: Validate application regression
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, develop/v2.0.0]
     types: [opened, reopened, synchronize, edited, labeled, unlabeled]
 
 permissions:
