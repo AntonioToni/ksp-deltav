@@ -17,10 +17,10 @@ npm run build
 npm run preview
 ```
 
-Production output is written to `dist`. The default production build and local
-preview server use `/ksp-deltav/`; the development server uses `/`. PR builds use
-their own nested base path and preview context. See the
-[deployment guide](DEPLOYMENT.md#local-checks) for the matching build and browser
+Production output is written to `dist`. All builds use the root path `/`.
+Native PR previews use a separate origin and PR-specific storage keys.
+Set `VITE_PREVIEW_PR_NUMBER` for both the preview build and its tests. See the
+[deployment guide](DEPLOYMENT.md#local-validation) for the matching build and browser
 commands.
 
 ## Checks
@@ -226,7 +226,7 @@ The information dialog separates those totals, the percentage reserve, and any
 round-up to whole m/s. Source URLs provide context and do not verify personal
 allowances or imported costs.
 
-Atmospheric choices are session state keyed by body ID. **Landing & Capture**
+Atmospheric choices are mission inputs keyed by body ID. **Landing & Capture**
 edits an `AtmosphericChoice` draft with separate reference, atmospheric, and
 custom landing methods plus an independent capture flag. `toAtmosphericPlan`
 translates these methods into the existing landing/capture flags and Delta-V
@@ -279,7 +279,8 @@ topology, with a complete synthetic example. Imports are validated before use
 and stored in a versioned browser-local collection. Storage is revalidated on
 load; rejected data or unavailable storage produces a visible message instead
 of preventing the planner from opening. Stored packs are separate from the
-reviewed, bundled registry. Pack selection itself is not saved between visits.
+reviewed, bundled registry. Working and named plans identify the
+selected pack and validate it against installed data before restoration.
 
 To bundle a reviewed pack, define its bodies, states, directed maneuvers,
 sources, assumptions, and display metadata, then register it in
@@ -291,7 +292,7 @@ changing reference figures.
 ## Planetary configuration compatibility
 
 The [compatibility API](../src/utils/planetaryCompatibility.ts) supplies the
-planetary part of the future plan contract in [#24](https://github.com/AntonioToni/ksp-deltav/issues/24).
+planetary requirements for the planning snapshots introduced in [#24](https://github.com/AntonioToni/ksp-deltav/issues/24).
 It takes plain data and reports compatibility without attaching a saved plan to
 the current planner. Live pack switching keeps its existing rules.
 
@@ -378,10 +379,10 @@ stay the same. Reference source display text and calculation-engine code are
 outside the hashes. Version future changes to either projection instead of
 reinterpreting old hashes.
 
-The contract covers planetary dependencies, so #24 still owns full snapshot
-size limits, migration and serialization, and validation of mission, radio,
-and other inputs. Recalculate outputs after a successful restore. A hash is
-for compatibility and provides no attestation of pack accuracy or authenticity.
+The snapshot layer handles size limits, serialization and validation of
+mission, radio and other inputs. Recalculate outputs after a successful
+restore. A hash checks compatibility and provides no attestation of pack
+accuracy or authenticity.
 
 ## Planning snapshots
 
@@ -851,7 +852,7 @@ actual low-parking-orbit reset before another interplanetary transfer.
 
 `unpricedConnections` is source metadata, not zero-cost edges. A descriptor names
 the endpoints, direction-specific maneuver kinds, source, and assumptions.
-`applyConnectionAllowances` validates the session plan and adds only entered
+`applyConnectionAllowances` validates the mission’s link allowances and adds only entered
 forward/reverse costs to a copied graph. The dialog labels **Forward** as
 `from` → `to` and **Reverse** as `to` → `from`, independently of mission mode;
 endpoint captions wrap to retain the full state identities. Values are finite
@@ -864,12 +865,13 @@ No fuel-free matching state or hidden default cost is inferred.
 The app applies link allowances before atmospheric assistance and mission search.
 Atmospheric comparison therefore includes the same user links in both graphs;
 reserves apply afterward. Apply commits the dialog draft, Cancel/Escape discards
-it, and Clear removes the session plan. A pack switch retains allowances only
-when descriptor ID, endpoints, and maneuver kinds match. The Stock-to-OPM
+it, and **Clear route** retains applied allowances. **New plan** resets them.
+A pack switch retains allowances only when descriptor ID, endpoints, and
+maneuver kinds match. The Stock-to-OPM
 wormhole parent change consequently clears that connection's old allowance.
 Disabling wormholes also removes its allowance, and enabling them again does
 not restore it. Other compatible allowances remain eligible for retention.
-Source pack export does not include entered costs, and reloading resets them.
+Mission snapshots include entered costs. Source pack exports omit them.
 
 `mapRegions` is presentation metadata. `packForMapRegion` filters visible nodes
 and connections while the planner searches the complete graph. The map view
@@ -891,10 +893,10 @@ documents the same optional JSON fields and bounded import rules.
 
 ## Relay planning
 
-The **Relays** workspace is separate from Delta-V mission state. Its inputs stay
-available when closed and reopened during the same session; changing the active
-planet pack resets the workspace. It does not add deployment burns to the route
-graph or persist settings across page reloads.
+The **Relays** workspace keeps its inputs separate from the Delta-V mission
+within the same working plan. Closing the workspace keeps the inputs, and
+restoration rehydrates visited sections. Changing the active planet pack
+resets the workspace. Deployment burns remain outside the route graph.
 
 `calculateRelayPlan` takes explicit SI-unit inputs and returns validated network
 geometry and deployment results. Single antenna presets and applied arrays
@@ -921,8 +923,8 @@ already effective and must not be scaled again.
 
 The array dialog stages edits. Apply stores the selected array and enters array
 mode; Cancel or Escape keeps the previous selection and live calculation.
-Preset/custom-power selection leaves array mode. Applied loadouts remain in the
-relay workspace session and are reset with a pack change or page reload.
+Preset/custom-power selection leaves array mode. The working plan retains
+applied loadouts across reloads. Changing packs resets them.
 Their effective powers feed the existing relay geometry calculation, so changes
 in antenna power cannot alter physical orbit limits or deployment burns.
 

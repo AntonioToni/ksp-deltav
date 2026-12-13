@@ -5,6 +5,25 @@ distinguishes source transcription, calculation correctness, and physical
 feasibility. It does not certify flight-ready trajectories or compatibility
 with arbitrary mod patches.
 
+## v1.3.0 planning and sharing regression
+
+The release candidate reuses the [#11 baseline](#issue-11-calculation-corrections).
+These automated comparisons check whether the current engine reproduces
+results from restored inputs. They add no in-game observations.
+
+- [Snapshot tests](../src/planning/snapshots.test.ts) compare URL and JSON
+  round trips for Stock, OPM, RSS and both Kcalbeloh bases with wormholes on
+  and off. They compare the route, relay and deployment results, orbital
+  signal and Kerbalism bitrate before and after restoring the same inputs.
+- [Reference](../src/data/planetaryReferences.test.ts) and
+  [compatibility](../src/utils/planetaryCompatibility.test.ts) tests check
+  full IDs, parent context, pack and reference fingerprints, and explicit
+  custom inputs. Matching a display name cannot establish compatibility.
+- [Working plans](../e2e/working-plan.spec.ts), [named plans](../e2e/saved-plans.spec.ts)
+  and [sharing](../e2e/plan-sharing.spec.ts) exercise reloads, independent
+  copies, storage failures, competing edits, custom pack installation and
+  navigation for all seven nonempty section combinations.
+
 ## Issue #11 calculation corrections
 
 The audit reproduced the discrepancies on production baseline

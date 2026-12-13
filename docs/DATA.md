@@ -31,7 +31,7 @@ degrees except mean anomaly at epoch, which is in radians. A missing value stays
 unknown. An explicit period takes precedence over a derived one where the
 consumer supports both.
 
-Network and Deployment use local physical presets and editable session inputs.
+Network and Deployment use local physical presets and editable planning inputs.
 Signals retains its own orbital elements, calendars, and eligibility rules.
 Body data distinguishes pack reference facts from the effective inputs used in
 calculations. Common-center pair selection requires two eligible orbits, while
@@ -290,9 +290,10 @@ atmospheric landings in RSS or imported packs. Both actions edit the draft until
 you choose **Apply**; individual bodies remain configurable separately.
 Swapping endpoints and changing mission mode retain body choices. Changing packs
 retains compatible eligible choices, including an explicit opt-out or a personal
-landing allowance. Choices for unavailable bodies are discarded. **Clear**
-restores the active pack's atmospheric defaults. These are session settings;
-source data and exported packs keep their original budgets.
+landing allowance. Choices for unavailable bodies are discarded. **Clear route**
+keeps applied choices. **New plan** restores the active pack's atmospheric
+defaults. Saved missions retain the choices. Source data and exported packs
+keep their original budgets.
 
 The button distinguishes default assumptions from user-modified settings.
 Contextual mission notices include only changed, supported maneuvers actually
@@ -1117,8 +1118,9 @@ component, rather than only its N.A. side.
 
 **Apply** commits the staged draft; **Cancel** or Escape discards it. Clearing
 allowances clears the draft until applied. Entered costs apply before mission
-search and reserve calculations. They are session settings, do not modify source
-pack export, and reset on page reload or mission Clear. Compatible ID/endpoint/
+search and reserve calculations. They stay with the saved mission across
+reloads and **Clear route**, and are excluded from pack exports. Use **New plan**
+to reset them along with other inputs. Compatible ID/endpoint/
 maneuver-kind matches survive a pack switch. Switching Stock ↔ OPM changes the
 wormhole parent, so its old composite allowance is cleared even though common
 Kcalbeloh links can retain theirs. Disabling wormholes also clears that connector's
@@ -1155,7 +1157,7 @@ Reserves do not calculate omitted dynamics or price a missing link.
 
 The tests also verify that unpriced links stay unreachable without explicit
 allowances, composed packs leave their bases untouched, regional views retain
-all supported states, and source export does not include session-entered costs.
+all supported states, and source export does not include user-entered costs.
 
 ## Real Solar System pack
 

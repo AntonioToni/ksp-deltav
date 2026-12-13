@@ -12,9 +12,11 @@ shared centers of mass, or wormholes. This workspace is separate from the
 Delta-V route: opening it, editing the relay setup, or closing it keeps your
 mission endpoints, stops, atmospheric choices, and budget.
 
-Local relay and signal inputs remain available when switching sections or
-closing and reopening the workspace in the same session. Changing planet packs
-resets these inputs; reloading the page resets them too.
+Switching sections or closing CommNet keeps your relay and signal inputs.
+When browser storage is available, the working plan restores them on reload.
+Changing planet packs resets the relay workspace. Use [Plans](USER_GUIDE.md#manage--share-plans)
+to save a named copy first. You can share **Network & Deployment** together,
+**Signals** separately, or both. Each includes the shared radio settings.
 
 On narrow phones and short landscape screens, the workspace fills the screen
 and the panel between the tabs and footer scrolls. Both **Close** actions
@@ -29,8 +31,8 @@ to see its full precision.
 On first use, the workspace opens in **Basic** mode. Choose **Advanced** for
 body edits, local DSN settings, manual signal
 geometry, and radio calibration controls. The mode applies across Network,
-Deployment, Body data, and Signals. Your browser remembers this view preference when storage is
-available; it does not save the calculation inputs across a reload.
+Deployment, Body data, and Signals. Your browser stores the mode separately
+when storage is available. Loading a shared plan keeps your preferred view.
 
 Both views use the same inputs and calculations. Switching views keeps your
 configuration, including settings hidden in Basic. An active custom setup shows
@@ -135,9 +137,7 @@ The same relay loadout is fitted to **each satellite** in the ring. Antennas on
 separate satellites never combine. The DSN remains a single station power, with
 no array count.
 
-Applied arrays remain in the relay workspace during the same session, including
-when the tool is closed and reopened. Changing planet packs or reloading the
-page resets the relay configuration. Changing radio setup keeps the selected parts and
+Applied arrays are part of the working plan. Changing radio setup keeps the selected parts and
 counts, recalculating compatible parts from that setup's catalog. An unavailable
 part stays selected and prevents a result until you edit the loadout or restore
 its radio setup. The resulting powers recalculate neighbor and surface ranges,

@@ -50,6 +50,13 @@ see the **[user guide](docs/USER_GUIDE.md)**.
 4. Open **Relays** to plan a local satellite ring, or switch to **Signals**
    to compare a direct link and a manually configured relay path. Use Basic
    for an overview or Advanced to simulate selected orbital positions.
+5. Open **Plans** to save a named copy or share just the mission,
+   Network & Deployment, Signals, or any combination.
+
+The planner automatically restores your last saved working plan in the same
+browser profile on this device. Plans do not sync across devices. Use a
+[share link or JSON file](docs/USER_GUIDE.md#share-or-import-a-plan) to move a
+configuration. Custom systems travel by JSON with the full pack included.
 
 No installation, account, backend, or API credentials are required.
 
