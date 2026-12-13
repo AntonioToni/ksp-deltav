@@ -56,8 +56,8 @@ and npm. No backend, API credentials, or environment variables are needed for
 normal local development.
 
 1. Fork the repository and clone your fork.
-2. Start from the latest `main` and create a focused branch, for example
-   `fix/relay-clearance` or `feature/new-planet-pack`.
+2. Create a focused branch from the latest intended base. Use `main` for
+   v1.3.x fixes and `develop/v2.0.0` for [v2 work](docs/V2_ROADMAP.md).
 3. Install dependencies and start the development server:
 
    ```sh
@@ -67,10 +67,10 @@ normal local development.
 
 4. Make your changes, add or update tests and documentation as appropriate, and
    commit with a clear, descriptive message.
-5. Push the branch to your fork and open a pull request targeting `main`.
+5. Push the branch to your fork and open a pull request targeting that same base.
 
 Maintainers can use a feature branch in the original repository instead of a
-fork. Do not push implementation changes directly to `main`.
+fork. Keep implementation commits off both long-lived branches.
 
 See the [developer guide](docs/DEVELOPMENT.md) for project structure, local setup,
 test coverage, and details of the calculation architecture.
@@ -146,7 +146,10 @@ Keep each PR focused on one issue or coherent change. In the description:
 - Provide screenshots for UI changes or reference comparisons for numerical
   changes.
 
-Cloudflare root-preview validation runs with read-only access for all PRs. Native previews are published for eligible same-repository branches. GitHub Pages is retained for the legacy redirect only. See the [deployment guide](docs/DEPLOYMENT.md).
+Read-only root-preview validation runs on PRs into either supported base.
+Native previews depend on same-repository eligibility and support in the
+publisher on main. See [integration setup](docs/DEPLOYMENT.md#v2-integration).
+GitHub Pages serves only the legacy redirect.
 
 A maintainer will review the proposed changes before merging. Be open to
 feedback and follow-up changes; inclusion in a particular release is not

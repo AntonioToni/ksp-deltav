@@ -108,7 +108,7 @@ privileged workflow. Per-PR serialization and a current-state recheck protect
 against stale events.
 
 The publisher uses `workflow_run` for validated builds,
-`pull_request_target` with the closed event targeting main for cleanup,
+`pull_request_target` with the closed event for cleanup on supported bases,
 and `workflow_dispatch` for maintainer reconciliation. The close event
 supplies metadata only. Under GitHub's Actions event policy, the necessary
 exception is scoped to this workflow path and these three events; preserve the
@@ -129,6 +129,97 @@ staging environments. Successful publication is verified before the preview
 comment is updated. Failed builds leave the previous preview intact.
 Closing or merging an eligible PR triggers cleanup; the maintainer can
 reconcile the current state if automatic cleanup fails.
+
+## v2 integration
+
+Use [the integration workflow](ARCHITECTURE.md#development-and-release).
+Confirm the settings below in GitHub and Cloudflare. Repository files alone
+cannot establish that these protections are active.
+
+| Event | Expected behavior |
+| --- | --- |
+| PR into `main` or `develop/v2.0.0` | Read-only merge-commit regression and preview validation. No path exclusions. PR number scopes cancellation. Forks can test but cannot upload a publishable preview. |
+| Push to development or a feature branch | No production or native preview deployment. Updating a PR can trigger the PR workflows. |
+| Push to main or manual production run on main | Existing repository, ref, enablement, full regression, protected environment, current-main and workflow-state gates apply. Deploy the verified version and compare the live receipt. |
+| Preview reconciliation | Trusted main only, enabled separately, serialized per PR with no in-progress cancellation. Uses only the preview environment. The main copy of the publisher determines supported PR bases. |
+
+Inspect both environment branch restrictions in step 2 of the preview
+checklist **before** protecting another branch. If either permits all protected
+branches, have the maintainer review and restrict it to main first.
+
+### GitHub checklist before feature merges
+
+1. In **Settings → Branches**, add a protection rule for the exact branch
+   `develop/v2.0.0` or use an active branch ruleset targeting that exact ref.
+   Require a PR, matching review/approval controls after checking the actual
+   main settings, passing status checks and an up-to-date branch. Disallow
+   force pushes and deletion. Keep existing main restrictions and bypass
+   policy intact. A rule covering only the default branch leaves integration
+   unprotected.
+2. Select **Application regression** and **validate** from GitHub Actions
+   once the checks have reported. Require the aggregate instead of individual
+   shards because focused runs intentionally skip the second shards. In
+   **Settings → Actions → General**, retain approved actions, read-only
+   defaults and the existing narrow publisher event exception. Leave
+   Dependabot targeting the default branch and automatic merge disabled.
+3. Under **Settings → Code security → Code scanning**, verify CodeQL default
+   setup includes Actions and JavaScript/TypeScript. The release used
+   GitHub-managed analysis with no repository CodeQL workflow. Confirm
+   protection includes the new branch and check for both analyses on a
+   fresh PR event. If missing, inspect default-setup coverage and policy
+   before accepting a merge. Do not silently substitute lint or enable a
+   conflicting second setup.
+4. For the first PR, verify the **base**, latest head and GitHub merge SHA.
+   Ordinary `pull_request` workflows use the merge ref, which can include
+   the new branch filters even before integration has them. Confirm both
+   runs in Actions. Add `full-regression` and check for both shards per
+   project on the current run. Label changes restart regression only.
+   If a run is missing, resolve conflicts or policy restrictions and reopen
+   the PR or synchronize a new head. Check the actual results before merging.
+   A manual production dispatch cannot validate a PR.
+
+### Native preview activation and cleanup
+
+The v1.3.0 publisher on main only accepts main-based PRs. Merging this
+foundation into development alone **cannot enable public v2 previews**.
+The unprivileged workflow still builds, stamps, smoke tests and packages
+the isolated preview for same-repository PRs. Use local Wrangler for review
+until activation. A successful build or skipped publisher proves no live URL.
+
+1. For native development links, submit the isolated publisher change
+   (`cloudflare-pr-publish.yml`, `cloudflare-ci.mjs`, `deployment-core.mjs`
+   and their tests) through a **separate reviewed infrastructure PR into
+   main**. Keep the existing workflow name and ID. This is a main change
+   subject to the normal production pipeline. Do not run privileged scripts
+   from development, a PR head or an artifact.
+2. In **Settings → Environments**, verify `cloudflare-preview` and
+   `cloudflare-production` each permit only the selected branch `main`,
+   with separate credentials and existing approval rules. A generic
+   “protected branches” restriction would admit a newly protected branch.
+   Verify the existing preview enable flag and the existing parent Worker,
+   native preview support and disabled production workers.dev alias. Do
+   not expand token scope, routes, DNS, event permissions or CSP.
+3. Rebuild an eligible same-repository PR with a current base. The trusted
+   publisher validates workflow, PR, run, attempt, repository, merge parents,
+   archive digest, static contents and current base/head. Ambiguous heads
+   require separate source branches. Confirm the `pr-<number>` native
+   workers.dev URL, live receipt, headers, browser checks and single bot
+   comment. Confirm there is no production deployment for the development
+   event. New HTML paths or assets can require prior trusted validator work.
+4. On close or merge, verify the metadata-only close run actually executes
+   on trusted main and removes the preview. If policy or ref handling
+   skips cleanup, use **Actions → Publish Cloudflare Worker preview → Run
+   workflow**, choose **main** and enter the PR number. Verify the removal
+   comment and absence in Cloudflare. Reconcile open PRs the same way after
+   activation if a current artifact exists. Never relax the main guard to
+   make a close event run.
+
+A persistent integration preview could help cross-feature review, but it
+would need its own identity, isolated storage namespace, publication trigger,
+validation, stale-build protection and retirement policy. The existing
+contract requires a PR number and a two-parent merge. Prefer per-PR
+previews. Do not reuse a PR number for a push or create a persistent
+resource without separate approval.
 
 ## Production browser security and vulnerability reporting
 

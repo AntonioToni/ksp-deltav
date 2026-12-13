@@ -1,0 +1,740 @@
+{
+  "working": {
+    "version": 1,
+    "revision": "w2",
+    "createdAt": 102,
+    "updatedAt": 103,
+    "source": {"id":"fixture-1","name":"Mun practice","revision":"n1"},
+    "draft": {
+      "kind": "ksp-deltav-working",
+      "version": 1,
+      "inputs": {
+        "mission": {
+          "packId": "stock",
+          "startId": "stock:kerbin:surface",
+          "endId": "stock:mun:surface",
+          "waypointIds": ["stock:kerbin:orbit"],
+          "missionMode": "round-trip",
+          "redundancy": 15,
+          "atmosphericPlan": [{"bodyId":"stock:kerbin","capture":false,"landing":true,"landingDeltaV":0,"landingPreset":"kerbin-reentry"}],
+          "connectionPlan": []
+        },
+        "radio": {
+          "radioId": "kerbalism",
+          "dsnModifier": "1",
+          "extendOpmDsn": false,
+          "rangeMultiplier": "1",
+          "dampingMode": "automatic",
+          "customExponent": "6",
+          "antennaSpeed": "1.5",
+          "minimumBitsPerSecond": "1"
+        },
+        "relay": {
+          "bodyId": "stock:kerbin",
+          "profiles": [
+            [
+              "stock:kerbin",
+              {"radius":"600","mu":"3531600000000","atmosphere":"70","soi":"84159.2864796305","edited":false,"altitudeAutomatic":false,"altitude":"820.12345678901"}
+            ]
+          ],
+          "satelliteCount": 3,
+          "relayId": "hg-5",
+          "clientId": "communotron-16",
+          "selectedDsnId": "dsn3",
+          "relayCustomPower": "",
+          "clientCustomPower": "",
+          "dsnCustomPower": "",
+          "relayCustomRate": "",
+          "clientCustomRate": "",
+          "relayArray": null,
+          "clientArray": null,
+          "occlusion": "full",
+          "safetyMargin": "10",
+          "deploymentMode": "lower",
+          "phase": 0
+        },
+        "signals": {
+          "geometry": "actual",
+          "aId": "stock:kerbin",
+          "bId": "stock:duna",
+          "manual": {"a":"","b":"","center":"","initialized":false},
+          "manualDistance": "",
+          "alignment": 0,
+          "relays": [],
+          "relayLoadouts": [],
+          "pathMode": "best",
+          "phase": 90,
+          "pathPhaseAnchor": "a",
+          "positionMode": "date",
+          "ut": "",
+          "windowUT": "0",
+          "referenceUT": "0",
+          "referenceAngle": "0",
+          "positionBDraft": null,
+          "sweepBodyId": "",
+          "fixedAngles": [["stock:kerbin","0"]],
+          "orbitalDrafts": [["stock:duna",{"eccentricity":"0","inclinationDeg":"0"}]],
+          "occlusionFactor": "1",
+          "savedADraft": {"selection":"ra-100","customPower":"","customRate":"","array":null},
+          "savedBDraft": {"selection":"ra-100","customPower":"","customRate":"","array":null},
+          "receivingEndpoint": "b",
+          "calendarDraft": {"year":"8","day":"","time":"01:02:03.123456"}
+        }
+      },
+      "requirements": {
+        "version": 1,
+        "identity": {
+          "kind": "built-in",
+          "packId": "stock",
+          "planningFingerprint": "planet-pack-v1:sha256:628e2fec849a81d4018a8325675d70d263fcf684cd364c62ca061357e31cfdfd",
+          "referenceFingerprint": "planet-references-v1:sha256:df8e5f9b279bd0b2ac1ad8fab876c30a9fe10f29936b8bf636f9a8382de5e12d"
+        },
+        "bodies": [
+          {"id":"stock:kerbin","parentId":"stock:kerbol","kind":"planet","hasSurface":true,"hasAtmosphere":true,"atmosphericBraking":true},
+          {"id":"stock:duna","parentId":"stock:kerbol","kind":"planet","hasSurface":true,"hasAtmosphere":true,"atmosphericBraking":true}
+        ],
+        "states": [
+          {
+            "id": "stock:kerbin:surface",
+            "body": {"id":"stock:kerbin","parentId":"stock:kerbol","kind":"planet","hasSurface":true,"hasAtmosphere":true,"atmosphericBraking":true},
+            "kind": "surface",
+            "altitudeKm": null
+          },
+          {
+            "id": "stock:kerbin:orbit",
+            "body": {"id":"stock:kerbin","parentId":"stock:kerbol","kind":"planet","hasSurface":true,"hasAtmosphere":true,"atmosphericBraking":true},
+            "kind": "orbit",
+            "altitudeKm": 80
+          },
+          {
+            "id": "stock:mun:surface",
+            "body": {"id":"stock:mun","parentId":"stock:kerbin","kind":"moon","hasSurface":true,"hasAtmosphere":false,"atmosphericBraking":false},
+            "kind": "surface",
+            "altitudeKm": null
+          }
+        ],
+        "connections": [],
+        "physical": [
+          {
+            "body": {"id":"stock:kerbin","parentId":"stock:kerbol","kind":"planet","hasSurface":true,"hasAtmosphere":true,"atmosphericBraking":true},
+            "mode": "reference",
+            "values": {"radiusM":600000,"gravitationalParameter":3531600000000,"atmosphereHeightM":70000,"sphereOfInfluenceM":84159286.4796305}
+          }
+        ],
+        "orbital": [
+          {
+            "body": {"id":"stock:kerbin","parentId":"stock:kerbol","kind":"planet","hasSurface":true,"hasAtmosphere":true,"atmosphericBraking":true},
+            "referenceFingerprint": "planet-references-v1:sha256:df8e5f9b279bd0b2ac1ad8fab876c30a9fe10f29936b8bf636f9a8382de5e12d",
+            "fixedTrueAnomalyDeg": 0
+          },
+          {
+            "body": {"id":"stock:duna","parentId":"stock:kerbol","kind":"planet","hasSurface":true,"hasAtmosphere":true,"atmosphericBraking":true},
+            "referenceFingerprint": "planet-references-v1:sha256:df8e5f9b279bd0b2ac1ad8fab876c30a9fe10f29936b8bf636f9a8382de5e12d",
+            "overrides": {"eccentricity":0,"inclinationDeg":0}
+          }
+        ]
+      }
+    }
+  },
+  "named": {
+    "kind": "ksp-deltav-named",
+    "version": 1,
+    "id": "fixture-1",
+    "name": "Mun practice",
+    "draft": {
+      "kind": "ksp-deltav-working",
+      "version": 1,
+      "inputs": {
+        "mission": {
+          "packId": "stock",
+          "startId": "stock:kerbin:surface",
+          "endId": "stock:mun:surface",
+          "waypointIds": ["stock:kerbin:orbit"],
+          "missionMode": "round-trip",
+          "redundancy": 15,
+          "atmosphericPlan": [{"bodyId":"stock:kerbin","capture":false,"landing":true,"landingDeltaV":0,"landingPreset":"kerbin-reentry"}],
+          "connectionPlan": []
+        }
+      },
+      "requirements": {
+        "version": 1,
+        "identity": {
+          "kind": "built-in",
+          "packId": "stock",
+          "planningFingerprint": "planet-pack-v1:sha256:628e2fec849a81d4018a8325675d70d263fcf684cd364c62ca061357e31cfdfd",
+          "referenceFingerprint": "planet-references-v1:sha256:df8e5f9b279bd0b2ac1ad8fab876c30a9fe10f29936b8bf636f9a8382de5e12d"
+        },
+        "bodies": [{"id":"stock:kerbin","parentId":"stock:kerbol","kind":"planet","hasSurface":true,"hasAtmosphere":true,"atmosphericBraking":true}],
+        "states": [
+          {
+            "id": "stock:kerbin:surface",
+            "body": {"id":"stock:kerbin","parentId":"stock:kerbol","kind":"planet","hasSurface":true,"hasAtmosphere":true,"atmosphericBraking":true},
+            "kind": "surface",
+            "altitudeKm": null
+          },
+          {
+            "id": "stock:kerbin:orbit",
+            "body": {"id":"stock:kerbin","parentId":"stock:kerbol","kind":"planet","hasSurface":true,"hasAtmosphere":true,"atmosphericBraking":true},
+            "kind": "orbit",
+            "altitudeKm": 80
+          },
+          {
+            "id": "stock:mun:surface",
+            "body": {"id":"stock:mun","parentId":"stock:kerbin","kind":"moon","hasSurface":true,"hasAtmosphere":false,"atmosphericBraking":false},
+            "kind": "surface",
+            "altitudeKm": null
+          }
+        ],
+        "connections": [],
+        "physical": [],
+        "orbital": []
+      }
+    },
+    "revision": "n1",
+    "createdAt": 100,
+    "updatedAt": 101
+  },
+  "mission": {
+    "kind": "ksp-deltav-plan",
+    "version": 1,
+    "inputs": {
+      "mission": {
+        "packId": "stock",
+        "startId": "stock:kerbin:surface",
+        "endId": "stock:mun:surface",
+        "waypointIds": ["stock:kerbin:orbit"],
+        "missionMode": "round-trip",
+        "redundancy": 15,
+        "atmosphericPlan": [{"bodyId":"stock:kerbin","capture":false,"landing":true,"landingDeltaV":0,"landingPreset":"kerbin-reentry"}],
+        "connectionPlan": []
+      }
+    },
+    "requirements": {
+      "version": 1,
+      "identity": {
+        "kind": "built-in",
+        "packId": "stock",
+        "planningFingerprint": "planet-pack-v1:sha256:628e2fec849a81d4018a8325675d70d263fcf684cd364c62ca061357e31cfdfd",
+        "referenceFingerprint": "planet-references-v1:sha256:df8e5f9b279bd0b2ac1ad8fab876c30a9fe10f29936b8bf636f9a8382de5e12d"
+      },
+      "bodies": [{"id":"stock:kerbin","parentId":"stock:kerbol","kind":"planet","hasSurface":true,"hasAtmosphere":true,"atmosphericBraking":true}],
+      "states": [
+        {
+          "id": "stock:kerbin:surface",
+          "body": {"id":"stock:kerbin","parentId":"stock:kerbol","kind":"planet","hasSurface":true,"hasAtmosphere":true,"atmosphericBraking":true},
+          "kind": "surface",
+          "altitudeKm": null
+        },
+        {
+          "id": "stock:kerbin:orbit",
+          "body": {"id":"stock:kerbin","parentId":"stock:kerbol","kind":"planet","hasSurface":true,"hasAtmosphere":true,"atmosphericBraking":true},
+          "kind": "orbit",
+          "altitudeKm": 80
+        },
+        {
+          "id": "stock:mun:surface",
+          "body": {"id":"stock:mun","parentId":"stock:kerbin","kind":"moon","hasSurface":true,"hasAtmosphere":false,"atmosphericBraking":false},
+          "kind": "surface",
+          "altitudeKm": null
+        }
+      ],
+      "connections": [],
+      "physical": [],
+      "orbital": []
+    },
+    "sections": ["mission"]
+  },
+  "relay": {
+    "kind": "ksp-deltav-plan",
+    "version": 1,
+    "inputs": {
+      "radio": {
+        "radioId": "kerbalism",
+        "dsnModifier": "1",
+        "extendOpmDsn": false,
+        "rangeMultiplier": "1",
+        "dampingMode": "automatic",
+        "customExponent": "6",
+        "antennaSpeed": "1.5",
+        "minimumBitsPerSecond": "1"
+      },
+      "relay": {
+        "bodyId": "stock:kerbin",
+        "profiles": [
+          [
+            "stock:kerbin",
+            {"radius":"600","mu":"3531600000000","atmosphere":"70","soi":"84159.2864796305","edited":false,"altitudeAutomatic":false,"altitude":"820.12345678901"}
+          ]
+        ],
+        "satelliteCount": 3,
+        "relayId": "hg-5",
+        "clientId": "communotron-16",
+        "selectedDsnId": "dsn3",
+        "relayCustomPower": "",
+        "clientCustomPower": "",
+        "dsnCustomPower": "",
+        "relayCustomRate": "",
+        "clientCustomRate": "",
+        "relayArray": null,
+        "clientArray": null,
+        "occlusion": "full",
+        "safetyMargin": "10",
+        "deploymentMode": "lower",
+        "phase": 0
+      }
+    },
+    "requirements": {
+      "version": 1,
+      "identity": {
+        "kind": "built-in",
+        "packId": "stock",
+        "planningFingerprint": "planet-pack-v1:sha256:628e2fec849a81d4018a8325675d70d263fcf684cd364c62ca061357e31cfdfd",
+        "referenceFingerprint": "planet-references-v1:sha256:df8e5f9b279bd0b2ac1ad8fab876c30a9fe10f29936b8bf636f9a8382de5e12d"
+      },
+      "bodies": [{"id":"stock:kerbin","parentId":"stock:kerbol","kind":"planet","hasSurface":true,"hasAtmosphere":true,"atmosphericBraking":true}],
+      "states": [],
+      "connections": [],
+      "physical": [
+        {
+          "body": {"id":"stock:kerbin","parentId":"stock:kerbol","kind":"planet","hasSurface":true,"hasAtmosphere":true,"atmosphericBraking":true},
+          "mode": "reference",
+          "values": {"radiusM":600000,"gravitationalParameter":3531600000000,"atmosphereHeightM":70000,"sphereOfInfluenceM":84159286.4796305}
+        }
+      ],
+      "orbital": []
+    },
+    "sections": ["relay"]
+  },
+  "signals": {
+    "kind": "ksp-deltav-plan",
+    "version": 1,
+    "inputs": {
+      "radio": {
+        "radioId": "kerbalism",
+        "dsnModifier": "1",
+        "extendOpmDsn": false,
+        "rangeMultiplier": "1",
+        "dampingMode": "automatic",
+        "customExponent": "6",
+        "antennaSpeed": "1.5",
+        "minimumBitsPerSecond": "1"
+      },
+      "signals": {
+        "geometry": "actual",
+        "aId": "stock:kerbin",
+        "bId": "stock:duna",
+        "manual": {"a":"","b":"","center":"","initialized":false},
+        "manualDistance": "",
+        "alignment": 0,
+        "relays": [],
+        "relayLoadouts": [],
+        "pathMode": "best",
+        "phase": 90,
+        "pathPhaseAnchor": "a",
+        "positionMode": "phase",
+        "ut": "0",
+        "windowUT": "0",
+        "referenceUT": "0",
+        "referenceAngle": "0",
+        "positionBDraft": null,
+        "sweepBodyId": "",
+        "fixedAngles": [],
+        "orbitalDrafts": [["stock:duna",{"eccentricity":"0","inclinationDeg":"0"}]],
+        "occlusionFactor": "1",
+        "savedADraft": {"selection":"ra-100","customPower":"","customRate":"","array":null},
+        "savedBDraft": {"selection":"ra-100","customPower":"","customRate":"","array":null},
+        "receivingEndpoint": "b"
+      }
+    },
+    "requirements": {
+      "version": 1,
+      "identity": {
+        "kind": "built-in",
+        "packId": "stock",
+        "planningFingerprint": "planet-pack-v1:sha256:628e2fec849a81d4018a8325675d70d263fcf684cd364c62ca061357e31cfdfd",
+        "referenceFingerprint": "planet-references-v1:sha256:df8e5f9b279bd0b2ac1ad8fab876c30a9fe10f29936b8bf636f9a8382de5e12d"
+      },
+      "bodies": [
+        {"id":"stock:kerbin","parentId":"stock:kerbol","kind":"planet","hasSurface":true,"hasAtmosphere":true,"atmosphericBraking":true},
+        {"id":"stock:duna","parentId":"stock:kerbol","kind":"planet","hasSurface":true,"hasAtmosphere":true,"atmosphericBraking":true}
+      ],
+      "states": [],
+      "connections": [],
+      "physical": [],
+      "orbital": [
+        {
+          "body": {"id":"stock:kerbin","parentId":"stock:kerbol","kind":"planet","hasSurface":true,"hasAtmosphere":true,"atmosphericBraking":true},
+          "referenceFingerprint": "planet-references-v1:sha256:df8e5f9b279bd0b2ac1ad8fab876c30a9fe10f29936b8bf636f9a8382de5e12d"
+        },
+        {
+          "body": {"id":"stock:duna","parentId":"stock:kerbol","kind":"planet","hasSurface":true,"hasAtmosphere":true,"atmosphericBraking":true},
+          "referenceFingerprint": "planet-references-v1:sha256:df8e5f9b279bd0b2ac1ad8fab876c30a9fe10f29936b8bf636f9a8382de5e12d",
+          "overrides": {"eccentricity":0,"inclinationDeg":0}
+        }
+      ]
+    },
+    "sections": ["signals"]
+  },
+  "combined": {
+    "kind": "ksp-deltav-plan",
+    "version": 1,
+    "inputs": {
+      "mission": {
+        "packId": "stock-kcalbeloh",
+        "startId": "stock:kerbin:surface",
+        "endId": "stock:kerbin:orbit",
+        "waypointIds": ["stock:kerbin:orbit"],
+        "missionMode": "round-trip",
+        "redundancy": 15,
+        "atmosphericPlan": [{"bodyId":"stock:kerbin","capture":false,"landing":true,"landingDeltaV":0,"landingPreset":"kerbin-reentry"}],
+        "connectionPlan": [{"connectionId":"kcalbeloh:connect-black-hole","forward":0,"reverse":null}]
+      },
+      "radio": {
+        "radioId": "kerbalism",
+        "dsnModifier": "1",
+        "extendOpmDsn": false,
+        "rangeMultiplier": "1",
+        "dampingMode": "automatic",
+        "customExponent": "6",
+        "antennaSpeed": "1.5",
+        "minimumBitsPerSecond": "1"
+      },
+      "relay": {
+        "bodyId": "stock:kerbin",
+        "profiles": [
+          [
+            "stock:kerbin",
+            {"radius":"600","mu":"3531600000000","atmosphere":"70","soi":"84159.2864796305","edited":false,"altitudeAutomatic":false,"altitude":"820.12345678901"}
+          ]
+        ],
+        "satelliteCount": 3,
+        "relayId": "hg-5",
+        "clientId": "communotron-16",
+        "selectedDsnId": "dsn3",
+        "relayCustomPower": "",
+        "clientCustomPower": "",
+        "dsnCustomPower": "",
+        "relayCustomRate": "",
+        "clientCustomRate": "",
+        "relayArray": null,
+        "clientArray": null,
+        "occlusion": "full",
+        "safetyMargin": "10",
+        "deploymentMode": "lower",
+        "phase": 0
+      },
+      "signals": {
+        "geometry": "actual",
+        "aId": "stock:kerbin",
+        "bId": "stock:duna",
+        "manual": {"a":"","b":"","center":"","initialized":false},
+        "manualDistance": "",
+        "alignment": 0,
+        "relays": [],
+        "relayLoadouts": [],
+        "pathMode": "best",
+        "phase": 90,
+        "pathPhaseAnchor": "a",
+        "positionMode": "phase",
+        "ut": "0",
+        "windowUT": "0",
+        "referenceUT": "0",
+        "referenceAngle": "0",
+        "positionBDraft": null,
+        "sweepBodyId": "",
+        "fixedAngles": [],
+        "orbitalDrafts": [["stock:duna",{"eccentricity":"0","inclinationDeg":"0"}]],
+        "occlusionFactor": "1",
+        "savedADraft": {"selection":"ra-100","customPower":"","customRate":"","array":null},
+        "savedBDraft": {"selection":"ra-100","customPower":"","customRate":"","array":null},
+        "receivingEndpoint": "b"
+      }
+    },
+    "requirements": {
+      "version": 1,
+      "identity": {
+        "kind": "built-in",
+        "packId": "stock-kcalbeloh",
+        "planningFingerprint": "planet-pack-v1:sha256:fb767903819b3789b4872f73550260820c5d22bcbeef4f87068ebe11e9eac5a3",
+        "referenceFingerprint": "planet-references-v1:sha256:f69a06ccb19e83e0065bde2cafd44fe607b02a9a3b580959c6accd72dfad9242"
+      },
+      "bodies": [
+        {"id":"stock:kerbin","parentId":"stock:kerbol","kind":"planet","hasSurface":true,"hasAtmosphere":true,"atmosphericBraking":true},
+        {"id":"stock:duna","parentId":"stock:kerbol","kind":"planet","hasSurface":true,"hasAtmosphere":true,"atmosphericBraking":true}
+      ],
+      "states": [
+        {
+          "id": "stock:kerbin:surface",
+          "body": {"id":"stock:kerbin","parentId":"stock:kerbol","kind":"planet","hasSurface":true,"hasAtmosphere":true,"atmosphericBraking":true},
+          "kind": "surface",
+          "altitudeKm": null
+        },
+        {
+          "id": "stock:kerbin:orbit",
+          "body": {"id":"stock:kerbin","parentId":"stock:kerbol","kind":"planet","hasSurface":true,"hasAtmosphere":true,"atmosphericBraking":true},
+          "kind": "orbit",
+          "altitudeKm": 80
+        }
+      ],
+      "connections": [
+        {
+          "connection": {
+            "id": "kcalbeloh:connect-black-hole",
+            "from": {
+              "id": "kcalbeloh:kcalbeloh:reference",
+              "body": {"id":"kcalbeloh:kcalbeloh","parentId":"stock:kerbol","kind":"black-hole","hasSurface":false,"hasAtmosphere":false,"atmosphericBraking":false},
+              "kind": "reference",
+              "altitudeKm": null
+            },
+            "to": {
+              "id": "kcalbeloh:rouqea:orbit",
+              "body": {"id":"kcalbeloh:rouqea","parentId":"kcalbeloh:kcalbeloh","kind":"planet","hasSurface":true,"hasAtmosphere":true,"atmosphericBraking":true},
+              "kind": "orbit",
+              "altitudeKm": 110
+            },
+            "forwardKind": "transfer",
+            "reverseKind": "transfer",
+            "sourceId": "kcalbeloh-map-1.1.8"
+          },
+          "forward": 0,
+          "reverse": null
+        }
+      ],
+      "physical": [
+        {
+          "body": {"id":"stock:kerbin","parentId":"stock:kerbol","kind":"planet","hasSurface":true,"hasAtmosphere":true,"atmosphericBraking":true},
+          "mode": "reference",
+          "values": {"radiusM":600000,"gravitationalParameter":3531600000000,"atmosphereHeightM":70000,"sphereOfInfluenceM":84159286.4796305}
+        }
+      ],
+      "orbital": [
+        {
+          "body": {"id":"stock:kerbin","parentId":"stock:kerbol","kind":"planet","hasSurface":true,"hasAtmosphere":true,"atmosphericBraking":true},
+          "referenceFingerprint": "planet-references-v1:sha256:f69a06ccb19e83e0065bde2cafd44fe607b02a9a3b580959c6accd72dfad9242"
+        },
+        {
+          "body": {"id":"stock:duna","parentId":"stock:kerbol","kind":"planet","hasSurface":true,"hasAtmosphere":true,"atmosphericBraking":true},
+          "referenceFingerprint": "planet-references-v1:sha256:f69a06ccb19e83e0065bde2cafd44fe607b02a9a3b580959c6accd72dfad9242",
+          "overrides": {"eccentricity":0,"inclinationDeg":0}
+        }
+      ]
+    },
+    "sections": ["mission","relay","signals"]
+  },
+  "custom": {
+    "kind": "ksp-deltav-plan",
+    "version": 1,
+    "inputs": {
+      "radio": {
+        "radioId": "kerbalism",
+        "dsnModifier": "1",
+        "extendOpmDsn": false,
+        "rangeMultiplier": "1",
+        "dampingMode": "automatic",
+        "customExponent": "6",
+        "antennaSpeed": "1.5",
+        "minimumBitsPerSecond": "1"
+      },
+      "relay": {
+        "bodyId": "stock:kerbin",
+        "profiles": [
+          [
+            "stock:kerbin",
+            {
+              "radius": "612.345",
+              "mu": "3531600000000",
+              "atmosphere": "0",
+              "soi": "",
+              "edited": true,
+              "adoptedPreset": {
+                "bodyId": "stock:kerbin",
+                "parentBodyId": "stock:kerbol",
+                "radiusM": 600000,
+                "gravitationalParameter": 3531600000000,
+                "atmosphereHeightM": 70000,
+                "sphereOfInfluenceM": 84159286.4796305,
+                "sourceId": "commnet-stock-bodies"
+              },
+              "altitudeAutomatic": false,
+              "altitude": "845"
+            }
+          ]
+        ],
+        "satelliteCount": 3,
+        "relayId": "hg-5",
+        "clientId": "communotron-16",
+        "selectedDsnId": "dsn3",
+        "relayCustomPower": "",
+        "clientCustomPower": "",
+        "dsnCustomPower": "",
+        "relayCustomRate": "",
+        "clientCustomRate": "",
+        "relayArray": null,
+        "clientArray": null,
+        "occlusion": "full",
+        "safetyMargin": "10",
+        "deploymentMode": "lower",
+        "phase": 0
+      }
+    },
+    "requirements": {
+      "version": 1,
+      "identity": {
+        "kind": "custom",
+        "packId": "synthetic-adoption",
+        "planningFingerprint": "planet-pack-v1:sha256:b30a0fee88b4cc2dafc9b9cc5dc4687b67bdb2d404c6d3dcadad81ce3d0c2e12",
+        "referenceFingerprint": "planet-references-v1:sha256:59e7c4e8bd7d7e0a2af68e2c4c0c299e165a87a19a98926a5ab07ad26de46935"
+      },
+      "bodies": [{"id":"stock:kerbin","parentId":"stock:kerbol","kind":"planet","hasSurface":true,"hasAtmosphere":true,"atmosphericBraking":true}],
+      "states": [],
+      "connections": [],
+      "physical": [
+        {
+          "body": {"id":"stock:kerbin","parentId":"stock:kerbol","kind":"planet","hasSurface":true,"hasAtmosphere":true,"atmosphericBraking":true},
+          "mode": "effective",
+          "values": {"radiusM":612345,"gravitationalParameter":3531600000000,"atmosphereHeightM":0}
+        }
+      ],
+      "orbital": []
+    },
+    "sections": ["relay"],
+    "customPack": {
+      "id": "synthetic-adoption",
+      "name": "Haven example system",
+      "version": "1.0",
+      "description": "A synthetic teaching pack with one planet and one moon. Its costs are invented and must not be used for flight planning.",
+      "shortName": "Haven",
+      "dataNotice": "Teaching example",
+      "transferHubBodyId": "stock:kerbin",
+      "assumptions": [
+        "All costs are invented teaching values, not measured or sourced KSP or mod budgets.",
+        "Directed costs deliberately differ between ascent and descent, and between outbound and return transfers.",
+        "No atmospheric assistance, timing constraints, plane changes, or vehicle performance are modeled."
+      ],
+      "sources": [
+        {
+          "id": "example-guide",
+          "title": "Custom pack guide: invented example values",
+          "url": "https://github.com/AntonioToni/ksp-deltav/blob/main/docs/CUSTOM_PACKS.md"
+        }
+      ],
+      "bodies": [
+        {"id":"stock:kerbol","name":"Kerbol","parentId":null,"kind":"star","hasSurface":false,"hasAtmosphere":false,"color":"#ffd36e"},
+        {"id":"stock:kerbin","name":"Kerbin","parentId":"stock:kerbol","kind":"planet","hasSurface":true,"hasAtmosphere":true,"color":"#70c8ed"},
+        {"id":"example:pebble","name":"Pebble","parentId":"stock:kerbin","kind":"moon","hasSurface":true,"hasAtmosphere":false,"color":"#92d5c6"}
+      ],
+      "nodes": [
+        {"id":"example:haven:surface","bodyId":"stock:kerbin","kind":"surface","label":"Haven surface"},
+        {"id":"example:haven:orbit","bodyId":"stock:kerbin","kind":"orbit","label":"Haven low orbit"},
+        {"id":"example:haven:encounter","bodyId":"stock:kerbin","kind":"encounter","label":"Haven encounter"},
+        {"id":"example:pebble:surface","bodyId":"example:pebble","kind":"surface","label":"Pebble surface"},
+        {"id":"example:pebble:orbit","bodyId":"example:pebble","kind":"orbit","label":"Pebble low orbit"},
+        {"id":"example:pebble:encounter","bodyId":"example:pebble","kind":"encounter","label":"Pebble encounter"}
+      ],
+      "maneuvers": [
+        {
+          "id": "example:haven-ascent",
+          "from": "example:haven:surface",
+          "to": "example:haven:orbit",
+          "deltaV": 400,
+          "kind": "ascent",
+          "label": "Haven ascent",
+          "sourceId": "example-guide",
+          "assumptions": ["Invented teaching value."]
+        },
+        {
+          "id": "example:haven-descent",
+          "from": "example:haven:orbit",
+          "to": "example:haven:surface",
+          "deltaV": 350,
+          "kind": "descent",
+          "label": "Haven powered landing",
+          "sourceId": "example-guide",
+          "assumptions": ["Invented teaching value."]
+        },
+        {
+          "id": "example:haven-escape",
+          "from": "example:haven:orbit",
+          "to": "example:haven:encounter",
+          "deltaV": 100,
+          "kind": "escape",
+          "label": "Haven escape",
+          "sourceId": "example-guide",
+          "assumptions": ["Invented teaching value."]
+        },
+        {
+          "id": "example:haven-capture",
+          "from": "example:haven:encounter",
+          "to": "example:haven:orbit",
+          "deltaV": 80,
+          "kind": "capture",
+          "label": "Haven capture",
+          "sourceId": "example-guide",
+          "assumptions": ["Invented teaching value."]
+        },
+        {
+          "id": "example:haven-to-pebble",
+          "from": "example:haven:orbit",
+          "to": "example:pebble:encounter",
+          "deltaV": 90,
+          "kind": "transfer",
+          "label": "Haven to Pebble transfer",
+          "sourceId": "example-guide",
+          "assumptions": ["Invented teaching value."]
+        },
+        {
+          "id": "example:pebble-to-haven",
+          "from": "example:pebble:encounter",
+          "to": "example:haven:orbit",
+          "deltaV": 95,
+          "kind": "transfer",
+          "label": "Pebble to Haven transfer",
+          "sourceId": "example-guide",
+          "assumptions": ["Invented teaching value."]
+        },
+        {
+          "id": "example:pebble-escape",
+          "from": "example:pebble:orbit",
+          "to": "example:pebble:encounter",
+          "deltaV": 20,
+          "kind": "escape",
+          "label": "Pebble escape",
+          "sourceId": "example-guide",
+          "assumptions": ["Invented teaching value."]
+        },
+        {
+          "id": "example:pebble-capture",
+          "from": "example:pebble:encounter",
+          "to": "example:pebble:orbit",
+          "deltaV": 20,
+          "kind": "capture",
+          "label": "Pebble capture",
+          "sourceId": "example-guide",
+          "assumptions": ["Invented teaching value."]
+        },
+        {
+          "id": "example:pebble-ascent",
+          "from": "example:pebble:surface",
+          "to": "example:pebble:orbit",
+          "deltaV": 60,
+          "kind": "ascent",
+          "label": "Pebble ascent",
+          "sourceId": "example-guide",
+          "assumptions": ["Invented teaching value."]
+        },
+        {
+          "id": "example:pebble-descent",
+          "from": "example:pebble:orbit",
+          "to": "example:pebble:surface",
+          "deltaV": 60,
+          "kind": "descent",
+          "label": "Pebble powered landing",
+          "sourceId": "example-guide",
+          "assumptions": ["Invented teaching value."]
+        }
+      ]
+    }
+  },
+  "gz": "#plan=1.gz.H4sIAAAAAAAAA81US4vbMBD-L3OWwY_YsXVrKYWlFBYKvSw5jKVRImJLriSnhOD_XuS8d7Owt-1RM7Lme3kOsNVGAoetHxJJXcBdMnRogMGOnNfWAM8YaDOMwQM_QK_9sXqAAcX2KX7rgxVbYOADunCt8C25VhvuR6dQEDAgI2_a_Xjb-4v7wWoTnqQH_nL_gnWtDrBi5-k_rSTg4OxoZBKcHoCBIzkaiUbsgWclAwy99cOGnBbPkRB_OUBr5f4NPmAgcAijI-AKO08MOjRSmzXw4Mbr8VuU5zfw9FJ5duQpRPXmlxJHZILbw7RiIKwxJIK25jR-NU0R5Z9RO-rJHOW8E1mSCTrsY_3kSjvqLiQzxjdqR5uMNuvv2qzJDU6biCRWKSTxdrLLuN9gXla8ymvKFYl60WCdyUWa1VgXeVktS7lMZV4VSqiqXghZVAtR5QLTKivKJRWZUFLJWV9Fjoygh_MuXX8zVaqaStW0-bJpZdrmKDKUtcK2XlaiSLFRlKUqb5qiautWVUWlGqyLOpdUUpZLmFi0TJOf3dMPnBvQkXmdOdsBOyt4xAcMNuh_ncJ2snWD_ss5JJfiTWy-OtxeUhAt9QHDe1hukhxTFj38XLyXF6_AsAs6jJJ-9MDN2HUTe0Tk-LP9dzTOsG5J1OkrCvcr5QGDfnwX_kzsNKy31nwE_GlfPEI_tz7kwt2yiPFaMRg2e68FdsfTzP14mBj4683LOl5N_wA3UKHGygUAAA",
+  "raw": "#plan=1.raw.eyJraW5kIjoia3NwLWRlbHRhdi1wbGFuIiwidmVyc2lvbiI6MSwiaW5wdXRzIjp7Im1pc3Npb24iOnsicGFja0lkIjoic3RvY2siLCJzdGFydElkIjoic3RvY2s6a2VyYmluOnN1cmZhY2UiLCJlbmRJZCI6InN0b2NrOm11bjpzdXJmYWNlIiwid2F5cG9pbnRJZHMiOlsic3RvY2s6a2VyYmluOm9yYml0Il0sIm1pc3Npb25Nb2RlIjoicm91bmQtdHJpcCIsInJlZHVuZGFuY3kiOjE1LCJhdG1vc3BoZXJpY1BsYW4iOlt7ImJvZHlJZCI6InN0b2NrOmtlcmJpbiIsImNhcHR1cmUiOmZhbHNlLCJsYW5kaW5nIjp0cnVlLCJsYW5kaW5nRGVsdGFWIjowLCJsYW5kaW5nUHJlc2V0Ijoia2VyYmluLXJlZW50cnkifV0sImNvbm5lY3Rpb25QbGFuIjpbXX19LCJyZXF1aXJlbWVudHMiOnsidmVyc2lvbiI6MSwiaWRlbnRpdHkiOnsia2luZCI6ImJ1aWx0LWluIiwicGFja0lkIjoic3RvY2siLCJwbGFubmluZ0ZpbmdlcnByaW50IjoicGxhbmV0LXBhY2stdjE6c2hhMjU2OjYyOGUyZmVjODQ5YTgxZDQwMThhODMyNTY3NWQ3MGQyNjNmY2Y2ODRjZDM2NGM2MmNhMDYxMzU3ZTMxY2ZkZmQiLCJyZWZlcmVuY2VGaW5nZXJwcmludCI6InBsYW5ldC1yZWZlcmVuY2VzLXYxOnNoYTI1NjpkZjhlNWY5YjI3OWJkMGIyYWMxYWQ4ZmFiODc2YzMwYTlmZTEwZjI5OTM2YjhiZjYzNmY5YTgzODJkZTVlMTJkIn0sImJvZGllcyI6W3siaWQiOiJzdG9jazprZXJiaW4iLCJwYXJlbnRJZCI6InN0b2NrOmtlcmJvbCIsImtpbmQiOiJwbGFuZXQiLCJoYXNTdXJmYWNlIjp0cnVlLCJoYXNBdG1vc3BoZXJlIjp0cnVlLCJhdG1vc3BoZXJpY0JyYWtpbmciOnRydWV9XSwic3RhdGVzIjpbeyJpZCI6InN0b2NrOmtlcmJpbjpzdXJmYWNlIiwiYm9keSI6eyJpZCI6InN0b2NrOmtlcmJpbiIsInBhcmVudElkIjoic3RvY2s6a2VyYm9sIiwia2luZCI6InBsYW5ldCIsImhhc1N1cmZhY2UiOnRydWUsImhhc0F0bW9zcGhlcmUiOnRydWUsImF0bW9zcGhlcmljQnJha2luZyI6dHJ1ZX0sImtpbmQiOiJzdXJmYWNlIiwiYWx0aXR1ZGVLbSI6bnVsbH0seyJpZCI6InN0b2NrOmtlcmJpbjpvcmJpdCIsImJvZHkiOnsiaWQiOiJzdG9jazprZXJiaW4iLCJwYXJlbnRJZCI6InN0b2NrOmtlcmJvbCIsImtpbmQiOiJwbGFuZXQiLCJoYXNTdXJmYWNlIjp0cnVlLCJoYXNBdG1vc3BoZXJlIjp0cnVlLCJhdG1vc3BoZXJpY0JyYWtpbmciOnRydWV9LCJraW5kIjoib3JiaXQiLCJhbHRpdHVkZUttIjo4MH0seyJpZCI6InN0b2NrOm11bjpzdXJmYWNlIiwiYm9keSI6eyJpZCI6InN0b2NrOm11biIsInBhcmVudElkIjoic3RvY2s6a2VyYmluIiwia2luZCI6Im1vb24iLCJoYXNTdXJmYWNlIjp0cnVlLCJoYXNBdG1vc3BoZXJlIjpmYWxzZSwiYXRtb3NwaGVyaWNCcmFraW5nIjpmYWxzZX0sImtpbmQiOiJzdXJmYWNlIiwiYWx0aXR1ZGVLbSI6bnVsbH1dLCJjb25uZWN0aW9ucyI6W10sInBoeXNpY2FsIjpbXSwib3JiaXRhbCI6W119LCJzZWN0aW9ucyI6WyJtaXNzaW9uIl19"
+}

@@ -24,8 +24,12 @@ describe.each([undefined, 'cloudflare'] as const)('%s runtime protections and ap
 
   it('uses a separate namespace for every PR', async () => {
     const first = await runtime(target, '24')
+    const firstDB = await import('../planning/workingPlanDatabase')
+    expect(firstDB.WORKING_PLAN_DATABASE).toBe('ksp-deltav:preview:pr-24:ksp-deltav:planning')
     expect(first.appStorageKey('key')).toBe('ksp-deltav:preview:pr-24:key')
     const second = await runtime(target, '25')
+    const secondDB = await import('../planning/workingPlanDatabase')
+    expect(secondDB.WORKING_PLAN_DATABASE).toBe('ksp-deltav:preview:pr-25:ksp-deltav:planning')
     expect(second.appStorageKey('key')).not.toBe(first.appStorageKey('key'))
   })
 

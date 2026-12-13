@@ -7,7 +7,7 @@ on:
   # A close event supplies PR metadata only. All code and dependencies run
   # from main. The downloaded ZIP contains only validated static data.
   pull_request_target:
-    branches: [main]
+    branches: [main, develop/v2.0.0]
     types: [closed]
   workflow_dispatch:
     inputs:
@@ -81,6 +81,7 @@ jobs:
         name: Recheck the current PR and update its native preview
         if: steps.snapshot.outputs.cleanup == 'true' || steps.snapshot.outputs.source != ''
         env:
+          CF_BASE: ${{ steps.snapshot.outputs.base }}
           CF_SOURCE: ${{ steps.snapshot.outputs.source }}
           CF_CLEANUP: ${{ steps.snapshot.outputs.cleanup }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -91,7 +92,7 @@ jobs:
             const number = Number(process.env.CF_PR);
             const cleanup = process.env.CF_CLEANUP === 'true';
             const sha = process.env.CF_SOURCE;
-            if (!await isCurrent({ github, context }, cleanup ? 'cleanup' : 'preview', sha, number)) return;
+            if (!await isCurrent({ github, context }, cleanup ? 'cleanup' : 'preview', sha, number, process.env.CF_BASE)) return;
             const url = await previewCommand(number, sha, cleanup);
             if (cleanup) core.setOutput('removed', true);
             else core.setOutput('url', url);
@@ -109,6 +110,7 @@ jobs:
         name: Update the single preview status comment
         if: steps.deployment.outputs.url != '' || steps.deployment.outputs.removed == 'true'
         env:
+          CF_BASE: ${{ steps.snapshot.outputs.base }}
           CF_SOURCE: ${{ steps.snapshot.outputs.source }}
           CF_BUILD_RUN: ${{ steps.snapshot.outputs.run_id }}
           CF_URL: ${{ steps.deployment.outputs.url }}
@@ -117,6 +119,6 @@ jobs:
             const { isCurrent, updatePreviewComment } = await import('${{ github.workspace }}/.github/scripts/cloudflare-ci.mjs');
             const number = Number(process.env.CF_PR);
             const { CF_URL: url, CF_SOURCE: sha, CF_BUILD_RUN: runId } = process.env;
-            if (await isCurrent({ github, context }, url ? 'preview' : 'cleanup', sha, number)) {
+            if (await isCurrent({ github, context }, url ? 'preview' : 'cleanup', sha, number, process.env.CF_BASE)) {
               await updatePreviewComment({ github, context }, number, url ? { url, sha, runId } : null);
             }

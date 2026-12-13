@@ -92,9 +92,20 @@ describe('planning snapshot contract', () => {
     expect(snapshot.requirements.identity.packId).toBe(pack.id)
     expect(restored).toEqual(original)
     const before = results(original, pack)
+    // Pin the release values too. A before/after comparison alone can miss
+    // a calculation change affecting both sides of the round trip.
+    const rss = pack.id === 'rss'
     expect(before).toMatchObject({
-      route: { status: 'success' }, relay: { status: 'success', deployment: { status: expect.any(String) } },
-      orbital: { status: 'success' }, bitrate: { status: 'success' },
+      route: { status: 'success', totalDeltaV: rss ? 18000 : 3400 },
+      relay: {
+        status: 'success', deployment: { status: rss ? 'blocked' : 'clear' },
+        orbitalPeriodS: expect.closeTo(rss ? 5668.144414 : 5658.264769, 5),
+      },
+      orbital: {
+        status: 'success', distanceM: expect.closeTo(rss ? 142044252526.598 : 31723862095.726, 2),
+        signalStrength: expect.closeTo(rss ? 0.028888357591 : 0.895385516839, 10),
+      },
+      bitrate: { status: 'success', rateBitsPerSecond: expect.closeTo(rss ? 164.99752322 : 98.83732286, 7) },
     })
     expect(results(restored, pack)).toEqual(before)
   })

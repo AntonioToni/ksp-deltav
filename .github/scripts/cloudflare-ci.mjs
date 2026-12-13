@@ -3,7 +3,7 @@ import { lstat, mkdtemp, readFile, rename } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { artifactName, downloadSnapshot, project } from './cloudflare-build.mjs'
-import { eligibleRun, positiveInteger, SHA, trustedPullRequest } from './deployment-core.mjs'
+import { eligibleRun, positiveInteger, previewBase, SHA, trustedPullRequest } from './deployment-core.mjs'
 import { cloudflareUrl } from '../../src/build/deployment.ts'
 
 const previewWorkflow = 'cloudflare-pr-build.yml'
@@ -17,13 +17,14 @@ function configuration(context) {
 }
 
 export function sameRepository(pr, repository) {
-  return pr.base?.ref === 'main' && pr.base?.repo?.id === repository.id && pr.head?.repo?.id === repository.id
+  return previewBase(pr.base?.ref) && pr.base?.repo?.id === repository.id && pr.head?.repo?.id === repository.id
     && pr.head.repo.full_name === repository.full_name
 }
 
 export function choosePreviewRun(runs, workflowId, repository, pr) {
   if (!trustedPullRequest(pr, repository)) return undefined
   return runs.filter(run => run.status === 'completed' && run.conclusion === 'success'
+    && (!run.pull_requests?.length || run.pull_requests.some(link => link.number === pr.number && link.base?.ref === pr.base.ref))
     && eligibleRun(run, workflowId, repository, { kind: 'preview', sha: pr.head.sha, branch: pr.head.ref }))
     .sort((a, b) => b.id - a.id || b.run_attempt - a.run_attempt)[0]
 }
@@ -62,18 +63,17 @@ export async function requestNumber({ github, context, core }) {
   const event = context.payload
   let number
   if (context.eventName === 'pull_request_target' && event.action === 'closed'
-    && event.pull_request.head.repo?.full_name === project) number = event.pull_request.number
+    && previewBase(event.pull_request.base?.ref) && event.pull_request.head.repo?.full_name === project) number = event.pull_request.number
   if (context.eventName === 'workflow_dispatch') number = Number(event.inputs.pr_number)
   if (context.eventName === 'workflow_run') {
     const run = event.workflow_run
     const workflow = (await github.rest.actions.getWorkflow({ ...coordinates, workflow_id: previewWorkflow })).data
     if (run.event !== 'pull_request' || run.workflow_id !== workflow.id || run.head_repository?.full_name !== project) return
-    const associated = (run.pull_requests ?? []).filter(pr => pr.base.ref === 'main')
-    if (associated.length === 1) number = associated[0].number
-    else {
-      const matching = await github.paginate(github.rest.pulls.list, { ...coordinates, head: `${coordinates.owner}:${run.head_branch}`, base: 'main', state: 'open' })
-      if (matching.length === 1) number = matching[0].number
-    }
+    // A head can be proposed against both long-lived branches. Never guess.
+    const candidates = run.pull_requests?.length ? run.pull_requests
+      : await github.paginate(github.rest.pulls.list, { ...coordinates, head: `${coordinates.owner}:${run.head_branch}`, state: 'open' })
+    const matching = candidates.filter(pr => previewBase(pr.base?.ref) && pr.head?.sha === run.head_sha)
+    if (matching.length === 1) number = matching[0].number
   }
   if (positiveInteger(number)) core.setOutput('number', number)
 }
@@ -96,9 +96,11 @@ export async function preparePreview({ github, context, core }, number) {
   const destination = join(process.env.RUNNER_TEMP, 'cloudflare-preview')
   const manifest = await downloadSnapshot(github, coordinates, artifacts[0], destination, identity)
   if (!SHA.test(manifest.mergeSha) || manifest.buildSha !== manifest.mergeSha || !SHA.test(manifest.baseSha)) throw new Error('Invalid merge commit identity.')
+  if (manifest.baseSha !== pr.base.sha) throw new Error('Preview base advanced or changed. Rebuild the PR merge commit.')
   const merge = (await github.rest.repos.getCommit({ ...coordinates, ref: manifest.mergeSha })).data
   if (merge.parents.length !== 2 || merge.parents[0].sha !== manifest.baseSha || merge.parents[1].sha !== pr.head.sha) throw new Error('Preview merge commit does not contain the verified head.')
   await placeAssets(destination)
+  core.setOutput('base', pr.base.sha)
   core.setOutput('source', manifest.sourceSha)
   core.setOutput('run_id', manifest.runId)
 }
@@ -123,13 +125,16 @@ export async function prepareProduction({ github, context, core }, inputs) {
   core.info(`Verified ${manifest.sourceSha} (${manifest.siteDigest}).`)
 }
 
-export async function isCurrent({ github, context }, kind, sha, number) {
+export async function isCurrent({ github, context }, kind, sha, number, baseSha) {
   const coordinates = configuration(context)
   if (kind === 'production') return (await github.rest.repos.getBranch({ ...coordinates, branch: 'main' })).data.commit.sha === sha
   if (!positiveInteger(number)) throw new Error('Invalid PR number.')
   const repository = (await github.rest.repos.get(coordinates)).data
   const pr = (await github.rest.pulls.get({ ...coordinates, pull_number: number })).data
-  return sameRepository(pr, repository) && (kind === 'cleanup' ? pr.state === 'closed' : pr.state === 'open' && pr.head.sha === sha)
+  if (!sameRepository(pr, repository)) return false
+  if (kind === 'cleanup') return pr.state === 'closed'
+  return kind === 'preview' && trustedPullRequest(pr, repository) && pr.head.sha === sha
+    && SHA.test(baseSha ?? '') && pr.base.sha === baseSha
 }
 
 export async function productionMayDeploy({ github, context }, sha) {
