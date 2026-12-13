@@ -1,5 +1,9 @@
 # Developer guide
 
+For v2 work, start with the [architecture](ARCHITECTURE.md),
+[implementation roadmap](V2_ROADMAP.md), [release baseline](V1_3_0_BASELINE.md)
+and [integration checks](DEPLOYMENT.md#v2-integration).
+
 ## Local setup
 
 Use **Node.js 24 LTS** and npm.
@@ -83,7 +87,7 @@ follows.
 
 | Changed files | Browser coverage |
 | --- | --- |
-| Edits to existing `README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, or uppercase-named Markdown guides directly under `docs/` | Header navigation and SEO smoke specs on desktop and mobile |
+| Edits to existing `README.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, or `docs/[A-Z_]+.md` guides (uppercase letters and underscores only) | Header navigation and SEO smoke specs on desktop and mobile |
 | Edit to the source banner `docs/assets/planner-preview.png` | The same smoke specs, including an exact image check |
 | Edits to individual `e2e/*.spec.ts` files | Both smoke specs plus each changed spec, on both projects |
 | Application source, including SEO markup, map UI, delta-v calculations, CommNet, Kerbalism, or planetary data | Complete desktop and mobile suites |
@@ -99,10 +103,9 @@ the linked Markdown guides are prose.
 
 Full runs use two shards for each project. Focused runs use one shard for each
 project. The **Application regression** check requires a successful build and
-every required shard to succeed. After merge, make this check required on
-`main` once GitHub has recorded it from a PR run. Keep the branch up to date
-before merging so the tested merge commit reflects the current base. Keep any
-existing required preview validation check. Create and apply the
+every required shard to succeed. Keep both **Application regression** and **validate** required on
+`main` and verify the corresponding integration branch settings. Keep the branch up to date
+before merging so the tested merge commit reflects the current base. Apply the
 `full-regression` label to the final release candidate PR to force both complete
 suites even when its diff qualifies for focused coverage. Wait for that labeled
 run on the current merge commit. Production always runs both complete suites.

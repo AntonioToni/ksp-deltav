@@ -1,0 +1,108 @@
+# v2.0.0 implementation roadmap
+
+[Issue #112](https://github.com/AntonioToni/ksp-deltav/issues/112) owns the
+approved direction, proposed order and release gates. It numbers 23 deliveries
+without naming eight implementation phase boundaries. The eight groupings below
+are a working index. Split large changes, combine tightly coupled work and
+revise dependencies after evidence or review. Numbers are planning IDs.
+Use the existing issues. See the [architecture](ARCHITECTURE.md) for design
+contracts and [v1.3.0 baseline](V1_3_0_BASELINE.md) for comparison cases.
+
+**Required** work includes standalone operation, five workspaces, manual
+planning parity, optional recommendations and a documented feasibility
+decision. Only 14, 15 and 20 depend on a positive live-integration decision.
+21 is nonblocking research. Each PR runs the [branch checks](DEPLOYMENT.md#v2-integration)
+plus the specific validation below. For UI work, inventory real controls and
+results first and verify keyboard, touch and responsive behavior before sign-off.
+
+## Phase 1 — Foundations and feasibility
+
+| PR and objective | Owner · prerequisites | Scope | Validation | Complete when |
+| --- | --- | --- | --- | --- |
+| 01 Establish development foundations | #112 · verified v1.3.0 | Integration branch, CI, preview boundaries, contracts and frozen fixtures | Compare release assets, run regression and deployment checks, observe first PR events | Reproducible baseline and protection/publication prerequisites are recorded. Verify external gates before feature merges. |
+| 02 Decide direct kRPC feasibility | [#93](https://github.com/AntonioToni/ksp-deltav/issues/93) · 01, parallel with 03–05 | Isolated prototype and version, protocol, license and browser matrix | Real game, HTTPS loopback, explicit approval, exact origin, enforceable read-only limits, UT/frames, warp, transitions, loss and load | Reviewed evidence supports go/no-go, with unsupported cases and overhead recorded. No production activation. |
+
+## Phase 2 — Shared planning services
+
+| PR and objective | Owner · prerequisites | Scope | Validation | Complete when |
+| --- | --- | --- | --- | --- |
+| 03 Extract lifecycle | #112 · 01 | Move restoration, recovery/import coordination and global dialogs behind an app-level owner | Cold start, pending shares, storage failures, competing edits and named copies | One owner restores before writes and existing flows behave identically. |
+| 04 Share configuration | #112 · 03 | Extract radio and planetary reference consumers with independent selections | Seven systems, custom packs, radio profiles, switches and unopened slices | Values match fixtures and visiting one tool leaves unrelated drafts untouched. |
+| 05 Separate time and observations | #112, #93 · 03–04 | UT sources, transient provider contract, mock and migration scenarios using 01 fixtures | Calendar edges, phase/date drafts, time reversal, disconnects and storage write spies | Inspection runs independently and telemetry cannot autosave. Version 1 remains readable. |
+
+## Phase 3 — Shell and responsive layout
+
+| PR and objective | Owner · prerequisites | Scope | Validation | Complete when |
+| --- | --- | --- | --- | --- |
+| 06 Preserve navigation state | #112 · 03–05 | Typed routes, shell, lazy boundaries and static metadata. Coordinate trusted artifact validators before new HTML. | Direct loads, aliases, history, fragment recovery, canonicals, sitemap and preview archive checks | All entries are reachable and back/forward preserves working inputs and write gates. |
+| 07 Standardize panel behavior | #112 · 06 | Reusable panel layout, mobile bottom navigation and expandable sheets | Focus, reduced motion, gestures, 44 px controls, keyboard-open, tablet and short landscape | Primary actions remain accessible without accidental overflow or gesture-only controls. |
+
+## Phase 4 — Mission and Network
+
+| PR and objective | Owner · prerequisites | Scope | Validation | Complete when |
+| --- | --- | --- | --- | --- |
+| 08 Migrate Mission | #112, [#60](https://github.com/AntonioToni/ksp-deltav/issues/60) · 07 | Real map, configuration, summary and chronological breakdown | Stops, repeated visits, reverse trips, assistance, allowances, totals and pan/zoom | Every prior input, cost, source and map interaction has a verified equivalent. |
+| 09 Combine Network & Deployment | #112 · 04, 07 | Manual inputs, presets, ring and deployment diagrams with shared results | Arrays, modes, rotational extrema, margins, resonances, preset adoption and reload | Manual plans preserve inputs, local coverage, costs and release timing. |
+| 10 Find feasible constellations | [#26](https://github.com/AntonioToni/ksp-deltav/issues/26) · 04, 09 | Bounded deterministic local circular equatorial search using existing engines | Independent small-grid oracle, worst rotation, bounds, occlusion, SOI, science availability, ranking, no solution and timing | Every result satisfies constraints with explicit resolution, scope and failure reasons. |
+| 11 Compare and apply candidates | #26 · 09–10 | Optional dialog, comparison, explicit apply and guide | Cancel, apply, edit, save/share, stale inputs, keyboard and touch | Only a confirmed candidate changes manual inputs. Local coverage and deployment burns are clearly scoped. |
+
+## Phase 5 — Signals and conditional telemetry
+
+| PR and objective | Owner · prerequisites | Scope | Validation | Complete when |
+| --- | --- | --- | --- | --- |
+| 12 Migrate Signals | [#90](https://github.com/AntonioToni/ksp-deltav/issues/90) · 04–07 | Full page with existing endpoints, graphs, geometry modes, relays and results | Phase/date, manual distance, overrides, multi-hop direction, blockage and Kerbalism regressions | All prior inputs, modes and numeric outputs survive navigation and sharing. |
+| 13 Make orbital inspection interactive | #90 · 12 | 2D projection, time controls and graphs. Include hypothetical vessel endpoints only where validated. | Compare positions and links with 3D results. Exercise large systems, interaction latency and accessible controls. | Inspection agrees with engine outputs and leaves unrelated plans intact. |
+| 14 Connect an authorized provider, conditional | #93 · successful 02, 05 | Reviewed transport, permission lifecycle, compatibility and security hardening | Repeat real-game matrix including denial, revocation, stale sessions and offline startup | Only approved compatible sessions supply verified read-only observations. |
+| 15 Inspect live Signals, conditional | #90, #93 · 13–14 | Live UT, body/vessel discovery, selected positions and provenance | Frame comparisons, save changes, missing values, manual fallback and explicit snapshot copy | Compatible positions are distinguishable from estimates. No implicit plan writes occur. |
+
+## Phase 6 — Body reference
+
+| PR and objective | Owner · prerequisites | Scope | Validation | Complete when |
+| --- | --- | --- | --- | --- |
+| 16 Build the Body Library | #60 · 04, 07 | Hierarchy, search, portraits, contextual information and sourced additional properties | Unit/parent checks, unavailable data, custom bodies, override separation and map focus | References are traceable, keyboard/touch accessible and consistent across workspaces. |
+
+## Phase 7 — Campaigns and Timeline
+
+| PR and objective | Owner · prerequisites | Scope | Validation | Complete when |
+| --- | --- | --- | --- | --- |
+| 17 Persist campaigns | [#91](https://github.com/AntonioToni/ksp-deltav/issues/91) · 05 | Separate repository, stable mission/event IDs, revisions and versioned JSON import/export | Lost updates, mixed tabs, unsupported versions, incompatible systems, backup and rollback | Independent campaigns round-trip with identity intact and no change to v1 storage. |
+| 18 Schedule interventions | #91 · 07, 17 | Standalone editor, manual clock, agenda, Gantt, filters and preparation buffers | Instant and unscheduled events, interval boundaries, status changes and overlapping missions | Conflicts concern interventions only and users control status and dates. |
+| 19 Connect workspaces | #91 · 08–09, 12, 18 | Independent plan copies, route checklists, deployment releases and event-time Signals | Edit/delete source, explicit regeneration, engine comparison, unscheduled legs and return navigation | Snapshots remain stable, dates have evidence and inspection preserves work. |
+| 20 Use live countdowns, conditional | #91, #93 · 14, 18 | Live campaign clock and session invalidation | Warp, reversal, quickload, disconnect, save/system mismatch and manual fallback | Countdown freshness is visible with no automatic completion, persistence or game changes. |
+
+## Phase 8 — Research, hardening and release
+
+| PR and objective | Owner · prerequisites | Scope | Validation | Complete when |
+| --- | --- | --- | --- | --- |
+| 21 Assess reference import, research | [#92](https://github.com/AntonioToni/ksp-deltav/issues/92) · 02, 04 | Investigate effective modded system data and local/offline paths. Scope any validated reference-only experiment separately. | Check hierarchy, units, rescaling, missing data and provenance against known systems | Report limitations and feasibility. Unsupported connections stay unpriced. This cannot block 22 or 23. |
+| 22 Prove parity | #112 · core workspace PRs | Retire obsolete wrappers only after parity. Audit accessibility, responsiveness, SEO, performance and migration. | Full regression, direct routes, cross-tab recovery, preview isolation and upgrade/rollback/forward recovery | Inventories reconcile, regressions are resolved or explicitly reviewed and rollback is rehearsed. |
+| 23 Release through review | #112 · 22 and release gates | Beta and RC feedback, fixes, guides, release notes and reviewed release PR into main | Validate the current merge, run all shards and review real desktop/mobile layouts and deployment evidence | Maintainer approves release after gates pass. Verify the deployed receipt and recovery path after release. |
+
+### Scope limits
+
+- **Stretch** — automatic antenna discovery, comparison with game-reported
+  paths where meaningful, propagation of imported vessels and narrow planetary
+  reference import. Each needs independent evidence and review.
+- **Deferred** — maneuver/alarm import, background alarms, Kerbalism resource
+  forecasting, automatic map generation or pricing, campaign URL sharing,
+  global/polar constellation optimization and automatic interplanetary routing.
+- **Excluded** — game control, centralized telemetry relay and weakening
+  browser protections. A local companion requires a failed direct gate and
+  explicit review. Standalone planning remains available for any outcome.
+
+## Release gates
+
+1. Reconcile all v1.3.0 inventories and calculations across seven configurations,
+   custom packs and radio profiles. Compare measured startup, interaction and
+   calculation costs against the baseline. Explain material changes.
+2. Require lint, strict TypeScript, unit/integration suites, desktop and mobile
+   full regression, CodeQL, production build and artifact/deployment checks.
+   Review privileged CI changes separately and keep main deployable.
+3. Exercise direct and same-document routes, fragments, SEO, keyboard, touch,
+   reduced motion, realistic desktop/mobile beta and RC layouts, and preview
+   isolation. Verify working, named and portable recovery across tabs, rollback
+   to v1.3.x and subsequent forward recovery with newer data preserved.
+4. Gate public game access on real-game security and browser evidence. If it
+   fails, review scope and transport with the maintainer. Never silently enable
+   a fallback. Complete documentation, privacy, accessibility and performance
+   review before the release PR is approved.

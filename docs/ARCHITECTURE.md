@@ -1,0 +1,223 @@
+# Planner architecture
+
+[Issue #112](https://github.com/AntonioToni/ksp-deltav/issues/112) records the
+maintainer's decisions of 13 December 2026. This document describes the contract
+between workspaces. See the [roadmap](V2_ROADMAP.md) for order and gates, the
+[release baseline](V1_3_0_BASELINE.md) for reproducible checks and the
+[developer guide](DEVELOPMENT.md) for implementation details.
+
+## Shipped in v1.3.0
+
+- Vite builds two static HTML entries at the origin root. Both mount the same
+  React/TypeScript application with Material UI, Roboto and the shared dark
+  theme. `/` opens the mission map. `/commnet` opens the relay dialog, with
+  Network, Deployment, Body data and Signals tabs. The app recognizes
+  `/commnet/` and `/commnet.html`. History state distinguishes a map-launched
+  dialog from a direct visit. [Route metadata](../src/build/plannerRoutes.ts)
+  and deployment metadata are generated separately. The old Pages site
+  redirects to the canonical home without forwarding queries or fragments.
+- [App](../src/App.tsx) coordinates startup, restoration, plan management,
+  imports, pack selection, mission results, dialogs and history. The
+  [planning store](../src/planning/store.ts) publishes typed edits and
+  commits. It starts with a mission. Radio, relay and Signals inputs can be
+  absent until used. A validated replacement owns a detached copy and publishes
+  once. A pack switch retains the reconciled mission and resets other slices.
+  Lazy **state** initialization coexists with a single initial JS bundle.
+- Components consume the directed mission graph, atmospheric and directional
+  adjustments, reserve, radio, deployment, orbital and path engines in
+  `src/utils`. [Planet packs](../src/data/planetPacks.ts) supply topology.
+  The [reference resolver](../src/data/planetaryReferences.ts) verifies system,
+  body and parent identity. Custom packs may explicitly adopt a matching
+  preset. A matching name alone confers no reviewed physics or maneuver cost.
+- The application runs in the browser. Workers serves static files. There is
+  no remote plan service, campaign store or game connection. See
+  [deployment](DEPLOYMENT.md) and [privacy](PRIVACY.md).
+
+### Existing storage and transport boundary
+
+| Surface | Shipped contract |
+| --- | --- |
+| IndexedDB | `appStorageKey('ksp-deltav:planning')`, database version 1. `working` at key `current` stores a revision, timestamps, optional named source and a draft or revisioned null tombstone. `named` uses key path `id`, independent drafts, revisions and timestamps. |
+| Snapshots | Version 1 working, named and portable kinds in [snapshots.ts](../src/planning/snapshots.ts). Save inputs, raw drafts, explicit zeros, automatic policies, identities, planning/reference fingerprints and evidence for retained dependencies. Recompute results. Local drafts can be incomplete. |
+| Share and import | Portable JSON selects any nonempty subset of `mission`, `relay` (includes deployment) and `signals`. Radio accompanies either communication section. Project before validation. A custom system needs an embedded pack in JSON. Built-in links use `#plan=1.gz.…` or `#plan=1.raw.…`, bounded by [planTransport.ts](../src/planning/planTransport.ts). No local names or record metadata travel with a plan. |
+| Other browser state | Custom packs and relay mode use localStorage. BroadcastChannel or storage notifications, focus and visibility prompt revision checks. Each native preview has its own origin and `ksp-deltav:preview:pr-<number>:` prefix, including the planning DB, packs, preferences and notifications. Production has no prefix. |
+
+Startup validates storage before allowing writes. A pending share preview can
+coexist with restoration while writes are held. Acceptance rechecks compatibility
+and revisions before replacing state. Working saves are serialized, continuous
+edits debounced and discrete changes committed promptly. An observed revision
+is compared **inside** the write transaction. A losing tab keeps its edits and
+offers recovery. Saving a working draft never updates a named copy.
+
+## Approved v2 direction
+
+The layout and interaction model are approved. Control inventories, component
+placement, breakpoints and accessibility still need review with actual data.
+Directory names below are proposed boundaries. Extract incrementally and keep
+existing working modules in place until their consumers need to change.
+
+### Shell, services and lifecycle
+
+| Proposed home | Responsibility |
+| --- | --- |
+| `src/app/` | Persistent shell, typed History API registry, global dialogs, restoration and incoming-plan controller. Own one planning store and the lifetimes of shared services. |
+| `src/workspaces/` | Lazy UI entry points for Mission, Network & Deployment, Signals, Timeline and Bodies. Each owns its view, transient selection and presentation. |
+| `src/components/` | Reuse current controls, visualizations and theme. Share panel sizing, collapse, sheet positions, keyboard and focus behavior. |
+| `src/planning/`, `src/data/`, `src/utils/` | Keep snapshot validation, selectors, reference resolution and UI-independent calculation engines. Share calendar conversion and time-source interfaces. |
+| `src/campaign/`, `src/telemetry/` | Separate repositories and events from optional session observations. Define a transport-independent read interface and a deterministic mock before binding any live transport. |
+| `src/build/` | Static HTML, deployment context and canonical metadata coordinated with the route registry. |
+
+Restore once, resolve any incoming share, then mount the requested workspace.
+Loading a module or visiting a reference page must not seed unrelated inputs or
+cause an autosave. Preserve working edits, including invalid drafts, outside
+unmounted views. Drop obsolete calculations by input/session identity, clean up
+subscriptions on exit and restore focus on return. A failed optional module or
+connection must leave manual planning usable.
+
+Use typed commands with an explicit target, identifiers and any UT or snapshot
+needed for the action. Validate against the active system before changing
+state. Examples include applying a selected constellation, inspecting a body,
+opening Signals at an event UT and copying an observed snapshot to planning.
+Navigation alone never authorizes a plan replacement.
+
+### Workspace contract
+
+Persistent horizontal navigation on desktop and a compact header plus five
+bottom destinations on mobile keep the current workspace visible. Global
+actions cover planetary system, packs/add-ons, Manage & Share, help and an
+optional connection. Keep focused dialogs and Basic/Advanced workflows.
+Preserve existing technical geometry, typography, theme tokens and source
+indicators. Inventory every control, result, empty state and gesture in v1.3.0
+before migrating each workspace, then compare desktop and mobile side by side.
+
+| Route and workspace | Desktop structure and required behavior |
+| --- | --- |
+| `/` Mission | Keep the actual Delta-V map central, collapsible configuration left, chronological maneuvers right and compact summary. Preserve waypoint order, repeated visits, trip modes, reserves, landing, capture, directional allowances, estimates and provenance. |
+| `/network-deployment` Network & Deployment | Configuration left, existing geometric ring center, performance right and expandable deployment diagram below. Preserve manual arrays, profiles, body drafts, clearance and resonance. Recommendations (#26) are a user-invoked comparison with explicit apply. Keep deployment costs separate from mission totals. |
+| `/signals` Interactive Signals | Endpoints and ordered relays left, technical interactive 2D projection of existing 3D calculations center, metrics and hops right, graphs and time controls below. Preserve numerical modes, occlusion, direction, direct versus relay comparisons and Kerbalism rates. Distinguish hypothetical and live data. |
+| `/timeline` Mission Timeline | Mission list and filters left, wide Gantt view, details initially collapsed on the right, chronological upcoming events below. Offer an agenda on narrow screens. |
+| `/bodies` Celestial Body Library | Searchable hierarchy with existing portraits, physical/orbital facts, relationships and sources. Read-only references stay distinct from effective overrides. Show unavailable values honestly. Contextual popovers/sheets must preserve map selection and zoom. Use a scrolling mobile view without a permanent bottom panel. |
+| `/commnet` Compatibility | Preserve the crawlable entry and older aliases. Review overview versus workspace landing behavior during routing work. It is not a sixth primary destination. |
+
+Panels collapse independently where useful. Mobile gives the visualization
+full width, with configuration and results in collapsed, partial or expanded
+sheets. Supply labeled buttons as well as gestures, safe-area spacing, primary
+targets of at least 44 px, logical focus and Escape handling. Check pinch,
+pan, zoom, keyboard operation, reduced motion, narrow widths, tablet, short
+landscape and software-keyboard layouts. Avoid unintended horizontal overflow.
+
+### Navigation, indexing and shared links
+
+Use a typed route registry initially with the History API. Real links must
+support direct loads and refresh. Same-document navigation updates the active
+workspace, focus, title and route metadata. Restore Back/Forward without
+creating history loops. Keep non-plan query and hash state where applicable.
+Generate crawlable static content, unique titles/descriptions, structured
+data and absolute production canonicals per published page. List canonical
+pages once in the production sitemap. Normalize aliases to the approved
+canonical and omit fragment variants. Preview pages retain production
+canonicals and restrictive metadata, no structured indexing or sitemap.
+
+Adding a route also requires coordinated Vite entries, direct-load/alias tests,
+artifact allowlists, HTML validation and trusted publisher smoke tests. The
+current publisher recognizes only `index.html` and `commnet.html` as HTML.
+Stage validator support on trusted main before expecting new pages to publish.
+
+Handle incoming fragments on initial load, hash changes and history traversal.
+Keep the existing preview, explicit accept/dismiss, recovery and write gates.
+On acceptance, route Mission-containing shares to Mission, otherwise prefer
+Network if relay is included, then Signals. Keep a recoverable fragment until
+safe to remove and avoid reapplying a stale request. Production generates
+canonical-root links. Previews generate links on their own origin.
+
+### State, clocks and compatibility
+
+| Owner | Durable or transient | Boundary |
+| --- | --- | --- |
+| Planning | Existing working and named inputs | Active planetary configuration is shared. Network and Signals share radio settings. Body selections, endpoints, relay drafts and map selection remain independent. |
+| Campaign | Separate versioned IndexedDB database | Campaign identity, missions, interventions and associated snapshots have independent revisions. Namespace with the same deployment helper. |
+| Telemetry | Transient, scoped to a verified session and system | Observation UT, provenance, validity and sample age accompany values. No telemetry-triggered autosave, game writes or credentials in snapshots. |
+| Interface | Workspace-local state or separate preferences | Panel state, zoom, filters and active selection do not become shared planning inputs. |
+
+Canonical time is UT in seconds. Use [existing conversions](../src/utils/gameTime.ts)
+with Kerbin Y1 D1 at UT 0, 426 six-hour days per year, and RSS Gregorian
+1951-01-01 at UT 0, 24-hour days and leap years. Preserve fractional seconds,
+valid signed times and incomplete calendar text. Do not equate game time with
+wall time. A manual or explicitly live campaign clock drives countdowns.
+A separate hypothetical clock drives inspection. Signals retains phase, fixed
+angles, reference UT, date drafts, position modes and sampling window.
+Inspecting the future cannot move game time. Copying a live observation into
+planning requires an explicit compatible snapshot action.
+
+Keep the version 1 database and transport whenever the inputs are
+representable. Validate retained body, state, connection, physical and orbital
+evidence even when both fingerprints match. Preserve omitted sections,
+adopted baselines, overrides, zeros, drafts and tombstones. Do not turn a
+failed read into a fresh default save. Keep incompatible or future records
+intact for recovery. Recheck installed packs and revisions immediately before
+commit. Treat localStorage pack installation and IndexedDB saves as separate
+failure points.
+
+Before writing any unrepresentable new fields, review a separately versioned,
+rollback-safe store or format. Rehearse v1.3.0 → v2 → v1.3.x → v2 on isolated
+origins with old and new tabs, blocked upgrades, malformed/newer records,
+conflicts and partial imports. Verify old clients can still use their data
+and later clients recover newer records. Rolling back static assets cannot
+roll back a user's database. Follow the [operational rollback](DEPLOYMENT.md#pause-rollback-and-resume)
+without deleting site data.
+
+### Timeline model (#91)
+
+A local campaign has stable identity and planetary compatibility information.
+It owns missions, each with a stable ID, an optional duration span and events
+referenced by stable ID. Check revisions on edits and synchronize tabs.
+Events carry manual status, priority, notes, provenance, intervention flag,
+scheduled UT when known and optional duration. Treat unscheduled work as a
+checklist. Passing an event in warp never completes it automatically.
+
+Warn about overlapping intervention intervals and configurable preparation
+buffers. Mission spans can overlap freely. Define and test boundary and
+instantaneous-event behavior before implementation. Generate unscheduled
+maneuver checklists from route order. Derive deployment releases only from a
+validated schedule and chosen time anchor. Other dates are manual. Store
+independent immutable plan snapshots per mission. Updating a saved plan or
+regenerating a schedule requires explicit review before changing associated
+work. Inspect Signals at event UT without discarding unrelated edits. Start
+with versioned campaign JSON only, in-app countdowns and no background alarms.
+
+### Conditional game integration (#93)
+
+The approved first experiment is a direct local browser-to-kRPC WebSocket.
+**Feasibility is unresolved.** The current production CSP permits only
+same-origin connections and the preview CSP denies connections. Keep the
+experiment isolated from both. No production CSP exception is implied.
+
+1. Establish supported server/client versions, protocol, prerequisites and
+   licensing. Test HTTPS to loopback in Chrome, Edge and Firefox, documenting
+   Safari, mixed-content, local network permissions and unsupported cases.
+   Require exact-origin checks, loopback-only binding and explicit player
+   authorization. No public ports or disabling browser protections.
+2. Distinguish a client that voluntarily requests only reads from a boundary
+   that technically prevents writes. A method allowlist in browser code alone
+   is insufficient. Verify refusal and revocation as well as success.
+3. Behind the same provider as the mock, verify UT, system hierarchy, session,
+   body/vessel IDs and selected positions against a real game. Establish units,
+   frame origin, axes, handedness, epoch and transforms. Compare modeled and
+   observed links only with compatible settings and provenance.
+4. Exercise warp, clock reversal, scene changes, quickload, save/system changes,
+   loss and reconnection. Invalidate stale samples, require compatibility again
+   and preserve manual work. Measure overhead at realistic vessel counts.
+5. Record a reviewed go/no-go. Standalone use must pass independently. Only
+   consider a separately reviewed local companion if direct access fails a
+   required gate. No central game-data relay, game control, alarm writes or
+   automatic upload. Planetary reference research (#92) cannot establish a
+   validated Delta-V map.
+
+## Development and release
+
+Branch from `develop/v2.0.0` for focused feature PRs. Keep `main` deployable
+and direct v1.3.x hotfix PRs there. Bring relevant fixes back through reviewed
+sync PRs and rerun regression against the resulting merge. Never force-reset
+integration. Check [branch and preview setup](DEPLOYMENT.md#v2-integration)
+before feature merges. Require [release gates](V2_ROADMAP.md#release-gates)
+and a reviewed integration-to-main release PR before production.
