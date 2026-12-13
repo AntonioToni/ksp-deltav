@@ -1,0 +1,18 @@
+{
+  "name": "local-krpc-research",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node serve.mjs",
+    "test": "tsc --noEmit && node --test research.test.mjs",
+    "test:fixture": "node fixture/check.mjs"
+  },
+  "dependencies": {
+    "@krpc-org/krpc": "0.8.0",
+    "esbuild": "0.28.2"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3"
+  }
+}

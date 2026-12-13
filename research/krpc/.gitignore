@@ -1,0 +1,5 @@
+fixture/bin/
+fixture/obj/
+fixture/lib/
+*.pem
+*.key
