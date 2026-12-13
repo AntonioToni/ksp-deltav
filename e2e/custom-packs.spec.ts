@@ -445,11 +445,12 @@ test('keeps long configuration names and header controls usable through tablet a
   await importAndUse(page, pack)
   const header = page.getByRole('banner')
   const label = header.getByText(`${pack.name} - KSP 1`, { exact: true })
-  await expect(label).toHaveAttribute('title', pack.name)
 
   for (const width of [600, 667, 749, 750, 768, 899, 900]) {
     for (const height of [375, 800]) {
       await page.setViewportSize({ width, height })
+      await expect(label).toBeVisible()
+      await expect(label).toHaveAttribute('title', pack.name)
       const layout = await header.evaluate((element, packName) => {
         const label = Array.from(element.querySelectorAll('[title]')).find(item => item.getAttribute('title') === packName)!
         const title = element.querySelector('h1')!
