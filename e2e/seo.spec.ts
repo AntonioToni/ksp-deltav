@@ -117,24 +117,60 @@ test('serves the current 1280 by 640 social banner from the actual deployment ba
   expect(head.headers()['content-type']).toContain('image/png')
 })
 
-test('publishes stable square PNG and SVG favicons', async ({ page, request }) => {
-  await page.goto('./')
-  const icons = page.locator('head link[rel~="icon"]')
-  await expect(icons).toHaveCount(2)
-  await expect(page.locator('head link[rel="shortcut icon"][type="image/png"]')).toHaveAttribute('href', '/assets/favicon-96.png')
-  await expect(page.locator('head link[rel="shortcut icon"][type="image/png"]')).toHaveAttribute('sizes', '96x96')
-  await expect(page.locator('head link[rel="icon"][type="image/svg+xml"]')).toHaveAttribute('href', '/favicon.svg')
-  const png = await request.get('assets/favicon-96.png')
-  await expect(png).toBeOK()
-  expect(png.headers()['content-type']).toContain('image/png')
-  const bytes = await png.body()
-  expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a')
-  expect(bytes.readUInt32BE(16)).toBe(96)
-  expect(bytes.readUInt32BE(20)).toBe(96)
-  const svg = await request.get('favicon.svg')
-  await expect(svg).toBeOK()
-  expect(svg.headers()['content-type']).toContain('image/svg+xml')
-  expect(await svg.text()).toContain('viewBox="0 0 96 96"')
+test('publishes stable browser favicons and an Apple touch icon at both entry points', async ({ page, request }) => {
+  const icons = [
+    { rel: 'icon', type: 'image/png', sizes: '96x96', href: '/assets/favicon-96.png', size: 96 },
+    { rel: 'icon', type: 'image/svg+xml', sizes: 'any', href: '/favicon.svg', size: 96 },
+    { rel: 'apple-touch-icon', type: null, sizes: '180x180', href: '/apple-touch-icon.png', size: 180 },
+  ] as const
+
+  for (const route of ['./', './commnet']) {
+    await page.goto(route)
+    const declarations = page.locator('head link[rel~="icon"], head link[rel^="apple-touch-icon"]')
+    await expect(declarations).toHaveCount(icons.length)
+    for (const { rel, type, sizes, href } of icons) {
+      const declaration = declarations.and(page.locator(`[href="${href}"]`))
+      await expect(declaration).toHaveAttribute('rel', rel)
+      await expect(declaration).toHaveAttribute('sizes', sizes)
+      if (type) await expect(declaration).toHaveAttribute('type', type)
+    }
+  }
+
+  for (const { href, size, type } of icons) {
+    const response = await request.get(href, { maxRedirects: 0 })
+    expect(response.status(), href).toBe(200)
+    expect(response.headers()['content-type'], href).toContain(type ?? 'image/png')
+    if (type === 'image/svg+xml') {
+      expect(await response.text()).toMatch(/<svg\b[^>]*viewBox="0 0 96 96"/)
+    } else {
+      const bytes = await response.body()
+      expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a')
+      expect(bytes.readUInt32BE(16)).toBe(size)
+      expect(bytes.readUInt32BE(20)).toBe(size)
+    }
+
+    const decoded = await page.evaluate(async path => {
+      const image = new Image()
+      image.src = path
+      await image.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = image.naturalWidth
+      canvas.height = image.naturalHeight
+      const context = canvas.getContext('2d')!
+      context.drawImage(image, 0, 0)
+      const { data } = context.getImageData(0, 0, canvas.width, canvas.height)
+      return {
+        width: canvas.width,
+        height: canvas.height,
+        opaque: data.every((value, index) => index % 4 !== 3 || value === 255),
+        corner: Array.from(data.subarray(0, 4)),
+      }
+    }, href)
+    expect(decoded, href).toEqual({
+      width: size, height: size, opaque: type !== 'image/svg+xml',
+      corner: type === 'image/svg+xml' ? [0, 0, 0, 0] : [16, 27, 47, 255],
+    })
+  }
 })
 
 test('lists both canonical app URLs in a crawlable sitemap', async ({ request }) => {

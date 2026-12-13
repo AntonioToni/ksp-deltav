@@ -1209,4 +1209,10 @@ The canonical sitemap is available at
 <https://ksp.antoniotoni.com/sitemap.xml>. The maintainer manages Search Console
 verification and sitemap submission separately. Sitemap submission requests
 discovery and does not guarantee indexing or a particular search ranking.
-Keep the stable SVG and 96×96 PNG favicon URLs crawlable.
+Keep the stable SVG, 96×96 PNG favicon and 180×180 Apple touch icon URLs
+crawlable. Render both opaque PNGs directly from `public/favicon.svg`
+with only the navy background rectangle's corner radius removed.
+The browser-tab SVG retains its rounded background. Google may take days or
+weeks to refresh the favicon. Evaluate its search-result appearance after
+production deployment and recrawling, since the opaque square source alone
+cannot guarantee a larger display.

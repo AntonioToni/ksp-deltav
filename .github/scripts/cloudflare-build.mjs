@@ -9,7 +9,7 @@ import { positiveInteger, SHA } from './deployment-core.mjs'
 export const project = 'AntonioToni/ksp-deltav'
 export const assetLimit = 25 * 1024 * 1024
 export const archiveLimit = 150 * 1024 * 1024
-const topLevel = new Set(['index.html', 'commnet.html', 'robots.txt', 'sitemap.xml', 'social-preview.png', 'favicon.svg', 'icons.svg', '_headers'])
+const topLevel = new Set(['index.html', 'commnet.html', 'robots.txt', 'sitemap.xml', 'social-preview.png', 'favicon.svg', 'apple-touch-icon.png', 'icons.svg', '_headers'])
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 
 export function artifactName(build) {

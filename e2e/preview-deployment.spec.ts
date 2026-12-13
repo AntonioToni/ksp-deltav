@@ -107,10 +107,10 @@ test('loads JavaScript, CSS, fonts, favicon and artwork below the configured dep
       expect(asset.status).toBe(200)
     }
   }
-  const icons = page.locator('head link[rel~="icon"]')
-  await expect(icons).toHaveCount(2)
-  for (const [type, name] of [['image/svg+xml', 'favicon.svg'], ['image/png', 'assets/favicon-96.png']] as const) {
-    const faviconURL = await page.locator(`head link[rel~="icon"][type="${type}"]`).getAttribute('href')
+  const icons = page.locator('head link[rel="icon"], head link[rel="apple-touch-icon"]')
+  await expect(icons).toHaveCount(3)
+  for (const [type, name] of [['image/svg+xml', 'favicon.svg'], ['image/png', 'assets/favicon-96.png'], ['image/png', 'apple-touch-icon.png']] as const) {
+    const faviconURL = await icons.and(page.locator(`[href="/${name}"]`)).getAttribute('href')
     expect(new URL(faviconURL!, baseURL).pathname).toBe(`${base.pathname}${name}`)
     const response = await request.get(faviconURL!)
     await expect(response).toBeOK()
