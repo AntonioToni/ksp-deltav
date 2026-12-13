@@ -3,13 +3,19 @@ import {
   Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton,
   Menu, MenuItem, Stack, TextField, Typography,
 } from '@mui/material'
+import FolderOutlined from '@mui/icons-material/FolderOutlined'
+import WorkingPlanNotice from './WorkingPlanNotice'
 import MoreVertRounded from '@mui/icons-material/MoreVertRounded'
 import SaveOutlined from '@mui/icons-material/SaveOutlined'
 import PublicRounded from '@mui/icons-material/PublicRounded'
 import { isCommnetPath } from '../build/plannerRoutes'
-import { builtInConfigurations } from '../data/planetPacks'
+import SharePlanDialog, { type ShareSource } from './SharePlanDialog'
+import IncomingPlanDialog from './IncomingPlanDialog'
+import { actionSize, detail, heading, missionModes, panel, paper, planAction, signalSummary, systemLabel, touchActions } from './planPresentation'
+import type { Incoming } from '../planning/useIncomingPlan'
+import type { Preview } from '../planning/portablePlans'
 import { celestialBodyImage } from '../data/celestialBodyImages'
-import { observeWorkingPlan } from '../planning/browserWorkingPlan'
+import { observeWorkingPlan, packStorageKey, readInstalledPacks } from '../planning/browserWorkingPlan'
 import { changePlan, installedPack, listPlans, openPlan } from '../planning/namedPlanDatabase'
 import {
   captureNamedDraft, hasPlanChanges, MAX_PLAN_NAME, newPlan, sourceOf,
@@ -19,35 +25,28 @@ import type { PlanningState } from '../planning/state'
 import type { PlanningStore } from '../planning/store'
 import type { PlanSource } from '../planning/workingPlanDatabase'
 import type { WorkingPersistence, WorkingStatus } from '../planning/workingPlanPersistence'
-import { phoneSheetQuery, phoneStyles, shortLandscape } from '../responsive'
+import { phoneStyles, shortLandscape } from '../responsive'
 import { surfaces } from '../theme'
 import type { PlanetPack } from '../types/planner'
 import CelestialBodyImage from './CelestialBodyImage'
 
 interface Props {
+  incoming?: Incoming
+  local: ReturnType<typeof readInstalledPacks>
+  onImport: (file: File) => void
   store: PlanningStore
   pack: PlanetPack
   persistence: WorkingPersistence
   onClose: () => void
 }
 
-type Target = PlanSource | 'new'
+type Target = PlanSource | 'new' | { preview: Preview }
 type Prompt =
   | { kind: 'replace'; target: Target }
   | { kind: 'save'; then?: Target }
   | { kind: 'rename' | 'duplicate' | 'delete'; plan: PlanSource }
 
-const paper = { '& .MuiDialog-paper': { m: 1, width: 'calc(100% - 16px)', maxHeight: 'calc(100dvh - 16px)', overflowWrap: 'anywhere' } }
-const heading = { fontSize: 16, fontWeight: 500 }
-const detail = { fontSize: 13, lineHeight: 1.4, color: 'text.secondary' }
-const panel = { borderRadius: 1, border: '1px solid', borderColor: 'divider', bgcolor: surfaces.inset }
 const landscape = `@media ${shortLandscape}`
-const touchActions = `@media ${phoneSheetQuery}, (pointer: coarse)`
-const actionSize = { minHeight: 36, [touchActions]: { minHeight: 44 } } as const
-const planAction = {
-  ...actionSize, px: 1.5, fontSize: 14,
-  '& .MuiButton-startIcon': { ml: 0, mr: .75, '& > svg': { fontSize: '18px !important' } },
-} as const
 const rowAction = { ...actionSize, minWidth: 36, flexShrink: 0, [touchActions]: { minWidth: 44, minHeight: 44 } } as const
 const menuAction = { ...actionSize, fontSize: 14 } as const
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
@@ -55,22 +54,23 @@ const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle
 function summary({ mission, relay, signals }: PlanningState, pack: PlanetPack) {
   const origin = pack.nodes.find(node => node.id === mission.startId)
   const destination = pack.nodes.find(node => node.id === mission.endId)
-  const body = pack.bodies.find(body => body.id === (destination?.bodyId ?? relay?.bodyId ?? signals?.bId ?? origin?.bodyId))
-  const config = builtInConfigurations.find(config => config.pack === pack)
-  const system = config ? `${config.basePackId === 'stock' ? 'Stock' : 'OPM'} + Kcalbeloh · Wormholes ${config.settings?.wormholes ? 'on' : 'off'}`
-    : pack.name
-  const mode = { 'one-way': 'One way', 'round-trip': 'Round trip', 'return-only': 'Return only' }[mission.missionMode]
+  const path = signals && signalSummary(signals, pack)
+  const body = pack.bodies.find(body => body.id === (destination?.bodyId ?? relay?.bodyId ?? path?.receiver.id ?? origin?.bodyId))
+  const system = systemLabel(pack)
+  const mode = missionModes[mission.missionMode]
   const route = origin || destination ? `${origin?.label ?? 'No origin'} → ${destination?.label ?? 'No destination'}` : undefined
   const name = (id: string) => pack.bodies.find(body => body.id === id)?.name ?? (id || 'No body')
   const network = relay?.bodyId ? `${name(relay.bodyId)} · ${relay.satelliteCount} satellites` : undefined
-  const link = signals && `${name(signals.aId)} → ${name(signals.bId)}${signals.relays.length ? ` · ${signals.relays.length} relay${signals.relays.length === 1 ? '' : 's'}` : ''}`
+  const link = signals && path && `${path.sender.name} → ${path.receiver.name}${signals.relays.length ? ` · ${signals.relays.length} relay${signals.relays.length === 1 ? '' : 's'}` : ''}`
   const portrait = body && celestialBodyImage(pack.id, body.id)
     ? <CelestialBodyImage packId={pack.id} body={body} size={28} lazy />
     : <PublicRounded sx={{ fontSize: 26, color: 'text.secondary' }} />
   return { system, mode, route, network, link, portrait }
 }
 
-function workingLabel(status: WorkingStatus) {
+function workingLabel(status: WorkingStatus, review: boolean) {
+  if (review && (status.kind === 'conflict' || status.kind === 'recovery')) return 'Autosave paused.'
+  if (review && status.kind === 'warning') return 'Working changes are only in this tab.'
   switch (status.kind) {
     case 'saved': return 'Working plan saved locally'
     case 'pending': return 'Saving working plan…'
@@ -90,10 +90,15 @@ function failure(error: unknown) {
   return error instanceof Error ? error.message : 'Could not access saved plans.'
 }
 
-export default function SavedPlansDialog({ store, pack, persistence, onClose }: Props) {
+export default function SavedPlansDialog({ store, pack, persistence, onClose, incoming, local, onImport }: Props) {
   const state = useSyncExternalStore(store.subscribe, store.getState)
   const status = useSyncExternalStore(persistence.subscribe, persistence.getStatus)
   const source = useSyncExternalStore(persistence.subscribe, persistence.getSource)
+  const [review, setReview] = useState(false)
+  const [validation, setValidation] = useState(0)
+  const needsReview = status.kind === 'conflict' || status.kind === 'recovery'
+  const [share, setShare] = useState<ShareSource>()
+  const file = useRef<HTMLInputElement>(null)
   const [rows, setRows] = useState<PlanRow[]>()
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
@@ -120,6 +125,29 @@ export default function SavedPlansDialog({ store, pack, persistence, onClose }: 
     check()
     return () => { observer.current = null; subscription.close() }
   }, [refresh])
+
+  // Remount the validator and retire any confirmation tied to its old result.
+  useEffect(() => {
+    if (incoming?.key === undefined) return
+    let installed = readInstalledPacks()
+    function recheck() {
+      const next = readInstalledPacks()
+      if (next === installed || next.warning && next.warning === installed.warning && !next.packs.length && !installed.packs.length) return
+      installed = next
+      setValidation(value => value + 1)
+      setPrompt(undefined)
+      setProblem('')
+    }
+    const storage = (event: StorageEvent) => {
+      if (event.key === null || event.key === packStorageKey) recheck()
+    }
+    window.addEventListener('focus', recheck)
+    window.addEventListener('storage', storage)
+    return () => {
+      window.removeEventListener('focus', recheck)
+      window.removeEventListener('storage', storage)
+    }
+  }, [incoming?.key])
 
   const selected = source && rows?.find(row => row.record?.id === source.id)
   const associated = source && selected?.record?.revision === source.revision ? selected.state : undefined
@@ -148,6 +176,12 @@ export default function SavedPlansDialog({ store, pack, persistence, onClose }: 
   }
 
   async function replace(target: Target) {
+    if (target !== 'new' && 'preview' in target) {
+      if (!incoming || state !== store.getState()) throw new Error('The working plan changed. Try again.')
+      await incoming.accept(target.preview)
+      requestAnimationFrame(() => document.getElementById(isCommnetPath(location.pathname) ? 'relay-plans' : 'map-plans')?.focus())
+      return
+    }
     const loaded = target === 'new' ? undefined : await openPlan(target)
     if (!observer.current || state !== store.getState()) throw new Error('The working plan changed. Try again.')
     persistence.replace(loaded?.state ?? newPlan(pack), loaded?.custom, loaded && sourceOf(loaded.record))
@@ -157,7 +191,7 @@ export default function SavedPlansDialog({ store, pack, persistence, onClose }: 
 
   function requestReplacement(target: Target) {
     if (changed || (source && !associated) || (!source && target !== 'new' && pack.id !== 'stock'
-      && rows?.find(row => row.record?.id === target.id)?.pack !== pack)) ask({ kind: 'replace', target })
+      && ('preview' in target ? target.preview.pack : rows?.find(row => row.record?.id === target.id)?.pack) !== pack)) ask({ kind: 'replace', target })
     else void run(() => replace(target))
   }
 
@@ -186,8 +220,19 @@ export default function SavedPlansDialog({ store, pack, persistence, onClose }: 
   }
 
   const title = prompt && { save: 'Save as', rename: 'Rename plan', duplicate: 'Duplicate plan', delete: 'Delete plan?', replace: 'Save this working plan?' }[prompt.kind]
-  return <Dialog open fullWidth maxWidth="sm" onClose={busy ? undefined : onClose} aria-labelledby="plans-heading" sx={paper}>
-    <DialogTitle id="plans-heading" sx={{ px: 2, py: 1.25, [landscape]: { py: .75 } }}>Saved plans</DialogTitle>
+  return <>
+    {incoming && !review ? <IncomingPlanDialog key={validation} input={incoming.input} local={local}
+      disabled={busy || (!rows && !listError) || needsReview}
+      onReview={needsReview ? () => { setProblem(''); setReview(true) } : undefined}
+      error={problem}
+      onCancel={() => {
+        incoming.dismiss()
+        if (typeof incoming.input !== 'string') requestAnimationFrame(() => document.getElementById('plan-import')?.focus())
+      }} onLoad={preview => requestReplacement({ preview })} />
+    : <Dialog open fullWidth maxWidth="sm" onClose={busy ? undefined : review ? () => setReview(false) : onClose} aria-labelledby="plans-heading" sx={paper}>
+    <DialogTitle id="plans-heading" sx={{ px: 2, py: 1.25, display: 'flex', alignItems: 'center', gap: .75, fontSize: { xs: 18, sm: 20 }, [landscape]: { py: .75 } }}>
+      <FolderOutlined sx={{ fontSize: 21, color: 'primary.main' }} />{review ? 'Review local plan' : 'Manage & Share plans'}
+    </DialogTitle>
     <DialogContent sx={{ px: 2, pb: 1.5, [phoneStyles]: { px: 1.5 } }}>
       <Typography component="h3" sx={{ ...heading, mb: .75 }}>Current working plan</Typography>
       <Box sx={{ ...panel, p: 1.25 }}>
@@ -203,7 +248,7 @@ export default function SavedPlansDialog({ store, pack, persistence, onClose }: 
         {current.link && <Typography sx={detail}>Signals · {current.link}</Typography>}
         <Box role="status" sx={{ mt: 1 }}>
           {busy && !prompt && <Typography sx={detail}>Checking saved plans…</Typography>}
-          <Typography sx={{ ...detail, color: status.kind === 'saved' ? 'success.main' : 'text.secondary' }}>{workingLabel(status)}</Typography>
+          <Typography sx={{ ...detail, color: status.kind === 'saved' ? 'success.main' : 'text.secondary' }}>{workingLabel(status, review)}</Typography>
           {associated && available && <Typography sx={{ ...detail, color: changed ? 'warning.main' : 'text.secondary' }}>{changed ? 'Changes since named save' : 'Named plan up to date'}</Typography>}
           {stale && <Typography sx={{ ...detail, color: 'warning.main' }}>
             {selected ? 'The named plan changed or is incompatible. Open the latest copy or use Save as.' : 'The named plan was deleted or is unreadable. Use Save as to keep a separate copy.'}
@@ -212,15 +257,31 @@ export default function SavedPlansDialog({ store, pack, persistence, onClose }: 
         <Stack direction="row" sx={{ gap: .75, mt: 1, flexWrap: 'wrap' }}>
           <Button size="small" variant="contained" disabled={busy || !available} onClick={() => ask({ kind: 'save' })}
             startIcon={<SaveOutlined />} sx={{ ...planAction, '@media (max-width: 359px)': { '& .MuiButton-startIcon': { display: 'none' } } }}>Save as</Button>
-          {source && associated && changed && <Button size="small" variant="outlined" sx={planAction} disabled={busy || !available} onClick={() => void run(async () => {
+          {!review && source && associated && changed && <Button size="small" variant="outlined" sx={planAction} disabled={busy || !available} onClick={() => void run(async () => {
             await commit({ kind: 'update', expected: source, draft: await captureNamedDraft(state, pack, installedPack) })
           })}>Update</Button>}
-          <Button size="small" sx={{ ...planAction, ml: 'auto' }} disabled={busy || (!rows && !listError)} onClick={() => requestReplacement('new')}>New plan</Button>
+          {!review && <Button size="small" sx={planAction} variant="outlined" disabled={busy} onClick={() => setShare({ state: structuredClone(state), pack })}>Share / Export</Button>}
+          {!review && <Button size="small" sx={{ ...planAction, ml: 'auto' }} disabled={busy || (!rows && !listError)} onClick={() => requestReplacement('new')}>New plan</Button>}
         </Stack>
       </Box>
-      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'baseline', mt: 1.75, mb: .75, [landscape]: { mt: 1 } }}>
+      {review ? <Stack sx={{ mt: 1, gap: 1, '& .MuiAlert-root button': planAction }}>
+        {needsReview && <Typography sx={detail}>Save as keeps a separate copy. Loading the saved working plan discards this tab’s edits. Replacing it overwrites the browser’s working plan.</Typography>}
+        {!busy && <WorkingPlanNotice status={status} onLoad={() => void run(persistence.load)}
+          onKeep={() => void run(async () => {
+            persistence.keep()
+            if (!await persistence.settled()) throw new Error('Could not replace the saved working plan. Your edits are still in this tab.')
+          })}
+          onRetry={() => void run(async () => { await persistence.retry() })} />}
+      </Stack> : <>
+      <Stack direction="row" sx={{ gap: 1, alignItems: 'center', mt: 1, mb: .5, [landscape]: { mt: 1 } }}>
         <Typography component="h3" sx={heading}>Your plans</Typography>
         {rows && <Typography sx={detail}>{rows.length} {rows.length === 1 ? 'plan' : 'plans'}</Typography>}
+        <input hidden ref={file} type="file" accept=".json,application/json" aria-label="Import plan file" onChange={event => {
+          const selected = event.target.files?.[0]
+          event.target.value = ''
+          if (selected) onImport(selected)
+        }} />
+        <Button id="plan-import" size="small" sx={{ ...planAction, ml: 'auto' }} disabled={busy} onClick={() => file.current?.click()}>Import</Button>
       </Stack>
       {listError && <Alert severity="warning" action={<Button size="small" sx={planAction} onClick={() => void refresh()}>Retry</Button>}>{listError}</Alert>}
       {!listError && !rows?.length && <Typography sx={{ ...panel, ...detail, py: 2, [landscape]: { py: 1 }, textAlign: 'center' }}>{rows ? 'No saved plans yet.' : 'Checking saved plans…'}</Typography>}
@@ -256,23 +317,33 @@ export default function SavedPlansDialog({ store, pack, persistence, onClose }: 
           </Box>
         })}
       </Box>
+      </>}
     </DialogContent>
     {problem && !prompt && <Alert severity="error">{problem}</Alert>}
     <DialogActions disableSpacing sx={{ px: 2, py: 1, gap: 1, flexShrink: 0, borderTop: '1px solid', borderColor: 'divider' }}>
       <Typography sx={{ ...detail, flex: 1, fontSize: 12 }}>Plans are stored in this browser. Clearing site data removes them.</Typography>
-      <Button size="small" variant="contained" sx={planAction} disabled={busy} onClick={onClose}>Done</Button>
+      <Button size="small" variant="contained" sx={planAction} disabled={busy} onClick={review ? () => setReview(false) : onClose}>{review ? 'Back to preview' : 'Done'}</Button>
     </DialogActions>
     {menu && <Menu open anchorEl={menu.anchor} onClose={() => setMenu(undefined)}>
+      <MenuItem sx={menuAction} onClick={() => {
+        setMenu(undefined)
+        void run(async () => {
+          const row = await openPlan(menu.plan)
+          setShare({ name: row.record.name, state: row.state, pack: row.pack })
+        })
+      }}>Share / Export</MenuItem>
       <MenuItem sx={menuAction} onClick={() => ask({ kind: 'rename', plan: menu.plan })}>Rename</MenuItem>
       <MenuItem sx={menuAction} onClick={() => ask({ kind: 'duplicate', plan: menu.plan })}>Duplicate</MenuItem>
       <MenuItem sx={{ ...menuAction, color: 'error.main' }} onClick={() => ask({ kind: 'delete', plan: menu.plan })}>Delete</MenuItem>
     </Menu>}
+    {share && <SharePlanDialog source={share} onClose={() => setShare(undefined)} />}
+    </Dialog>}
     {prompt && <Dialog key={prompt.kind} open fullWidth maxWidth="xs" aria-labelledby="plan-action" onClose={busy ? undefined : cancel} sx={paper}>
       <DialogTitle id="plan-action" sx={{ pb: 1.25 }}>{title}</DialogTitle>
       <Box component="form" sx={{ overflowY: 'auto' }} onSubmit={event => { event.preventDefault(); if (!busy) void run(() => submit(prompt)) }}>
         <DialogContent sx={{ pt: 1 }}>
           {prompt.kind === 'replace' ? <Typography sx={{ fontSize: 14 }}>
-            {prompt.target === 'new' ? 'Starting a new plan resets the inputs for this planetary system.' : `Opening “${prompt.target.name}” replaces your working inputs.`} Continue without saving to discard these changes.
+            {prompt.target === 'new' ? 'Starting a new plan resets the inputs for this planetary system.' : 'preview' in prompt.target ? 'Loading the incoming plan replaces your working inputs.' : `Opening “${prompt.target.name}” replaces your working inputs.`} Continue without saving to discard these changes.
           </Typography> : prompt.kind === 'delete' ? <Typography sx={{ fontSize: 14 }}>Delete “{prompt.plan.name}” from this browser? Your working inputs will stay intact.</Typography>
             : <TextField autoFocus fullWidth label="Plan name" value={name} onChange={event => setName(event.target.value)} helperText={`${name.length}/${MAX_PLAN_NAME}`} />}
           {problem && <Alert sx={{ mt: 1 }} severity="error">{problem}</Alert>}
@@ -288,5 +359,5 @@ export default function SavedPlansDialog({ store, pack, persistence, onClose }: 
         </DialogActions>
       </Box>
     </Dialog>}
-  </Dialog>
+  </>
 }

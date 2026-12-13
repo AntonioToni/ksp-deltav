@@ -46,6 +46,7 @@ export function createWorkingPlanPersistence({
   let writeBaseline: WorkingRead | undefined
   let source: PlanSource | undefined
   let paused = true
+  let previewing = false
   let restoring = false
   let disposed = false
   let applying = false
@@ -76,7 +77,15 @@ export function createWorkingPlanPersistence({
     status({ kind: 'conflict', canLoad: entry.present && record?.draft !== null })
   }
 
-  async function restore(mode: 'startup' | 'load' | 'keep' | 'retry') {
+  // A notification is never write authority. Only a fully validated, re-read
+  // revision can replace a clean baseline while the incoming gate is held.
+  async function reconcile(entry: WorkingRead) {
+    if (previewing && !dirty && current.kind !== 'recovery' && entry.present && readWorkingRecord(entry.value)?.draft !== null) {
+      await restore('refresh')
+    } else conflict(entry)
+  }
+
+  async function restore(mode: 'startup' | 'load' | 'keep' | 'retry' | 'refresh') {
     const attempt = ++request
     const edit = edited
     restoring = true
@@ -104,7 +113,7 @@ export function createWorkingPlanPersistence({
       const record = readWorkingRecord(entry.value)
       const draft = record?.draft
       const missing = !entry.present || draft === null
-      if (missing && (mode === 'load' || mode === 'retry' && previous && !sameWorkingRevision(previous, entry))) {
+      if (missing && (mode === 'refresh' || mode === 'load' || mode === 'retry' && previous && !sameWorkingRevision(previous, entry))) {
         conflict(entry)
         return
       }
@@ -131,7 +140,11 @@ export function createWorkingPlanPersistence({
       if (obsolete()) return
       const current = await repository.read()
       if (obsolete()) return
-      if (edit !== edited || !sameWorkingRevision(entry, current)) {
+      if (mode === 'startup' && previewing && !dirty && !sameWorkingRevision(entry, current)) {
+        await reconcile(current)
+        return
+      }
+      if (edit !== edited || !sameWorkingRevision(entry, current) || mode === 'refresh' && !previewing) {
         conflict(current)
         return
       }
@@ -171,11 +184,11 @@ export function createWorkingPlanPersistence({
     }
   }
 
-  async function save(db: WorkingRepository, expected: WorkingRead, edit: number) {
+  async function save(db: WorkingRepository, expected: WorkingRead, edit: number, explicit: boolean) {
     const state = store.getState()
     const id = state.mission.packId
     const custom = activePack(id)
-    const old = () => disposed || paused || edit !== edited
+    const old = () => disposed || paused || (previewing && !explicit) || edit !== edited
     try {
       const result = await capture(state, custom)
       if (old()) return
@@ -218,13 +231,16 @@ export function createWorkingPlanPersistence({
     }
   }
 
-  function flush() {
+  function flush(explicit = false) {
     cancelTimer()
-    if (disposed || paused || saving || !dirty || !repository || !writeBaseline) return
+    if (disposed || paused || (previewing && !explicit) || saving || !dirty || !repository || !writeBaseline) return
     if (current.kind !== 'pending') status({ kind: 'pending' })
     const edit = edited
-    saving = save(repository, writeBaseline, edit).finally(() => {
+    saving = save(repository, writeBaseline, edit, explicit).finally(() => {
       saving = undefined
+      // An unsuccessful preservation attempt must not authorize the
+      // incoming replacement against an unvalidated or conflicting record.
+      if (explicit && dirty && observed && current.kind === 'warning') conflict(observed)
       if (edited !== edit && !timer) flush()
     })
   }
@@ -237,7 +253,7 @@ export function createWorkingPlanPersistence({
     if (current.kind !== 'pending') status({ kind: 'pending' })
     cancelTimer()
     if (urgency === 'commit') flush()
-    else timer = setTimeout(flush, WORKING_SAVE_DELAY)
+    else timer = setTimeout(() => flush(), WORKING_SAVE_DELAY)
   }
   const unsubscribe = store.subscribe(changed)
 
@@ -255,11 +271,14 @@ export function createWorkingPlanPersistence({
         const previous: WorkingRead = observed
         const current = await db.read()
         if (disposed || activeRequest !== request || restoring || observed !== previous) continue
-        if (!sameWorkingRevision(previous, current)) conflict(current)
+        if (!sameWorkingRevision(previous, current)) await reconcile(current)
       }
     } catch {
       // Notifications are advisory. The next write still compares revisions.
-    } finally { checking = false }
+    } finally {
+      checking = false
+      if (checkRequested && !restoring) void check()
+    }
   }
 
   return {
@@ -281,7 +300,35 @@ export function createWorkingPlanPersistence({
       try { apply(state, pack) }
       catch (error) { source = previous; throw error }
     },
-    /** Start after any incoming preview decision. A held startup cannot write. */
+    // Independent of recovery. Releasing this gate never grants a write baseline.
+    preview(hold: boolean) {
+      previewing = hold
+      if (hold) {
+        cancelTimer()
+        if (!dirty && !restoring && current.kind === 'conflict' && current.canLoad) void restore('refresh')
+      } else flush()
+    },
+    async settled() {
+      // The /commnet remount may seed a lazy slice while capture is pending.
+      // Drain that queued edit too, without retrying a failed transaction.
+      while (saving || timer) {
+        if (saving) await saving
+        else flush()
+      }
+      return !dirty && current.kind === 'saved'
+    },
+    async verifyPreview() {
+      await saving
+      if (!previewing || disposed || restoring || current.kind === 'conflict' || current.kind === 'recovery') return false
+      if (!repository || !writeBaseline) return current.kind === 'warning' && paused
+      const latest = await repository.read()
+      if (!previewing || disposed || restoring || !writeBaseline) return false
+      if (!sameWorkingRevision(latest, writeBaseline)) {
+        await reconcile(latest)
+        return false
+      }
+      return true
+    },
     start: (choice: 'restore' | 'keep-current' = 'restore') => restore(choice === 'restore' ? 'startup' : 'keep'),
     load: () => restore('load'),
     retry() {
@@ -293,11 +340,14 @@ export function createWorkingPlanPersistence({
       writeBaseline = observed
       paused = false
       changed('commit')
+      // Explicitly preserving this tab must commit this copy, not merely
+      // authorize a later incoming plan to overwrite the observed record.
+      if (previewing) flush(true)
     },
     packsChanged() {
       if (activePack(store.getState().mission.packId)) changed('edit')
     },
-    check, flush,
+    check, flush: () => flush(),
     close() {
       disposed = true
       cancelTimer()

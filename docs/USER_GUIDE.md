@@ -11,7 +11,7 @@ Detailed feature descriptions, instructions, and modeling caveats for
 
 - [Features](#features)
 - [How to use it](#how-to-use-it)
-- [Saved plans](#saved-plans)
+- [Manage & Share plans](#manage--share-plans)
 - [About these estimates](#about-these-estimates)
 
 ## Features
@@ -163,7 +163,7 @@ remain usable for the session. Use **Export current pack** to save a copy or sta
 editing a new pack. See the [custom pack guide](CUSTOM_PACKS.md) for the format
 and a small working example.
 
-### Saved plans
+### Manage & Share plans
 
 Choose **Plans** (the folder in the map header or the button at the bottom
 of CommNet) in either Basic or Advanced mode. The planner automatically
@@ -191,6 +191,53 @@ that needs a custom planet pack, install the original matching pack.
 Plans stay in this browser profile on this site. Clearing site data
 removes them.
 
+### Share or import a plan
+
+Choose **Plans → Share / Export** for current inputs, including unsaved edits.
+Use **Share / Export** in a saved plan’s three-dot menu for that saved copy.
+Choose one or more sections. The planner preselects every section you have
+visited. You can share a partial mission or a relay setup on its own.
+
+- **Delta-V mission** includes the route, stops, mode, reserve, landing and
+  capture settings and link allowances.
+- **Network & Deployment** includes the constellation, retained body
+  profiles, antennas and deployment controls.
+- **Signals** includes the directed chain, antenna choices, geometry and
+  time settings. Both CommNet options include shared radio settings.
+
+Complete any flagged inputs or deselect their section. **Copy link** and
+**Export JSON** use the same selection and planetary system. The planner
+encodes the plan in your browser without uploading it or storing it on a server.
+Anyone with the link or file can read the included inputs. Links may remain
+in browser history.
+Local plan names stay private to this browser. Links over 2,000 characters
+can be awkward to send. Use JSON if a link is cut short or exceeds 4,096
+characters or 128 KiB unpacked. Custom systems always use JSON, including
+the whole pack (1 MiB maximum) within the 1.5 MiB file limit.
+
+Open a link or choose **Plans → Import** for a plan file. Review the
+preview, then cancel or load. Loading starts an unnamed working copy.
+It replaces your inputs and omitted sections start with defaults. Save
+a copy of existing edits when prompted if you want to keep them. Named
+plans stay unchanged. A missing custom pack needs your permission to
+install. If the ID conflicts, check **Planet packs** and back up your
+data before making room or changing an installed system.
+
+Plans that include a mission open on the Delta-V map. Otherwise, Network
+opens when included, and Signals opens for a Signals-only plan. Loading
+keeps your Basic or Advanced preference.
+
+If another tab saves while you preview, the planner checks the latest local
+copy. If your edits conflict or the saved copy needs attention, choose
+**Review local plan**. Use **Save as** to preserve your edits separately
+before loading the browser’s saved working plan. You can return to the
+preview without selecting the file or opening the link again.
+
+Keep the link or file until saving finishes. If browser storage is full
+or interrupted, a loaded plan may exist only in the tab. A custom pack
+can be installed even if the working save later fails. Resolve any
+working-plan conflicts before trying to load again.
+
 ### Zoom and navigate the map
 
 Scroll the wheel or trackpad over the map to zoom around the pointer. The
@@ -202,7 +249,8 @@ Use **Fit map to view** to restore the current view's default framing.
 Wheel zoom and the map buttons animate briefly unless reduced motion is enabled.
 Ctrl-wheel and Cmd-wheel remain available for browser zoom.
 
-On a phone, use **Landing** or **Relays** in the header to open either planner.
+On a phone, **Landing**, **Plans** and **Relays** are in the header.
+Open the three-dot menu for **About** and **GitHub**.
 **Stops** and **Clear route** sit beside one another below the reserve control.
 Open **Show breakdown** to read the maneuvers above the mission dock. When
 a maneuver page is taller than the available space, scroll inside the panel.
@@ -217,8 +265,7 @@ On phones, the overview can stack the systems when the taller viewport makes
 the fitted stations easier to see.
 The marked wormhole connects the two systems when wormholes are enabled.
 Choose **Kerbol system** or **Kcalbeloh system** for a closer look. Built-in
-pack source notices are in **Sources & assumptions**, available from the header
-information button.
+pack source notices are in **Sources & assumptions**, available from **About** in the phone menu.
 
 The camera stays in place during mission edits and when opening other planners.
 Switching packs or map regions restores the fitted view. Choosing a searched
@@ -386,7 +433,7 @@ Open **Budget assumptions** beside the total to see the selected mission's
 published map figures, calculated estimates, budgets you entered, atmospheric
 assumptions, and default landing budgets. **This mission** shows the planning
 total, with base Delta-V, reserve and any rounding listed separately.
-The header information button opens **Sources & assumptions** for the active pack.
+The header information button (on phones, **More options → About**) opens **Sources & assumptions** for the active pack.
 Imported budgets remain author-supplied even when their source metadata names a
 map or model. The **Privacy** disclosure under **Sources & assumptions** explains
 hosting, analytics and local storage.

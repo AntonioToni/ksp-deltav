@@ -4,7 +4,7 @@ import { Box, Button, IconButton, ListSubheader, MenuItem, TextField, Tooltip, T
 import AddRounded from '@mui/icons-material/AddRounded'
 import RemoveRounded from '@mui/icons-material/RemoveRounded'
 import FitScreenRounded from '@mui/icons-material/FitScreenRounded'
-import type { CSSProperties, KeyboardEvent } from 'react'
+import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
 import type { ManeuverEdge, NodeKind, PlanetPack, RouteResult } from '../types/planner'
 import { arrowPosition, connectionPoints, createMapLayout, hasKcalbelohSystemView, kcalbelohSystemViewId, maneuverPoints, packForMapRegion, pathFromPoints } from './mapLayout'
 import type { MapMode, Point } from './mapLayout'
@@ -15,6 +15,7 @@ import { createRouteFlow } from './routeFlow'
 import { mapUnderpasses } from './mapCrossings'
 import { surfaces } from '../theme'
 import { phoneSheetQuery, phoneStyles } from '../responsive'
+import { actionSize } from './planPresentation'
 import { useMapCamera } from './useMapCamera'
 import { atmosphericArrowColors, atmosphericArrowPath } from './atmosphericArrowStyle'
 
@@ -30,6 +31,7 @@ interface DeltaVMapProps {
   /** Last explicit selection, including choices made outside the visible map. */
   focusNodeId?: string | null
   relayPlannerOpen?: boolean
+  notice?: ReactNode
   onSelect: (nodeId: string) => void
 }
 
@@ -47,7 +49,7 @@ const routeTravel = keyframes`
   to { stroke-dashoffset: var(--route-flow-to); }
 `
 
-export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoints, adjustments = noAdjustments, enabledAerobraking, appliedAerobraking, route, focusNodeId = null, relayPlannerOpen = false, onSelect }: DeltaVMapProps) {
+export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoints, adjustments = noAdjustments, enabledAerobraking, appliedAerobraking, route, focusNodeId = null, relayPlannerOpen = false, notice, onSelect }: DeltaVMapProps) {
   const [mode, setMode] = useState<MapMode>('wide')
   const [inspectedId, setInspectedId] = useState<string | null>(null)
   const [viewMenuOpen, setViewMenuOpen] = useState(false)
@@ -259,6 +261,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           }),
         }}>{regionSummary}</Typography>
       </Box>}
+      <Box sx={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex' }}>
       <Box ref={container} data-map-viewport="true" sx={{
         position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1, minWidth: 0, minHeight: 0,
         overflow: 'clip', touchAction: 'none', userSelect: 'none', cursor: 'grab',
@@ -501,6 +504,22 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
       {inspected && mode === 'wide' && <Box data-map-inspected="true" sx={{ position: 'absolute', left: 10, bottom: 5, pointerEvents: 'none', px: 1, py: 0.5, bgcolor: surfaces.overlay, border: '1px solid', borderColor: 'divider', borderRadius: 1, maxWidth: 'calc(100% - 135px)' }}>
         <Typography variant="caption" sx={{ color: '#d7dbe6', fontSize: { xs: 10, sm: 11 }, display: 'block' }}>{inspected.label}{inspected.altitudeKm === undefined ? '' : ` · ${inspected.altitudeKm} km`}{inspectedStops ? ` · ${inspectedStops.length === 1 ? 'Stop' : 'Stops'} ${inspectedStops.join(', ')}` : ''}</Typography>
       </Box>}
+      {notice && <Box sx={{
+        position: 'absolute', top: 10, left: '50%', transform: 'translateX(-50%)', zIndex: 2,
+        width: 'max-content', maxWidth: 'min(640px, calc(100% - 20px))',
+        maxHeight: 'calc(100% - 62px)', overflow: 'auto', overscrollBehavior: 'contain',
+        // Keep the notice clear of the toolbar's fitted position.
+        '[data-map-toolbar-position^="top-"]:not([data-map-toolbar-vertical]) ~ &': { top: 54, maxHeight: 'calc(100% - 64px)' },
+        '[data-map-toolbar-vertical] ~ &': { maxWidth: 'min(640px, calc(100% - 66px))', maxHeight: 'calc(100% - 20px)' },
+        '[data-map-toolbar-vertical][data-map-toolbar-position$="-left"] ~ &': { left: 'calc(50% + 23px)' },
+        '[data-map-toolbar-vertical][data-map-toolbar-position$="-right"] ~ &': { left: 'calc(50% - 23px)' },
+        '& .MuiAlert-root': {
+          bgcolor: surfaces.panel, border: '1px solid', borderColor: 'divider',
+          py: .5, '& .MuiAlert-message': { minWidth: 0, overflowWrap: 'anywhere', py: .5 },
+          '& .MuiButton-root': { ...actionSize, whiteSpace: 'normal' },
+        },
+      }}>{notice}</Box>}
+      </Box>
     </Box>
   )
 }

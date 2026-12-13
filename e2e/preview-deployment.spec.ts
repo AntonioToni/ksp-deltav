@@ -1,3 +1,4 @@
+import { openAbout } from './helpers/about'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import type { PlanetPack } from '../src/types/planner'
@@ -138,7 +139,8 @@ test('keeps mission planning, header controls, preview identification and relay 
   for (const control of [
     header.getByRole('button', { name: 'Landing & Capture', exact: true }),
     header.getByRole('button', { name: 'CommNet relay planner', exact: true }),
-    header.getByRole('link', { name: 'GitHub project (opens in a new tab)', exact: true }),
+    header.getByRole('button', { name: 'Plans', exact: true }),
+    page.viewportSize()!.width < 600 ? header.getByRole('button', { name: 'More options' }) : header.getByRole('link', { name: 'GitHub project (opens in a new tab)', exact: true }),
     ...(preview ? [badge] : []),
   ]) {
     await expect(control).toBeInViewport({ ratio: .99999 })
@@ -305,7 +307,7 @@ test('keeps test builds free of browser analytics and discloses production RUM',
   await expect(relayDialog(page).getByRole('tab', { name: 'Signals', exact: true })).toHaveAttribute('aria-selected', 'true')
   await expect(page.locator('script[data-goatcounter], script[data-cf-beacon]')).toHaveCount(0)
   await relayDialog(page).getByRole('button', { name: 'Close', exact: true }).click()
-  await page.getByRole('button', { name: 'Model assumptions and data sources', exact: true }).click()
+  await openAbout(page)
   // The trusted publisher can verify previews with either information layout.
   const privacyTab = page.getByRole('tab', { name: 'Privacy', exact: true })
   const privacyIsSeparate = await privacyTab.isVisible()
@@ -342,4 +344,15 @@ test('legacy redirect uses the fixed canonical URL without forwarding query or f
   } finally {
     await context.close()
   }
+})
+
+test('keeps generated plan links on the expected deployment origin', async ({ page }) => {
+  await loadPlanner(page)
+  await page.getByRole('button', { name: 'Plans', exact: true }).click()
+  await page.getByRole('button', { name: 'Share / Export', exact: true }).click()
+  const field = page.getByLabel(preview ? 'Preview link' : 'Shareable link', { exact: true })
+  const link = new URL(await field.inputValue())
+  expect(link.origin).toBe(new URL(preview ? page.url() : canonical).origin)
+  expect(link.pathname).toBe('/')
+  expect(link.hash).toMatch(/^#plan=1\.gz\./)
 })

@@ -36,22 +36,54 @@ async function centralControlsFit(page: Page) {
   const viewport = page.viewportSize()!
   expect(frame.width).toBeLessThanOrEqual(1801)
   expect(frame.x + frame.width / 2).toBeCloseTo(viewport.width / 2, 0)
+  const header = page.getByRole('banner')
+  const phone = viewport.width < 600
+  const more = header.getByRole('button', { name: 'More options', exact: true })
+  const githubName = 'GitHub project (opens in a new tab)'
+  const headerControls = [
+    header.getByRole('heading', { name: 'KSP DeltaV Planner', exact: true }),
+    header.getByRole('button', { name: 'Landing & Capture', exact: true }),
+    header.getByRole('button', { name: 'Plans', exact: true }),
+    header.getByRole('button', { name: 'CommNet relay planner', exact: true }),
+    ...(phone ? [more] : [
+      header.getByRole('link', { name: githubName, exact: true }),
+      header.getByRole('button', { name: 'Model assumptions and data sources', exact: true }),
+    ]),
+  ]
+  const headerFrame = await bounds(header)
   for (const control of [
     button(page, 'Choose origin'), button(page, 'Choose destination'),
     page.getByRole('slider', { name: 'Delta-V reserve', exact: true }),
     button(page, 'Budget assumptions'), button(page, /^Stops \(\d+\)$/),
     button(page, 'Clear route'), breakdownDisclosure(page),
     page.getByTestId('route-status'),
-    page.getByRole('heading', { name: 'KSP DeltaV Planner', exact: true }),
-    button(page, 'Landing & Capture'), button(page, 'CommNet relay planner'),
-    page.getByRole('link', { name: 'GitHub project (opens in a new tab)', exact: true }),
-    button(page, 'Model assumptions and data sources'),
+    ...headerControls,
   ]) {
     const box = await bounds(control)
     expect(box.x).toBeGreaterThanOrEqual(frame.x - 1)
     expect(box.x + box.width).toBeLessThanOrEqual(frame.x + frame.width + 1)
     expect(box.y).toBeGreaterThanOrEqual(0)
     expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 1)
+    if (headerControls.includes(control)) {
+      expect(box.y).toBeGreaterThanOrEqual(headerFrame.y - 1)
+      expect(box.y + box.height).toBeLessThanOrEqual(headerFrame.y + headerFrame.height + 1)
+    }
+  }
+
+  if (phone) {
+    await expect(more).toHaveAttribute('aria-haspopup', 'menu')
+    await more.press('Enter')
+    const menu = page.getByRole('menu', { name: 'More options', exact: true })
+    await expect(menu).toBeVisible()
+    const github = menu.getByRole('menuitem', { name: githubName, exact: true })
+    await expect(github).toBeInViewport()
+    await expect(github).toHaveAttribute('href', 'https://github.com/AntonioToni/ksp-deltav')
+    await menu.getByRole('menuitem', { name: 'About', exact: true }).press('Enter')
+    const about = page.getByRole('dialog', { name: 'About these estimates', exact: true })
+    await expect(about).toBeVisible()
+    await about.getByRole('button', { name: 'Close', exact: true }).click()
+    await expect(about).toBeHidden()
+    await expect(more).toBeFocused()
   }
   await pageFits(page)
   return frame

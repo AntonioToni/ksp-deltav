@@ -2,7 +2,7 @@ import type { PlanetPack } from '../types/planner'
 import { appStorageKey } from '../build/runtime'
 import { CUSTOM_PACK_STORAGE_KEY, readCustomPacks } from '../utils/customPacks'
 
-const packStorageKey = appStorageKey(CUSTOM_PACK_STORAGE_KEY)
+export const packStorageKey = appStorageKey(CUSTOM_PACK_STORAGE_KEY)
 let cachedPacks: { raw: string | null; result: ReturnType<typeof readCustomPacks> } | undefined
 
 export function readInstalledPacks() {

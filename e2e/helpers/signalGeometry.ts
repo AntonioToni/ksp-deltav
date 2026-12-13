@@ -33,7 +33,8 @@ export async function openSignalSimulation(page: Page, { ifAvailable = false } =
   const simulation = signals.getByTestId('signal-simulation')
   const summary = simulation.locator(':scope > summary')
   await expect(summary).toBeVisible()
-  if (!await simulation.evaluate(element => (element as HTMLDetailsElement).open)) await summary.click()
+  // Orbital results can expand above the disclosure between pointer down and up.
+  if (!await simulation.evaluate(element => (element as HTMLDetailsElement).open)) await summary.press('Enter')
   await expect(simulation).toHaveJSProperty('open', true)
 }
 

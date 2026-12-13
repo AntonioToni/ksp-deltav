@@ -1,3 +1,4 @@
+import { openAbout } from './helpers/about'
 import { accessWorkingRecord } from './fixtures/workingRecords'
 import { breakdownDisclosure, setBreakdown } from './helpers/breakdownDisclosure'
 import { readFile } from 'node:fs/promises'
@@ -191,7 +192,7 @@ test('supports repeated display labels and assumptions while keeping a long cust
   pack.nodes = pack.nodes.map(state => state.kind === 'orbit' ? { ...state, label: 'Shared parking orbit' } : state)
   await importAndUse(page, pack)
   await assertOnScreen(page.getByText(pack.dataNotice, { exact: true }), page)
-  await button(page, 'Model assumptions and data sources').click()
+  await openAbout(page)
   await page.getByRole('dialog').locator('summary').getByText('Planetary system limitations', { exact: true }).click()
   const assumptions = page.getByRole('dialog').getByText('Repeated author assumption.', { exact: true })
   await expect(assumptions).toHaveCount(2)
@@ -444,11 +445,12 @@ test('keeps long configuration names and header controls usable through tablet a
   await importAndUse(page, pack)
   const header = page.getByRole('banner')
   const label = header.getByText(`${pack.name} - KSP 1`, { exact: true })
-  await expect(label).toHaveAttribute('title', pack.name)
 
   for (const width of [600, 667, 749, 750, 768, 899, 900]) {
     for (const height of [375, 800]) {
       await page.setViewportSize({ width, height })
+      await expect(label).toBeVisible()
+      await expect(label).toHaveAttribute('title', pack.name)
       const layout = await header.evaluate((element, packName) => {
         const label = Array.from(element.querySelectorAll('[title]')).find(item => item.getAttribute('title') === packName)!
         const title = element.querySelector('h1')!

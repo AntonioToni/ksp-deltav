@@ -1,3 +1,4 @@
+import { openSignalSimulation } from './helpers/signalGeometry'
 import { expect, test, type Page } from '@playwright/test'
 import { buildPlanningFixture } from './fixtures/planningBundle'
 import type {} from './fixtures/planningWorkspace'
@@ -97,7 +98,7 @@ test('keeps restored relay loadouts attached to their instances during reorder a
 async function showSimulation(page: Page) {
   await dialog(page).getByRole('button', { name: 'Advanced', exact: true }).click()
   await tab(page, 'Signals')
-  await dialog(page).getByText('Simulate specific orbital positions', { exact: true }).click()
+  await openSignalSimulation(page)
 }
 
 test('restores unfinished calendar fields and reconciles calendar and UT edits', async ({ page }) => {

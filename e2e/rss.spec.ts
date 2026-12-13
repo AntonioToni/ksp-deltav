@@ -1,3 +1,4 @@
+import { openAbout } from './helpers/about'
 import { breakdownDisclosure, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { missionMode, missionModeButton } from './helpers/missionMode'
@@ -196,7 +197,7 @@ test('retains the Earth RSS hub while offering direct alternatives and RSS-speci
   const edges = await page.locator('[data-route-edge="true"]').evaluateAll(elements => elements.map(element => element.getAttribute('data-edge-id')))
   expect(edges).toEqual(['direct:rss:mars:orbit->rss:venus:orbit'])
 
-  await page.getByRole('button', { name: 'Model assumptions and data sources', exact: true }).click()
+  await openAbout(page)
   const info = page.getByRole('dialog')
   await expect(info).toContainText(rssPack.description)
   await expect(info).toContainText('Earth')
@@ -303,7 +304,7 @@ for (const viewport of [
     if (viewport.width === 320) {
       await packButton(page, 'OPM').click()
       await assertSettingsVisible(page)
-      const infoButton = page.getByRole('button', { name: 'Model assumptions and data sources', exact: true })
+      const infoButton = page.getByRole('button', { name: 'More options', exact: true })
       await expect(infoButton).toBeInViewport({ ratio: 1 })
       const noticeBounds = await infoButton.boundingBox()
       const packBounds = await page.getByRole('group', { name: 'Planet pack', exact: true }).boundingBox()
@@ -312,7 +313,7 @@ for (const viewport of [
       if (noticeBounds && packBounds) {
         expect(noticeBounds.y >= packBounds.y + packBounds.height || noticeBounds.y + noticeBounds.height <= packBounds.y).toBe(true)
       }
-      await infoButton.click()
+      await openAbout(page)
       const sources = page.getByRole('dialog', { name: 'About these estimates', exact: true })
       await expect(sources.getByText('Calculated estimates', { exact: true })).toBeInViewport({ ratio: 1 })
       await sources.getByRole('button', { name: 'Close', exact: true }).click()

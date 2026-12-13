@@ -9,7 +9,7 @@ function changeField<T, K extends keyof T>(previous: T, field: K, action: SetSta
   return Object.is(next, current) ? previous : { ...previous, [field]: next }
 }
 
-export function usePlanningSlice<K extends PlanningSlice>(store: PlanningStore, key: K, initialize: () => Slice<K>) {
+export function usePlanningSlice<K extends PlanningSlice>(store: PlanningStore, key: K, initialize: () => Slice<K>, publish = true) {
   const value = useSyncExternalStore(store.subscribe, () => store.getState()[key])
   const [seed] = useState(() => store.getState()[key] ?? initialize())
   const session = store.getSession()
@@ -18,7 +18,7 @@ export function usePlanningSlice<K extends PlanningSlice>(store: PlanningStore, 
   }, [store, key, seed, session])
 
   // First visits publish the seed once. A previously restored slice always wins.
-  useLayoutEffect(() => { update(previous => previous) }, [update])
+  useLayoutEffect(() => { if (publish) update(previous => previous) }, [update, publish])
 
   const fields = useMemo(() => {
     function setter<F extends keyof Slice<K>>(field: F) {
