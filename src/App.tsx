@@ -588,7 +588,7 @@ function PlanningWorkspace({ incoming, onImport, getPersistence, store, customPa
   </Box>
 
   const mapNotice = !showRelays && notice
-  const mapRows = `${mapNotice ? 'auto ' : ''}minmax(0, 1fr) auto`
+  const mapRows = 'minmax(0, 1fr) auto'
   return (
     <Box sx={{ width: '100%', height: '100dvh', display: 'grid', gridTemplateRows: `52px ${mapRows}`, overflow: 'hidden', '@media (max-height: 500px)': { gridTemplateRows: `42px ${mapRows}` },
       [phoneStyles]: { gridTemplateRows: `48px ${mapRows}` },
@@ -685,10 +685,9 @@ function PlanningWorkspace({ incoming, onImport, getPersistence, store, customPa
         </Box>
       </Box>
 
-      {mapNotice && <Box sx={{ maxHeight: '30dvh', overflow: 'auto', mx: 'auto', width: 'min(100%, 640px)' }}>{mapNotice}</Box>}
       <Box component="main" aria-label="Interactive Delta-V map" sx={{ minHeight: 0, minWidth: 0, overflow: 'hidden', position: 'relative' }}>
         <SpaceBackground />
-        <DeltaVMap key={pack.id} pack={displayPack} startId={startId} endId={endId} waypointIds={waypointIds} focusNodeId={mapFocusNodeId} route={route} adjustments={adjustments} enabledAerobraking={enabledAerobraking} appliedAerobraking={appliedAerobraking} relayPlannerOpen={showRelays} onSelect={selectNode} />
+        <DeltaVMap key={pack.id} pack={displayPack} startId={startId} endId={endId} waypointIds={waypointIds} focusNodeId={mapFocusNodeId} route={route} adjustments={adjustments} enabledAerobraking={enabledAerobraking} appliedAerobraking={appliedAerobraking} relayPlannerOpen={showRelays} notice={mapNotice} onSelect={selectNode} />
       </Box>
 
       <Box component="footer" sx={{ bgcolor: 'background.paper', borderTop: '1px solid', borderColor: 'divider', minWidth: 0 }}>

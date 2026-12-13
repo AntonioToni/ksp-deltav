@@ -724,7 +724,12 @@ export default function RelayPlannerDialog({ initialTab, store, open, pack, init
       pl: 'env(safe-area-inset-left)', pr: 'env(safe-area-inset-right)',
     },
   } }}>
-    {notice && <Box sx={{ flexShrink: 0, m: 1 }}>{notice}</Box>}
+    {notice && <Box sx={{
+      flexShrink: 0, mx: 1, mt: 1,
+      '& .MuiAlert-root': { py: .25 },
+      '& .MuiAlert-message': { py: .5, minWidth: 0, overflowWrap: 'anywhere' },
+      '& .MuiButton-root': { minHeight: 36, [phoneSheet]: { minHeight: 44 } },
+    }}>{notice}</Box>}
     {opened && <ThemeProvider theme={relayPlannerTheme}>
       <RelayOverlayScope active={open}>
         <RelayContent initialTab={initialTab} store={store} open={open} pack={pack} initialBodyId={initialBodyId} onPlans={onPlans} onClose={onClose} />
