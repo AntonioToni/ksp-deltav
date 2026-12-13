@@ -2,14 +2,28 @@
 
 **PR 02 · 13 December 2026 · [#93](https://github.com/AntonioToni/ksp-deltav/issues/93) · [#112](https://github.com/AntonioToni/ksp-deltav/issues/112)**
 
-**Decision C — NO-GO for production.** A browser can speak the released
-protocol directly over loopback. Three Linux browsers did so even from a
-trusted *local* HTTPS page. The decisive problem is what permission means.
-Once kRPC admits a client, that client can invoke writable procedures as
-well as reads. Stock kRPC 0.8.0 has no independently enforced telemetry-only
-role. A compromised script at an approved origin would share that authority.
-Keep the site offline from KSP and leave its CSP unchanged. Real-game
-measurements would still be useful, but cannot repair this authorization gap.
+**Maintainer decision — conditional approval to pursue direct integration.**
+The maintainer reviewed this research and approved Option D from the
+follow-up review. Direct browser-to-kRPC WebSockets are the primary v2.0.0
+transport. Three Linux browsers connected from local HTTP and trusted local
+HTTPS to the released kRPC core with synthetic data. Once kRPC admits a
+client, that client can invoke writes. A compromised script at an approved
+origin could exercise that authority.
+
+The maintainer accepts the absence of a server-enforced read-only role for
+this optional single-player planning tool. The planner must request reads
+only through a reviewed procedure allowlist and disclose that kRPC grants
+broader permissions. Connections require a user action, a numeric loopback
+endpoint, a restricted origin list, one-time in-game approval and clear
+disconnect controls. Process observations locally and keep saved plans and
+standalone workflows independent. Upstream read-only permissions would be
+an improvement. The approved roadmap has no dependency on that improvement,
+a companion application or a custom mod.
+
+PR 02 can merge after ordinary review and CI. Public activation requires
+successful supported-browser, real-game telemetry, orbital accuracy and
+lifecycle validation alongside the required connection and application
+safeguards.
 
 ## Evidence and gates
 
@@ -27,7 +41,7 @@ Each marker below applies to the claim or group it accompanies.
 | --- | --- | --- |
 | Protocol | PASS | B/F — Official JS and actual 0.8.0 core negotiated v2, discovered services and exchanged calls. F — stream updates and teardown. |
 | Browser | PENDING | B — local origins work over IPv4 with the research policy. Deployed connection rules block this. P — public-to-loopback permission flow, Windows and Safari. |
-| Security | FAIL | S/F — exact origins and individual approval are available. No server-enforced read-only subset. |
+| Security and authorization | ACCEPTED LIMITATION | S/F — exact origins and individual approval are available. The maintainer accepts the absence of a server-enforced read-only subset. P — review the production procedure allowlist and verify approval, refusal and revocation in KSP. |
 | Locality | PASS | B/F/S — literal loopback listeners and direct socket. No game-data relay, uploads or credentials. Applies to this experiment. |
 | Telemetry | PENDING | S/B — APIs and synthetic values. P — actual game, unloaded vessels, saves and mod compatibility. |
 | Orbital accuracy | PENDING | S/F — basis and hierarchy tests. P — absolute orientation, skew and residuals in flight. |
@@ -320,6 +334,36 @@ physics costs. Browser resource use and game impact are **P**.
 
 ## Reproduce on Windows
 
+### Initial verification in a disposable game
+
+Use KSP **1.12.5.3190**, kRPC **0.8.0** and Node **24 LTS**. Start with
+local HTTP and one disposable Stock save. Repeat the connection and reads
+in actual Chrome, Edge and Firefox with their normal security settings.
+
+1. Install kRPC via CKAN or the verified release ZIP in a separate KSP
+   copy. Follow the [disposable game setup](#disposable-game-only--p) to
+   turn off auto-start and auto-accept before starting the listener.
+2. Start only Protobuf over WebSockets at `127.0.0.1:50001`. Allow exactly
+   `http://127.0.0.1:4179`. Verify the listening address and owning process.
+3. Run the checkout commands below, then `node serve.mjs --game` from
+   `research/krpc`. Open `http://127.0.0.1:4179/` in each browser in turn.
+4. Click **Connect** and approve **Planner research** once in KSP. Verify
+   the reported server version, UT, body list and vessel inventory. Select
+   a handle and confirm its name and parent body match the expected vessel.
+5. Check the selected vessel position against its orbit. For a Mun orbiter,
+   compare its Mun-centered distance and position in the Kerbin frame.
+   Record the UT bracket and raw vectors for later numerical comparison.
+6. Use the KSP UI to pause, resume, warp and quickload to earlier UT.
+   Observe whether samples freeze, advance or invalidate. Test **Disconnect**
+   in the probe, then reconnect and stop the kRPC listener in KSP. Check
+   that old positions disappear and a fresh connection requires a click.
+
+Record browser versions and outcomes locally. These checks are an initial
+pass. The [extended release matrix](#extended-release-validation--p) covers
+trusted and public HTTPS, detailed orbital residuals and sustained operation.
+
+### Checkout and local test setup
+
 Use a fresh checkout, Node 24 LTS and PowerShell. All commands below run
 from `research/krpc` after this block. Only the optional simulator needs
 the .NET 10 SDK. Nothing here needs deployment credentials. The harness
@@ -327,11 +371,17 @@ bundles only into memory, binds to 127.0.0.1, serves four fixed resources
 and never forwards traffic. Do not publish or tunnel it.
 
 ```powershell
-git clone --branch research/v2-krpc-direct-feasibility --single-branch https://github.com/AntonioToni/ksp-deltav.git krpc-study
-Set-Location krpc-study/research/krpc
+git clone --no-checkout https://github.com/AntonioToni/ksp-deltav.git krpc-study
+Set-Location krpc-study
+git fetch origin refs/pull/116/head
+git switch --detach FETCH_HEAD
+Set-Location research/krpc
 npm ci --ignore-scripts
 npm test
 ```
+
+The PR ref remains available after the research branch is deleted. After
+merge, a development checkout containing PR #116 also includes the harness.
 
 ### Verify the release and prepare the optional test server
 
@@ -443,7 +493,7 @@ KRPCConfiguration
    reconnect deliberately. Stop, remove the origin, restart and verify
    refusal. Close both listener and page server when done.
 
-### Outstanding manual matrix · P
+### Extended release validation · P
 
 - Repeat H and T with actual Chrome, Edge and Firefox on Windows, first
   with the fixture, then with the disposable game. Repeat on genuine Safari
@@ -505,13 +555,16 @@ explicit user action.
   [reference resolver](../../src/data/planetaryReferences.ts). Observed
   physical data cannot establish reviewed transfer costs.
 
-Keep PRs 14, 15 and the live portion of 20 gated. First ask whether upstream
-can enforce a default-deny read profile across every dispatch route with
-revocable authorization. Otherwise seek maintainer review before considering
-a loopback companion (extra installation and update burden, must own the
-privileged channel) or a telemetry-only mod (smaller exposed surface,
-per-game maintenance). Offline reference import loses live updates. None
-of these alternatives is implemented.
+PR 14 implements the direct provider behind the transport-independent
+interface. Review its telemetry procedure allowlist and surface this
+disclosure at connection time: “The planner only requests telemetry.
+kRPC does not limit approved clients to read-only access.” Validate browser
+permissions, real-game data, frame accuracy and lifecycle before public
+activation. PR 15 and the live portion of PR 20 depend on that validated
+provider. PRs 03–13 and other independent work can proceed while game
+testing is pending. The separate local companion and telemetry-only mod
+options would add installation or maintenance costs and are outside the
+approved direction. Offline reference import is independent of live updates.
 
 ## Regression and isolation · F
 

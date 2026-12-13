@@ -20,7 +20,7 @@ results first and verify keyboard, touch and responsive behavior before sign-off
 | PR and objective | Owner · prerequisites | Scope | Validation | Complete when |
 | --- | --- | --- | --- | --- |
 | 01 Establish development foundations | #112 · verified v1.3.0 | Integration branch, CI, preview boundaries, contracts and frozen fixtures | Compare release assets, run regression and deployment checks, observe first PR events | Reproducible baseline and protection/publication prerequisites are recorded. Verify external gates before feature merges. |
-| 02 Decide direct kRPC feasibility | [#93](https://github.com/AntonioToni/ksp-deltav/issues/93) · 01, parallel with 03–05 | Isolated prototype and version, protocol, license and browser matrix | Real game, HTTPS loopback, explicit approval, exact origin, enforceable read-only limits, UT/frames, warp, transitions, loss and load | Reviewed evidence supports go/no-go, with unsupported cases and overhead recorded. No production activation. |
+| 02 Decide direct kRPC feasibility | [#93](https://github.com/AntonioToni/ksp-deltav/issues/93) · 01, parallel with 03–05 | Isolated prototype and version, protocol, license and browser matrix | Record loopback and authorization evidence, accepted permission limitation and pending real-game tests | [Reviewed decision](research/KRPC_DIRECT_FEASIBILITY.md) approves direct development conditionally. PRs 03–13 and other independent work can continue. |
 
 ## Phase 2 — Shared planning services
 
@@ -52,7 +52,7 @@ results first and verify keyboard, touch and responsive behavior before sign-off
 | --- | --- | --- | --- | --- |
 | 12 Migrate Signals | [#90](https://github.com/AntonioToni/ksp-deltav/issues/90) · 04–07 | Full page with existing endpoints, graphs, geometry modes, relays and results | Phase/date, manual distance, overrides, multi-hop direction, blockage and Kerbalism regressions | All prior inputs, modes and numeric outputs survive navigation and sharing. |
 | 13 Make orbital inspection interactive | #90 · 12 | 2D projection, time controls and graphs. Include hypothetical vessel endpoints only where validated. | Compare positions and links with 3D results. Exercise large systems, interaction latency and accessible controls. | Inspection agrees with engine outputs and leaves unrelated plans intact. |
-| 14 Connect an authorized provider, conditional | #93 · successful 02, 05 | Reviewed transport, permission lifecycle, compatibility and security hardening | Repeat real-game matrix including denial, revocation, stale sessions and offline startup | Only approved compatible sessions supply verified read-only observations. |
+| 14 Implement the direct kRPC provider | #93 · 02, 05 | Explicit loopback connection, exact origins, manual approval, local processing, reviewed read procedure allowlist and permission disclosure | Verify browser, real-game telemetry, orbital accuracy, denial, revocation, stale sessions and offline startup | Validated provider for PR 15 and live PR 20. Public activation requires release validation. |
 | 15 Inspect live Signals, conditional | #90, #93 · 13–14 | Live UT, body/vessel discovery, selected positions and provenance | Frame comparisons, save changes, missing values, manual fallback and explicit snapshot copy | Compatible positions are distinguishable from estimates. No implicit plan writes occur. |
 
 ## Phase 6 — Body reference
@@ -87,8 +87,9 @@ results first and verify keyboard, touch and responsive behavior before sign-off
   forecasting, automatic map generation or pricing, campaign URL sharing,
   global/polar constellation optimization and automatic interplanetary routing.
 - **Excluded** — game control, centralized telemetry relay and weakening
-  browser protections. A local companion requires a failed direct gate and
-  explicit review. Standalone planning remains available for any outcome.
+  browser protections. Direct browser-to-kRPC is the approved transport.
+  A companion app or custom telemetry mod is outside the current plan.
+  Standalone planning remains available for any outcome.
 
 ## Release gates
 
@@ -102,7 +103,9 @@ results first and verify keyboard, touch and responsive behavior before sign-off
    reduced motion, realistic desktop/mobile beta and RC layouts, and preview
    isolation. Verify working, named and portable recovery across tabs, rollback
    to v1.3.x and subsequent forward recovery with newer data preserved.
-4. Gate public game access on real-game security and browser evidence. If it
-   fails, review scope and transport with the maintainer. Never silently enable
-   a fallback. Complete documentation, privacy, accessibility and performance
-   review before the release PR is approved.
+4. Gate public activation on supported-browser, real-game telemetry, orbital
+   accuracy and lifecycle validation. Verify application-level read-only
+   operation, authorization and local processing. The maintainer accepts
+   the absence of kRPC-enforced read-only permissions. Review any failed
+   required gate with the maintainer. Complete documentation, privacy,
+   accessibility and performance review before the release PR is approved.
