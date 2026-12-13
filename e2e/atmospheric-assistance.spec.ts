@@ -461,7 +461,7 @@ for (const viewport of [
     expect(geometry).toHaveLength(50)
     expect(geometry.every(Boolean)).toBe(true)
     await pageFits(page)
-    const favicon = page.locator('link[rel="icon"]')
+    const favicon = page.locator('link[rel="icon"][type="image/svg+xml"]')
     const path = await favicon.getAttribute('href')
     expect(path).toBeTruthy()
     const response = await page.request.get(new URL(path!, page.url()).href)
