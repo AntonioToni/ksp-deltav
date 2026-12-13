@@ -99,8 +99,8 @@ dependency updates or grant Dependabot deployment credentials.
 
 ## Native preview lifecycle
 
-PR validation uses read-only permissions. Only eligible same-repository PRs
-publish native Cloudflare previews. The trusted
+PR validation uses read-only permissions. Only same-repository PRs targeting
+`main` or `develop/v2.0.0` are eligible for native Cloudflare previews. The trusted
 [publisher](../.github/workflows/cloudflare-pr-publish.yml) validates the current
 PR, workflow and artifact provenance, archive contents and preview response
 policy. The archive is treated as static data, never executed as PR code in a
@@ -127,8 +127,41 @@ Native previews have distinct HTTPS origins, restrictive response headers,
 noindex and isolated local storage. They are public review links, not private
 staging environments. Successful publication is verified before the preview
 comment is updated. Failed builds leave the previous preview intact.
-Closing or merging an eligible PR triggers cleanup; the maintainer can
-reconcile the current state if automatic cleanup fails.
+
+### Verify publication and cleanup
+
+On GitHub.com the [closed event](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request_target)
+matches the PR target through `branches` and runs in the default branch
+context. Both a merge and an unmerged close should therefore reach trusted
+`main`. Keep the main ref guard, pinned checkouts and main-only environment
+restriction even if an event is skipped. Confirm both paths live after rollout.
+
+1. Open a same-repository PR into `develop/v2.0.0` with a unique source
+   branch and current base. Confirm **Validate Cloudflare preview build**
+   tests the GitHub merge commit and uploads one unexpired artifact named
+   `cloudflare-preview-pr-<number>-<head SHA>-<attempt>`. A retarget alone
+   does not request a fresh build. Synchronize a new head after retargeting
+   or advancing the base.
+2. Check **Publish Cloudflare Worker preview** runs from `main` via
+   `workflow_run`. Verify the build run, attempt, PR, source and ordered
+   base/head parents, archive checksum, site digest and live smoke checks.
+   Expect one bot comment linking to the current build and the native
+   `pr-<number>-ksp-deltav` host. Compare its `/deployment.json` with the
+   tested receipt. Check noindex, no-store, CSP `connect-src 'none'`,
+   production canonicals and the `ksp-deltav:preview:pr-<number>:` namespace.
+   Confirm the development event started no production deployment.
+3. Check an unmerged close, a reopen and a subsequent normal reviewed merge.
+   On each close, verify the `pull_request_target` run on `main`, the removal
+   comment and absence of the named preview in Cloudflare. Reopening should
+   rebuild the preview. Queued work reads the current PR state and rechecks
+   it before updating Cloudflare and the comment.
+4. If a run is missing, skipped or failed, choose **Actions → Publish
+   Cloudflare Worker preview → Run workflow**, select **main**, enter the
+   PR number in `pr_number` and run it. Check the same evidence again.
+   An eligible closed PR requests deletion. An open one needs a validated
+   build for its current commits. Ambiguous associations and unsupported
+   bases are ineligible. Close and verify removal before moving an existing
+   preview to an unsupported base.
 
 ## v2 integration
 
@@ -143,76 +176,33 @@ cannot establish that these protections are active.
 | Push to main or manual production run on main | Existing repository, ref, enablement, full regression, protected environment, current-main and workflow-state gates apply. Deploy the verified version and compare the live receipt. |
 | Preview reconciliation | Trusted main only, enabled separately, serialized per PR with no in-progress cancellation. Uses only the preview environment. The main copy of the publisher determines supported PR bases. |
 
-Inspect both environment branch restrictions in step 2 of the preview
-checklist **before** protecting another branch. If either permits all protected
-branches, have the maintainer review and restrict it to main first.
+### Branch checks and synchronization
 
-### GitHub checklist before feature merges
+Both branches are protected and require **Application regression** and
+**validate**. Keep PR and up-to-date branch requirements in place. The
+regression aggregate accounts for the intentionally skipped shards in focused
+runs. GitHub-managed CodeQL covers Actions and JavaScript/TypeScript. On
+infrastructure PRs, apply `full-regression` and verify all four browser
+shards, both required checks and both CodeQL analyses against the current PR.
 
-1. In **Settings → Branches**, add a protection rule for the exact branch
-   `develop/v2.0.0` or use an active branch ruleset targeting that exact ref.
-   Require a PR, matching review/approval controls after checking the actual
-   main settings, passing status checks and an up-to-date branch. Disallow
-   force pushes and deletion. Keep existing main restrictions and bypass
-   policy intact. A rule covering only the default branch leaves integration
-   unprotected.
-2. Select **Application regression** and **validate** from GitHub Actions
-   once the checks have reported. Require the aggregate instead of individual
-   shards because focused runs intentionally skip the second shards. In
-   **Settings → Actions → General**, retain approved actions, read-only
-   defaults and the existing narrow publisher event exception. Leave
-   Dependabot targeting the default branch and automatic merge disabled.
-3. Under **Settings → Code security → Code scanning**, verify CodeQL default
-   setup includes Actions and JavaScript/TypeScript. The release used
-   GitHub-managed analysis with no repository CodeQL workflow. Confirm
-   protection includes the new branch and check for both analyses on a
-   fresh PR event. If missing, inspect default-setup coverage and policy
-   before accepting a merge. Do not silently substitute lint or enable a
-   conflicting second setup.
-4. For the first PR, verify the **base**, latest head and GitHub merge SHA.
-   Ordinary `pull_request` workflows use the merge ref, which can include
-   the new branch filters even before integration has them. Confirm both
-   runs in Actions. Add `full-regression` and check for both shards per
-   project on the current run. Label changes restart regression only.
-   If a run is missing, resolve conflicts or policy restrictions and reopen
-   the PR or synchronize a new head. Check the actual results before merging.
-   A manual production dispatch cannot validate a PR.
+To synchronize, create a branch from current `develop/v2.0.0`, merge current
+`main` into it, and open a reviewed PR back to development. Use **Create a
+merge commit** on GitHub so that the reviewed main commit remains an ancestor
+of development. Squash and rebase merging discard that ancestry.
 
-### Native preview activation and cleanup
+### Development previews
 
-The v1.3.0 publisher on main only accepts main-based PRs. Merging this
-foundation into development alone **cannot enable public v2 previews**.
-The unprivileged workflow still builds, stamps, smoke tests and packages
-the isolated preview for same-repository PRs. Use local Wrangler for review
-until activation. A successful build or skipped publisher proves no live URL.
+The trusted publisher on `main` supports both bases after
+[PR #114](https://github.com/AntonioToni/ksp-deltav/pull/114). Follow the
+[publication and cleanup procedure](#verify-publication-and-cleanup) to
+confirm live results. The preview build check covers the artifact only.
+New HTML paths or assets can require a reviewed validator update on main.
 
-1. For native development links, submit the isolated publisher change
-   (`cloudflare-pr-publish.yml`, `cloudflare-ci.mjs`, `deployment-core.mjs`
-   and their tests) through a **separate reviewed infrastructure PR into
-   main**. Keep the existing workflow name and ID. This is a main change
-   subject to the normal production pipeline. Do not run privileged scripts
-   from development, a PR head or an artifact.
-2. In **Settings → Environments**, verify `cloudflare-preview` and
-   `cloudflare-production` each permit only the selected branch `main`,
-   with separate credentials and existing approval rules. A generic
-   “protected branches” restriction would admit a newly protected branch.
-   Verify the existing preview enable flag and the existing parent Worker,
-   native preview support and disabled production workers.dev alias. Do
-   not expand token scope, routes, DNS, event permissions or CSP.
-3. Rebuild an eligible same-repository PR with a current base. The trusted
-   publisher validates workflow, PR, run, attempt, repository, merge parents,
-   archive digest, static contents and current base/head. Ambiguous heads
-   require separate source branches. Confirm the `pr-<number>` native
-   workers.dev URL, live receipt, headers, browser checks and single bot
-   comment. Confirm there is no production deployment for the development
-   event. New HTML paths or assets can require prior trusted validator work.
-4. On close or merge, verify the metadata-only close run actually executes
-   on trusted main and removes the preview. If policy or ref handling
-   skips cleanup, use **Actions → Publish Cloudflare Worker preview → Run
-   workflow**, choose **main** and enter the PR number. Verify the removal
-   comment and absence in Cloudflare. Reconcile open PRs the same way after
-   activation if a current artifact exists. Never relax the main guard to
-   make a close event run.
+In **Settings → Environments**, keep `cloudflare-preview` and
+`cloudflare-production` restricted to the selected branch `main`, with
+separate credentials and their existing approval rules. Allowing all protected
+branches would also admit development. Keep production approval manual and
+preview publication automated through the trusted publisher.
 
 A persistent integration preview could help cross-feature review, but it
 would need its own identity, isolated storage namespace, publication trigger,
