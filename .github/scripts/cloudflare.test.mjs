@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { artifactName, assetLimit, downloadSnapshot, inspectSite, verifySite } from './cloudflare-build.mjs'
-import { choosePreviewRun, deployProductionVersion, discoverPreviewRun, isCurrent, previewUrl, productionOrigin, sameRepository, uploadedVersion, retryReceiptVerification, verifyPreviewReceipt, verifyProductionReceipt } from './cloudflare-ci.mjs'
+import { choosePreviewRun, deployProductionVersion, discoverPreviewRun, isCurrent, requestNumber, previewUrl, productionOrigin, sameRepository, uploadedVersion, retryReceiptVerification, verifyPreviewReceipt, verifyProductionReceipt } from './cloudflare-ci.mjs'
 import { DEPLOYMENT_HEAD_SLOT, deploymentHeaders, deploymentHtml, resolveDeploymentContext, SECURITY_TXT } from '../../src/build/deployment.ts'
 
 const current = 'a'.repeat(40), prior = 'b'.repeat(40)
@@ -238,8 +238,40 @@ test('rejects a stale or ineligible live attempt without selecting an older list
   }
 })
 
+const development = { ...pr, base: { ...pr.base, ref: 'develop/v2.0.0', sha: prior } }
+const trustedContext = { repo: { owner: 'AntonioToni', repo: 'ksp-deltav' }, ref: 'refs/heads/main' }
+
+test('resolves development builds and close metadata only from trusted main, without guessing between bases', async () => {
+  async function resolve(payload, listed = [], context = trustedContext) {
+    const github = {
+      rest: { actions: { getWorkflow: async () => ({ data: { id: run.workflow_id } }) }, pulls: {} },
+      paginate: async (_, query) => {
+        assert.equal(query.head, 'AntonioToni:feature')
+        assert.equal(query.state, 'open')
+        assert.equal(query.base, undefined)
+        return listed
+      },
+    }
+    let number
+    const core = { setOutput: (key, value) => { assert.equal(key, 'number'); number = value } }
+    const eventName = payload.action ? 'pull_request_target' : 'workflow_run'
+    await requestNumber({ github, core, context: { ...context, eventName, payload } })
+    return number
+  }
+  const close = { action: 'closed', pull_request: development }
+  const linked = { ...run, pull_requests: [development] }
+  assert.equal(await resolve(close), pr.number)
+  assert.equal(await resolve({ workflow_run: linked }), pr.number)
+  assert.equal(await resolve({ workflow_run: run }, [development]), pr.number)
+  assert.equal(await resolve({ workflow_run: run }, [development, { ...pr, number: 10 }]), undefined)
+  assert.equal(await resolve({ workflow_run: { ...run, head_sha: prior } }, [development]), undefined)
+  assert.equal(choosePreviewRun([linked], 4, repository, development), linked)
+  assert.equal(choosePreviewRun([linked], 4, repository, pr), undefined)
+  await assert.rejects(resolve(close, [], { ...trustedContext, ref: 'refs/heads/develop/v2.0.0' }), /trusted main/)
+})
+
 test('checks latest main and PR state before serialized deployment or cleanup', async () => {
-  const context = { repo: { owner: 'AntonioToni', repo: 'ksp-deltav' }, ref: 'refs/heads/main' }
+  const context = trustedContext
   let pull = pr
   const github = { rest: { repos: { get: async () => ({ data: repository }), getBranch: async () => ({ data: { commit: { sha: current } } }) },
     pulls: { get: async () => ({ data: pull }) } } }
@@ -247,6 +279,13 @@ test('checks latest main and PR state before serialized deployment or cleanup', 
   assert.equal(await isCurrent({ github, context }, 'production', prior), false)
   assert.equal(await isCurrent({ github, context }, 'preview', prior, 9), false)
   assert.equal(await isCurrent({ github, context }, 'cleanup', '', 9), false)
+  pull = development
+  assert.equal(await isCurrent({ github, context }, 'preview', current, 9, prior), true)
+  assert.equal(await isCurrent({ github, context }, 'preview', current, 9, current), false)
+  assert.equal(await isCurrent({ github, context }, 'preview', prior, 9, prior), false)
+  assert.equal(await isCurrent({ github, context }, 'cleanup', '', 9), false)
+  pull = { ...development, state: 'closed' }
+  assert.equal(await isCurrent({ github, context }, 'cleanup', '', 9), true)
   pull = { ...pr, state: 'closed' }
   assert.equal(await isCurrent({ github, context }, 'cleanup', '', 9), true)
   assert.equal(await isCurrent({ github, context }, 'preview', current, 9), false)
