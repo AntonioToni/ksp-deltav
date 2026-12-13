@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0 — Planning & Sharing (pending release)
+
+- Pick up where you left off after a reload. Save independent named plans and update them when you choose.
+- Share any combination of Mission, Network & Deployment and Signals by link or JSON. Export a custom system with its plan in one JSON file.
+- Preview a link or file before replacing your working plan. The planner opens the map, Network or Signals automatically and keeps your named copies.
+- Recover from conflicting edits in another tab. Shared planetary references and compatibility checks help prevent loading a plan against the wrong system.
+- Reach Plans and the overflow menu on small phones and review save warnings on the map or in CommNet.
+- Refresh the browser favicon and Apple touch icon with opaque PNGs.
+- Update Cloudflare development and deployment tooling to include the WebSocket memory exhaustion fix ([GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)).
+
 ## 1.2.1 — 10 December 2026
 
 - Make the Privacy section easier to read with consistent text styling. Shorten maneuver breakdown tooltips and accessible descriptions to clarify the source of each Delta-V estimate. [#96](https://github.com/AntonioToni/ksp-deltav/issues/96)

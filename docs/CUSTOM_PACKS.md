@@ -31,8 +31,23 @@ and imports do not fetch any listed source URL. Other browsers and devices have
 their own collections. Clearing site data removes saved packs. If storage is
 unavailable or full, the manager shows a message and the current session can
 still use the imported packs; export a copy before leaving. **Remove** deletes
-an entry immediately. Pack selection and mission selections are not saved
-between visits.
+an entry immediately. The working plan restores the selected system and mission
+after a successful save. Local plans reference the installed pack. Removing
+or replacing it can prevent reopening those plans until you reinstall a
+compatible copy. A session-only pack leaves the previous saved working plan intact.
+
+### Moving a plan with its pack
+
+Use **Plans → Share / Export → Export JSON** to include the whole custom pack
+(up to 1 MiB) with the selected inputs (1.5 MiB total). A pack export alone
+contains no plan. Custom plans cannot travel by link. Anyone with the file
+can read the pack, including its source information.
+
+On the other device choose **Plans → Import** and review the preview.
+Confirm installation if the pack is missing. A conflicting pack ID or a full
+collection can block installation. Back up affected plans and packs before
+making room. The pack may remain installed if saving the working plan fails.
+Keep the file until the save succeeds.
 
 ### Moving from GitHub Pages
 
@@ -145,7 +160,7 @@ capture and circularization costs with zero engine-burn Delta-V. Ascent and esca
 edges, airless-body costs, and bundled transfer costs stay unchanged. An arrow
 on a moon-return transfer does not discount that indivisible edge.
 
-These choices change the effective routing graph for the session; they do not
+These choices change the mission’s effective routing graph. They do not
 edit the imported pack or its exported JSON, and require no additional JSON
 fields. Imported packs start with their reference budgets and capture off;
 they receive no automatic Kerbin landing preset, even if they reuse Stock IDs.
@@ -232,11 +247,11 @@ Inputs must be finite and between 0 and 1,000,000 m/s. For a partially priced
 source pair, the allowance must cover both its known and unknown components.
 
 **Apply** commits the staged draft, while **Cancel** or Escape discards it.
-**Clear allowances** clears the draft until applied. Session allowances feed the
-route search before atmospheric choices and reserves; they do not rewrite the
-imported pack or its exported JSON. Mission **Clear** and page reload remove
-them. Pack switches retain an allowance only when its descriptor ID, endpoints,
-and directional maneuver kinds remain compatible.
+**Clear allowances** clears the draft until applied. Applied allowances feed the
+route search before atmospheric choices and reserves. They belong to the
+mission and leave pack exports unchanged. **Clear route** retains them.
+**New plan** resets them. Pack switches retain an allowance only when its
+descriptor ID, endpoints and directional maneuver kinds remain compatible.
 
 Optional `mapRegions` entries declare a unique `id` (`all` is reserved for the
 complete overview), display `label`, and a
@@ -250,7 +265,7 @@ whose endpoints are in different views are visible in the overview.
 For a complete example of these fields, export a reviewed Kcalbeloh
 configuration. Rename its top-level pack ID before importing your edited copy.
 The export retains the selected configuration's source costs, regions, and
-unpriced descriptors, without any allowances entered for the current session.
+unpriced descriptors, without any user-entered allowances.
 Wormholes-off exports omit both portal bodies and the wormhole connection;
 changing only the custom pack ID does not restore that absent topology.
 
@@ -286,7 +301,7 @@ installation, the action fills the four physical inputs for Network and
 Deployment and recalculates an automatic target altitude. You can edit the
 inputs or restore the preset. A manually entered target altitude stays in place.
 
-The choice and edits apply to that body for the current relay session. They
+The choice and edits apply to that body in the working plan. They
 leave the imported JSON and Delta-V routes unchanged. Signals still requires
 manual geometry or user-supplied orbital elements for imported packs. A local
 physical preset cannot supply a reviewed home orbit for Kerbalism calibration.

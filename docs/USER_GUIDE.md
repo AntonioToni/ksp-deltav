@@ -167,8 +167,9 @@ and a small working example.
 
 Choose **Plans** (the folder in the map header or the button at the bottom
 of CommNet) in either Basic or Advanced mode. The planner automatically
-saves one working configuration in this browser when local storage is
-available. You can save a partial route, a relay setup without a mission,
+saves one working plan in this browser’s IndexedDB and restores the last
+successful save on reload. It recalculates results from your inputs using
+the current engine. You can save a partial route, a relay setup without a mission,
 or unfinished inputs. Wait for the local save to finish before closing
 the tab.
 
@@ -188,8 +189,15 @@ If another tab changes a named plan, save your work separately or open
 the newer copy. If working autosave pauses, close Plans to review the
 warning before deciding which working copy to keep. To reopen a plan
 that needs a custom planet pack, install the original matching pack.
-Plans stay in this browser profile on this site. Clearing site data
-removes them.
+Plans stay in this browser profile on this device and site. There is no
+account or server sync. Export important plans before clearing site data.
+
+If a save fails, keep the tab open. You can keep editing and export valid
+sections even when storage is unavailable. Free space or close a blocking
+tab, then choose **Retry local save**. If the previous plan needs a different
+pack or planner version, restore that first. **Retry saved plan** tries to
+read it again. **Replace saved plan with this one** overwrites the browser’s
+working copy with this tab’s inputs.
 
 ### Share or import a plan
 
@@ -208,15 +216,19 @@ visited. You can share a partial mission or a relay setup on its own.
 Complete any flagged inputs or deselect their section. **Copy link** and
 **Export JSON** use the same selection and planetary system. The planner
 encodes the plan in your browser without uploading it or storing it on a server.
-Anyone with the link or file can read the included inputs. Links may remain
-in browser history.
+Anyone with the link or file can read and forward the included inputs.
+The plan follows the `#` in the URL. Browsers omit that fragment from normal
+HTTP requests, but page scripts, history and clipboard tools can see it.
+[Shared copies](PRIVACY.md) are unencrypted.
 Local plan names stay private to this browser. Links over 2,000 characters
 can be awkward to send. Use JSON if a link is cut short or exceeds 4,096
 characters or 128 KiB unpacked. Custom systems always use JSON, including
 the whole pack (1 MiB maximum) within the 1.5 MiB file limit.
 
 Open a link or choose **Plans → Import** for a plan file. Review the
-preview, then cancel or load. Loading starts an unnamed working copy.
+preview, then cancel or choose **Load plan**. An unsupported format or
+incompatible planetary configuration can prevent loading. A matching name
+alone does not establish compatibility. Loading starts an unnamed working copy.
 It replaces your inputs and omitted sections start with defaults. Save
 a copy of existing edits when prompted if you want to keep them. Named
 plans stay unchanged. A missing custom pack needs your permission to
@@ -320,10 +332,11 @@ connected hop whose rate data is missing. **Rotate relays** in **Relay
 geometry** updates the sample surface link independently. Start in **Basic**
 or choose **Advanced** for body edits and detailed settings. Switching views
 keeps your configuration; **View settings** reveals active Advanced settings
-while in Basic. Your browser can remember the view preference, while relay and
-signal inputs reset on reload. Closing the tool keeps your current Delta-V
-mission intact. Kcalbeloh planets and moons load their body data automatically
-with either base system and wormhole setting. In Advanced, **Restore preset**
+while in Basic. Your browser remembers the view separately from the working
+plan, which restores relay and signal inputs on reload when storage is available.
+Closing the tool keeps your Delta-V mission intact. Kcalbeloh planets and moons
+load their body data automatically with either base system and wormhole setting.
+In Advanced, **Restore preset**
 returns edited body data to the reference values. The
 [relay guide](RELAYS.md) explains the calculations and supported data.
 
