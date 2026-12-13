@@ -1,3 +1,4 @@
+import { openAbout } from './helpers/about'
 import { setBreakdown } from './helpers/breakdownDisclosure'
 import { openRelayHelpTopic, preferAdvancedRelayMode } from './helpers/relayMode'
 import { readFile } from 'node:fs/promises'
@@ -122,15 +123,14 @@ test('identifies flown Stock map figures and opens sources from the existing inf
   await setBreakdown(page, true)
   await expect(rows(page)).toHaveCount(4)
   await expect(basisRows(page, 'reference')).toHaveCount(4)
-  await button(page, 'Model assumptions and data sources').click()
+  await openAbout(page)
   await expect(info(page).getByRole('tab', { name: 'Sources & assumptions', exact: true })).toHaveAttribute('aria-selected', 'true')
   await topic(page, 'Data sources').click()
   await expect(info(page).getByRole('link')).not.toHaveCount(0)
 })
 
 test('opens the requested estimate tab and keeps privacy collapsed and keyboard accessible', async ({ page }) => {
-  const launcher = button(page, 'Model assumptions and data sources')
-  await launcher.click()
+  const launcher = await openAbout(page)
   const sourcesTab = info(page).getByRole('tab', { name: 'Sources & assumptions', exact: true })
   const sources = info(page).getByRole('tabpanel', { name: 'Sources & assumptions' })
   const privacyToggle = topic(page, 'Privacy')

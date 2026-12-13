@@ -1,3 +1,4 @@
+import { openAbout } from './helpers/about'
 import { setBreakdown } from './helpers/breakdownDisclosure'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
@@ -48,7 +49,8 @@ test('exposes modern parking altitudes above the affected atmospheres', async ({
 
 test('explains the analytic model and the atmospheric allowances behind the source notice', async ({ page }) => {
   const phone = page.viewportSize()!.width < 600
-  await button(page, phone ? 'Model assumptions and data sources' : 'Calculated estimates').click()
+  if (phone) await openAbout(page)
+  else await button(page, 'Calculated estimates').click()
   const info = page.getByRole('dialog', { name: 'About these estimates', exact: true })
   await expect(info).toBeVisible()
   if (phone) await expect(info.getByText('Calculated estimates', { exact: true })).toBeVisible()

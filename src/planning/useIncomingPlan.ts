@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { COMMNET_PATH, isCommnetPath } from '../build/plannerRoutes'
 import { appStorageKey } from '../build/runtime'
 import { CUSTOM_PACK_STORAGE_KEY } from '../utils/customPacks'
 import { readInstalledPacks } from './browserWorkingPlan'
@@ -23,6 +24,23 @@ function clearFragment(input: File | string) {
     const url = new URL(location.href)
     url.hash = ''
     history.replaceState(history.state, '', url)
+  }
+}
+
+// Set the route before the atomic replacement mounts the next workspace.
+// Only the accepted entry carries the recovery fragment, never its Back target.
+function routeAcceptedPlan({ plan: { sections } }: Preview) {
+  const commnet = isCommnetPath(location.pathname)
+  const suffix = location.search + location.hash
+  if (sections.includes('mission')) {
+    if (commnet) history.replaceState({ ...history.state, kspCommnetEntry: false, kspRelayTab: undefined }, '', '/' + suffix)
+    return
+  }
+  const kspRelayTab = sections.includes('relay') ? 'network' : 'signals'
+  if (commnet) history.replaceState({ ...history.state, kspRelayTab }, '')
+  else {
+    if (fragment()) history.replaceState(history.state, '', '/' + location.search)
+    history.pushState({ kspCommnetEntry: true, kspRelayTab }, '', COMMNET_PATH + suffix)
   }
 }
 
@@ -73,9 +91,10 @@ export function useIncomingPlan(store: PlanningStore, controller: React.RefObjec
         throw new Error(fresh.blocked ?? 'Planet packs changed. Reopen this plan to review it.')
       }
       if (!persistence || !valid() || !await persistence.verifyPreview() || !valid() || packs.current !== local) {
-        throw new Error('Local work changed. Cancel and review the saved working plan before loading.')
+        throw new Error('Local work changed. Review the current plan before loading.')
       }
       const custom = acceptedPack(fresh, installed)
+      routeAcceptedPlan(fresh)
       persistence.replace(fresh.state, custom)
       begin()
       // Retain the fragment through the actual transaction, including interrupted loads.

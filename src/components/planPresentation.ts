@@ -1,6 +1,7 @@
-import { builtInConfigurations } from '../data/planetPacks'
+import { getEffectiveDsnLevels, getRadioProfile, supportsOpmDsnExtension } from '../data/radioProfiles'
+import { builtInConfigurations, getBasePackId } from '../data/planetPacks'
 import type { PlanetPack } from '../types/planner'
-import type { SignalPlanning } from '../planning/state'
+import type { RadioPlanning, SignalPlanning } from '../planning/state'
 import { phoneSheetQuery } from '../responsive'
 import { surfaces } from '../theme'
 
@@ -24,6 +25,41 @@ export function systemLabel(pack: PlanetPack) {
     : pack.name
 }
 
-export function signalChain({ aId, bId, receivingEndpoint, relays }: SignalPlanning) {
-  return [receivingEndpoint === 'a' ? bId : aId, ...relays.map(row => row.bodyId), receivingEndpoint === 'a' ? aId : bId]
+const displayNumber = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 15 })
+
+export function quantity(value: string | undefined, unit: string) {
+  if (!value?.trim()) return 'Unset'
+  return Number.isFinite(Number(value)) ? `${displayNumber.format(Number(value))} ${unit}` : value
+}
+
+export function signalSummary(signals: SignalPlanning, pack: PlanetPack) {
+  const { aId, bId, receivingEndpoint, relays, geometry, manual, manualDistance } = signals
+  const planetary = geometry === 'actual' || geometry === 'reference'
+  const body = (id: string) => ({ id, name: pack.bodies.find(body => body.id === id)?.name ?? 'Unset' })
+  const a = planetary ? body(aId) : { id: undefined, name: 'Endpoint A' }
+  const b = planetary ? body(bId) : { id: undefined, name: 'Endpoint B' }
+  const [sender, receiver] = receivingEndpoint === 'a' ? [b, a] as const : [a, b] as const
+  // Manual modes specify a single pair. Retained relay choices cannot
+  // describe a calculated route until a planetary geometry is selected.
+  const chain = planetary ? [sender, ...relays.map(row => body(row.bodyId)), receiver] : [sender, receiver]
+  const description = geometry === 'manual-distance' ? `Distance · ${quantity(manualDistance, 'Gm')}`
+    : geometry === 'manual' ? `Orbits A ${quantity(manual.a, 'Gm')} · B ${quantity(manual.b, 'Gm')} · Center ${quantity(manual.center, 'km')}`
+      : undefined
+  return { chain, description, sender, receiver }
+}
+
+export function signalRadio(signals: SignalPlanning, radio: RadioPlanning, pack: PlanetPack) {
+  const profile = getRadioProfile(radio.radioId)
+  const count = signals.relays.length
+  const retained = count > 0 && (signals.geometry === 'manual' || signals.geometry === 'manual-distance')
+  const parts = [profile.name, `${count} ${retained ? 'retained ' : ''}${count === 1 ? 'relay' : 'relays'}`]
+  const dsn = [signals.savedADraft, signals.savedBDraft].find(draft => draft.selection.startsWith('dsn:'))?.selection.slice(4)
+  if (dsn) {
+    const extended = supportsOpmDsnExtension(profile) && radio.extendOpmDsn && getBasePackId(pack.id) === 'opm'
+    const modifier = extended || profile.pbc ? Number(radio.dsnModifier) : 1
+    const level = getEffectiveDsnLevels(profile, modifier, extended).find(item => item.id === (dsn === 'dsn4' && !extended ? 'dsn3' : dsn))
+    if (level) parts.push(level.name + (modifier === 1 ? '' : ` ×${modifier}`))
+    if (extended) parts.push('OPM extension')
+  }
+  return parts.join(' · ')
 }

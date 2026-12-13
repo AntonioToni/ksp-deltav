@@ -655,6 +655,25 @@ in-memory load. Refresh before that can offer the preview again. A JSON
 recipient must retain the original file. Back or Forward to another entry
 can leave a preview without accepting it.
 
+While previewing, a newer working revision in a clean tab goes through
+the ordinary restore validator and a second revision read. A notification
+alone never establishes a write baseline. An edit during validation, a
+missing record or an incompatible draft requires explicit review. If the
+change is first detected during acceptance, that acceptance stops and
+the refreshed preview needs a new decision. **Review local plan** keeps the
+incoming request above the remounted workspace. Save as protects a named
+copy. Explicit replacement of the browser copy commits the reviewed local
+inputs under the usual revision check while ordinary autosave stays gated.
+A pack storage change retires the preview and any pending confirmation.
+
+After validation and consent, the existing map and CommNet history entries
+select the destination before atomic replacement mounts the next workspace.
+A mission takes precedence over Network, then Signals. A Signals-only
+entry delays publishing the Network seed until that section is visited.
+The tab hint is local history state, outside the portable schema. A link
+opened from the map carries its fragment on the CommNet entry during the
+save, leaving a clean map entry for Back.
+
 Embedded packs pass the ordinary importer and the plan must validate
 against both embedded and matching installed data. A conflicting ID,
 full collection or unsafe local collection blocks installation. Installation

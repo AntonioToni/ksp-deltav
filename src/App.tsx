@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import {
-  Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Paper, Popper, Slider, Stack, Tab, Tabs,
+  Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Menu, MenuItem, Paper, Popper, Slider, Stack, Tab, Tabs,
   ToggleButton, ToggleButtonGroup, Tooltip, Typography, useMediaQuery,
 } from '@mui/material'
 import { flushSync } from 'react-dom'
@@ -20,6 +20,7 @@ import SatelliteAltRounded from '@mui/icons-material/SatelliteAltRounded'
 import FolderOutlined from '@mui/icons-material/FolderOutlined'
 import { paper as planPaper, planAction } from './components/planPresentation'
 import SavedPlansDialog from './components/SavedPlansDialog'
+import MoreVertRounded from '@mui/icons-material/MoreVertRounded'
 import GitHub from '@mui/icons-material/GitHub'
 import { defaultMission } from './planning/state'
 import { createPlanningStore, type PlanningStore } from './planning/store'
@@ -167,7 +168,7 @@ export default function App({ planningStore }: { planningStore?: PlanningStore }
   if (workingStatus.kind === 'loading') {
     return <Typography role="status" sx={{ p: 2, color: 'text.secondary' }}>Opening the planner…</Typography>
   }
-  const notice = workingStatus.kind === 'warning' || workingStatus.kind === 'recovery' || workingStatus.kind === 'conflict'
+  const notice = !incoming && (workingStatus.kind === 'warning' || workingStatus.kind === 'recovery' || workingStatus.kind === 'conflict')
     ? <WorkingPlanNotice status={workingStatus}
       onLoad={() => { void persistenceRef.current?.load() }}
       onKeep={() => persistenceRef.current?.keep()}
@@ -211,6 +212,8 @@ function PlanningWorkspace({ incoming, onImport, getPersistence, store, customPa
   const [showAtmosphere, setShowAtmosphere] = useState(false)
   const [atmosphereBodyId, setAtmosphereBodyId] = useState<string | null>(null)
   const [showRelays, setShowRelays] = useState(() => isCommnetPath(window.location.pathname))
+  const tabHint = showRelays ? history.state?.kspRelayTab : undefined
+  const initialRelayTab = tabHint === 'network' || tabHint === 'signals' ? tabHint : undefined
   const [deferRelay, setDeferRelay] = useState(!!incoming)
   if (deferRelay && !incoming) setDeferRelay(false)
   const planController = plans ?? (incoming && getPersistence())
@@ -237,6 +240,7 @@ function PlanningWorkspace({ incoming, onImport, getPersistence, store, customPa
   const [breakdownPage, setBreakdownPage] = useState(0)
   const [breakdown, setBreakdown] = useState<'closed' | 'open' | 'selecting-endpoint'>('closed')
   const showBreakdown = breakdown === 'open'
+  const [more, setMore] = useState<HTMLElement | null>(null)
   const [showInfo, setShowInfo] = useState(false)
   const [infoSection, setInfoSection] = useState<EstimateSection>('sources')
   const header = useRef<HTMLElement>(null)
@@ -634,10 +638,10 @@ function PlanningWorkspace({ incoming, onImport, getPersistence, store, customPa
               </Button>
             </Tooltip>
           </Box>
-          <Tooltip disableInteractive title="Saved plans">
+          <Tooltip disableInteractive title="Manage &amp; Share plans">
             <Button id="map-plans" aria-label="Plans" aria-haspopup="dialog" onClick={openPlans} sx={headerButton}>
               <FolderOutlined sx={{ fontSize: 18 }} />
-              <Box component="span" sx={{ display: { xs: 'none', md: 'inline' } }}>Plans</Box>
+              <Box component="span" sx={{ display: { xs: 'none', md: 'inline' }, '@media (min-width: 360px) and (max-width: 599px)': { display: 'inline' } }}>Plans</Box>
             </Button>
           </Tooltip>
           <Tooltip disableInteractive title="Plan relay networks and CommNet links">
@@ -654,18 +658,29 @@ function PlanningWorkspace({ incoming, onImport, getPersistence, store, customPa
               <Box component="span" sx={{ '@media (max-width: 389px)': { display: 'none' } }}>Relays</Box>
             </Button>
           </Tooltip>
-          <Tooltip disableInteractive title="GitHub project (opens in a new tab)">
-            <Button component="a" href="https://github.com/AntonioToni/ksp-deltav" target="_blank" rel="noopener noreferrer" aria-label="GitHub project (opens in a new tab)" sx={{ ...headerButton }}>
-              <GitHub sx={{ fontSize: 18 }} />
-              <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>GitHub</Box>
-            </Button>
-          </Tooltip>
-          <Typography variant="caption" color="text.secondary" aria-description={pack.name} title={pack.name} sx={{
-            display: { xs: 'none', sm: 'block' }, flexShrink: 1, minWidth: 0,
-            fontSize: { sm: 13, md: 14 }, fontWeight: 500, maxWidth: { sm: 140, md: 210 },
-            whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
-          }}>{pack.shortName ?? pack.name} - KSP 1</Typography>
-          <Tooltip disableInteractive title="About these estimates"><IconButton aria-label="Model assumptions and data sources" size="small" sx={{ width: 38, height: 38, [phoneStyles]: { width: 44, height: 44 } }} onClick={() => openInfo('sources')}><InfoOutlined sx={{ fontSize: 21, [landscapeStyles]: { fontSize: 20 } }} /></IconButton></Tooltip>
+          {phoneBreakdown ? <>
+            <IconButton aria-label="More options" aria-haspopup="menu" aria-expanded={!!more} aria-controls={more ? 'header-options' : undefined}
+              onClick={event => setMore(event.currentTarget)} sx={{ width: 44, height: 44 }}><MoreVertRounded /></IconButton>
+            <Menu anchorEl={more} open={!!more} onClose={() => setMore(null)}
+              slotProps={{ list: { id: 'header-options', 'aria-label': 'More options', sx: { '& .MuiMenuItem-root': { minHeight: 44, gap: 1.25, fontSize: 14 } } } }}>
+              <MenuItem onClick={() => { setMore(null); openInfo('sources') }}><InfoOutlined fontSize="small" />About</MenuItem>
+              <MenuItem component="a" href="https://github.com/AntonioToni/ksp-deltav" target="_blank" rel="noopener noreferrer"
+                aria-label="GitHub project (opens in a new tab)" onClick={() => setMore(null)}><GitHub fontSize="small" />GitHub</MenuItem>
+            </Menu>
+          </> : <>
+            <Tooltip disableInteractive title="GitHub project (opens in a new tab)">
+              <Button component="a" href="https://github.com/AntonioToni/ksp-deltav" target="_blank" rel="noopener noreferrer" aria-label="GitHub project (opens in a new tab)" sx={{ ...headerButton }}>
+                <GitHub sx={{ fontSize: 18 }} />
+                <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>GitHub</Box>
+              </Button>
+            </Tooltip>
+            <Typography variant="caption" color="text.secondary" aria-description={pack.name} title={pack.name} sx={{
+              display: { xs: 'none', sm: 'block' }, flexShrink: 1, minWidth: 0,
+              fontSize: { sm: 13, md: 14 }, fontWeight: 500, maxWidth: { sm: 140, md: 210 },
+              whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+            }}>{pack.shortName ?? pack.name} - KSP 1</Typography>
+            <Tooltip disableInteractive title="About these estimates"><IconButton aria-label="Model assumptions and data sources" size="small" sx={{ width: 38, height: 38, [phoneStyles]: { width: 44, height: 44 } }} onClick={() => openInfo('sources')}><InfoOutlined sx={{ fontSize: 21, [landscapeStyles]: { fontSize: 20 } }} /></IconButton></Tooltip>
+          </>}
         </Stack>
         </Box>
       </Box>
@@ -929,7 +944,7 @@ function PlanningWorkspace({ incoming, onImport, getPersistence, store, customPa
 
       <AtmosphereDialog open={showAtmosphere} pack={pack} plan={atmosphericPlan} isBuiltIn={!isCustomPack} initialBodyId={atmosphereBodyId} onApply={options => { setAtmosphericPlan(options); setShowAtmosphere(false); resetDetails() }} onClose={() => setShowAtmosphere(false)} />
 
-      <RelayPlannerDialog onPlans={openPlans} key={pack.id} store={store} open={showRelays && !deferRelay} pack={pack} initialBodyId={nodesById.get(endId ?? '')?.bodyId ?? pack.transferHubBodyId ?? null} onClose={closeRelays} onExited={restoreRelayFocus} notice={showRelays ? notice : undefined} />
+      <RelayPlannerDialog initialTab={initialRelayTab} onPlans={openPlans} key={pack.id} store={store} open={showRelays && !deferRelay} pack={pack} initialBodyId={nodesById.get(endId ?? '')?.bodyId ?? pack.transferHubBodyId ?? null} onClose={closeRelays} onExited={restoreRelayFocus} notice={showRelays ? notice : undefined} />
 
       {planController && <SavedPlansDialog key={incoming?.key ?? 'local'} local={customPackState} incoming={incoming} onImport={onImport}
         store={store} pack={pack} persistence={planController} onClose={() => setPlans(null)} />}

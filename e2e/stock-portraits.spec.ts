@@ -1,3 +1,4 @@
+import { openAbout } from './helpers/about'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { atmosphereDialog, openAtmosphere } from './helpers/atmosphere'
 
@@ -124,7 +125,7 @@ test('keeps the collapsed artwork credits accessible and falls back on a failed 
   await expect(origin).toHaveAccessibleDescription('Kerbin surface')
   await expect(origin.locator('img')).toHaveCount(0)
 
-  await button(page, 'Model assumptions and data sources').click()
+  await openAbout(page)
   const sources = page.getByRole('tabpanel', { name: 'Sources & assumptions' })
   const attribution = sources.locator('summary').filter({ hasText: /^Artwork attribution$/ })
   const credits = sources.getByRole('link', { name: 'artwork credits', exact: true })

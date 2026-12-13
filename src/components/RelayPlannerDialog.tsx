@@ -52,6 +52,7 @@ import { groupCelestialBodyOptions } from '../utils/celestialBodyOptions'
 import DsnModifierControls, { DsnModifierWarning, OpmDsnControl } from './DsnModifierControls'
 
 interface RelayPlannerDialogProps {
+  initialTab?: 'network' | 'signals'
   store: PlanningStore
   open: boolean
   pack: PlanetPack
@@ -136,7 +137,7 @@ function bodyValueDisplay(value: string, scientific = false): string | null {
   return scientificNumber.format(parsed).replace(/E([+-]?\d+)/, (_, exponent: string) => ` × 10${[...exponent].map(character => superscript[character]).join('')}`)
 }
 
-function RelayContent({ store, open, pack, initialBodyId, onPlans, onClose }: Omit<RelayPlannerDialogProps, 'onExited'>) {
+function RelayContent({ initialTab, store, open, pack, initialBodyId, onPlans, onClose }: Omit<RelayPlannerDialogProps, 'onExited'>) {
   const references = useMemo(() => createPlanetaryReferenceResolver(pack), [pack])
   const catalog = useMemo(() => getSignalOrbitalCatalog(pack, references), [pack, references])
   const bodySystems = useMemo(() => groupCelestialBodyOptions(catalog.bodies), [catalog])
@@ -150,8 +151,10 @@ function RelayContent({ store, open, pack, initialBodyId, onPlans, onClose }: Om
   const { radioId: setRadioId, dsnModifier: setDsnModifier, extendOpmDsn: setExtendOpmDsn,
     dampingMode: setDampingMode, customExponent: setCustomExponent, antennaSpeed: setAntennaSpeed,
     minimumBitsPerSecond: setMinimumBitsPerSecond, rangeMultiplier: setRangeMultiplier } = radioFields
+  // A Signals-only import has no Network inputs until that section is visited.
+  const [networkOpened, setNetworkOpened] = useState(initialTab !== 'signals')
   const [relay, relayFields, updateRelay] = usePlanningSlice(store, 'relay', () =>
-    defaultRelay(first, first && references.relayPreset(first.id), radio, references.configuration?.basePackId === 'opm' && radio.extendOpmDsn))
+    defaultRelay(first, first && references.relayPreset(first.id), radio, references.configuration?.basePackId === 'opm' && radio.extendOpmDsn), networkOpened)
   const { bodyId, profiles, satelliteCount, relayId, clientId, selectedDsnId, relayCustomPower, clientCustomPower,
     dsnCustomPower, relayCustomRate, clientCustomRate, relayArray, clientArray, occlusion, safetyMargin, deploymentMode, phase } = relay
   const { profiles: setProfiles, satelliteCount: setSatelliteCount, relayId: setRelayId,
@@ -204,8 +207,8 @@ function RelayContent({ store, open, pack, initialBodyId, onPlans, onClose }: Om
   const rateControls = radioProfile.kerbalism ? <KerbalismRateControls {...rateSettings} /> : null
   const [mode, setMode] = useState<RelayMode>(() => readRelayModePreference())
   const advanced = mode === 'advanced'
-  const [tab, setTab] = useState<RelayTab>(() => !body ? 'signals' : references.relayPreset(body.id) || current.adoptedPreset ? 'network' : 'body')
-  const [signalsOpened, setSignalsOpened] = useState(!body)
+  const [tab, setTab] = useState<RelayTab>(() => !body ? 'signals' : initialTab ?? (references.relayPreset(body.id) || current.adoptedPreset ? 'network' : 'body'))
+  const [signalsOpened, setSignalsOpened] = useState(tab === 'signals')
   const dsnId = selectedDsnId === 'dsn4' && !opmDsnActive ? 'dsn3' : selectedDsnId
   const [customEdit, setCustomEdit] = useState<{ role: AntennaArrayRole; power: string; rate: string } | null>(null)
   const [editingArray, setEditingArray] = useState<{ role: AntennaArrayRole; entries: AntennaArrayEntry[] } | null>(null)
@@ -323,8 +326,8 @@ function RelayContent({ store, open, pack, initialBodyId, onPlans, onClose }: Om
   const missingNames = missingIds.map(id => radioProfileOptions.flatMap(profile => profile.vesselAntennas).find(antenna => antenna.id === id)?.name ?? id)
   const restoreProfileId = getKerbalismRadioProfileId(radioId)
   const missingArrayRole = missingRelay.length && relayId === 'array' ? 'relay' : missingClient.length && clientId === 'array' ? 'client' : null
-  const result = calculateRelayPlan(input)
-  const success = result.status === 'success' ? result : null
+  const result = networkOpened ? calculateRelayPlan(input) : null
+  const success = result?.status === 'success' ? result : null
   const deploymentValues = tab === 'deployment' && success ? {
     interval: duration(success.deployment.carrierPeriodS), total: duration(success.deployment.deploymentDurationS),
     periapsis: distance(success.deployment.periapsisAltitudeM), apoapsis: distance(success.deployment.apoapsisAltitudeM),
@@ -351,7 +354,7 @@ function RelayContent({ store, open, pack, initialBodyId, onPlans, onClose }: Om
   const homeName = bodies.find(candidate => candidate.id === pack.transferHubBodyId)?.name ?? 'the home body'
 
   function invalidSettingsSection(fallback: RelayTab): RelayTab {
-    if (result.status !== 'invalid') return fallback
+    if (result?.status !== 'invalid') return fallback
     const error = result.errors[0] ?? ''
     if (/Body radius|Gravitational parameter|Atmosphere height|Sphere of influence|Range multiplier|Occlusion factor/.test(error)) return 'body'
     if (/Safety margin/.test(error) || numeric(safetyMargin) !== 10 && /Raise the relay orbit/.test(error)) return 'deployment'
@@ -418,7 +421,7 @@ function RelayContent({ store, open, pack, initialBodyId, onPlans, onClose }: Om
       if (missingArrayRole) openArray(missingArrayRole)
       else { if (missingRelay.length) setRelayId('hg-5'); if (missingClient.length) setClientId('communotron-16') }
   }} /> : <Alert severity="info" sx={{ py: .25, ...commNetType.secondary, '& .MuiAlert-message': { minWidth: 0 } }}>
-      {result.status === 'invalid' ? result.errors[0] : 'Enter the body and orbit data to calculate a network.'}
+      {result?.status === 'invalid' ? result.errors[0] : 'Enter the body and orbit data to calculate a network.'}
       {!advanced && <Button size="small" onClick={() => openAdvanced(invalidSettingsSection('network'))} sx={{ ...commNetAction, display: 'block', mt: commNetGap.xs }}>Edit in Advanced mode</Button>}
     </Alert>
 
@@ -437,7 +440,7 @@ function RelayContent({ store, open, pack, initialBodyId, onPlans, onClose }: Om
       </Box>
       <IconButton aria-label="Close relay planner" size="small" onClick={onClose} sx={{ order: { xs: 1, sm: 2 }, [phoneSheet]: { order: 2, width: 44, height: 44, flexShrink: 0 }, [`@media ${shortLandscape}`]: { height: 36 } }}><CloseRounded sx={{ fontSize: 19 }} /></IconButton>
     </DialogTitle>
-    <Tabs value={tab} onChange={(_, value: typeof tab) => { setTab(value); if (isPhoneSheet) tabScroll.current?.scrollTo(0, 0); if (value === 'signals') setSignalsOpened(true) }} aria-label="Relay planner sections" variant="fullWidth" sx={{ px: 1.5, minHeight: { xs: 40, sm: 32 }, flexShrink: 0, borderBottom: '1px solid', borderColor: 'divider', '& .MuiTab-root': { minHeight: { xs: 44, sm: 32 }, [`@media ${shortLandscape}`]: { minHeight: 38 }, minWidth: 0, py: .5, px: 1, fontSize: 12, textTransform: 'none' } }}>
+    <Tabs value={tab} onChange={(_, value: typeof tab) => { setTab(value); if (isPhoneSheet) tabScroll.current?.scrollTo(0, 0); if (value === 'signals') setSignalsOpened(true); else setNetworkOpened(true) }} aria-label="Relay planner sections" variant="fullWidth" sx={{ px: 1.5, minHeight: { xs: 40, sm: 32 }, flexShrink: 0, borderBottom: '1px solid', borderColor: 'divider', '& .MuiTab-root': { minHeight: { xs: 44, sm: 32 }, [`@media ${shortLandscape}`]: { minHeight: 38 }, minWidth: 0, py: .5, px: 1, fontSize: 12, textTransform: 'none' } }}>
       <Tab id="relay-network-tab" aria-controls="relay-network-panel" value="network" label="Network" disabled={!body} />
       <Tab id="relay-deployment-tab" aria-controls="relay-deployment-panel" value="deployment" label="Deployment" disabled={!body} />
       <Tab id="relay-body-tab" aria-controls="relay-body-panel" value="body" label="Body data" disabled={!body} />
@@ -585,7 +588,7 @@ function RelayContent({ store, open, pack, initialBodyId, onPlans, onClose }: Om
               </Box>
             </> : <Alert severity="error" sx={{ py: .4 }}>
               <Typography data-testid="relay-deployment-status" sx={{ ...commNetType.body, fontWeight: 700 }}>Deployment blocked</Typography>
-              <Typography sx={commNetType.secondary}>{result.status === 'invalid' ? result.errors[0] : 'Enter a valid orbit first.'}</Typography>
+              <Typography sx={commNetType.secondary}>{result?.status === 'invalid' ? result.errors[0] : 'Enter a valid orbit first.'}</Typography>
               {!advanced && <Button size="small" onClick={() => openAdvanced(invalidSettingsSection('deployment'))} sx={commNetAction}>Edit in Advanced mode</Button>}
             </Alert>}
           </Stack>
@@ -642,7 +645,7 @@ function RelayContent({ store, open, pack, initialBodyId, onPlans, onClose }: Om
               </TextField>
               <Box sx={{ gridArea: 'multiplier', minWidth: 0 }}><CommNetNumberField label="Range multiplier" value={rangeMultiplier} min={Number.MIN_VALUE} onChange={setRangeMultiplier} /></Box>
             </Box>
-            {result.status === 'invalid' && invalidSettingsSection('network') === 'body' && <Alert severity="warning" sx={commNetType.secondary}>{result.errors[0]}</Alert>}
+            {result?.status === 'invalid' && invalidSettingsSection('network') === 'body' && <Alert severity="warning" sx={commNetType.secondary}>{result.errors[0]}</Alert>}
             {!current.soi.trim() && <Typography sx={{ ...commNetType.secondary, color: 'text.secondary' }}>Sphere of influence unknown. Outer orbit limit unchecked.</Typography>}
           </Stack> : <>
             <RelayBodyReference bodyName={viewedBody.name} values={current} reference={Boolean(builtInPreset) && !bodyOverrides} onEdit={() => openAdvanced('body')}>
@@ -710,7 +713,7 @@ function relayPlannerTheme(theme: Theme): Theme {
 }
 
 /** Mount the editable session on its first opening, then preserve it while closed. */
-export default function RelayPlannerDialog({ store, open, pack, initialBodyId, onPlans, onClose, onExited, notice }: RelayPlannerDialogProps) {
+export default function RelayPlannerDialog({ initialTab, store, open, pack, initialBodyId, onPlans, onClose, onExited, notice }: RelayPlannerDialogProps) {
   const [opened, setOpened] = useState(open)
   if (open && !opened) setOpened(true)
   return <Dialog open={open} onClose={onClose} onTransitionExited={onExited} keepMounted fullWidth maxWidth="lg" aria-labelledby="relay-planner-heading" sx={{
@@ -724,7 +727,7 @@ export default function RelayPlannerDialog({ store, open, pack, initialBodyId, o
     {notice && <Box sx={{ flexShrink: 0, m: 1 }}>{notice}</Box>}
     {opened && <ThemeProvider theme={relayPlannerTheme}>
       <RelayOverlayScope active={open}>
-        <RelayContent store={store} open={open} pack={pack} initialBodyId={initialBodyId} onPlans={onPlans} onClose={onClose} />
+        <RelayContent initialTab={initialTab} store={store} open={open} pack={pack} initialBodyId={initialBodyId} onPlans={onPlans} onClose={onClose} />
       </RelayOverlayScope>
     </ThemeProvider>}
   </Dialog>

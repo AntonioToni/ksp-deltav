@@ -1,3 +1,4 @@
+import { openAbout } from './helpers/about'
 import { accessWorkingRecord } from './fixtures/workingRecords'
 import { breakdownDisclosure, setBreakdown } from './helpers/breakdownDisclosure'
 import { readFile } from 'node:fs/promises'
@@ -191,7 +192,7 @@ test('supports repeated display labels and assumptions while keeping a long cust
   pack.nodes = pack.nodes.map(state => state.kind === 'orbit' ? { ...state, label: 'Shared parking orbit' } : state)
   await importAndUse(page, pack)
   await assertOnScreen(page.getByText(pack.dataNotice, { exact: true }), page)
-  await button(page, 'Model assumptions and data sources').click()
+  await openAbout(page)
   await page.getByRole('dialog').locator('summary').getByText('Planetary system limitations', { exact: true }).click()
   const assumptions = page.getByRole('dialog').getByText('Repeated author assumption.', { exact: true })
   await expect(assumptions).toHaveCount(2)

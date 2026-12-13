@@ -6,7 +6,7 @@ import type { NamedRecord } from '../src/planning/namedPlans'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const click = (page: Page, name: string) => button(page, name).click()
-const plans = (page: Page) => page.getByRole('dialog', { name: 'Saved plans', exact: true })
+const plans = (page: Page) => page.getByRole('dialog', { name: 'Manage & Share plans', exact: true })
 const node = (page: Page, body: string) => page.locator(`[data-node-id="stock:${body}:surface"]`).press('Enter')
 const nameField = (page: Page) => page.getByLabel('Plan name', { exact: true })
 const saved = (page: Page) => plans(page).getByText('Named plan up to date')

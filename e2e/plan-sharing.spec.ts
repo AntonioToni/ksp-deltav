@@ -72,6 +72,9 @@ test('shares only selected inputs and exports exactly the same JSON as the curre
   await click(page, 'Load plan')
   await click(page, 'Continue without saving')
   await expect.poll(async () => (await working(page))?.draft.inputs.signals).toEqual(signals.plan.inputs.signals)
+  await expect(page.getByRole('tab', { name: 'Signals', selected: true })).toBeVisible()
+  expect((await working(page))?.draft.inputs.relay).toBeUndefined()
+  await page.getByRole('tab', { name: 'Network' }).click()
   await expect(page.getByLabel('Orbit altitude', { exact: true })).not.toHaveValue('845.1234567890123')
   await expect(dialog(page, 'Loaded in this tab only')).toHaveCount(0)
 })
@@ -140,10 +143,9 @@ test('loads a fresh shared mission after preview, handles changing fragments and
     await expect(button(recipient, 'Load plan')).toBeDisabled()
     await recipient.goBack()
     await click(recipient, 'Load plan')
-    await expect(recipient).toHaveURL(/\/commnet\?x=1$/)
-    await expect(button(recipient, 'Close relay planner')).toBeVisible()
+    await expect(recipient).toHaveURL(/\/\?x=1$/)
+    await expect(button(recipient, 'Close relay planner')).toBeHidden()
     await expect(dialog(recipient, 'Loaded in this tab only')).toHaveCount(0)
-    await click(recipient, 'Close relay planner')
     await expect(recipient.getByTestId('route-total')).toHaveText('5,120 m/s')
     await recipient.evaluate(() => { location.hash = '#notes' })
     await expect(recipient).toHaveURL(/#notes$/)
@@ -159,7 +161,8 @@ test('blocks a stale working replacement even without tab notifications', async 
   await working(page, other)
   await click(page, 'Load plan')
   await click(page, 'Continue without saving')
-  await expect(page.getByRole('alert')).toContainText('Local work changed')
+  await expect(button(page, 'Load plan')).toBeEnabled()
+  expect(new URL(page.url()).hash).toBe(hash)
   expect(await working(page)).toEqual(other)
 })
 
@@ -181,6 +184,41 @@ test('accepts custom files only after explicit installation and protects incompa
   await click(page, 'Plans')
   await importPlan(page, plan)
   await expect(button(page, 'Install and load')).toBeEnabled()
+  // Keep the file selected through a delayed validation, a failed read and
+  // a changed installed copy. An older success must never re-enable Load.
+  await page.evaluate(() => {
+    const read = File.prototype.arrayBuffer
+    let reads = 0
+    File.prototype.arrayBuffer = async function () {
+      if (++reads === 1) {
+        document.body.dataset.pending = 'yes'
+        await new Promise(resolve => window.addEventListener('release-file', resolve, { once: true }))
+      } else if (reads === 2) throw new Error('Failed to read file')
+      return read.call(this)
+    }
+  })
+  const other = await page.context().newPage()
+  await other.goto(page.url())
+  const setPacks = (packs: unknown[]) => other.evaluate(({ key, packs }) => {
+    if (packs.length) localStorage.setItem(key, JSON.stringify({ version: 1, packs }))
+    else localStorage.removeItem(key)
+  }, { key: packKey, packs })
+  await setPacks([pack])
+  await expect(page.locator('body')).toHaveAttribute('data-pending', 'yes')
+  await expect(button(page, 'Load plan')).toBeDisabled()
+  await setPacks([])
+  await expect(page.getByRole('alert')).toContainText('Failed to read file')
+  await expect(button(page, 'Load plan')).toBeDisabled()
+  const changed = structuredClone(pack)
+  changed.maneuvers[0].deltaV++
+  await setPacks([changed])
+  await expect(page.getByRole('alert')).toContainText('different pack')
+  await page.evaluate(() => window.dispatchEvent(new Event('release-file')))
+  await expect(button(page, 'Load plan')).toBeDisabled()
+  await setPacks([])
+  await expect(button(page, 'Install and load')).toBeEnabled()
+  await expect(page.getByText('Failed to read file')).toHaveCount(0)
+  await other.close()
   expect(await page.evaluate(key => localStorage.getItem(key), packKey)).toBeNull()
   await click(page, 'Cancel')
   await expect(button(page, 'Import')).toBeFocused()
@@ -322,7 +360,7 @@ test('previews ordered custom stops and long names with fallback icons and a rea
   await click(page, 'Close')
   await importPlan(page, plan)
   const preview = dialog(page, 'Imported plan')
-  await expect(preview).toContainText('Haven low orbit → Pebble low orbit')
+  await expect(preview.getByRole('listitem')).toHaveText([name + ' · Haven low orbit', 'Pebble · Pebble low orbit'])
   await expect(preview).toContainText(name)
   await expect(preview.locator('img')).toHaveCount(0)
   for (const [width, height] of [[320, 568], [667, 375]] as const) {
@@ -333,4 +371,135 @@ test('previews ordered custom stops and long names with fallback icons and a rea
     await expect(button(page, 'Load plan')).toBeInViewport({ ratio: .99 })
     await expect(button(page, 'Cancel')).toBeInViewport({ ratio: .99 })
   }
+})
+
+for (const [includeMission, includeNetwork, includeSignals, transport] of [
+  [true, false, false, 'json'], [true, true, false, 'link'], [true, false, true, 'json'],
+  [true, true, true, 'link'], [false, true, false, 'json'], [false, false, true, 'link'],
+  [false, true, true, 'link'],
+] as const) {
+  const title = [includeMission && 'mission', includeNetwork && 'network', includeSignals && 'signals'].filter(Boolean).join(' + ')
+  test(`opens the right planner for ${title} via ${transport}`, async ({ page }) => {
+    await page.goto('./commnet?campaign=review')
+    const advanced = transport === 'json'
+    if (advanced) await click(page, 'Advanced')
+    await page.getByRole('tab', { name: 'Signals' }).click()
+    await click(page, 'Plans')
+    await click(page, 'Share / Export')
+    if (!includeMission) await check(page, 'Delta-V').uncheck()
+    if (!includeNetwork) await check(page, 'Network').uncheck()
+    if (!includeSignals) await check(page, 'Signals').uncheck()
+    const { hash, plan } = await link(page)
+    await click(page, 'Close')
+    if (transport === 'json') await importPlan(page, plan)
+    else {
+      await click(page, 'Done')
+      if (!includeMission) {
+        await click(page, 'Close relay planner')
+        await expect(page).toHaveURL(/\/\?campaign=review$/)
+      }
+      await page.evaluate(hash => { location.hash = hash }, hash)
+    }
+    const preview = dialog(page, transport === 'json' ? 'Imported plan' : 'Shared plan')
+    await expect(preview).toContainText('Compatible')
+    await expect(preview).toContainText('Saved plans are unaffected.')
+    if (plan.sections.length < 3) await expect(preview).toContainText('Other sections reset to defaults.')
+    await click(page, 'Load plan')
+    await expect(page).toHaveURL(includeMission ? /\/\?campaign=review$/ : /\/commnet\?campaign=review$/)
+    await expect(preview).toBeHidden()
+    await expect.poll(async () => !!(await working(page))?.draft.inputs.signals).toBe(includeSignals)
+    if (includeMission) {
+      await expect(button(page, 'Close relay planner')).toBeHidden()
+      await click(page, 'CommNet relay planner')
+    } else {
+      const selected = page.getByRole('tab', { name: includeNetwork ? 'Network' : 'Signals', selected: true })
+      await expect(selected).toBeVisible()
+      if (transport === 'link') {
+        await click(page, 'Close relay planner')
+        await expect(page).toHaveURL(/\/\?campaign=review$/)
+        await page.goForward()
+        await expect(selected).toBeVisible()
+        await expect(preview).toBeHidden()
+      }
+    }
+    await expect(button(page, advanced ? 'Advanced' : 'Basic')).toHaveAttribute('aria-pressed', 'true')
+  })
+}
+
+test('revalidates a clean second tab without losing the shared preview', async ({ page, context }) => {
+  const { hash } = await missionLink(page)
+  const recipient = await context.newPage()
+  await recipient.goto('./' + hash)
+  await expect(recipient.getByTestId('route-total')).toHaveText('5,120 m/s')
+  await expect(button(recipient, 'Load plan')).toBeEnabled()
+  await click(page, 'Close')
+  await click(page, 'Done')
+  await click(page, 'Clear route')
+  await expect.poll(async () => (await working(page))?.draft.inputs.mission.startId).toBeNull()
+  await expect(recipient.getByTestId('route-total')).toHaveCount(0)
+  await expect(button(recipient, 'Load plan')).toBeEnabled()
+  expect(new URL(recipient.url()).hash).toBe(hash)
+  await click(recipient, 'Load plan')
+  await expect(recipient).toHaveURL(/\/$/)
+  await expect(recipient.getByTestId('route-total')).toHaveText('5,120 m/s')
+})
+
+test('preserves local edits in a named copy and resumes the same file after a genuine conflict', async ({ page, context }) => {
+  const { plan } = await missionLink(page)
+  await click(page, 'Close')
+  await click(page, 'Done')
+  const other = await context.newPage()
+  await other.goto('./')
+  await expect(other.getByTestId('route-total')).toHaveText('5,120 m/s')
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (...args) {
+      const request = put.apply(this, args)
+      if (this.name === 'working') request.onsuccess = () => this.transaction.abort()
+      return request
+    }
+  })
+  await click(page, 'Round trip')
+  await expect(page.getByText(/local save was interrupted/)).toBeVisible()
+  await click(page, 'Plans')
+  await importPlan(page, plan)
+  await click(other, 'Clear route')
+  await expect(button(page, 'Review local plan')).toBeVisible()
+  await expect(button(page, 'Load plan')).toBeDisabled()
+  await click(page, 'Review local plan')
+  await expect(dialog(page, 'Review local plan')).toContainText('Round trip')
+  await click(page, 'Save as')
+  await page.getByLabel('Plan name').fill('Protected copy')
+  await click(page, 'Save')
+  await expect(dialog(page, 'Review local plan')).toContainText('Protected copy')
+  await click(page, 'Load saved plan')
+  await expect(dialog(page, 'Imported plan')).toContainText('One way')
+  await expect(button(page, 'Load plan')).toBeEnabled()
+  await click(page, 'Cancel')
+  await click(page, 'Plans')
+  await expect(button(page, 'Open Protected copy')).toBeEnabled()
+})
+
+test('shares the active manual distance and reversed endpoints instead of retained planetary IDs', async ({ page }) => {
+  await page.goto('./commnet')
+  await click(page, 'Advanced')
+  await page.getByRole('tab', { name: 'Signals' }).click()
+  await page.getByRole('combobox', { name: 'Signal geometry' }).click()
+  await page.getByRole('option', { name: 'Manual link distance' }).click()
+  await page.getByLabel('Link distance', { exact: true }).fill('55.123456789')
+  await click(page, 'Reverse link')
+  await click(page, 'Plans')
+  await click(page, 'Share / Export')
+  await check(page, 'Delta-V').uncheck()
+  await check(page, 'Network').uncheck()
+  const share = dialog(page, 'Share / Export plan')
+  await expect(share).toContainText('Endpoint B → Endpoint A · Distance · 55.123456789 Gm')
+  const { hash, plan } = await link(page)
+  expect(plan.inputs.signals?.manualDistance).toBe('55.123456789')
+  await page.goto('./' + hash)
+  const preview = dialog(page, 'Shared plan')
+  await expect(preview).toContainText(/Endpoint B.*→.*Endpoint A/)
+  await expect(preview).toContainText('Distance · 55.123456789 Gm')
+  await expect(preview).not.toContainText(/DSN|Kerbin|Duna/)
+  await expect(preview.locator('img')).toHaveCount(0)
 })

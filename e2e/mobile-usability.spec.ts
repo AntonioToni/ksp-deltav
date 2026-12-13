@@ -24,7 +24,7 @@ for (const viewport of [
     await expect(title).toBeInViewport({ ratio: 1 })
     expect(await title.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
     if (viewport.width < 600) {
-      for (const name of ['Landing & Capture', 'CommNet relay planner', 'Model assumptions and data sources', 'Zoom in', 'Fit map to view', 'Stops (0)', 'Clear route']) {
+      for (const name of ['Landing & Capture', 'CommNet relay planner', 'Plans', 'More options', 'Zoom in', 'Fit map to view', 'Stops (0)', 'Clear route']) {
         const target = button(page, name)
         await expect(target).toBeInViewport({ ratio: 1 })
         const bounds = (await target.boundingBox())!
