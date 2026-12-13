@@ -4,8 +4,13 @@ export function positiveInteger(value) {
   return Number.isSafeInteger(value) && value > 0
 }
 
+// This only selects PRs. Privileged execution still requires trusted main.
+export function previewBase(ref) {
+  return ref === 'main' || ref === 'develop/v2.0.0'
+}
+
 export function trustedPullRequest(pr, repository) {
-  return pr.state === 'open' && pr.base?.ref === repository.default_branch
+  return pr.state === 'open' && repository.default_branch === 'main' && previewBase(pr.base?.ref)
     && pr.base?.repo?.id === repository.id && pr.head?.repo?.id === repository.id
     && pr.head.repo.full_name?.toLowerCase() === repository.full_name.toLowerCase()
     && positiveInteger(pr.number) && SHA.test(pr.head.sha) && typeof pr.head.ref === 'string'

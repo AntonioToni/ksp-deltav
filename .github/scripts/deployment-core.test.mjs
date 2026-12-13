@@ -23,9 +23,13 @@ describe('trusted deployment source and run identities', () => {
     for (const invalid of [0, -1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1, true, '24', null]) assert.equal(positiveInteger(invalid), false)
   })
 
-  it('accepts an open same-repository PR targeting main and rejects forks and other targets', () => {
+  it('accepts an open same-repository PR targeting main or v2 and rejects forks and other targets', () => {
     assert.equal(trustedPullRequest(pullRequest(), repository), true)
+    const development = { ...pullRequest(), base: { ...pullRequest().base, ref: 'develop/v2.0.0' } }
+    assert.equal(trustedPullRequest(development, repository), true)
+    assert.equal(trustedPullRequest(development, { ...repository, default_branch: 'other' }), false)
     const variants = [
+      { base: { ...pullRequest().base, ref: 'develop/v2.0.0-other' } },
       { state: 'closed' }, { number: 0 },
       { base: { ref: 'another-feature', repo: { id: repository.id } } },
       { base: { ref: 'main', repo: { id: 999 } } },
