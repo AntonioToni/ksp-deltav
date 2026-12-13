@@ -99,8 +99,8 @@ dependency updates or grant Dependabot deployment credentials.
 
 ## Native preview lifecycle
 
-PR validation uses read-only permissions. Only eligible same-repository PRs
-publish native Cloudflare previews. The trusted
+PR validation uses read-only permissions. Only same-repository PRs targeting
+`main` or `develop/v2.0.0` are eligible for native Cloudflare previews. The trusted
 [publisher](../.github/workflows/cloudflare-pr-publish.yml) validates the current
 PR, workflow and artifact provenance, archive contents and preview response
 policy. The archive is treated as static data, never executed as PR code in a
@@ -108,7 +108,7 @@ privileged workflow. Per-PR serialization and a current-state recheck protect
 against stale events.
 
 The publisher uses `workflow_run` for validated builds,
-`pull_request_target` with the closed event targeting main for cleanup,
+`pull_request_target` with the closed event for cleanup on supported bases,
 and `workflow_dispatch` for maintainer reconciliation. The close event
 supplies metadata only. Under GitHub's Actions event policy, the necessary
 exception is scoped to this workflow path and these three events; preserve the
@@ -127,8 +127,41 @@ Native previews have distinct HTTPS origins, restrictive response headers,
 noindex and isolated local storage. They are public review links, not private
 staging environments. Successful publication is verified before the preview
 comment is updated. Failed builds leave the previous preview intact.
-Closing or merging an eligible PR triggers cleanup; the maintainer can
-reconcile the current state if automatic cleanup fails.
+
+### Verify publication and cleanup
+
+On GitHub.com the [closed event](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request_target)
+matches the PR target through `branches` and runs in the default branch
+context. Both a merge and an unmerged close should therefore reach trusted
+`main`. Keep the main ref guard, pinned checkouts and main-only environment
+restriction even if an event is skipped. Confirm both paths live after rollout.
+
+1. Open a same-repository PR into `develop/v2.0.0` with a unique source
+   branch and current base. Confirm **Validate Cloudflare preview build**
+   tests the GitHub merge commit and uploads one unexpired artifact named
+   `cloudflare-preview-pr-<number>-<head SHA>-<attempt>`. A retarget alone
+   does not request a fresh build. Synchronize a new head after retargeting
+   or advancing the base.
+2. Check **Publish Cloudflare Worker preview** runs from `main` via
+   `workflow_run`. Verify the build run, attempt, PR, source and ordered
+   base/head parents, archive checksum, site digest and live smoke checks.
+   Expect one bot comment linking to the current build and the native
+   `pr-<number>-ksp-deltav` host. Compare its `/deployment.json` with the
+   tested receipt. Check noindex, no-store, CSP `connect-src 'none'`,
+   production canonicals and the `ksp-deltav:preview:pr-<number>:` namespace.
+   Confirm the development event started no production deployment.
+3. Check an unmerged close, a reopen and a subsequent normal reviewed merge.
+   On each close, verify the `pull_request_target` run on `main`, the removal
+   comment and absence of the named preview in Cloudflare. Reopening should
+   rebuild the preview. Queued work reads the current PR state and rechecks
+   it before updating Cloudflare and the comment.
+4. If a run is missing, skipped or failed, choose **Actions → Publish
+   Cloudflare Worker preview → Run workflow**, select **main**, enter the
+   PR number in `pr_number` and run it. Check the same evidence again.
+   An eligible closed PR requests deletion. An open one needs a validated
+   build for its current commits. Ambiguous associations and unsupported
+   bases are ineligible. Close and verify removal before moving an existing
+   preview to an unsupported base.
 
 ## Production browser security and vulnerability reporting
 
