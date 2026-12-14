@@ -187,19 +187,24 @@ with versioned campaign JSON only, in-app countdowns and no background alarms.
 
 ### Conditional game integration (#93)
 
-The approved first experiment is a direct local browser-to-kRPC WebSocket.
-**Feasibility is unresolved.** The current production CSP permits only
-same-origin connections and the preview CSP denies connections. Keep the
-experiment isolated from both. No production CSP exception is implied.
+The maintainer approved direct local browser-to-kRPC WebSockets as the
+primary v2.0.0 transport and accepted that kRPC cannot enforce read-only
+client permissions. PR 14 implements the direct provider. See the
+[feasibility report](research/KRPC_DIRECT_FEASIBILITY.md) for the evidence
+and remaining activation requirements. The prototype stays isolated from
+the production and preview CSPs. PRs 03–13 and other independent work
+can proceed while real-game testing is pending.
 
 1. Establish supported server/client versions, protocol, prerequisites and
    licensing. Test HTTPS to loopback in Chrome, Edge and Firefox, documenting
    Safari, mixed-content, local network permissions and unsupported cases.
-   Require exact-origin checks, loopback-only binding and explicit player
-   authorization. No public ports or disabling browser protections.
-2. Distinguish a client that voluntarily requests only reads from a boundary
-   that technically prevents writes. A method allowlist in browser code alone
-   is insufficient. Verify refusal and revocation as well as success.
+   Require explicit connect/disconnect controls, exact allowed origins,
+   loopback-only binding and manual in-game approval. Verify refusal and
+   revocation. Keep processing local and preserve normal browser protections.
+2. Enforce application-level read-only behavior with a reviewed telemetry
+   procedure allowlist. Disclose that kRPC itself can grant approved clients
+   broader permissions. Upstream read-only permissions are a future improvement.
+
 3. Behind the same provider as the mock, verify UT, system hierarchy, session,
    body/vessel IDs and selected positions against a real game. Establish units,
    frame origin, axes, handedness, epoch and transforms. Compare modeled and
@@ -207,10 +212,12 @@ experiment isolated from both. No production CSP exception is implied.
 4. Exercise warp, clock reversal, scene changes, quickload, save/system changes,
    loss and reconnection. Invalidate stale samples, require compatibility again
    and preserve manual work. Measure overhead at realistic vessel counts.
-5. Record a reviewed go/no-go. Standalone use must pass independently. Only
-   consider a separately reviewed local companion if direct access fails a
-   required gate. No central game-data relay, game control, alarm writes or
-   automatic upload. Planetary reference research (#92) cannot establish a
+5. Require successful browser, real-game telemetry, orbital accuracy and
+   lifecycle validation before public activation. PR 15 and live PR 20
+   depend on a validated provider. Standalone use must pass independently.
+   Keep game control, alarm writes and centralized telemetry outside the
+   integration. The roadmap calls for direct connectivity without a companion
+   app or custom mod. Planetary reference research (#92) cannot establish a
    validated Delta-V map.
 
 ## Development and release
