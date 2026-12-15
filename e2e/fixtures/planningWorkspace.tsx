@@ -1,6 +1,10 @@
-import { StrictMode } from 'react'
+import { StrictMode, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { CssBaseline, ThemeProvider } from '@mui/material'
+import InterplanetaryPlanner from '../../src/components/InterplanetaryPlanner'
+import { createPlanetarySystem } from '../../src/data/planetarySystem'
+import { rssPack } from '../../src/data/rss'
+import { useRadioConfiguration } from '../../src/planning/useRadioConfiguration'
 import App from '../../src/App'
 import { theme } from '../../src/theme'
 import { planetPacks } from '../../src/data/planetPacks'
@@ -12,20 +16,43 @@ import { capturePortablePlan, captureWorkingDraft, validatePlanningSnapshot } fr
 import { openWorkingPlanDatabase } from '../../src/planning/workingPlanDatabase'
 import { createPlanningStore } from '../../src/planning/store'
 
+export function StandaloneSignals({ store, remember }: { store: ReturnType<typeof createPlanningStore>; remember: (edit: () => void) => void }) {
+  const system = useMemo(() => createPlanetarySystem(stockPack), [])
+  const { fields, effective } = useRadioConfiguration(store, system, 'observe')
+  const [opened, setOpened] = useState(false)
+  return <>
+    <output data-testid="observed-profile">{effective.radioProfile.id}</output>
+    <button onClick={() => setOpened(true)}>Open Signals</button>
+    <button onClick={() => {
+      const edit = () => fields.radioId('kerbalism')
+      remember(edit)
+      edit()
+    }}>Set shared profile</button>
+    {opened && <InterplanetaryPlanner store={store} system={system} active plannerOpen
+      mode="advanced" initialBodyId={null} onOpenAdvanced={() => {}} />}
+  </>
+}
+
 function planningFixture() {
   const store = createPlanningStore({ mission: defaultMission(stockPack, true) })
+  let rememberedEdit: () => void
   let root: ReturnType<typeof createRoot>
   return {
-    mount(mode: 'injected' | 'persistent' = 'injected') {
+    mount(mode: 'injected' | 'persistent' | 'signals' = 'injected') {
       root = createRoot(document.getElementById('root')!)
       root.render(<StrictMode>
         <ThemeProvider theme={theme}>
           <CssBaseline />
-          <App planningStore={mode === 'injected' ? store : undefined} />
+          {mode === 'signals' ? <StandaloneSignals store={store} remember={edit => { rememberedEdit = edit }} />
+            : <App planningStore={mode === 'injected' ? store : undefined} />}
         </ThemeProvider>
       </StrictMode>)
     },
     unmount() { root.unmount() },
+    switchAndReplayEdit() {
+      store.switchPack(defaultMission(rssPack, true))
+      rememberedEdit()
+    },
     sections() {
       const { radio, relay, signals } = store.getState()
       return [Boolean(radio), Boolean(relay), Boolean(signals)]

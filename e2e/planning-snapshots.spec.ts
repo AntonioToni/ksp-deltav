@@ -11,7 +11,7 @@ const dialog = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay p
 const open = (page: Page) => page.getByRole('button', { name: 'CommNet relay planner', exact: true }).click()
 const tab = (page: Page, name: string) => dialog(page).getByRole('tab', { name, exact: true }).click()
 
-async function loadFixture(page: Page, initialDraft?: WorkingPlanningDraft) {
+async function loadFixture(page: Page, initialDraft?: WorkingPlanningDraft, mode: 'injected' | 'signals' = 'injected') {
   await page.route('**/__planning-fixture', route => route.fulfill({
     contentType: 'text/html', body: '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><div id="root"></div>',
   }))
@@ -19,11 +19,11 @@ async function loadFixture(page: Page, initialDraft?: WorkingPlanningDraft) {
   const scriptError = page.waitForEvent('pageerror').then(error => { throw error })
   await page.addScriptTag({ content: browserFixture })
   const result = await Promise.race([
-    page.evaluate(async snapshot => {
+    page.evaluate(async ({ snapshot, mode }) => {
       const restored = snapshot ? await window.planningFixture.restore(snapshot) : 'valid'
-      window.planningFixture.mount()
+      window.planningFixture.mount(mode)
       return restored
-    }, initialDraft),
+    }, { snapshot: initialDraft, mode }),
     scriptError,
   ])
   expect(result).toBe('valid')
@@ -54,6 +54,49 @@ async function readResults(page: Page) {
   const science = await metric(page, 'signal-science-rate')
   return { mission, orbit, coverage, deployment, strength, science }
 }
+
+test('observes radio without seeding a plan and edits it alongside standalone Signals', async ({ page }) => {
+  await loadFixture(page, undefined, 'signals')
+  const observed = page.getByTestId('observed-profile')
+  const sections = () => page.evaluate(() => window.planningFixture.sections())
+  await expect(observed).toHaveText('stock')
+  expect(await sections()).toEqual([false, false, false])
+  await page.getByRole('button', { name: 'Open Signals' }).click()
+  await expect(page.getByTestId('interplanetary-planner')).toBeVisible()
+  expect(await sections()).toEqual([true, false, true])
+  const profile = page.getByRole('combobox', { name: 'Radio setup' })
+  await page.getByRole('button', { name: 'Set shared profile' }).click()
+  await expect(profile).toHaveText('Kerbalism + CommNet')
+  await profile.click()
+  await page.getByRole('option', { name: 'Stock CommNet', exact: true }).click()
+  await expect(observed).toHaveText('stock')
+  expect((await capture(page)).inputs.radio?.radioId).toBe('stock')
+  expect(await sections()).toEqual([true, false, true])
+  await page.evaluate(() => {
+    window.planningFixture.unmount()
+    window.planningFixture.switchAndReplayEdit()
+  })
+  expect(await sections()).toEqual([false, false, false])
+})
+
+test('keeps Signals absent until visited and its endpoints independent of Network', async ({ page }) => {
+  await loadFixture(page)
+  await open(page)
+  await expect(page.getByTestId('relay-period')).toBeVisible()
+  expect(await page.evaluate(() => window.planningFixture.sections())).toEqual([true, true, false])
+  await tab(page, 'Signals')
+  await dialog(page).getByRole('combobox', { name: 'Receiver body' }).click()
+  await page.getByRole('option', { name: 'Jool', exact: true }).click()
+  const before = (await capture(page)).inputs
+  expect(before.relay?.bodyId).toBe('stock:kerbin')
+  expect(before.signals?.bId).toBe('stock:jool')
+  await tab(page, 'Network')
+  await dialog(page).getByRole('combobox', { name: 'Relay body' }).click()
+  await page.getByRole('option', { name: 'Mun', exact: true }).click()
+  const after = (await capture(page)).inputs
+  expect(after.relay?.bodyId).toBe('stock:mun')
+  expect(after.signals).toEqual(before.signals)
+})
 
 test('replays a complete captured plan before the relay or Signals views have mounted', async ({ page }) => {
   await loadFixture(page)

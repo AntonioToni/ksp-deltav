@@ -1,5 +1,5 @@
 import type { PlanningStore } from '../planning/store'
-import { defaultSignals, defaultSignalLoadout as defaultLoadout, usesSignalDate, type EndpointDraft } from '../planning/state'
+import { defaultSignals, numericDraft as numeric, defaultSignalLoadout as defaultLoadout, usesSignalDate, type EndpointDraft } from '../planning/state'
 import { usePlanningSlice } from '../planning/usePlanningSlice'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
@@ -13,12 +13,13 @@ import ArrowUpwardRounded from '@mui/icons-material/ArrowUpwardRounded'
 import CloseRounded from '@mui/icons-material/CloseRounded'
 import SwapHorizRounded from '@mui/icons-material/SwapHorizRounded'
 import { phoneSheet } from '../responsive'
-import type { PlanetPack } from '../types/planner'
 import { interplanetarySources } from '../data/interplanetary'
-import type { SignalOrbitalCatalog } from '../data/signalOrbitalCatalog'
-import type { groupCelestialBodyOptions } from '../utils/celestialBodyOptions'
+import type { PlanetarySystem } from '../data/planetarySystem'
+import { effectiveEndpoint } from '../planning/radioConfiguration'
+import { useRadioConfiguration } from '../planning/useRadioConfiguration'
+import { DsnSettings, KerbalismSettings } from './RadioSettings'
 import CommNetBodySelect from './CommNetBodySelect'
-import { getEffectiveDsnLevels, getRadioProfile, opmDsnSource, radioProfileOptions, type RadioProfileId } from '../data/radioProfiles'
+import { getRadioProfile, radioProfileOptions, type RadioProfileId } from '../data/radioProfiles'
 import { getKerbalismRadioProfileId } from '../data/kerbalism'
 import { calculateAntennaArray } from '../utils/antennaArray'
 import { calculateOrbitalSignal, sampleOrbitalSignals, supportsIndependentOrbitalPositions } from '../utils/orbitalSignals'
@@ -58,23 +59,8 @@ interface InterplanetaryPlannerProps {
   plannerOpen: boolean
   mode: RelayMode
   onOpenAdvanced: () => void
-  advancedRadioSettingsActive: boolean
-  pack: PlanetPack
-  catalog: SignalOrbitalCatalog
-  bodySystems: ReturnType<typeof groupCelestialBodyOptions>
+  system: PlanetarySystem
   initialBodyId: string | null
-  radioId: RadioProfileId
-  onRadioChange: (id: RadioProfileId) => void
-  dsnModifier: string
-  dsnControls: ReactNode
-  opmDsnActive: boolean
-  rangeMultiplier: string
-  onRangeMultiplierChange: (value: string) => void
-  dampingExponent: number
-  dampingControls: ReactNode
-  antennaSpeed: number
-  minimumBitsPerSecond: number
-  rateControls: ReactNode
 }
 
 type Endpoint = 'a' | 'b' | number
@@ -82,7 +68,6 @@ type Endpoint = 'a' | 'b' | number
 
 const format = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 })
 const percent = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
-const numeric = (value: string) => value.trim() === '' ? NaN : Number(value)
 const distance = (value: number): string => {
   const [scale, unit] = value >= 1e12 ? [1e12, 'Tm'] : value >= 1e9 ? [1e9, 'Gm']
     : value >= 1e6 ? [1e6, 'Mm'] : value >= 1000 ? [1000, 'km'] : [1, 'm']
@@ -101,9 +86,14 @@ function Metric({ label, value, testId, color, secondary, description, rateText,
   </Box></Tooltip>
 }
 
-export default function InterplanetaryPlanner({ store, active, plannerOpen, mode, onOpenAdvanced, advancedRadioSettingsActive, pack, catalog, bodySystems, initialBodyId, radioId, onRadioChange, dsnModifier, dsnControls, opmDsnActive, rangeMultiplier, onRangeMultiplierChange, dampingExponent, dampingControls, antennaSpeed, minimumBitsPerSecond, rateControls }: InterplanetaryPlannerProps) {
+export default function InterplanetaryPlanner({ store, active, plannerOpen, mode, onOpenAdvanced, system, initialBodyId }: InterplanetaryPlannerProps) {
   const advanced = mode === 'advanced'
-  const candidates = catalog.bodies.filter(body => catalog.selectableBodyIds.includes(body.id))
+  const { pack, catalog, bodySystems, signalBodies: candidates } = system
+  const configuration = useRadioConfiguration(store, system, 'visit')
+  const { radioId, rangeMultiplier } = configuration.draft
+  const { radioId: onRadioChange, rangeMultiplier: onRangeMultiplierChange } = configuration.fields
+  const { radioProfile: radio, radioSources, opmDsnActive, modifiedDsn, dsnLevels, dsnSettingsValid, dampingExponent,
+    antennaSpeed, minimumBitsPerSecond, rangeMultiplier: numericRange, advancedRadioSettingsActive } = configuration.effective
   const firstA = candidates.find(body => body.id === pack.transferHubBodyId) ?? candidates[0]
   const hasReferenceOrbits = candidates.some(body => body.orbit?.semiMajorAxisM)
   const [signals, fields, updateSignals] = usePlanningSlice(store, 'signals', () => defaultSignals(candidates, pack.transferHubBodyId, initialBodyId))
@@ -123,18 +113,13 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
   const hasRelays = relays.length > 0
   // The endpoint slot that anchors a shared-parent path phase when the chain is created.
   const [orbitalEditorSelection, setOrbitalEditorSelection] = useState('a')
-  const aDraft = useMemo(() => !opmDsnActive && savedADraft.selection === 'dsn:dsn4'
-    ? { ...savedADraft, selection: 'dsn:dsn3' } : savedADraft, [opmDsnActive, savedADraft])
-  const bDraft = useMemo(() => !opmDsnActive && savedBDraft.selection === 'dsn:dsn4'
-    ? { ...savedBDraft, selection: 'dsn:dsn3' } : savedBDraft, [opmDsnActive, savedBDraft])
+  const aDraft = useMemo(() => effectiveEndpoint(savedADraft, opmDsnActive), [savedADraft, opmDsnActive])
+  const bDraft = useMemo(() => effectiveEndpoint(savedBDraft, opmDsnActive), [savedBDraft, opmDsnActive])
   const [editingArray, setEditingArray] = useState<Endpoint | null>(null)
   if (!plannerOpen) {
     if (customEdit) setCustomEdit(null)
     if (editingArray !== null) setEditingArray(null)
   }
-  const radio = getRadioProfile(radioId)
-  const dsnLevels = useMemo(() => getEffectiveDsnLevels(radio, numeric(dsnModifier), opmDsnActive), [radio, dsnModifier, opmDsnActive])
-  const dsnSettingsValid = dsnLevels.every(level => Number.isFinite(level.power) && level.power > 0)
   const overridden = useMemo(() => applyOrbitalOverrides(catalog.bodies, orbitalDrafts), [catalog.bodies, orbitalDrafts])
   const orbitA = overridden.bodies.find(body => body.id === aId) ?? firstA
   const bOptions = candidates.filter(body => body.id !== orbitA?.id)
@@ -173,7 +158,6 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
   })), [sweepOrbits, sweepOrbit, fixedAngles])
   const powerA = endpointA.status === 'success' ? Number(endpointA.power) : NaN
   const powerB = endpointB.status === 'success' ? Number(endpointB.power) : NaN
-  const numericRange = numeric(rangeMultiplier)
   const numericOcclusion = numeric(occlusionFactor)
   const numericReference = geometry === 'actual' ? numeric(referenceAngle) : 0
   const independentOrbitalPositions = geometry === 'actual' && !hasRelays && supportsIndependentOrbitalPositions(orbitA, orbitB)
@@ -184,13 +168,12 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
   const selectedUT = effectivePositionMode === 'date' ? numeric(ut) : numeric(referenceUT)
   const referenceAnomaly = effectivePositionMode === 'date' || sweepOrbit ? 0 : numericReference
   const numericDistance = numeric(manualDistance) * 1e9
-  const exponent = radio.kerbalism ? dampingExponent : 1
   const baseInput = useMemo(() => ({
     bodies, bodyAId: selectedAId, bodyBId: selectedBId,
     geometry: geometry === 'reference' || geometry === 'manual' ? 'circular' as const : geometry,
     referenceTrueAnomalyDeg: referenceAnomaly, sweepBodyId: sweepOrbit?.id, fixedTrueAnomaliesDeg, distanceM: numericDistance,
-    powerA, powerB, rangeMultiplier: numericRange, occlusionFactor: geometry === 'manual-distance' ? 1 : numericOcclusion, dampingExponent: exponent,
-  }), [bodies, selectedAId, selectedBId, geometry, referenceAnomaly, sweepOrbit, fixedTrueAnomaliesDeg, numericDistance, powerA, powerB, numericRange, numericOcclusion, exponent])
+    powerA, powerB, rangeMultiplier: numericRange, occlusionFactor: geometry === 'manual-distance' ? 1 : numericOcclusion, dampingExponent,
+  }), [bodies, selectedAId, selectedBId, geometry, referenceAnomaly, sweepOrbit, fixedTrueAnomaliesDeg, numericDistance, powerA, powerB, numericRange, numericOcclusion, dampingExponent])
   const inputPhase = independentOrbitalPositions && effectivePositionMode === 'phase' && !Number.isFinite(numeric(positionB)) ? NaN : phase
   const input: OrbitalSignalInput = { ...baseInput, positionMode: effectivePositionMode, phaseDeg: inputPhase, utS: selectedUT }
   const sweepUT = numeric(effectivePositionMode === 'date' ? windowUT : referenceUT)
@@ -271,9 +254,9 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
   const firstMissing = missingEndpoints[0]
   const restoreRadio = getRadioProfile(getKerbalismRadioProfileId(radioId))
   const advancedSettingsActive = geometry !== 'actual' || orbitalDrafts.size > 0 || numeric(referenceAngle) !== 0
-    || numeric(referenceUT) !== 0 || numeric(rangeMultiplier) !== 1 || numeric(occlusionFactor) !== 1
-    || (opmDsnActive || radio.pbc === true && numeric(dsnModifier) !== 1) && [aDraft.selection, bDraft.selection].some(selection => selection.startsWith('dsn:'))
-    || radio.kerbalism === true && advancedRadioSettingsActive
+    || numeric(referenceUT) !== 0 || numericRange !== 1 || numeric(occlusionFactor) !== 1
+    || (opmDsnActive || modifiedDsn) && [aDraft.selection, bDraft.selection].some(selection => selection.startsWith('dsn:'))
+    || advancedRadioSettingsActive
 
   function editArray(endpoint: Endpoint) {
     setEditingArray(endpoint)
@@ -720,7 +703,7 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
                 <MenuItem value="manual-distance">Manual link distance</MenuItem>
                 <MenuItem value="manual">Manual orbits</MenuItem>
               </TextField>
-              {dsnControls}
+              <DsnSettings configuration={configuration} />
               <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1 }}>
                 <CommNetNumberField label="Range multiplier" value={rangeMultiplier} onChange={onRangeMultiplierChange} min={Number.MIN_VALUE} max={100} />
                 {!manualLink && <CommNetNumberField label="Occlusion factor" value={occlusionFactor} onChange={setOcclusionFactor} min={Number.MIN_VALUE} max={1} />}
@@ -738,8 +721,7 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
               </Stack>)}
             </Stack>
           </Box>
-          {radio.kerbalism && dampingControls}
-          {radio.kerbalism && rateControls}
+          {radio.kerbalism && <KerbalismSettings configuration={configuration} />}
           {geometry === 'actual' && <OrbitalElementsEditor bodies={overridden.bodies} bodyAId={aId} bodyBId={bId} drafts={orbitalDrafts} selection={orbitalEditorSelection} onSelectionChange={setOrbitalEditorSelection}
             onChange={(id, key, value) => setOrbitalDrafts(previous => new Map(previous).set(id, { ...previous.get(id), [key]: value }))}
             onRestore={id => setOrbitalDrafts(previous => {
@@ -784,7 +766,7 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
     </Stack>}
 
     <SignalAssumptions hasRelays={hasRelays} kerbalism={!!radio.kerbalism} alignment={alignmentLabel} notes={catalog.notes} radioDescription={radio.description}
-      orbitalSources={catalog.sources} radioSources={[...interplanetarySources.filter(source => source.id === 'commnet-signal-strength'), ...radio.sources, ...(opmDsnActive ? [opmDsnSource] : [])]} />
+      orbitalSources={catalog.sources} radioSources={[...interplanetarySources.filter(source => source.id === 'commnet-signal-strength'), ...radioSources]} />
     {customEdit && <CustomAntennaDialog name={typeof customEdit.endpoint === 'number' ? labelFor(customEdit.endpoint) : names[customEdit.endpoint]}
       powerLabel="Effective antenna power" power={customEdit.power} onPowerChange={power => setCustomEdit({ ...customEdit, power })}
       receiving={customEdit.endpoint === receivingEndpoint || typeof customEdit.endpoint === 'number'}
