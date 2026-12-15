@@ -9,6 +9,7 @@ import { MAX_DAMPING_EXPONENT } from '../utils/signalStrength'
 import { orbitalElementFields, validOrbitalDraft } from '../utils/orbitalOverrides'
 import { isPhysicalRequirementValues } from '../utils/planetaryCompatibility'
 import { parseCalendarDateDraft, utToGameDate } from '../utils/gameTime'
+import { effectiveDsnId } from './radioConfiguration'
 import { numericDraft, relayBodyInput, usesSignalDate, type EndpointDraft, type PlanningState } from './state'
 
 export interface ConsumerIssue {
@@ -52,7 +53,6 @@ export function validatePlanningConsumers(state: PlanningState, pack: PlanetPack
   const knownIds = new Set(knownAntennas.map(antenna => antenna.id))
   const extend = Boolean(radio?.extendOpmDsn && getBasePackId(pack.id) === 'opm' && profile && supportsOpmDsnExtension(profile))
   const dsn = profile && radio ? getEffectiveDsnLevels(profile, numericDraft(radio.dsnModifier), extend) : []
-  const effectiveDsnId = (id: string) => id === 'dsn4' && !extend ? 'dsn3' : id
   const knownDsn = (id: string) => ['dsn1', 'dsn2', 'dsn3', 'dsn4'].includes(id)
   if (radio && profile) {
     number('radio.rangeMultiplier', radio.rangeMultiplier, Number.MIN_VALUE, 100)
@@ -65,7 +65,7 @@ export function validatePlanningConsumers(state: PlanningState, pack: PlanetPack
     const { selection, array } = draft
     if (selection.startsWith('dsn:')) {
       const level = selection.slice(4)
-      if (!dsnAllowed || !knownDsn(level) || portable && !dsn.some(candidate => candidate.id === effectiveDsnId(level))) invalid(path)
+      if (!dsnAllowed || !knownDsn(level) || portable && !dsn.some(candidate => candidate.id === effectiveDsnId(level, extend))) invalid(path)
     } else if (selection === 'array') {
       if (!array) invalid(path)
     } else if (selection !== 'custom') {
@@ -98,7 +98,7 @@ export function validatePlanningConsumers(state: PlanningState, pack: PlanetPack
       if (!draft.altitudeAutomatic) number('relay.altitude', draft.altitude, Number.MIN_VALUE, 1e10)
     }
     if (relay.selectedDsnId === 'custom') number('relay.dsnCustomPower', relay.dsnCustomPower, Number.MIN_VALUE, 1e18)
-    else if (!knownDsn(relay.selectedDsnId) || portable && !dsn.some(level => level.id === effectiveDsnId(relay.selectedDsnId))) invalid('relay.selectedDsnId')
+    else if (!knownDsn(relay.selectedDsnId) || portable && !dsn.some(level => level.id === effectiveDsnId(relay.selectedDsnId, extend))) invalid('relay.selectedDsnId')
     loadout('relay.relayLoadout', { selection: relay.relayId, customPower: relay.relayCustomPower, customRate: relay.relayCustomRate, array: relay.relayArray }, 'relay')
     loadout('relay.clientLoadout', { selection: relay.clientId, customPower: relay.clientCustomPower, customRate: relay.clientCustomRate, array: relay.clientArray }, 'surface')
     number('relay.safetyMargin', relay.safetyMargin, 0, 1e10)

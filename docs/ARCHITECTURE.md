@@ -71,8 +71,48 @@ keeps the working store and subscriptions alive. Existing dialogs own named
 transactions, sharing and preview details. Pack selection, allowance editing,
 estimate help and relay focus remain coupled to the current workspace.
 
-PRs 04–07 cover shared radio and reference consumers, clock and telemetry
-contracts, persistent navigation and responsive panels respectively.
+## Shared planning configuration (PR 04)
+
+[createPlanetarySystem](../src/data/planetarySystem.ts) takes the active
+pack object and needs no planning store. It builds one reference resolver
+and passes it to the orbital catalog. The result exposes the pack, reviewed
+configuration and body hierarchy through the resolver, grouped selectors,
+stellar references, relay presets and sources, and the catalog's calendar
+and orbit data. Memoize by pack object at the consuming boundary. CommNet
+does this on first opening and passes the same system to Signals. A Bodies
+view can construct it independently without initializing any planning inputs.
+
+Use the resolver's `relayPreset` for reviewed defaults. A custom system starts
+with manual inputs. A structural match from `matchingRelayPreset` is only a
+suggestion. Explicit adoption stores the baseline in the relay body draft.
+Edits to physical values stay separate from that baseline. Signals applies
+orbital overrides to its own calculation inputs. Neither changes the catalog
+or the reviewed home orbit used for radio calibration.
+
+`RadioPlanning` in the application store owns the persisted radio settings.
+[useRadioConfiguration](../src/planning/useRadioConfiguration.ts) subscribes
+to that slice alone. Pass `observe` to read without publishing defaults or
+`visit` on first use of a communication planner. Restored inputs win.
+[deriveRadioConfiguration](../src/planning/radioConfiguration.ts) converts
+the raw strings for calculation, preserving invalid drafts in the store.
+It resolves profile catalogs and occlusion policy, DSN extension and powers,
+sources, range, damping and science settings. Automatic damping uses the
+maximum effective DSN power. DSN 4 fallback affects display and calculation
+only. Profile changes leave unavailable parts and saved arrays intact.
+
+Network and Signals subscribe independently and render the same DSN and
+Kerbalism controls with their own styles. Network and Deployment share relay
+inputs. Body data follows the relay body except while browsing a star.
+Mission stops, Signals endpoints, relay hops, loadouts and sampling controls
+stay with their owners. A Signals-only import leaves relay inputs absent
+until a relay section opens. Network leaves Signals absent until visited.
+
+Keep consumers keyed to the pack and application replacement boundaries.
+A pack switch resets communication inputs and retains the reconciled mission.
+A validated replacement publishes the supplied slices together. Both advance
+the store session so old field callbacks cannot edit the new plan. PR 03
+continues to own persistence and recovery. PR 05 covers clocks and telemetry
+contracts, PR 06 persistent routing and PR 07 responsive panels.
 
 ## Approved v2 direction
 
