@@ -2,11 +2,11 @@ import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { build } from 'vite'
 
-export async function buildPlanningFixture() {
+export async function buildPlanningFixture(mode: 'production' | 'development' = 'production') {
   const result = await build({
     configFile: false, logLevel: 'silent', plugins: [react()],
     define: {
-      'process.env.NODE_ENV': JSON.stringify('production'),
+      'process.env.NODE_ENV': JSON.stringify(mode),
       'import.meta.env.VITE_DEPLOY_TARGET': JSON.stringify('cloudflare'),
     },
     build: { write: false, lib: {

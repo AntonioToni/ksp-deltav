@@ -153,6 +153,67 @@ test('loads a fresh shared mission after preview, handles changing fragments and
   } finally { await recipient.close() }
 })
 
+test('restores an open manager on preview dismissal and retires it on replacement', async ({ page }) => {
+  const { gz, mission } = JSON.parse(await readFile('src/planning/fixtures/v1.3.0.json', 'utf8'))
+  await page.goto('./?campaign=existing')
+  await click(page, 'Plans')
+
+  // Deliver a hash change without a history traversal, which closes local dialogs.
+  await page.evaluate(hash => {
+    history.replaceState(history.state, '', hash)
+    window.dispatchEvent(new HashChangeEvent('hashchange'))
+  }, gz)
+  await expect(button(page, 'Load plan')).toBeEnabled()
+  await click(page, 'Cancel')
+  await expect(dialog(page, 'Manage & Share plans')).toBeVisible()
+  await expect(page).toHaveURL(/\?campaign=existing$/)
+  expect(await working(page)).toBeUndefined()
+
+  await importPlan(page, mission)
+  await click(page, 'Load plan')
+  await expect(button(page, 'Plans')).toBeFocused()
+  await expect(dialog(page, 'Manage & Share plans')).toHaveCount(0)
+  await expect.poll(async () => (await working(page))?.draft.inputs).toEqual(mission.inputs)
+})
+
+test('rejects a superseded acceptance and keeps the next link until the working transaction completes', async ({ page }) => {
+  const { gz, raw, mission } = JSON.parse(await readFile('src/planning/fixtures/v1.3.0.json', 'utf8'))
+  await page.goto('./' + gz)
+  await expect(button(page, 'Load plan')).toBeEnabled()
+  await page.evaluate(next => {
+    // Change the request during the last durable revision check. Both links
+    // represent identical inputs, so request identity must decide which wins.
+    const open = IDBObjectStore.prototype.openCursor
+    IDBObjectStore.prototype.openCursor = function (...args) {
+      const cursor = open.apply(this, args)
+      if (this.name === 'working' && this.transaction.mode === 'readonly') {
+        IDBObjectStore.prototype.openCursor = open
+        cursor.addEventListener('success', () => { location.hash = next })
+      }
+      return cursor
+    }
+  }, raw)
+  await click(page, 'Load plan')
+  await expect.poll(() => new URL(page.url()).hash).toBe(raw)
+  await expect(button(page, 'Load plan')).toBeEnabled()
+  expect(await working(page)).toBeUndefined()
+  await page.evaluate(() => {
+    // Register before the app's completion handler can resolve the save.
+    const transaction = IDBDatabase.prototype.transaction
+    IDBDatabase.prototype.transaction = function (...args) {
+      const tx = transaction.apply(this, args)
+      if (tx.objectStoreNames.contains('working') && tx.mode === 'readwrite') {
+        tx.addEventListener('complete', () => { document.body.dataset.hashAtCommit = location.hash })
+      }
+      return tx
+    }
+  })
+  await click(page, 'Load plan')
+  await expect(page.locator('body')).toHaveAttribute('data-hash-at-commit', raw)
+  await expect(page).toHaveURL(/\/$/)
+  expect((await working(page))?.draft.inputs).toEqual(mission.inputs)
+})
+
 test('blocks a stale working replacement even without tab notifications', async ({ page }) => {
   const { hash } = await missionLink(page)
   await page.goto('./?preview' + hash)

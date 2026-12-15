@@ -13,16 +13,68 @@ const relay = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay pl
 const node = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
 const packDialog = (page: Page) => page.getByRole('dialog', { name: 'Planet packs' })
 
-async function fixture(page: Page) {
+async function fixture(page: Page, script = bundle) {
   await page.route('**/__working-fixture', route => route.fulfill({
     contentType: 'text/html', body: '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><div id="root"></div>',
   }))
   await page.goto('./__working-fixture')
-  await page.addScriptTag({ content: bundle })
+  await page.addScriptTag({ content: script })
 }
 
 
 const envelope = (draft: WorkingPlanningDraft): StoredDraft => ({ version: 1, revision: 'seed', createdAt: 1, updatedAt: 1, draft })
+
+test('StrictMode keeps one working observer through replacement and releases storage on unmount', async ({ page }) => {
+  // Production React omits the development setup / cleanup / setup cycle.
+  await fixture(page, await buildPlanningFixture('development'))
+  await page.evaluate(() => {
+    const events: string[] = []
+    function record(event: string) {
+      events.push(event)
+      document.body.dataset.working = events.join(' ')
+    }
+    window.BroadcastChannel = class extends BroadcastChannel {
+      constructor(name: string) {
+        super(name)
+        if (name === 'ksp-deltav:working-plan-change') record('open')
+      }
+      close() {
+        if (this.name === 'ksp-deltav:working-plan-change') record('close')
+        super.close()
+      }
+    }
+    window.planningFixture.mount()
+  })
+  await expect(launcher(page)).toBeVisible()
+  await page.evaluate(() => window.planningFixture.fixture('direct'))
+  await expect(page.getByTestId('route-total')).toBeVisible()
+  await page.evaluate(() => window.planningFixture.unmount())
+  expect(await page.locator('body').getAttribute('data-working')).toBeNull()
+  expect(await access(page)).toBeUndefined()
+
+  const { draft } = await page.evaluate(() => window.planningFixture.working('stock', 'mission'))
+  await access(page, envelope(draft))
+  await page.evaluate(() => window.planningFixture.mount('persistent'))
+  await expect(page.getByRole('button', { name: 'Choose origin' })).toContainText('Kerbin')
+  expect(await access(page)).toEqual(envelope(draft))
+  await expect(page.locator('body')).toHaveAttribute('data-working', 'open close open')
+  await page.getByRole('button', { name: 'Plans', exact: true }).click()
+  await page.getByRole('button', { name: 'New plan' }).click()
+  await page.getByRole('button', { name: 'Continue without saving' }).click()
+  await expect(page.getByRole('button', { name: 'Plans', exact: true })).toBeFocused()
+  await expect.poll(async () => (await access(page))?.draft.inputs.mission.startId).toBeNull()
+  expect(Object.keys((await access(page))!.draft.inputs)).toEqual(['mission'])
+  await expect(page.locator('body')).toHaveAttribute('data-working', 'open close open')
+  await page.evaluate(() => window.planningFixture.unmount())
+  await expect(page.locator('body')).toHaveAttribute('data-working', 'open close open close')
+  // An outstanding working or named connection would block this version change.
+  await page.evaluate(() => new Promise<void>((resolve, reject) => {
+    const request = indexedDB.deleteDatabase('ksp-deltav:planning')
+    request.onsuccess = () => resolve()
+    request.onerror = () => reject(request.error)
+    request.onblocked = () => reject(new Error('Planning database still open'))
+  }))
+})
 
 test('persistently restores a mission and relay result through reload and CommNet history', async ({ page }) => {
   await page.goto('./')
