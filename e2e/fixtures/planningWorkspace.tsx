@@ -1,3 +1,4 @@
+import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { CssBaseline, ThemeProvider } from '@mui/material'
 import App from '../../src/App'
@@ -13,13 +14,18 @@ import { createPlanningStore } from '../../src/planning/store'
 
 function planningFixture() {
   const store = createPlanningStore({ mission: defaultMission(stockPack, true) })
+  let root: ReturnType<typeof createRoot>
   return {
-    mount() {
-      createRoot(document.getElementById('root')!).render(<ThemeProvider theme={theme}>
-        <CssBaseline />
-        <App planningStore={store} />
-      </ThemeProvider>)
+    mount(mode: 'injected' | 'persistent' = 'injected') {
+      root = createRoot(document.getElementById('root')!)
+      root.render(<StrictMode>
+        <ThemeProvider theme={theme}>
+          <CssBaseline />
+          <App planningStore={mode === 'injected' ? store : undefined} />
+        </ThemeProvider>
+      </StrictMode>)
     },
+    unmount() { root.unmount() },
     sections() {
       const { radio, relay, signals } = store.getState()
       return [Boolean(radio), Boolean(relay), Boolean(signals)]

@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
-  Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Menu, MenuItem, Paper, Popper, Slider, Stack, Tab, Tabs,
+  Box, Button, IconButton, Menu, MenuItem, Paper, Popper, Slider, Stack, Tab, Tabs,
   ToggleButton, ToggleButtonGroup, Tooltip, Typography, useMediaQuery,
 } from '@mui/material'
-import { flushSync } from 'react-dom'
+import PlanningLifecycle, { type PlanningWorkspaceProps } from './app/PlanningLifecycle'
 import SwapHorizRounded from '@mui/icons-material/SwapHorizRounded'
 import RestartAltRounded from '@mui/icons-material/RestartAltRounded'
 import InfoOutlined from '@mui/icons-material/InfoOutlined'
@@ -18,21 +18,13 @@ import ParaglidingRounded from '@mui/icons-material/ParaglidingRounded'
 import EditOutlined from '@mui/icons-material/EditOutlined'
 import SatelliteAltRounded from '@mui/icons-material/SatelliteAltRounded'
 import FolderOutlined from '@mui/icons-material/FolderOutlined'
-import { paper as planPaper, planAction } from './components/planPresentation'
-import SavedPlansDialog from './components/SavedPlansDialog'
 import MoreVertRounded from '@mui/icons-material/MoreVertRounded'
 import GitHub from '@mui/icons-material/GitHub'
 import { defaultMission } from './planning/state'
-import { createPlanningStore, type PlanningStore } from './planning/store'
-import { useIncomingPlan, type Incoming } from './planning/useIncomingPlan'
+import type { PlanningStore } from './planning/store'
 import { usePlanningSlice } from './planning/usePlanningSlice'
-import { observeWorkingPlan, readInstalledPacks } from './planning/browserWorkingPlan'
-import { openWorkingPlanDatabase } from './planning/workingPlanDatabase'
-import { createWorkingPlanPersistence, type WorkingPersistence, type WorkingStatus } from './planning/workingPlanPersistence'
-import WorkingPlanNotice from './components/WorkingPlanNotice'
 import { stockPack } from './data/stock'
-import { builtInConfigurations, changeBaseConfiguration, getBasePackId, planetPacks, primaryPlanetPacks } from './data/planetPacks'
-import type { PlanetPack } from './types/planner'
+import { builtInConfigurations, changeBaseConfiguration, getBasePackId, primaryPlanetPacks } from './data/planetPacks'
 import DeltaVMap from './components/DeltaVMap'
 import SpaceBackground from './components/SpaceBackground'
 import StopsDialog from './components/StopsDialog'
@@ -47,7 +39,6 @@ import { basisColors, basisShortNames } from './components/estimatePresentation'
 import { buildGraph } from './utils/buildGraph'
 import { findMissionRoute, type MissionMode } from './utils/mission'
 import { calculateBudget } from './utils/budget'
-import { saveCustomPacks, validateCustomPackAddition } from './utils/customPacks'
 import { applyAtmosphericAssistance, getEnabledAerobraking, reconcileAtmosphericPlan } from './utils/atmosphericAssistance'
 import { applyConnectionAllowances } from './utils/connectionAllowances'
 import { hasPotentialConnectionRoute } from './utils/connectionAvailability'
@@ -116,83 +107,11 @@ const routeAction = {
 } as const
 
 export default function App({ planningStore }: { planningStore?: PlanningStore }) {
-  const [store] = useState(() => planningStore ?? createPlanningStore({ mission: defaultMission(stockPack, true) }))
-  const replacement = useSyncExternalStore(store.subscribe, store.getReplacement)
-  const [customPackState, setCustomPackState] = useState(readInstalledPacks)
-  const [workingStatus, setWorkingStatus] = useState<WorkingStatus>(planningStore ? { kind: 'ready' } : { kind: 'loading' })
-  const packsRef = useRef(customPackState)
-  const persistenceRef = useRef<ReturnType<typeof createWorkingPlanPersistence> | null>(null)
-
-  const { incoming, begin, pending, unsaved, acknowledge } = useIncomingPlan(store, persistenceRef, packsRef)
-
-  const changeCustomPacks = useCallback((value: ReturnType<typeof readInstalledPacks>) => {
-    packsRef.current = value
-    setCustomPackState(value)
-    persistenceRef.current?.packsChanged()
-  }, [])
-
-  useEffect(() => {
-    if (planningStore) return
-    const persistence = createWorkingPlanPersistence({
-      store,
-      open: () => openWorkingPlanDatabase(window.indexedDB),
-      activePack: id => packsRef.current.packs.find(pack => pack.id === id),
-      installedPack: id => readInstalledPacks().packs.find(pack => pack.id === id),
-      apply: (state, pack) => {
-        const { packs, warning } = packsRef.current
-        if (!pack || packs.includes(pack)) {
-          store.replace(state)
-          return
-        }
-        const next = { packs: [...packs.filter(existing => existing.id !== pack.id), pack], warning }
-        packsRef.current = next
-        flushSync(() => {
-          setCustomPackState(next)
-          store.replace(state)
-        })
-      },
-      onStatus: status => setWorkingStatus(previous => previous.kind === 'saved' && status.kind === 'saved' ? previous : status),
-      onSaved: revision => observer.notify(revision),
-    })
-    const observer = observeWorkingPlan(persistence)
-    persistenceRef.current = persistence
-    persistence.preview(!!pending.current.input)
-    void persistence.start()
-    return () => {
-      persistenceRef.current = null
-      observer.close()
-      persistence.close()
-    }
-  }, [store, planningStore, pending])
-
-  if (workingStatus.kind === 'loading') {
-    return <Typography role="status" sx={{ p: 2, color: 'text.secondary' }}>Opening the planner…</Typography>
-  }
-  const notice = !incoming && (workingStatus.kind === 'warning' || workingStatus.kind === 'recovery' || workingStatus.kind === 'conflict')
-    ? <WorkingPlanNotice status={workingStatus}
-      onLoad={() => { void persistenceRef.current?.load() }}
-      onKeep={() => persistenceRef.current?.keep()}
-      onRetry={() => { void persistenceRef.current?.retry() }} />
-    : undefined
-  return <>
-    <PlanningWorkspace key={replacement} incoming={incoming} onImport={begin} getPersistence={() => persistenceRef.current} store={store} customPackState={customPackState} setCustomPackState={changeCustomPacks} notice={notice} />
-    {unsaved && <Dialog open maxWidth="xs" sx={planPaper} aria-labelledby="unsaved-plan">
-      <DialogTitle id="unsaved-plan">Loaded in this tab only</DialogTitle>
-      <DialogContent>Local saving did not complete. Keep {typeof unsaved === 'string' ? 'a copy of the address before closing this message' : 'the JSON file'} for recovery. Review the local save warning before refreshing.</DialogContent>
-      <DialogActions><Button size="small" sx={planAction} onClick={acknowledge}>Continue in this tab</Button></DialogActions>
-    </Dialog>}
-  </>
+  return <PlanningLifecycle planningStore={planningStore} workspace={PlanningWorkspace} />
 }
 
-function PlanningWorkspace({ incoming, onImport, getPersistence, store, customPackState, setCustomPackState, notice }: {
-  incoming?: Incoming
-  onImport: (file: File) => void
-  getPersistence: () => WorkingPersistence | null
-  store: PlanningStore
-  customPackState: ReturnType<typeof readInstalledPacks>
-  setCustomPackState: (value: ReturnType<typeof readInstalledPacks>) => void
-  notice?: ReactNode
-}) {
+function PlanningWorkspace({ store, pack, availablePacks, customPackState, importPack, removePack,
+  openPlans, closePlans, previewing, notice }: PlanningWorkspaceProps) {
   const [mission, fields, updateMission] = usePlanningSlice(store, 'mission', () => defaultMission(stockPack, true))
   const { packId, connectionPlan, atmosphericPlan, startId, endId, waypointIds, redundancy, missionMode } = mission
   const { connectionPlan: setConnectionPlan, atmosphericPlan: setAtmosphericPlan,
@@ -201,22 +120,17 @@ function PlanningWorkspace({ incoming, onImport, getPersistence, store, customPa
   const phoneBreakdown = useMediaQuery(phone)
   const shortBreakdown = useMediaQuery('(min-width: 600px) and (max-height: 500px)')
   const customPacks = customPackState.packs
-  const availablePacks = useMemo(() => [...planetPacks, ...customPacks], [customPacks])
-  const pack = availablePacks.find(candidate => candidate.id === packId) ?? stockPack
   const isCustomPack = customPacks.some(candidate => candidate.id === pack.id)
   const activeConfiguration = builtInConfigurations.find(configuration => configuration.pack.id === pack.id)
   const activeAddons = activeConfiguration?.addons ?? []
-  const [plans, setPlans] = useState<WorkingPersistence | null>(null)
-  const openPlans = () => setPlans(getPersistence())
   const [showPacks, setShowPacks] = useState(false)
   const [showAtmosphere, setShowAtmosphere] = useState(false)
   const [atmosphereBodyId, setAtmosphereBodyId] = useState<string | null>(null)
   const [showRelays, setShowRelays] = useState(() => isCommnetPath(window.location.pathname))
   const tabHint = showRelays ? history.state?.kspRelayTab : undefined
   const initialRelayTab = tabHint === 'network' || tabHint === 'signals' ? tabHint : undefined
-  const [deferRelay, setDeferRelay] = useState(!!incoming)
-  if (deferRelay && !incoming) setDeferRelay(false)
-  const planController = plans ?? (incoming && getPersistence())
+  const [deferRelay, setDeferRelay] = useState(previewing)
+  if (deferRelay && !previewing) setDeferRelay(false)
   const relayClosing = useRef(false)
   const relayLauncher = useRef<HTMLAnchorElement>(null)
   const [showAllowances, setShowAllowances] = useState(false)
@@ -385,14 +299,14 @@ function PlanningWorkspace({ incoming, onImport, getPersistence, store, customPa
   useEffect(() => {
     const onPopState = () => {
       relayClosing.current = false
-      setPlans(null)
+      closePlans()
       const open = isCommnetPath(window.location.pathname)
       if (open) prepareRelays()
       setShowRelays(open)
     }
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
-  }, [prepareRelays])
+  }, [prepareRelays, closePlans])
 
   useEffect(() => {
     syncPlannerMetadata(document, showRelays, deployment.isPreview)
@@ -528,25 +442,6 @@ function PlanningWorkspace({ incoming, onImport, getPersistence, store, customPa
     closeRelays()
     setShowAllowances(false)
     resetDetails()
-  }
-
-  function storeCustomPacks(packs: PlanetPack[]) {
-    let warning: string | null
-    try { warning = saveCustomPacks(window.localStorage, packs) }
-    catch { warning = 'Browser storage is unavailable. Imported packs will work for this session; export a copy to keep them.' }
-    setCustomPackState(warning ? { packs, warning } : readInstalledPacks())
-  }
-
-  function importPack(candidate: PlanetPack): string | null {
-    const error = validateCustomPackAddition(candidate, customPacks)
-    if (error) return error
-    storeCustomPacks([...customPacks, candidate])
-    return null
-  }
-
-  function removePack(id: string) {
-    if (id === pack.id) changePack(stockPack.id)
-    storeCustomPacks(customPacks.filter(candidate => candidate.id !== id))
   }
 
   function clearRoute() {
@@ -937,16 +832,19 @@ function PlanningWorkspace({ incoming, onImport, getPersistence, store, customPa
 
       <StopsDialog open={showStops} pack={pack} waypointIds={waypointIds} startId={startId} endId={endId} onChange={changeStops} onClose={() => setShowStops(false)} onSelectOnMap={selectStopOnMap} />
 
-      <PlanetPacksDialog open={showPacks} currentPack={pack} customPacks={customPacks} storageWarning={customPackState.warning} onImport={importPack} onSelect={id => { changePack(id); setShowPacks(false) }} onRemove={removePack} onEditAllowances={() => { setShowPacks(false); setShowAllowances(true) }} onClose={() => setShowPacks(false)} />
+      <PlanetPacksDialog open={showPacks} currentPack={pack} customPacks={customPacks} storageWarning={customPackState.warning}
+        onImport={importPack} onSelect={id => { changePack(id); setShowPacks(false) }}
+        onRemove={id => {
+          if (id === pack.id) changePack(stockPack.id)
+          removePack(id)
+        }}
+        onEditAllowances={() => { setShowPacks(false); setShowAllowances(true) }} onClose={() => setShowPacks(false)} />
 
       <ConnectionAllowancesDialog open={showAllowances} pack={pack} plan={connectionPlan} onApply={options => { setConnectionPlan(options); setShowAllowances(false); resetDetails() }} onClose={() => setShowAllowances(false)} />
 
       <AtmosphereDialog open={showAtmosphere} pack={pack} plan={atmosphericPlan} isBuiltIn={!isCustomPack} initialBodyId={atmosphereBodyId} onApply={options => { setAtmosphericPlan(options); setShowAtmosphere(false); resetDetails() }} onClose={() => setShowAtmosphere(false)} />
 
       <RelayPlannerDialog initialTab={initialRelayTab} onPlans={openPlans} key={pack.id} store={store} open={showRelays && !deferRelay} pack={pack} initialBodyId={nodesById.get(endId ?? '')?.bodyId ?? pack.transferHubBodyId ?? null} onClose={closeRelays} onExited={restoreRelayFocus} notice={showRelays ? notice : undefined} />
-
-      {planController && <SavedPlansDialog key={incoming?.key ?? 'local'} local={customPackState} incoming={incoming} onImport={onImport}
-        store={store} pack={pack} persistence={planController} onClose={() => setPlans(null)} />}
 
       <EstimateInfoDialog open={showInfo} initialSection={infoSection} pack={pack} customPack={isCustomPack} groups={basisGroups} budget={budget} notices={estimateNotices} warning={unavailableInterstellarNotice} defaultReentry={defaultReentry} atmosphericLanding={atmosphericLanding} idealCapture={idealCapture} onClose={() => setShowInfo(false)} />
     </Box>

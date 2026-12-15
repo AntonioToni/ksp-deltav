@@ -70,6 +70,37 @@ describe('working plan coordination', () => {
     expect(repo.write).not.toHaveBeenCalled()
   })
 
+  it('closes a repository that finishes opening after its owner unmounts', async () => {
+    const pending = deferred<WorkingRepository>()
+    const open = vi.fn(() => pending.promise)
+    const { controller, repo, status } = fixture(empty, { open })
+    const startup = controller.start()
+    await vi.waitFor(() => expect(open).toHaveBeenCalledOnce())
+    controller.close()
+    pending.resolve(repo)
+    await startup
+    expect(repo.close).toHaveBeenCalledOnce()
+    expect(repo.read).not.toHaveBeenCalled()
+    expect(status()).toBeUndefined()
+  })
+
+  it('cancels a debounced edit and stops observing the store on cleanup', async () => {
+    const { controller, store, repo, edit, notified } = fixture()
+    await controller.start()
+    vi.useFakeTimers()
+    try {
+      const mission = store.getState().mission
+      store.change('mission', previous => ({ ...previous, redundancy: 5 }), mission, 'edit')
+      expect(vi.getTimerCount()).toBe(1)
+      controller.close()
+      expect(vi.getTimerCount()).toBe(0)
+      edit(10)
+      await vi.runAllTimersAsync()
+      expect(repo.write).not.toHaveBeenCalled()
+      expect(notified).not.toHaveBeenCalled()
+    } finally { vi.useRealTimers() }
+  })
+
   it('holds writes until startup and keeps intervening edits while a saved record is validated', async () => {
     const gate = deferred<boolean>()
     const { controller, repo, store, status, edit } = fixture(record(await draft(stockPack, 25)), {

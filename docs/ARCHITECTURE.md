@@ -49,6 +49,31 @@ edits debounced and discrete changes committed promptly. An observed revision
 is compared **inside** the write transaction. A losing tab keeps its edits and
 offers recovery. Saving a working draft never updates a named copy.
 
+## Planning lifecycle (PR 03)
+
+[PlanningLifecycle](../src/app/PlanningLifecycle.tsx) owns one store per
+mounted app. Tests can supply a store and bypass working storage. The owner
+captures incoming fragments before starting restoration. Its effect creates
+the working persistence controller and cross-tab observer together and closes
+both on cleanup. Only a validated baseline or explicit recovery choice can
+authorize writes. A pending link or file holds a separate write gate.
+[Incoming requests](../src/planning/useIncomingPlan.ts) survive workspace
+replacement, recheck request identity, packs and revision before applying,
+and keep the link through transaction completion or recovery acknowledgment.
+
+The application owns the installed pack list, recovery actions and Manage &
+Share plans. Mission and CommNet use the same opener. Each incoming request
+gets a fresh dialog. Dismissal returns to an open manager. History traversal
+closes the manager, and a standalone preview has no parent to reopen.
+A store replacement resets the manager, prompts and workspace together,
+including map focus, pagination, tabs and local drafts. Ordinary navigation
+keeps the working store and subscriptions alive. Existing dialogs own named
+transactions, sharing and preview details. Pack selection, allowance editing,
+estimate help and relay focus remain coupled to the current workspace.
+
+PRs 04–07 cover shared radio and reference consumers, clock and telemetry
+contracts, persistent navigation and responsive panels respectively.
+
 ## Approved v2 direction
 
 The layout and interaction model are approved. Control inventories, component
