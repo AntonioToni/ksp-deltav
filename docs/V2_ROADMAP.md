@@ -26,7 +26,7 @@ results first and verify keyboard, touch and responsive behavior before sign-off
 
 | PR and objective | Owner · prerequisites | Scope | Validation | Complete when |
 | --- | --- | --- | --- | --- |
-| 03 Extract lifecycle | #112 · 01 | Move restoration, recovery/import coordination and global dialogs behind an app-level owner | Cold start, pending shares, storage failures, competing edits and named copies | One owner restores before writes and existing flows behave identically. |
+| 03 Extract lifecycle | #112 · 01 | [PlanningLifecycle](ARCHITECTURE.md#planning-lifecycle-pr-03) owns restoration, recovery, imports and global plan dialogs | StrictMode, cold start, replacement, pending shares, storage failures, competing edits and named copies | One owner restores before writes and existing flows behave identically. |
 | 04 Share configuration | #112 · 03 | Extract radio and planetary reference consumers with independent selections | Seven systems, custom packs, radio profiles, switches and unopened slices | Values match fixtures and visiting one tool leaves unrelated drafts untouched. |
 | 05 Separate time and observations | #112, #93 · 03–04 | UT sources, transient provider contract, mock and migration scenarios using 01 fixtures | Calendar edges, phase/date drafts, time reversal, disconnects and storage write spies | Inspection runs independently and telemetry cannot autosave. Version 1 remains readable. |
 
