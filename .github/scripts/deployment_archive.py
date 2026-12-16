@@ -130,11 +130,23 @@ class _DeploymentHTML(HTMLParser):
         self.preview_numbers = []
         self.policies = []
         self.resource_seen = False
+        self.inert = []
 
     def handle_starttag(self, tag: str, attributes: list[tuple[str, str | None]]) -> None:
-        attrs = {name.casefold(): value or "" for name, value in attributes}
+        if self.inert:
+            if self.inert[-1] == "template" and tag in {"template", "title", "noscript"}:
+                self.inert.append(tag)
+            return
+        if tag in {"template", "title", "noscript"}:
+            self.inert.append(tag)
+            return
+        attrs = {}
+        for name, value in attributes:
+            attrs.setdefault(name.casefold(), value or "")
         if tag == "head":
             self.in_head = True
+        if tag == "body":
+            self.in_head = False
         if tag == "meta" and self.in_head:
             name = attrs.get("name", "").casefold()
             if name == "ksp-deployment":
@@ -164,7 +176,11 @@ class _DeploymentHTML(HTMLParser):
             self.resource_seen = True
 
     def handle_endtag(self, tag: str) -> None:
-        if tag == "head":
+        if self.inert:
+            if tag == self.inert[-1]:
+                self.inert.pop()
+            return
+        if tag in {"head", "html"}:
             self.in_head = False
 
 

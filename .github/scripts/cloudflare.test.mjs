@@ -77,7 +77,8 @@ test('requires a valid absolute production canonical and deployment identity on 
     const canonical = `<link rel="canonical" href="${context.canonicalUrl}${slug}">`
     for (const replacement of [
       `<link rel="canonical" href="/${slug}">`, `<link rel="canonical" href="${context.canonicalUrl}">`,
-      `<!-- ${canonical} -->`, canonical + canonical,
+      `<!-- ${canonical} -->`, canonical + canonical, `<template>${canonical}</template>`,
+      canonical.replace('href=', 'href="/" href='),
     ]) {
       await writeFile(file, html.replace(canonical, replacement))
       await assert.rejects(inspectSite(path, manifest, expandedEntries), /production canonical/)
