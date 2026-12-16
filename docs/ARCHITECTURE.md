@@ -110,9 +110,82 @@ until a relay section opens. Network leaves Signals absent until visited.
 Keep consumers keyed to the pack and application replacement boundaries.
 A pack switch resets communication inputs and retains the reconciled mission.
 A validated replacement publishes the supplied slices together. Both advance
-the store session so old field callbacks cannot edit the new plan. PR 03
-continues to own persistence and recovery. PR 05 covers clocks and telemetry
-contracts, PR 06 persistent routing and PR 07 responsive panels.
+the store session so old field callbacks cannot edit the new plan.
+
+## Time and transient observations (PR 05)
+
+[Game time](../src/utils/gameTime.ts) uses finite UT seconds. Numeric zero,
+fractions and signed reference times are valid. Calendar display is a
+separate question. `utToGameDate` returns null outside years 1–9,999.
+Kerbin starts at Y1 D1 with 426 six-hour days per year, so negative UT
+has no Kerbin date. RSS uses Gregorian years, 24-hour days and the UTC
+1951-01-01 epoch. Earlier supported dates have negative UT. Keep using
+`parseCalendarDateDraft` and `gameDateToUT` for input and validation.
+Display precision never sets the authoritative UT.
+
+- [Campaign time](../src/utils/campaignTime.ts) is an explicit choice.
+  Manual time comes from the caller and works offline. A live selection
+  reads the current observation on demand. Only a fresh sample supplies
+  UT. Suspend on loss or staleness without advancing UT by wall time,
+  falling back to manual time or copying the last observation.
+- [Signals inspection](../src/planning/signalTime.ts) derives hypothetical
+  time from the existing Signals draft. Actual and reference geometry can
+  use dates. Manual radii use phase and manual distance needs no clock.
+  Phase uses signed `referenceUT`. Date uses `ut` for the marker and
+  `windowUT` for the graph. Finite edits and entering date mode anchor the
+  window. Graph navigation and extrema change only the selected time.
+  Retain incomplete numeric, calendar and position text, independent
+  angles, fixed angles, sweep body and path phase anchor. Calendar errors
+  still belong to date entry. Inspection cannot move either campaign clock.
+
+### Read-only provider boundary
+
+A [TelemetryProvider](../src/telemetry/provider.ts) discovers an inventory
+on explicit connection, reports loss, reads UT and optional positions for
+bodies and one selected vessel, and releases resources on disconnect.
+The [in-memory owner](../src/telemetry/session.ts) accepts one outstanding
+read. It starts disconnected, passes through connecting and waits for the
+first sample. Call `read()` at use time. There is no polling, automatic
+reconnection, global subscription or application startup work.
+
+Each reading carries the provider and source, a unique connection token,
+the provider's game session and confirmed system key. Handles belong to
+that inventory. Names may repeat. Neither handles nor load counters
+establish persistent identity across docking, saves or restarts. A provider
+must recheck the session and system across the read and signal known
+changes even when UT advances. The future application owner calls
+`changeSystem` on configuration changes. The key must reflect verified
+compatibility including hierarchy and physical evidence. The synthetic
+Stock fixture uses a fixed key.
+
+Age is monotonic local milliseconds since request start. At the configured
+threshold `read()` reports stale and hides the entire payload. New samples
+may have equal UT during pause or large forward jumps in warp. A backwards
+UT within or between read brackets, invalid sample, incompatible system,
+session change or provider error ends the session. Reconnect explicitly,
+rediscover and reselect. Connection tokens and request sequences discard
+obsolete completions, including changes away from and back to one vessel.
+
+One batch shares the observed UT bracket, origin body, orientation,
+handedness and rotation convention. Positions use meters and optional
+velocities use m/s. Missing fields are unavailable. Check capabilities
+before requesting vessel data. Never combine frames or pass raw provider
+vectors into planner geometry. kRPC uses left-handed axes, while Signals
+uses right-handed geometry. A moving or rotating origin also affects
+velocity. See the [frame research](research/KRPC_DIRECT_FEASIBILITY.md#frames-and-accuracy).
+
+The owner has no access to planning, installed packs, storage, analytics,
+exports or links. [Isolation tests](../src/planning/workingPlanPersistence.test.ts)
+exercise the real store and autosave controller. In [tests](../src/telemetry/session.test.ts),
+pass `createMockProvider().provider` to `createTelemetry` with an injected
+elapsed clock. Connect, start `observe()`, call `mock.pending.deliver(utS)`
+or `fail()`, then await the read. All mock observations are synthetic.
+
+PR 14 owns the direct provider, authorization, read allowlist and real-game
+identity, timing and frame validation. PR 15 integrates validated data
+into Signals. PRs 17–19 own campaign storage, standalone editing and
+explicit cross-workspace inspection. PR 20 owns live countdowns and
+user-directed recovery. None of these integrations ships here.
 
 ## Approved v2 direction
 
@@ -204,15 +277,9 @@ canonical-root links. Previews generate links on their own origin.
 | Telemetry | Transient, scoped to a verified session and system | Observation UT, provenance, validity and sample age accompany values. No telemetry-triggered autosave, game writes or credentials in snapshots. |
 | Interface | Workspace-local state or separate preferences | Panel state, zoom, filters and active selection do not become shared planning inputs. |
 
-Canonical time is UT in seconds. Use [existing conversions](../src/utils/gameTime.ts)
-with Kerbin Y1 D1 at UT 0, 426 six-hour days per year, and RSS Gregorian
-1951-01-01 at UT 0, 24-hour days and leap years. Preserve fractional seconds,
-valid signed times and incomplete calendar text. Do not equate game time with
-wall time. A manual or explicitly live campaign clock drives countdowns.
-A separate hypothetical clock drives inspection. Signals retains phase, fixed
-angles, reference UT, date drafts, position modes and sampling window.
-Inspecting the future cannot move game time. Copying a live observation into
-planning requires an explicit compatible snapshot action.
+Use the [independent time sources](#time-and-transient-observations-pr-05).
+Copying a live observation into planning requires an explicit compatible
+snapshot action.
 
 Keep the version 1 database and transport whenever the inputs are
 representable. Validate retained body, state, connection, physical and orbital

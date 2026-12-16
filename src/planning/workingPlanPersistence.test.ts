@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { planetPacks } from '../data/planetPacks'
 import { stockPack } from '../data/stock'
+import { createMockProvider } from '../telemetry/fixtures/mockProvider'
+import { createTelemetry } from '../telemetry/session'
+import { readCampaignTime, type CampaignClock } from '../utils/campaignTime'
+import fixtures from './fixtures/v1.3.0.json'
+import { inspectPlan, sourceOf } from './namedPlans'
+import { selectSignalTime, signalInspectionTime } from './signalTime'
 import { captureWorkingDraft, validatePlanningSnapshot, type WorkingPlanningDraft } from './snapshots'
 import { defaultMission } from './state'
 import { createPlanningStore } from './store'
@@ -447,5 +453,112 @@ describe('cross-tab preview recovery', () => {
     expect(await controller.verifyPreview()).toBe(false)
     controller.preview(false)
     expect(repo.write).not.toHaveBeenCalled()
+  })
+})
+
+describe('telemetry isolation at the autosave boundary', () => {
+  it('leaves unopened slices and revisions alone, including during replacement, edits and loss', async () => {
+    const named = await inspectPlan(structuredClone(fixtures.named), () => undefined)
+    if (!named.state) throw new Error('Missing fixture')
+    const original = record(named.record.draft)
+    const { store, controller, repo, notified, edit } = fixture(original)
+    await controller.start()
+    const initial = store.getState()
+    const publication = vi.fn()
+    cleanups.push(store.subscribe(publication))
+
+    const mock = createMockProvider()
+    const telemetry = createTelemetry(mock.provider, initial.mission.packId, 1000, () => 0)
+    const live: CampaignClock = { source: 'live', read: telemetry.read }
+    const manual: CampaignClock = { source: 'manual', utS: 0 }
+    const deliver = async (utS: number) => {
+      const reading = telemetry.observe()
+      mock.pending.deliver(utS)
+      await reading
+    }
+    await telemetry.connect()
+    telemetry.selectVessel('7')
+    for (let i = 0; i < 50; i++) {
+      await deliver(i + .125)
+      expect(readCampaignTime(live)).toMatchObject({ status: 'fresh', utS: i + .125 })
+    }
+    expect(store.getState()).toBe(initial)
+    expect(initial).toEqual({ mission: named.state.mission })
+    expect(publication).not.toHaveBeenCalled()
+    expect(await controller.settled()).toBe(true)
+    expect(repo.write).not.toHaveBeenCalled()
+    expect(notified).not.toHaveBeenCalled()
+    expect(await repo.read()).toEqual(original)
+
+    const restored = await validatePlanningSnapshot(fixtures.working.draft)
+    if (restored.status !== 'valid') throw new Error('Missing fixture')
+    const source = sourceOf(named.record)
+    controller.replace(restored.value, undefined, source)
+    await deliver(50)
+    await controller.settled()
+    expect(repo.write).toHaveBeenCalledExactlyOnceWith(original, fixtures.working.draft, source)
+    const before = telemetry.read()
+    expect(readCampaignTime({ source: 'manual', utS: NaN })).toEqual({ source: 'manual', status: 'invalid' })
+    expect(readCampaignTime(manual)).toMatchObject({ utS: 0 })
+    manual.utS = -12.125
+    expect(readCampaignTime(manual)).toMatchObject({ utS: -12.125 })
+    const signals = store.getState().signals!
+    store.change('signals', previous => selectSignalTime(previous, '123.456', 'navigate'), signals)
+    expect(telemetry.read()).toEqual(before)
+    await deliver(1e9)
+    expect(await controller.settled()).toBe(true)
+    expect(repo.write).toHaveBeenCalledTimes(2)
+    const saved = await repo.read()
+    const inspected = store.getState()
+    expect(signalInspectionTime(inspected.signals!)).toMatchObject({ selectedUT: 123.456, sweepUT: 0 })
+    expect(saved.value).toMatchObject({ draft: { inputs: { signals: { ut: '123.456', windowUT: '0' } } } })
+    expect(readCampaignTime(manual)).toMatchObject({ utS: -12.125 })
+    expect(readCampaignTime(live)).toMatchObject({ utS: 1e9 })
+    mock.onLoss!('disconnected')
+    expect(readCampaignTime(live)).toEqual({ source: 'live', status: 'disconnected' })
+    expect(store.getState()).toBe(inspected)
+    expect(await repo.read()).toEqual(saved)
+    edit(20)
+    expect(await controller.settled()).toBe(true)
+    expect(repo.write).toHaveBeenCalledTimes(3)
+    expect(notified).toHaveBeenCalledTimes(3)
+    expect((await repo.read()).value).toMatchObject({ draft: { inputs: { mission: { redundancy: 20 } } } })
+    expect(named.record).toEqual(fixtures.named)
+  })
+
+  it('invalidates incompatible data on a pack switch with only the normal planning write', async () => {
+    const { store, controller, repo } = fixture()
+    await controller.start()
+    const mock = createMockProvider()
+    const telemetry = createTelemetry(mock.provider, 'stock', 1000, () => 0)
+    await telemetry.connect()
+    cleanups.push(store.subscribe(() => telemetry.changeSystem(store.getState().mission.packId)))
+    const read = telemetry.observe()
+    mock.pending.deliver(10)
+    await read
+    expect(telemetry.read().status).toBe('fresh')
+    const late = telemetry.observe()
+    const request = mock.pending
+    const rss = planetPacks.find(pack => pack.id === 'rss')!
+    const mission = { ...defaultMission(rss, true), redundancy: 17 }
+    store.switchPack(mission)
+    request.deliver(11)
+    await late
+    await controller.settled()
+    expect(telemetry.read()).toEqual({ status: 'unavailable', reason: 'incompatible' })
+    expect(store.getState()).toEqual({ mission })
+    expect(repo.write).toHaveBeenCalledExactlyOnceWith(empty, await draft(rss, 17))
+  })
+
+  it('keeps a future working snapshot behind the recovery gate', async () => {
+    const value = { ...fixtures.working, draft: { ...fixtures.working.draft, version: 2 } }
+    const future = { present: true, revision: value.revision, value }
+    const { controller, repo, edit } = fixture(structuredClone(future))
+    await controller.start()
+    expect(controller.getStatus()).toMatchObject({ kind: 'recovery', problem: 'unsupported' })
+    edit(30)
+    await controller.settled()
+    expect(repo.write).not.toHaveBeenCalled()
+    expect(await repo.read()).toEqual(future)
   })
 })

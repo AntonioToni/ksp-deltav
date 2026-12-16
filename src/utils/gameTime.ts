@@ -42,9 +42,14 @@ export function gameDateToUT(date: GameDate, calendar: CalendarKind): GameDateRe
   return { status: 'success', utS: (start.getTime() - earthEpochMs) / 1000 + (day - 1) * EARTH_DAY_SECONDS + secondsOfDay }
 }
 
+/** Numerical UT seconds, independent of the range of a particular calendar. */
+export function isUniversalTime(value: unknown): value is number {
+  return Number.isFinite(value)
+}
+
 /** null keeps invalid/partial UT input out of date controls instead of throwing. */
 export function utToGameDate(utS: number, calendar: CalendarKind): GameDate | null {
-  if (!Number.isFinite(utS)) return null
+  if (!isUniversalTime(utS)) return null
   if (calendar === 'kerbin') {
     if (utS < 0) return null
     const dayCount = Math.floor(utS / KERBIN_DAY_SECONDS)
