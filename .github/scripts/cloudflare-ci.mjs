@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { lstat, mkdtemp, readFile, rename } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { artifactName, downloadSnapshot, project } from './cloudflare-build.mjs'
+import { artifactName, downloadSnapshot, entryDeclarationPath, legacyEntries, parseEntryDeclaration, project } from './cloudflare-build.mjs'
 import { eligibleRun, positiveInteger, previewBase, SHA, trustedPullRequest } from './deployment-core.mjs'
 import { cloudflareUrl } from '../../src/build/deployment.ts'
 
@@ -101,6 +101,24 @@ function previewBaseIdentity(pr) {
   return `${pr.base.ref}@${pr.base.sha}`
 }
 
+export async function previewEntries(github, coordinates, manifest, pr) {
+  await verifyPreviewMerge(github, coordinates, manifest, pr)
+  // Read only data at the verified merge SHA. The archive cannot declare its own required entries.
+  let file
+  try {
+    const response = await github.rest.repos.getContent({
+      ...coordinates, path: entryDeclarationPath, ref: manifest.mergeSha,
+    })
+    file = response.data
+  } catch (error) {
+    if (error.status === 404) return legacyEntries
+    throw error
+  }
+  if (file.type !== 'file' || file.encoding !== 'base64' || !positiveInteger(file.size)
+    || file.size > 1024 || typeof file.content !== 'string') throw new Error('Expected a bounded HTML entry declaration.')
+  return parseEntryDeclaration(Buffer.from(file.content, 'base64').toString('utf8'))
+}
+
 export async function preparePreview({ github, context, core }, number) {
   if (!positiveInteger(number)) throw new Error('Invalid PR number.')
   const coordinates = configuration(context)
@@ -117,8 +135,8 @@ export async function preparePreview({ github, context, core }, number) {
     .filter(artifact => artifact.name === artifactName(identity) && !artifact.expired)
   if (artifacts.length !== 1) throw new Error('Expected exactly one validated artifact from the current preview build.')
   const destination = join(process.env.RUNNER_TEMP, 'cloudflare-preview')
-  const manifest = await downloadSnapshot(github, coordinates, artifacts[0], destination, identity)
-  await verifyPreviewMerge(github, coordinates, manifest, pr)
+  const manifest = await downloadSnapshot(github, coordinates, artifacts[0], destination, identity,
+    snapshot => previewEntries(github, coordinates, snapshot, pr))
   await placeAssets(destination)
   core.setOutput('base', previewBaseIdentity(pr))
   core.setOutput('source', manifest.sourceSha)

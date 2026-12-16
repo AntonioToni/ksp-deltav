@@ -6,10 +6,10 @@ import { mkdtemp, mkdir, readFile, rm, truncate, writeFile } from 'node:fs/promi
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { artifactName, assetLimit, downloadSnapshot, inspectSite, verifySite } from './cloudflare-build.mjs'
+import { artifactName, assetLimit, downloadSnapshot, inspectSite, legacyEntries, parseEntryDeclaration, verifySite } from './cloudflare-build.mjs'
 import {
   choosePreviewRun, deployProductionVersion, discoverPreviewRun, isCurrent, preparePreview,
-  previewUrl, productionOrigin, requestNumber, retryReceiptVerification, sameRepository,
+  previewEntries, previewUrl, productionOrigin, requestNumber, retryReceiptVerification, sameRepository,
   uploadedVersion, verifyPreviewMerge, verifyPreviewReceipt, verifyProductionReceipt,
 } from './cloudflare-ci.mjs'
 import { DEPLOYMENT_HEAD_SLOT, deploymentHeaders, deploymentHtml, resolveDeploymentContext, SECURITY_TXT } from '../../src/build/deployment.ts'
@@ -21,13 +21,21 @@ const run = { id: 1, workflow_id: 4, event: 'pull_request', status: 'completed',
   head_repository: repository, head_branch: pr.head.ref, head_sha: current }
 const manifest = { kind: 'preview', prNumber: pr.number, sourceSha: current, runAttempt: 1 }
 
+const workspaceSlugs = ['network-deployment', 'signals', 'timeline', 'bodies']
+const expandedEntries = [...legacyEntries, ...workspaceSlugs.map(slug => `${slug}.html`)]
+
+function pageHtml(context, slug = '') {
+  return deploymentHtml(`<head>${DEPLOYMENT_HEAD_SLOT}<link rel="canonical" href="${context.canonicalUrl}${slug}"><script type="module" src="/assets/test.js"></script></head>`, context, `/${slug}`)
+}
+
 async function site(t, build = manifest) {
   const path = await mkdtemp(join(tmpdir(), 'cloudflare-fixture-'))
   t.after(() => rm(path, { recursive: true, force: true }))
   const context = resolveDeploymentContext({ target: 'cloudflare', previewPRNumber: build.prNumber?.toString(), production: true })
   await mkdir(join(path, 'assets'))
   await Promise.all([
-    writeFile(join(path, 'index.html'), deploymentHtml(`<head>${DEPLOYMENT_HEAD_SLOT}<link rel="canonical" href="${context.canonicalUrl}"><script type="module" src="/assets/test.js"></script></head>`, context)),
+    writeFile(join(path, 'index.html'), pageHtml(context)),
+    writeFile(join(path, 'commnet.html'), pageHtml(context, 'commnet')),
     writeFile(join(path, '_headers'), deploymentHeaders(context)),
     writeFile(join(path, 'robots.txt'), 'User-agent: *\nDisallow: /\n'),
     writeFile(join(path, 'assets', 'test.js'), 'void 0'),
@@ -42,7 +50,7 @@ async function site(t, build = manifest) {
 test('ties static assets and response policy to the exact tested snapshot', async t => {
   const path = await site(t)
   const { siteDigest, files } = await inspectSite(path, manifest)
-  assert.equal(files, 5)
+  assert.equal(files, 6)
   const receipt = { ...manifest, siteDigest }
   await writeFile(join(path, 'deployment.json'), JSON.stringify(receipt))
   await verifySite(path, receipt)
@@ -52,22 +60,46 @@ test('ties static assets and response policy to the exact tested snapshot', asyn
   await assert.rejects(inspectSite(path, manifest), /headers/)
 })
 
-test('allows only the named CommNet HTML route with its own canonical metadata', async t => {
+test('requires a valid absolute production canonical and deployment identity on every declared page', async t => {
   const path = await site(t)
-  const original = await readFile(join(path, 'index.html'), 'utf8')
-  await writeFile(join(path, 'commnet.html'), original)
-  await assert.rejects(inspectSite(path, manifest), /CommNet deployment metadata/)
-  const commnet = original.replace('href="https://ksp.antoniotoni.com/"', 'href="https://ksp.antoniotoni.com/commnet"')
-  await writeFile(join(path, 'commnet.html'), commnet)
-  const { siteDigest, files } = await inspectSite(path, manifest)
-  assert.equal(files, 6)
+  const context = resolveDeploymentContext({ previewPRNumber: String(manifest.prNumber) })
+  for (const slug of workspaceSlugs) await writeFile(join(path, `${slug}.html`), pageHtml(context, slug))
+  await assert.rejects(inspectSite(path, manifest), /Undeclared HTML entry/)
+  const { siteDigest, files } = await inspectSite(path, manifest, expandedEntries)
+  assert.equal(files, 10)
   const receipt = { ...manifest, siteDigest }
   await writeFile(join(path, 'deployment.json'), JSON.stringify(receipt))
-  await verifySite(path, receipt)
-  await writeFile(join(path, 'commnet.html'), commnet + '<!-- changed -->')
-  await assert.rejects(verifySite(path, receipt), /differs/)
-  await writeFile(join(path, 'other.html'), commnet)
-  await assert.rejects(inspectSite(path, manifest), /Unexpected deployment asset/)
+  await verifySite(path, receipt, expandedEntries)
+
+  for (const slug of ['commnet', ...workspaceSlugs]) {
+    const file = join(path, `${slug}.html`)
+    const html = pageHtml(context, slug)
+    const canonical = `<link rel="canonical" href="${context.canonicalUrl}${slug}">`
+    for (const replacement of [
+      `<link rel="canonical" href="/${slug}">`, `<link rel="canonical" href="${context.canonicalUrl}">`,
+      `<!-- ${canonical} -->`, canonical + canonical,
+    ]) {
+      await writeFile(file, html.replace(canonical, replacement))
+      await assert.rejects(inspectSite(path, manifest, expandedEntries), /production canonical/)
+    }
+    await writeFile(file, html.replace('cloudflare-preview', 'cloudflare-production'))
+    await assert.rejects(inspectSite(path, manifest, expandedEntries), /deployment metadata/)
+    await writeFile(file, html)
+  }
+
+  await writeFile(join(path, 'signals.html'), pageHtml(context, 'signals') + '<!-- changed -->')
+  await assert.rejects(verifySite(path, receipt, expandedEntries), /differs/)
+  await rm(join(path, 'signals.html'))
+  await assert.rejects(inspectSite(path, manifest, expandedEntries), /Missing declared HTML entry signals.html/)
+  await writeFile(join(path, 'other.html'), pageHtml(context, 'other'))
+  await assert.rejects(inspectSite(path, manifest, expandedEntries), /Unexpected deployment asset/)
+})
+
+test('permits only unique allowlisted declarations including both baseline pages', () => {
+  assert.deepEqual(parseEntryDeclaration(JSON.stringify(expandedEntries)), expandedEntries)
+  for (const value of [null, ['index.html'], [...legacyEntries, 'other.html'], [...legacyEntries, 'index.html']]) {
+    assert.throws(() => parseEntryDeclaration(JSON.stringify(value)), /Invalid Cloudflare HTML entry declaration/)
+  }
 })
 
 test('rejects asset rules from the artifact and enforces the Free file size limit', async t => {
@@ -88,7 +120,7 @@ test('allows only the exact production disclosure file and includes it in the sn
   const identity = { kind: 'production' }
   const path = await site(t, identity)
   const { siteDigest, files } = await inspectSite(path, identity)
-  assert.equal(files, 6)
+  assert.equal(files, 7)
   const receipt = { ...identity, siteDigest }
   await writeFile(join(path, 'deployment.json'), JSON.stringify(receipt))
   await verifySite(path, receipt)
@@ -140,6 +172,8 @@ with zipfile.ZipFile(archive, 'w') as out:
     } } } }
     await assert.rejects(downloadSnapshot(github, {}, { ...artifact, digest: `sha256:${'0'.repeat(64)}` }, join(path, 'bad-digest'), identity), /checksum/)
     await assert.rejects(downloadSnapshot(github, {}, artifact, join(path, 'wrong-run'), { ...identity, runId: 13 }), /provenance.*runId/)
+    const resolveExpandedEntries = async () => expandedEntries
+    await assert.rejects(downloadSnapshot(github, {}, artifact, join(path, 'missing-route'), identity, resolveExpandedEntries), /Missing declared HTML entry/)
     assert.deepEqual(await downloadSnapshot(github, {}, artifact, join(path, 'verified'), identity), receipt)
     const verified = join(path, 'verified', 'site')
     if (kind === 'production') assert.equal(await readFile(join(verified, '.well-known', 'security.txt'), 'utf8'), SECURITY_TXT)
@@ -303,6 +337,30 @@ test('requires a current merge build with exactly the verified base and head as 
   for (parents of [[prior], [current, prior], [mergeSha, current], [prior, mergeSha], [prior, current, mergeSha]]) {
     await assert.rejects(verify(build), /parents/)
   }
+})
+
+test('reads the entry declaration as data from the verified preview merge and accepts legacy two-entry builds', async () => {
+  const mergeSha = 'c'.repeat(40)
+  const build = { mergeSha, buildSha: mergeSha, baseSha: prior }
+  let declaration = JSON.stringify(expandedEntries)
+  let status
+  const github = { rest: { repos: {
+    getCommit: async () => ({ data: { parents: [prior, current].map(sha => ({ sha })) } }),
+    getContent: async ({ ref, path }) => {
+      assert.equal(ref, mergeSha)
+      assert.equal(path, 'src/build/cloudflare-entries.json')
+      if (status) throw Object.assign(new Error('Contents API error'), { status })
+      return { data: { type: 'file', encoding: 'base64', content: Buffer.from(declaration).toString('base64'), size: declaration.length } }
+    },
+  } } }
+  const read = () => previewEntries(github, trustedContext.repo, build, development)
+  assert.deepEqual(await read(), expandedEntries)
+  declaration = JSON.stringify(['index.html'])
+  await assert.rejects(read, /Invalid Cloudflare HTML entry declaration/)
+  status = 403
+  await assert.rejects(read, /Contents API error/)
+  status = 404
+  assert.deepEqual(await read(), legacyEntries)
 })
 
 test('reconciles delayed close events against live state and never removes a reopened preview', async () => {
