@@ -26,10 +26,15 @@ def manifest(kind="production", **overrides):
     return value
 
 
-def html(number=24, *, robots="noindex, nofollow, noarchive", script="'self'", connect="'none'", extra=""):
+def html(number=24, *, entry="index.html", kind="preview", robots="noindex, nofollow, noarchive",
+         script="'self'", connect="'none'", extra=""):
+    route = pages.ROUTES[entry]
+    protections = "" if kind == "production" else f'''<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src {script}; connect-src {connect}; {extra}">
+<meta name="robots" content="{robots}"><meta name="ksp-preview-pr" content="{number}">'''
     return f'''<!doctype html><html><head>
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src {script}; connect-src {connect}; {extra}">
-<meta name="robots" content="{robots}"><meta name="ksp-preview-pr" content="{number}">
+{protections}
+<meta name="ksp-deployment" content="cloudflare-{kind}">
+<link rel="canonical" href="https://ksp.antoniotoni.com{route}">
 <script type="module" src="/assets/app.js"></script>
 </head><body><div id="root"></div></body></html>'''
 
@@ -47,7 +52,8 @@ class ArtifactExtractionTests(unittest.TestCase):
     def write_archive(self, *, metadata=None, entries=(), index=None, raw_manifest=None, compression=zipfile.ZIP_DEFLATED):
         metadata = metadata if metadata is not None else manifest()
         if index is None:
-            index = html(metadata.get("prNumber", 24)) if metadata.get("kind") == "preview" else "<html><head></head><body>Production</body></html>"
+            kind = "preview" if metadata.get("kind") == "preview" else "production"
+            index = html(metadata.get("prNumber", 24), kind=kind)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", UserWarning)
             with zipfile.ZipFile(self.archive, "w", compression=compression) as archive:
@@ -69,7 +75,7 @@ class ArtifactExtractionTests(unittest.TestCase):
         self.assertEqual(result, manifest())
         self.assertEqual((self.destination / "site/assets/font.woff2").read_bytes(), b"\x00\xff\x01")
         self.assertEqual(stat.S_IMODE((self.destination / "site/assets/app.js").stat().st_mode), 0o644)
-        self.assertEqual((self.destination / "site/index.html").read_text(), "<html><head></head><body>Production</body></html>")
+        self.assertEqual((self.destination / "site/index.html").read_text(), html(kind="production"))
 
     def test_extracts_a_protected_preview_with_exact_identity(self):
         self.write_archive(metadata=manifest("preview"), entries=[("site/assets/app.js", "/* preview */")])
@@ -234,14 +240,33 @@ class ArtifactExtractionTests(unittest.TestCase):
                 self.write_archive(metadata=manifest("preview"), index=index)
                 self.reject()
 
-    def test_preview_commnet_requires_the_same_protections_as_home(self):
-        for content in [html(number=25), html(robots="index, follow"), html(connect="'self'")]:
-            with self.subTest(content=content):
-                self.write_archive(metadata=manifest("preview"), entries=[("site/commnet.html", content)])
+    def test_extracts_the_approved_entries_for_production_and_preview(self):
+        for kind in ("preview", "production"):
+            with self.subTest(kind=kind):
+                target = self.root / kind
+                self.write_archive(metadata=manifest(kind), entries=[
+                    (f"site/{entry}", html(entry=entry, kind=kind))
+                    for entry in pages.ROUTES if entry != "index.html"
+                ])
+                self.assertEqual(pages.extract_artifact(self.archive, target), manifest(kind))
+                self.assertEqual({file.name for file in (target / "site").iterdir()}, set(pages.ROUTES))
+
+    def test_applies_preview_html_requirements_to_every_optional_entry(self):
+        for entry in pages.ROUTES.keys() - {"index.html"}:
+            valid = html(entry=entry)
+            for content in [html(entry=entry, number=25), html(entry=entry, robots="index, follow"),
+                            html(entry=entry, connect="'self'"), html(), b"\xff",
+                            valid.replace("</head>", '<script type="application/ld+json">{}</script></head>'),
+                            valid + " " * pages.MAX_HTML_BYTES]:
+                with self.subTest(entry=entry):
+                    self.write_archive(metadata=manifest("preview"), entries=[(f"site/{entry}", content)])
+                    self.reject()
+
+    def test_rejects_unexpected_html_in_archives(self):
+        for path in ["site/other.html", "site/SIGNALS.HTML", "site/assets/signals.html", "site/a.htm"]:
+            with self.subTest(path=path):
+                self.write_archive(entries=[(path, html(kind="production"))])
                 self.reject()
-        self.write_archive(metadata=manifest("preview"), entries=[("site/commnet.html", html())])
-        self.assertEqual(pages.extract_artifact(self.archive, self.destination), manifest("preview"))
-        self.assertIn("noindex", (self.destination / "site/commnet.html").read_text())
 
     def test_csp_uses_first_duplicate_directive_as_browsers_do(self):
         self.write_archive(metadata=manifest("preview"), index=html(connect="'self'", extra="connect-src 'none'"))

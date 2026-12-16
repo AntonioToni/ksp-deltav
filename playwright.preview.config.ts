@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs'
 import { defineConfig, devices } from '@playwright/test'
 import baseConfig from './playwright.config'
 import { resolveDeploymentContext } from './src/build/deployment'
@@ -15,11 +16,16 @@ const hosted = process.env.CLOUDFLARE_PREVIEW_URL ? new URL(process.env.CLOUDFLA
 if (hosted && (!isPreview || hosted.protocol !== 'https:' || !hosted.hostname.endsWith('.workers.dev')
   || hosted.pathname !== '/' || hosted.username || hosted.password || hosted.port || hosted.search || hosted.hash)) throw new Error('Expected a native Cloudflare preview origin.')
 const baseURL = hosted?.href ?? local
+const entries: Record<string, string> = JSON.parse(readFileSync('.github/scripts/cloudflare-routes.json', 'utf8'))
+const hasWorkspaces = Object.entries(entries).some(([entry, route]) =>
+  route !== '/' && route !== '/commnet' && existsSync(`dist/${entry}`))
 
 export default defineConfig({
   ...baseConfig,
   metadata: { ...baseConfig.metadata, staticDeployment: true },
-  testMatch: ['**/preview-deployment.spec.ts', '**/commnet-route.spec.ts'],
+  // The legacy suite also exercises v1 UI interactions. Workspace previews
+  // use the direct-load and isolation contracts for every validated entry.
+  testMatch: ['**/deployment-routes.spec.ts', ...(hasWorkspaces ? [] : ['**/preview-deployment.spec.ts', '**/commnet-route.spec.ts'])],
   use: { ...baseConfig.use, baseURL },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 900 } } },

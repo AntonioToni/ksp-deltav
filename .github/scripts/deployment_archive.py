@@ -25,9 +25,13 @@ import zlib
 MAX_BYTES = 150 * 1024 * 1024
 MAX_FILES = 10_000
 MAX_MANIFEST_BYTES = 64 * 1024
-MAX_INDEX_BYTES = 2 * 1024 * 1024
+MAX_HTML_BYTES = 2 * 1024 * 1024
 MAX_SAFE_INTEGER = 2**53 - 1
 RESERVED = {".git", ".github", ".pages-state.json", ".pages-published.json", "cname", "previews"}
+
+
+ROUTES = json.loads(Path(__file__).with_name("cloudflare-routes.json").read_text(encoding="utf-8"))
+PRODUCTION_ORIGIN = "https://ksp.antoniotoni.com"
 
 
 class ArtifactError(ValueError):
@@ -114,21 +118,39 @@ def _path(info: zipfile.ZipInfo) -> tuple[str, ...]:
     return parts
 
 
-class _PreviewHTML(HTMLParser):
+class _DeploymentHTML(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
         self.in_head = False
+        self.canonicals = []
+        self.deployments = []
+        self.modules = []
+        self.structured_data = False
         self.robots = []
         self.preview_numbers = []
         self.policies = []
         self.resource_seen = False
+        self.inert = []
 
     def handle_starttag(self, tag: str, attributes: list[tuple[str, str | None]]) -> None:
-        attrs = {name.casefold(): value or "" for name, value in attributes}
+        if self.inert:
+            if self.inert[-1] == "template" and tag in {"template", "title", "noscript"}:
+                self.inert.append(tag)
+            return
+        if tag in {"template", "title", "noscript"}:
+            self.inert.append(tag)
+            return
+        attrs = {}
+        for name, value in attributes:
+            attrs.setdefault(name.casefold(), value or "")
         if tag == "head":
             self.in_head = True
+        if tag == "body":
+            self.in_head = False
         if tag == "meta" and self.in_head:
             name = attrs.get("name", "").casefold()
+            if name == "ksp-deployment":
+                self.deployments.append(attrs.get("content", ""))
             if name == "robots":
                 self.robots.extend(re.split(r"[\s,]+", attrs.get("content", "").casefold()))
             if name == "ksp-preview-pr":
@@ -142,31 +164,54 @@ class _PreviewHTML(HTMLParser):
                     if tokens:
                         policy.setdefault(tokens[0].casefold(), tokens[1:])
                 self.policies.append(policy)
+        if tag == "link" and self.in_head and "canonical" in attrs.get("rel", "").casefold().split():
+            self.canonicals.append(attrs.get("href", ""))
+        if tag == "script":
+            if attrs.get("type") == "module":
+                self.modules.append(attrs.get("src", ""))
+            if attrs.get("type", "").casefold() == "application/ld+json":
+                self.structured_data = True
         if tag in {"script", "img", "iframe", "base", "video", "audio", "source", "object", "embed"} \
                 or tag == "link" and attrs.get("rel", "").casefold() != "canonical":
             self.resource_seen = True
 
     def handle_endtag(self, tag: str) -> None:
-        if tag == "head":
+        if self.inert:
+            if tag == self.inert[-1]:
+                self.inert.pop()
+            return
+        if tag in {"head", "html"}:
             self.in_head = False
 
 
-def _preview_html(index: Path, number: int) -> None:
-    if index.stat().st_size > MAX_INDEX_BYTES:
-        raise ArtifactError("Preview index is too large.")
+def _deployment_html(site: Path, entry: str, kind: str, number: int | None) -> None:
+    path = site / entry
+    if path.stat().st_size > MAX_HTML_BYTES:
+        raise ArtifactError(f"{entry} exceeds the HTML size limit.")
     try:
-        parser = _PreviewHTML()
-        parser.feed(index.read_text(encoding="utf-8"))
+        parser = _DeploymentHTML()
+        parser.feed(path.read_text(encoding="utf-8"))
+        parser.close()
     except UnicodeDecodeError as error:
-        raise ArtifactError("Preview index must be UTF-8 HTML.") from error
-    if "noindex" not in parser.robots or any(token in {"index", "all"} for token in parser.robots):
-        raise ArtifactError("Preview index must prohibit search indexing.")
+        raise ArtifactError(f"{entry} must be UTF-8 HTML.") from error
+    if parser.canonicals != [PRODUCTION_ORIGIN + ROUTES[entry]]:
+        raise ArtifactError(f"{entry} needs its absolute production canonical.")
+    if parser.deployments != [f"cloudflare-{kind}"]:
+        raise ArtifactError(f"{entry} has incorrect deployment metadata.")
+    if not any(re.fullmatch(r"/assets/[\w.-]+\.js", source, re.ASCII) for source in parser.modules):
+        raise ArtifactError(f"{entry} needs a root-relative module asset.")
+    if kind == "production":
+        if parser.preview_numbers:
+            raise ArtifactError(f"{entry} has preview identity in production.")
+        return
+    if "noindex" not in parser.robots or any(token in {"index", "all"} for token in parser.robots) or parser.structured_data:
+        raise ArtifactError(f"{entry} must prohibit preview search indexing.")
     if parser.preview_numbers != [str(number)]:
-        raise ArtifactError("Preview HTML identity does not match the PR.")
+        raise ArtifactError(f"{entry} preview HTML identity does not match the PR.")
     if not any(policy.get("connect-src") == ["'none'"] and policy.get("script-src") == ["'self'"]
                and policy.get("script-src-elem", ["'self'"]) == ["'self'"]
                and policy.get("script-src-attr", ["'none'"]) == ["'none'"] for policy in parser.policies):
-        raise ArtifactError("Preview index needs the restrictive script/connect CSP.")
+        raise ArtifactError(f"{entry} needs the restrictive script/connect CSP.")
 
 
 def _bounded_directory(archive_path: Path, max_files: int) -> None:
@@ -233,6 +278,9 @@ def extract_artifact(zip_path: str | Path, destination: str | Path, *, max_bytes
             plan = []
             for info in entries:
                 parts = _path(info)
+                if parts[-1].casefold().endswith((".html", ".htm")) and (
+                        len(parts) != 2 or parts[1] not in ROUTES or info.is_dir()):
+                    raise ArtifactError(f"Unexpected HTML entry: {info.filename!r}")
                 mode = info.external_attr >> 16
                 kind = stat.S_IFMT(mode)
                 if info.flag_bits & (0x1 | 0x40) or info.compress_type not in {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED}:
@@ -282,11 +330,10 @@ def extract_artifact(zip_path: str | Path, destination: str | Path, *, max_bytes
         if not manifest_path.is_file() or not (staging / "site" / "index.html").is_file():
             raise ArtifactError("Artifact needs build.json and site/index.html.")
         manifest = _manifest(manifest_path.read_bytes())
-        if manifest["kind"] == "preview":
-            _preview_html(staging / "site" / "index.html", manifest["prNumber"])
-            commnet = staging / "site" / "commnet.html"
-            if commnet.is_file():
-                _preview_html(commnet, manifest["prNumber"])
+        site = staging / "site"
+        for entry in ROUTES:
+            if (site / entry).is_file():
+                _deployment_html(site, entry, manifest["kind"], manifest.get("prNumber"))
         os.replace(staging, target)
         return manifest
     except (OSError, UnicodeError, zipfile.BadZipFile, zipfile.LargeZipFile, RuntimeError, zlib.error, NotImplementedError) as error:
@@ -297,11 +344,16 @@ def extract_artifact(zip_path: str | Path, destination: str | Path, *, max_bytes
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        print("Usage: deployment_archive.py ARTIFACT.zip DESTINATION", file=sys.stderr)
-        sys.exit(2)
     try:
-        print(json.dumps(extract_artifact(sys.argv[1], sys.argv[2]), separators=(",", ":")))
-    except (ArtifactError, ValueError) as error:
+        if len(sys.argv) > 5 and sys.argv[1] == "--check-html":
+            directory, kind, number, *entries = sys.argv[2:]
+            for entry in entries:
+                _deployment_html(Path(directory), entry, kind, int(number) if number else None)
+        elif len(sys.argv) == 3:
+            print(json.dumps(extract_artifact(sys.argv[1], sys.argv[2]), separators=(",", ":")))
+        else:
+            print("Usage: deployment_archive.py ARTIFACT.zip DESTINATION", file=sys.stderr)
+            sys.exit(2)
+    except (ArtifactError, OSError, ValueError) as error:
         print(f"Artifact rejected: {error}", file=sys.stderr)
         sys.exit(1)
