@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { resolveDeploymentContext } from '../build/deployment'
 import fixtures from './fixtures/v1.3.0.json'
 import { inspectPlan, sourceOf } from './namedPlans'
-import { decodeFragment, readPlanFile } from './planTransport'
+import { decodeFragment, encodePlan, readPlanFile } from './planTransport'
 import { inspectPortable } from './portablePlans'
-import { capturePortablePlan, captureWorkingDraft, validatePlanningSnapshot } from './snapshots'
+import { capturePortablePlan, captureWorkingDraft, createNamedSnapshot, validatePlanningSnapshot } from './snapshots'
 import { readWorkingRecord } from './workingPlanDatabase'
 
 // These are fixed v1.3.0 inputs. Never regenerate them with the reader under test.
@@ -51,5 +52,38 @@ describe('v1.3.0 compatibility', () => {
     expect(await validatePlanningSnapshot(altered)).toMatchObject({
       status: 'invalid', issues: expect.arrayContaining([expect.objectContaining({ code: 'missing-requirement', path: 'connections' })]),
     })
+  })
+})
+
+describe('v1 draft and portable time boundaries', () => {
+  it('keeps incomplete numeric inputs local through working and named saves and selective export', async () => {
+    const restored = await validatePlanningSnapshot(fixtures.combined)
+    if (restored.status !== 'valid') throw new Error('Missing fixture')
+    const state = restored.value
+    Object.assign(state.signals!, { ut: '1e-', referenceUT: '-', windowUT: '0', positionBDraft: '', pathPhaseAnchor: 'b' })
+    const saved = await captureWorkingDraft(state)
+    if (saved.status !== 'valid') throw new Error('Missing draft')
+    const named = { ...fixtures.named, ...createNamedSnapshot('copy', 'Incomplete', saved.value) }
+    const copy = await inspectPlan(JSON.parse(JSON.stringify(named)), () => undefined)
+    expect(copy.state?.signals).toEqual(state.signals)
+    expect((await capturePortablePlan(state, undefined, ['signals'])).status).toBe('invalid')
+    const projection = await capturePortablePlan(state, undefined, ['mission'])
+    if (projection.status !== 'valid') throw new Error('Missing projection')
+    expect(Object.keys(projection.value.inputs)).toEqual(['mission'])
+    expect(projection.value.requirements.identity).toEqual(fixtures.combined.requirements.identity)
+  })
+
+  it.each(['date', 'phase'] as const)('preserves independent %s anchors and evidence in a Signals-only link', async positionMode => {
+    const restored = await validatePlanningSnapshot(fixtures.signals)
+    if (restored.status !== 'valid') throw new Error('Missing fixture')
+    const state = restored.value
+    Object.assign(state.signals!, { positionMode, ut: '0', referenceUT: '-12.125', windowUT: '69015723.123456' })
+    const saved = await capturePortablePlan(state, undefined, ['signals'])
+    if (saved.status !== 'valid') throw new Error('Missing projection')
+    expect(saved.value.requirements).toEqual(fixtures.signals.requirements)
+    const { url, json } = await encodePlan(saved.value, resolveDeploymentContext({}), 'https://isolated.example')
+    const decoded = await decodeFragment(new URL(url!).hash)
+    expect(decoded).toEqual(JSON.parse(json))
+    expect(await validatePlanningSnapshot(decoded)).toEqual({ status: 'valid', value: state })
   })
 })
