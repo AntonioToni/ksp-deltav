@@ -128,8 +128,12 @@ for (const [width, height] of [[320, 568], [667, 375], [768, 1024], [1440, 900]]
     await page.setViewportSize({ width, height })
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('/')
+    const menu = width < 400 || height < 500
+    const navigationTarget = menu ? page.getByRole('button', { name: 'Switch workspace' }) : link(page, 'mission')
+    await expect(navigationTarget).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    const startX = (await navigationTarget.boundingBox())!.x
     for (const id of workspaces) {
-      const menu = width < 400 || height < 500
       if (menu) await page.getByRole('button', { name: 'Switch workspace' }).click()
       const target = menu ? page.getByRole('menuitem', { name: routes[id].label, exact: true }) : link(page, id)
       await expect(target).toBeInViewport({ ratio: 1 })
@@ -139,6 +143,7 @@ for (const [width, height] of [[320, 568], [667, 375], [768, 1024], [1440, 900]]
       if (menu) await expect(page.getByRole('button', { name: 'Switch workspace' })).toContainText(routes[id].label.split(' ')[0]!)
       else await expect(target).toHaveAttribute('aria-current', 'page')
       await expect(content(page, id)).toBeVisible()
+      expect((await navigationTarget.boundingBox())!.x).toBeCloseTo(startX, 0)
       expect(await page.evaluate(() => [...document.querySelectorAll('html,header,nav,main,main .MuiDialogContent-root')]
         .every(el => el.scrollWidth <= el.clientWidth + 1))).toBe(true)
     }

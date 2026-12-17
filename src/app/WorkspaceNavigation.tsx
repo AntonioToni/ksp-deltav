@@ -42,7 +42,7 @@ export default function WorkspaceNavigation({ route, suffix }: { route?: Route; 
   return <Box component="nav" aria-label="Workspaces" sx={{
     display: 'flex', justifyContent: { xs: 'space-between', sm: 'center' }, order: 1, flexBasis: '100%',
     borderTop: '1px solid', borderColor: 'divider', minWidth: 0,
-    '@media (min-width: 1280px)': { order: 0, flex: '1 0 auto', borderTop: 0 },
+    '@media (min-width: 1280px)': { order: 0, flex: '1 0 auto', borderTop: 0, justifyContent: 'flex-start' },
   }}>
     {workspaces.map(id => {
       const current = route === id

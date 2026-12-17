@@ -38,7 +38,7 @@ const narrowDock = '@media (max-width: 359px)'
 const compactHeader = '@media (min-width: 600px) and (max-width: 749px)'
 const smallPhone = '@media (max-width: 399px)'
 const shortViewport = '@media (min-width: 600px) and (max-height: 500px)'
-const shortHeader = '@media (min-width: 600px) and (max-width: 749px) and (max-height: 500px)'
+const shortHeader = '@media (min-width: 600px) and (max-width: 899px) and (max-height: 500px)'
 const shortTablet = '@media (min-width: 900px) and (max-width: 999px) and (max-height: 500px)'
 const headerButton = {
   minWidth: 36, minHeight: 38, px: { xs: .5, sm: 1.25 }, gap: .75, fontSize: { xs: 12, sm: 14 }, lineHeight: 1.2, borderRadius: '999px', whiteSpace: 'nowrap',
@@ -160,18 +160,24 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
           [smallPhone]: { minHeight: 47, py: 0, px: .25, columnGap: .25 },
           [shortViewport]: { minHeight: 39, py: 0 } }}>
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center', minWidth: { xs: 0, sm: 'max-content' }, flex: '1 1 auto',
+          // Keep the workspace links stationary when Mission actions disappear.
+          '@media (min-width: 1280px)': { flex: '0 0 clamp(204px, 30vw - 180px, 360px)' },
+          '@media (max-width: 1279px) and (max-height: 500px)': { flex: '0 0 auto' },
+          [smallPhone]: { flex: '0 0 78px' },
           [phoneStyles]: { '& > :not(style) ~ :not(style)': { ml: 0 } },
         }}>
           <Box component="img" src="/favicon.svg" alt="" width={21} height={21} sx={{ flexShrink: 0, [phoneStyles]: { display: 'none' } }} />
           <Box sx={{ minWidth: 0 }}>
             <Typography component="h1" sx={{ fontWeight: 700, fontSize: { xs: 13, sm: 16, md: 18 }, letterSpacing: '-.015em',
-              lineHeight: 1.15, [compactHeader]: { width: 100, fontSize: 14 }, [phoneStyles]: { width: 86 }, [smallPhone]: { width: 78, fontSize: 12 } }}>{productName}</Typography>
+              lineHeight: 1.15, [compactHeader]: { width: 100, fontSize: 14 }, [shortHeader]: { fontSize: 12 },
+              [phoneStyles]: { width: 86 }, [smallPhone]: { width: 78, fontSize: 12 } }}>{productName}</Typography>
             {deployment.isPreview && <Typography component="span" data-testid="preview-build-badge" sx={{ display: 'block', fontSize: 10, [smallPhone]: { fontSize: 9 }, lineHeight: 1.1, color: '#e7bd7b', whiteSpace: 'nowrap' }}>Preview · PR #{deployment.previewPRNumber}</Typography>}
           </Box>
         </Stack>
         <WorkspaceNavigation route={route} suffix={suffix} />
         <Stack direction="row" spacing={{ xs: .5, sm: 1 }} sx={{
-          alignItems: 'center', minWidth: 0, '& > :not(.MuiTypography-root)': { flexShrink: 0 },
+          alignItems: 'center', minWidth: 0, ml: 'auto', '@media (min-height: 501px)': { minHeight: 44 },
+          '& > :not(.MuiTypography-root)': { flexShrink: 0 },
           [compactHeader]: { '& > :not(style) ~ :not(style)': { ml: .5 } },
           [phoneStyles]: { flexShrink: 0, '& > :not(style) ~ :not(style)': { ml: .25 } },
         }}>

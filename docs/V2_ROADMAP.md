@@ -43,6 +43,7 @@ and was synchronized in [#122](https://github.com/AntonioToni/ksp-deltav/pull/12
 the shell and six entries. [Registry tests](../src/build/plannerRoutes.test.ts),
 [workspace tests](../e2e/workspaces.spec.ts), [import tests](../e2e/plan-sharing.spec.ts)
 and [deployment smoke](../e2e/deployment-routes.spec.ts) cover the handoff.
+See the [desktop and mobile review](assets/workspace-review/README.md).
 Review and hosted validation must complete before 07. Existing planner
 adapters, read-only body data and the Timeline empty state leave the later
 layouts, library, campaigns and live provider in their original rows.
