@@ -434,7 +434,7 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
               data-aerobraking-state={state} data-aerobraking-edge={edge.id} data-from={edge.from} data-to={edge.to} data-selected={selected ? 'true' : 'false'}
               transform={`translate(${arrow.x} ${arrow.y}) rotate(${arrow.angle})`}>
               {/* Keep the fitted arrow target wider than the pointer rounding error. */}
-              <path d={aerobrakingArrow} stroke="transparent" strokeWidth={3} vectorEffect="non-scaling-stroke" strokeLinejoin="round" fill={enabled ? atmosphericArrowColors.enabled : atmosphericArrowColors.available} />
+              <path d={aerobrakingArrow} pointerEvents="all" strokeWidth={14} strokeLinejoin="round" fill={enabled ? atmosphericArrowColors.enabled : atmosphericArrowColors.available} />
             </g>
           </Tooltip>
         })}
