@@ -203,6 +203,8 @@ test('adds stops from the map and cancels a map pick without changing the select
   await expect(editor(page)).toBeVisible()
   await expect(stopRows(page)).toHaveCount(0)
   await editor(page).getByRole('button', { name: 'Select stop on map', exact: true }).click()
+  await expect(editor(page)).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Cancel stop selection', exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(editor(page)).toBeVisible()
   await expect(stopRows(page)).toHaveCount(0)

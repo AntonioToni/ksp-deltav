@@ -286,7 +286,11 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
   useEffect(() => {
     if (breakdown !== 'selecting-endpoint' && selection !== 'stop') return
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !document.querySelector('[aria-modal="true"]')) {
+      // The previous dialog may still be fading out after returning focus.
+      const inOverlay = event.target instanceof Element && event.target.closest('[aria-modal="true"], [role="menu"], [role="listbox"]')
+      if (event.key === 'Escape' && !event.defaultPrevented && !inOverlay) {
+        // Finish the active map pick before the originating disclosure handles Escape.
+        event.preventDefault()
         if (selection === 'stop') {
           setSelection(previousSelection)
           setShowStops(true)
@@ -295,8 +299,8 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
         }
       }
     }
-    window.addEventListener('keydown', closeOnEscape)
-    return () => window.removeEventListener('keydown', closeOnEscape)
+    window.addEventListener('keydown', closeOnEscape, true)
+    return () => window.removeEventListener('keydown', closeOnEscape, true)
   }, [breakdown, selection, previousSelection])
 
   function resetDetails() {
@@ -357,14 +361,14 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
             ? routeFeatures.join(' · ')
             : '')
 
-  const legNavigation = activeLeg && stages.length > 1 && <Stack direction="row" sx={{ alignItems: 'center', px: shortBreakdown ? 0 : 1.5, gap: .5, borderBottom: shortBreakdown ? 0 : '1px solid', borderColor: 'divider' }}>
+  const legNavigation = activeLeg && stages.length > 1 && <Stack direction="row" sx={{ alignItems: 'center', px: phoneBreakdown ? 0 : 1.5, gap: .5, borderBottom: phoneBreakdown ? 0 : '1px solid', borderColor: 'divider' }}>
     <IconButton aria-label="Previous stage" disabled={stageIndex === 0} onClick={() => { setBreakdownStage(stageIndex - 1); setBreakdownPage(0) }} sx={breakdownNavigation}><ChevronLeftRounded sx={{ fontSize: 22 }} /></IconButton>
     <Typography component="output" data-testid="stage-position" aria-live="polite" sx={{ fontSize: 13, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>Leg {stageIndex + 1} of {stages.length}</Typography>
     <IconButton aria-label="Next stage" disabled={stageIndex === stages.length - 1} onClick={() => { setBreakdownStage(stageIndex + 1); setBreakdownPage(0) }} sx={breakdownNavigation}><ChevronRightRounded sx={{ fontSize: 22 }} /></IconButton>
     <Typography component="output" data-testid="stage-total" sx={{ ml: 'auto', color: 'text.secondary', fontSize: 13, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{format.format(activeLeg.totalDeltaV)} m/s</Typography>
   </Stack>
 
-  const tripTabsInHeader = shortBreakdown && stages.length === 1
+  const tripTabsInHeader = shortBreakdown
   const tripTabs = roundTrip && <Box sx={{ display: 'flex', alignItems: 'center', borderBottom: tripTabsInHeader ? 0 : '1px solid', borderColor: 'divider' }}>
     <Tabs aria-label="Trip leg" value={breakdownLeg} onChange={(_, value: 'outbound' | 'return') => { setBreakdownLeg(value); setBreakdownStage(0); setBreakdownPage(0) }} sx={{ minHeight: 36, flex: 1, '& .MuiTab-root': { minHeight: 36, minWidth: 72, py: .25, px: 1.25, fontSize: 13, textTransform: 'none', [workspaceSheets]: { minHeight: 44 } } }}>
       <Tab id="outbound-trip-tab" aria-controls="trip-breakdown-panel" value="outbound" label="Outbound" />
@@ -378,6 +382,12 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
   const statusLine = (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: { xs: 1.25, sm: 0 }, minHeight: 22,
       [narrowDock]: { gap: .5 },
+      // Let the route explanation use the whole row when the source and
+      // atmospheric comparison would otherwise leave a few pixels for it.
+      '@media (min-width: 600px) and (max-width: 999px)': {
+        flexWrap: 'wrap', rowGap: 0, justifyContent: 'space-between',
+        '& > :first-child:not(:empty)': { flexBasis: '100%' },
+      },
     }}>
       <Typography role={route?.status === 'invalid' || route?.status === 'unreachable' ? 'alert' : 'status'}
         data-testid="route-status" sx={{ ...routeStatusText, flex: 1, minWidth: 0, minHeight: '1lh', color: selection === 'stop' ? '#92d5c6' : 'text.secondary' }}>
@@ -569,7 +579,7 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
     <>
       {!tripTabsInHeader && tripTabs}
       <Box role={roundTrip ? 'tabpanel' : undefined} id="trip-breakdown-panel" aria-labelledby={roundTrip ? `${breakdownLeg}-trip-tab` : undefined}>
-        {!shortBreakdown && legNavigation}
+        {!phoneBreakdown && legNavigation}
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', px: 1.5, py: .75, gap: 1,
           [compactBreakdown]: { py: .375 }, [narrowDock]: { gap: .5 },
           '& .MuiTypography-root': { fontSize: 13, fontWeight: 500, overflowWrap: 'anywhere' },
@@ -616,7 +626,8 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
           label: 'breakdown', title: 'Maneuver breakdown', id: 'maneuver-breakdown-panel',
           open: showBreakdown, onChange: open => setBreakdown(open ? 'open' : 'closed'),
           content: breakdownContent,
-          header: <>{shortBreakdown && legNavigation}{tripTabsInHeader && route?.status === 'success' && tripTabs}</>,
+          compactHeading: legNavigation,
+          header: tripTabsInHeader && route?.status === 'success' && tripTabs,
         }}>
         <Box component="main" aria-label="Interactive Delta-V map" sx={{ minHeight: 0, minWidth: 0, overflow: 'hidden', position: 'relative' }}>
           <SpaceBackground />

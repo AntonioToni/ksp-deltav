@@ -286,7 +286,9 @@ for (const config of configurations) {
     await view(page, 'All systems')
     const map = overview(page)
     await expect(map).toHaveAttribute('data-map-mode', 'phone')
-    await page.setViewportSize({ width: 390, height: 820 })
+    // The persistent navigation and disclosure row now reserve 66 more
+    // pixels than the old dock. Test both sides of the available-map threshold.
+    await page.setViewportSize({ width: 390, height: 886 })
     await expect(map).toHaveAttribute('data-map-mode', 'phone-stacked')
     await expect(map.locator('[data-map-panel] text')).toHaveText(['Kerbol system', 'Kcalbeloh system'])
     await expect(map.getByText('Wormhole', { exact: true })).toBeVisible()

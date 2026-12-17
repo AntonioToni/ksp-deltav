@@ -169,8 +169,11 @@ test('keeps corrected direct routes and their breakdown readable across screen s
     await expect(total(page)).toHaveText('8,800 m/s')
     await setBreakdown(page, true)
     await expect(rows(page)).toHaveCount(3)
-    await direction(page, 'rss:ceres:surface', 'rss:mars:surface')
     await pageFits(page)
     if (testInfo.project.name === 'desktop') await page.screenshot({ path: `/tmp/itinerary-preference-${viewport.width}.png`, animations: 'disabled' })
+    // Short sheets temporarily take the map row. Verify the painted path on return.
+    await setBreakdown(page, false)
+    await direction(page, 'rss:ceres:surface', 'rss:mars:surface')
+    await pageFits(page)
   }
 })

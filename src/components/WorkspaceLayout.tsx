@@ -13,6 +13,7 @@ interface Panel {
   content: ReactNode
   id?: string
   header?: ReactNode
+  compactHeading?: ReactNode
 }
 
 interface Props {
@@ -109,7 +110,9 @@ export default function WorkspaceLayout({ children, configuration, results, resu
             '@container (height < 410px)': { flex: 1 } },
         }}>
         <Box sx={{ display: 'flex', alignItems: 'center', pl: 1.5, pr: .5, bgcolor: surfaces.panel, borderBlock: '1px solid', borderColor: 'divider' }}>
-          <Typography sx={{ flex: 1, minWidth: 0, fontSize: 16, fontWeight: 700 }}>{results.title ?? resultLabel}</Typography>
+          {compact && results.compactHeading
+            ? <Box sx={{ flex: 1, minWidth: 0 }}>{results.compactHeading}</Box>
+            : <Typography sx={{ flex: 1, minWidth: 0, fontSize: 16, fontWeight: 700 }}>{results.title ?? resultLabel}</Typography>}
           {results.header}
           {compact && <SheetSize label={resultLabel} id={resultId} expanded={!!fullResults} toggle={() => setFull(fullResults ? null : 'results')} />}
           <IconButton ref={resultsClose} aria-label={`Close ${resultLabel}`} onClick={closeResults} sx={control}><CloseRounded sx={{ fontSize: 20 }} /></IconButton>
