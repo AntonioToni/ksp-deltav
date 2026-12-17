@@ -191,7 +191,7 @@ test('keeps the previous durable plan when importing a session-only pack', async
   await node(page, 'stock:kerbin:surface').press('Enter')
   await expect.poll(async () => (await access(page))?.draft.inputs.mission.startId).toBe('stock:kerbin:surface')
   const before = await access(page)
-  await page.getByRole('button', { name: 'Custom planet packs & add-ons' }).click()
+  await page.getByRole('button', { name: 'Planetary system, planet packs & add-ons' }).click()
   await packDialog(page).getByRole('tab', { name: 'Custom packs' }).click()
   await packDialog(page).locator('input[type="file"]').setInputFiles({
     name: 'my-stock.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)),
@@ -321,7 +321,7 @@ test('restores every exact built-in configuration without mounting a relay sessi
   for (const { draft, pack } of configurations) {
     await access(page, envelope(draft))
     await page.goto('./')
-    await page.getByRole('button', { name: 'Custom planet packs & add-ons' }).click()
+    await page.getByRole('button', { name: 'Planetary system, planet packs & add-ons' }).click()
     await packDialog(page).getByRole('tab', { name: 'Custom packs' }).click()
     const customPanel = packDialog(page).getByRole('tabpanel', { name: 'Custom packs' })
     await expect(customPanel.getByText(pack.name, { exact: true })).toBeVisible()

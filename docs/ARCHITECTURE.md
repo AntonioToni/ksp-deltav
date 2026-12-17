@@ -226,55 +226,70 @@ sampling effects. Returning remounts the view and recomputes its results.
 
 ## Responsive workspace layout (PR 07)
 
-The shell reserves one row for the header, one flexible content row and,
-in compact mode, a bottom navigation row. There is only one Workspaces
-landmark. The same five route anchors keep native modifier clicks, history,
-and `aria-current`. Network's full accessible name is Network & Deployment.
-CommNet remains a separate compatibility entry. On phones the system button
-opens packs, Plans opens Manage & Share and More contains About and GitHub.
-Landing & Capture and the relay dialog remain available on Mission.
+The persistent shell groups the KSP Mission Planner brand, the five
+workspace anchors and the global planning actions. Anchors use native
+modifier clicks, browser history and `aria-current`. Network can use a
+short visual label while keeping its full accessible name, Network &
+Deployment. The global planetary system control opens the pack manager.
+Plans stays visible and More contains About and GitHub. Mission keeps its
+quick Stock, OPM and RSS switches, plus Landing & Capture and the CommNet
+launcher in the workspace action row. CommNet remains a compatibility
+route and dialog.
 
 ### Space and breakpoints
 
 - At 1000 CSS px, two 300 px panels can leave 400 px for the primary view.
-  At 1024 × 768 the header uses a second horizontal row for links. From
-  1280 px they fit alongside the global controls. At 1440 × 900 the Mission
-  map with results open measured 1066 × 678 and reclaimed 373 px of panel
-  width plus the divider when closed.
-- Below 1000 px, or up to 1279 px when height is at most 500 px, use sheets
-  and bottom links. At 320 px each destination has 64 px before insets.
-  Below 600 px stack the icon and label. In 667 × 375 landscape the inline
-  links fit a 44 px row, leaving a 140 px map above the configured dock.
-  At 768 × 1024 the same layout leaves 756 px of map height.
+  The desktop navigation can take a second row at constrained widths
+  and sits beside the brand and global actions from 1200 px.
+- Below 1000 px, or up to 1279 px when height is at most 500 px, use
+  bottom navigation. At 320 px each destination has 64 px before insets.
+  The icon and label stack below 600 px. Short landscape uses inline
+  labels in a 44 px navigation row.
+- The primary view and desktop results occupy the full workspace row.
+  Bound the results column and the width of dense dock controls
+  separately. At 1920 × 1080 the Mission map keeps 1500 px beside
+  results. The previous row cap left the map 1095 px.
 - The shell uses dynamic viewport height and all four safe-area insets.
-  Each scrollable panel owns its overflow. The action row, results header
-  and navigation sit outside those scrollers. When the remaining map and
-  results region is under 410 px high, partial results take that region.
-  At 410 px the map's 30% share is 123 px. Below this it can lose its
-  toolbar. Close results to restore the mounted map. The maneuver list
-  measures its own remaining height for pagination.
+  Navigation, actions and results headers remain reachable outside
+  scroll containers. At less than 410 px in the map and results row,
+  results take that row to keep controls reachable in short landscape.
 
 ### Integration contract
 
 Use `WorkspaceLayout` with primary content as children. Configuration
-defaults to a left column. Mission opts into `placement="dock"` to retain
-the existing controls until 08. Results are controlled by the consumer
-through `open` and `onChange`, with optional header actions and a scroll
-ref for measured lists. Supply summary, collapsed summary and lower
-content only when useful. Missing panels reserve no columns. Network and
-Signals can adopt these slots independently. Bodies can keep a single
-scroller and Timeline retains its empty state. Live integration remains
-with 14–15 and 20, subject to the #93 activation gates.
+defaults to a collapsible left column and may instead use a bottom dock.
+Results are controlled by the consumer through `open` and `onChange`.
+Optional slots include local actions, compact summaries and lower
+content. Missing panels reserve no columns. Use independent collapse or
+expansion where it gives users useful control over space.
 
-Desktop disclosures are independent. In compact mode each sheet can be
-collapsed, partially visible or expanded. Expansion gives one panel more
-space and temporarily hides its sibling. Restore returns to the split
-view. Leaving compact mode clears expansion. Content stays mounted.
-Disclosure buttons expose visibility and the controlled region. Escape
-and close return focus to the disclosure. Sheets are non-modal and have
-no focus trap or drag listeners. Portal dialogs retain their own focus
-and Escape handling. Scrolling never dismisses a sheet. No sheet motion
-is required and map gestures remain local to the map.
+Mission pins its bottom dock on desktop. On mobile, Setup collapses or
+restores the compact dock in one action. Maneuvers uses the dock's space
+and closing it restores the prior setup visibility. A compact budget is
+available when the dock is hidden. Results maintain their own scroll
+container and adapt pagination to the available space. Viewport changes
+keep the mounted map and camera, and the map fits uniformly to the
+available width and height. PR 08 will compare the desktop dock with a
+sidebar and review the chronological itinerary.
+
+Disclosures expose visibility and the controlled region. Escape and close
+return focus to the disclosure. Sheets are non-modal and leave pointer
+gestures to the map. Portal dialogs retain their own focus and Escape
+handling. Keep simple scrollers or different arrangements for workspaces
+whose content calls for them.
+
+### Shared visual conventions
+
+Use the existing dark surface tokens for the map, shell and panels. Use
+divider borders to show the boundaries of adjacent surfaces. Set tabular
+numerals for aligned costs and totals, and reserve prominent cyan for
+current destinations, primary actions and important totals. Keep labels
+short, use consistent 18–20 px action icons, and use compact spacing
+that leaves 44 px touch targets on mobile. Show a visible focus outline,
+and pair tooltips on abbreviated actions with accessible names. Keep
+frequently used controls in the workspace and put supporting actions in
+a menu or dialog. Use scrollable panels and progressive disclosure when
+their content benefits from them.
 
 Keep display state transient. The planning lifecycle owns the store,
 incoming previews, installed packs and writes above these components.

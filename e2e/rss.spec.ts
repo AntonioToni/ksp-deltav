@@ -1,5 +1,5 @@
 import { openAbout } from './helpers/about'
-import { breakdownDisclosure, setBreakdown } from './helpers/breakdownDisclosure'
+import { breakdownDisclosure, restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { missionMode, missionModeButton } from './helpers/missionMode'
 import { rssPack } from '../src/data/rss'
@@ -146,6 +146,7 @@ test('clears incompatible endpoints across RSS and Kerbol packs while retaining 
   await addTwentyPercentReserve(page)
   await setBreakdown(page, true)
   for (const nextPack of ['RSS', 'Stock', 'RSS', 'OPM', 'RSS'] as const) {
+    await restoreMissionControls(page)
     await packButton(page, nextPack).click()
     await expect(packButton(page, nextPack)).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByRole('button', { name: 'Choose origin', exact: true })).toContainText('Select origin')
@@ -165,6 +166,7 @@ test('clears incompatible endpoints across RSS and Kerbol packs while retaining 
     await expect(page.getByTestId('route-total')).toBeVisible()
     await setBreakdown(page, true)
   }
+  await restoreMissionControls(page)
   await page.getByRole('button', { name: 'Clear route', exact: true }).click()
   await expect(packButton(page, 'RSS')).toHaveAttribute('aria-pressed', 'true')
   await expect(missionModeButton(page, 'round-trip')).toHaveAttribute('aria-pressed', 'true')
@@ -281,11 +283,13 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }
     await expectBreakdownPages(page, rssPack, journey)
     await assertDetailsAboveDock(page)
     await assertSettingsVisible(page)
+    await restoreMissionControls(page)
     await page.locator('.MuiSlider-root').click()
     await slider.press('Home')
     await expect(slider).toHaveAttribute('aria-valuenow', '0')
     await setBreakdown(page, false)
     await setBreakdown(page, true)
+    await restoreMissionControls(page)
     await page.getByRole('button', { name: 'Clear route', exact: true }).click()
     await expect(missionModeButton(page, 'round-trip')).toHaveAttribute('aria-pressed', 'true')
   })

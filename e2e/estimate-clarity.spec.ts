@@ -31,7 +31,7 @@ test.beforeEach(async ({ page }) => {
   page.on('console', message => { if (message.type() === 'error') browserErrors.push(message.text()) })
   await preferAdvancedRelayMode(page)
   await page.goto('./')
-  await expect(button(page, 'Custom planet packs & add-ons')).toBeVisible()
+  await expect(button(page, 'Planetary system, planet packs & add-ons')).toBeVisible()
 })
 
 test.afterEach(() => {
@@ -39,7 +39,7 @@ test.afterEach(() => {
 })
 
 async function useKcalbeloh(page: Page) {
-  await button(page, 'Custom planet packs & add-ons').click()
+  await button(page, 'Planetary system, planet packs & add-ons').click()
   await manager(page).getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager(page).getByRole('button', { name: 'Use Stock + Kcalbeloh', exact: true }).click()
   await expect(manager(page)).not.toBeVisible()
@@ -73,7 +73,7 @@ async function expectSummary(page: Page, kind: string, amount: string, maneuvers
 async function openLinks(page: Page) {
   if (await button(page, 'Link allowances').isVisible()) await button(page, 'Link allowances').click()
   else {
-    await button(page, 'Custom planet packs & add-ons').click()
+    await button(page, 'Planetary system, planet packs & add-ons').click()
     await manager(page).getByRole('tab', { name: 'Add-ons', exact: true }).click()
     await manager(page).getByRole('button', { name: 'Link allowances', exact: true }).click()
   }
@@ -295,7 +295,7 @@ test('keeps imported source declarations separate from independently checked bui
   const pack = JSON.parse(await readFile('docs/examples/custom-pack.json', 'utf8')) as PlanetPack
   pack.sources[0]!.budgetType = 'reference'
   pack.maneuvers.find(edge => edge.id === 'example:haven-ascent')!.id = 'allowance:author-supplied:forward'
-  await button(page, 'Custom planet packs & add-ons').click()
+  await button(page, 'Planetary system, planet packs & add-ons').click()
   await manager(page).getByRole('tab', { name: 'Custom packs', exact: true }).click()
   await manager(page).getByLabel('Import planet pack', { exact: true }).setInputFiles({ name: 'declared-reference.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)) })
   await manager(page).getByRole('button', { name: `Use ${pack.name}`, exact: true }).click()

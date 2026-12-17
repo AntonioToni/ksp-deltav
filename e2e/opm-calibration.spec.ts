@@ -113,7 +113,7 @@ test('applies optional atmospheric choices to modern captures without discountin
 test('exports modern source costs independently of assistance and preserves the requested Stock Eeloo itinerary', async ({ page }) => {
   await plan(page, 'stock:kerbin:surface', 'opm:tekto:surface')
   await idealTektoArrival(page)
-  await button(page, 'Custom planet packs & add-ons').click()
+  await button(page, 'Planetary system, planet packs & add-ons').click()
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   const downloading = page.waitForEvent('download')
   await manager.getByRole('button', { name: 'Export current pack', exact: true }).click()

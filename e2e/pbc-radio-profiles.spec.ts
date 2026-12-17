@@ -108,7 +108,7 @@ test('shares the optional OPM DSN extension without changing vessel power', asyn
   await expect(metric(page, 'relay-dsn-power')).toHaveText('2,000 Gm')
 
   await closePlanner(page)
-  await page.getByRole('button', { name: 'Custom planet packs & add-ons', exact: true }).click()
+  await page.getByRole('button', { name: 'Planetary system, planet packs & add-ons', exact: true }).click()
   const packs = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await packs.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await packs.getByRole('button', { name: 'Use OPM + Kcalbeloh', exact: true }).click()
@@ -333,7 +333,7 @@ test('never enables PBC automatically for OPM or Kcalbeloh physical data', async
   await choose(page, 'Relay body', 'Duna')
   await expect(combo(page, 'Radio setup')).toHaveText(pbc)
   await closePlanner(page)
-  await page.getByRole('button', { name: 'Custom planet packs & add-ons', exact: true }).click()
+  await page.getByRole('button', { name: 'Planetary system, planet packs & add-ons', exact: true }).click()
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: 'Use Stock + Kcalbeloh', exact: true }).click()

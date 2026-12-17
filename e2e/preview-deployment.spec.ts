@@ -137,15 +137,15 @@ test('keeps mission planning, header controls, preview identification and relay 
   }
   await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
   for (const control of [
-    header.getByRole('button', { name: 'Landing & Capture', exact: true }),
-    header.getByRole('button', { name: 'CommNet relay planner', exact: true }),
+    page.getByRole('button', { name: 'Landing & Capture', exact: true }),
+    page.getByRole('button', { name: 'CommNet relay planner', exact: true }),
     header.getByRole('button', { name: 'Plans', exact: true }),
-    page.viewportSize()!.width < 600 ? header.getByRole('button', { name: 'More options' }) : header.getByRole('link', { name: 'GitHub project (opens in a new tab)', exact: true }),
+    header.getByRole('button', { name: 'More options' }),
     ...(preview ? [badge] : []),
   ]) {
     await expect(control).toBeInViewport({ ratio: .99999 })
   }
-  await header.getByRole('button', { name: 'CommNet relay planner', exact: true }).click()
+  await page.getByRole('button', { name: 'CommNet relay planner', exact: true }).click()
   await expect(relayDialog(page)).toBeVisible()
   for (const tab of ['Network', 'Deployment', 'Body data', 'Signals']) {
     await relayDialog(page).getByRole('tab', { name: tab, exact: true }).click()

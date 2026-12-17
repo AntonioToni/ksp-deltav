@@ -63,14 +63,14 @@ test('sheet reflow leaves unused slices untouched and plan replacement resets pr
   await button('Collapse configuration').click()
   await button('Show breakdown').press('Enter')
   await expect(button('Close breakdown')).toBeFocused()
-  await button('Expand breakdown').click()
+  await expect(page.locator('[data-configuration]')).toBeHidden()
   await page.setViewportSize({ width: 1440, height: 900 })
   await expect(button('Expand breakdown')).toHaveCount(0)
   expect(await page.evaluate(() => window.planningFixture.sections())).toEqual([false, false, false])
   expect(await capture(page)).toEqual(before)
   await page.evaluate(() => window.planningFixture.fixture('direct'))
   await expect(button('Show breakdown')).toHaveAttribute('aria-expanded', 'false')
-  await expect(button('Collapse configuration')).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.locator('[data-configuration]')).toBeVisible()
 })
 
 test('observes radio without seeding a plan and edits it alongside standalone Signals', async ({ page }) => {

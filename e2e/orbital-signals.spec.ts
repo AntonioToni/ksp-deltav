@@ -363,7 +363,7 @@ test('preserves Advanced orbital edits in Basic and restores the pinned data wit
 })
 
 async function importSignalsPack(page: Page, pack: PlanetPack) {
-  await page.getByRole('button', { name: 'Custom planet packs & add-ons', exact: true }).click()
+  await page.getByRole('button', { name: 'Planetary system, planet packs & add-ons', exact: true }).click()
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Custom packs', exact: true }).click()
   await manager.getByLabel('Import planet pack', { exact: true }).setInputFiles({
@@ -456,7 +456,7 @@ test('edits and clears orbit settings for an imported body with a property-name 
   await field(page, 'Link distance').fill('25')
   await expect(metric(page, 'signal-strength')).toHaveText('84.38%')
   await planner(page).getByRole('button', { name: 'Close', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Custom planet packs & add-ons', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'Planetary system, planet packs & add-ons', exact: true })).toHaveAttribute('aria-description', pack.name)
 })
 
 test('uses the RSS Earth epoch and leap-day calendar for exact universal-time entry', async ({ page }) => {

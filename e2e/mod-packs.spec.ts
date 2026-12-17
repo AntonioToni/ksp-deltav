@@ -1,4 +1,4 @@
-import { breakdownDisclosure, setBreakdown } from './helpers/breakdownDisclosure'
+import { breakdownDisclosure, restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
 import { opmPack } from '../src/data/opm'
@@ -105,6 +105,7 @@ test('preserves shared endpoints and mission options across packs while clearing
   await missionModeButton(page, 'round-trip').click()
   await addTwentyPercentReserve(page)
   await setBreakdown(page, true)
+  await restoreMissionControls(page)
   await packButton(page, 'OPM').click()
   await expect(packButton(page, 'OPM')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('button', { name: 'Choose origin', exact: true })).toContainText('Kerbin surface')
@@ -117,6 +118,7 @@ test('preserves shared endpoints and mission options across packs while clearing
   await node(page, 'opm:tekto:surface').click()
   await expect(page.getByRole('button', { name: 'Choose destination', exact: true })).toContainText('Tekto surface')
   await setBreakdown(page, true)
+  await restoreMissionControls(page)
   await packButton(page, 'Stock').click()
   await expect(page.getByRole('button', { name: 'Choose origin', exact: true })).toContainText('Kerbin surface')
   await expect(page.getByRole('button', { name: 'Choose destination', exact: true })).toHaveAttribute('aria-pressed', 'true')
@@ -147,6 +149,7 @@ test('clears endpoints while keeping the active pack, trip mode and reserve', as
   await addTwentyPercentReserve(page)
   await expect(page.getByTestId('route-total')).toHaveText('24,545 m/s')
   await setBreakdown(page, true)
+  await restoreMissionControls(page)
   await page.getByRole('button', { name: 'Clear route', exact: true }).click()
   await expect(packButton(page, 'OPM')).toHaveAttribute('aria-pressed', 'true')
   await expect(missionModeButton(page, 'round-trip')).toHaveAttribute('aria-pressed', 'true')
@@ -222,12 +225,14 @@ for (const viewport of [
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width)
 
+    await restoreMissionControls(page)
     await page.locator('.MuiSlider-root').click()
     await slider.press('Home')
     await expect(slider).toHaveAttribute('aria-valuenow', '0')
     await setBreakdown(page, false)
     await expect(maneuverList(page)).toHaveCount(0)
     await setBreakdown(page, true)
+    await restoreMissionControls(page)
     await page.getByRole('button', { name: 'Clear route', exact: true }).click()
     await expect(breakdownDisclosure(page)).toHaveAttribute('aria-expanded', 'false')
     await expect(missionModeButton(page, 'round-trip')).toHaveAttribute('aria-pressed', 'true')

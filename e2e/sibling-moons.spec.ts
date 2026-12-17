@@ -15,7 +15,7 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', error => browserErrors.push(error.message))
   page.on('console', message => { if (message.type() === 'error') browserErrors.push(message.text()) })
   await page.goto('./')
-  await expect(button(page, 'Custom planet packs & add-ons')).toBeVisible()
+  await expect(button(page, 'Planetary system, planet packs & add-ons')).toBeVisible()
 })
 
 test.afterEach(() => {
@@ -136,7 +136,7 @@ test('continues an arriving planetary mission between moons without an extra par
 })
 
 test('retains inherited moon transfers in both Kcalbeloh all-systems views', async ({ page }) => {
-  await button(page, 'Custom planet packs & add-ons').click()
+  await button(page, 'Planetary system, planet packs & add-ons').click()
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: 'Use Stock + Kcalbeloh', exact: true }).click()

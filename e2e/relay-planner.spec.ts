@@ -41,7 +41,7 @@ async function section(page: Page, name: 'Network' | 'Deployment' | 'Body data')
 }
 
 async function useCustomPack(page: Page, pack: PlanetPack) {
-  await button(page, 'Custom planet packs & add-ons').click()
+  await button(page, 'Planetary system, planet packs & add-ons').click()
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByLabel('Import planet pack', { exact: true }).setInputFiles({ name: 'custom.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)) })
   await manager.getByRole('button', { name: `Use ${pack.name}`, exact: true }).click()

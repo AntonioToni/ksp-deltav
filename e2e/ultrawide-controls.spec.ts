@@ -37,18 +37,12 @@ async function centralControlsFit(page: Page) {
   expect(frame.width).toBeLessThanOrEqual(1801)
   expect(frame.x + frame.width / 2).toBeCloseTo(viewport.width / 2, 0)
   const header = page.getByRole('banner')
-  const phone = viewport.width < 600
   const more = header.getByRole('button', { name: 'More options', exact: true })
   const githubName = 'GitHub project (opens in a new tab)'
   const headerControls = [
     header.getByRole('heading', { name: 'KSP Mission Planner', exact: true }),
-    header.getByRole('button', { name: 'Landing & Capture', exact: true }),
     header.getByRole('button', { name: 'Plans', exact: true }),
-    header.getByRole('button', { name: 'CommNet relay planner', exact: true }),
-    ...(phone ? [more] : [
-      header.getByRole('link', { name: githubName, exact: true }),
-      header.getByRole('button', { name: 'Model assumptions and data sources', exact: true }),
-    ]),
+    more,
   ]
   const headerFrame = await bounds(header)
   for (const control of [
@@ -57,6 +51,7 @@ async function centralControlsFit(page: Page) {
     button(page, 'Budget assumptions'), button(page, /^Stops \(\d+\)$/),
     button(page, 'Clear route'), breakdownDisclosure(page),
     page.getByTestId('route-status'),
+    button(page, 'Landing & Capture'), button(page, 'CommNet relay planner'),
     ...headerControls,
   ]) {
     const box = await bounds(control)
@@ -70,7 +65,7 @@ async function centralControlsFit(page: Page) {
     }
   }
 
-  if (phone) {
+  if (viewport.width < 600) {
     await expect(more).toHaveAttribute('aria-haspopup', 'menu')
     await more.press('Enter')
     const menu = page.getByRole('menu', { name: 'More options', exact: true })
@@ -111,14 +106,14 @@ for (const viewport of [
     await missionModeButton(page, 'round-trip').click()
     await expect(total(page)).toHaveText('6,840 m/s')
 
-    const breakdown = breakdownDisclosure(page)
     await setBreakdown(page, true)
     const panel = await bounds(page.getByRole('region', { name: 'Maneuver breakdown panel', exact: true }))
-    const toggle = await bounds(breakdown)
     const activeFooter = await bounds(page.getByRole('contentinfo'))
     expect(panel.y + panel.height).toBeLessThanOrEqual(activeFooter.y)
-    expect(panel.x + panel.width).toBeLessThanOrEqual(frame.x + frame.width + 1)
-    expect(Math.abs(panel.x + panel.width - toggle.x - toggle.width)).toBeLessThan(96)
+    const map = await bounds(page.getByRole('main', { name: 'Interactive Delta-V map' }))
+    expect(map.x).toBeCloseTo(0)
+    expect(map.x + map.width).toBeCloseTo(panel.x)
+    expect(panel.x + panel.width).toBeCloseTo(viewport.width)
     await setBreakdown(page, false)
 
     const reserve = page.getByRole('slider', { name: 'Delta-V reserve', exact: true })
@@ -154,7 +149,7 @@ test('keeps the centered controls usable on phone, landscape, and normal desktop
 test('keeps Kcalbeloh map-view controls within the central panel across system views', async ({ page }) => {
   await page.setViewportSize({ width: 6400, height: 1440 })
   await page.goto('./')
-  await button(page, 'Custom planet packs & add-ons').click()
+  await button(page, 'Planetary system, planet packs & add-ons').click()
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: 'Use Stock + Kcalbeloh', exact: true }).click()

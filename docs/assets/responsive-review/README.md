@@ -1,5 +1,10 @@
 # PR 07 responsive review
 
+See the [maintainer refinement comparison](refinement/README.md) for
+before and after views of the updated navbar, Mission dock and results.
+
+The original review follows.
+
 Chromium at CSS pixel scale, with reduced motion. Before uses the PR 06B
 production build at `a869420d`. After uses the [validated PR preview archive](https://github.com/AntonioToni/ksp-deltav/actions/runs/50111695036)
 at `93881402`, served by local Wrangler. The workspace proxy blocked direct

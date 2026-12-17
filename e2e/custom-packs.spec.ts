@@ -8,7 +8,7 @@ import { missionModeButton } from './helpers/missionMode'
 
 const storageKey = 'ksp-deltav:custom-packs:v1'
 const manager = (page: Page) => page.getByRole('dialog', { name: 'Planet packs', exact: true })
-const managerButton = (page: Page) => page.getByRole('button', { name: 'Custom planet packs & add-ons', exact: true })
+const managerButton = (page: Page) => page.getByRole('button', { name: 'Planetary system, planet packs & add-ons', exact: true })
 const node = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
 const done = (page: Page) => manager(page).getByRole('button', { name: 'Done', exact: true })
 const installed = (page: Page) => manager(page).getByRole('list', { name: 'Custom planet packs', exact: true }).getByRole('listitem')
@@ -444,7 +444,7 @@ test('keeps long configuration names and header controls usable through tablet a
   delete pack.shortName
   await importAndUse(page, pack)
   const header = page.getByRole('banner')
-  const label = header.getByText(`${pack.name} - KSP 1`, { exact: true })
+  const label = header.getByRole('button', { name: 'Planetary system, planet packs & add-ons' })
 
   for (const width of [600, 667, 749, 750, 768, 844, 899, 900, 999, 1000, 1280]) {
     for (const height of [375, 800]) {
@@ -461,7 +461,7 @@ test('keeps long configuration names and header controls usable through tablet a
         const title = element.querySelector('h1')!
         const controls = Array.from(element.querySelectorAll('button, a'))
         return {
-          labelFits: label.clientWidth >= 48 && getComputedStyle(label).textOverflow === 'ellipsis',
+          labelFits: label.clientWidth >= 48 && getComputedStyle(label.querySelector('span')!).textOverflow === 'ellipsis',
           titleFits: title.scrollWidth <= title.clientWidth,
           headerFits: element.scrollWidth <= element.clientWidth,
           visibleControls: controls.filter(control => {
@@ -470,7 +470,7 @@ test('keeps long configuration names and header controls usable through tablet a
           }).length,
         }
       }, pack.name)
-      expect(layout, `${width}×${height}`).toEqual({ labelFits: true, titleFits: true, headerFits: true, visibleControls: compact ? 6 : 11 })
+      expect(layout, `${width}×${height}`).toEqual({ labelFits: true, titleFits: true, headerFits: true, visibleControls: compact ? 3 : 8 })
     }
   }
 })
@@ -483,12 +483,12 @@ for (const viewport of [
     await page.setViewportSize(viewport)
     const pack = customPack('long-pack-name', 'TestPlanetarySystem'.repeat(4))
     await importAndUse(page, pack)
-    await expect(page.getByText(viewport.height <= 500 ? 'Test system - KSP 1' : 'System · Test system', { exact: true })).toBeVisible()
+    await expect(managerButton(page)).toHaveText('Test system')
     const map = page.getByRole('group', { name: 'Test star system Delta-V state map', exact: true })
     await assertOnScreen(map, page)
     await expect(page.locator('[data-node-id]')).toHaveCount(6)
     for (const state of await page.locator('[data-node-id]').all()) await assertOnScreen(state, page)
-    for (const name of ['Stock', 'OPM', 'RSS', 'Custom planet packs & add-ons', 'One way', 'Round trip', 'Return only', /^Stops \(\d+\)$/, 'Choose origin', 'Choose destination']) await assertOnScreen(button(page, name), page)
+    for (const name of ['Stock', 'OPM', 'RSS', 'Planetary system, planet packs & add-ons', 'One way', 'Round trip', 'Return only', /^Stops \(\d+\)$/, 'Choose origin', 'Choose destination']) await assertOnScreen(button(page, name), page)
     const systems = await page.getByRole('group', { name: 'Planet pack', exact: true }).boundingBox()
     const trips = await page.getByRole('group', { name: 'Mission mode', exact: true }).boundingBox()
     expect(systems).not.toBeNull()

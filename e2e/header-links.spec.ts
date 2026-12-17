@@ -14,22 +14,20 @@ for (const viewport of [
 
     const header = page.getByRole('banner')
     const title = header.getByRole('heading', { name: 'KSP Mission Planner', exact: true })
-    const mobile = viewport.width < 600
     const more = header.getByRole('button', { name: 'More options' })
-    const github = (mobile ? page : header).getByRole(mobile ? 'menuitem' : 'link', { name: 'GitHub project (opens in a new tab)', exact: true })
+    const github = page.getByRole('menuitem', { name: 'GitHub project (opens in a new tab)', exact: true })
+    const pack = header.getByRole('button', { name: 'Planetary system, planet packs & add-ons' })
     await expect(title).toBeVisible()
     expect(await title.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
-    if (viewport.width >= 600) await expect(header.getByText('Stock - KSP 1', { exact: true })).toBeVisible()
-    if (mobile) {
-      await expect(header.getByText('Plans', { exact: true })).toBeVisible({ visible: viewport.width >= 360 })
-      await expect(header.getByText('GitHub')).toHaveCount(0)
-      await more.press('Enter')
-      await expect(page.getByRole('menu', { name: 'More options' })).toBeVisible()
-      for (const item of [github, page.getByRole('menuitem', { name: 'About' })]) {
-        await expect(item).toBeInViewport()
-        await expect.poll(async () => (await item.boundingBox())?.height).toBeGreaterThanOrEqual(44)
-      }
-    } else await expect(more).toHaveCount(0)
+    await expect(pack).toHaveText('Stock')
+    await expect(header.getByRole('button', { name: 'Plans', exact: true })).toHaveText('Plans')
+    await expect(header.getByText('GitHub')).toHaveCount(0)
+    await more.press('Enter')
+    await expect(page.getByRole('menu', { name: 'More options' })).toBeVisible()
+    for (const item of [github, page.getByRole('menuitem', { name: 'About' })]) {
+      await expect(item).toBeInViewport()
+      await expect.poll(async () => (await item.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    }
     await expect(github).toHaveAttribute('href', 'https://github.com/AntonioToni/ksp-deltav')
     await expect(github).toHaveAttribute('target', '_blank')
     expect(await github.evaluate(element => ({ tag: element.tagName, rel: (element as HTMLAnchorElement).rel.split(/\s+/).sort() }))).toEqual({
@@ -39,15 +37,13 @@ for (const viewport of [
     await github.focus()
     await expect(github).toBeFocused()
 
-    if (mobile) {
-      await page.keyboard.press('Escape')
-      await expect(more).toBeFocused()
-    }
+    await page.keyboard.press('Escape')
+    await expect(more).toBeFocused()
+    const actions = page.getByRole('group', { name: 'Mission actions' })
     const controls = [
-      ...(mobile ? [more] : [github, header.getByRole('button', { name: 'Model assumptions and data sources', exact: true })]),
-      header.getByRole('button', { name: 'Plans', exact: true }),
-      header.getByRole('button', { name: 'Landing & Capture', exact: true }),
-      header.getByRole('button', { name: 'CommNet relay planner', exact: true }),
+      more, pack, header.getByRole('button', { name: 'Plans', exact: true }),
+      actions.getByRole('button', { name: 'Landing & Capture', exact: true }),
+      actions.getByRole('button', { name: 'CommNet relay planner', exact: true }),
     ]
     for (const control of controls) {
       const bounds = await control.boundingBox()
@@ -72,12 +68,12 @@ for (const viewport of [
       { button: 'Model assumptions and data sources', dialogName: 'About these estimates', closeName: 'Close' },
     ]) {
       if (dialogName === 'About these estimates') await openAbout(page)
-      else await header.getByRole('button', { name: button, exact: true }).click()
+      else await actions.getByRole('button', { name: button, exact: true }).click()
       const dialog = page.getByRole('dialog', { name: dialogName, exact: true })
       await expect(dialog).toBeVisible()
       await dialog.getByRole('button', { name: closeName, exact: true }).click()
       await expect(dialog).toBeHidden()
-      if (mobile && dialogName === 'About these estimates') await expect(more).toBeFocused()
+      if (dialogName === 'About these estimates') await expect(more).toBeFocused()
       await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
     }
 
@@ -88,6 +84,6 @@ for (const viewport of [
       scrollY: window.scrollY,
     }))
     expect(dimensions).toEqual({ width: viewport.width, height: viewport.height, scrollX: 0, scrollY: 0 })
-    await expect(mobile ? more : github).toBeVisible()
+    await expect(more).toBeVisible()
   })
 }

@@ -49,12 +49,16 @@ adapters, read-only body data and the Timeline empty state leave the later
 layouts, library, campaigns and live provider in their original rows.
 
 **07 evidence.** The [responsive layout contract](ARCHITECTURE.md#responsive-workspace-layout-pr-07)
-uses the existing Mission dock and breakdown to exercise independent
-panels, non-modal sheets and persistent mobile navigation. See the
-[review gallery](assets/responsive-review/README.md), [interaction tests](../e2e/workspace-layout.spec.ts)
-and [replacement tests](../e2e/planning-snapshots.spec.ts). Physical Safari
-and keyboard checks remain outstanding. Start 08 only after review and
-merge of 07.
+defines the shared header, bottom navigation, panel behaviors and visual
+conventions. Mission exercises the pinned desktop dock, compact mobile
+setup and replacement results panel. See the [review gallery](assets/responsive-review/README.md)
+and [interaction tests](../e2e/workspace-layout.spec.ts). Physical Safari
+and keyboard checks remain outstanding. Review the running preview and
+gallery before merging 07. Start 08 after merge.
+
+**08 review.** Compare the existing desktop dock with a left sidebar on
+real missions. Evaluate a chronological itinerary with connected steps,
+aligned Delta-V values, leg subtotals, provenance and a prominent budget.
 
 ## Phase 4 — Mission and Network
 

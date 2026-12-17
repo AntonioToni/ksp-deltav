@@ -230,7 +230,7 @@ test('blocks a stale working replacement even without tab notifications', async 
 test('accepts custom files only after explicit installation and protects incompatible copies', async ({ page }) => {
   const pack = JSON.parse(await readFile('docs/examples/custom-pack.json', 'utf8'))
   await page.goto('./')
-  await click(page, 'Custom planet packs & add-ons')
+  await click(page, 'Planetary system, planet packs & add-ons')
   await page.getByLabel('Import planet pack').setInputFiles('docs/examples/custom-pack.json')
   await click(page, 'Use ' + pack.name)
   await click(page, 'Plans')
@@ -400,7 +400,7 @@ test('previews ordered custom stops and long names with fallback icons and a rea
   const name = 'Haven'.repeat(15)
   pack.bodies[1].name = name
   await page.goto('./')
-  await click(page, 'Custom planet packs & add-ons')
+  await click(page, 'Planetary system, planet packs & add-ons')
   await page.getByLabel('Import planet pack').setInputFiles({
     name: 'long.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)),
   })

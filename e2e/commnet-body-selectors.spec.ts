@@ -23,7 +23,7 @@ async function choose(page: Page, label: string, name: string) {
 }
 
 async function selectAddOn(page: Page, name: string) {
-  await button(page, 'Custom planet packs & add-ons').click()
+  await button(page, 'Planetary system, planet packs & add-ons').click()
   const manager = page.getByRole('dialog', { name: 'Planet packs' })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: `Use ${name}`, exact: true }).click()
@@ -159,7 +159,7 @@ test('wraps long custom body names and keeps color fallbacks without exposing th
   pack.bodies.find((body: { id: string }) => body.id === 'example:pebble').name = name
   await page.setViewportSize({ width: 320, height: 700 })
   await page.goto('./')
-  await button(page, 'Custom planet packs & add-ons').click()
+  await button(page, 'Planetary system, planet packs & add-ons').click()
   const manager = page.getByRole('dialog', { name: 'Planet packs' })
   await manager.getByRole('tab', { name: 'Custom packs', exact: true }).click()
   await manager.getByLabel('Import planet pack', { exact: true }).setInputFiles({

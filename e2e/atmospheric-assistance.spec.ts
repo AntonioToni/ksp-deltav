@@ -1,4 +1,4 @@
-import { breakdownDisclosure, setBreakdown } from './helpers/breakdownDisclosure'
+import { breakdownDisclosure, restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { PlanetPack } from '../src/types/planner'
@@ -249,6 +249,7 @@ test('preserves the Duna ascent cost for return-only and round-trip missions', a
   await expect(dunaCapture).toHaveAttribute('data-aerobraking-state', 'enabled')
   await expect(dunaCapture.locator('path')).toHaveAttribute('fill', '#39FF14')
   await expect(kerbinDescent).toHaveAttribute('data-aerobraking-state', 'applied')
+  await restoreMissionControls(page)
   await button(page, 'Swap origin and destination').click()
   await expect(total(page)).toHaveText('4,560 m/s')
   await expect(dunaCapture).toHaveAttribute('data-aerobraking-state', 'applied')
@@ -371,7 +372,7 @@ test('keeps atmospheric choices, trip mode and reserve after clearing a route an
 test('exports source costs unchanged after applying atmospheric adjustments', async ({ page }) => {
   await planDuna(page)
   await dunaAssistance(page)
-  await button(page, 'Custom planet packs & add-ons').click()
+  await button(page, 'Planetary system, planet packs & add-ons').click()
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   const downloading = page.waitForEvent('download')
   await manager.getByRole('button', { name: 'Export current pack', exact: true }).click()
@@ -389,7 +390,7 @@ test('respects imported atmosphere support metadata without inventing assistance
   const pack = JSON.parse(await readFile('docs/examples/custom-pack.json', 'utf8')) as PlanetPack
   pack.bodies = pack.bodies.map(body => body.id === 'example:haven'
     ? { ...body, hasAtmosphere: true, supportsAtmosphericBraking: false } : body)
-  await button(page, 'Custom planet packs & add-ons').click()
+  await button(page, 'Planetary system, planet packs & add-ons').click()
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByLabel('Import planet pack', { exact: true }).setInputFiles({
     name: 'unsupported-atmosphere.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)),
@@ -439,8 +440,6 @@ for (const viewport of [
     await setBreakdown(page, true)
     await onScreen(atmosphereButton(page), page)
     await onScreen(panel(page), page)
-    await onScreen(page.getByTestId('atmospheric-reference'), page)
-    await onScreen(page.getByTestId('atmospheric-change'), page)
     const panelBounds = await panel(page).boundingBox()
     const headerBounds = await page.getByRole('banner').boundingBox()
     const footerBounds = await page.getByRole('contentinfo').boundingBox()
@@ -451,6 +450,9 @@ for (const viewport of [
       expect(panelBounds.y).toBeGreaterThanOrEqual(headerBounds.y + headerBounds.height - 1)
       expect(panelBounds.y + panelBounds.height).toBeLessThanOrEqual(footerBounds.y + 1)
     }
+    await restoreMissionControls(page)
+    await onScreen(page.getByTestId('atmospheric-reference'), page)
+    await onScreen(page.getByTestId('atmospheric-change'), page)
     const geometry = await page.locator('svg[aria-label$="system Delta-V state map"]').evaluate(element => {
       const bounds = element.getBoundingClientRect()
       return [...element.querySelectorAll('[data-node-id]')].map(node => {

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react'
 import {
   Box, Button, IconButton, Slider, Stack, Tab, Tabs,
   ToggleButton, ToggleButtonGroup, Tooltip, Typography, useMediaQuery,
@@ -10,7 +10,8 @@ import WorkspaceLayout from '../components/WorkspaceLayout'
 import AltRouteRounded from '@mui/icons-material/AltRouteRounded'
 import ChevronLeftRounded from '@mui/icons-material/ChevronLeftRounded'
 import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded'
-import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined'
+import ParaglidingRounded from '@mui/icons-material/ParaglidingRounded'
+import SatelliteAltRounded from '@mui/icons-material/SatelliteAltRounded'
 import AirRounded from '@mui/icons-material/AirRounded'
 import EditOutlined from '@mui/icons-material/EditOutlined'
 import { defaultMission } from '../planning/state'
@@ -36,6 +37,8 @@ import { describeManeuverBasis, summarizeBudgetBasis } from '../utils/estimateBa
 import { referenceParkingStops } from '../utils/referenceParking'
 import { atmosphericRouteContexts } from '../utils/atmosphericContext'
 import { surfaces } from '../theme'
+import { routeLink } from '../app/navigation'
+import { atmosphericArrowColors, atmosphericArrowIcon, atmosphericArrowPath } from '../components/atmosphericArrowStyle'
 import { compactWorkspace, phone, phoneStyles, shortLandscape, workspaceSheets } from '../responsive'
 
 const format = new Intl.NumberFormat('en-US')
@@ -84,7 +87,8 @@ interface Props {
   notice?: React.ReactNode
   changePack: (id: string) => void
   showPacks: boolean
-  setShowPacks: (open: boolean) => void
+  suffix: string
+  relayLauncher: Ref<HTMLAnchorElement>
   showAllowances: boolean
   setShowAllowances: (open: boolean) => void
   showAtmosphere: boolean
@@ -94,7 +98,7 @@ interface Props {
 }
 
 export default function Mission({ store, pack, showRelays, isCustomPack, notice, changePack,
-  showPacks, setShowPacks, showAllowances, setShowAllowances, showAtmosphere, setShowAtmosphere,
+  showPacks, suffix, relayLauncher, showAllowances, setShowAllowances, showAtmosphere, setShowAtmosphere,
   about, closeAbout }: Props) {
   const [mission, fields, updateMission] = usePlanningSlice(store, 'mission', () => defaultMission(stockPack, true))
   const { connectionPlan, atmosphericPlan, startId, endId, waypointIds, redundancy, missionMode } = mission
@@ -104,7 +108,6 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
   const phoneBreakdown = useMediaQuery(compactWorkspace)
   const shortBreakdown = useMediaQuery('(min-width: 600px) and (max-width: 1279px) and (max-height: 500px)')
   const activeConfiguration = builtInConfigurations.find(configuration => configuration.pack.id === pack.id)
-  const activeAddons = activeConfiguration?.addons ?? []
   const [atmosphereBodyId, setAtmosphereBodyId] = useState<string | null>(null)
   const [mapFocusNodeId, setMapFocusNodeId] = useState<string | null>(null)
   const kerbinReentryEnabled = atmosphericPlan.some(option => option.landing && option.landingPreset === 'kerbin-reentry')
@@ -122,8 +125,7 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
   const [breakdownLeg, setBreakdownLeg] = useState<'outbound' | 'return'>('outbound')
   const [breakdownStage, setBreakdownStage] = useState(0)
   const [breakdownPage, setBreakdownPage] = useState(0)
-  const [breakdown, setBreakdown] = useState<'closed' | 'open' | 'selecting-endpoint'>('closed')
-  const showBreakdown = breakdown === 'open'
+  const [showBreakdown, setShowBreakdown] = useState(false)
   const [showInfo, setShowInfo] = useState(false)
   const [infoSection, setInfoSection] = useState<EstimateSection>('sources')
   const [breakdownPanel, setBreakdownPanel] = useState<HTMLDivElement | null>(null)
@@ -250,7 +252,7 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
     setMapFocusNodeId(endId ?? startId)
     setSelection(startId === null ? 'start' : endId === null || selection === 'stop' ? 'end' : selection)
     setShowStops(false)
-    setBreakdown('closed')
+    setShowBreakdown(false)
     resetDetails()
   }
 
@@ -262,14 +264,14 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
     if (overlay) {
       if (selection === 'stop') setSelection(previousSelection)
       setShowStops(false)
-      setBreakdown('closed')
+      setShowBreakdown(false)
     }
     if (showRelays) setShowInfo(false)
   }
 
   function openInfo(section: EstimateSection) {
     setInfoSection(section)
-    setBreakdown('closed')
+    setShowBreakdown(false)
     setShowInfo(true)
   }
 
@@ -277,31 +279,26 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
     if (selection === 'stop') setSelection(previousSelection)
     setAtmosphereBodyId(bodyId)
     setShowStops(false)
-    setShowPacks(false)
-    setBreakdown('closed')
+    setShowBreakdown(false)
     setShowInfo(false)
     setShowAtmosphere(true)
   }
 
   useEffect(() => {
-    if (breakdown !== 'selecting-endpoint' && selection !== 'stop') return
+    if (selection !== 'stop') return
     const closeOnEscape = (event: KeyboardEvent) => {
       // The previous dialog may still be fading out after returning focus.
       const inOverlay = event.target instanceof Element && event.target.closest('[aria-modal="true"], [role="menu"], [role="listbox"]')
       if (event.key === 'Escape' && !event.defaultPrevented && !inOverlay) {
         // Finish the active map pick before the originating disclosure handles Escape.
         event.preventDefault()
-        if (selection === 'stop') {
-          setSelection(previousSelection)
-          setShowStops(true)
-        } else {
-          setBreakdown('open')
-        }
+        setSelection(previousSelection)
+        setShowStops(true)
       }
     }
     window.addEventListener('keydown', closeOnEscape, true)
     return () => window.removeEventListener('keydown', closeOnEscape, true)
-  }, [breakdown, selection, previousSelection])
+  }, [selection, previousSelection])
 
   function resetDetails() {
     setBreakdownLeg('outbound')
@@ -320,7 +317,7 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
     if (selection !== 'stop') setPreviousSelection(selection)
     setSelection('stop')
     setShowStops(false)
-    setBreakdown('closed')
+    setShowBreakdown(false)
   }
 
   function selectNode(id: string) {
@@ -332,7 +329,6 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
       setShowStops(true)
       return
     }
-    if (breakdown === 'selecting-endpoint') setBreakdown('open')
     if (selection === 'start') {
       setStartId(id)
       setSelection('end')
@@ -345,7 +341,7 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
     setSelection('start')
     setShowStops(false)
     resetDetails()
-    setBreakdown('closed')
+    setShowBreakdown(false)
   }
 
   const routeFeatures = [
@@ -410,20 +406,50 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
       </Box>}
     </Box>
   )
+  const assistanceState = atmosphericPlan.some(option => option.capture || option.landing && !option.landingPreset) ? 'custom'
+    : atmosphericPlan.some(option => option.landing) ? 'default' : 'off'
+  const missionAction = {
+    minWidth: 44, minHeight: 44, gap: .75, px: { xs: .5, sm: 1 }, fontSize: 13, whiteSpace: 'nowrap',
+    color: 'text.secondary', borderRadius: 1,
+    '&:hover': { bgcolor: surfaces.selected, color: 'text.primary' },
+    '&:focus-visible': { outline: `2px solid ${surfaces.focus}`, outlineOffset: -3 },
+  } as const
+  const missionActions = <Stack role="group" aria-label="Mission actions" direction="row" sx={{ flexShrink: 0 }}>
+    <Box role="note" aria-label="Aerobraking legend" aria-description="White arrows mark available atmospheric braking. Neon green arrows mark assistance enabled in Landing & Capture. The maneuver breakdown identifies assistance used by the mission.">
+      <Tooltip describeChild disableInteractive title={<Box>
+        Configure landing and atmospheric capture.
+        <Stack direction="row" useFlexGap sx={{ gap: 1.5, flexWrap: 'wrap', mt: .5 }}>
+          {(['available', 'enabled'] as const).map(state => <Box key={state} component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: .5 }}>
+            <svg {...atmosphericArrowIcon} role="img" aria-label={state === 'available' ? 'White arrow' : 'Neon green arrow'}>
+              <path d={atmosphericArrowPath()} fill={atmosphericArrowColors[state]} />
+            </svg>
+            {state === 'available' ? 'Available' : 'Enabled'}
+          </Box>)}
+        </Stack>
+      </Box>}>
+        <Button aria-label="Landing & Capture" aria-description="Configure landing and atmospheric capture. White arrows mark available assistance. Neon green arrows mark enabled assistance."
+          aria-haspopup="dialog" aria-expanded={showAtmosphere} data-assistance-state={assistanceState}
+          onClick={() => openAtmosphere(null)} sx={{ ...missionAction, color: assistanceState === 'custom' ? 'primary.light' : 'text.secondary' }}>
+          <ParaglidingRounded sx={{ fontSize: 18 }} />
+          <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>Landing &amp; Capture</Box>
+          <Box component="span" sx={{ width: 5, height: 5, borderRadius: '50%', bgcolor: assistanceState === 'custom' ? 'primary.main' : assistanceState === 'default' ? '#92d5c6' : 'text.secondary' }} />
+        </Button>
+      </Tooltip>
+    </Box>
+    <Tooltip disableInteractive title="CommNet relay planner">
+      <Button component="a" ref={relayLauncher} {...routeLink('commnet', suffix)} role="button" aria-label="CommNet relay planner"
+        aria-haspopup="dialog" aria-expanded={showRelays} sx={missionAction}
+        onKeyDown={event => { if (event.key === ' ') event.preventDefault() }}
+        onKeyUp={event => { if (event.key === ' ') { event.preventDefault(); event.currentTarget.click() } }}>
+        <SatelliteAltRounded sx={{ fontSize: 18 }} />
+        <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>Relays</Box>
+      </Button>
+    </Tooltip>
+  </Stack>
+
   const controls = (
     <Box sx={{ width: '100%', maxWidth: 1800, minWidth: 0, mx: 'auto',
       [landscapeStyles]: { '& > section': { pt: 0, pb: 1, rowGap: .25, px: 1.5 } },
-      '[data-configuration="expanded"] &': {
-        maxWidth: 580, py: 1,
-        '& > section': { gridTemplateColumns: 'minmax(0, 1fr)', gridTemplateRows: 'auto',
-          gridTemplateAreas: '"selectors" "mission" "options" "budget"', rowGap: 2 },
-        '& [data-options]': { display: 'grid', gridTemplateAreas: 'none', gridArea: 'options', gap: 1, gridTemplateRows: 'auto auto' },
-        '& [data-options] > *': { gridArea: 'auto' },
-        '& [data-options] > .MuiStack-root': { flexDirection: 'row', '& > button': { flex: 1 } },
-        '& [data-selectors]': { gridTemplateColumns: '1fr', rowGap: 1.5 },
-        '& .MuiToggleButton-root': { minHeight: 44 },
-        '& [data-options] > .MuiStack-root > button': { minHeight: 44 },
-      },
     }}>
       <Box component="section" aria-label="Mission controls" sx={{
         display: 'grid', minWidth: 0, columnGap: 2, rowGap: .75,
@@ -450,19 +476,11 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
       }}>
         <Box data-selectors='' sx={{ gridArea: 'selectors', display: 'grid', gridTemplateColumns: 'minmax(0, .78fr) minmax(0, 1fr)', gap: { xs: .75, sm: 1.5 }, width: '100%', maxWidth: 560, minWidth: 0, [phoneStyles]: { gridTemplateColumns: 'minmax(144px, .9fr) minmax(0, 1fr)' }, [desktopDock]: { alignSelf: 'end' } }}>
           <Box sx={{ minWidth: 0 }}>
-            <Typography aria-description={pack.name} sx={{ mb: .375, fontSize: 12, lineHeight: 1.15, color: 'text.secondary', letterSpacing: '.06em', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', [isCustomPack ? '@media (max-height: 500px)' : compactBreakdown]: { display: 'none' } }}>{isCustomPack ? `System · ${pack.shortName ?? pack.name}` : activeAddons.length ? `System · + ${activeAddons.join(', ')}` : 'System'}</Typography>
-            <ToggleButtonGroup exclusive aria-label="Planet pack" value={isCustomPack ? 'custom' : getBasePackId(pack.id)} onChange={(_, value: string | null) => { if (value !== null && value !== 'custom') changePack(changeBaseConfiguration(pack.id, value)) }} sx={selectorGroupStyles}>
+            <Typography sx={{ mb: .375, fontSize: 12, lineHeight: 1.15, color: 'text.secondary', letterSpacing: '.06em', textTransform: 'uppercase', [compactBreakdown]: { display: 'none' } }}>Quick system</Typography>
+            <ToggleButtonGroup exclusive aria-label="Planet pack" value={isCustomPack ? null : getBasePackId(pack.id)} onChange={(_, value: string | null) => { if (value !== null) changePack(changeBaseConfiguration(pack.id, value)) }} sx={selectorGroupStyles}>
               {primaryPlanetPacks.map(candidate => <Tooltip key={candidate.id} describeChild placement="top" disableInteractive title={<span>{candidate.name}</span>}>
                 <ToggleButton value={candidate.id}>{candidate.shortName ?? candidate.name}</ToggleButton>
               </Tooltip>)}
-              <Tooltip describeChild placement="top" disableInteractive title={<span>Custom planet packs & add-ons</span>}>
-                <ToggleButton value="custom" aria-label="Custom planet packs & add-ons" aria-haspopup="dialog" aria-expanded={showPacks} onClick={() => {
-                  if (selection === 'stop') setSelection(previousSelection)
-                  setShowStops(false)
-                  setBreakdown('closed')
-                  setShowPacks(true)
-                }} sx={{ flex: '0 0 36px !important', [phoneStyles]: { flex: '0 0 44px !important' } }}><ExtensionOutlined sx={{ fontSize: 17 }} /></ToggleButton>
-              </Tooltip>
             </ToggleButtonGroup>
           </Box>
           <Box sx={{ minWidth: 0 }}>
@@ -486,8 +504,6 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
               <Tooltip describeChild placement="top" disableInteractive title={node ? <span>{node.label}</span> : ''}>
                 <Button fullWidth variant="outlined" color={color} aria-label={`Choose ${label.toLowerCase()}`} aria-describedby={`${endpoint}-state`} aria-pressed={selection === endpoint} onClick={() => {
                   setSelection(endpoint)
-                  // On phones the open panel can cover the endpoint the user needs to pick.
-                  if (phoneBreakdown && showBreakdown) setBreakdown('selecting-endpoint')
                 }} sx={{
                   px: 1, py: .75, gap: .75, minHeight: 44, justifyContent: 'flex-start', textAlign: 'left', borderRadius: 1.25, overflow: 'hidden',
                   [portraitDock]: { py: .5 },
@@ -540,7 +556,7 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
             <Button variant="outlined" aria-label={selection === 'stop' ? 'Cancel stop selection' : `Stops (${waypointIds.length})`} aria-haspopup="dialog" aria-expanded={showStops}
               startIcon={<AltRouteRounded />} onClick={() => {
                 if (selection === 'stop') setSelection(previousSelection)
-                setBreakdown('closed')
+                setShowBreakdown(false)
                 setShowStops(true)
               }} sx={{ ...routeAction, color: waypointIds.length ? 'success.main' : 'text.secondary', borderColor: 'divider' }}>
               {selection === 'stop' ? 'Cancel' : <>Stops (<Box component="span" data-testid={waypointIds.length > 0 ? 'stop-count' : undefined}>{waypointIds.length}</Box>)</>}
@@ -619,12 +635,13 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
     <>
       <WorkspaceLayout key={pack.id}
         resultsScrollRef={setBreakdownPanel}
-        configuration={{ label: 'configuration', title: 'Configuration', placement: 'dock', content: controls }}
+        configuration={{ label: 'configuration', title: 'Configuration', placement: 'dock', pinOnDesktop: true, expandOnMobile: false, content: controls }}
+        actions={missionActions}
         summary={!isPhone && statusLine}
-        collapsedSummary={budget ? `${budgetText} m/s` : undefined}
+        collapsedSummary={budget && <Box component="output" aria-label="Delta-V budget" sx={{ fontVariantNumeric: 'tabular-nums', color: 'primary.light' }}>{budgetText} m/s</Box>}
         results={{
           label: 'breakdown', title: 'Maneuver breakdown', id: 'maneuver-breakdown-panel',
-          open: showBreakdown, onChange: open => setBreakdown(open ? 'open' : 'closed'),
+          open: showBreakdown, onChange: setShowBreakdown, replaceConfigurationOnMobile: true,
           content: breakdownContent,
           compactHeading: legNavigation,
           header: tripTabsInHeader && route?.status === 'success' && tripTabs,

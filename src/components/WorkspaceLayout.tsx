@@ -18,12 +18,13 @@ interface Panel {
 
 interface Props {
   children: ReactNode
-  configuration?: Panel & { placement?: 'left' | 'dock' }
-  results?: Panel & { open: boolean; onChange: (open: boolean) => void }
+  configuration?: Panel & { placement?: 'left' | 'dock'; pinOnDesktop?: boolean; expandOnMobile?: boolean }
+  results?: Panel & { open: boolean; onChange: (open: boolean) => void; replaceConfigurationOnMobile?: boolean }
   resultsScrollRef?: Ref<HTMLDivElement>
   lower?: ReactNode
   summary?: ReactNode
   collapsedSummary?: ReactNode
+  actions?: ReactNode
 }
 
 const scroll = { minWidth: 0, minHeight: 0, overflowY: 'auto', overscrollBehaviorY: 'contain' } as const
@@ -44,7 +45,7 @@ function SheetSize({ label, id, expanded, toggle }: {
 // Non-modal disclosures. Keep a single mounted subtree per slot, including
 // across breakpoints. Desktop panels share the row with the primary view.
 // On mobile the dock and results can both be partial, or one can take focus.
-export default function WorkspaceLayout({ children, configuration, results, resultsScrollRef, summary, collapsedSummary, lower }: Props) {
+export default function WorkspaceLayout({ children, configuration, results, resultsScrollRef, summary, collapsedSummary, actions, lower }: Props) {
   const compact = useMediaQuery(compactWorkspace)
   const [collapsed, setCollapsed] = useState(false)
   const [full, setFull] = useState<'configuration' | 'results' | null>(null)
@@ -58,8 +59,10 @@ export default function WorkspaceLayout({ children, configuration, results, resu
   const fullResults = compact && full === 'results' && results?.open
   const fullConfig = compact && full === 'configuration'
   const expandedHeight = 'clamp(44%, 100% - 144px, 76%)'
-  const configOpen = !!configuration && !collapsed && !fullResults
+  const configCanCollapse = compact || !configuration?.pinOnDesktop
   const resultsOpen = !!results?.open && !fullConfig
+  const replaceConfig = compact && !!results?.replaceConfigurationOnMobile
+  const configOpen = !!configuration && (!collapsed || !configCanCollapse) && !fullResults && !(replaceConfig && resultsOpen)
   const dock = compact || configuration?.placement === 'dock'
   const left = !dock && configOpen
   const configLabel = configuration?.label ?? 'configuration'
@@ -84,14 +87,13 @@ export default function WorkspaceLayout({ children, configuration, results, resu
     // MUI portal events bubble through React, even from a nested dialog.
     if (event.key !== 'Escape' || event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return
     const inConfiguration = event.target === configToggle.current || (event.target as Element).closest('[data-configuration]')
-    if (fullConfig || (configOpen && inConfiguration)) {
+    if (fullConfig || (configCanCollapse && configOpen && inConfiguration)) {
       setFull(null)
       setCollapsed(true)
       configToggle.current?.focus()
     } else if (resultsOpen) closeResults()
   }}>
     <Box sx={{ flex: 1, minHeight: 0, minWidth: 0, display: 'grid', containerType: 'size',
-      ...(resultsOpen && !left && { width: '100%', maxWidth: 1480, mx: 'auto' }),
       gridColumn: 2, gridRow: 1, gridTemplateColumns: `minmax(0, 1fr) ${!compact && resultsOpen ? 'clamp(300px, 26%, 420px)' : '0px'}`,
       [workspaceSheets]: { display: 'flex', flexDirection: 'column' },
     }}>
@@ -106,7 +108,7 @@ export default function WorkspaceLayout({ children, configuration, results, resu
         data-results={resultsOpen ? fullResults ? 'expanded' : 'partial' : 'collapsed'}
         sx={{ display: resultsOpen ? 'flex' : 'none', flexDirection: 'column', gridColumn: 2, gridRow: 1,
           minHeight: 0, minWidth: 0, borderLeft: '1px solid', borderColor: 'divider', bgcolor: surfaces.overlay,
-          [workspaceSheets]: { borderLeft: 0, flex: fullResults ? '0 1 76%' : '0 1 70%',
+          [workspaceSheets]: { borderLeft: 0, flex: replaceConfig ? '0 1 50%' : fullResults ? '0 1 76%' : '0 1 70%',
             '@container (height < 410px)': { flex: 1 } },
         }}>
         <Box sx={{ display: 'flex', alignItems: 'center', pl: 1.5, pr: .5, bgcolor: surfaces.panel, borderBlock: '1px solid', borderColor: 'divider' }}>
@@ -114,29 +116,30 @@ export default function WorkspaceLayout({ children, configuration, results, resu
             ? <Box sx={{ flex: 1, minWidth: 0 }}>{results.compactHeading}</Box>
             : <Typography sx={{ flex: 1, minWidth: 0, fontSize: 16, fontWeight: 700 }}>{results.title ?? resultLabel}</Typography>}
           {results.header}
-          {compact && <SheetSize label={resultLabel} id={resultId} expanded={!!fullResults} toggle={() => setFull(fullResults ? null : 'results')} />}
+          {compact && !replaceConfig && <SheetSize label={resultLabel} id={resultId} expanded={!!fullResults} toggle={() => setFull(fullResults ? null : 'results')} />}
           <IconButton ref={resultsClose} aria-label={`Close ${resultLabel}`} onClick={closeResults} sx={control}><CloseRounded sx={{ fontSize: 20 }} /></IconButton>
         </Box>
         <Box ref={resultsScrollRef} sx={{ ...scroll, flex: 1 }}><Box>{results.content}</Box></Box>
       </Box>}
     </Box>
-    {(configuration || results || summary) && <Box component="footer" sx={{ flexShrink: 0, gridColumn: '1 / -1', bgcolor: surfaces.panel, borderTop: '1px solid', borderColor: 'divider' }}>
+    {(configuration || results || summary || actions) && <Box component="footer" sx={{ flexShrink: 0, gridColumn: '1 / -1', bgcolor: surfaces.panel, borderTop: '1px solid', borderColor: 'divider' }}>
       <Box sx={{ display: 'flex', alignItems: 'center', mx: 'auto', maxWidth: 1480, px: { xs: .5, sm: 2.5 }, gap: .5 }}>
-        {configuration && <Button ref={configToggle} aria-expanded={configOpen} aria-controls={configId}
+        {actions}
+        {configuration && configCanCollapse && !(replaceConfig && resultsOpen) && <Button ref={configToggle} aria-expanded={configOpen} aria-controls={configId}
           aria-label={`${configOpen ? 'Collapse' : 'Open'} ${configLabel}`} onClick={() => {
             setFull(null)
             setCollapsed(configOpen)
-          }} sx={control}>
-          {configuration.title ?? configLabel}<ExpandMoreRounded sx={{ fontSize: 18, transform: configOpen ? undefined : 'rotate(180deg)' }} />
+          }} sx={{ ...control, px: .75 }}>
+          <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>{configuration.title ?? configLabel}</Box><Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>Setup</Box><ExpandMoreRounded sx={{ fontSize: 18, transform: configOpen ? undefined : 'rotate(180deg)' }} />
         </Button>}
-        {compact && configOpen && <SheetSize label={configLabel} id={configId} expanded={fullConfig} toggle={() => setFull(fullConfig ? null : 'configuration')} />}
+        {compact && configOpen && configuration?.expandOnMobile !== false && <SheetSize label={configLabel} id={configId} expanded={fullConfig} toggle={() => setFull(fullConfig ? null : 'configuration')} />}
         <Box sx={{ flex: 1, minWidth: 0, textAlign: 'center', fontSize: 13, color: 'text.secondary', overflowWrap: 'anywhere' }}>{configOpen ? summary : collapsedSummary ?? summary}</Box>
-        {results && <Button ref={resultsToggle} aria-expanded={resultsOpen} aria-controls={resultId}
+        {results && <Button ref={resultsToggle} aria-label={`${resultsOpen ? 'Hide' : 'Show'} ${resultLabel}`} aria-expanded={resultsOpen} aria-controls={resultId}
           onClick={() => {
             setFull(null)
             results.onChange(!resultsOpen)
           }} sx={control}>
-          {resultsOpen ? 'Hide' : 'Show'} {resultLabel}
+          {replaceConfig ? 'Maneuvers' : `${resultsOpen ? 'Hide' : 'Show'} ${resultLabel}`}
           <ExpandMoreRounded sx={{ fontSize: 18, transform: resultsOpen ? undefined : 'rotate(180deg)' }} />
         </Button>}
       </Box>

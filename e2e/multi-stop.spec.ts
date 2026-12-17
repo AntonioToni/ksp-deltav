@@ -1,4 +1,4 @@
-import { breakdownDisclosure, setBreakdown } from './helpers/breakdownDisclosure'
+import { breakdownDisclosure, restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
 import { opmPack } from '../src/data/opm'
@@ -52,11 +52,14 @@ async function finishEditing(page: Page) {
 }
 
 async function reserve(page: Page, percentage: 20 | 100) {
+  const reopen = await breakdownDisclosure(page).getAttribute('aria-expanded') === 'true' && await page.locator('[data-configuration]').isHidden()
+  await restoreMissionControls(page)
   const slider = page.getByRole('slider', { name: 'Delta-V reserve', exact: true })
   await slider.focus()
   await slider.press(percentage === 100 ? 'End' : 'Home')
   if (percentage === 20) for (let index = 0; index < 4; index++) await slider.press('ArrowRight')
   await expect(slider).toHaveAttribute('aria-valuenow', String(percentage))
+  if (reopen) await setBreakdown(page, true)
 }
 
 async function expectStage(page: Page, position: string, start: string, end: string, cost?: string) {
@@ -144,7 +147,9 @@ for (const mission of [
     await expectStage(page, 'Leg 1 of 2', mission.home, mission.stop, mission.first)
     await nextStage(page).click()
     await expectStage(page, 'Leg 2 of 2', mission.stop, mission.target, mission.second)
+    await restoreMissionControls(page)
     await missionModeButton(page, 'return-only').click()
+    await setBreakdown(page, true)
     await expectStage(page, 'Leg 1 of 2', mission.target, mission.stop, mission.returnSecond)
     await nextStage(page).click()
     await expectStage(page, 'Leg 2 of 2', mission.stop, mission.home, mission.returnFirst)
@@ -326,6 +331,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }
     await expectStage(page, 'Leg 1 of 2', 'Tal surface', 'Mun surface')
     await expect(page.getByTestId('maneuver-position')).toHaveText(`1–${pageSize} of 12`)
     await expect(page.getByTestId('route-total')).toHaveText('29,692 m/s')
+    await restoreMissionControls(page)
     await expectOnScreen(editStops(page), page)
     await expectPageFits(page)
   })

@@ -1,4 +1,4 @@
-import { setBreakdown } from './helpers/breakdownDisclosure'
+import { restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { stockPack } from '../src/data/stock'
 import { missionModeButton } from './helpers/missionMode'
@@ -70,6 +70,7 @@ test('defaults only Kerbin landing to atmospheric re-entry and keeps launch and 
   await missionModeButton(page, 'round-trip').click()
   await expect(total(page)).toHaveText('6,840 m/s')
 
+  await restoreMissionControls(page)
   await button(page, 'Clear route').click()
   await expect(missionModeButton(page, 'round-trip')).toHaveAttribute('aria-pressed', 'true')
   await missionModeButton(page, 'one-way').click()
@@ -128,7 +129,7 @@ test('keeps the default in built-in Kerbin configurations without applying it to
   await button(page, 'OPM').click()
   await expect(total(page)).toHaveText('0 m/s')
   for (const configuration of ['Stock + Kcalbeloh', 'OPM + Kcalbeloh']) {
-    await button(page, 'Custom planet packs & add-ons').click()
+    await button(page, 'Planetary system, planet packs & add-ons').click()
     await manager(page).getByRole('tab', { name: 'Add-ons', exact: true }).click()
     await manager(page).getByRole('button', { name: `Use ${configuration}`, exact: true }).click()
     await expect(total(page)).toHaveText('0 m/s')
@@ -142,7 +143,7 @@ test('keeps the default in built-in Kerbin configurations without applying it to
   await plan(page, 'stock:kerbin:orbit', 'stock:kerbin:surface')
   await expect(total(page)).toHaveText('0 m/s')
   const custom = { ...stockPack, id: 'custom:kerbin-reference', name: 'Imported Kerbin reference' }
-  await button(page, 'Custom planet packs & add-ons').click()
+  await button(page, 'Planetary system, planet packs & add-ons').click()
   await manager(page).getByRole('tab', { name: 'Custom packs', exact: true }).click()
   await manager(page).getByLabel('Import planet pack', { exact: true }).setInputFiles({
     name: 'kerbin-reference.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(custom)),

@@ -139,7 +139,7 @@ test('shows OPM Eeloo under Sarnus and stacks the overview on a narrow phone', a
 for (const pack of ['Stock + Kcalbeloh', 'OPM + Kcalbeloh']) {
   test(`shows color fallbacks and supports local hierarchy navigation in ${pack}`, async ({ page }) => {
     await page.goto('./')
-    await button(page, 'Custom planet packs & add-ons').click()
+    await button(page, 'Planetary system, planet packs & add-ons').click()
     const manager = page.getByRole('dialog', { name: 'Planet packs' })
     await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
     await manager.getByRole('button', { name: `Use ${pack}`, exact: true }).click()
@@ -192,7 +192,7 @@ test('uses Earth days in RSS and omits unavailable custom reference physics', as
   await expect(overview(page, 'Pluto').getByRole('heading', { name: 'Pluto' })).toBeFocused()
   await planner(page).getByRole('button', { name: 'Close', exact: true }).click()
 
-  await button(page, 'Custom planet packs & add-ons').click()
+  await button(page, 'Planetary system, planet packs & add-ons').click()
   const manager = page.getByRole('dialog', { name: 'Planet packs' })
   await manager.getByRole('tab', { name: 'Custom packs', exact: true }).click()
   await manager.getByLabel('Import planet pack', { exact: true }).setInputFiles({

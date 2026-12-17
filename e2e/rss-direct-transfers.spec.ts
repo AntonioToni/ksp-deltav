@@ -1,4 +1,4 @@
-import { setBreakdown } from './helpers/breakdownDisclosure'
+import { restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
 import { setIdealCapture } from './helpers/atmosphere'
@@ -130,6 +130,7 @@ test('adds only the selected RSS direct band and identifies its modeled cost and
   await expect(rows(page).first()).toHaveAttribute('data-budget-basis', 'model')
   await expect(rows(page).first()).toContainText('Venus low orbit')
   await expect(rows(page).first()).toContainText('7,850 m/s')
+  await restoreMissionControls(page)
   await button(page, 'Clear route').click()
   await expect(page.locator('[data-connection-id]')).toHaveCount(originalConnections)
 })
@@ -271,6 +272,7 @@ test('takes the reported Ceres–Miranda journey through a paid Uranus high capt
   await expect(rows(page)).toContainText(['270 m/s', '5,720 m/s', '1,854 m/s', '6,914 m/s'])
   await expect(rows(page).first()).toHaveAttribute('data-budget-basis', 'reference')
   for (const index of [1, 2, 3]) await expect(rows(page).nth(index)).toHaveAttribute('data-budget-basis', 'model')
+  await restoreMissionControls(page)
   await button(page, 'Budget assumptions').click()
   await expect(info(page).locator('[data-budget-summary-kind="reference"]')).toContainText('270 m/s')
   await expect(info(page).locator('[data-budget-summary-kind="model"]')).toContainText('14,488 m/s')
@@ -350,6 +352,7 @@ test('connects every explicit inner high reference with complete paid direct pai
     await expect(rows(page)).toHaveCount(1)
     await expect(rows(page).first()).toHaveAttribute('data-budget-basis', 'model')
   }
+  await restoreMissionControls(page)
   await button(page, 'Clear route').click()
   const start = 'rss:ceres:elliptical', end = 'rss:mercury:elliptical'
   await plan(page, start, end)
