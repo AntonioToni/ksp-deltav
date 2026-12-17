@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
     if (message.type() === 'error') pageErrors.push(message.text())
   })
   await page.goto('./')
-  await expect(page.getByRole('heading', { name: 'KSP DeltaV Planner', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'KSP Mission Planner', exact: true })).toBeVisible()
 })
 
 test.afterEach(() => {
@@ -31,6 +31,7 @@ async function planMunLanding(page: Page) {
 }
 
 async function assertFitsScreen(page: Page) {
+  await expect(page.locator('svg[aria-label="Kerbol system Delta-V state map"]')).toBeVisible()
   const geometry = await page.evaluate(() => {
     const svg = document.querySelector('svg[aria-label="Kerbol system Delta-V state map"]')
     if (!svg) throw new Error('The planetary map is missing')

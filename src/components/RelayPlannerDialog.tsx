@@ -1,15 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Fade, Link,
-  IconButton, MenuItem, Stack, Tab, Tabs, TextField, ThemeProvider,
+  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Link,
+  IconButton, MenuItem, Stack, Tab, Tabs, TextField,
   ToggleButton, ToggleButtonGroup, Typography, useMediaQuery,
 } from '@mui/material'
-import type { Theme } from '@mui/material/styles'
+import { CommunicationTheme, ModeToggle, type PlannerProps } from './CommunicationTheme'
+import { routeLink } from '../app/navigation'
 import FolderOutlined from '@mui/icons-material/FolderOutlined'
 import CloseRounded from '@mui/icons-material/CloseRounded'
-import type { PlanetPack } from '../types/planner'
 import { automaticRelayAltitude as automaticAltitude, defaultBodyDraft as profile, defaultRelay, initialRelayBody, numericDraft as numeric, relayBodyInput, type BodyDraft } from '../planning/state'
-import type { PlanningStore } from '../planning/store'
 import { usePlanningSlice } from '../planning/usePlanningSlice'
 import { effectiveDsnId } from '../planning/radioConfiguration'
 import { useRadioConfiguration } from '../planning/useRadioConfiguration'
@@ -30,7 +29,7 @@ import RelayBodyReference, { RelayBodyHelp } from './RelayBodyReference'
 import RelayBodyOverview from './RelayBodyOverview'
 import RelayBodyCharacteristics from './RelayBodyCharacteristics'
 import AntennaArrayDialog from './AntennaArrayDialog'
-import { RelayOverlayScope, RelaySelect, RelayTooltip as Tooltip } from './RelayOverlays'
+import { RelayOverlayScope, RelayTooltip as Tooltip } from './RelayOverlays'
 import RelayDiagram from './RelayDiagram'
 import { relayStatusColor } from '../theme'
 import { phoneSheet, phoneSheetQuery, phoneStyles, shortLandscape } from '../responsive'
@@ -41,7 +40,6 @@ import { AlignmentText } from './SignalAlignmentMetrics'
 import { commNetAction, commNetField, commNetGap, commNetPanel, commNetToggle, commNetType } from './commNetStyles'
 import DeploymentDiagram from './DeploymentDiagram'
 import { DeploymentFieldGuide, DeploymentInstructions, DeploymentPlan, DeploymentValidity } from './RelayDeploymentResults'
-import InterplanetaryPlanner from './InterplanetaryPlanner'
 import { DsnSettings, KerbalismSettings } from './RadioSettings'
 import UnavailableAntennaAlert from './UnavailableAntennaAlert'
 import CommNetNumberField from './CommNetNumberField'
@@ -49,12 +47,12 @@ import CustomAntennaDialog from './CustomAntennaDialog'
 import CommNetBodySelect from './CommNetBodySelect'
 import { DsnModifierWarning } from './DsnModifierControls'
 
-interface RelayPlannerDialogProps {
+const InterplanetaryPlanner = lazy(() => import('./InterplanetaryPlanner'))
+
+interface RelayPlannerDialogProps extends PlannerProps {
+  suffix?: string
   initialTab?: 'network' | 'signals'
-  store: PlanningStore
   open: boolean
-  pack: PlanetPack
-  initialBodyId: string | null
   onClose: () => void
   onPlans: () => void
   onExited: () => void
@@ -135,7 +133,7 @@ function bodyValueDisplay(value: string, scientific = false): string | null {
   return scientificNumber.format(parsed).replace(/E([+-]?\d+)/, (_, exponent: string) => ` × 10${[...exponent].map(character => superscript[character]).join('')}`)
 }
 
-function RelayContent({ initialTab, store, open, pack, initialBodyId, onPlans, onClose }: Omit<RelayPlannerDialogProps, 'onExited'>) {
+export function RelayContent({ suffix = '', initialTab, store, open, pack, initialBodyId, onPlans, onClose }: Omit<RelayPlannerDialogProps, 'onExited' | 'onPlans' | 'onClose'> & Partial<Pick<RelayPlannerDialogProps, 'onClose' | 'onPlans'>>) {
   const system = useMemo(() => createPlanetarySystem(pack), [pack])
   const { references, catalog, bodySystems, bodyDataSystems, stellarReferences, relayBodies: bodies, browsableBodies } = system
   const first = initialRelayBody(bodies, initialBodyId, pack.transferHubBodyId)
@@ -395,26 +393,26 @@ function RelayContent({ initialTab, store, open, pack, initialBodyId, onPlans, o
       {!advanced && <Button size="small" onClick={() => openAdvanced(invalidSettingsSection('network'))} sx={{ ...commNetAction, display: 'block', mt: commNetGap.xs }}>Edit in Advanced mode</Button>}
     </Alert>
 
+  if (!body && !onClose) return <Typography sx={{ p: 2 }}>This system has no relay bodies.</Typography>
+
   return <>
     <DialogTitle id="relay-planner-title-row" sx={{ px: 1.5, py: .5, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: .75, fontSize: 16, lineHeight: 1.5,
       [phoneSheet]: { flexWrap: 'nowrap', flexShrink: 0, lineHeight: 1.2, gap: .5 },
       [`@media ${shortLandscape}`]: { py: .25 },
     }}>
       <Box component="span" id="relay-planner-heading" sx={{ flex: 1, minWidth: 0, ...commNetType.title,
-        '@media (max-width: 359px)': { fontSize: 18 } }}>CommNet relay planner</Box>
+        '@media (max-width: 359px)': { fontSize: 18 } }}>{onClose ? 'CommNet relay planner' : 'Network & Deployment'}</Box>
       <Box sx={{ order: { xs: 2, sm: 1 }, flexBasis: { xs: '100%', sm: 'auto' }, display: 'flex', justifyContent: 'flex-end',
         [phoneSheet]: { order: 1, flex: '0 0 auto' } }}>
-        <ToggleButtonGroup exclusive size="small" aria-label="Relay planner mode" value={mode} onChange={(_, value: RelayMode | null) => { if (value) changeMode(value) }} sx={{ '& .MuiToggleButton-root': { minHeight: 32, px: 1.25, py: .5, fontSize: 12, textTransform: 'none', [phoneStyles]: { minHeight: 44, px: .85 } } }}>
-          <ToggleButton value="basic">Basic</ToggleButton><ToggleButton value="advanced">Advanced</ToggleButton>
-        </ToggleButtonGroup>
+        <ModeToggle mode={mode} onChange={changeMode} />
       </Box>
-      <IconButton aria-label="Close relay planner" size="small" onClick={onClose} sx={{ order: { xs: 1, sm: 2 }, [phoneSheet]: { order: 2, width: 44, height: 44, flexShrink: 0 }, [`@media ${shortLandscape}`]: { height: 36 } }}><CloseRounded sx={{ fontSize: 19 }} /></IconButton>
+      {onClose && <IconButton aria-label="Close relay planner" size="small" onClick={onClose} sx={{ order: { xs: 1, sm: 2 }, [phoneSheet]: { order: 2, width: 44, height: 44, flexShrink: 0 }, [`@media ${shortLandscape}`]: { height: 36 } }}><CloseRounded sx={{ fontSize: 19 }} /></IconButton>}
     </DialogTitle>
     <Tabs value={tab} onChange={(_, value: typeof tab) => { setTab(value); if (isPhoneSheet) tabScroll.current?.scrollTo(0, 0); if (value === 'signals') setSignalsOpened(true); else setNetworkOpened(true) }} aria-label="Relay planner sections" variant="fullWidth" sx={{ px: 1.5, minHeight: { xs: 40, sm: 32 }, flexShrink: 0, borderBottom: '1px solid', borderColor: 'divider', '& .MuiTab-root': { minHeight: { xs: 44, sm: 32 }, [`@media ${shortLandscape}`]: { minHeight: 38 }, minWidth: 0, py: .5, px: 1, fontSize: 12, textTransform: 'none' } }}>
       <Tab id="relay-network-tab" aria-controls="relay-network-panel" value="network" label="Network" disabled={!body} />
       <Tab id="relay-deployment-tab" aria-controls="relay-deployment-panel" value="deployment" label="Deployment" disabled={!body} />
       <Tab id="relay-body-tab" aria-controls="relay-body-panel" value="body" label="Body data" disabled={!body} />
-      <Tab id="relay-signals-tab" aria-controls="relay-signals-panel" value="signals" label="Signals" />
+      {onClose && <Tab id="relay-signals-tab" aria-controls="relay-signals-panel" value="signals" label="Signals" />}
     </Tabs>
     <DialogContent ref={tabScroll} sx={{ p: 1.5, minWidth: 0, minHeight: 0, overflowY: 'auto', [compact]: { pb: 1 },
       [phoneStyles]: {
@@ -423,10 +421,10 @@ function RelayContent({ initialTab, store, open, pack, initialBodyId, onPlans, o
         '& summary': { minHeight: 40, alignContent: 'center' },
       },
     }}>
-      <Box role="tabpanel" id="relay-signals-panel" aria-labelledby="relay-signals-tab" hidden={tab !== 'signals'} sx={{ display: tab === 'signals' ? 'block' : 'none', minWidth: 0 }}>
-        {signalsOpened && <InterplanetaryPlanner store={store} active={open && tab === 'signals'} plannerOpen={open}
-          system={system} initialBodyId={initialBodyId} mode={mode} onOpenAdvanced={() => openAdvanced('signals')} />}
-      </Box>
+      {onClose && <Box role="tabpanel" id="relay-signals-panel" aria-labelledby="relay-signals-tab" hidden={tab !== 'signals'} sx={{ display: tab === 'signals' ? 'block' : 'none', minWidth: 0 }}>
+        {signalsOpened && <Suspense fallback={<Typography role="status">Opening Signals…</Typography>}><InterplanetaryPlanner store={store} active={open && tab === 'signals'} plannerOpen={open}
+          system={system} initialBodyId={initialBodyId} mode={mode} onOpenAdvanced={() => openAdvanced('signals')} /></Suspense>}
+      </Box>}
       {tab === 'network' && body && <Stack role="tabpanel" id="relay-network-panel" aria-labelledby="relay-network-tab" spacing={1.5} sx={{ minWidth: 0 }}>
         <Box sx={{ display: 'grid', gap: commNetGap.lg, alignItems: 'start', gridTemplateColumns: 'minmax(0, 1fr)',
           '@media (min-width: 850px)': { gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.8fr)' } }}>
@@ -641,11 +639,15 @@ function RelayContent({ initialTab, store, open, pack, initialBodyId, onPlans, o
         </Box>
       </Box>}
     </DialogContent>
-    <DialogActions sx={{ px: 1.5, py: .5, justifyContent: 'flex-end', borderTop: '1px solid', borderColor: 'divider' }}>
+    {onClose && <DialogActions disableSpacing sx={{ px: 1, gap: .5, py: .5, justifyContent: 'flex-end', borderTop: '1px solid', borderColor: 'divider' }}>
       <Button id="relay-plans" aria-haspopup="dialog" size="small" startIcon={<FolderOutlined />} onClick={onPlans}
         sx={{ mr: 'auto', minHeight: 34, [phoneStyles]: { minHeight: 44 } }}>Plans</Button>
+      <Link {...routeLink('network', suffix)} aria-label="Network & Deployment workspace" sx={{ fontSize: 12, px: .5, py: 1.5 }}>
+        Network<Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}> &amp; Deployment</Box>
+      </Link>
+      <Link {...routeLink('signals', suffix)} aria-label="Signals workspace" sx={{ fontSize: 12, px: .5, py: 1.5 }}>Signals</Link>
       <Button size="small" variant="contained" onClick={onClose} sx={{ minHeight: 34, px: 2, fontSize: 12 }}>Close</Button>
-    </DialogActions>
+    </DialogActions>}
     {customEdit && <CustomAntennaDialog name={customRoleName} powerLabel={`${customRoleName} power`} power={customEdit.power}
       onPowerChange={power => setCustomEdit({ ...customEdit, power })}
       rate={radioProfile.kerbalism ? {
@@ -656,34 +658,8 @@ function RelayContent({ initialTab, store, open, pack, initialBodyId, onPlans, o
   </>
 }
 
-function relayPlannerTheme(theme: Theme): Theme {
-  const menu = theme.components?.MuiMenu
-  return {
-    ...theme,
-    components: {
-      ...theme.components,
-      MuiTextField: {
-        ...theme.components?.MuiTextField,
-        defaultProps: {
-          ...theme.components?.MuiTextField?.defaultProps,
-          slots: { ...theme.components?.MuiTextField?.defaultProps?.slots, select: RelaySelect },
-        },
-      },
-      MuiMenu: {
-        ...menu,
-        defaultProps: {
-          ...menu?.defaultProps,
-          // Keep option hit targets stationary while planner menus open.
-          slots: { ...menu?.defaultProps?.slots, transition: Fade },
-          transitionDuration: 150,
-        },
-      },
-    },
-  }
-}
-
 /** Mount the editable session on its first opening, then preserve it while closed. */
-export default function RelayPlannerDialog({ initialTab, store, open, pack, initialBodyId, onPlans, onClose, onExited, notice }: RelayPlannerDialogProps) {
+export default function RelayPlannerDialog({ suffix, initialTab, store, open, pack, initialBodyId, onPlans, onClose, onExited, notice }: RelayPlannerDialogProps) {
   const [opened, setOpened] = useState(open)
   if (open && !opened) setOpened(true)
   return <Dialog open={open} onClose={onClose} onTransitionExited={onExited} keepMounted fullWidth maxWidth="lg" aria-labelledby="relay-planner-heading" sx={{
@@ -700,10 +676,10 @@ export default function RelayPlannerDialog({ initialTab, store, open, pack, init
       '& .MuiAlert-message': { py: .5, minWidth: 0, overflowWrap: 'anywhere' },
       '& .MuiButton-root': { minHeight: 36, [phoneSheet]: { minHeight: 44 } },
     }}>{notice}</Box>}
-    {opened && <ThemeProvider theme={relayPlannerTheme}>
+    {opened && <CommunicationTheme>
       <RelayOverlayScope active={open}>
-        <RelayContent initialTab={initialTab} store={store} open={open} pack={pack} initialBodyId={initialBodyId} onPlans={onPlans} onClose={onClose} />
+        <RelayContent suffix={suffix} initialTab={initialTab} store={store} open={open} pack={pack} initialBodyId={initialBodyId} onPlans={onPlans} onClose={onClose} />
       </RelayOverlayScope>
-    </ThemeProvider>}
+    </CommunicationTheme>}
   </Dialog>
 }

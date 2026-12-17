@@ -28,14 +28,13 @@ function pageHtml(context, slug = '') {
   return deploymentHtml(`<head>${DEPLOYMENT_HEAD_SLOT}<link rel="canonical" href="${context.canonicalUrl}${slug}"><script type="module" src="/assets/test.js"></script></head>`, context, `/${slug}`)
 }
 
-async function site(t, build = manifest) {
+async function site(t, build = manifest, entries = expandedEntries) {
   const path = await mkdtemp(join(tmpdir(), 'cloudflare-fixture-'))
   t.after(() => rm(path, { recursive: true, force: true }))
   const context = resolveDeploymentContext({ target: 'cloudflare', previewPRNumber: build.prNumber?.toString(), production: true })
   await mkdir(join(path, 'assets'))
   await Promise.all([
-    writeFile(join(path, 'index.html'), pageHtml(context)),
-    writeFile(join(path, 'commnet.html'), pageHtml(context, 'commnet')),
+    ...entries.map(entry => writeFile(join(path, entry), pageHtml(context, entry === 'index.html' ? '' : entry.slice(0, -5)))),
     writeFile(join(path, '_headers'), deploymentHeaders(context)),
     writeFile(join(path, 'robots.txt'), 'User-agent: *\nDisallow: /\n'),
     writeFile(join(path, 'assets', 'test.js'), 'void 0'),
@@ -50,7 +49,7 @@ async function site(t, build = manifest) {
 test('ties static assets and response policy to the exact tested snapshot', async t => {
   const path = await site(t)
   const { siteDigest, files } = await inspectSite(path, manifest)
-  assert.equal(files, 6)
+  assert.equal(files, 10)
   const receipt = { ...manifest, siteDigest }
   await writeFile(join(path, 'deployment.json'), JSON.stringify(receipt))
   await verifySite(path, receipt)
@@ -63,8 +62,7 @@ test('ties static assets and response policy to the exact tested snapshot', asyn
 test('requires a valid absolute production canonical and deployment identity on every declared page', async t => {
   const path = await site(t)
   const context = resolveDeploymentContext({ previewPRNumber: String(manifest.prNumber) })
-  for (const slug of workspaceSlugs) await writeFile(join(path, `${slug}.html`), pageHtml(context, slug))
-  await assert.rejects(inspectSite(path, manifest), /Undeclared HTML entry/)
+  await assert.rejects(inspectSite(path, manifest, legacyEntries), /Undeclared HTML entry/)
   const { siteDigest, files } = await inspectSite(path, manifest, expandedEntries)
   assert.equal(files, 10)
   const receipt = { ...manifest, siteDigest }
@@ -121,7 +119,7 @@ test('allows only the exact production disclosure file and includes it in the sn
   const identity = { kind: 'production' }
   const path = await site(t, identity)
   const { siteDigest, files } = await inspectSite(path, identity)
-  assert.equal(files, 7)
+  assert.equal(files, 11)
   const receipt = { ...identity, siteDigest }
   await writeFile(join(path, 'deployment.json'), JSON.stringify(receipt))
   await verifySite(path, receipt)
@@ -146,13 +144,13 @@ for (const kind of ['preview', 'production']) {
     const identity = { schema: 1, provider: 'cloudflare', kind, sourceSha: current,
       buildSha: current, basePath: '/', runAttempt: 1, runId: 12,
       ...(kind === 'preview' ? { prNumber: pr.number, mergeSha: current, baseSha: prior } : {}) }
-    const path = await site(t, identity)
+    const path = await site(t, identity, legacyEntries)
     const asset = 'assets/ariel-portrait-C3R3KQQf.webp'
     // Lossless 1×1 WebP fixture.
     const webp = Buffer.from('UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=', 'base64')
-    const baseline = await inspectSite(path, identity)
+    const baseline = await inspectSite(path, identity, legacyEntries)
     await writeFile(join(path, asset), webp)
-    const { siteDigest, files } = await inspectSite(path, identity)
+    const { siteDigest, files } = await inspectSite(path, identity, legacyEntries)
     assert.equal(files, baseline.files + 1)
     assert.notEqual(siteDigest, baseline.siteDigest)
     const receipt = { ...identity, siteDigest }
@@ -175,14 +173,14 @@ with zipfile.ZipFile(archive, 'w') as out:
     await assert.rejects(downloadSnapshot(github, {}, artifact, join(path, 'wrong-run'), { ...identity, runId: 13 }), /provenance.*runId/)
     const resolveExpandedEntries = async () => expandedEntries
     await assert.rejects(downloadSnapshot(github, {}, artifact, join(path, 'missing-route'), identity, resolveExpandedEntries), /Missing declared HTML entry/)
-    assert.deepEqual(await downloadSnapshot(github, {}, artifact, join(path, 'verified'), identity), receipt)
+    assert.deepEqual(await downloadSnapshot(github, {}, artifact, join(path, 'verified'), identity, async () => legacyEntries), receipt)
     const verified = join(path, 'verified', 'site')
     if (kind === 'production') assert.equal(await readFile(join(verified, '.well-known', 'security.txt'), 'utf8'), SECURITY_TXT)
     assert.deepEqual(await readFile(join(verified, asset)), webp)
     const modifiedWebp = Buffer.from(webp)
     modifiedWebp[modifiedWebp.length - 1] ^= 1
     await writeFile(join(verified, asset), modifiedWebp)
-    await assert.rejects(verifySite(verified, receipt), /differs from the validated snapshot/)
+    await assert.rejects(verifySite(verified, receipt, legacyEntries), /differs from the validated snapshot/)
   })
 }
 

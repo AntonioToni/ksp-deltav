@@ -1,6 +1,6 @@
-# Contributing to KSP Delta-V Planner
+# Contributing to KSP Mission Planner
 
-Thanks for helping improve KSP Delta-V Planner! Contributions from KSP players,
+Thanks for helping improve KSP Mission Planner! Contributions from KSP players,
 mod users, developers, and first-time contributors are welcome. You do not need
 to write code to help: testing calculations in-game, reporting discrepancies,
 suggesting improvements, and fixing documentation are all valuable.

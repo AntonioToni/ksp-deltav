@@ -22,7 +22,7 @@ test.afterEach(() => expect(pageErrors, 'The deployed application should not thr
 
 async function loadPlanner(page: Page) {
   await page.goto('./')
-  await expect(page.getByRole('heading', { name: 'KSP DeltaV Planner', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'KSP Mission Planner', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'CommNet relay planner', exact: true })).toBeVisible()
 }
 

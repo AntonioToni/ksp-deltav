@@ -187,6 +187,48 @@ into Signals. PRs 17–19 own campaign storage, standalone editing and
 explicit cross-workspace inspection. PR 20 owns live countdowns and
 user-directed recovery. None of these integrations ships here.
 
+## Persistent shell and navigation (PR 06B)
+
+**KSP Mission Planner** is the product name for the planned **v2.0.0 —
+Mission Control** release. Production stays on v1.3.0 during development.
+
+[App](../src/App.tsx) supplies the persistent shell to PlanningLifecycle.
+Route changes swap lazy [workspace views](../src/workspaces/) below the
+header. The lifecycle continues to own the store, revision controller,
+installed packs, plan manager and incoming requests. Only an atomic
+replacement remounts that group of views. An explicit system change resets
+pack-specific controls and preserves the active compatible Mission endpoint. No provider starts on navigation.
+
+The [registry](../src/build/plannerRoutes.ts) resolves canonical paths,
+HTML entries and trailing slashes. [Navigation](../src/app/navigation.ts)
+uses real links and one History API writer. It preserves unrelated query
+and hash state, lets the browser handle modified clicks and focuses the
+active link on traversal. The legacy dialog keeps its map opener and
+Back behavior. A direct close replaces the URL with Mission. Accepted
+portable imports replace the current URL before the store publication.
+A document-local receipt distinguishes an accepted entry while its
+transaction settles. Reload still recovers an uncleared fragment.
+
+The store publishes a first visit once without scheduling an autosave.
+The next edit or explicit save includes visited inputs. Signal inspection,
+ordered relays, radio settings and raw numeric and calendar drafts outlive
+their views. Closing a workspace drops view-only controls and stops its
+sampling effects. Returning remounts the view and recomputes its results.
+
+| Entry | Transitional implementation | Later ownership |
+| --- | --- | --- |
+| `/` | Existing map, configuration dock, controls, estimates and breakdown | 07–08 |
+| `/network-deployment` | Network, Deployment and Body data from the existing planner | 09, recommendations in 10–11 |
+| `/signals` | Independent InterplanetaryPlanner with shared radio and pack references | 12–13 |
+| `/timeline` | Empty state with a link to Mission | 17–20 |
+| `/bodies` | Read-only body selection, overview and characteristics | 16 |
+| `/commnet` | Crawlable compatibility entry with dialog, tabs and workspace links | 22 parity review |
+
+The interim header uses horizontal links, abbreviated on phones, and a
+workspace menu on narrow phones and in short landscape. The bottom navigation, sheets and
+responsive panels remain with 07. Live integration remains with 14–15
+and 20, subject to the #93 activation gates.
+
 ## Approved v2 direction
 
 The layout and interaction model are approved. Control inventories, component
@@ -256,10 +298,10 @@ pages once in the production sitemap. Normalize aliases to the approved
 canonical and omit fragment variants. Preview pages retain production
 canonicals and restrictive metadata, no structured indexing or sitemap.
 
-Adding a route also requires coordinated Vite entries, direct-load/alias tests,
-artifact allowlists, HTML validation and trusted publisher smoke tests. The
-current publisher recognizes only `index.html` and `commnet.html` as HTML.
-Stage validator support on trusted main before expecting new pages to publish.
+The six HTML entries use the trusted allowlist introduced in [#120](https://github.com/AntonioToni/ksp-deltav/pull/120)
+and synchronized in [#122](https://github.com/AntonioToni/ksp-deltav/pull/122).
+Further routes require coordinated entry declarations, artifact validation
+and trusted publisher smoke tests.
 
 Handle incoming fragments on initial load, hash changes and history traversal.
 Keep the existing preview, explicit accept/dismiss, recovery and write gates.

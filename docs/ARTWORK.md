@@ -1,6 +1,6 @@
 # Celestial body artwork
 
-KSP Delta-V Planner is an unofficial fan-made tool. Kerbal Space Program and its game artwork belong to their respective rights holders. The project is free, noncommercial and advertisement-free, with optional GitHub Ko-fi support.
+KSP Mission Planner is an unofficial fan-made tool. Kerbal Space Program and its game artwork belong to their respective rights holders. The project is free, noncommercial and advertisement-free, with optional GitHub Ko-fi support.
 
 The repository’s [GPL-3.0-only license](../LICENSE) applies to the planner software. Third-party portraits retain their own copyright and applicable terms. For Stock, individual image licenses, original creators, Wiki uploaders and the precise capture or render process remain unconfirmed. The Stock inputs are game-style portraits credited to the community sources below and, at the collection level, to KSP Wiki contributors. No Stock game textures or procedural replacements were used.
 

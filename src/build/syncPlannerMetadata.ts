@@ -1,8 +1,8 @@
-import { COMMNET_PAGE_SCHEMA, COMMNET_PAGE_SCHEMA_ID, commnet, home } from './plannerRoutes'
+import { pageSchema, routes, type Route } from './plannerRoutes'
 
 // Initial metadata is served statically. Keep it in sync on same-document navigation.
-export function syncPlannerMetadata(doc: Document, relayOpen: boolean, preview: boolean): void {
-  const { title, description, canonical } = relayOpen ? commnet : home
+export function syncPlannerMetadata(doc: Document, route: Route, preview: boolean): void {
+  const { title, description, canonical } = routes[route]
   doc.title = title
   doc.querySelector('link[rel="canonical"]')?.setAttribute('href', canonical)
   for (const [selector, value] of [
@@ -14,13 +14,14 @@ export function syncPlannerMetadata(doc: Document, relayOpen: boolean, preview: 
     ['meta[name="twitter:description"]', description],
   ] as const) doc.querySelector(selector)?.setAttribute('content', value)
 
-  const pageSchema = doc.getElementById(COMMNET_PAGE_SCHEMA_ID)
-  if (preview || !relayOpen) pageSchema?.remove()
-  else if (!pageSchema) {
+  const schema = doc.head.querySelector('script[id$="-page-schema"]')
+  if (preview || route === 'mission') schema?.remove()
+  else if (schema?.id !== `${route}-page-schema`) {
     const script = doc.createElement('script')
-    script.id = COMMNET_PAGE_SCHEMA_ID
+    script.id = `${route}-page-schema`
     script.type = 'application/ld+json'
-    script.textContent = COMMNET_PAGE_SCHEMA
-    doc.head.append(script)
+    script.textContent = pageSchema(route)
+    if (schema) schema.replaceWith(script)
+    else doc.head.append(script)
   }
 }

@@ -4,7 +4,13 @@ import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { deploymentHeaders, deploymentHtml, deploymentRobots, resolveDeploymentContext, SECURITY_TXT, type DeploymentContext } from './src/build/deployment.ts'
 
+import { routeIds, routes, resolveRoute } from './src/build/plannerRoutes.ts'
+
 const htmlEntries: string[] = JSON.parse(readFileSync(new URL('./src/build/cloudflare-entries.json', import.meta.url), 'utf8'))
+
+if (htmlEntries.length !== routeIds.length || routeIds.some(id => !htmlEntries.includes(routes[id].entry))) {
+  throw new Error('Declare exactly one Cloudflare entry per planner route.')
+}
 
 const socialPreviewSource = new URL('./docs/assets/planner-preview.png', import.meta.url)
 
@@ -40,7 +46,7 @@ function socialPreview(): Plugin {
 }
 
 function deploymentAssets(context: DeploymentContext): Plugin {
-  const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${context.canonicalUrl}</loc></url><url><loc>${context.canonicalUrl}commnet</loc></url></urlset>\n`
+  const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${routeIds.map(id => `<url><loc>${routes[id].canonical}</loc></url>`).join('')}</urlset>\n`
   return {
     name: 'planner-deployment-context',
     transformIndexHtml: { order: 'pre', handler: (html, entry) => deploymentHtml(html, context, entry.path) },
@@ -54,6 +60,13 @@ function deploymentAssets(context: DeploymentContext): Plugin {
     },
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
+        // Match Workers' extensionless entries without an SPA fallback.
+        const pathname = request.url?.split('?')[0]
+        const id = pathname && resolveRoute(pathname)
+        if (id && pathname !== routes[id].path) {
+          response.writeHead(308, { Location: routes[id].path + request.url!.slice(pathname.length) })
+          return response.end()
+        }
         if (context.isPreview || request.url?.split('?')[0] !== '/sitemap.xml') return next()
         response.setHeader('Content-Type', 'application/xml; charset=UTF-8')
         response.end(request.method === 'HEAD' ? undefined : sitemap)
@@ -73,6 +86,7 @@ export default defineConfig(({ command, isPreview, mode }) => {
     production: command === 'build' || isPreview,
   })
   return {
+    appType: 'mpa',
     plugins: [react(), socialPreview(), deploymentAssets(context)],
     base: context.basePath,
     build: { rolldownOptions: { input: htmlEntries.map(entry => fileURLToPath(new URL(entry, import.meta.url))) } },

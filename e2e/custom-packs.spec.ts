@@ -446,9 +446,13 @@ test('keeps long configuration names and header controls usable through tablet a
   const header = page.getByRole('banner')
   const label = header.getByText(`${pack.name} - KSP 1`, { exact: true })
 
-  for (const width of [600, 667, 749, 750, 768, 899, 900]) {
+  for (const width of [600, 667, 749, 750, 768, 844, 899, 900, 999, 1000, 1280]) {
     for (const height of [375, 800]) {
       await page.setViewportSize({ width, height })
+      const compact = height === 375 && width < 1280
+      const nav = header.getByRole('navigation', { name: 'Workspaces' })
+      if (compact) await expect(nav.getByRole('button', { name: 'Switch workspace' })).toBeVisible()
+      else await expect(nav.getByRole('link')).toHaveCount(5)
       await expect(label).toBeVisible()
       await expect(label).toHaveAttribute('title', pack.name)
       const layout = await header.evaluate((element, packName) => {
@@ -465,7 +469,7 @@ test('keeps long configuration names and header controls usable through tablet a
           }).length,
         }
       }, pack.name)
-      expect(layout, `${width}×${height}`).toEqual({ labelFits: true, titleFits: true, headerFits: true, visibleControls: 5 })
+      expect(layout, `${width}×${height}`).toEqual({ labelFits: true, titleFits: true, headerFits: true, visibleControls: compact ? 7 : 11 })
     }
   }
 })

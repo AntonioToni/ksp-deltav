@@ -6,8 +6,8 @@ export const PRODUCTION_INDEXING_HTML = `<meta name="robots" content="index, fol
         "@context": "https://schema.org",
         "@type": "WebSite",
         "@id": "https://ksp.antoniotoni.com/#website",
-        "name": "KSP Delta-V Planner",
-        "alternateName": "KSP DeltaV Planner",
+        "name": "KSP Mission Planner",
+        "alternateName": "KSP Delta-V Planner",
         "url": "https://ksp.antoniotoni.com/"
       }
     </script>
@@ -16,8 +16,8 @@ export const PRODUCTION_INDEXING_HTML = `<meta name="robots" content="index, fol
         "@context": "https://schema.org",
         "@type": "WebApplication",
         "@id": "https://ksp.antoniotoni.com/#application",
-        "name": "KSP Delta-V Planner",
-        "alternateName": "KSP DeltaV Planner",
+        "name": "KSP Mission Planner",
+        "alternateName": "KSP Delta-V Planner",
         "url": "https://ksp.antoniotoni.com/",
         "description": "Plan KSP Delta-V budgets, relay networks, multi-hop CommNet signals and Kerbalism science rates. Supports Stock, OPM, RSS and Kcalbeloh.",
         "image": "https://ksp.antoniotoni.com/social-preview.png",

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { COMMNET_PATH, isCommnetPath } from '../build/plannerRoutes'
+import { removePlanHash, routeAcceptedPlan } from '../app/navigation'
 import { appStorageKey } from '../build/runtime'
 import { CUSTOM_PACK_STORAGE_KEY } from '../utils/customPacks'
 import { readInstalledPacks } from './browserWorkingPlan'
@@ -19,37 +19,15 @@ function fragment() {
   return location.hash.startsWith(planPrefix) ? location.hash : undefined
 }
 
-function clearFragment(input: File | string) {
-  if (typeof input === 'string' && location.hash === input) {
-    const url = new URL(location.href)
-    url.hash = ''
-    history.replaceState(history.state, '', url)
-  }
-}
-
-// Set the route before the atomic replacement mounts the next workspace.
-// Only the accepted entry carries the recovery fragment, never its Back target.
-function routeAcceptedPlan({ plan: { sections } }: Preview) {
-  const commnet = isCommnetPath(location.pathname)
-  const suffix = location.search + location.hash
-  if (sections.includes('mission')) {
-    if (commnet) history.replaceState({ ...history.state, kspCommnetEntry: false, kspRelayTab: undefined }, '', '/' + suffix)
-    return
-  }
-  const kspRelayTab = sections.includes('relay') ? 'network' : 'signals'
-  if (commnet) history.replaceState({ ...history.state, kspRelayTab }, '')
-  else {
-    if (fragment()) history.replaceState(history.state, '', '/' + location.search)
-    history.pushState({ kspCommnetEntry: true, kspRelayTab }, '', COMMNET_PATH + suffix)
-  }
-}
-
 /** Own navigation above the workspace, which remounts on every atomic replacement. */
 export function useIncomingPlan(store: PlanningStore, controller: React.RefObject<WorkingPersistence | null>,
   packs: React.RefObject<ReturnType<typeof readInstalledPacks>>) {
   const [request, setRequest] = useState(() => ({ key: 0, input: fragment() as File | string | undefined }))
   const current = useRef(request)
   const { input, key } = request
+  // A Back/Forward traversal may leave an accepted entry while its write is
+  // pending. Track receipts only for this document so reload still recovers.
+  const receipts = useRef(new Map<string, { hash: string; saved: boolean }>())
   const [unsaved, setUnsaved] = useState<File | string>()
   const begin = useCallback((next?: File | string) => {
     if (next === current.current.input) return
@@ -60,7 +38,16 @@ export function useIncomingPlan(store: PlanningStore, controller: React.RefObjec
   }, [controller])
 
   useEffect(() => {
-    const navigate = () => begin(fragment())
+    const navigate = () => {
+      const receipt = receipts.current.get(history.state?.kspReceipt)
+      if (receipt && receipt.hash === fragment()) {
+        begin()
+        if (receipt.saved) {
+          receipts.current.delete(history.state.kspReceipt)
+          removePlanHash(receipt.hash)
+        }
+      } else begin(fragment())
+    }
     navigate()
     window.addEventListener('hashchange', navigate)
     window.addEventListener('popstate', navigate)
@@ -72,7 +59,7 @@ export function useIncomingPlan(store: PlanningStore, controller: React.RefObjec
 
   function dismiss() {
     if (!input || current.current !== request) return
-    clearFragment(input)
+    if (typeof input === 'string') removePlanHash(input)
     begin()
   }
 
@@ -94,15 +81,24 @@ export function useIncomingPlan(store: PlanningStore, controller: React.RefObjec
         throw new Error('Local work changed. Review the current plan before loading.')
       }
       const custom = acceptedPack(fresh, installed)
-      routeAcceptedPlan(fresh)
+      const receipt = typeof input === 'string' ? crypto.randomUUID() : undefined
+      if (receipt && typeof input === 'string') receipts.current.set(receipt, { hash: input, saved: false })
+      routeAcceptedPlan(fresh.plan.sections, receipt)
       persistence.replace(fresh.state, custom)
       begin()
       // Retain the fragment through the actual transaction, including interrupted loads.
       const saved = await persistence.settled()
-      if (current.current.key === key + 1 && controller.current === persistence) {
-        if (saved) clearFragment(input)
+      if (controller.current !== persistence) return
+      if (receipt && typeof input === 'string') {
+        if (history.state?.kspReceipt !== receipt || fragment() !== input) {
+          if (saved) receipts.current.set(receipt, { hash: input, saved })
+          else receipts.current.delete(receipt)
+          return
+        }
+        receipts.current.delete(receipt)
+        if (saved) removePlanHash(input)
         else setUnsaved(input)
-      }
+      } else if (!saved && current.current.key === key + 1) setUnsaved(input)
     }
     if (preview.install && navigator.locks) await navigator.locks.request(appStorageKey(CUSTOM_PACK_STORAGE_KEY), apply)
     else await apply()
@@ -111,7 +107,7 @@ export function useIncomingPlan(store: PlanningStore, controller: React.RefObjec
   return {
     incoming, begin, pending: current,
     unsaved, acknowledge() {
-      if (unsaved) clearFragment(unsaved)
+      if (typeof unsaved === 'string') removePlanHash(unsaved)
       setUnsaved(undefined)
     },
   }

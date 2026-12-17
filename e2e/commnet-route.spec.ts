@@ -119,7 +119,7 @@ test('serves distinct initial HTML and preserves deployment indexing rules', asy
   try {
     const page = await context.newPage()
     await page.goto('/commnet')
-    await expect(page).toHaveTitle('KSP CommNet & Kerbalism Relay Planner – Antenna Calculator')
+    await expect(page).toHaveTitle('CommNet & Kerbalism Relay Planner | KSP Mission Planner')
     await expect(page.locator('head link[rel="canonical"]')).toHaveCount(1)
     await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute('href', canonical + 'commnet')
     await expect(page.locator('head meta[property="og:url"]')).toHaveAttribute('content', canonical + 'commnet')
@@ -290,6 +290,7 @@ test('Forward closes Link allowances before restoring the planner', async ({ pag
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: 'Use Stock + Kcalbeloh', exact: true }).click()
   await launcher(page).click()
+  await expect(dialog(page)).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(launcher(page)).toBeVisible()
   await packs.click()

@@ -39,6 +39,7 @@ function planningFixture() {
   let root: ReturnType<typeof createRoot>
   return {
     mount(mode: 'injected' | 'persistent' | 'signals' = 'injected') {
+      history.replaceState(null, '', '/')
       root = createRoot(document.getElementById('root')!)
       root.render(<StrictMode>
         <ThemeProvider theme={theme}>
