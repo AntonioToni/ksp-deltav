@@ -4,6 +4,8 @@ import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { deploymentHeaders, deploymentHtml, deploymentRobots, resolveDeploymentContext, SECURITY_TXT, type DeploymentContext } from './src/build/deployment.ts'
 
+const htmlEntries: string[] = JSON.parse(readFileSync(new URL('./src/build/cloudflare-entries.json', import.meta.url), 'utf8'))
+
 const socialPreviewSource = new URL('./docs/assets/planner-preview.png', import.meta.url)
 
 /** Publish the README artwork without keeping a second source image in public/. */
@@ -73,9 +75,6 @@ export default defineConfig(({ command, isPreview, mode }) => {
   return {
     plugins: [react(), socialPreview(), deploymentAssets(context)],
     base: context.basePath,
-    build: { rolldownOptions: { input: {
-      home: fileURLToPath(new URL('./index.html', import.meta.url)),
-      commnet: fileURLToPath(new URL('./commnet.html', import.meta.url)),
-    } } },
+    build: { rolldownOptions: { input: htmlEntries.map(entry => fileURLToPath(new URL(entry, import.meta.url))) } },
   }
 })

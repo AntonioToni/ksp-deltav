@@ -128,6 +128,26 @@ noindex and isolated local storage. They are public review links, not private
 staging environments. Successful publication is verified before the preview
 comment is updated. Failed builds leave the previous preview intact.
 
+### Static HTML entries
+
+Vite reads [the entry declaration](../src/build/cloudflare-entries.json). Keep
+`index.html` and `commnet.html` in every build. The trusted [entry allowlist](../.github/scripts/cloudflare-routes.json)
+also accepts `network-deployment.html`, `signals.html`, `timeline.html` and
+`bodies.html` when declared. Each maps to its extensionless canonical path
+on the production origin. Every declared entry must exist in the artifact,
+and every HTML entry in the artifact must be declared. The preview publisher
+reads the declaration as JSON at the verified PR merge SHA. Builds predating
+the declaration use the original two entries and the same receipt format.
+
+After the validator changes are on `main` and synchronized into
+`develop/v2.0.0`, add each workspace template to the declaration in the
+application PR. Include its absolute production canonical and the shared
+deployment head slot before resources. The trusted smoke suite opens every
+present canonical path directly and checks the initial HTML, module delivery,
+and preview indexing and storage isolation. Keep workspace interaction tests
+in the application PR. The two-entry preview still runs the existing v1
+interaction smoke tests.
+
 ### Verify publication and cleanup
 
 On GitHub.com the [closed event](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request_target)
