@@ -18,10 +18,11 @@ import ConnectionAllowancesDialog from './components/ConnectionAllowancesDialog'
 import { atmosphericArrowColors, atmosphericArrowIcon, atmosphericArrowPath } from './components/atmosphericArrowStyle'
 import { deployment } from './build/runtime'
 import { surfaces } from './theme'
-import { phone, phoneStyles, shortLandscape } from './responsive'
+import { compactWorkspace, phone, phoneStyles, shortLandscape, workspaceSheets } from './responsive'
 import { reconcileAtmosphericPlan } from './utils/atmosphericAssistance'
 import { productName, resolveRoute, routes } from './build/plannerRoutes'
 import { closeCommnet, routeLink, useNavigation } from './app/navigation'
+import { useVisualViewport } from './app/useVisualViewport'
 import WorkspaceNavigation from './app/WorkspaceNavigation'
 import WorkspaceBoundary from './app/WorkspaceBoundary'
 import EstimateInfoDialog from './components/EstimateInfoDialog'
@@ -50,8 +51,8 @@ const headerButton = {
     '&:hover': { borderColor: 'transparent', bgcolor: 'transparent', '&::before': { borderColor: surfaces.controlBorder } },
     '&[data-assistance-state="custom"]::before': { bgcolor: surfaces.selected, zIndex: -1 },
   },
-  '@media (max-height: 500px) and (min-width: 600px)': { minHeight: 36 },
   '@media (min-width: 1200px) and (max-width: 1479px)': { px: .75, gap: .5 },
+  [workspaceSheets]: { minWidth: 44, minHeight: 44 },
   [compactHeader]: { px: .5, gap: .5 },
   [narrowDock]: { px: .375, gap: .25 },
 } as const
@@ -79,7 +80,10 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
   const hasAtmosphericOptions = atmosphericPlan.some(option => option.capture || option.landing)
   const assistanceState = !hasAtmosphericOptions ? 'off' : atmosphericPlan.some(option => option.capture || option.landing && !option.landingPreset) ? 'custom' : 'default'
   const [more, setMore] = useState<HTMLElement | null>(null)
-  const header = useRef<HTMLElement>(null)
+  const shell = useVisualViewport()
+  const compact = useMediaQuery(compactWorkspace)
+  if (!isPhone && more) setMore(null)
+  const navigation = <WorkspaceNavigation route={route} suffix={suffix} />
   const [about, setAbout] = useState(false)
   const [visitedCommnet, setVisitedCommnet] = useState(false)
   const [previous, setPrevious] = useState(route)
@@ -149,11 +153,11 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
 
   const workspace = { pack, store, initialBodyId }
   return (
-    <Box sx={{ width: '100%', height: '100dvh', display: 'grid', gridTemplateRows: map ? 'auto minmax(0, 1fr) auto' : 'auto minmax(0, 1fr)',
+    <Box ref={shell} sx={{ position: 'relative', width: '100%', height: '100dvh', display: 'grid', gridTemplateRows: compact ? 'auto minmax(0, 1fr) auto' : 'auto minmax(0, 1fr)',
       gridTemplateColumns: 'minmax(0, 1fr)', overflow: 'hidden',
       pt: 'env(safe-area-inset-top)', pb: 'env(safe-area-inset-bottom)',
       pl: 'env(safe-area-inset-left)', pr: 'env(safe-area-inset-right)' }}>
-      <Box component="header" ref={header} sx={{ minWidth: 0, borderBottom: '1px solid', borderColor: 'divider', bgcolor: surfaces.header }}>
+      <Box component="header" sx={{ minWidth: 0, borderBottom: '1px solid', borderColor: 'divider', bgcolor: surfaces.header }}>
         <Box sx={{ width: '100%', maxWidth: 1800, mx: 'auto', minWidth: 0, display: 'flex', alignItems: 'center',
           flexWrap: 'wrap', '@media (min-width: 1280px), (max-height: 500px), (max-width: 399px)': { flexWrap: 'nowrap' },
           px: { xs: .75, sm: 1.25, lg: 2.5 }, columnGap: { xs: .5, sm: 1 }, minHeight: 51, py: .375,
@@ -163,8 +167,7 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
           // Keep the workspace links stationary when Mission actions disappear.
           '@media (min-width: 1280px)': { flex: '0 0 clamp(204px, 30vw - 180px, 360px)' },
           '@media (max-width: 1279px) and (max-height: 500px)': { flex: '0 0 auto' },
-          [smallPhone]: { flex: '0 0 78px' },
-          [phoneStyles]: { '& > :not(style) ~ :not(style)': { ml: 0 } },
+          [phoneStyles]: { flex: '1 1 86px', '& > :not(style) ~ :not(style)': { ml: 0 } },
         }}>
           <Box component="img" src="/favicon.svg" alt="" width={21} height={21} sx={{ flexShrink: 0, [phoneStyles]: { display: 'none' } }} />
           <Box sx={{ minWidth: 0 }}>
@@ -174,13 +177,18 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
             {deployment.isPreview && <Typography component="span" data-testid="preview-build-badge" sx={{ display: 'block', fontSize: 10, [smallPhone]: { fontSize: 9 }, lineHeight: 1.1, color: '#e7bd7b', whiteSpace: 'nowrap' }}>Preview · PR #{deployment.previewPRNumber}</Typography>}
           </Box>
         </Stack>
-        <WorkspaceNavigation route={route} suffix={suffix} />
+        {!compact && navigation}
         <Stack direction="row" spacing={{ xs: .5, sm: 1 }} sx={{
           alignItems: 'center', minWidth: 0, ml: 'auto', '@media (min-height: 501px)': { minHeight: 44 },
           '& > :not(.MuiTypography-root)': { flexShrink: 0 },
           [compactHeader]: { '& > :not(style) ~ :not(style)': { ml: .5 } },
           [phoneStyles]: { flexShrink: 0, '& > :not(style) ~ :not(style)': { ml: .25 } },
         }}>
+          {isPhone && <Button aria-label="Planetary system, planet packs & add-ons" aria-haspopup="dialog"
+            aria-description={pack.name} title={pack.name} onClick={() => setShowPacks(true)}
+            sx={{ ...headerButton, maxWidth: map ? 'clamp(44px, 100vw - 290px, 104px)' : '32vw', px: .25 }}>
+            <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{pack.shortName ?? pack.name}</Box>
+          </Button>}
           {map ? <Box role="note" aria-label="Aerobraking legend" aria-description="White arrows mark available atmospheric braking. Neon green arrows mark assistance enabled in Landing & Capture. The maneuver breakdown identifies assistance used by the mission.">
             <Tooltip describeChild title={
               <Box>
@@ -199,7 +207,7 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
                 <ParaglidingRounded sx={{ fontSize: 18 }} />
                 <Box component="span">
                   <Box component="span" sx={{ display: { xs: 'none', md: 'inline' }, [shortTablet]: { display: 'none' } }}>Landing &amp; Capture</Box>
-                  <Box component="span" sx={{ display: 'inline', '@media (min-width: 900px)': { display: 'none' }, [shortTablet]: { display: 'inline' }, [shortHeader]: { display: 'none' }, [smallPhone]: { display: 'none' } }}>Landing</Box>
+                  <Box component="span" sx={{ display: 'inline', '@media (min-width: 900px)': { display: 'none' }, [shortTablet]: { display: 'inline' }, [shortHeader]: { display: 'none' }, [phoneStyles]: { display: 'none' } }}>Landing</Box>
                 </Box>
                 <Box component="span" sx={{ width: 5, height: 5, borderRadius: '50%', bgcolor: assistanceState === 'custom' ? '#73c8fa' : assistanceState === 'default' ? '#92d5c6' : '#7c899f', flexShrink: 0, [phoneStyles]: { width: 4, height: 4 } }} />
                 <Box component="span" sx={{ display: 'none', '@media (min-width: 1480px)': { display: 'inline' }, fontSize: 12, color: 'text.secondary' }}>{assistanceState === 'default' ? 'Default' : assistanceState === 'custom' ? 'Custom' : 'Reference'}</Box>
@@ -207,7 +215,7 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
               </Button>
             </Tooltip>
           </Box>
-          : <Button aria-label="Planetary system, planet packs & add-ons" aria-haspopup="dialog" onClick={() => setShowPacks(true)}
+          : !isPhone && <Button aria-label="Planetary system, planet packs & add-ons" aria-haspopup="dialog" onClick={() => setShowPacks(true)}
             sx={{ ...headerButton, maxWidth: { xs: 108, md: 210 }, [smallPhone]: { maxWidth: 84, '& .MuiSvgIcon-root': { display: 'none' } } }}>
             <ExtensionOutlined sx={{ fontSize: 18 }} />
             <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{pack.shortName ?? pack.name}</Box>
@@ -225,7 +233,7 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
               onKeyUp={event => { if (event.key === ' ') { event.preventDefault(); event.currentTarget.click() } }}
               sx={{ ...headerButton, color: 'primary.main' }}>
               <SatelliteAltRounded sx={{ fontSize: 18 }} />
-              <Box component="span" sx={{ [shortHeader]: { display: 'none' }, [smallPhone]: { display: 'none' } }}>Relays</Box>
+              <Box component="span" sx={{ [shortHeader]: { display: 'none' }, [phoneStyles]: { display: 'none' } }}>Relays</Box>
             </Button>
           </Tooltip>}
           {isPhone ? <>
@@ -233,9 +241,6 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
               onClick={event => setMore(event.currentTarget)} sx={{ width: 44, height: 44 }}><MoreVertRounded /></IconButton>
             <Menu anchorEl={more} open={!!more} onClose={() => setMore(null)}
               slotProps={{ list: { id: 'header-options', 'aria-label': 'More options', sx: { '& .MuiMenuItem-root': { minHeight: 44, gap: 1.25, fontSize: 14 } } } }}>
-              {map && <MenuItem onClick={() => { setMore(null); setShowPacks(true) }}>
-                <ExtensionOutlined fontSize="small" />Planet packs &amp; add-ons
-              </MenuItem>}
               <MenuItem onClick={() => { setMore(null); setAbout(true) }}><InfoOutlined fontSize="small" />About</MenuItem>
               <MenuItem component="a" href="https://github.com/AntonioToni/ksp-deltav" target="_blank" rel="noopener noreferrer"
                 aria-label="GitHub project (opens in a new tab)" onClick={() => setMore(null)}><GitHub fontSize="small" />GitHub</MenuItem>
@@ -248,11 +253,11 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
               </Button>
             </Tooltip>
             {map && <Button onClick={() => setShowPacks(true)} aria-label="Planetary system, planet packs & add-ons" aria-haspopup="dialog" aria-description={pack.name} title={pack.name} sx={{
-              display: { xs: 'none', sm: 'block' }, color: 'text.secondary', '&&': { flexShrink: 1 }, minWidth: 48, px: .5, [shortViewport]: { minHeight: 38 },
+              display: { xs: 'none', sm: 'block' }, color: 'text.secondary', '&&': { flexShrink: 1 }, minWidth: 48, px: .5, [workspaceSheets]: { minHeight: 44 },
               fontSize: { sm: 13, md: 14 }, fontWeight: 500, maxWidth: { sm: 140, md: 210 },
               whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
             }}>{pack.shortName ?? pack.name} - KSP 1</Button>}
-            <Tooltip disableInteractive title="About these estimates"><IconButton aria-label="Model assumptions and data sources" size="small" sx={{ width: 38, height: 38, [phoneStyles]: { width: 44, height: 44 } }} onClick={() => setAbout(true)}><InfoOutlined sx={{ fontSize: 21, [landscapeStyles]: { fontSize: 20 } }} /></IconButton></Tooltip>
+            <Tooltip disableInteractive title="About these estimates"><IconButton aria-label="Model assumptions and data sources" size="small" sx={{ width: 38, height: 38, [workspaceSheets]: { width: 44, height: 44 } }} onClick={() => setAbout(true)}><InfoOutlined sx={{ fontSize: 21, [landscapeStyles]: { fontSize: 20 } }} /></IconButton></Tooltip>
           </>}
         </Stack>
         </Box>
@@ -260,7 +265,7 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
 
       {map ? <>
         <WorkspaceBoundary>
-          <Mission store={store} pack={pack} header={header} notice={notice} showRelays={showRelays}
+          <Mission store={store} pack={pack} notice={notice} showRelays={showRelays}
             isCustomPack={isCustomPack} changePack={changePack} showPacks={showPacks} setShowPacks={setShowPacks}
             showAllowances={showAllowances} setShowAllowances={setShowAllowances}
             showAtmosphere={showAtmosphere} setShowAtmosphere={setShowAtmosphere}
@@ -287,6 +292,7 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
           onApply={options => { setConnectionPlan(options); setShowAllowances(false) }} onClose={() => setShowAllowances(false)} />
       </Box>}
 
+      {compact && navigation}
       <PlanetPacksDialog open={showPacks} currentPack={pack} customPacks={customPacks} storageWarning={customPackState.warning}
         onImport={importPack} onSelect={id => { changePack(id); setShowPacks(false) }}
         onRemove={id => {

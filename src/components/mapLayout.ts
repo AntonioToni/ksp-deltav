@@ -733,7 +733,10 @@ function createRegionOverview(pack: PlanetPack, mode: MapMode): MapLayout | unde
     }
     labels.push(...child.labels.map(label => ({ ...label, ...transform(label),
       x: transform(label).x - (stacked && label.body.id === 'kcalbeloh:sedah' ? 12 : 0),
-      y: transform(label).y + (phone && (label.body.id === 'kcalbeloh:anehta'
+      // Keep Nissee clear of Rouqea when the interlocked OPM overview
+      // scales down between a compact desktop header and the Mission dock.
+      y: transform(label).y + (mode === 'wide' && label.body.id === 'opm:nissee' ? -6 : 0)
+        + (phone && (label.body.id === 'kcalbeloh:anehta'
         || (stacked && ['kcalbeloh:sunorc', 'kcalbeloh:simesystem'].includes(label.body.id))) ? 5 : 0),
       fontSize: (label.fontSize ?? child.labelFontSize) * scale,
       ...(label.maxWidth ? { maxWidth: label.maxWidth * scale } : {}),

@@ -507,7 +507,8 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
       {notice && <Box sx={{
         position: 'absolute', top: 10, left: '50%', transform: 'translateX(-50%)', zIndex: 2,
         width: 'max-content', maxWidth: 'min(640px, calc(100% - 20px))',
-        maxHeight: 'calc(100% - 62px)', overflow: 'auto', overscrollBehavior: 'contain',
+        // Preserve a strip of canvas above the bottom toolbar for pan gestures.
+        maxHeight: 'max(44px, 100% - 74px)', overflow: 'auto', overscrollBehavior: 'contain',
         // Keep the notice clear of the toolbar's fitted position.
         '[data-map-toolbar-position^="top-"]:not([data-map-toolbar-vertical]) ~ &': { top: 54, maxHeight: 'calc(100% - 64px)' },
         '[data-map-toolbar-vertical] ~ &': { maxWidth: 'min(640px, calc(100% - 66px))', maxHeight: 'calc(100% - 20px)' },

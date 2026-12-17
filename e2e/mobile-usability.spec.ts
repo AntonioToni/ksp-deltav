@@ -41,7 +41,9 @@ for (const viewport of [
       expect(reserve.y - origin.y - origin.height).toBeLessThan(19)
       expect(stops.y - reserve.y - reserve.height).toBeGreaterThanOrEqual(16)
       const breakdown = (await button(page, 'Show breakdown').boundingBox())!
-      expect(Math.abs(breakdown.y + breakdown.height / 2 - stops.y - stops.height / 2)).toBeLessThanOrEqual(5.5)
+      const configure = (await button(page, 'Collapse configuration').boundingBox())!
+      expect(breakdown.y).toBeCloseTo(configure.y)
+      expect(breakdown.y + breakdown.height).toBeLessThanOrEqual(system.y)
     }
     await button(page, 'CommNet relay planner').click()
     const dialog = planner(page)

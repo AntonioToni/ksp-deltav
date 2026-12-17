@@ -224,10 +224,70 @@ sampling effects. Returning remounts the view and recomputes its results.
 | `/bodies` | Read-only body selection, overview and characteristics | 16 |
 | `/commnet` | Crawlable compatibility entry with dialog, tabs and workspace links | 22 parity review |
 
-The interim header uses horizontal links, abbreviated on phones, and a
-workspace menu on narrow phones and in short landscape. The bottom navigation, sheets and
-responsive panels remain with 07. Live integration remains with 14–15
-and 20, subject to the #93 activation gates.
+## Responsive workspace layout (PR 07)
+
+The shell reserves one row for the header, one flexible content row and,
+in compact mode, a bottom navigation row. There is only one Workspaces
+landmark. The same five route anchors keep native modifier clicks, history,
+and `aria-current`. Network's full accessible name is Network & Deployment.
+CommNet remains a separate compatibility entry. On phones the system button
+opens packs, Plans opens Manage & Share and More contains About and GitHub.
+Landing & Capture and the relay dialog remain available on Mission.
+
+### Space and breakpoints
+
+- At 1000 CSS px, two 300 px panels can leave 400 px for the primary view.
+  At 1024 × 768 the header uses a second horizontal row for links. From
+  1280 px they fit alongside the global controls. At 1440 × 900 the Mission
+  map with results open measured 1066 × 678 and reclaimed 373 px of panel
+  width plus the divider when closed.
+- Below 1000 px, or up to 1279 px when height is at most 500 px, use sheets
+  and bottom links. At 320 px each destination has 64 px before insets.
+  Below 600 px stack the icon and label. In 667 × 375 landscape the inline
+  links fit a 44 px row, leaving a 140 px map above the configured dock.
+  At 768 × 1024 the same layout leaves 756 px of map height.
+- The shell uses dynamic viewport height and all four safe-area insets.
+  Each scrollable panel owns its overflow. The action row, results header
+  and navigation sit outside those scrollers. When the remaining map and
+  results region is under 410 px high, partial results take that region.
+  At 410 px the map's 30% share is 123 px. Below this it can lose its
+  toolbar. Close results to restore the mounted map. The maneuver list
+  measures its own remaining height for pagination.
+
+### Integration contract
+
+Use `WorkspaceLayout` with primary content as children. Configuration
+defaults to a left column. Mission opts into `placement="dock"` to retain
+the existing controls until 08. Results are controlled by the consumer
+through `open` and `onChange`, with optional header actions and a scroll
+ref for measured lists. Supply summary, collapsed summary and lower
+content only when useful. Missing panels reserve no columns. Network and
+Signals can adopt these slots independently. Bodies can keep a single
+scroller and Timeline retains its empty state. Live integration remains
+with 14–15 and 20, subject to the #93 activation gates.
+
+Desktop disclosures are independent. In compact mode each sheet can be
+collapsed, partially visible or expanded. Expansion gives one panel more
+space and temporarily hides its sibling. Restore returns to the split
+view. Leaving compact mode clears expansion. Content stays mounted.
+Disclosure buttons expose visibility and the controlled region. Escape
+and close return focus to the disclosure. Sheets are non-modal and have
+no focus trap or drag listeners. Portal dialogs retain their own focus
+and Escape handling. Scrolling never dismisses a sheet. No sheet motion
+is required and map gestures remain local to the map.
+
+Keep display state transient. The planning lifecycle owns the store,
+incoming previews, installed packs and writes above these components.
+Replacement resets the presentation subtree. Mission keys its layout by
+pack and clears incompatible breakdown state on pack changes. No layout
+preferences enter plan snapshots, links or browser storage.
+
+`useVisualViewport` follows a reduced visual viewport at normal zoom,
+coalesces updates per animation frame and scrolls the focused field into
+view. Pinch zoom stays under browser control. Chromium viewport, inset
+and reduced-motion tests cannot establish physical keyboard behavior,
+iOS Safari toolbar changes or hardware cutout geometry. Check these on
+devices before release. See the [review gallery](assets/responsive-review/README.md).
 
 ## Approved v2 direction
 

@@ -44,9 +44,17 @@ the shell and six entries. [Registry tests](../src/build/plannerRoutes.test.ts),
 [workspace tests](../e2e/workspaces.spec.ts), [import tests](../e2e/plan-sharing.spec.ts)
 and [deployment smoke](../e2e/deployment-routes.spec.ts) cover the handoff.
 See the [desktop and mobile review](assets/workspace-review/README.md).
-Review and hosted validation must complete before 07. Existing planner
+Existing planner
 adapters, read-only body data and the Timeline empty state leave the later
 layouts, library, campaigns and live provider in their original rows.
+
+**07 evidence.** The [responsive layout contract](ARCHITECTURE.md#responsive-workspace-layout-pr-07)
+uses the existing Mission dock and breakdown to exercise independent
+panels, non-modal sheets and persistent mobile navigation. See the
+[review gallery](assets/responsive-review/README.md), [interaction tests](../e2e/workspace-layout.spec.ts)
+and [replacement tests](../e2e/planning-snapshots.spec.ts). Physical Safari
+and keyboard checks remain outstanding. Start 08 only after review and
+merge of 07.
 
 ## Phase 4 — Mission and Network
 
