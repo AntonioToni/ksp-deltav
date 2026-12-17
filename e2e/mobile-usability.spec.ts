@@ -20,7 +20,7 @@ for (const viewport of [
     await page.setViewportSize(viewport)
     await page.goto('./')
     await expectPageFits(page)
-    const title = page.getByRole('heading', { name: 'KSP DeltaV Planner' })
+    const title = page.getByRole('heading', { name: 'KSP Mission Planner' })
     await expect(title).toBeInViewport({ ratio: 1 })
     expect(await title.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
     if (viewport.width < 600) {

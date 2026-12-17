@@ -13,7 +13,7 @@ for (const viewport of [
     await page.goto('./')
 
     const header = page.getByRole('banner')
-    const title = header.getByRole('heading', { name: 'KSP DeltaV Planner', exact: true })
+    const title = header.getByRole('heading', { name: 'KSP Mission Planner', exact: true })
     const mobile = viewport.width < 600
     const more = header.getByRole('button', { name: 'More options' })
     const github = (mobile ? page : header).getByRole(mobile ? 'menuitem' : 'link', { name: 'GitHub project (opens in a new tab)', exact: true })

@@ -255,7 +255,9 @@ export function createWorkingPlanPersistence({
     if (urgency === 'commit') flush()
     else timer = setTimeout(() => flush(), WORKING_SAVE_DELAY)
   }
-  const unsubscribe = store.subscribe(changed)
+  const unsubscribe = store.subscribe(urgency => {
+    if (urgency !== 'visit') changed(urgency)
+  })
 
   async function check() {
     checkRequested = true
@@ -309,8 +311,7 @@ export function createWorkingPlanPersistence({
       } else flush()
     },
     async settled() {
-      // The /commnet remount may seed a lazy slice while capture is pending.
-      // Drain that queued edit too, without retrying a failed transaction.
+      // Drain any edits queued during capture without retrying a failed transaction.
       while (saving || timer) {
         if (saving) await saving
         else flush()

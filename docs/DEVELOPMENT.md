@@ -156,7 +156,8 @@ run on the current merge commit. Production always runs both complete suites.
 | Informational atmospheric-braking markers | `src/utils/aerobraking.ts` |
 | Atmospheric capabilities and adjusted routing costs | `src/utils/atmosphericAssistance.ts` |
 | Schematic layouts and SVG interaction | `src/components/mapLayout.ts`, `src/components/DeltaVMap.tsx` |
-| Mission controls and presentation | `src/App.tsx` |
+| Persistent shell and navigation | `src/App.tsx`, `src/app/navigation.ts`, `src/build/plannerRoutes.ts` |
+| Mission controls and presentation | `src/workspaces/Mission.tsx` |
 | Searchable stop editor and reorder controls | `src/components/StopsDialog.tsx` |
 | Custom pack import, export, and selection | `src/components/PlanetPacksDialog.tsx` |
 | Per-body atmospheric options and landing inputs | `src/components/AtmosphereDialog.tsx` |
@@ -647,7 +648,7 @@ before reading, 1 MiB for the embedded JSON pack under normal importer rules).
 `useIncomingPlan` captures the fragment before startup, observes hash and
 history changes and invalidates obsolete requests. It holds working writes
 while the local record hydrates and the independent preview validates.
-Direct CommNet startup defers mounting the planner behind a pending link.
+Network, Signals and CommNet defer initial planner mounts behind a pending link.
 Cancel removes only the recognized fragment with history replacement.
 Loading uses the same replacement prompt as Open, with optional Save as.
 Immediately before acceptance the controller checks the request, in-memory
@@ -670,13 +671,12 @@ copy. Explicit replacement of the browser copy commits the reviewed local
 inputs under the usual revision check while ordinary autosave stays gated.
 A pack storage change retires the preview and any pending confirmation.
 
-After validation and consent, the existing map and CommNet history entries
-select the destination before atomic replacement mounts the next workspace.
-A mission takes precedence over Network, then Signals. A Signals-only
-entry delays publishing the Network seed until that section is visited.
-The tab hint is local history state, outside the portable schema. A link
-opened from the map carries its fragment on the CommNet entry during the
-save, leaving a clean map entry for Back.
+After validation and consent the registry selects Mission, otherwise
+Network & Deployment if relay is included, otherwise Signals. Replace
+the current entry before publishing the replacement. Preserve the query
+and keep the link on that entry until the transaction settles or the user
+acknowledges failure. Never copy a recovery hash to a navigation link.
+A visit can initialize default inputs without scheduling a database write.
 
 Embedded packs pass the ordinary importer and the plan must validate
 against both embedded and matching installed data. A conflicting ID,
@@ -1066,7 +1066,7 @@ sources, and scope.
 
 ## Interplanetary signals
 
-Signals remains inside `RelayPlannerDialog`, sharing radio profile, range
+The Signals workspace and legacy dialog reuse `InterplanetaryPlanner`, sharing radio profile, range
 multiplier, PBC DSN modifier, damping, and science settings with Network.
 Position/geometry inputs remain a Signals concern. Tab and Basic/Advanced
 switches preserve the current setup; the existing pack key resets the session
@@ -1199,10 +1199,11 @@ also need deployment. The README's image cache query is separate from the site's
 stable card URL. Social platforms may cache that URL; their preview/debugger
 tools can request a refresh after the new image is published.
 
-The Vite-generated `sitemap.xml` lists the single canonical homepage at
-<https://ksp.antoniotoni.com/>. Planet packs, mission selections, and
-relay tabs are application state rather than separate indexable routes. Update
-the sitemap when actual public pages are added.
+The production sitemap includes the five workspace paths and `/commnet`.
+The [static entries](DEPLOYMENT.md#static-html-entries) share production
+application metadata. Each secondary page also identifies its WebPage.
+The client updates the head on same-document navigation. Keep aliases,
+queries and shared fragments out of the sitemap.
 
 Production serves its generated robots file and sitemap at the origin root.
 Each native preview emits a deny-all robots file, noindex metadata and headers,

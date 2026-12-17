@@ -37,6 +37,16 @@ results first and verify keyboard, touch and responsive behavior before sign-off
 | 06 Preserve navigation state | #112 · 03–05 | Typed routes, shell, lazy boundaries and static metadata. Coordinate trusted artifact validators before new HTML. | Direct loads, aliases, history, fragment recovery, canonicals, sitemap and preview archive checks | All entries are reachable and back/forward preserves working inputs and write gates. |
 | 07 Standardize panel behavior | #112 · 06 | Reusable panel layout, mobile bottom navigation and expandable sheets | Focus, reduced motion, gestures, 44 px controls, keyboard-open, tablet and short landscape | Primary actions remain accessible without accidental overflow or gesture-only controls. |
 
+**06 evidence.** Trusted route support landed in [#120](https://github.com/AntonioToni/ksp-deltav/pull/120)
+and was synchronized in [#122](https://github.com/AntonioToni/ksp-deltav/pull/122).
+[06B](ARCHITECTURE.md#persistent-shell-and-navigation-pr-06b) implements
+the shell and six entries. [Registry tests](../src/build/plannerRoutes.test.ts),
+[workspace tests](../e2e/workspaces.spec.ts), [import tests](../e2e/plan-sharing.spec.ts)
+and [deployment smoke](../e2e/deployment-routes.spec.ts) cover the handoff.
+Review and hosted validation must complete before 07. Existing planner
+adapters, read-only body data and the Timeline empty state leave the later
+layouts, library, campaigns and live provider in their original rows.
+
 ## Phase 4 — Mission and Network
 
 | PR and objective | Owner · prerequisites | Scope | Validation | Complete when |

@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
     if (message.type() === 'error') pageErrors.push(message.text())
   })
   await page.goto('./')
-  await expect(page.getByRole('heading', { name: 'KSP DeltaV Planner', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'KSP Mission Planner', exact: true })).toBeVisible()
 })
 
 test.afterEach(() => {

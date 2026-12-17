@@ -130,19 +130,28 @@ comment is updated. Failed builds leave the previous preview intact.
 
 ### Static HTML entries
 
-Vite reads [the entry declaration](../src/build/cloudflare-entries.json). Keep
-`index.html` and `commnet.html` in every build. The trusted [entry allowlist](../.github/scripts/cloudflare-routes.json)
-also accepts `network-deployment.html`, `signals.html`, `timeline.html` and
-`bodies.html` when declared. Each maps to its extensionless canonical path
-on the production origin. Every declared entry must exist in the artifact,
-and every HTML entry in the artifact must be declared. The preview publisher
+[PR #120](https://github.com/AntonioToni/ksp-deltav/pull/120) prepared the
+trusted [allowlist](../.github/scripts/cloudflare-routes.json) on main.
+[PR #122](https://github.com/AntonioToni/ksp-deltav/pull/122) preserved
+main ancestry when synchronizing that prerequisite into development.
+
+Vite checks [the entry declaration](../src/build/cloudflare-entries.json)
+against the [route registry](../src/build/plannerRoutes.ts). PR 06B builds
+`index.html`, `commnet.html`, `network-deployment.html`, `signals.html`,
+`timeline.html` and `bodies.html`. The first maps to `/` and the others
+to their extensionless paths. Workers normalizes HTML and trailing-slash
+aliases. Unknown paths return 404. There is no catch-all rewrite.
+
+Each entry has a production canonical, social metadata, a deployment slot
+before resources, a root-relative module and readable HTML. The production
+sitemap lists the six canonicals once. Timeline explains the absence of
+scheduling and Bodies describes only existing references. Every declared
+entry must exist in the artifact and every HTML entry must be declared.
+The preview publisher
 reads the declaration as JSON at the verified PR merge SHA. Builds predating
 the declaration use the original two entries and the same receipt format.
 
-After the validator changes are on `main` and synchronized into
-`develop/v2.0.0`, add each workspace template to the declaration in the
-application PR. Include its absolute production canonical and the shared
-deployment head slot before resources. The trusted smoke suite opens every
+The trusted smoke suite opens every
 present canonical path directly and checks the initial HTML, module delivery,
 and preview indexing and storage isolation. Keep workspace interaction tests
 in the application PR. The two-entry preview still runs the existing v1

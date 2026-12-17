@@ -18,7 +18,9 @@ export function usePlanningSlice<K extends PlanningSlice>(store: PlanningStore, 
   }, [store, key, seed, session])
 
   // First visits publish the seed once. A previously restored slice always wins.
-  useLayoutEffect(() => { if (publish) update(previous => previous) }, [update, publish])
+  useLayoutEffect(() => {
+    if (publish && store.getSession() === session) store.visit(key, seed)
+  }, [store, session, publish, key, seed])
 
   const fields = useMemo(() => {
     function setter<F extends keyof Slice<K>>(field: F) {

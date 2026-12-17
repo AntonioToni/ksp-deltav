@@ -72,14 +72,14 @@ test('publishes consistent WebSite and WebApplication data without fabricated se
   await expect(json).toHaveCount(2)
   const schemas = (await json.allTextContents()).map(value => JSON.parse(value) as Record<string, unknown>)
   const website = schemas.find(value => value['@type'] === 'WebSite')
-  expect(website).toEqual({ '@context': 'https://schema.org', '@type': 'WebSite', '@id': `${site}#website`, name: 'KSP Delta-V Planner', alternateName: 'KSP DeltaV Planner', url: site })
+  expect(website).toEqual({ '@context': 'https://schema.org', '@type': 'WebSite', '@id': `${site}#website`, name: 'KSP Mission Planner', alternateName: 'KSP Delta-V Planner', url: site })
   const schema = schemas.find(value => value['@type'] === 'WebApplication')!
   expect(schema).toBeDefined()
   expect(schema['@id']).toBe(`${site}#application`)
   expect(schema.name).toBe(website?.name)
   expect(schema['@context']).toBe('https://schema.org')
   expect(schema['@type']).toBe('WebApplication')
-  expect(schema.name).toBe('KSP Delta-V Planner')
+  expect(schema.name).toBe('KSP Mission Planner')
   expect(schema.url).toBe(site)
   expect(schema.image).toBe(socialImage)
   expect(schema.description).toBe(await namedMeta(page, 'description').getAttribute('content'))
@@ -173,14 +173,14 @@ test('publishes stable browser favicons and an Apple touch icon at both entry po
   }
 })
 
-test('lists both canonical app URLs in a crawlable sitemap', async ({ request }) => {
+test('lists all canonical app URLs in a crawlable sitemap', async ({ request }) => {
   const response = await request.get('sitemap.xml')
   await expect(response).toBeOK()
   expect(response.headers()['content-type']).toMatch(/xml/)
   const xml = await response.text()
   expect(xml).toContain('http://www.sitemaps.org/schemas/sitemap/0.9')
   const locations = [...xml.matchAll(/<loc>\s*([^<]+)\s*<\/loc>/g)].map(match => match[1]!.trim())
-  expect(locations).toEqual([site, `${site}commnet`])
+  expect(locations).toEqual([site, ...['network-deployment', 'signals', 'timeline', 'bodies', 'commnet'].map(path => site + path)])
 })
 
 test('keeps a readable, linked fallback when page scripts cannot run', async ({ browser, baseURL }) => {
@@ -189,7 +189,7 @@ test('keeps a readable, linked fallback when page scripts cannot run', async ({ 
     const fallback = page.locator('#root > main')
     await expect(fallback).toBeVisible()
     await expect(page.locator('h1')).toHaveCount(1)
-    await expect(fallback.getByRole('heading', { level: 1 })).toHaveText('KSP DeltaV Planner')
+    await expect(fallback.getByRole('heading', { level: 1 })).toHaveText('KSP Mission Planner')
     const text = await fallback.innerText()
     for (const keyword of ['Kerbal Space Program', 'Stock', 'OPM', 'RSS', 'Kcalbeloh', 'JavaScript']) expect(text).toContain(keyword)
     expect(text).toMatch(/relay/i)
@@ -226,7 +226,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }
     await expect(page.getByRole('button', { name: 'CommNet relay planner', exact: true })).toBeVisible()
     await expect(page.locator('#root > main')).toHaveCount(0)
     await expect(page.locator('h1')).toHaveCount(1)
-    await expect(page.getByRole('heading', { name: 'KSP DeltaV Planner', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'KSP Mission Planner', exact: true })).toBeVisible()
     for (const id of ['stock:kerbin:surface', 'stock:mun:surface']) {
       const node = page.locator(`[data-node-id="${id}"]`)
       await node.focus()

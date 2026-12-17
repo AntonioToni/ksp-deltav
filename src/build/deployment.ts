@@ -1,4 +1,4 @@
-import { COMMNET_PAGE_SCHEMA_ID, COMMNET_PAGE_SCHEMA, isCommnetPath } from './plannerRoutes.ts'
+import { pageSchema, resolveRoute, site } from './plannerRoutes.ts'
 import { PRODUCTION_INDEXING_HTML } from './productionIndexing.ts'
 
 export interface DeploymentContext {
@@ -17,7 +17,7 @@ export interface DeploymentEnvironment {
   production?: boolean
 }
 
-export const cloudflareUrl = 'https://ksp.antoniotoni.com/'
+export const cloudflareUrl = site
 
 export function resolveDeploymentContext(environment: DeploymentEnvironment): DeploymentContext {
   const target = environment.target?.trim() || 'cloudflare'
@@ -86,6 +86,7 @@ export function deploymentHtml(html: string, context: DeploymentContext, pathnam
   const parts = html.split(DEPLOYMENT_HEAD_SLOT)
   if (parts.length !== 2) throw new Error('Expected exactly one deployment head slot in index.html.')
   const marker = `<meta name="ksp-deployment" content="cloudflare-${context.isPreview ? 'preview' : 'production'}" />`
+  const route = resolveRoute(pathname)
   const metadata = context.isPreview
     ? [
         `<meta http-equiv="Content-Security-Policy" content="${PREVIEW_CONTENT_SECURITY_POLICY}" />`,
@@ -94,7 +95,7 @@ export function deploymentHtml(html: string, context: DeploymentContext, pathnam
         `<meta name="ksp-preview-pr" content="${context.previewPRNumber}" />`,
       ].join('\n    ')
     : [marker, PRODUCTION_INDEXING_HTML,
-        ...(isCommnetPath(pathname) ? [`<script id="${COMMNET_PAGE_SCHEMA_ID}" type="application/ld+json">${COMMNET_PAGE_SCHEMA}</script>`] : []),
+        ...(route && route !== 'mission' ? [`<script id="${route}-page-schema" type="application/ld+json">${pageSchema(route)}</script>`] : []),
       ].join('\n    ')
   return parts[0] + metadata + parts[1]
 }

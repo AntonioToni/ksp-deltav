@@ -8,7 +8,7 @@ import WorkingPlanNotice from './WorkingPlanNotice'
 import MoreVertRounded from '@mui/icons-material/MoreVertRounded'
 import SaveOutlined from '@mui/icons-material/SaveOutlined'
 import PublicRounded from '@mui/icons-material/PublicRounded'
-import { isCommnetPath } from '../build/plannerRoutes'
+import { resolveRoute } from '../build/plannerRoutes'
 import SharePlanDialog, { type ShareSource } from './SharePlanDialog'
 import IncomingPlanDialog from './IncomingPlanDialog'
 import { actionSize, detail, heading, missionModes, panel, paper, planAction, signalSummary, systemLabel, touchActions } from './planPresentation'
@@ -179,14 +179,14 @@ export default function SavedPlansDialog({ store, pack, persistence, onClose, in
     if (target !== 'new' && 'preview' in target) {
       if (!incoming || state !== store.getState()) throw new Error('The working plan changed. Try again.')
       await incoming.accept(target.preview)
-      requestAnimationFrame(() => document.getElementById(isCommnetPath(location.pathname) ? 'relay-plans' : 'map-plans')?.focus())
+      requestAnimationFrame(() => document.getElementById(resolveRoute(location.pathname) === 'commnet' ? 'relay-plans' : 'map-plans')?.focus())
       return
     }
     const loaded = target === 'new' ? undefined : await openPlan(target)
     if (!observer.current || state !== store.getState()) throw new Error('The working plan changed. Try again.')
     persistence.replace(loaded?.state ?? newPlan(pack), loaded?.custom, loaded && sourceOf(loaded.record))
     // Replacement remounts the workspace, including the original dialog trigger.
-    requestAnimationFrame(() => document.getElementById(isCommnetPath(location.pathname) ? 'relay-plans' : 'map-plans')?.focus())
+    requestAnimationFrame(() => document.getElementById(resolveRoute(location.pathname) === 'commnet' ? 'relay-plans' : 'map-plans')?.focus())
   }
 
   function requestReplacement(target: Target) {

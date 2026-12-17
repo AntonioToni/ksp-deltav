@@ -1,6 +1,9 @@
-[![KSP Delta-V Planner — Mission budgets & CommNet planning](docs/assets/planner-preview.png?v=7)](https://ksp.antoniotoni.com/)
+[![KSP Mission Planner — Mission budgets & CommNet planning](docs/assets/planner-preview.png?v=7)](https://ksp.antoniotoni.com/)
 
-# KSP Delta-V Planner
+# KSP Mission Planner
+
+This branch previews **v2.0.0 — Mission Control**. The public site still
+runs **v1.3.0 — Planning & Sharing**.
 
 A browser-based Delta-V and CommNet planner for **Kerbal Space Program**.
 Plan mission budgets, compare routes, design relay constellations, and estimate
@@ -12,6 +15,14 @@ Supports **Stock**, **Outer Planets Mod (OPM)**, **Real Solar System (RSS)**,
 
 **[Open the planner](https://ksp.antoniotoni.com/)** ·
 [User guide](docs/USER_GUIDE.md) · [Report an issue](https://github.com/AntonioToni/ksp-deltav/issues)
+
+## Workspaces in development
+
+Use **Mission** for the Delta-V map, **Network & Deployment** for relay
+geometry and deployment burns, and **Signals** for direct and multi-hop
+links. **Bodies** shows the existing body references. **Timeline** describes
+the planned scheduling workspace. Campaigns and live telemetry are pending.
+The original CommNet dialog remains available through **Relays** on Mission.
 
 ## Highlights
 

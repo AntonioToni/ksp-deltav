@@ -8,7 +8,7 @@ import fixtures from './fixtures/v1.3.0.json'
 import { inspectPlan, sourceOf } from './namedPlans'
 import { selectSignalTime, signalInspectionTime } from './signalTime'
 import { captureWorkingDraft, validatePlanningSnapshot, type WorkingPlanningDraft } from './snapshots'
-import { defaultMission } from './state'
+import { defaultMission, defaultRadio } from './state'
 import { createPlanningStore } from './store'
 import { sameWorkingRevision, type WorkingRead, type WorkingRepository } from './workingPlanDatabase'
 import { createWorkingPlanPersistence, type WorkingStatus } from './workingPlanPersistence'
@@ -74,6 +74,27 @@ describe('working plan coordination', () => {
     expect(status()?.kind).toBe('saved')
     expect(store.getState()).toEqual({ mission: saved.inputs.mission })
     expect(repo.write).not.toHaveBeenCalled()
+  })
+
+  it('publishes a first visit once without scheduling autosave or overwriting edits', async () => {
+    const { store, repo, controller, notified } = fixture()
+    await controller.start()
+    const published = vi.fn()
+    cleanups.push(store.subscribe(published))
+    const defaults = defaultRadio('stock')
+    store.visit('radio', defaults)
+    store.visit('radio', defaults)
+    await controller.settled()
+    expect(published).toHaveBeenCalledExactlyOnceWith('visit')
+    expect(repo.write).not.toHaveBeenCalled()
+    expect(notified).not.toHaveBeenCalled()
+    store.change('radio', radio => ({ ...radio, rangeMultiplier: '0' }), defaults)
+    store.visit('radio', defaults)
+    expect(store.getState().radio?.rangeMultiplier).toBe('0')
+    // A real edit still goes through normal validation and persistence.
+    store.change('radio', radio => ({ ...radio, rangeMultiplier: '1.2' }), defaults)
+    await controller.settled()
+    expect(repo.write).toHaveBeenCalledOnce()
   })
 
   it('closes a repository that finishes opening after its owner unmounts', async () => {

@@ -1,11 +1,33 @@
-# KSP Delta-V Planner — User guide
+# KSP Mission Planner — User guide
 
 Detailed feature descriptions, instructions, and modeling caveats for
-[KSP Delta-V Planner](../README.md).
+[KSP Mission Planner](../README.md).
 
 **[Open the planner](https://ksp.antoniotoni.com/)** ·
 [Back to README](../README.md) · [Relay reference](RELAYS.md) ·
 [Data and assumptions](DATA.md)
+
+## Finding your tools in the v2 preview
+
+KSP Mission Planner keeps a single working plan as you switch workspaces.
+Use the links at the top or the workspace menu in short landscape windows.
+Open **Plans** to manage, save or share work. Choose the active system
+in the header for planet packs and add-ons. Mission also keeps its system
+switches beside the trip controls. Changing systems resets communication
+inputs. Switching workspaces preserves them, including unfinished entries.
+
+| Workspace | Available in the preview |
+| --- | --- |
+| Mission | Interactive Delta-V map, trip settings, stops, reserve and maneuver breakdown |
+| Network & Deployment | Network, Deployment and Body data tabs, including editable relay assumptions |
+| Signals | Endpoints, ordered relays, signal graphs and orbital inspection. Radio settings are shared with Network. |
+| Timeline | Guidance on where to review maneuvers. Campaigns and scheduling are pending. |
+| Bodies | Browse current body references without changing relay selection. The full library is pending. |
+
+The **Relays** shortcut on Mission and existing `/commnet` bookmarks still
+open the combined dialog. Follow its Network or Signals link to work outside
+the dialog. No game connection is required or available in this preview.
+The public v1.3.0 planner continues to use the dialog.
 
 ## Contents
 

@@ -41,7 +41,7 @@ async function centralControlsFit(page: Page) {
   const more = header.getByRole('button', { name: 'More options', exact: true })
   const githubName = 'GitHub project (opens in a new tab)'
   const headerControls = [
-    header.getByRole('heading', { name: 'KSP DeltaV Planner', exact: true }),
+    header.getByRole('heading', { name: 'KSP Mission Planner', exact: true }),
     header.getByRole('button', { name: 'Landing & Capture', exact: true }),
     header.getByRole('button', { name: 'Plans', exact: true }),
     header.getByRole('button', { name: 'CommNet relay planner', exact: true }),

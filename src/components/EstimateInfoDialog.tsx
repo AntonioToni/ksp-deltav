@@ -15,6 +15,7 @@ export type EstimateSection = 'mission' | 'sources'
 const format = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 })
 
 interface Props {
+  sourcesOnly?: boolean
   open: boolean
   initialSection: EstimateSection
   pack: PlanetPack
@@ -40,7 +41,7 @@ function AssumptionList({ notes }: { notes: readonly string[] }) {
   </Stack>
 }
 
-function Content({ initialSection, pack, customPack, groups, budget, notices, warning, defaultReentry, atmosphericLanding, idealCapture }: Omit<Props, 'open' | 'onClose'>) {
+function Content({ sourcesOnly, initialSection, pack, customPack, groups, budget, notices, warning, defaultReentry, atmosphericLanding, idealCapture }: Omit<Props, 'open' | 'onClose'>) {
   const [section, setSection] = useState<EstimateSection>(initialSection)
   const reserve = budget ? budget.baseDeltaV * budget.redundancyPercent / 100 : 0
   const rounding = budget ? Math.max(0, budget.extraDeltaV - reserve) : 0
@@ -68,12 +69,12 @@ function Content({ initialSection, pack, customPack, groups, budget, notices, wa
     else packLimits.push(note)
   }
   return <>
-    <Tabs value={section} onChange={(_, value: typeof section) => setSection(value)} variant="fullWidth" aria-label="Estimate information"
+    {!sourcesOnly && <Tabs value={section} onChange={(_, value: typeof section) => setSection(value)} variant="fullWidth" aria-label="Estimate information"
       sx={{ px: { xs: 1, sm: 2 }, flexShrink: 0, borderBottom: '1px solid', borderColor: 'divider',
         '& .MuiTab-root': { minWidth: 0, minHeight: 44, px: .5, py: .75, fontSize: { xs: 13, sm: 14 }, lineHeight: 1.2, textTransform: 'none' } }}>
       <Tab id="estimate-mission-tab" aria-controls="estimate-mission-panel" label="This mission" value="mission" />
       <Tab id="estimate-sources-tab" aria-controls="estimate-sources-panel" label="Sources & assumptions" value="sources" />
-    </Tabs>
+    </Tabs>}
     <DialogContent key={section} sx={{ p: 2, minWidth: 0, minHeight: 0 }}>
       <Box role="tabpanel" id="estimate-mission-panel" aria-labelledby="estimate-mission-tab" tabIndex={0} hidden={section !== 'mission'}>
         {warning && <Alert severity="warning" sx={{ mb: 1 }}>{warning}</Alert>}
@@ -109,7 +110,7 @@ function Content({ initialSection, pack, customPack, groups, budget, notices, wa
           </CommNetTopic>}
         </Stack> : <Typography sx={supportingText}>Choose an origin and destination with a route between them to see the mission budget.</Typography>}
       </Box>
-      <Box role="tabpanel" id="estimate-sources-panel" aria-labelledby="estimate-sources-tab" tabIndex={0} hidden={section !== 'sources'}>
+      <Box role={sourcesOnly ? undefined : 'tabpanel'} id="estimate-sources-panel" aria-labelledby={sourcesOnly ? undefined : 'estimate-sources-tab'} tabIndex={0} hidden={section !== 'sources'}>
         <Stack spacing={1}>
           <Box component="section" aria-labelledby="estimate-system-heading">
             <Typography id="estimate-system-heading" component="h3" sx={sectionHeading}>Active planetary system</Typography>
@@ -141,7 +142,7 @@ function Content({ initialSection, pack, customPack, groups, budget, notices, wa
             {!packLimits.length && <Typography sx={supportingText}>This pack lists no additional limitations.</Typography>}
           </CommNetTopic>
           <CommNetTopic title="About the planner">
-            <Typography sx={supportingText}>KSP Delta-V Planner is an unofficial fan-made tool.</Typography>
+            <Typography sx={supportingText}>KSP Mission Planner is an unofficial fan-made tool.</Typography>
             <Typography sx={supportingText}>Plan Delta-V missions and CommNet links without reading save files or routing in game. The relay planner supports antenna arrays, multi-hop paths, conservative signal bounds, and orbital simulations where data is available. Radio presets include Kerbalism and Probes Before Crew.</Typography>
           </CommNetTopic>
           <CommNetTopic title="Artwork attribution">
