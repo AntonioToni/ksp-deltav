@@ -129,7 +129,7 @@ for (const [width, height] of [[320, 568], [667, 375], [768, 1024], [1440, 900]]
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('/')
     for (const id of workspaces) {
-      const menu = height < 500
+      const menu = width < 400 || height < 500
       if (menu) await page.getByRole('button', { name: 'Switch workspace' }).click()
       const target = menu ? page.getByRole('menuitem', { name: routes[id].label, exact: true }) : link(page, id)
       await expect(target).toBeInViewport({ ratio: 1 })

@@ -465,7 +465,7 @@ test('keeps long configuration names and header controls usable through tablet a
           }).length,
         }
       }, pack.name)
-      expect(layout, `${width}×${height}`).toEqual({ labelFits: true, titleFits: true, headerFits: true, visibleControls: 5 })
+      expect(layout, `${width}×${height}`).toEqual({ labelFits: true, titleFits: true, headerFits: true, visibleControls: height === 375 ? 7 : 11 })
     }
   }
 })

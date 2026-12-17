@@ -196,8 +196,8 @@ Mission Control** release. Production stays on v1.3.0 during development.
 Route changes swap lazy [workspace views](../src/workspaces/) below the
 header. The lifecycle continues to own the store, revision controller,
 installed packs, plan manager and incoming requests. Only an atomic
-replacement remounts that group of views. The pack key resets local
-controls after an explicit system change. No provider starts on navigation.
+replacement remounts that group of views. An explicit system change resets
+pack-specific controls and preserves the active compatible Mission endpoint. No provider starts on navigation.
 
 The [registry](../src/build/plannerRoutes.ts) resolves canonical paths,
 HTML entries and trailing slashes. [Navigation](../src/app/navigation.ts)
@@ -225,7 +225,7 @@ sampling effects. Returning remounts the view and recomputes its results.
 | `/commnet` | Crawlable compatibility entry with dialog, tabs and workspace links | 22 parity review |
 
 The interim header uses horizontal links, abbreviated on phones, and a
-workspace menu in short landscape. The bottom navigation, sheets and
+workspace menu on narrow phones and in short landscape. The bottom navigation, sheets and
 responsive panels remain with 07. Live integration remains with 14–15
 and 20, subject to the #93 activation gates.
 

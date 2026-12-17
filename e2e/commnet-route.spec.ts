@@ -290,6 +290,7 @@ test('Forward closes Link allowances before restoring the planner', async ({ pag
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: 'Use Stock + Kcalbeloh', exact: true }).click()
   await launcher(page).click()
+  await expect(dialog(page)).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(launcher(page)).toBeVisible()
   await packs.click()

@@ -257,6 +257,17 @@ export default function Mission({ store, pack, header, showRelays, isCustomPack,
     'Each stop includes reaching the selected map point, such as a surface or orbit. Return only starts at the destination; the reserve is added once to the full mission.',
   ]
 
+  // The endpoint being edited survives a compatible planetary system switch.
+  const [previousPack, setPreviousPack] = useState(pack.id)
+  if (previousPack !== pack.id) {
+    setPreviousPack(pack.id)
+    setMapFocusNodeId(endId ?? startId)
+    setSelection(startId === null ? 'start' : endId === null || selection === 'stop' ? 'end' : selection)
+    setShowStops(false)
+    setBreakdown('closed')
+    resetDetails()
+  }
+
   // A legacy dialog covers the map without losing its camera or itinerary.
   const [covered, setCovered] = useState(false)
   const overlay = showRelays || about || showPacks || showAtmosphere
