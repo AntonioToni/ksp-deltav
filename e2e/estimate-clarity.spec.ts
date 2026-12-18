@@ -197,7 +197,8 @@ test('distinguishes the retained Stock map escape from OPM modeled transfers and
   await page.keyboard.press('Shift+Tab')
   await page.keyboard.press('Tab')
   await expect(modeled).toHaveAttribute('aria-description', /^.+ · Calculated estimate$/)
-  const tooltip = page.getByRole('tooltip').filter({ hasText: 'Calculated estimate' })
+  const explanation = (await modeled.getAttribute('aria-description'))!
+  const tooltip = page.getByRole('tooltip', { name: explanation, exact: true })
   await expect(tooltip).toBeVisible()
   await expect(tooltip).toHaveText(/^.+ · Calculated estimate$/)
   await expect(total(page)).toHaveText('4,070 m/s')

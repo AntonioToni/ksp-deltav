@@ -2,7 +2,12 @@
 
 The pairs use real Chromium sessions at matching CSS viewport sizes.
 Before uses the validated Cloudflare preview archive for `c46833e`.
-After uses the PR #124 preview build through Wrangler. The configured
+After uses the validated PR #124 preview archive for `5f28386` through
+Wrangler. The site digest is
+`3f82a36dac93e4544141582790766eb7ba31325bb8d7c1b6a7ba5b6311682e8f`.
+The workspace proxy returned HTTP 403 for the public origin. The
+[publisher's browser checks](https://github.com/AntonioToni/ksp-deltav/actions/runs/50238750871)
+exercised the public routes separately. The configured
 Stock example is a Kerbin–Mun round trip at 6,840 m/s with zero reserve.
 
 | View | Before | After |
