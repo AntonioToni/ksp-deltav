@@ -1,4 +1,4 @@
-import { setBreakdown } from './helpers/breakdownDisclosure'
+import { restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
 import { setCustomLanding, setIdealCapture } from './helpers/atmosphere'
@@ -35,6 +35,7 @@ async function plan(page: Page, from: string, to: string) {
 }
 
 async function reset(page: Page) {
+  await restoreMissionControls(page)
   await button(page, 'Clear route').click()
 }
 
@@ -141,6 +142,7 @@ for (const pack of ['Stock', 'OPM']) {
     await expect(rows(page).first()).toContainText('1,428 m/s')
     await expect(rows(page).first()).toHaveAttribute('data-budget-basis', 'model')
 
+    await restoreMissionControls(page)
     await missionModeButton(page, 'return-only').click()
     await expect(total(page)).toHaveText('1,898 m/s')
     await expectDirection(page, 'stock:gilly:orbit', 'stock:duna:orbit')
@@ -164,6 +166,7 @@ test('keeps moon-to-moon transfers and their ordered high-orbit stop in every mi
   await expect(page.getByTestId('stage-total')).toHaveText('1,248 m/s')
   await button(page, 'Next stage').click()
   await expect(page.getByTestId('stage-total')).toHaveText('470 m/s')
+  await restoreMissionControls(page)
   await missionModeButton(page, 'round-trip').click()
   await expect(total(page)).toHaveText('3,436 m/s')
   await expectDirection(page, 'stock:ike:orbit', 'stock:ike:orbit')
@@ -243,6 +246,7 @@ test('keeps an ordered direct multi-stop route and its animation through the cho
   await button(page, 'Next stage').click()
   await expect(rows(page)).toHaveCount(1)
   await expect(rows(page).first()).toContainText('Jool low orbit')
+  await restoreMissionControls(page)
   await missionModeButton(page, 'round-trip').click()
   await expect(total(page)).toHaveText(`${(amount * 2).toLocaleString('en-US')} m/s`)
   await expectDirection(page, 'stock:duna:orbit', 'stock:duna:orbit')

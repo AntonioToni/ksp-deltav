@@ -1,6 +1,6 @@
 import { openAbout } from './helpers/about'
 import { accessWorkingRecord } from './fixtures/workingRecords'
-import { breakdownDisclosure, setBreakdown } from './helpers/breakdownDisclosure'
+import { breakdownDisclosure, restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { ManeuverKind, NodeKind, PlanetPack } from '../src/types/planner'
@@ -128,7 +128,7 @@ async function assertOnScreen(locator: Locator, page: Page) {
 
 test('uses imported directed costs for all mission modes, ordered stops, and one complete reserve', async ({ page }) => {
   await importAndUse(page)
-  await expect(managerButton(page)).toHaveAttribute('aria-pressed', 'true')
+  await expect(managerButton(page)).toHaveAccessibleDescription(customPack().name)
   await node(page, 'test:home:surface').click()
   await node(page, 'test:moon:surface').click()
   await expect(page.getByTestId('route-total')).toHaveText('1,410 m/s')
@@ -233,7 +233,7 @@ test('exports a complete built-in template and keeps compatible endpoints when u
   await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
   await expect(button(page, 'Choose origin')).toContainText('Kerbin surface')
   await expect(button(page, 'Choose destination')).toContainText('Mun surface')
-  await expect(managerButton(page)).toHaveAttribute('aria-pressed', 'true')
+  await expect(managerButton(page)).toHaveAccessibleDescription(renamed.name)
   await button(page, 'Stock').click()
   await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
 })
@@ -245,7 +245,7 @@ test('restores saved packs after reload and safely removes the active custom sys
   expect(saved.packs).toHaveLength(1)
   await expect.poll(async () => (await accessWorkingRecord(page))?.draft.inputs.mission.packId).toBe(saved.packs[0].id)
   await page.reload()
-  await expect(managerButton(page)).toHaveAttribute('aria-pressed', 'true')
+  await expect(managerButton(page)).toHaveAccessibleDescription(saved.packs[0].name)
   await openManager(page)
   await expect(installed(page)).toHaveCount(1)
   await expect(installed(page)).toHaveAttribute('aria-current', 'true')
@@ -371,17 +371,21 @@ test('keeps a 102-maneuver imported stage inside the phone map area', async ({ p
   await expect(panel.getByRole('listitem')).toHaveCount(103 - lastPageStart)
   await expect(panel.getByRole('listitem').last()).toContainText('Planet 34 orbit')
   await expect(button(page, 'Next maneuvers')).toBeDisabled()
+  await restoreMissionControls(page)
   await missionModeButton(page, 'round-trip').click()
+  await setBreakdown(page, true)
   await expect(page.getByTestId('route-total')).toHaveText('204 m/s')
   await expect(page.getByTestId('maneuver-position')).toHaveText(/^1–[1-8] of 102$/)
   await button(page, 'Next maneuvers').click()
   await page.getByRole('tab', { name: 'Return', exact: true }).click()
   await expect(page.getByTestId('maneuver-position')).toHaveText(/^1–[1-8] of 102$/)
   await expect(button(page, 'Previous maneuvers')).toBeDisabled()
+  await restoreMissionControls(page)
   const reserve = page.getByRole('slider', { name: 'Delta-V reserve', exact: true })
   await reserve.focus()
   await reserve.press('End')
   await expect(page.getByTestId('route-total')).toHaveText('408 m/s')
+  await setBreakdown(page, true)
   for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }]) {
     await page.setViewportSize(viewport)
     await assertOnScreen(panel, page)
@@ -391,6 +395,7 @@ test('keeps a 102-maneuver imported stage inside the phone map area', async ({ p
     expect(footerBounds).not.toBeNull()
     if (panelBounds && footerBounds) expect(panelBounds.y + panelBounds.height).toBeLessThanOrEqual(footerBounds.y + 1)
   }
+  await restoreMissionControls(page)
   await button(page, /^Stops \(\d+\)$/).click()
   const stops = page.getByRole('dialog', { name: /^Mission stops\b/ })
   await stops.getByRole('combobox', { name: 'Choose a stop', exact: true }).fill('Planet 17 orbit')

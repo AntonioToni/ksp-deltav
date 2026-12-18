@@ -1,5 +1,5 @@
 import { openAbout } from './helpers/about'
-import { setBreakdown } from './helpers/breakdownDisclosure'
+import { restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import type { PlanetPack } from '../src/types/planner'
@@ -77,6 +77,7 @@ test('shows the recalculated Kerbin increment and separate high-ellipse capture 
   await setBreakdown(page, true)
   await expect(breakdown(page)).toHaveCount(4)
   await expect(breakdown(page).last()).toContainText('1,534 m/s')
+  await restoreMissionControls(page)
   await missionModeButton(page, 'round-trip').click()
   // The selected Kerbin–Sarnus itinerary returns along its own reference branch.
   await expect(total(page)).toHaveText('8,140 m/s')
@@ -90,6 +91,7 @@ test('uses the retrograde Thatmo capture while retaining its explicitly separate
   await setBreakdown(page, true)
   await expect(breakdown(page).filter({ hasText: 'Thatmo low orbit' })).toContainText('641 m/s')
   await expect(breakdown(page).filter({ hasText: 'Thatmo surface' })).toContainText('950 m/s')
+  await restoreMissionControls(page)
   await missionModeButton(page, 'return-only').click()
   await expect(total(page)).toHaveText('6,277 m/s')
 })

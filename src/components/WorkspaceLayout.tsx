@@ -18,8 +18,8 @@ interface Panel {
 
 interface Props {
   children: ReactNode
-  configuration?: Panel & { placement?: 'left' | 'dock'; pinOnDesktop?: boolean; expandOnMobile?: boolean }
-  results?: Panel & { open: boolean; onChange: (open: boolean) => void; replaceConfigurationOnMobile?: boolean }
+  configuration?: Panel & { placement?: 'left' | 'dock'; pinOnDesktop?: boolean; expandOnMobile?: boolean; compactTitle?: string }
+  results?: Panel & { open: boolean; onChange: (open: boolean) => void; replaceConfigurationOnMobile?: boolean; compactTitle?: string }
   resultsScrollRef?: Ref<HTMLDivElement>
   lower?: ReactNode
   summary?: ReactNode
@@ -130,7 +130,9 @@ export default function WorkspaceLayout({ children, configuration, results, resu
             setFull(null)
             setCollapsed(configOpen)
           }} sx={{ ...control, px: .75 }}>
-          <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>{configuration.title ?? configLabel}</Box><Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>Setup</Box><ExpandMoreRounded sx={{ fontSize: 18, transform: configOpen ? undefined : 'rotate(180deg)' }} />
+          {configuration.compactTitle && <Box component="span" sx={{ display: { xs: 'inline', sm: 'none' } }}>{configuration.compactTitle}</Box>}
+          <Box component="span" sx={{ display: { xs: configuration.compactTitle ? 'none' : 'inline', sm: 'inline' } }}>{configuration.title ?? configLabel}</Box>
+          <ExpandMoreRounded sx={{ fontSize: 18, transform: configOpen ? undefined : 'rotate(180deg)' }} />
         </Button>}
         {compact && configOpen && configuration?.expandOnMobile !== false && <SheetSize label={configLabel} id={configId} expanded={fullConfig} toggle={() => setFull(fullConfig ? null : 'configuration')} />}
         <Box sx={{ flex: 1, minWidth: 0, textAlign: 'center', fontSize: 13, color: 'text.secondary', overflowWrap: 'anywhere' }}>{configOpen ? summary : collapsedSummary ?? summary}</Box>
@@ -139,7 +141,7 @@ export default function WorkspaceLayout({ children, configuration, results, resu
             setFull(null)
             results.onChange(!resultsOpen)
           }} sx={control}>
-          {replaceConfig ? 'Maneuvers' : `${resultsOpen ? 'Hide' : 'Show'} ${resultLabel}`}
+          {compact && results.compactTitle ? results.compactTitle : `${resultsOpen ? 'Hide' : 'Show'} ${resultLabel}`}
           <ExpandMoreRounded sx={{ fontSize: 18, transform: resultsOpen ? undefined : 'rotate(180deg)' }} />
         </Button>}
       </Box>

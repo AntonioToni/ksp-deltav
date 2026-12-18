@@ -244,6 +244,7 @@ test('preserves the Duna ascent cost for return-only and round-trip missions', a
   await page.getByRole('tab', { name: 'Return', exact: true }).click()
   await expect(page.getByTestId('leg-total')).toHaveText('3,120 m/s')
   await expect(panel(page).getByRole('listitem').first()).toContainText('1,450 m/s')
+  await restoreMissionControls(page)
   await missionModeButton(page, 'return-only').click()
   await expect(total(page)).toHaveText('3,120 m/s')
   await expect(dunaCapture).toHaveAttribute('data-aerobraking-state', 'enabled')

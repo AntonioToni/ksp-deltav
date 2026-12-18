@@ -176,7 +176,7 @@ test('isolates preview preferences and imported packs while preserving productio
   await expect(modes.getByRole('button', { name: preview ? 'Basic' : 'Advanced', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await modes.getByRole('button', { name: preview ? 'Advanced' : 'Basic', exact: true }).click()
   await relayDialog(page).getByRole('button', { name: 'Close', exact: true }).click()
-  await page.getByRole('button', { name: /^Custom planet packs(?: & add-ons)?$/ }).click()
+  await page.getByRole('button', { name: 'Planetary system, planet packs & add-ons', exact: true }).click()
   const packs = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await packs.getByRole('tab', { name: 'Custom packs', exact: true }).click()
   await expect(packs.getByRole('button', { name: 'Use Production saved pack', exact: true })).toHaveCount(preview ? 0 : 1)

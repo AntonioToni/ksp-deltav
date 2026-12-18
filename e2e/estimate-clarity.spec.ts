@@ -46,6 +46,7 @@ async function useKcalbeloh(page: Page) {
 }
 
 async function select(page: Page, id: string) {
+  await expect(page.locator('[data-map-viewport]')).toBeVisible()
   if (await state(page, id).count() === 0) {
     const bodyId = id.slice(0, id.lastIndexOf(':'))
     const region = stockKcalbelohPack.mapRegions!.find(region => region.bodyIds.includes(bodyId))

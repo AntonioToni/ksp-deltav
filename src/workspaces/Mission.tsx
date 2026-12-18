@@ -476,7 +476,7 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
       }}>
         <Box data-selectors='' sx={{ gridArea: 'selectors', display: 'grid', gridTemplateColumns: 'minmax(0, .78fr) minmax(0, 1fr)', gap: { xs: .75, sm: 1.5 }, width: '100%', maxWidth: 560, minWidth: 0, [phoneStyles]: { gridTemplateColumns: 'minmax(144px, .9fr) minmax(0, 1fr)' }, [desktopDock]: { alignSelf: 'end' } }}>
           <Box sx={{ minWidth: 0 }}>
-            <Typography sx={{ mb: .375, fontSize: 12, lineHeight: 1.15, color: 'text.secondary', letterSpacing: '.06em', textTransform: 'uppercase', [compactBreakdown]: { display: 'none' } }}>Quick system</Typography>
+            <Typography sx={{ mb: .375, fontSize: 12, lineHeight: 1.15, color: 'text.secondary', letterSpacing: '.06em', textTransform: 'uppercase', [isCustomPack ? '@media (max-height: 500px)' : compactBreakdown]: { display: 'none' } }}>Quick system</Typography>
             <ToggleButtonGroup exclusive aria-label="Planet pack" value={isCustomPack ? null : getBasePackId(pack.id)} onChange={(_, value: string | null) => { if (value !== null) changePack(changeBaseConfiguration(pack.id, value)) }} sx={selectorGroupStyles}>
               {primaryPlanetPacks.map(candidate => <Tooltip key={candidate.id} describeChild placement="top" disableInteractive title={<span>{candidate.name}</span>}>
                 <ToggleButton value={candidate.id}>{candidate.shortName ?? candidate.name}</ToggleButton>
@@ -635,13 +635,13 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
     <>
       <WorkspaceLayout key={pack.id}
         resultsScrollRef={setBreakdownPanel}
-        configuration={{ label: 'configuration', title: 'Configuration', placement: 'dock', pinOnDesktop: true, expandOnMobile: false, content: controls }}
+        configuration={{ label: 'configuration', title: 'Configuration', compactTitle: 'Setup', placement: 'dock', pinOnDesktop: true, expandOnMobile: false, content: controls }}
         actions={missionActions}
         summary={!isPhone && statusLine}
         collapsedSummary={budget && <Box component="output" aria-label="Delta-V budget" sx={{ fontVariantNumeric: 'tabular-nums', color: 'primary.light' }}>{budgetText} m/s</Box>}
         results={{
           label: 'breakdown', title: 'Maneuver breakdown', id: 'maneuver-breakdown-panel',
-          open: showBreakdown, onChange: setShowBreakdown, replaceConfigurationOnMobile: true,
+          open: showBreakdown, onChange: setShowBreakdown, replaceConfigurationOnMobile: true, compactTitle: 'Maneuvers',
           content: breakdownContent,
           compactHeading: legNavigation,
           header: tripTabsInHeader && route?.status === 'success' && tripTabs,

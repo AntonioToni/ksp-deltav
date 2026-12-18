@@ -67,6 +67,7 @@ test('defaults only Kerbin landing to atmospheric re-entry and keeps launch and 
   await expect(rows(page).filter({ hasText: 'Kerbin low orbit' })).toContainText('860 m/s')
   await expect(rows(page).last()).toContainText('0 m/s')
   await expect(rows(page).last()).toHaveAttribute('data-budget-basis', 'ideal')
+  await restoreMissionControls(page)
   await missionModeButton(page, 'round-trip').click()
   await expect(total(page)).toHaveText('6,840 m/s')
 

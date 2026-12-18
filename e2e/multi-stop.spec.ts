@@ -118,8 +118,10 @@ test('visits the Mun before Minmus and budgets each stage and the complete round
   await expectStage(page, 'Leg 2 of 2', 'Mun surface', 'Minmus surface', '1,090')
   await expect(nextStage(page)).toBeDisabled()
 
+  await restoreMissionControls(page)
   await missionModeButton(page, 'round-trip').click()
   await expect(page.getByTestId('route-total')).toHaveText('9,020 m/s')
+  await setBreakdown(page, true)
   await expectStage(page, 'Leg 1 of 2', 'Kerbin surface', 'Mun surface', '5,120')
   await page.getByRole('tab', { name: 'Return', exact: true }).click()
   await expectStage(page, 'Leg 1 of 2', 'Minmus surface', 'Mun surface', '1,090')

@@ -1,4 +1,4 @@
-import { setBreakdown } from './helpers/breakdownDisclosure'
+import { restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
 import { setIdealCapture } from './helpers/atmosphere'
@@ -93,6 +93,7 @@ for (const example of examples) {
     await expect(rows(page)).toContainText(['Ceres low orbit', `${example.name} low orbit`, `${example.name} surface`])
     await expect(rows(page).nth(1)).toContainText(formatted(example.pair))
     await expect(rows(page).nth(1)).toHaveAttribute('data-budget-basis', 'model')
+    await restoreMissionControls(page)
     await missionModeButton(page, 'return-only').click()
     await expect(total(page)).toHaveText(formatted(example.total))
     await expect(direct(page)).toHaveAttribute('data-edge-id', `direct:rss:${example.body}:orbit->rss:ceres:orbit`)
@@ -121,6 +122,7 @@ for (const example of examples) {
     await expect(page.getByTestId('stage-total')).toHaveText(formatted(example.firstStage))
     await button(page, 'Next stage').click()
     await expect(page.getByTestId('stage-total')).toHaveText(formatted(example.lastStage))
+    await restoreMissionControls(page)
     await missionModeButton(page, 'return-only').click()
     await expect(total(page)).toHaveText(formatted(example.detour))
     await direction(page, to, from, stop)

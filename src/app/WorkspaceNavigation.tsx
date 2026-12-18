@@ -37,7 +37,7 @@ export default function WorkspaceNavigation({ route, suffix }: { route?: Route; 
       const Icon = icons[id]
       return <Button key={id} component="a" {...routeLink(id, suffix)} ref={current ? active : undefined}
         aria-label={label} aria-current={current ? 'page' : undefined} sx={{
-          color: current ? 'primary.light' : 'text.secondary', fontSize: 14, fontWeight: current ? 700 : 500, borderRadius: 1,
+          color: current ? 'primary.light' : 'text.secondary', fontSize: 14, fontWeight: 600, borderRadius: 1,
           minHeight: 44, minWidth: 44, px: { sm: 1.75, lg: 1.5, xl: 2 }, lineHeight: 1.2, whiteSpace: 'nowrap',
           borderBottom: '2px solid', borderColor: current ? 'primary.main' : 'transparent',
           bgcolor: current ? surfaces.selected : undefined,

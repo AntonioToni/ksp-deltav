@@ -1,4 +1,4 @@
-import { setBreakdown } from './helpers/breakdownDisclosure'
+import { restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
 
@@ -73,6 +73,7 @@ test('budgets Mun–Minmus without a Kerbin parking stop and animates both direc
   await expect(row).toHaveCount(1)
   await expect(row).toContainText('Minmus low orbit')
   await expect(row).toHaveAttribute('data-budget-basis', 'model')
+  await restoreMissionControls(page)
   await missionModeButton(page, 'return-only').click()
   await expect(total(page)).toHaveText('330 m/s')
   await expect(sibling(page)).toHaveAttribute('data-edge-id', 'sibling:stock:minmus:orbit->stock:mun:orbit')
@@ -123,6 +124,7 @@ test('continues an arriving planetary mission between moons without an extra par
   await expect(page.getByTestId('stage-total')).toHaveText('3,890 m/s')
   await button(page, 'Next stage').click()
   await expect(page.getByTestId('stage-total')).toHaveText('1,176 m/s')
+  await restoreMissionControls(page)
   await missionModeButton(page, 'round-trip').click()
   // The legacy incoming Jool context survives the moon visits. Its reference
   // departure pays 2,780 m/s each for low capture and the raise back to high
