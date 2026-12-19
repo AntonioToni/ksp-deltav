@@ -44,6 +44,40 @@ async function edgeIds(page: Page) {
   return highlightedEdges(page).evaluateAll(edges => edges.map(edge => edge.getAttribute('data-edge-id')).sort())
 }
 
+async function assertQuickSystemsFit(page: Page) {
+  const packSelector = planetarySystem(page)
+  await packSelector.click()
+  const packBounds = []
+  for (const name of ['Stock', 'OPM', 'RSS']) {
+    const button = quickSystem(page, name)
+    await expect(button).toBeInViewport({ ratio: 1 })
+    await expect.poll(async () => (await button.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    const bounds = await button.boundingBox()
+    expect(bounds).not.toBeNull()
+    if (bounds) packBounds.push(bounds)
+    const label = await button.evaluate(element => {
+      const bounds = element.getBoundingClientRect()
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      const text = range.getBoundingClientRect()
+      return {
+        fontSize: Number.parseFloat(getComputedStyle(element).fontSize),
+        fits: text.left >= bounds.left - 1 && text.right <= bounds.right + 1
+          && text.top >= bounds.top - 1 && text.bottom <= bounds.bottom + 1,
+      }
+    })
+    expect(label.fontSize, 'System labels should be easy to read').toBeGreaterThanOrEqual(12)
+    expect(label.fits, 'Every system label should fit inside its button').toBe(true)
+  }
+  expect(packBounds).toHaveLength(3)
+  for (let index = 1; index < packBounds.length; index++) {
+    expect(packBounds[index].y, 'System choices must not overlap').toBeGreaterThanOrEqual(packBounds[index - 1].y + packBounds[index - 1].height - 1)
+  }
+  await expect(configurations(page).getByRole('menuitemradio', { checked: true })).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(packSelector).toBeFocused()
+}
+
 async function assertScreenBounds(page: Page) {
   const viewport = page.viewportSize()
   expect(viewport).not.toBeNull()
@@ -86,38 +120,6 @@ async function assertScreenBounds(page: Page) {
   await expect(missionMode(page).getByRole('button', { pressed: true })).toHaveCount(1)
   const packSelector = planetarySystem(page)
   await expect(packSelector).toBeInViewport({ ratio: 1 })
-  await packSelector.click()
-  const packBounds = []
-  for (const name of ['Stock', 'OPM', 'RSS']) {
-    const button = quickSystem(page, name)
-    await expect(button).toBeInViewport({ ratio: 1 })
-    const bounds = await button.boundingBox()
-    expect(bounds).not.toBeNull()
-    if (bounds) {
-      expect(bounds.height, 'System choices should be as usable as the trip choices').toBeGreaterThanOrEqual(32)
-      packBounds.push(bounds)
-    }
-    const label = await button.evaluate(element => {
-      const bounds = element.getBoundingClientRect()
-      const range = document.createRange()
-      range.selectNodeContents(element)
-      const text = range.getBoundingClientRect()
-      return {
-        fontSize: Number.parseFloat(getComputedStyle(element).fontSize),
-        fits: text.left >= bounds.left - 1 && text.right <= bounds.right + 1
-          && text.top >= bounds.top - 1 && text.bottom <= bounds.bottom + 1,
-      }
-    })
-    expect(label.fontSize, 'System labels should be easy to read').toBeGreaterThanOrEqual(12)
-    expect(label.fits, 'Every system label should fit inside its button').toBe(true)
-  }
-  expect(packBounds).toHaveLength(3)
-  for (let index = 1; index < packBounds.length; index++) {
-    expect(packBounds[index].y, 'System choices must not overlap').toBeGreaterThanOrEqual(packBounds[index - 1].y + packBounds[index - 1].height - 1)
-  }
-  await expect(configurations(page).getByRole('menuitemradio', { checked: true })).toHaveCount(1)
-  await page.keyboard.press('Escape')
-  await expect(packSelector).toBeFocused()
   for (const control of [origin(page), destination(page), page.locator('.MuiSlider-root'), page.getByRole('button', { name: 'Clear route', exact: true })]) {
     await expect(control).toBeInViewport({ ratio: 1 })
   }
@@ -285,6 +287,7 @@ for (const viewport of [
       await page.getByRole('button', { name: 'Clear route', exact: true }).click()
       await node(page, mission.home).click()
       await node(page, mission.target).click()
+      await assertQuickSystemsFit(page)
       for (const mode of ['round-trip', 'return-only', 'one-way', 'return-only'] as const) {
         await missionModeButton(page, mode).click()
         await expect(missionModeButton(page, mode)).toHaveAttribute('aria-pressed', 'true')

@@ -31,7 +31,7 @@ export default function PlanetarySystemMenu({ pack, availablePacks, onSelect, on
     const current = pack.id === option.id
     return <MenuItem key={option.id} role="menuitemradio" aria-checked={current} selected={current}
       data-base-system={base?.shortName} onClick={() => { setAnchor(null); onSelect(option.id) }}
-      sx={{ minHeight: 44, gap: 1, whiteSpace: 'normal', overflowWrap: 'anywhere', fontSize: 14 }}>
+      sx={{ gap: 1, whiteSpace: 'normal', overflowWrap: 'anywhere', fontSize: 14 }}>
       <CheckRounded aria-hidden="true" sx={{ fontSize: 17, color: 'primary.light', visibility: current ? 'visible' : 'hidden' }} />
       <Box component="span">{base?.id === option.id && base.shortName && !option.name.startsWith(base.shortName)
         ? `${base.shortName} · ${option.name}` : option.name}</Box>
@@ -53,7 +53,10 @@ export default function PlanetarySystemMenu({ pack, availablePacks, onSelect, on
     </Button>
     <Menu variant="menu" anchorEl={anchor} open={open} onClose={() => setAnchor(null)}
       anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-      slotProps={{ paper: { sx: { width: 322 } }, list: { id: 'planetary-configurations', 'aria-label': 'Planetary configurations' } }}>
+      slotProps={{ paper: { sx: { width: 322 } }, list: {
+        id: 'planetary-configurations', 'aria-label': 'Planetary configurations',
+        sx: { '& .MuiMenuItem-root': { minHeight: 44 } },
+      } }}>
       <ListSubheader role="presentation" disableSticky sx={{ lineHeight: 2, bgcolor: 'transparent' }}>Quick switch</ListSubheader>
       {quick.map(({ base, option }) => item(option, base))}
       <ListSubheader role="presentation" disableSticky sx={{ lineHeight: 2, bgcolor: 'transparent' }}>Other built-in configurations</ListSubheader>
@@ -61,7 +64,7 @@ export default function PlanetarySystemMenu({ pack, availablePacks, onSelect, on
       {installed.length > 0 && <ListSubheader role="presentation" disableSticky sx={{ lineHeight: 2, bgcolor: 'transparent' }}>Installed packs</ListSubheader>}
       {installed.map(option => item(option))}
       <Divider />
-      <MenuItem onClick={() => { setAnchor(null); onManage() }} sx={{ minHeight: 44, gap: 1, fontSize: 14 }}>
+      <MenuItem onClick={() => { setAnchor(null); onManage() }} sx={{ gap: 1, fontSize: 14 }}>
         <ExtensionOutlined sx={{ fontSize: 17 }} />Manage planet packs
       </MenuItem>
     </Menu>

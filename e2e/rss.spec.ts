@@ -311,14 +311,15 @@ for (const viewport of [
     if (viewport.width === 320) {
       await switchBaseSystem(page, 'OPM')
       await assertSettingsVisible(page)
-      const infoButton = page.getByRole('button', { name: 'More options', exact: true })
+      const header = page.getByRole('banner')
+      const infoButton = header.getByRole('button', { name: 'More options', exact: true })
       await expect(infoButton).toBeInViewport({ ratio: 1 })
       const noticeBounds = await infoButton.boundingBox()
       const packBounds = await planetarySystem(page).boundingBox()
       expect(noticeBounds).not.toBeNull()
       expect(packBounds).not.toBeNull()
       if (noticeBounds && packBounds) {
-        expect(noticeBounds.y >= packBounds.y + packBounds.height || noticeBounds.y + noticeBounds.height <= packBounds.y).toBe(true)
+        expect(packBounds.x + packBounds.width).toBeLessThanOrEqual(noticeBounds.x + 1)
       }
       await openAbout(page)
       const sources = page.getByRole('dialog', { name: 'About these estimates', exact: true })
