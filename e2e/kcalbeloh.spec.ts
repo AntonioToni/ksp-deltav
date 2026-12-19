@@ -1,4 +1,4 @@
-import { expectSystem, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
+import { expectSystem, switchBaseSystem, managePlanetPacks, planetarySystem, quickSystem } from './helpers/planetarySystem'
 import { openLegacyCommnet } from './helpers/about'
 import { setBreakdown } from './helpers/breakdownDisclosure'
 import { readFile } from 'node:fs/promises'
@@ -340,7 +340,10 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }
     await plan(page, 'kcalbeloh:suluco:surface', 'kcalbeloh:tot:surface')
     await expect(total(page)).toHaveText('3,931 m/s')
     await pageFits(page)
-    for (const control of [page.getByRole('combobox', { name: 'Map view', exact: true }), button(page, 'Stock'), button(page, 'OPM'), button(page, 'RSS'), button(page, 'Choose origin'), button(page, 'Choose destination'), button(page, /^Stops \(\d+\)$/)]) await onScreen(control, page)
+    for (const control of [page.getByRole('combobox', { name: 'Map view', exact: true }), planetarySystem(page), button(page, 'Choose origin'), button(page, 'Choose destination'), button(page, /^Stops \(\d+\)$/)]) await onScreen(control, page)
+    await planetarySystem(page).click()
+    for (const name of ['Stock', 'OPM', 'RSS']) await onScreen(quickSystem(page, name), page)
+    await page.keyboard.press('Escape')
     for (const region of ['Kerbol system', 'Kcalbeloh', 'Maelg', 'Sunorc', 'Aralc']) {
       await view(page, region)
       for (const node of await page.locator('[data-node-id]').all()) await onScreen(node, page)

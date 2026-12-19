@@ -107,7 +107,7 @@ test('adds only the selected RSS direct band and identifies its modeled cost and
   await expect(selected(page)).toHaveCount(1)
   await expect(direct(page)).toHaveAttribute('data-edge-id', 'direct:rss:mars:orbit->rss:venus:orbit')
   await expect(page.locator('[data-connection-id]')).toHaveCount(originalConnections + 1)
-  await expect(page.getByTestId('route-status')).toContainText(/calculated direct transfer/)
+  await expect(page.getByTestId('route-status')).not.toContainText(/calculated direct transfer/i)
   await noEarthVisit(page)
   await direction(page, 'rss:mars:orbit', 'rss:venus:orbit')
   const trail = flow(page).locator('[data-flow-run]').first().locator('path.route-flow-trail').last()

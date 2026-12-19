@@ -128,7 +128,7 @@ test('shows only a chosen direct transfer and identifies its analytic source', a
 
 for (const pack of ['Stock', 'OPM']) {
   test(`routes Duna to Gilly through Eve high orbit without a Kerbin layover in ${pack}`, async ({ page }) => {
-    await button(page, pack).click()
+    await switchBaseSystem(page, pack)
     await plan(page, 'stock:duna:orbit', 'stock:gilly:orbit')
     // Complete Duna departure + Eve high capture, then the two published moon segments.
     await expect(total(page)).toHaveText('1,898 m/s')

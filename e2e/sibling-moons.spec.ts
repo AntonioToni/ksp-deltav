@@ -101,7 +101,7 @@ for (const example of [
   { pack: 'RSS', from: 'rss:io:orbit', to: 'rss:europa:orbit', budget: '2,547 m/s' },
 ]) {
   test(`uses a complete local transfer for ${example.from} → ${example.to}`, async ({ page }) => {
-    await button(page, example.pack).click()
+    await switchBaseSystem(page, example.pack)
     await plan(page, example.from, example.to)
     await expect(total(page)).toHaveText(example.budget)
     await expect(selected(page)).toHaveCount(1)

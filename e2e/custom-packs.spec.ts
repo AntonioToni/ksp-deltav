@@ -474,7 +474,7 @@ test('keeps long configuration names and header controls usable through tablet a
         const title = element.querySelector('h1')!
         const controls = Array.from(element.querySelectorAll('button, a'))
         return {
-          labelFits: label.clientWidth >= 48 && getComputedStyle(label.querySelector('span')!).textOverflow === 'ellipsis',
+          labelFits: label.clientWidth >= 48 && [...label.querySelectorAll('span')].some(text => text.textContent === packName && getComputedStyle(text).textOverflow === 'ellipsis'),
           titleFits: title.scrollWidth <= title.clientWidth,
           headerFits: element.scrollWidth <= element.clientWidth,
           visibleControls: controls.filter(control => {
