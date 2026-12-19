@@ -154,7 +154,7 @@ test('retains disabled wormholes across Stock and OPM while RSS returns to its b
   await useConfiguration(page)
   await plan(page, 'stock:kerbin:surface', 'stock:mun:surface')
   await switchBaseSystem(page, 'OPM')
-  await expectSystem(page, 'OPM')
+  await expectSystem(page, 'OPM + Kcalbeloh (wormholes off)')
   await expect(total(page)).toHaveText('5,120 m/s')
   await view(page, 'All systems')
   await expect(page.locator('[data-node-id]')).toHaveCount(143)

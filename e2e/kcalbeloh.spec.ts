@@ -120,7 +120,7 @@ test('selects both compositions without crowding base selectors or changing a sh
   await expect(map(page)).toHaveAttribute('data-map-region', 'kerbol')
   await expectSystem(page, 'Stock + Kcalbeloh')
   await switchBaseSystem(page, 'OPM')
-  await expectSystem(page, 'OPM')
+  await expectSystem(page, 'OPM + Kcalbeloh')
   await expect(total(page)).toHaveText('5,120 m/s')
   await expect(state(page, 'opm:sarnus:orbit')).toBeVisible()
   await view(page, 'All systems')

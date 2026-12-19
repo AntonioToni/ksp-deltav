@@ -1,4 +1,4 @@
-import { managePlanetPacks } from './helpers/planetarySystem'
+import { expectSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { openLegacyCommnet } from './helpers/about'
 import { expect, test, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
@@ -311,6 +311,7 @@ test('accepts custom files only after explicit installation and protects incompa
   expect(await page.evaluate(key => localStorage.getItem(key), packKey)).toBeNull()
   await click(page, 'Install and load')
   await expect.poll(async () => (await working(page))?.draft.inputs.mission.packId).toBe(pack.id)
+  await expectSystem(page, pack.name)
   await click(page, 'Plans')
   await importPlan(page, plan)
   await expect(button(page, 'Load plan')).toBeEnabled()
