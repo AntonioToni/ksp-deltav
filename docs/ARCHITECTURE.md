@@ -234,8 +234,11 @@ Deployment. Every workspace offers the same planetary configuration menu.
 It identifies the complete active pack, offers quick changes between base
 systems, lists other built-in configurations and installed packs, and opens
 the pack manager. Quick base changes retain compatible add-ons and settings
-using the existing registry. The application lifecycle remains responsible
-for switching packs and reconciling working inputs.
+using the existing registry. Interactive switches preview the losses from the
+same reconciliation used to apply the switch. They ask for confirmation only
+when existing inputs would be discarded. Cancelling leaves the working plan and
+its revision intact. Crossing between the top and bottom navigation preserves
+focus on the equivalent workspace link.
 
 Plans stays visible. GitHub and About are direct icon actions from 1536 CSS
 px and use More at constrained widths. Landing & Capture stays in Mission.

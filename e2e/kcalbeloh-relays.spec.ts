@@ -1,4 +1,4 @@
-import { managePlanetPacks } from './helpers/planetarySystem'
+import { confirmPackSwitch, managePlanetPacks } from './helpers/planetarySystem'
 import { aboutEntry, openLegacyCommnet } from './helpers/about'
 import { openRelayHelpTopic, preferAdvancedRelayMode } from './helpers/relayMode'
 import { readFile } from 'node:fs/promises'
@@ -30,6 +30,7 @@ async function configuration(page: Page, name = 'Stock + Kcalbeloh') {
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: `Use ${name}`, exact: true }).click()
+  await confirmPackSwitch(page)
   await expect(manager).not.toBeVisible()
 }
 
@@ -219,6 +220,7 @@ test('still requires manual physics for an unrelated imported body', async ({ pa
   await manager.getByRole('tab', { name: 'Custom packs', exact: true }).click()
   await manager.getByLabel('Import planet pack', { exact: true }).setInputFiles({ name: 'custom.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)) })
   await manager.getByRole('button', { name: `Use ${pack.name}`, exact: true }).click()
+  await confirmPackSwitch(page)
   await openPlanner(page)
   await expect(planner(page).getByRole('tab', { name: 'Body data', exact: true })).toHaveAttribute('aria-selected', 'true')
   await expect(field(page, 'Body radius')).toHaveValue('')

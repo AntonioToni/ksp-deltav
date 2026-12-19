@@ -1,5 +1,5 @@
 import { aboutEntry } from './helpers/about'
-import { managePlanetPacks, planetarySystem } from './helpers/planetarySystem'
+import { confirmPackSwitch, managePlanetPacks, planetarySystem } from './helpers/planetarySystem'
 import { breakdownDisclosure, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
@@ -155,6 +155,7 @@ test('keeps Kcalbeloh map-view controls within the central panel across system v
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: 'Use Stock + Kcalbeloh', exact: true }).click()
+  await confirmPackSwitch(page)
   await expect(manager).toBeHidden()
 
   const selector = page.getByRole('combobox', { name: 'Map view', exact: true })

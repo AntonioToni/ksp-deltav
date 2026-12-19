@@ -1,4 +1,4 @@
-import { managePlanetPacks } from './helpers/planetarySystem'
+import { confirmPackSwitch, managePlanetPacks } from './helpers/planetarySystem'
 import { expect, test, type Page } from '@playwright/test'
 import { stockKcalbelohNoWormholesPack, stockKcalbelohPack } from '../src/data/kcalbeloh'
 import { createMapLayout, kcalbelohSystemViewId, packForMapRegion } from '../src/components/mapLayout'
@@ -44,6 +44,7 @@ async function configuration(page: Page, name: string | RegExp) {
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: `Use ${name}`, exact: true }).click()
+  await confirmPackSwitch(page)
   await expect(manager).toBeHidden()
 }
 
@@ -288,6 +289,7 @@ test('supports the same overview for a renamed imported pack with wormholes disa
     name: 'community-kcalbeloh-overview.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(custom)),
   })
   await manager.getByRole('button', { name: `Use ${custom.name}`, exact: true }).click()
+  await confirmPackSwitch(page)
   await view(page, 'Kcalbeloh system')
   await expect(systemMap(page)).toBeVisible()
   await expect(page.locator('[data-node-id]')).toHaveCount(47)

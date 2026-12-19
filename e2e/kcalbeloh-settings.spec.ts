@@ -1,4 +1,4 @@
-import { expectSystem, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
+import { confirmPackSwitch, expectSystem, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { setBreakdown } from './helpers/breakdownDisclosure'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
@@ -44,6 +44,7 @@ async function useConfiguration(page: Page, enabled = false, base: 'Stock' | 'OP
   await wormholes(page).setChecked(enabled)
   const name = `${base} + Kcalbeloh${enabled ? '' : ' (wormholes off)'}`
   await manager(page).getByRole('button', { name: `Use ${name}`, exact: true }).click()
+  await confirmPackSwitch(page)
   await expect(manager(page)).not.toBeVisible()
 }
 
@@ -127,6 +128,7 @@ test('keeps installation changes in a draft until a configuration is chosen', as
   await expect(wormholes(page)).toBeChecked()
   await wormholes(page).uncheck()
   await manager(page).getByRole('button', { name: 'Use Stock + Kcalbeloh (wormholes off)', exact: true }).click()
+  await confirmPackSwitch(page)
   await expect(total(page)).toHaveText('5,120 m/s')
   await openAddons(page)
   await expect(wormholes(page)).not.toBeChecked()
@@ -275,6 +277,7 @@ test('exports the portal-free topology and imports it only after choosing a cust
   }
   await input.setInputFiles(file(custom))
   await manager(page).getByRole('button', { name: 'Use My wormhole-free Kcalbeloh', exact: true }).click()
+  await confirmPackSwitch(page)
   await plan(page, 'kcalbeloh:suluco:surface', 'kcalbeloh:tot:surface')
   await expect(total(page)).toHaveText('3,931 m/s')
   await button(page, 'Clear route').click()

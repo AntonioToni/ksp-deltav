@@ -1,4 +1,4 @@
-import { expectSystem, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
+import { confirmPackSwitch, expectSystem, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { breakdownDisclosure, restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
@@ -398,6 +398,7 @@ test('respects imported atmosphere support metadata without inventing assistance
     name: 'unsupported-atmosphere.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)),
   })
   await manager.getByRole('button', { name: `Use ${pack.name}`, exact: true }).click()
+  await confirmPackSwitch(page)
   await openEditor(page)
   await expect(editor(page).getByRole('checkbox')).toHaveCount(0)
   await expect(editor(page).getByText('This pack has no separate atmospheric arrival or landing burns that these options can change.', { exact: true })).toBeVisible()

@@ -1,4 +1,4 @@
-import { switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
+import { confirmPackSwitch, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { openAbout, openLegacyCommnet } from './helpers/about'
 import { setBreakdown } from './helpers/breakdownDisclosure'
 import { openRelayHelpTopic, preferAdvancedRelayMode } from './helpers/relayMode'
@@ -43,6 +43,7 @@ async function useKcalbeloh(page: Page) {
   await managePlanetPacks(page)
   await manager(page).getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager(page).getByRole('button', { name: 'Use Stock + Kcalbeloh', exact: true }).click()
+  await confirmPackSwitch(page)
   await expect(manager(page)).not.toBeVisible()
 }
 
@@ -302,6 +303,7 @@ test('keeps imported source declarations separate from independently checked bui
   await manager(page).getByRole('tab', { name: 'Custom packs', exact: true }).click()
   await manager(page).getByLabel('Import planet pack', { exact: true }).setInputFiles({ name: 'declared-reference.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)) })
   await manager(page).getByRole('button', { name: `Use ${pack.name}`, exact: true }).click()
+  await confirmPackSwitch(page)
   await plan(page, 'example:haven:surface', 'example:haven:orbit')
   await expect(total(page)).toHaveText('400 m/s')
   await expect(page.getByTestId('route-status')).not.toContainText('Includes your link allowances')

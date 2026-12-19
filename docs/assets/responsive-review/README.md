@@ -42,3 +42,5 @@ the [roadmap](../../V2_ROADMAP.md).
 ![Short landscape](landscape.webp)
 
 [Final navigation and interface cleanup](cleanup/README.md)
+
+[Critique follow-up screenshots](follow-up/README.md)

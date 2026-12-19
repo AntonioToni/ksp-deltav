@@ -1,4 +1,4 @@
-import { switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
+import { confirmPackSwitch, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { aboutEntry, openLegacyCommnet } from './helpers/about'
 import { equivalentMetres, fillCustomPowerMetres } from './helpers/customPower'
 import { openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
@@ -114,6 +114,7 @@ test('shares the optional OPM DSN extension without changing vessel power', asyn
   const packs = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await packs.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await packs.getByRole('button', { name: 'Use OPM + Kcalbeloh', exact: true }).click()
+  await confirmPackSwitch(page)
   await openPlanner(page)
   await expect(extension()).not.toBeChecked()
   await extension().check()
@@ -339,6 +340,7 @@ test('never enables PBC automatically for OPM or Kcalbeloh physical data', async
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: 'Use Stock + Kcalbeloh', exact: true }).click()
+  await confirmPackSwitch(page)
   await expect(manager).not.toBeVisible()
   await openPlanner(page)
   await expect(combo(page, 'Radio setup')).toHaveText('Stock CommNet')

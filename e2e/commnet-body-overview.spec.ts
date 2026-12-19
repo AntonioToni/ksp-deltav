@@ -1,4 +1,4 @@
-import { switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
+import { confirmPackSwitch, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { openLegacyCommnet } from './helpers/about'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
@@ -145,6 +145,7 @@ for (const pack of ['Stock + Kcalbeloh', 'OPM + Kcalbeloh']) {
     const manager = page.getByRole('dialog', { name: 'Planet packs' })
     await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
     await manager.getByRole('button', { name: `Use ${pack}`, exact: true }).click()
+    await confirmPackSwitch(page)
     await openBodyData(page)
     await chooseBody(page, 'Suluco')
     const suluco = overview(page, 'Suluco')
@@ -201,6 +202,7 @@ test('uses Earth days in RSS and omits unavailable custom reference physics', as
     name: 'custom.json', mimeType: 'application/json', buffer: await readFile('docs/examples/custom-pack.json'),
   })
   await manager.getByRole('button', { name: 'Use Haven example system', exact: true }).click()
+  await confirmPackSwitch(page)
   await openBodyData(page)
   await expect(overview(page, 'Haven').getByText('Portrait unavailable')).toBeVisible()
   await expect(overview(page, 'Haven').getByRole('listitem')).toHaveText('Pebble')

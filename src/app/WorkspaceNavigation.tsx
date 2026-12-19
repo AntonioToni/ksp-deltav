@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, type Ref } from 'react'
 import { Box, Button } from '@mui/material'
 import AltRouteRounded from '@mui/icons-material/AltRouteRounded'
 import SatelliteAltRounded from '@mui/icons-material/SatelliteAltRounded'
@@ -15,7 +15,7 @@ const icons = {
   timeline: TimelineRounded, bodies: PublicRounded,
 }
 
-export default function WorkspaceNavigation({ route, suffix }: { route?: Route; suffix: string }) {
+export default function WorkspaceNavigation({ route, suffix, navigationRef }: { route?: Route; suffix: string; navigationRef: Ref<HTMLElement> }) {
   const active = useRef<HTMLAnchorElement>(null)
   const previous = useRef(route)
   useLayoutEffect(() => {
@@ -25,7 +25,7 @@ export default function WorkspaceNavigation({ route, suffix }: { route?: Route; 
     }
     previous.current = route
   }, [route])
-  return <Box component="nav" aria-label="Workspaces" sx={{
+  return <Box component="nav" ref={navigationRef} aria-label="Workspaces" sx={{
     display: 'flex', justifyContent: 'center', order: 1, flexBasis: '100%', gap: .375,
     borderTop: '1px solid', borderColor: 'divider', minWidth: 0, bgcolor: surfaces.header,
     '@media (min-width: 1200px)': { order: 0, flexBasis: 'auto', borderTop: 0 },

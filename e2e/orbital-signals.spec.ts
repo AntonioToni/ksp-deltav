@@ -1,4 +1,4 @@
-import { switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
+import { confirmPackSwitch, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { openLegacyCommnet } from './helpers/about'
 import { openSignalSimulation } from './helpers/signalGeometry'
 import { readFile } from 'node:fs/promises'
@@ -372,6 +372,7 @@ async function importSignalsPack(page: Page, pack: PlanetPack) {
     name: 'signals-pack.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)),
   })
   await manager.getByRole('button', { name: `Use ${pack.name}`, exact: true }).click()
+  await confirmPackSwitch(page)
 }
 
 test('keeps missing custom-pack data unknown and offers exact distance entry without invented orbits', async ({ page }) => {

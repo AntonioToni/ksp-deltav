@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { accessWorkingRecord as working } from './fixtures/workingRecords'
-import { configurations, expectSystem, managePlanetPacks, planetarySystem, switchBaseSystem } from './helpers/planetarySystem'
+import { confirmPackSwitch, configurations, expectSystem, manageOption, managePlanetPacks, planetarySystem, packSwitchConfirmation, quickSystem, switchBaseSystem } from './helpers/planetarySystem'
 import { openLegacyCommnet } from './helpers/about'
 
 test('switches the shared system from all five workspaces and preserves compatible Mission edits', async ({ page }) => {
@@ -15,21 +15,32 @@ test('switches the shared system from all five workspaces and preserves compatib
   await page.locator('[data-node-id="stock:kerbin:surface"]').press('Enter')
   await page.locator('[data-node-id="stock:mun:surface"]').press('Enter')
   await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
-  await switchBaseSystem(page, 'OPM')
+  await trigger.click()
+  await quickSystem(page, 'OPM').click()
+  await expect(packSwitchConfirmation(page)).toBeHidden()
   await expectSystem(page, 'OPM')
   await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
 
   await nav.getByRole('link', { name: 'Network & Deployment' }).click()
   await expectSystem(page, 'OPM')
   await page.getByLabel('Orbit altitude', { exact: true }).fill('')
-  await switchBaseSystem(page, 'RSS')
+  await trigger.click()
+  await quickSystem(page, 'RSS').click()
+  const confirmation = packSwitchConfirmation(page)
+  await expect(confirmation).toContainText('Origin · Kerbin surface')
+  await expect(confirmation).toContainText('Destination · Mun surface')
+  await expect(confirmation).toContainText('Network and deployment inputs')
+  await expect(confirmation).not.toContainText('Radio settings')
+  await confirmation.getByRole('button', { name: 'Switch system', exact: true }).click()
   expect(await url()).toBe('/network-deployment')
   await expectSystem(page, 'RSS')
   await expect(page.getByLabel('Orbit altitude', { exact: true })).not.toHaveValue('')
+  await expect.poll(async () => (await working(page))?.draft.inputs.mission.packId).toBe('rss')
   await nav.getByRole('link', { name: 'Signals' }).click()
   await expectSystem(page, 'RSS')
   await trigger.click()
   await menu.getByRole('menuitemradio', { name: 'Stock + Kcalbeloh', exact: true }).click()
+  await confirmPackSwitch(page)
   await expectSystem(page, 'Stock + Kcalbeloh')
   expect(await url()).toBe('/signals')
 
@@ -40,6 +51,7 @@ test('switches the shared system from all five workspaces and preserves compatib
   await nav.getByRole('link', { name: 'Bodies' }).click()
   await trigger.click()
   await menu.getByRole('menuitemradio', { name: 'Stock + Kcalbeloh (wormholes off)', exact: true }).click()
+  await confirmPackSwitch(page)
   await expectSystem(page, 'Stock + Kcalbeloh (wormholes off)')
   expect(await url()).toBe('/bodies')
   await expect.poll(async () => (await working(page))?.draft.inputs.mission.packId).toBe('stock-kcalbeloh-no-wormholes')
@@ -83,6 +95,7 @@ test('global menu and navigation selection are accessible without writes or unre
   await trigger.press('Enter')
   const scrollport = menu.locator('..')
   await expect(scrollport).toBeInViewport({ ratio: 1 })
+  await expect(manageOption(page)).toBeInViewport({ ratio: 1 })
   expect(await scrollport.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1)
   await page.keyboard.press('Escape')
   await expect(trigger).toBeFocused()
@@ -99,4 +112,59 @@ test('global menu and navigation selection are accessible without writes or unre
   await page.keyboard.press('Escape')
   await expect(page).toHaveURL(/\/network-deployment$/)
   await expect(network).toBeVisible()
+})
+
+
+test('cancelling a destructive system switch leaves the persisted working revision intact', async ({ page }) => {
+  await page.goto('/')
+  const trigger = planetarySystem(page)
+  const confirmation = packSwitchConfirmation(page)
+  await page.locator('[data-node-id="stock:kerbin:surface"]').press('Enter')
+  await page.locator('[data-node-id="stock:mun:surface"]').press('Enter')
+  await expect.poll(async () => (await working(page))?.draft.inputs.mission.endId).toBe('stock:mun:surface')
+  const before = await working(page)
+
+  await trigger.press('Enter')
+  await quickSystem(page, 'RSS').press('Enter')
+  await expect(confirmation).toBeVisible()
+  await expect(confirmation).toContainText('Origin · Kerbin surface')
+  await expect(confirmation).toContainText('Destination · Mun surface')
+  await expect(confirmation.getByRole('button', { name: 'Cancel' })).toBeFocused()
+  await confirmation.getByRole('button', { name: 'Cancel' }).press('Enter')
+  await expect(confirmation).toBeHidden()
+  await expect(trigger).toBeFocused()
+  await expectSystem(page, 'Stock')
+  await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
+  expect(await working(page)).toEqual(before)
+
+  await page.reload()
+  await expectSystem(page, 'Stock')
+  await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
+  expect(await working(page)).toEqual(before)
+})
+
+test('keeps focus on the same workspace across both navigation breakpoint transitions', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  const nav = page.getByRole('navigation', { name: 'Workspaces' })
+  const bodies = nav.getByRole('link', { name: 'Bodies', exact: true })
+  const trigger = planetarySystem(page)
+
+  await bodies.focus()
+  await expect(page.getByRole('banner').getByRole('navigation')).toHaveCount(1)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.getByRole('banner').getByRole('navigation')).toHaveCount(0)
+  await expect(bodies).toBeFocused()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(page.getByRole('banner').getByRole('navigation')).toHaveCount(1)
+  await expect(bodies).toBeFocused()
+  await expect(page).toHaveURL(/\/$/)
+
+  await trigger.focus()
+  await page.setViewportSize({ width: 667, height: 375 })
+  await expect(page.getByRole('banner').getByRole('navigation')).toHaveCount(0)
+  await expect(trigger).toBeFocused()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(page.getByRole('banner').getByRole('navigation')).toHaveCount(1)
+  await expect(trigger).toBeFocused()
 })

@@ -1,4 +1,4 @@
-import { switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
+import { confirmPackSwitch, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { aboutEntry, openLegacyCommnet } from './helpers/about'
 import { accessWorkingRecord } from './fixtures/workingRecords'
 import { fillCustomPowerMetres } from './helpers/customPower'
@@ -47,6 +47,7 @@ async function useCustomPack(page: Page, pack: PlanetPack) {
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByLabel('Import planet pack', { exact: true }).setInputFiles({ name: 'custom.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)) })
   await manager.getByRole('button', { name: `Use ${pack.name}`, exact: true }).click()
+  await confirmPackSwitch(page)
 }
 
 async function choose(page: Page, label: string, name: string | RegExp) {

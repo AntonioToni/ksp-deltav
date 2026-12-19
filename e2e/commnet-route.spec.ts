@@ -1,4 +1,4 @@
-import { managePlanetPacks } from './helpers/planetarySystem'
+import { confirmPackSwitch, managePlanetPacks } from './helpers/planetarySystem'
 import { openAbout, aboutEntry, legacyCommnetLink, openLegacyCommnet } from './helpers/about'
 import { expect, test, type Page } from '@playwright/test'
 
@@ -291,6 +291,7 @@ test('Forward closes Link allowances before restoring the planner', async ({ pag
   await managePlanetPacks(page)
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: 'Use Stock + Kcalbeloh', exact: true }).click()
+  await confirmPackSwitch(page)
   await openLegacyCommnet(page)
   await expect(dialog(page)).toBeVisible()
   await page.keyboard.press('Escape')
@@ -314,6 +315,7 @@ test('Forward closes the map view menu without changing the map view', async ({ 
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: 'Use Stock + Kcalbeloh', exact: true }).click()
+  await confirmPackSwitch(page)
   await openLegacyCommnet(page)
   await page.goBack()
   const view = page.getByRole('combobox', { name: 'Map view', exact: true })

@@ -1,4 +1,4 @@
-import { switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
+import { confirmPackSwitch, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { openLegacyCommnet } from './helpers/about'
 import { expect, test, type Page } from '@playwright/test'
 
@@ -181,6 +181,7 @@ test('resets for an explicit region change and reveals a stop from outside the c
   const packs = page.getByRole('dialog', { name: 'Planet packs' })
   await packs.getByRole('tab', { name: 'Add-ons' }).click()
   await packs.getByRole('button', { name: 'Use Stock + Kcalbeloh', exact: true }).click()
+  await confirmPackSwitch(page)
   await chooseView(page, 'All systems')
   await zoomIn(page).click()
   await expect(zoomOut(page)).toBeEnabled()

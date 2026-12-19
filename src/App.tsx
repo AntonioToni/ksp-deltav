@@ -1,5 +1,5 @@
-import { lazy, useEffect, useRef, useState } from 'react'
-import { Box, Button, IconButton, Menu, MenuItem, Stack, Tooltip, Typography, useMediaQuery } from '@mui/material'
+import { lazy, useCallback, useEffect, useRef, useState } from 'react'
+import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Menu, MenuItem, Stack, Tooltip, Typography, useMediaQuery } from '@mui/material'
 import PlanningLifecycle, { type PlanningWorkspaceProps } from './app/PlanningLifecycle'
 import InfoOutlined from '@mui/icons-material/InfoOutlined'
 import FolderOutlined from '@mui/icons-material/FolderOutlined'
@@ -14,7 +14,9 @@ import ConnectionAllowancesDialog from './components/ConnectionAllowancesDialog'
 import { deployment } from './build/runtime'
 import { surfaces } from './theme'
 import { compactWorkspace, workspaceSheets } from './responsive'
-import { reconcileAtmosphericPlan } from './utils/atmosphericAssistance'
+import { preparePackSwitch } from './planning/packSwitch'
+import type { PlanningState } from './planning/state'
+import { paper as planPaper, planAction } from './components/planPresentation'
 import { productName, resolveRoute, routes } from './build/plannerRoutes'
 import { closeCommnet, routeLink, useNavigation } from './app/navigation'
 import { useVisualViewport } from './app/useVisualViewport'
@@ -40,6 +42,12 @@ const headerAction = {
   '&:hover': { bgcolor: surfaces.selected, color: 'text.primary' },
 } as const
 
+interface PackChange {
+  id: string
+  remove?: string
+  closeManager?: boolean
+}
+
 export default function App({ planningStore }: { planningStore?: PlanningStore }) {
   return <PlanningLifecycle planningStore={planningStore} workspace={ApplicationShell} />
 }
@@ -50,11 +58,17 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
   const showRelays = route === 'commnet'
   const map = route === 'mission' || showRelays
   const [mission, { connectionPlan: setConnectionPlan }] = usePlanningSlice(store, 'mission', () => defaultMission(stockPack, true))
-  const { packId, connectionPlan, atmosphericPlan, startId, endId, waypointIds } = mission
+  const { connectionPlan, endId } = mission
   const initialBodyId = pack.nodes.find(node => node.id === endId)?.bodyId ?? pack.transferHubBodyId ?? null
   const customPacks = customPackState.packs
   const isCustomPack = customPacks.some(candidate => candidate.id === pack.id)
   const [showPacks, setShowPacks] = useState(false)
+  const [packChange, setPackChange] = useState<{
+    request: PackChange
+    source: PlanningState
+    name: string
+    affected: string[]
+  } | null>(null)
   const [showAtmosphere, setShowAtmosphere] = useState(false)
   const relayClosing = useRef(false)
   const aboutEntry = useRef<HTMLButtonElement>(null)
@@ -63,7 +77,21 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
   const shell = useVisualViewport()
   const compact = useMediaQuery(compactWorkspace)
   const wideActions = useMediaQuery('(min-width: 1536px)')
-  const navigation = <WorkspaceNavigation route={route} suffix={suffix} />
+  const navElement = useRef<HTMLElement | null>(null)
+  const focusedHref = useRef<string | null>(null)
+  const navigationRef = useCallback((element: HTMLElement | null) => {
+    if (!element) {
+      // Capture focus before the old breakpoint's navigation is removed.
+      const active = document.activeElement
+      focusedHref.current = active instanceof HTMLAnchorElement && navElement.current?.contains(active) ? active.href : null
+    } else if (focusedHref.current) {
+      const match = Array.from(element.querySelectorAll('a')).find(link => link.href === focusedHref.current)
+      focusedHref.current = null
+      if (document.activeElement === document.body && !element.closest('[aria-hidden="true"]')) match?.focus({ preventScroll: true })
+    }
+    navElement.current = element
+  }, [])
+  const navigation = <WorkspaceNavigation route={route} suffix={suffix} navigationRef={navigationRef} />
   const [about, setAbout] = useState(false)
   const legacyLink = about ? routeLink('commnet', suffix) : undefined
   const [visitedCommnet, setVisitedCommnet] = useState(false)
@@ -75,12 +103,14 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
     setPrevious(route)
     setMore(null)
     setShowPacks(false)
+    setPackChange(null)
     setShowAtmosphere(false)
     setShowAllowances(false)
     setAbout(false)
     setDeferred(previewing)
     if (!map) setVisitedCommnet(false)
-  } else if (wideActions && more) setMore(null)
+  } else if (previewing && packChange) setPackChange(null)
+  else if (wideActions && more) setMore(null)
   else if (deferred && !previewing) setDeferred(false)
   else if (showRelays && !deferred && !visitedCommnet) setVisitedCommnet(true)
 
@@ -111,24 +141,19 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
     })
   }
 
-  function changePack(id: string) {
-    const nextPack = availablePacks.find(candidate => candidate.id === id)
-    if (!nextPack || id === packId) return
-    const available = new Set(nextPack.nodes.map(node => node.id))
-    const nextStart = startId !== null && available.has(startId) ? startId : null
-    const nextEnd = endId !== null && available.has(endId) ? endId : null
-    const currentConnections = new Map((pack.unpricedConnections ?? []).map(connection => [connection.id, connection]))
-    const compatibleConnections = new Set((nextPack.unpricedConnections ?? []).filter(connection => {
-      const previous = currentConnections.get(connection.id)
-      return previous?.from === connection.from && previous.to === connection.to
-        && previous.forwardKind === connection.forwardKind && previous.reverseKind === connection.reverseKind
-    }).map(connection => connection.id))
-    store.switchPack({
-      ...mission, packId: id, startId: nextStart, endId: nextEnd,
-      waypointIds: waypointIds.filter(nodeId => available.has(nodeId)),
-      connectionPlan: connectionPlan.filter(option => compatibleConnections.has(option.connectionId)),
-      atmosphericPlan: reconcileAtmosphericPlan(nextPack, atmosphericPlan, !customPacks.some(candidate => candidate.id === nextPack.id)),
-    })
+  function changePack(request: PackChange, confirmedSource?: PlanningState) {
+    const nextPack = availablePacks.find(candidate => candidate.id === request.id)
+    const source = store.getState()
+    if (!nextPack || nextPack.id === source.mission.packId) return
+    const next = preparePackSwitch(source, pack, nextPack)
+    if (next.affected.length && confirmedSource !== source) {
+      setPackChange({ request, source, name: nextPack.name, affected: next.affected })
+      return
+    }
+    store.switchPack(next.mission)
+    if (request.remove) removePack(request.remove)
+    setPackChange(null)
+    if (request.closeManager) setShowPacks(false)
     setShowAtmosphere(false)
     setShowAllowances(false)
   }
@@ -162,7 +187,7 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
           </Stack>
           {!compact && navigation}
           <Stack direction="row" useFlexGap sx={{ alignItems: 'center', gap: { xs: .25, sm: .75 }, minWidth: 0, flexShrink: 0 }}>
-            <PlanetarySystemMenu key={route} pack={pack} availablePacks={availablePacks} onSelect={changePack}
+            <PlanetarySystemMenu key={route} pack={pack} availablePacks={availablePacks} onSelect={id => changePack({ id })}
               onManage={() => setShowPacks(true)} />
             <Tooltip disableInteractive title="Manage &amp; Share plans">
               <Button id="map-plans" aria-label="Plans" aria-description="Manage &amp; Share plans" aria-haspopup="dialog"
@@ -228,12 +253,33 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
 
       {compact && navigation}
       <PlanetPacksDialog open={showPacks} currentPack={pack} customPacks={customPacks} storageWarning={customPackState.warning}
-        onImport={importPack} onSelect={id => { changePack(id); setShowPacks(false) }}
+        onImport={importPack} onSelect={id => changePack({ id, closeManager: true })}
         onRemove={id => {
-          if (id === pack.id) changePack(stockPack.id)
-          removePack(id)
+          if (id === pack.id) changePack({ id: stockPack.id, remove: id })
+          else removePack(id)
         }}
         onEditAllowances={() => { setShowPacks(false); setShowAllowances(true) }} onClose={() => setShowPacks(false)} />
+      {packChange && <Dialog open fullWidth maxWidth="xs" sx={planPaper} role="alertdialog"
+        aria-labelledby="switch-system-heading" aria-describedby="switch-system-impact" onClose={() => setPackChange(null)}>
+        <DialogTitle id="switch-system-heading" sx={{ px: 2, py: 1.25, overflowWrap: 'anywhere' }}>
+          Switch to {packChange.name}?
+        </DialogTitle>
+        <DialogContent id="switch-system-impact" sx={{ px: 2, overflowWrap: 'anywhere' }}>
+          <Typography variant="body2">{packChange.request.remove
+            ? 'Removing the active pack switches your system and clears these working inputs.'
+            : 'Switching planetary systems clears these working inputs.'}</Typography>
+          <Box component="ul" sx={{ pl: 2.5, mb: 0, typography: 'body2' }}>
+            {packChange.affected.map(item => <li key={item}>{item}</li>)}
+          </Box>
+        </DialogContent>
+        <DialogActions sx={{ px: 2, py: 1, gap: .75 }}>
+          <Button autoFocus size="small" sx={planAction} onClick={() => setPackChange(null)}>Cancel</Button>
+          <Button size="small" color="error" variant="contained" sx={planAction}
+            onClick={() => changePack(packChange.request, packChange.source)}>
+            {packChange.request.remove ? 'Remove and switch' : 'Switch system'}
+          </Button>
+        </DialogActions>
+      </Dialog>}
     </Box>
   )
 }

@@ -1,4 +1,4 @@
-import { expectSystem, switchBaseSystem, managePlanetPacks, configurations, quickSystem } from './helpers/planetarySystem'
+import { confirmPackSwitch, expectSystem, switchBaseSystem, managePlanetPacks, configurations, quickSystem } from './helpers/planetarySystem'
 import { openAbout } from './helpers/about'
 import { accessWorkingRecord } from './fixtures/workingRecords'
 import { breakdownDisclosure, restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
@@ -105,6 +105,7 @@ async function importAndUse(page: Page, pack = customPack()) {
   await openManager(page)
   await importJson(page, pack)
   await manager(page).getByRole('button', { name: `Use ${pack.name}`, exact: true }).click()
+  await confirmPackSwitch(page)
   await expect(manager(page)).not.toBeVisible()
 }
 
@@ -180,6 +181,7 @@ test('rejects malformed, reserved, duplicate and unsafe presentation data withou
     await expect(installed(page)).toHaveCount(1)
   }
   await manager(page).getByRole('button', { name: 'Use Test planetary system', exact: true }).click()
+  await confirmPackSwitch(page)
   await node(page, 'test:home:surface').click()
   await node(page, 'test:moon:surface').click()
   await expect(page.getByTestId('route-total')).toHaveText('1,410 m/s')
@@ -231,6 +233,7 @@ test('exports a complete built-in template and keeps compatible endpoints when u
   const renamed = { ...exported, id: 'my-stock', name: 'My Stock copy', shortName: 'My Stock' }
   await importJson(page, renamed)
   await manager(page).getByRole('button', { name: 'Use My Stock copy', exact: true }).click()
+  await confirmPackSwitch(page)
   await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
   await expect(button(page, 'Choose origin')).toContainText('Kerbin surface')
   await expect(button(page, 'Choose destination')).toContainText('Mun surface')
@@ -240,6 +243,7 @@ test('exports a complete built-in template and keeps compatible endpoints when u
   await page.getByRole('navigation', { name: 'Workspaces' }).getByRole('link', { name: 'Bodies', exact: true }).click()
   await managerButton(page).click()
   await configurations(page).getByRole('menuitemradio', { name: renamed.name, exact: true }).click()
+  await confirmPackSwitch(page)
   await expect(page).toHaveURL(/\/bodies$/)
   await expect(managerButton(page)).toHaveAccessibleDescription(renamed.name)
   await page.getByRole('navigation', { name: 'Workspaces' }).getByRole('link', { name: 'Mission', exact: true }).click()
@@ -266,6 +270,7 @@ test('restores saved packs after reload and safely removes the active custom sys
   await expect(installed(page).getByText('Active', { exact: true })).toBeVisible()
   await expect(installed(page).getByRole('button', { name: 'Use Test planetary system', exact: true })).toHaveCount(0)
   await manager(page).getByRole('button', { name: 'Remove Test planetary system', exact: true }).click()
+  await confirmPackSwitch(page)
   await expect(installed(page)).toHaveCount(0)
   await expect(manager(page).getByText('Current pack: Stock Kerbol system', { exact: true })).toBeVisible()
   await manager(page).getByRole('button', { name: 'Done', exact: true }).click()
@@ -296,6 +301,7 @@ test('ignores corrupt saved data and remains usable when browser storage is bloc
   await expect(installed(page)).toHaveCount(1)
   await expect(manager(page).getByRole('alert')).toContainText(/session|browser/i)
   await manager(page).getByRole('button', { name: 'Use Test planetary system', exact: true }).click()
+  await confirmPackSwitch(page)
   await node(page, 'test:home:surface').click()
   await node(page, 'test:moon:surface').click()
   await expect(page.getByTestId('route-total')).toHaveText('1,410 m/s')
@@ -313,6 +319,7 @@ test('caps imported packs at five and rejects an oversized file before reading i
   await expect(manager(page).getByRole('button', { name: 'Import JSON', exact: true })).toBeDisabled()
   await expect(manager(page).getByText('All 5 pack slots are in use. Remove a pack to import another.', { exact: true })).toBeVisible()
   await manager(page).getByRole('button', { name: 'Remove Test pack 2', exact: true }).click()
+  await confirmPackSwitch(page)
   await expect(manager(page).getByRole('button', { name: 'Import JSON', exact: true })).toBeEnabled()
   await importJson(page, customPack('test-6', 'Replacement pack'))
   await expect(installed(page)).toHaveCount(5)

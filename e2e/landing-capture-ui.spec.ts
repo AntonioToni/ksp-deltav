@@ -1,4 +1,4 @@
-import { switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
+import { confirmPackSwitch, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { stockPack } from '../src/data/stock'
@@ -243,6 +243,7 @@ test('restores RSS and imported-pack reference budgets without adding the Kerbin
   await manager.getByRole('tab', { name: 'Custom packs', exact: true }).click()
   await manager.getByLabel('Import planet pack', { exact: true }).setInputFiles({ name: 'landing-methods.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(custom)) })
   await manager.getByRole('button', { name: `Use ${custom.name}`, exact: true }).click()
+  await confirmPackSwitch(page)
   await plan(page, 'stock:kerbin:orbit', 'stock:kerbin:surface')
   await openAtmosphere(page, 'Kerbin')
   await chooseLandingMethod(page, 'Kerbin', 'atmospheric')

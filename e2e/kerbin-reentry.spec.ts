@@ -1,4 +1,4 @@
-import { switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
+import { confirmPackSwitch, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { stockPack } from '../src/data/stock'
@@ -134,6 +134,7 @@ test('keeps the default in built-in Kerbin configurations without applying it to
     await managePlanetPacks(page)
     await manager(page).getByRole('tab', { name: 'Add-ons', exact: true }).click()
     await manager(page).getByRole('button', { name: `Use ${configuration}`, exact: true }).click()
+    await confirmPackSwitch(page)
     await expect(total(page)).toHaveText('0 m/s')
   }
   await switchBaseSystem(page, 'RSS')
@@ -151,6 +152,7 @@ test('keeps the default in built-in Kerbin configurations without applying it to
     name: 'kerbin-reference.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(custom)),
   })
   await manager(page).getByRole('button', { name: `Use ${custom.name}`, exact: true }).click()
+  await confirmPackSwitch(page)
   await expect(total(page)).toHaveText('3,400 m/s')
   await expect(button(page, 'Landing & Capture')).toHaveAttribute('data-assistance-state', 'off')
   await editAtmosphere(page)

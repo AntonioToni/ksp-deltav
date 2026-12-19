@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Box, Button, Divider, ListSubheader, Menu, MenuItem } from '@mui/material'
+import { Box, Button, ListSubheader, Menu, MenuItem } from '@mui/material'
 import CheckRounded from '@mui/icons-material/CheckRounded'
 import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded'
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined'
+import { surfaces } from '../theme'
 import type { PlanetPack } from '../types/planner'
 import { builtInConfigurations, changeBaseConfiguration, planetPacks, primaryPlanetPacks } from '../data/planetPacks'
 
@@ -49,11 +50,11 @@ export default function PlanetarySystemMenu({ pack, availablePacks, onSelect, on
         <Box component="span" sx={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis' }}>{shortName}</Box>
         {wormholesOff && <Box component="span" sx={{ display: 'block', fontSize: 10 }}>Wormholes off</Box>}
       </Box>
-      <ExpandMoreRounded sx={{ fontSize: 15, flexShrink: 0, '@media (max-width: 359px)': { display: 'none' } }} />
+      <ExpandMoreRounded sx={{ fontSize: 15, flexShrink: 0, '@media (max-width: 359px)': { fontSize: 12 } }} />
     </Button>
     <Menu variant="menu" anchorEl={anchor} open={open} onClose={() => setAnchor(null)}
       anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-      slotProps={{ paper: { sx: { width: 322 } }, list: {
+      slotProps={{ paper: { sx: { width: 322, scrollPaddingBottom: '48px' } }, list: {
         id: 'planetary-configurations', 'aria-label': 'Planetary configurations',
         sx: { '& .MuiMenuItem-root': { minHeight: 44 } },
       } }}>
@@ -63,8 +64,10 @@ export default function PlanetarySystemMenu({ pack, availablePacks, onSelect, on
       {remainingBuiltIns.map(option => item(option))}
       {installed.length > 0 && <ListSubheader role="presentation" disableSticky sx={{ lineHeight: 2, bgcolor: 'transparent' }}>Installed packs</ListSubheader>}
       {installed.map(option => item(option))}
-      <Divider />
-      <MenuItem onClick={() => { setAnchor(null); onManage() }} sx={{ gap: 1, fontSize: 14 }}>
+      <MenuItem onClick={() => { setAnchor(null); onManage() }}
+        sx={{ gap: 1, fontSize: 14, position: 'sticky', bottom: 0, zIndex: 2,
+          borderTop: '1px solid', borderColor: 'divider', bgcolor: surfaces.overlay,
+          '&:hover, &.Mui-focusVisible': { bgcolor: surfaces.selected } }}>
         <ExtensionOutlined sx={{ fontSize: 17 }} />Manage planet packs
       </MenuItem>
     </Menu>

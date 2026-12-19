@@ -1,4 +1,4 @@
-import { expectSystem, switchBaseSystem, managePlanetPacks, planetarySystem, quickSystem } from './helpers/planetarySystem'
+import { confirmPackSwitch, expectSystem, switchBaseSystem, managePlanetPacks, planetarySystem, quickSystem } from './helpers/planetarySystem'
 import { openLegacyCommnet } from './helpers/about'
 import { setBreakdown } from './helpers/breakdownDisclosure'
 import { readFile } from 'node:fs/promises'
@@ -47,6 +47,7 @@ async function useConfiguration(page: Page, name = 'Stock + Kcalbeloh') {
   await openManager(page)
   await manager(page).getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager(page).getByRole('button', { name: 'Use ' + name, exact: true }).click()
+  await confirmPackSwitch(page)
   await expect(manager(page)).not.toBeVisible()
   await expect(page.getByRole('combobox', { name: 'Map view', exact: true })).toBeVisible()
 }
@@ -223,6 +224,7 @@ test('keeps compatible allowances across compositions while resetting the reloca
   await editor(page).getByRole('button', { name: 'Cancel', exact: true }).click()
   await openManager(page)
   await manager(page).getByRole('button', { name: 'Disable Kcalbeloh', exact: true }).click()
+  await confirmPackSwitch(page)
   await expectSystem(page, 'OPM')
   await expect(page.getByRole('combobox', { name: 'Map view', exact: true })).toHaveCount(0)
   await expect(page.locator('[data-node-id]')).toHaveCount(96)
@@ -248,6 +250,7 @@ test('exports reference data independently of session allowances and reimports a
   const custom = { ...exported, id: 'community-kcalbeloh', name: 'Community Kcalbeloh', shortName: 'Kcal custom' }
   await manager(page).getByLabel('Import planet pack', { exact: true }).setInputFiles({ name: 'kcalbeloh.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(custom)) })
   await manager(page).getByRole('button', { name: 'Use Community Kcalbeloh', exact: true }).click()
+  await confirmPackSwitch(page)
   await expect(page.getByRole('combobox', { name: 'Map view', exact: true })).toBeVisible()
   await view(page, 'All systems')
   await expect(page.locator('[data-node-id]')).toHaveCount(97)

@@ -1,4 +1,4 @@
-import { switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
+import { confirmPackSwitch, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { openLegacyCommnet } from './helpers/about'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
@@ -29,6 +29,7 @@ async function selectAddOn(page: Page, name: string) {
   const manager = page.getByRole('dialog', { name: 'Planet packs' })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: `Use ${name}`, exact: true }).click()
+  await confirmPackSwitch(page)
 }
 
 test('reuses illustrated body controls across the planner and preserves their selections', async ({ page }) => {
@@ -168,6 +169,7 @@ test('wraps long custom body names and keeps color fallbacks without exposing th
     name: 'custom-bodies.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)),
   })
   await manager.getByRole('button', { name: `Use ${pack.name}`, exact: true }).click()
+  await confirmPackSwitch(page)
   await openLegacyCommnet(page)
   await tab(page, 'Signals').click()
   await planner(page).getByRole('button', { name: 'Advanced', exact: true }).click()

@@ -1,4 +1,4 @@
-import { expectSystem, managePlanetPacks } from './helpers/planetarySystem'
+import { confirmPackSwitch, expectSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { aboutEntry, openLegacyCommnet } from './helpers/about'
 import { expect, test, type Page } from '@playwright/test'
 import { buildPlanningFixture } from './fixtures/planningBundle'
@@ -199,6 +199,7 @@ test('keeps the previous durable plan when importing a session-only pack', async
     name: 'my-stock.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)),
   })
   await packDialog(page).getByRole('button', { name: 'Use My stock copy', exact: true }).click()
+  await confirmPackSwitch(page)
   await expect(page.getByText(/planet pack is available only in this tab/)).toBeVisible()
   expect(await access(page)).toEqual(before)
 })

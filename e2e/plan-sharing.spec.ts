@@ -1,4 +1,4 @@
-import { expectSystem, managePlanetPacks } from './helpers/planetarySystem'
+import { confirmPackSwitch, expectSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { openLegacyCommnet } from './helpers/about'
 import { expect, test, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
@@ -235,6 +235,7 @@ test('accepts custom files only after explicit installation and protects incompa
   await managePlanetPacks(page)
   await page.getByLabel('Import planet pack').setInputFiles('docs/examples/custom-pack.json')
   await click(page, 'Use ' + pack.name)
+  await confirmPackSwitch(page)
   await click(page, 'Plans')
   await click(page, 'Share / Export')
   await expect(page.getByRole('status')).toContainText('Custom systems')
@@ -408,6 +409,7 @@ test('previews ordered custom stops and long names with fallback icons and a rea
     name: 'long.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)),
   })
   await click(page, 'Use ' + pack.name)
+  await confirmPackSwitch(page)
   const select = (id: string) => page.locator(`[data-node-id="example:${id}"]`).press('Enter')
   await select('haven:surface')
   await select('pebble:surface')

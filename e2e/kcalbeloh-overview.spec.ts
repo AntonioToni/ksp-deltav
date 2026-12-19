@@ -1,4 +1,4 @@
-import { managePlanetPacks } from './helpers/planetarySystem'
+import { confirmPackSwitch, managePlanetPacks } from './helpers/planetarySystem'
 import { expect, test, type Page } from '@playwright/test'
 import { opmKcalbelohPack, stockKcalbelohPack } from '../src/data/kcalbeloh'
 import { kcalbelohSystemViewId } from '../src/components/mapLayout'
@@ -34,6 +34,7 @@ async function configuration(page: Page, name: string) {
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: `Use ${name}`, exact: true }).click()
+  await confirmPackSwitch(page)
   await expect(manager).not.toBeVisible()
 }
 

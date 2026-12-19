@@ -1,4 +1,4 @@
-import { switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
+import { confirmPackSwitch, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { aboutEntry, openLegacyCommnet } from './helpers/about'
 import { preferAdvancedRelayMode } from './helpers/relayMode'
 import { chooseSignalAntennaOption, openSignalSimulation, selectCircularSignalReference } from './helpers/signalGeometry'
@@ -90,6 +90,7 @@ async function configuration(page: Page, name: string) {
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: `Use ${name}`, exact: true }).click()
+  await confirmPackSwitch(page)
   await expect(manager).not.toBeVisible()
 }
 
@@ -360,6 +361,7 @@ test('requires user-supplied signal geometry for an unfamiliar imported system',
   await manager.getByRole('tab', { name: 'Custom packs', exact: true }).click()
   await manager.getByLabel('Import planet pack', { exact: true }).setInputFiles({ name: 'manual-signals.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)) })
   await manager.getByRole('button', { name: `Use ${pack.name}`, exact: true }).click()
+  await confirmPackSwitch(page)
   await openSignals(page)
   await expect(combo(page, 'Signal geometry')).toHaveText('Manual orbits')
   await expect(field(page, 'Orbit radius A')).toHaveValue('')

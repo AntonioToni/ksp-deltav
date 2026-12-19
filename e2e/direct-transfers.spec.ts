@@ -1,4 +1,4 @@
-import { switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
+import { confirmPackSwitch, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
@@ -299,6 +299,7 @@ test('inherits selected direct links in both Kcalbeloh compositions and the all-
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: 'Use Stock + Kcalbeloh', exact: true }).click()
+  await confirmPackSwitch(page)
   await plan(page, 'stock:duna:orbit', 'stock:dres:orbit')
   await expect(total(page)).toHaveText('1,532 m/s')
   for (const baseName of ['Stock', 'OPM']) {
@@ -317,6 +318,7 @@ test('inherits moon approaches through high reference orbits in both Kcalbeloh o
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: 'Use Stock + Kcalbeloh', exact: true }).click()
+  await confirmPackSwitch(page)
   await plan(page, 'stock:duna:orbit', 'stock:gilly:orbit')
   for (const baseName of ['Stock', 'OPM']) {
     if (baseName === 'OPM') await switchBaseSystem(page, 'OPM')
