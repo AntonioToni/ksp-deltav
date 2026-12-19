@@ -1,3 +1,5 @@
+import { switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
+import { aboutEntry, openLegacyCommnet } from './helpers/about'
 import { fillCustomPowerMetres } from './helpers/customPower'
 import { openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
 import { preferAdvancedRelayMode } from './helpers/relayMode'
@@ -8,7 +10,6 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 const kerbalism = 'Kerbalism + CommNet'
 const kerbalismRss = 'Kerbalism + RSS'
 const kerbalismCbk = 'Kerbalism + RSS + CBK'
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const planner = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })
 const combo = (page: Page, name: string) => /^Planet [AB]$/.test(name)
   ? planner(page).locator(`[data-signal-body="${name.at(-1)!.toLowerCase()}"]`).getByRole('combobox')
@@ -26,7 +27,7 @@ test.beforeEach(async ({ page }) => {
   page.on('console', message => { if (message.type() === 'error') browserErrors.push(message.text()) })
   await preferAdvancedRelayMode(page)
   await page.goto('./')
-  await expect(button(page, 'CommNet relay planner')).toBeVisible()
+  await expect(aboutEntry(page)).toBeVisible()
 })
 
 test.afterEach(() => {
@@ -34,7 +35,7 @@ test.afterEach(() => {
 })
 
 async function openPlanner(page: Page) {
-  await button(page, 'CommNet relay planner').click()
+  await openLegacyCommnet(page)
   await expect(planner(page)).toBeVisible()
 }
 
@@ -277,7 +278,7 @@ test('validates custom damping without changing raw reach or silently accepting 
 })
 
 test('uses the RSS home orbit for automatic exponents below one and labels a CBK calibration fallback', async ({ page }) => {
-  await button(page, 'RSS').click()
+  await switchBaseSystem(page, 'RSS')
   await openPlanner(page)
   await choose(page, 'Radio setup', kerbalismRss)
   await section(page, 'Signals')
@@ -297,7 +298,7 @@ test('uses the RSS home orbit for automatic exponents below one and labels a CBK
 
 test('labels unknown custom home systems as a fallback and allows a save-specific override', async ({ page }) => {
   const pack = JSON.parse(await readFile('docs/examples/custom-pack.json', 'utf8')) as { name: string }
-  await button(page, 'Planetary system, planet packs & add-ons').click()
+  await managePlanetPacks(page)
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Custom packs', exact: true }).click()
   await manager.getByLabel('Import planet pack', { exact: true }).setInputFiles({ name: 'unknown-damping.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)) })

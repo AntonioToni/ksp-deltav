@@ -1,3 +1,5 @@
+import { switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
+import { openLegacyCommnet } from './helpers/about'
 import { openSignalSimulation } from './helpers/signalGeometry'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
@@ -31,7 +33,7 @@ test.beforeEach(async ({ page }) => {
 test.afterEach(() => expect(browserErrors, 'Orbital planning should not produce browser errors').toEqual([]))
 
 async function openSignals(page: Page) {
-  await page.getByRole('button', { name: 'CommNet relay planner', exact: true }).click()
+  await openLegacyCommnet(page)
   await planner(page).getByRole('tab', { name: 'Signals', exact: true }).click()
   await expect(signals(page)).toBeVisible()
 }
@@ -363,7 +365,7 @@ test('preserves Advanced orbital edits in Basic and restores the pinned data wit
 })
 
 async function importSignalsPack(page: Page, pack: PlanetPack) {
-  await page.getByRole('button', { name: 'Planetary system, planet packs & add-ons', exact: true }).click()
+  await managePlanetPacks(page)
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Custom packs', exact: true }).click()
   await manager.getByLabel('Import planet pack', { exact: true }).setInputFiles({
@@ -460,7 +462,7 @@ test('edits and clears orbit settings for an imported body with a property-name 
 })
 
 test('uses the RSS Earth epoch and leap-day calendar for exact universal-time entry', async ({ page }) => {
-  await page.getByRole('button', { name: 'RSS', exact: true }).click()
+  await switchBaseSystem(page, 'RSS')
   await openSignals(page)
   await positionMode(page, 'In-game date')
   await expect(field(page, 'In-game year')).toHaveValue('1951')
@@ -534,7 +536,7 @@ test('keeps Advanced under a stationary pointer while the orbital envelope loads
   // before release. Keyboard navigation can open the dialog with its clock paused.
   await page.clock.install()
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60_000)))
-  await page.getByRole('button', { name: 'CommNet relay planner', exact: true }).press('Enter')
+  await openLegacyCommnet(page, 'keyboard')
   const dialog = planner(page)
   await dialog.getByRole('tab', { name: 'Signals', exact: true }).press('Enter')
   await expect(dialog.getByText('Calculating orbital configurations…', { exact: true })).toBeVisible()

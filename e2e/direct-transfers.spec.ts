@@ -1,3 +1,4 @@
+import { switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
@@ -105,7 +106,7 @@ test('shows only a chosen direct transfer and identifies its analytic source', a
   await expect(selected(page)).toHaveCount(1)
   await expect(direct(page)).toHaveCount(1)
   await expect(page.locator('[data-connection-id]')).toHaveCount(50)
-  await expect(page.getByTestId('route-status')).toContainText(/direct transfer/i)
+  await expect(page.getByTestId('route-status')).not.toContainText(/direct transfer/i)
   await expect(page.getByTestId('route-status')).not.toContainText('Includes an intermediate transfer via Kerbin')
   const path = await expectDirection(page, 'stock:duna:orbit', 'stock:dres:orbit')
   await expect(direct(page)).toHaveAttribute('d', path.d!)
@@ -115,6 +116,8 @@ test('shows only a chosen direct transfer and identifies its analytic source', a
   const model = info(page).locator('[data-budget-summary-kind="model"]')
   await expect(model).toContainText('1,532 m/s')
   await expect(model).toContainText('1 maneuver')
+  await info(page).locator('summary').getByText('Estimate limitations', { exact: true }).click()
+  await expect(info(page).getByText(/Calculated direct transfers include both departure and powered arrival burns/)).toBeVisible()
   await expect(info(page).locator('[data-budget-summary-kind]')).toHaveCount(1)
   await info(page).getByRole('button', { name: 'Close', exact: true }).click()
   await setBreakdown(page, true)
@@ -278,7 +281,7 @@ test('retains bundled high-orbit capture while applying ideal local circularizat
 })
 
 test('uses OPM sibling-planet estimates without treating its Eeloo moon as a heliocentric planet', async ({ page }) => {
-  await button(page, 'OPM').click()
+  await switchBaseSystem(page, 'OPM')
   await plan(page, 'opm:sarnus:orbit', 'opm:urlum:orbit')
   await expect(total(page)).toHaveText('2,494 m/s')
   await expect(direct(page)).toHaveCount(1)
@@ -292,14 +295,14 @@ test('uses OPM sibling-planet estimates without treating its Eeloo moon as a hel
 })
 
 test('inherits selected direct links in both Kcalbeloh compositions and the all-systems overview', async ({ page }) => {
-  await button(page, 'Planetary system, planet packs & add-ons').click()
+  await managePlanetPacks(page)
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: 'Use Stock + Kcalbeloh', exact: true }).click()
   await plan(page, 'stock:duna:orbit', 'stock:dres:orbit')
   await expect(total(page)).toHaveText('1,532 m/s')
   for (const baseName of ['Stock', 'OPM']) {
-    if (baseName === 'OPM') await button(page, 'OPM').click()
+    if (baseName === 'OPM') await switchBaseSystem(page, 'OPM')
     await view(page, 'All systems')
     await expect(total(page)).toHaveText('1,532 m/s')
     await expect(direct(page)).toHaveCount(1)
@@ -310,13 +313,13 @@ test('inherits selected direct links in both Kcalbeloh compositions and the all-
 })
 
 test('inherits moon approaches through high reference orbits in both Kcalbeloh overviews', async ({ page }) => {
-  await button(page, 'Planetary system, planet packs & add-ons').click()
+  await managePlanetPacks(page)
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: 'Use Stock + Kcalbeloh', exact: true }).click()
   await plan(page, 'stock:duna:orbit', 'stock:gilly:orbit')
   for (const baseName of ['Stock', 'OPM']) {
-    if (baseName === 'OPM') await button(page, 'OPM').click()
+    if (baseName === 'OPM') await switchBaseSystem(page, 'OPM')
     await view(page, 'All systems')
     await expect(total(page)).toHaveText('1,898 m/s')
     await expect(direct(page)).toHaveAttribute('data-edge-id', 'direct:stock:duna:orbit->stock:eve:elliptical')

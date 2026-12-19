@@ -1,3 +1,4 @@
+import { openLegacyCommnet } from './helpers/about'
 import { expect, test, type Page } from '@playwright/test'
 import { buildPlanningFixture } from './fixtures/planningBundle'
 import { accessWorkingRecord } from './fixtures/workingRecords'
@@ -139,7 +140,7 @@ test('opens a relay copy before mounting CommNet, preserving precision and lazy 
   await click(page, 'Plans')
   await save(page, 'Empty')
   await click(page, 'Done')
-  await click(page, 'CommNet relay planner')
+  await openLegacyCommnet(page)
   await click(page, 'Plans')
   await expect(saved(page)).toBeVisible()
   await click(page, 'Done')
@@ -164,7 +165,7 @@ test('opens a relay copy before mounting CommNet, preserving precision and lazy 
   await click(page, 'Open Network')
   await expect(plans(page)).toBeHidden()
   await expect(page.getByTestId('interplanetary-planner')).toHaveCount(0)
-  await click(page, 'CommNet relay planner')
+  await openLegacyCommnet(page)
   await expect(altitude).toHaveValue('845.123456789')
   await expect(period).toHaveText(before)
   await expect(button(page, 'Advanced')).toHaveAttribute('aria-pressed', 'true')
@@ -285,7 +286,7 @@ test('reopens unfinished Signals and custom profiles, blocking missing and chang
   await expect(chain).toContainText('Signals · Kerbin → Duna · 2 relays')
   await click(page, 'Open Chain')
   await expect.poll(async () => (await accessWorkingRecord(page))?.draft.inputs).toEqual(calendar.draft.inputs)
-  await click(page, 'CommNet relay planner')
+  await openLegacyCommnet(page)
   await page.getByRole('tab', { name: 'Signals', exact: true }).click()
   await expect(page.getByTestId('signal-direction')).toHaveText('Kerbin → Eve → Dres → Duna')
   await click(page, 'Plans')

@@ -1,3 +1,4 @@
+import { switchBaseSystem, planetarySystem, configurations, quickSystem } from './helpers/planetarySystem'
 import { breakdownDisclosure, restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { missionMode, missionModeButton } from './helpers/missionMode'
@@ -8,7 +9,6 @@ const destination = (page: Page) => page.getByRole('button', { name: 'Choose des
 const panel = (page: Page) => page.getByRole('region', { name: 'Maneuver breakdown panel', exact: true })
 const maneuvers = (page: Page) => page.getByRole('list', { name: 'Maneuver breakdown', exact: true }).getByRole('listitem')
 const highlightedEdges = (page: Page) => page.locator('[data-route-edge="true"]')
-const packButton = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
 const missions = [
   { pack: 'Stock', home: 'stock:kerbin:surface', target: 'stock:mun:surface', homeName: 'Kerbin surface', targetName: 'Mun surface', base: '5,120', returnBase: '1,720', reserve: '344', total: '2,064' },
@@ -84,11 +84,12 @@ async function assertScreenBounds(page: Page) {
     expect(modeBounds[index].x, 'Trip choices must not overlap').toBeGreaterThanOrEqual(modeBounds[index - 1].x + modeBounds[index - 1].width - 1)
   }
   await expect(missionMode(page).getByRole('button', { pressed: true })).toHaveCount(1)
-  const packSelector = page.getByRole('group', { name: 'Planet pack', exact: true })
+  const packSelector = planetarySystem(page)
   await expect(packSelector).toBeInViewport({ ratio: 1 })
+  await packSelector.click()
   const packBounds = []
   for (const name of ['Stock', 'OPM', 'RSS']) {
-    const button = packButton(page, name)
+    const button = quickSystem(page, name)
     await expect(button).toBeInViewport({ ratio: 1 })
     const bounds = await button.boundingBox()
     expect(bounds).not.toBeNull()
@@ -112,9 +113,11 @@ async function assertScreenBounds(page: Page) {
   }
   expect(packBounds).toHaveLength(3)
   for (let index = 1; index < packBounds.length; index++) {
-    expect(packBounds[index].x, 'System choices must not overlap').toBeGreaterThanOrEqual(packBounds[index - 1].x + packBounds[index - 1].width - 1)
+    expect(packBounds[index].y, 'System choices must not overlap').toBeGreaterThanOrEqual(packBounds[index - 1].y + packBounds[index - 1].height - 1)
   }
-  await expect(packSelector.getByRole('button', { pressed: true })).toHaveCount(1)
+  await expect(configurations(page).getByRole('menuitemradio', { checked: true })).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(packSelector).toBeFocused()
   for (const control of [origin(page), destination(page), page.locator('.MuiSlider-root'), page.getByRole('button', { name: 'Clear route', exact: true })]) {
     await expect(control).toBeInViewport({ ratio: 1 })
   }
@@ -127,8 +130,7 @@ async function assertScreenBounds(page: Page) {
     expect(bounds.y).toBeGreaterThanOrEqual(0)
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width)
     expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height)
-    expect(Math.abs(bounds.y - systemBounds.y), 'System and trip choices should share one toolbar row').toBeLessThanOrEqual(1)
-    expect(systemBounds.x + systemBounds.width, 'System choices belong beside the trip choices without overlap').toBeLessThanOrEqual(bounds.x + 1)
+    expect(systemBounds.y + systemBounds.height, 'The global selector sits above the Mission dock').toBeLessThanOrEqual(bounds.y + 1)
     const originBounds = await origin(page).boundingBox()
     expect(originBounds).not.toBeNull()
     if (originBounds) {
@@ -140,7 +142,7 @@ async function assertScreenBounds(page: Page) {
 
 for (const mission of missions) {
   test(`plans only the ${mission.pack} return with unchanged endpoints and one reserve`, async ({ page }) => {
-    await packButton(page, mission.pack).click()
+    await switchBaseSystem(page, mission.pack)
     await node(page, mission.home).click()
     await node(page, mission.target).click()
     await expect(page.getByTestId('route-total')).toHaveText(`${mission.base} m/s`)
@@ -248,13 +250,13 @@ test('retains return-only mode and reserve through compatible and incompatible p
   await addTwentyPercentReserve(page)
   await setBreakdown(page, true)
   await restoreMissionControls(page)
-  await packButton(page, 'OPM').click()
+  await switchBaseSystem(page, 'OPM')
   await expect(missionModeButton(page, 'return-only')).toHaveAttribute('aria-pressed', 'true')
   await expect(origin(page)).toContainText('Kerbin surface')
   await expect(destination(page)).toContainText('Mun surface')
   await expect(page.getByTestId('route-total')).toHaveText('2,064 m/s')
   await expect(breakdownDisclosure(page)).toHaveAttribute('aria-expanded', 'false')
-  await packButton(page, 'RSS').click()
+  await switchBaseSystem(page, 'RSS')
   await expect(missionModeButton(page, 'return-only')).toHaveAttribute('aria-pressed', 'true')
   await expect(origin(page)).toContainText('Select origin')
   await expect(destination(page)).toContainText('Select destination')
@@ -279,7 +281,7 @@ for (const viewport of [
   for (const mission of missions) {
     test(`keeps all ${mission.pack} mission modes usable without scrolling at ${viewport.width}×${viewport.height}`, async ({ page }) => {
       await page.setViewportSize(viewport)
-      await packButton(page, mission.pack).click()
+      await switchBaseSystem(page, mission.pack)
       await page.getByRole('button', { name: 'Clear route', exact: true }).click()
       await node(page, mission.home).click()
       await node(page, mission.target).click()

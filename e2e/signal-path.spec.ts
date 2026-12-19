@@ -1,3 +1,4 @@
+import { openLegacyCommnet } from './helpers/about'
 import { fillCustomPowerMetres, fillCustomRateBytes } from './helpers/customPower'
 import { expect, test, type Page } from '@playwright/test'
 import { openSignalSimulation } from './helpers/signalGeometry'
@@ -10,7 +11,7 @@ const relay = (page: Page, index: number) => dialog(page).getByTestId('signal-re
 
 async function openSignals(page: Page) {
   await page.goto('./')
-  await page.getByRole('button', { name: 'CommNet relay planner', exact: true }).click()
+  await openLegacyCommnet(page)
   await dialog(page).getByRole('tab', { name: 'Signals', exact: true }).click()
   await expect(dialog(page).getByTestId('orbital-envelope-chart')).toBeVisible()
 }

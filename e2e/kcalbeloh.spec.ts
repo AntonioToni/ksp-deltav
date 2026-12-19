@@ -1,3 +1,5 @@
+import { expectSystem, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
+import { openLegacyCommnet } from './helpers/about'
 import { setBreakdown } from './helpers/breakdownDisclosure'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
@@ -37,7 +39,7 @@ test.afterEach(() => {
 })
 
 async function openManager(page: Page) {
-  await button(page, 'Planetary system, planet packs & add-ons').click()
+  await managePlanetPacks(page)
   await expect(manager(page)).toBeVisible()
 }
 
@@ -116,18 +118,18 @@ test('selects both compositions without crowding base selectors or changing a sh
   await useConfiguration(page)
   await expect(total(page)).toHaveText('5,120 m/s')
   await expect(map(page)).toHaveAttribute('data-map-region', 'kerbol')
-  await expect(button(page, 'Stock')).toHaveAttribute('aria-pressed', 'true')
-  await button(page, 'OPM').click()
-  await expect(button(page, 'OPM')).toHaveAttribute('aria-pressed', 'true')
+  await expectSystem(page, 'Stock + Kcalbeloh')
+  await switchBaseSystem(page, 'OPM')
+  await expectSystem(page, 'OPM')
   await expect(total(page)).toHaveText('5,120 m/s')
   await expect(state(page, 'opm:sarnus:orbit')).toBeVisible()
   await view(page, 'All systems')
   await expect(page.locator('[data-node-id]')).toHaveCount(143)
-  await button(page, 'Stock').click()
+  await switchBaseSystem(page, 'Stock')
   await expect(page.getByRole('combobox', { name: 'Map view', exact: true })).toBeVisible()
-  await button(page, 'RSS').click()
+  await switchBaseSystem(page, 'RSS')
   await expect(page.getByRole('combobox', { name: 'Map view', exact: true })).toHaveCount(0)
-  await expect(button(page, 'RSS')).toHaveAttribute('aria-pressed', 'true')
+  await expectSystem(page, 'RSS')
 })
 
 test('plans published local pairs in every mission mode and applies the reserve once', async ({ page }) => {
@@ -211,7 +213,7 @@ test('keeps compatible allowances across compositions while resetting the reloca
     { label: blackHoleLink, forward: '400', reverse: '500' },
     { label: wormhole, forward: '1000', reverse: '2000' },
   ])
-  await button(page, 'OPM').click()
+  await switchBaseSystem(page, 'OPM')
   await openAllowances(page)
   await expect(allowance(page, blackHoleLink)).toHaveValue('400')
   await expect(allowance(page, blackHoleLink, 'Reverse')).toHaveValue('500')
@@ -221,7 +223,7 @@ test('keeps compatible allowances across compositions while resetting the reloca
   await editor(page).getByRole('button', { name: 'Cancel', exact: true }).click()
   await openManager(page)
   await manager(page).getByRole('button', { name: 'Disable Kcalbeloh', exact: true }).click()
-  await expect(button(page, 'OPM')).toHaveAttribute('aria-pressed', 'true')
+  await expectSystem(page, 'OPM')
   await expect(page.getByRole('combobox', { name: 'Map view', exact: true })).toHaveCount(0)
   await expect(page.locator('[data-node-id]')).toHaveCount(96)
 })
@@ -319,7 +321,7 @@ test('paginates a long built-in journey without dropping maneuvers', async ({ pa
 test('limits relay planning to physical planets and moons and preserves the Delta-V mission', async ({ page }) => {
   await useConfiguration(page)
   await plan(page, 'kcalbeloh:suluco:surface', 'kcalbeloh:tot:surface')
-  await button(page, 'CommNet relay planner').click()
+  await openLegacyCommnet(page)
   const relays = page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })
   await relays.getByRole('combobox', { name: 'Relay body', exact: true }).click()
   for (const name of ['Kcalbeloh', 'Maelg', 'Sunorc', 'Aralc-A', 'Simetra–Simeht system', 'WH-3141 A', 'WH-3141 B']) {

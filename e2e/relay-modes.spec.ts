@@ -1,3 +1,5 @@
+import { switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
+import { openLegacyCommnet } from './helpers/about'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import { exploreSignalAlignment, openSignalSimulation, selectCircularSignalReference } from './helpers/signalGeometry'
@@ -25,7 +27,7 @@ test.beforeEach(async ({ page }) => {
 test.afterEach(() => expect(errors, 'Relay mode changes must not produce browser errors').toEqual([]))
 
 async function openPlanner(page: Page) {
-  await page.getByRole('button', { name: 'CommNet relay planner', exact: true }).click()
+  await openLegacyCommnet(page)
   await expect(planner(page)).toBeVisible()
 }
 
@@ -56,7 +58,7 @@ async function revealDetails(page: Page, name: RegExp) {
 
 async function importExample(page: Page) {
   const pack = JSON.parse(await readFile('docs/examples/custom-pack.json', 'utf8')) as { name: string }
-  await page.getByRole('button', { name: 'Planetary system, planet packs & add-ons', exact: true }).click()
+  await managePlanetPacks(page)
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Custom packs', exact: true }).click()
   await manager.getByLabel('Import planet pack', { exact: true }).setInputFiles({ name: 'basic-mode-body.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)) })
@@ -178,7 +180,7 @@ test('remembers the selected mode after reopening, reloading, and changing plane
   await expect(planner(page)).toBeVisible()
   await expect(modeButton(page, 'Advanced')).toHaveAttribute('aria-pressed', 'true')
   await button(page, 'Close').click()
-  await page.getByRole('button', { name: 'RSS', exact: true }).click()
+  await switchBaseSystem(page, 'RSS')
   await openPlanner(page)
   await expect(modeButton(page, 'Advanced')).toHaveAttribute('aria-pressed', 'true')
   await expect(combo(page, 'Relay body')).toHaveText('Earth')
@@ -373,7 +375,7 @@ test('provides manual signal geometry entry when a custom pack has no reference 
 })
 
 test('keeps RSS local signals independent of the hidden DSN level', async ({ page }) => {
-  await page.getByRole('button', { name: 'RSS', exact: true }).click()
+  await switchBaseSystem(page, 'RSS')
   await openPlanner(page)
   await expect(modeButton(page, 'Basic')).toHaveAttribute('aria-pressed', 'true')
   await expect(combo(page, 'Radio setup')).toHaveText('RSS CommNet (without CBK)')

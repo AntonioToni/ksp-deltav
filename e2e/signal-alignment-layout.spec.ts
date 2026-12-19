@@ -1,3 +1,4 @@
+import { openLegacyCommnet } from './helpers/about'
 import { fillCustomPowerMetres, fillCustomRateBytes } from './helpers/customPower'
 import { expect, test, type Page } from '@playwright/test'
 
@@ -50,7 +51,7 @@ test('keeps Signals metric cards and graph stable through a full alignment sweep
   test.setTimeout(180000)
   await page.setViewportSize(testInfo.project.name === 'mobile' ? { width: 320, height: 568 } : { width: 1366, height: 768 })
   await page.goto('./')
-  await page.getByRole('button', { name: 'CommNet relay planner', exact: true }).click()
+  await openLegacyCommnet(page)
   const planner = page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })
   await planner.getByRole('tab', { name: 'Signals', exact: true }).click()
   const choose = async (field: string, option: string) => {

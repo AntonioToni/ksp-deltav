@@ -1,3 +1,4 @@
+import { managePlanetPacks } from './helpers/planetarySystem'
 import { expect, test, type Page } from '@playwright/test'
 import { opmKcalbelohPack, stockKcalbelohPack } from '../src/data/kcalbeloh'
 import { kcalbelohSystemViewId } from '../src/components/mapLayout'
@@ -29,7 +30,7 @@ test.afterEach(() => {
 })
 
 async function configuration(page: Page, name: string) {
-  await button(page, 'Planetary system, planet packs & add-ons').click()
+  await managePlanetPacks(page)
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: `Use ${name}`, exact: true }).click()

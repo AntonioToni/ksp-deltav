@@ -39,13 +39,11 @@ export default function WorkspaceNavigation({ route, suffix }: { route?: Route; 
         aria-label={label} aria-current={current ? 'page' : undefined} sx={{
           color: current ? 'primary.light' : 'text.secondary', fontSize: 14, fontWeight: 600, borderRadius: 1,
           minHeight: 44, minWidth: 44, px: { sm: 1.75, lg: 1.5, xl: 2 }, lineHeight: 1.2, whiteSpace: 'nowrap',
-          borderBottom: '2px solid', borderColor: current ? 'primary.main' : 'transparent',
           bgcolor: current ? surfaces.selected : undefined,
           '&:focus-visible': { outline: `2px solid ${surfaces.focus}`, outlineOffset: -3 },
           '&:hover': { bgcolor: surfaces.selected, color: 'text.primary' },
           [workspaceSheets]: {
             borderRadius: 0, flexDirection: 'column', fontSize: 12, px: 0, py: .75, gap: .375,
-            borderBottom: 0, boxShadow: current ? 'inset 0 2px currentColor' : undefined,
             '@media (min-width: 600px)': { flexDirection: 'row', fontSize: 14, gap: .75 },
             '@media (max-width: 359px)': { fontSize: 11 },
             '@media (max-height: 500px)': { py: 0 },

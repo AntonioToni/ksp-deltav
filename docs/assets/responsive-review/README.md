@@ -40,3 +40,5 @@ the [roadmap](../../V2_ROADMAP.md).
 ![Partial configuration](phone-partial.webp) ![Partial results](phone-results.webp)
 
 ![Short landscape](landscape.webp)
+
+[Final navigation and interface cleanup](cleanup/README.md)

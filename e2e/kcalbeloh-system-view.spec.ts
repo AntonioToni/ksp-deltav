@@ -1,3 +1,4 @@
+import { managePlanetPacks } from './helpers/planetarySystem'
 import { expect, test, type Page } from '@playwright/test'
 import { stockKcalbelohNoWormholesPack, stockKcalbelohPack } from '../src/data/kcalbeloh'
 import { createMapLayout, kcalbelohSystemViewId, packForMapRegion } from '../src/components/mapLayout'
@@ -39,7 +40,7 @@ test.beforeEach(async ({ page }) => {
 test.afterEach(() => expect(errors, 'Map views must not produce browser errors').toEqual([]))
 
 async function configuration(page: Page, name: string | RegExp) {
-  await button(page, 'Planetary system, planet packs & add-ons').click()
+  await managePlanetPacks(page)
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: `Use ${name}`, exact: true }).click()
@@ -280,7 +281,7 @@ test('keeps a cross-region route unavailable until its actual directional allowa
 
 test('supports the same overview for a renamed imported pack with wormholes disabled', async ({ page }) => {
   const custom = { ...stockKcalbelohNoWormholesPack, id: 'community-kcalbeloh-overview', name: 'Community Kcalbeloh overview' }
-  await button(page, 'Planetary system, planet packs & add-ons').click()
+  await managePlanetPacks(page)
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Custom packs', exact: true }).click()
   await manager.getByLabel('Import planet pack', { exact: true }).setInputFiles({

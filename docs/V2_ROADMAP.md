@@ -51,7 +51,11 @@ layouts, library, campaigns and live provider in their original rows.
 **07 evidence.** The [responsive layout contract](ARCHITECTURE.md#responsive-workspace-layout-pr-07)
 defines the shared header, bottom navigation, panel behaviors and visual
 conventions. Mission exercises the pinned desktop dock, compact mobile
-setup and replacement results panel. See the [review gallery](assets/responsive-review/README.md)
+setup and replacement results panel. The cleanup makes planetary configuration
+global, replaces decorative selection borders with surface fills, and keeps
+the legacy combined CommNet view under About. Preserve meaningful provenance
+and warnings while keeping recurring controls and workspace layouts usable.
+See the [review gallery](assets/responsive-review/README.md)
 and [interaction tests](../e2e/workspace-layout.spec.ts). Physical Safari
 and keyboard checks remain outstanding. Review the running preview and
 gallery before merging 07. Start 08 after merge.

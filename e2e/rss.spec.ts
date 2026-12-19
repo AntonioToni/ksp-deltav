@@ -1,3 +1,4 @@
+import { expectSystem, switchBaseSystem, planetarySystem, quickSystem } from './helpers/planetarySystem'
 import { openAbout } from './helpers/about'
 import { breakdownDisclosure, restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
@@ -6,7 +7,6 @@ import { rssPack } from '../src/data/rss'
 import { expectedMission, expectBreakdownPages } from './helpers/breakdownPages'
 
 const node = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
-const packButton = (page: Page, name: 'Stock' | 'OPM' | 'RSS') => page.getByRole('button', { name, exact: true })
 const maneuverList = (page: Page) => page.getByRole('list', { name: 'Maneuver breakdown' })
 
 let browserErrors: string[]
@@ -18,7 +18,7 @@ test.beforeEach(async ({ page }) => {
     if (message.type() === 'error') browserErrors.push(message.text())
   })
   await page.goto('./')
-  await expect(packButton(page, 'Stock')).toHaveAttribute('aria-pressed', 'true')
+  await expectSystem(page, 'Stock')
 })
 
 test.afterEach(() => {
@@ -34,15 +34,18 @@ async function addTwentyPercentReserve(page: Page) {
 }
 
 async function assertSettingsVisible(page: Page) {
-  for (const name of ['Stock', 'OPM', 'RSS'] as const) {
-    await expect(packButton(page, name)).toBeInViewport({ ratio: 1 })
-  }
+  const selector = planetarySystem(page)
+  await expect(selector).toBeInViewport({ ratio: 1 })
+  await selector.click()
+  for (const name of ['Stock', 'OPM', 'RSS']) await expect(quickSystem(page, name)).toBeInViewport({ ratio: 1 })
+  await page.keyboard.press('Escape')
+  await expect(selector).toBeFocused()
   await expect(missionMode(page)).toBeInViewport({ ratio: 1 })
   // MUI clips the accessible range input; the visible slider track must fit.
   await expect(page.locator('.MuiSlider-root')).toBeInViewport({ ratio: 1 })
   await expect(page.getByRole('button', { name: 'Clear route', exact: true })).toBeInViewport({ ratio: 1 })
   const bounds = await Promise.all([
-    ...(['Stock', 'OPM', 'RSS'] as const).map(name => packButton(page, name).boundingBox()),
+    selector.boundingBox(),
     missionMode(page).boundingBox(),
   ])
   for (let first = 0; first < bounds.length; first++) {
@@ -110,7 +113,7 @@ async function assertDetailsAboveDock(page: Page) {
 }
 
 test('budgets the sourced Earth–Moon mission and its directed return before adding reserve', async ({ page }) => {
-  await packButton(page, 'RSS').click()
+  await switchBaseSystem(page, 'RSS')
   await expect(missionModeButton(page, 'one-way')).toHaveAttribute('aria-pressed', 'true')
   await node(page, 'rss:earth:surface').click()
   await node(page, 'rss:moon:surface').click()
@@ -147,8 +150,8 @@ test('clears incompatible endpoints across RSS and Kerbol packs while retaining 
   await setBreakdown(page, true)
   for (const nextPack of ['RSS', 'Stock', 'RSS', 'OPM', 'RSS'] as const) {
     await restoreMissionControls(page)
-    await packButton(page, nextPack).click()
-    await expect(packButton(page, nextPack)).toHaveAttribute('aria-pressed', 'true')
+    await switchBaseSystem(page, nextPack)
+    await expectSystem(page, nextPack)
     await expect(page.getByRole('button', { name: 'Choose origin', exact: true })).toContainText('Select origin')
     await expect(page.getByRole('button', { name: 'Choose origin', exact: true })).toHaveAttribute('aria-pressed', 'true')
     await expect(page.getByRole('button', { name: 'Choose destination', exact: true })).toContainText('Select destination')
@@ -168,7 +171,7 @@ test('clears incompatible endpoints across RSS and Kerbol packs while retaining 
   }
   await restoreMissionControls(page)
   await page.getByRole('button', { name: 'Clear route', exact: true }).click()
-  await expect(packButton(page, 'RSS')).toHaveAttribute('aria-pressed', 'true')
+  await expectSystem(page, 'RSS')
   await expect(missionModeButton(page, 'round-trip')).toHaveAttribute('aria-pressed', 'true')
   await expect(breakdownDisclosure(page)).toHaveAttribute('aria-expanded', 'false')
   await expect(page.getByRole('slider', { name: 'Delta-V reserve', exact: true })).toHaveAttribute('aria-valuenow', '20')
@@ -176,7 +179,7 @@ test('clears incompatible endpoints across RSS and Kerbol packs while retaining 
 })
 
 test('retains the Earth RSS hub while offering direct alternatives and RSS-specific sources', async ({ page }) => {
-  await packButton(page, 'RSS').click()
+  await switchBaseSystem(page, 'RSS')
   await expect(node(page, 'rss:earth:encounter')).toHaveAttribute('aria-label', 'Earth encounter')
   await expect(page.locator('[data-node-id^="stock:"]')).toHaveCount(0)
   await expect(page.locator('[data-node-id^="opm:"]')).toHaveCount(0)
@@ -213,7 +216,7 @@ test('retains the Earth RSS hub while offering direct alternatives and RSS-speci
 
 test('makes every RSS state selectable while omitting gas-giant and solar landing states', async ({ page }, testInfo) => {
   test.setTimeout(120_000)
-  await packButton(page, 'RSS').click()
+  await switchBaseSystem(page, 'RSS')
   await expect(page.locator('[data-node-id]')).toHaveCount(rssPack.nodes.length)
   for (const name of ['Jupiter', 'Saturn', 'Uranus', 'Neptune']) {
     await expect(page.getByRole('button', { name: `${name} surface`, exact: true })).toHaveCount(0)
@@ -232,7 +235,7 @@ test('makes every RSS state selectable while omitting gas-giant and solar landin
 
 test('keeps a large RSS mission budget and reserve text visible at 320 pixels', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
-  await packButton(page, 'RSS').click()
+  await switchBaseSystem(page, 'RSS')
   await node(page, 'rss:venus:surface').click()
   await node(page, 'rss:io:surface').click()
   await missionModeButton(page, 'round-trip').click()
@@ -263,7 +266,7 @@ test('keeps a large RSS mission budget and reserve text visible at 320 pixels', 
 for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }]) {
   test(`fits the direct outer-moon RSS return leg above controls at ${viewport.width}×${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport)
-    await packButton(page, 'RSS').click()
+    await switchBaseSystem(page, 'RSS')
     await node(page, 'rss:rhea:surface').click()
     await node(page, 'rss:umbriel:surface').click()
     await missionModeButton(page, 'round-trip').click()
@@ -306,12 +309,12 @@ for (const viewport of [
   test(`fits RSS states, trip details, and all three pack selectors without scrolling at ${viewport.width}×${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport)
     if (viewport.width === 320) {
-      await packButton(page, 'OPM').click()
+      await switchBaseSystem(page, 'OPM')
       await assertSettingsVisible(page)
       const infoButton = page.getByRole('button', { name: 'More options', exact: true })
       await expect(infoButton).toBeInViewport({ ratio: 1 })
       const noticeBounds = await infoButton.boundingBox()
-      const packBounds = await page.getByRole('group', { name: 'Planet pack', exact: true }).boundingBox()
+      const packBounds = await planetarySystem(page).boundingBox()
       expect(noticeBounds).not.toBeNull()
       expect(packBounds).not.toBeNull()
       if (noticeBounds && packBounds) {
@@ -322,7 +325,7 @@ for (const viewport of [
       await expect(sources.getByText('Calculated estimates', { exact: true })).toBeInViewport({ ratio: 1 })
       await sources.getByRole('button', { name: 'Close', exact: true }).click()
     }
-    await packButton(page, 'RSS').click()
+    await switchBaseSystem(page, 'RSS')
     await assertRssFitsScreen(page)
     await node(page, 'rss:earth:surface').click()
     await node(page, 'rss:moon:surface').click()
@@ -338,7 +341,7 @@ for (const viewport of [
     await setBreakdown(page, false)
     await page.getByRole('button', { name: 'Clear route', exact: true }).click()
     await expect(missionModeButton(page, 'round-trip')).toHaveAttribute('aria-pressed', 'true')
-    await expect(packButton(page, 'RSS')).toHaveAttribute('aria-pressed', 'true')
+    await expectSystem(page, 'RSS')
     await assertRssFitsScreen(page)
   })
 }

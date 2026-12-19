@@ -1,3 +1,4 @@
+import { expectSystem, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { setBreakdown } from './helpers/breakdownDisclosure'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
@@ -34,7 +35,7 @@ test.afterEach(() => {
 })
 
 async function openAddons(page: Page) {
-  await button(page, 'Planetary system, planet packs & add-ons').click()
+  await managePlanetPacks(page)
   await manager(page).getByRole('tab', { name: 'Add-ons', exact: true }).click()
 }
 
@@ -152,8 +153,8 @@ test('keeps installation changes in a draft until a configuration is chosen', as
 test('retains disabled wormholes across Stock and OPM while RSS returns to its base dataset', async ({ page }) => {
   await useConfiguration(page)
   await plan(page, 'stock:kerbin:surface', 'stock:mun:surface')
-  await button(page, 'OPM').click()
-  await expect(button(page, 'OPM')).toHaveAttribute('aria-pressed', 'true')
+  await switchBaseSystem(page, 'OPM')
+  await expectSystem(page, 'OPM')
   await expect(total(page)).toHaveText('5,120 m/s')
   await view(page, 'All systems')
   await expect(page.locator('[data-node-id]')).toHaveCount(143)
@@ -161,15 +162,15 @@ test('retains disabled wormholes across Stock and OPM while RSS returns to its b
   await expect(wormholes(page)).not.toBeChecked()
   await expect(activeChoice(page)).toContainText('OPM + Kcalbeloh (wormholes off)')
   await manager(page).getByRole('button', { name: 'Done', exact: true }).click()
-  await button(page, 'Stock').click()
+  await switchBaseSystem(page, 'Stock')
   await view(page, 'All systems')
   await expect(page.locator('[data-node-id]')).toHaveCount(97)
   await expect(total(page)).toHaveText('5,120 m/s')
   await openAddons(page)
   await expect(wormholes(page)).not.toBeChecked()
   await manager(page).getByRole('button', { name: 'Done', exact: true }).click()
-  await button(page, 'RSS').click()
-  await expect(button(page, 'RSS')).toHaveAttribute('aria-pressed', 'true')
+  await switchBaseSystem(page, 'RSS')
+  await expectSystem(page, 'RSS')
   await expect(page.getByRole('combobox', { name: 'Map view', exact: true })).toHaveCount(0)
 })
 

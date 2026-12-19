@@ -230,11 +230,18 @@ The persistent shell groups the KSP Mission Planner brand, the five
 workspace anchors and the global planning actions. Anchors use native
 modifier clicks, browser history and `aria-current`. Network can use a
 short visual label while keeping its full accessible name, Network &
-Deployment. The global planetary system control opens the pack manager.
-Plans stays visible and More contains About and GitHub. Mission keeps its
-quick Stock, OPM and RSS switches, plus Landing & Capture and the CommNet
-launcher in the workspace action row. CommNet remains a compatibility
-route and dialog.
+Deployment. Every workspace offers the same planetary configuration menu.
+It identifies the complete active pack, offers quick changes between base
+systems, lists other built-in configurations and installed packs, and opens
+the pack manager. Quick base changes retain compatible add-ons and settings
+using the existing registry. The application lifecycle remains responsible
+for switching packs and reconciling working inputs.
+
+Plans stays visible. GitHub and About are direct icon actions from 1536 CSS
+px and use More at constrained widths. Landing & Capture stays in Mission.
+Network & Deployment and Signals are the primary communication workspaces.
+About links to the combined legacy planner at `/commnet`, preserving its
+dialog, direct-entry behavior and aliases.
 
 ### Space and breakpoints
 
@@ -283,13 +290,18 @@ whose content calls for them.
 Use the existing dark surface tokens for the map, shell and panels. Use
 divider borders to show the boundaries of adjacent surfaces. Set tabular
 numerals for aligned costs and totals, and reserve prominent cyan for
-current destinations, primary actions and important totals. Keep labels
+current destinations, primary actions and important totals. Indicate the
+selected destination, tab or segment with a restrained surface fill and
+foreground color. Reserve borders for structure, control outlines and
+keyboard focus. Omit decorative selection underlines. Keep labels
 short, use consistent 18–20 px action icons, and use compact spacing
 that leaves 44 px touch targets on mobile. Show a visible focus outline,
 and pair tooltips on abbreviated actions with accessible names. Keep
 frequently used controls in the workspace and put supporting actions in
 a menu or dialog. Use scrollable panels and progressive disclosure when
-their content benefits from them.
+their content benefits from them. Keep route descriptions off persistent
+action rows where the map already communicates the route. Retain source
+attribution, assumptions and actionable warnings in their relevant context.
 
 Keep display state transient. The planning lifecycle owns the store,
 incoming previews, installed packs and writes above these components.

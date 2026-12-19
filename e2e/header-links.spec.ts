@@ -1,4 +1,4 @@
-import { openAbout } from './helpers/about'
+import { openAbout, aboutEntry, openLegacyCommnet } from './helpers/about'
 import { expect, test } from '@playwright/test'
 
 for (const viewport of [
@@ -15,16 +15,19 @@ for (const viewport of [
     const header = page.getByRole('banner')
     const title = header.getByRole('heading', { name: 'KSP Mission Planner', exact: true })
     const more = header.getByRole('button', { name: 'More options' })
-    const github = page.getByRole('menuitem', { name: 'GitHub project (opens in a new tab)', exact: true })
+    const wide = viewport.width >= 1536
+    const github = page.getByRole(wide ? 'link' : 'menuitem', { name: 'GitHub project (opens in a new tab)', exact: true })
     const pack = header.getByRole('button', { name: 'Planetary system, planet packs & add-ons' })
     await expect(title).toBeVisible()
     expect(await title.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true)
     await expect(pack).toHaveText('Stock')
     await expect(header.getByRole('button', { name: 'Plans', exact: true })).toHaveText('Plans')
     await expect(header.getByText('GitHub')).toHaveCount(0)
-    await more.press('Enter')
-    await expect(page.getByRole('menu', { name: 'More options' })).toBeVisible()
-    for (const item of [github, page.getByRole('menuitem', { name: 'About' })]) {
+    if (!wide) {
+      await more.press('Enter')
+      await expect(page.getByRole('menu', { name: 'More options' })).toBeVisible()
+    } else await expect(more).toHaveCount(0)
+    for (const item of [github, page.getByRole(wide ? 'button' : 'menuitem', { name: 'About', exact: true })]) {
       await expect(item).toBeInViewport()
       await expect.poll(async () => (await item.boundingBox())?.height).toBeGreaterThanOrEqual(44)
     }
@@ -33,17 +36,18 @@ for (const viewport of [
     expect(await github.evaluate(element => ({ tag: element.tagName, rel: (element as HTMLAnchorElement).rel.split(/\s+/).sort() }))).toEqual({
       tag: 'A', rel: ['noopener', 'noreferrer'],
     })
-    await expect(github).toHaveText('GitHub')
+    if (!wide) await expect(github).toHaveText('GitHub')
     await github.focus()
     await expect(github).toBeFocused()
 
-    await page.keyboard.press('Escape')
-    await expect(more).toBeFocused()
+    if (!wide) {
+      await page.keyboard.press('Escape')
+      await expect(more).toBeFocused()
+    }
     const actions = page.getByRole('group', { name: 'Mission actions' })
     const controls = [
-      more, pack, header.getByRole('button', { name: 'Plans', exact: true }),
+      aboutEntry(page), pack, header.getByRole('button', { name: 'Plans', exact: true }),
       actions.getByRole('button', { name: 'Landing & Capture', exact: true }),
-      actions.getByRole('button', { name: 'CommNet relay planner', exact: true }),
     ]
     for (const control of controls) {
       const bounds = await control.boundingBox()
@@ -68,12 +72,13 @@ for (const viewport of [
       { button: 'Model assumptions and data sources', dialogName: 'About these estimates', closeName: 'Close' },
     ]) {
       if (dialogName === 'About these estimates') await openAbout(page)
+      else if (dialogName === 'CommNet relay planner') await openLegacyCommnet(page)
       else await actions.getByRole('button', { name: button, exact: true }).click()
       const dialog = page.getByRole('dialog', { name: dialogName, exact: true })
       await expect(dialog).toBeVisible()
       await dialog.getByRole('button', { name: closeName, exact: true }).click()
       await expect(dialog).toBeHidden()
-      if (dialogName === 'About these estimates') await expect(more).toBeFocused()
+      if (dialogName !== 'Landing & Capture') await expect(aboutEntry(page)).toBeFocused()
       await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
     }
 
@@ -84,6 +89,6 @@ for (const viewport of [
       scrollY: window.scrollY,
     }))
     expect(dimensions).toEqual({ width: viewport.width, height: viewport.height, scrollX: 0, scrollY: 0 })
-    await expect(more).toBeVisible()
+    await expect(aboutEntry(page)).toBeVisible()
   })
 }

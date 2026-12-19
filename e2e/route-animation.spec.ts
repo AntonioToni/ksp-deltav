@@ -1,3 +1,4 @@
+import { switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
@@ -206,13 +207,13 @@ test('removes moving highlights for an empty or cleared mission and when switchi
   await expect(flow(page)).toHaveCount(0)
   await expect(highlighted(page)).toHaveCount(0)
   await plan(page)
-  await page.getByRole('button', { name: 'RSS', exact: true }).click()
+  await switchBaseSystem(page, 'RSS')
   await expect(flow(page)).toHaveCount(0)
   await expect(total(page)).toHaveCount(0)
 })
 
 test('keeps regional animation runs separate across an off-screen Kcalbeloh stop', async ({ page }) => {
-  await page.getByRole('button', { name: 'Planetary system, planet packs & add-ons', exact: true }).click()
+  await managePlanetPacks(page)
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: 'Use Stock + Kcalbeloh', exact: true }).click()

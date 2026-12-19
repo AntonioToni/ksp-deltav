@@ -1,3 +1,5 @@
+import { switchBaseSystem } from './helpers/planetarySystem'
+import { openLegacyCommnet } from './helpers/about'
 import { expect, test, type Page } from '@playwright/test'
 import { openSignalSimulation } from './helpers/signalGeometry'
 
@@ -24,7 +26,7 @@ for (const viewport of [
     await expect(title).toBeInViewport({ ratio: 1 })
     expect(await title.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
     if (viewport.width < 600) {
-      for (const name of ['Landing & Capture', 'CommNet relay planner', 'Plans', 'More options', 'Zoom in', 'Fit map to view', 'Stops (0)', 'Clear route']) {
+      for (const name of ['Landing & Capture', 'Planetary system, planet packs & add-ons', 'Plans', 'More options', 'Zoom in', 'Fit map to view', 'Stops (0)', 'Clear route']) {
         const target = button(page, name)
         await expect(target).toBeInViewport({ ratio: 1 })
         const bounds = (await target.boundingBox())!
@@ -33,19 +35,19 @@ for (const viewport of [
         expect(bounds.height, name).toBeGreaterThanOrEqual(44)
         if (action) expect(bounds.height, name).toBe(44)
       }
-      const system = (await button(page, 'Stock').boundingBox())!
+      const trip = (await page.getByRole('group', { name: 'Mission mode' }).boundingBox())!
       const origin = (await button(page, 'Choose origin').boundingBox())!
       const reserve = (await page.getByText('Delta-V reserve', { exact: true }).boundingBox())!
       const stops = (await button(page, 'Stops (0)').boundingBox())!
-      expect(origin.y - system.y - system.height).toBeGreaterThanOrEqual(5)
+      expect(origin.y - trip.y - trip.height).toBeGreaterThanOrEqual(5)
       expect(reserve.y - origin.y - origin.height).toBeLessThan(19)
       expect(stops.y - reserve.y - reserve.height).toBeGreaterThanOrEqual(16)
       const breakdown = (await button(page, 'Show breakdown').boundingBox())!
       const configure = (await button(page, 'Collapse configuration').boundingBox())!
       expect(breakdown.y).toBeCloseTo(configure.y)
-      expect(breakdown.y + breakdown.height).toBeLessThanOrEqual(system.y)
+      expect(breakdown.y + breakdown.height).toBeLessThanOrEqual(trip.y)
     }
-    await button(page, 'CommNet relay planner').click()
+    await openLegacyCommnet(page)
     const dialog = planner(page)
     await expect(dialog).toBeInViewport({ ratio: 1 })
     const bounds = (await dialog.boundingBox())!
@@ -76,8 +78,8 @@ test('plans a mission by touch and inspects a relay path while resizing the phon
   test.setTimeout(90000)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('./')
-  await button(page, 'OPM').tap()
-  await button(page, 'Stock').tap()
+  await switchBaseSystem(page, 'OPM', 'tap')
+  await switchBaseSystem(page, 'Stock', 'tap')
   await button(page, 'Zoom in').tap()
   await button(page, 'Fit map to view').tap()
   await expect(button(page, 'Zoom out')).toBeDisabled()
@@ -99,7 +101,7 @@ test('plans a mission by touch and inspects a relay path while resizing the phon
   await button(page, 'Landing & Capture').tap()
   await expect(page.getByRole('dialog', { name: 'Landing & Capture' })).toBeInViewport()
   await page.keyboard.press('Escape')
-  await button(page, 'CommNet relay planner').tap()
+  await openLegacyCommnet(page, 'tap')
 
   const dialog = planner(page)
   const tapTab = (name: string) => dialog.getByRole('tab', { name, exact: true }).tap()

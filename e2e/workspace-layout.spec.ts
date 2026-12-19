@@ -1,3 +1,4 @@
+import { switchBaseSystem } from './helpers/planetarySystem'
 import { expect, test, type Page } from '@playwright/test'
 import { accessWorkingRecord as working } from './fixtures/workingRecords'
 
@@ -52,7 +53,7 @@ test('desktop dock stays pinned while the map and results use the full width', a
   await expect(page.getByTestId('route-total')).toHaveText('6,840 m/s')
   expect(await camera.evaluate(el => el === document.querySelector('[data-map-viewport]'))).toBe(true)
   expect(await working(page)).toEqual(before)
-  await button(page, 'OPM').click()
+  await switchBaseSystem(page, 'OPM')
   await expect(results(page)).toBeHidden()
   await expect(button(page, 'Choose origin')).toContainText('Kerbin')
 })

@@ -1,3 +1,5 @@
+import { managePlanetPacks } from './helpers/planetarySystem'
+import { aboutEntry, openLegacyCommnet } from './helpers/about'
 import { openRelayHelpTopic, preferAdvancedRelayMode } from './helpers/relayMode'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
@@ -16,7 +18,7 @@ test.beforeEach(async ({ page }) => {
   page.on('console', message => { if (message.type() === 'error') browserErrors.push(message.text()) })
   await preferAdvancedRelayMode(page)
   await page.goto('./')
-  await expect(button(page, 'CommNet relay planner')).toBeVisible()
+  await expect(aboutEntry(page)).toBeVisible()
 })
 
 test.afterEach(() => {
@@ -24,7 +26,7 @@ test.afterEach(() => {
 })
 
 async function configuration(page: Page, name = 'Stock + Kcalbeloh') {
-  await button(page, 'Planetary system, planet packs & add-ons').click()
+  await managePlanetPacks(page)
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: `Use ${name}`, exact: true }).click()
@@ -32,7 +34,7 @@ async function configuration(page: Page, name = 'Stock + Kcalbeloh') {
 }
 
 async function openPlanner(page: Page) {
-  await button(page, 'CommNet relay planner').click()
+  await openLegacyCommnet(page)
   await expect(planner(page)).toBeVisible()
 }
 
@@ -212,7 +214,7 @@ test('uses effective SOI floors and keeps automatic targets inside edited bounds
 
 test('still requires manual physics for an unrelated imported body', async ({ page }) => {
   const pack = JSON.parse(await readFile('docs/examples/custom-pack.json', 'utf8')) as PlanetPack
-  await button(page, 'Planetary system, planet packs & add-ons').click()
+  await managePlanetPacks(page)
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Custom packs', exact: true }).click()
   await manager.getByLabel('Import planet pack', { exact: true }).setInputFiles({ name: 'custom.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)) })

@@ -1,3 +1,4 @@
+import { switchBaseSystem } from './helpers/planetarySystem'
 import { restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
@@ -17,7 +18,7 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', error => browserErrors.push(error.message))
   page.on('console', message => { if (message.type() === 'error') browserErrors.push(message.text()) })
   await page.goto('./')
-  await button(page, 'RSS').click()
+  await switchBaseSystem(page, 'RSS')
 })
 
 test.afterEach(() => {
@@ -148,7 +149,7 @@ test('uses the destination moon branch without inserting unrelated Titan or Tita
 })
 
 test('does not turn an unrelated atmospheric option into an implicit Duna stop', async ({ page }) => {
-  await button(page, 'Stock').click()
+  await switchBaseSystem(page, 'Stock')
   await plan(page, 'stock:kerbin:surface', 'stock:dres:orbit')
   await expect(total(page)).toHaveText('6,240 m/s')
   await button(page, 'Landing & Capture').click()

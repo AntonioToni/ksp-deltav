@@ -2,8 +2,6 @@ import { lazy, useEffect, useRef, useState } from 'react'
 import { Box, Button, IconButton, Menu, MenuItem, Stack, Tooltip, Typography, useMediaQuery } from '@mui/material'
 import PlanningLifecycle, { type PlanningWorkspaceProps } from './app/PlanningLifecycle'
 import InfoOutlined from '@mui/icons-material/InfoOutlined'
-import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined'
-import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded'
 import FolderOutlined from '@mui/icons-material/FolderOutlined'
 import MoreVertRounded from '@mui/icons-material/MoreVertRounded'
 import GitHub from '@mui/icons-material/GitHub'
@@ -18,8 +16,9 @@ import { surfaces } from './theme'
 import { compactWorkspace, workspaceSheets } from './responsive'
 import { reconcileAtmosphericPlan } from './utils/atmosphericAssistance'
 import { productName, resolveRoute, routes } from './build/plannerRoutes'
-import { closeCommnet, useNavigation } from './app/navigation'
+import { closeCommnet, routeLink, useNavigation } from './app/navigation'
 import { useVisualViewport } from './app/useVisualViewport'
+import PlanetarySystemMenu from './app/PlanetarySystemMenu'
 import WorkspaceNavigation from './app/WorkspaceNavigation'
 import WorkspaceBoundary from './app/WorkspaceBoundary'
 import EstimateInfoDialog from './components/EstimateInfoDialog'
@@ -30,6 +29,10 @@ const Network = lazy(() => import('./workspaces/Network'))
 const Signals = lazy(() => import('./workspaces/Signals'))
 const Timeline = lazy(() => import('./workspaces/Timeline'))
 const Bodies = lazy(() => import('./workspaces/Bodies'))
+
+const projectUrl = 'https://github.com/AntonioToni/ksp-deltav'
+const projectLabel = 'GitHub project (opens in a new tab)'
+const infoAction = { width: 44, height: 44 } as const
 
 const headerAction = {
   minWidth: 44, minHeight: 44, px: { xs: .75, sm: 1.25 }, gap: .75, fontSize: { xs: 13, sm: 14 },
@@ -54,13 +57,15 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
   const [showPacks, setShowPacks] = useState(false)
   const [showAtmosphere, setShowAtmosphere] = useState(false)
   const relayClosing = useRef(false)
-  const relayLauncher = useRef<HTMLAnchorElement>(null)
+  const aboutEntry = useRef<HTMLButtonElement>(null)
   const [showAllowances, setShowAllowances] = useState(false)
   const [more, setMore] = useState<HTMLElement | null>(null)
   const shell = useVisualViewport()
   const compact = useMediaQuery(compactWorkspace)
+  const wideActions = useMediaQuery('(min-width: 1536px)')
   const navigation = <WorkspaceNavigation route={route} suffix={suffix} />
   const [about, setAbout] = useState(false)
+  const legacyLink = about ? routeLink('commnet', suffix) : undefined
   const [visitedCommnet, setVisitedCommnet] = useState(false)
   const [previous, setPrevious] = useState(route)
   // Hold a cold communication workspace until an incoming plan is resolved.
@@ -75,7 +80,8 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
     setAbout(false)
     setDeferred(previewing)
     if (!map) setVisitedCommnet(false)
-  } else if (deferred && !previewing) setDeferred(false)
+  } else if (wideActions && more) setMore(null)
+  else if (deferred && !previewing) setDeferred(false)
   else if (showRelays && !deferred && !visitedCommnet) setVisitedCommnet(true)
 
   useEffect(() => {
@@ -97,11 +103,11 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
     // MUI restores the opener normally. After the exit transition, provide a
     // target for direct entry or when a departing overlay owned the focus.
     queueMicrotask(() => {
-      const launcher = relayLauncher.current
+      const entry = aboutEntry.current
       const focused = document.activeElement
       relayClosing.current = false
-      if (resolveRoute(location.pathname) === 'commnet' || !launcher || launcher.closest('[aria-hidden="true"]')) return
-      if (!focused || focused === document.body || focused.closest('[aria-hidden="true"]')) launcher.focus()
+      if (resolveRoute(location.pathname) === 'commnet' || !entry || entry.closest('[aria-hidden="true"]')) return
+      if (!focused || focused === document.body || focused.closest('[aria-hidden="true"]')) entry.focus({ preventScroll: true })
     })
   }
 
@@ -156,30 +162,37 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
           </Stack>
           {!compact && navigation}
           <Stack direction="row" useFlexGap sx={{ alignItems: 'center', gap: { xs: .25, sm: .75 }, minWidth: 0, flexShrink: 0 }}>
-            <Button aria-label="Planetary system, planet packs & add-ons" aria-haspopup="dialog" aria-expanded={showPacks}
-              aria-description={pack.name} title={pack.name} onClick={() => setShowPacks(true)}
-              sx={{ ...headerAction, maxWidth: { xs: '27vw', sm: 178, xl: 230 }, border: '1px solid', borderColor: 'divider' }}>
-              <ExtensionOutlined sx={{ fontSize: 18, display: { xs: 'none', sm: 'block' } }} />
-              <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{pack.shortName ?? pack.name}</Box>
-              <ExpandMoreRounded sx={{ fontSize: 15, display: { xs: 'none', sm: 'block' } }} />
-            </Button>
+            <PlanetarySystemMenu key={route} pack={pack} availablePacks={availablePacks} onSelect={changePack}
+              onManage={() => setShowPacks(true)} />
             <Tooltip disableInteractive title="Manage &amp; Share plans">
               <Button id="map-plans" aria-label="Plans" aria-description="Manage &amp; Share plans" aria-haspopup="dialog"
                 onClick={openPlans} sx={{ ...headerAction, color: 'primary.light', bgcolor: surfaces.control }}>
                 <FolderOutlined sx={{ fontSize: 18 }} />Plans
               </Button>
             </Tooltip>
-            <Tooltip disableInteractive title="More options">
-              <IconButton aria-label="More options" aria-haspopup="menu" aria-expanded={!!more} aria-controls={more ? 'header-options' : undefined}
-                onClick={event => setMore(event.currentTarget)} sx={{ width: 44, height: 44 }}><MoreVertRounded sx={{ fontSize: 20 }} /></IconButton>
-            </Tooltip>
-            <Menu anchorEl={more} open={!!more} onClose={() => setMore(null)}
-              anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-              slotProps={{ list: { id: 'header-options', 'aria-label': 'More options', sx: { '& .MuiMenuItem-root': { minHeight: 44, gap: 1.25, fontSize: 14 } } } }}>
-              <MenuItem onClick={() => { setMore(null); setAbout(true) }}><InfoOutlined fontSize="small" />About</MenuItem>
-              <MenuItem component="a" href="https://github.com/AntonioToni/ksp-deltav" target="_blank" rel="noopener noreferrer"
-                aria-label="GitHub project (opens in a new tab)" onClick={() => setMore(null)}><GitHub fontSize="small" />GitHub</MenuItem>
-            </Menu>
+            {wideActions ? <>
+              <Tooltip disableInteractive title="GitHub">
+                <IconButton component="a" href={projectUrl} target="_blank" rel="noopener noreferrer"
+                  aria-label={projectLabel} sx={infoAction}><GitHub sx={{ fontSize: 20 }} /></IconButton>
+              </Tooltip>
+              <Tooltip disableInteractive title="About">
+                <IconButton ref={aboutEntry} aria-label="About" aria-haspopup="dialog" onClick={() => setAbout(true)}
+                  sx={infoAction}><InfoOutlined sx={{ fontSize: 20 }} /></IconButton>
+              </Tooltip>
+            </> : <>
+              <Tooltip disableInteractive title="More options">
+                <IconButton ref={aboutEntry} aria-label="More options" aria-haspopup="menu" aria-expanded={!!more}
+                  aria-controls={more ? 'header-options' : undefined} onClick={event => setMore(event.currentTarget)}
+                  sx={infoAction}><MoreVertRounded sx={{ fontSize: 20 }} /></IconButton>
+              </Tooltip>
+              <Menu anchorEl={more} open={!!more} onClose={() => setMore(null)}
+                anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+                slotProps={{ list: { id: 'header-options', 'aria-label': 'More options', sx: { '& .MuiMenuItem-root': { minHeight: 44, gap: 1.25, fontSize: 14 } } } }}>
+                <MenuItem onClick={() => { setMore(null); setAbout(true) }}><InfoOutlined fontSize="small" />About</MenuItem>
+                <MenuItem component="a" href={projectUrl} target="_blank" rel="noopener noreferrer"
+                  aria-label={projectLabel} onClick={() => setMore(null)}><GitHub fontSize="small" />GitHub</MenuItem>
+              </Menu>
+            </>}
           </Stack>
         </Box>
       </Box>
@@ -187,11 +200,10 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
       {map ? <>
         <WorkspaceBoundary>
           <Mission store={store} pack={pack} notice={notice} showRelays={showRelays}
-            isCustomPack={isCustomPack} changePack={changePack} showPacks={showPacks}
-            suffix={suffix} relayLauncher={relayLauncher}
+            isCustomPack={isCustomPack} showPacks={showPacks}
             showAllowances={showAllowances} setShowAllowances={setShowAllowances}
             showAtmosphere={showAtmosphere} setShowAtmosphere={setShowAtmosphere}
-            about={about} closeAbout={() => setAbout(false)} />
+            about={about} legacyLink={legacyLink} closeAbout={() => setAbout(false)} />
         </WorkspaceBoundary>
         {visitedCommnet && <WorkspaceBoundary>
           <RelayPlannerDialog key={pack.id} {...workspace} suffix={suffix} open={showRelays} onPlans={openPlans}
@@ -209,7 +221,7 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
         </WorkspaceBoundary>
         <EstimateInfoDialog open={about} initialSection="sources" pack={pack} customPack={isCustomPack}
           groups={[]} budget={null} notices={[]} warning={null} defaultReentry={false} atmosphericLanding={false}
-          idealCapture={false} sourcesOnly onClose={() => setAbout(false)} />
+          idealCapture={false} sourcesOnly legacyLink={legacyLink} onClose={() => setAbout(false)} />
         <ConnectionAllowancesDialog open={showAllowances} pack={pack} plan={connectionPlan}
           onApply={options => { setConnectionPlan(options); setShowAllowances(false) }} onClose={() => setShowAllowances(false)} />
       </Box>}

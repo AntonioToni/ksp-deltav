@@ -1,3 +1,4 @@
+import { planetarySystem, switchBaseSystem, manageOption } from './helpers/planetarySystem'
 import { expect, test } from '@playwright/test'
 
 const routes = [
@@ -15,7 +16,7 @@ for (const { name, from, to, count, budget } of routes) {
     await page.addStyleTag({ content: '#root > :first-child { padding-top: 24px; padding-bottom: 20px; }' })
     const button = (label: string) => page.getByRole('button', { name: label, exact: true })
     const activate = (element: ReturnType<typeof button>) => testInfo.project.use.hasTouch ? element.tap() : element.click()
-    await activate(button(name))
+    await switchBaseSystem(page, name, testInfo.project.use.hasTouch ? 'tap' : 'click')
     const map = page.locator('svg[data-map-presentation]')
     await expect(map).toHaveAttribute('data-map-presentation', 'branching')
     await expect(map.locator('[data-node-id]')).toHaveCount(count)
@@ -125,12 +126,13 @@ for (const { pack, home, destination, overview } of departures) {
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     const activate = (element: ReturnType<typeof button>) => testInfo.project.use.hasTouch ? element.tap() : element.click()
     if (overview) {
-      await activate(button('Planetary system, planet packs & add-ons'))
+      await activate(planetarySystem(page))
+      await activate(manageOption(page))
       await activate(page.getByRole('tab', { name: 'Add-ons' }))
       await activate(button(`Use ${pack}`))
       await activate(page.getByRole('combobox', { name: 'Map view' }))
       await activate(page.getByRole('option', { name: 'All systems', exact: true }))
-    } else await activate(button(pack))
+    } else await switchBaseSystem(page, pack, testInfo.project.use.hasTouch ? 'tap' : 'click')
 
     const map = page.locator('svg[data-map-presentation]')
     const state = (id: string) => map.locator(`[data-node-id="${id}"]`)

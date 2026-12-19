@@ -1,3 +1,5 @@
+import { aboutEntry } from './helpers/about'
+import { managePlanetPacks, planetarySystem } from './helpers/planetarySystem'
 import { breakdownDisclosure, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
@@ -42,7 +44,7 @@ async function centralControlsFit(page: Page) {
   const headerControls = [
     header.getByRole('heading', { name: 'KSP Mission Planner', exact: true }),
     header.getByRole('button', { name: 'Plans', exact: true }),
-    more,
+    aboutEntry(page), planetarySystem(page),
   ]
   const headerFrame = await bounds(header)
   for (const control of [
@@ -51,7 +53,7 @@ async function centralControlsFit(page: Page) {
     button(page, 'Budget assumptions'), button(page, /^Stops \(\d+\)$/),
     button(page, 'Clear route'), breakdownDisclosure(page),
     page.getByTestId('route-status'),
-    button(page, 'Landing & Capture'), button(page, 'CommNet relay planner'),
+    button(page, 'Landing & Capture'),
     ...headerControls,
   ]) {
     const box = await bounds(control)
@@ -149,7 +151,7 @@ test('keeps the centered controls usable on phone, landscape, and normal desktop
 test('keeps Kcalbeloh map-view controls within the central panel across system views', async ({ page }) => {
   await page.setViewportSize({ width: 6400, height: 1440 })
   await page.goto('./')
-  await button(page, 'Planetary system, planet packs & add-ons').click()
+  await managePlanetPacks(page)
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: 'Use Stock + Kcalbeloh', exact: true }).click()

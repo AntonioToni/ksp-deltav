@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
 import {
   Box, Button, IconButton, Slider, Stack, Tab, Tabs,
   ToggleButton, ToggleButtonGroup, Tooltip, Typography, useMediaQuery,
@@ -11,14 +11,13 @@ import AltRouteRounded from '@mui/icons-material/AltRouteRounded'
 import ChevronLeftRounded from '@mui/icons-material/ChevronLeftRounded'
 import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded'
 import ParaglidingRounded from '@mui/icons-material/ParaglidingRounded'
-import SatelliteAltRounded from '@mui/icons-material/SatelliteAltRounded'
 import AirRounded from '@mui/icons-material/AirRounded'
 import EditOutlined from '@mui/icons-material/EditOutlined'
 import { defaultMission } from '../planning/state'
 import type { PlanningStore } from '../planning/store'
 import { usePlanningSlice } from '../planning/usePlanningSlice'
 import { stockPack } from '../data/stock'
-import { builtInConfigurations, changeBaseConfiguration, getBasePackId, primaryPlanetPacks } from '../data/planetPacks'
+import { builtInConfigurations } from '../data/planetPacks'
 import DeltaVMap from '../components/DeltaVMap'
 import SpaceBackground from '../components/SpaceBackground'
 import StopsDialog from '../components/StopsDialog'
@@ -37,7 +36,6 @@ import { describeManeuverBasis, summarizeBudgetBasis } from '../utils/estimateBa
 import { referenceParkingStops } from '../utils/referenceParking'
 import { atmosphericRouteContexts } from '../utils/atmosphericContext'
 import { surfaces } from '../theme'
-import { routeLink } from '../app/navigation'
 import { atmosphericArrowColors, atmosphericArrowIcon, atmosphericArrowPath } from '../components/atmosphericArrowStyle'
 import { compactWorkspace, phone, phoneStyles, shortLandscape, workspaceSheets } from '../responsive'
 
@@ -85,21 +83,19 @@ interface Props {
   isCustomPack: boolean
   showRelays: boolean
   notice?: React.ReactNode
-  changePack: (id: string) => void
   showPacks: boolean
-  suffix: string
-  relayLauncher: Ref<HTMLAnchorElement>
   showAllowances: boolean
   setShowAllowances: (open: boolean) => void
   showAtmosphere: boolean
   setShowAtmosphere: (open: boolean) => void
   about: boolean
+  legacyLink?: ComponentProps<typeof EstimateInfoDialog>['legacyLink']
   closeAbout: () => void
 }
 
-export default function Mission({ store, pack, showRelays, isCustomPack, notice, changePack,
-  showPacks, suffix, relayLauncher, showAllowances, setShowAllowances, showAtmosphere, setShowAtmosphere,
-  about, closeAbout }: Props) {
+export default function Mission({ store, pack, showRelays, isCustomPack, notice,
+  showPacks, showAllowances, setShowAllowances, showAtmosphere, setShowAtmosphere,
+  about, legacyLink, closeAbout }: Props) {
   const [mission, fields, updateMission] = usePlanningSlice(store, 'mission', () => defaultMission(stockPack, true))
   const { connectionPlan, atmosphericPlan, startId, endId, waypointIds, redundancy, missionMode } = mission
   const { connectionPlan: setConnectionPlan, atmosphericPlan: setAtmosphericPlan,
@@ -344,18 +340,11 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
     setShowBreakdown(false)
   }
 
-  const routeFeatures = [
-    ...(hasLayover ? [layoverSummary]
-      : directTransferCount > 0 ? [`${directTransferCount} ${isCustomPack ? 'pack-supplied' : 'calculated'} direct transfer${directTransferCount === 1 ? '' : 's'}`] : []),
-    ...(usesLinkAllowances ? ['Includes your link allowances'] : []),
-  ]
   const status = selection === 'stop' ? `Select stop ${waypointIds.length + 1} on the map. Escape cancels.`
     : unavailableInterstellarNotice ?? (needsLinkAllowances ? 'Some connections need a Delta-V estimate.'
       : route?.status === 'invalid' || route?.status === 'unreachable' ? route.message
         : route?.status === 'success' && route.legs.length === 0 ? 'No maneuvers required.'
-          : route?.status === 'success'
-            ? routeFeatures.join(' · ')
-            : '')
+          : usesLinkAllowances ? 'Includes your link allowances' : '')
 
   const legNavigation = activeLeg && stages.length > 1 && <Stack direction="row" sx={{ alignItems: 'center', px: phoneBreakdown ? 0 : 1.5, gap: .5, borderBottom: phoneBreakdown ? 0 : '1px solid', borderColor: 'divider' }}>
     <IconButton aria-label="Previous stage" disabled={stageIndex === 0} onClick={() => { setBreakdownStage(stageIndex - 1); setBreakdownPage(0) }} sx={breakdownNavigation}><ChevronLeftRounded sx={{ fontSize: 22 }} /></IconButton>
@@ -436,15 +425,6 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
         </Button>
       </Tooltip>
     </Box>
-    <Tooltip disableInteractive title="CommNet relay planner">
-      <Button component="a" ref={relayLauncher} {...routeLink('commnet', suffix)} role="button" aria-label="CommNet relay planner"
-        aria-haspopup="dialog" aria-expanded={showRelays} sx={missionAction}
-        onKeyDown={event => { if (event.key === ' ') event.preventDefault() }}
-        onKeyUp={event => { if (event.key === ' ') { event.preventDefault(); event.currentTarget.click() } }}>
-        <SatelliteAltRounded sx={{ fontSize: 18 }} />
-        <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>Relays</Box>
-      </Button>
-    </Tooltip>
   </Stack>
 
   const controls = (
@@ -474,23 +454,14 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
         [portraitDock]: { rowGap: .625, pt: .25, pb: .375, gridTemplateRows: 'auto auto auto',
           gridTemplateAreas: '"selectors selectors" "mission mission" "options budget"' },
       }}>
-        <Box data-selectors='' sx={{ gridArea: 'selectors', display: 'grid', gridTemplateColumns: 'minmax(0, .78fr) minmax(0, 1fr)', gap: { xs: .75, sm: 1.5 }, width: '100%', maxWidth: 560, minWidth: 0, [phoneStyles]: { gridTemplateColumns: 'minmax(144px, .9fr) minmax(0, 1fr)' }, [desktopDock]: { alignSelf: 'end' } }}>
-          <Box sx={{ minWidth: 0 }}>
-            <Typography sx={{ mb: .375, fontSize: 12, lineHeight: 1.15, color: 'text.secondary', letterSpacing: '.06em', textTransform: 'uppercase', [isCustomPack ? '@media (max-height: 500px)' : compactBreakdown]: { display: 'none' } }}>Quick system</Typography>
-            <ToggleButtonGroup exclusive aria-label="Planet pack" value={isCustomPack ? null : getBasePackId(pack.id)} onChange={(_, value: string | null) => { if (value !== null) changePack(changeBaseConfiguration(pack.id, value)) }} sx={selectorGroupStyles}>
-              {primaryPlanetPacks.map(candidate => <Tooltip key={candidate.id} describeChild placement="top" disableInteractive title={<span>{candidate.name}</span>}>
-                <ToggleButton value={candidate.id}>{candidate.shortName ?? candidate.name}</ToggleButton>
-              </Tooltip>)}
-            </ToggleButtonGroup>
-          </Box>
-          <Box sx={{ minWidth: 0 }}>
-            <Typography sx={{ mb: .375, fontSize: 12, lineHeight: 1.15, color: 'text.secondary', letterSpacing: '.06em', textTransform: 'uppercase', [isCustomPack ? '@media (max-height: 500px)' : compactBreakdown]: { display: 'none' } }}>Trip</Typography>
-            <ToggleButtonGroup exclusive fullWidth aria-label="Mission mode" value={missionMode} onChange={(_, value: MissionMode | null) => { if (value !== null) { setMissionMode(value); resetDetails() } }} sx={{ ...selectorGroupStyles, '@media (max-width: 1199px)': { '& [aria-hidden]': { display: 'none' }, '& .MuiToggleButton-root': { gap: 0 } }, '@media (max-width: 359px)': { '& .MuiToggleButton-root': { fontSize: 12 } } }}>
+        <Box sx={{ gridArea: 'selectors', width: '100%', maxWidth: 320, minWidth: 0,
+          [desktopDock]: { alignSelf: 'end' } }}>
+          <Typography sx={{ mb: .375, fontSize: 12, lineHeight: 1.15, color: 'text.secondary', letterSpacing: '.06em', textTransform: 'uppercase', [isCustomPack ? '@media (max-height: 500px)' : compactBreakdown]: { display: 'none' } }}>Trip</Typography>
+          <ToggleButtonGroup exclusive fullWidth aria-label="Mission mode" value={missionMode} onChange={(_, value: MissionMode | null) => { if (value !== null) { setMissionMode(value); resetDetails() } }} sx={{ ...selectorGroupStyles, '@media (max-width: 1199px)': { '& [aria-hidden]': { display: 'none' }, '& .MuiToggleButton-root': { gap: 0 } }, '@media (max-width: 359px)': { '& .MuiToggleButton-root': { fontSize: 12 } } }}>
             <ToggleButton value="one-way"><Box component="span" aria-hidden="true" sx={{ fontSize: 17, lineHeight: 1 }}>→</Box>One way</ToggleButton>
             <ToggleButton value="round-trip"><Box component="span" aria-hidden="true" sx={{ fontSize: 17, lineHeight: 1 }}>⇄</Box>Round trip</ToggleButton>
             <ToggleButton value="return-only"><Box component="span" aria-hidden="true" sx={{ fontSize: 17, lineHeight: 1 }}>←</Box>Return only</ToggleButton>
-            </ToggleButtonGroup>
-          </Box>
+          </ToggleButtonGroup>
         </Box>
         <Box sx={{ gridArea: 'mission', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 30px minmax(0, 1fr)', gap: .5, alignItems: 'center', minWidth: 0, [phoneStyles]: { gridTemplateColumns: 'minmax(0, 1fr) 44px minmax(0, 1fr)' } }}>
           {(['start', 'end'] as const).map((endpoint, index) => {
@@ -658,7 +629,7 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
 
       <AtmosphereDialog open={showAtmosphere} pack={pack} plan={atmosphericPlan} isBuiltIn={!isCustomPack} initialBodyId={atmosphereBodyId} onApply={options => { setAtmosphericPlan(options); setShowAtmosphere(false); setAtmosphereBodyId(null); resetDetails() }} onClose={() => { setShowAtmosphere(false); setAtmosphereBodyId(null) }} />
 
-      <EstimateInfoDialog open={showInfo || about} initialSection={about ? 'sources' : infoSection} pack={pack} customPack={isCustomPack} groups={basisGroups} budget={budget} notices={estimateNotices} warning={unavailableInterstellarNotice} defaultReentry={defaultReentry} atmosphericLanding={atmosphericLanding} idealCapture={idealCapture} onClose={() => { setShowInfo(false); closeAbout() }} />
+      <EstimateInfoDialog legacyLink={legacyLink} open={showInfo || about} initialSection={about ? 'sources' : infoSection} pack={pack} customPack={isCustomPack} groups={basisGroups} budget={budget} notices={estimateNotices} warning={unavailableInterstellarNotice} defaultReentry={defaultReentry} atmosphericLanding={atmosphericLanding} idealCapture={idealCapture} onClose={() => { setShowInfo(false); closeAbout() }} />
     </>
   )
 }

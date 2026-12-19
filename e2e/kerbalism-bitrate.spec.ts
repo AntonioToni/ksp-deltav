@@ -1,3 +1,4 @@
+import { aboutEntry, openLegacyCommnet } from './helpers/about'
 import { fillCustomPowerMetres, fillCustomRateBytes } from './helpers/customPower'
 import { customNetworkField, openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
 import { preferAdvancedRelayMode } from './helpers/relayMode'
@@ -6,7 +7,6 @@ import { selectDuringMenuTransition } from './helpers/stationaryMenu'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 const kerbalism = 'Kerbalism + CommNet'
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const planner = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })
 const combo = (page: Page, name: string) => /^Antenna [AB]$/.test(name)
   ? planner(page).locator(`[data-signal-endpoint-config="${name.at(-1)!.toLowerCase()}"]`).getByRole('combobox')
@@ -23,7 +23,7 @@ test.beforeEach(async ({ page }) => {
   page.on('console', message => { if (message.type() === 'error') browserErrors.push(message.text()) })
   await preferAdvancedRelayMode(page)
   await page.goto('./')
-  await expect(button(page, 'CommNet relay planner')).toBeVisible()
+  await expect(aboutEntry(page)).toBeVisible()
 })
 
 test.afterEach(() => {
@@ -31,7 +31,7 @@ test.afterEach(() => {
 })
 
 async function openPlanner(page: Page) {
-  await button(page, 'CommNet relay planner').click()
+  await openLegacyCommnet(page)
   await expect(planner(page)).toBeVisible()
 }
 

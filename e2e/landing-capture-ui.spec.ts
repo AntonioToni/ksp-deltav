@@ -1,3 +1,4 @@
+import { switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { stockPack } from '../src/data/stock'
@@ -70,7 +71,7 @@ test('preserves an explicit Kerbin opt-out across maps and discards changes made
   await chooseLandingMethod(page, 'Kerbin', 'reference')
   await apply(page)
   await expect(total(page)).toHaveText('10,240 m/s')
-  await button(page, 'OPM').click()
+  await switchBaseSystem(page, 'OPM')
   await expect(total(page)).toHaveText('10,240 m/s')
   await openAtmosphere(page, 'Kerbin')
   await expect(landingMethod(page, 'reference')).toBeChecked()
@@ -85,7 +86,7 @@ test('preserves an explicit Kerbin opt-out across maps and discards changes made
   await chooseLandingMethod(page, 'Kerbin', 'atmospheric')
   await apply(page)
   await expect(total(page)).toHaveText('6,840 m/s')
-  await button(page, 'Stock').click()
+  await switchBaseSystem(page, 'Stock')
   await expect(total(page)).toHaveText('6,840 m/s')
   await openAtmosphere(page, 'Kerbin')
   await expect(landingMethod(page, 'atmospheric')).toBeChecked()
@@ -223,7 +224,7 @@ test('keeps narrow-screen footer actions clickable while reset tooltips are visi
 })
 
 test('restores RSS and imported-pack reference budgets without adding the Kerbin default', async ({ page }) => {
-  await button(page, 'RSS').click()
+  await switchBaseSystem(page, 'RSS')
   await plan(page, 'rss:earth:orbit', 'rss:earth:surface')
   await openAtmosphere(page, 'Earth')
   await setCustomLanding(page, 'Earth', '200')
@@ -237,7 +238,7 @@ test('restores RSS and imported-pack reference budgets without adding the Kerbin
   await expect(atmosphereButton(page)).toHaveAttribute('data-assistance-state', 'off')
 
   const custom = { ...stockPack, id: 'custom:landing-methods', name: 'Imported landing methods' }
-  await button(page, 'Planetary system, planet packs & add-ons').click()
+  await managePlanetPacks(page)
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Custom packs', exact: true }).click()
   await manager.getByLabel('Import planet pack', { exact: true }).setInputFiles({ name: 'landing-methods.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(custom)) })

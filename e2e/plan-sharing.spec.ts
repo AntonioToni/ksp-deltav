@@ -1,3 +1,5 @@
+import { managePlanetPacks } from './helpers/planetarySystem'
+import { openLegacyCommnet } from './helpers/about'
 import { expect, test, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { gunzipSync } from 'node:zlib'
@@ -230,7 +232,7 @@ test('blocks a stale working replacement even without tab notifications', async 
 test('accepts custom files only after explicit installation and protects incompatible copies', async ({ page }) => {
   const pack = JSON.parse(await readFile('docs/examples/custom-pack.json', 'utf8'))
   await page.goto('./')
-  await click(page, 'Planetary system, planet packs & add-ons')
+  await managePlanetPacks(page)
   await page.getByLabel('Import planet pack').setInputFiles('docs/examples/custom-pack.json')
   await click(page, 'Use ' + pack.name)
   await click(page, 'Plans')
@@ -400,7 +402,7 @@ test('previews ordered custom stops and long names with fallback icons and a rea
   const name = 'Haven'.repeat(15)
   pack.bodies[1].name = name
   await page.goto('./')
-  await click(page, 'Planetary system, planet packs & add-ons')
+  await managePlanetPacks(page)
   await page.getByLabel('Import planet pack').setInputFiles({
     name: 'long.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)),
   })
@@ -471,7 +473,7 @@ for (const [includeMission, includeNetwork, includeSignals, transport] of [
     await expect.poll(async () => !!(await working(page))?.draft.inputs.signals).toBe(includeSignals)
     if (includeMission) {
       await expect(button(page, 'Close relay planner')).toBeHidden()
-      await click(page, 'CommNet relay planner')
+      await openLegacyCommnet(page)
     } else {
       const selected = page.getByTestId(includeNetwork ? 'relay-period' : 'interplanetary-planner')
       await expect(selected).toBeVisible()

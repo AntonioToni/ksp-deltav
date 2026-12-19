@@ -64,7 +64,15 @@ export const theme = createTheme({
     } },
     MuiDialog: { styleOverrides: { paper: { borderRadius: 14 } } },
     MuiMenuItem: { styleOverrides: {
-      root: { [phoneStyles]: { minHeight: 44 }, '&.Mui-selected': { backgroundColor: surfaces.selected, boxShadow: 'inset 2px 0 #72c7f0' } },
+      root: { [phoneStyles]: { minHeight: 44 }, '&.Mui-selected': { backgroundColor: surfaces.selected } },
+    } },
+    MuiTabs: { styleOverrides: { indicator: { display: 'none' } } },
+    MuiTab: { styleOverrides: {
+      root: ({ theme }) => ({
+        borderRadius: 6,
+        '&.Mui-selected': { backgroundColor: surfaces.selected, color: theme.palette.primary.light },
+        '&.Mui-focusVisible': { ...focus, outlineOffset: -3 },
+      }),
     } },
     MuiButtonBase: { styleOverrides: {
       root: { '&.Mui-focusVisible': { ...focus, zIndex: 1 }, '@media (prefers-reduced-motion: reduce)': { transition: 'none' } },

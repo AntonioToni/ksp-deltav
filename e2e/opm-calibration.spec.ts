@@ -1,3 +1,4 @@
+import { switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { openAbout } from './helpers/about'
 import { restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { readFile } from 'node:fs/promises'
@@ -18,7 +19,7 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', error => browserErrors.push(error.message))
   page.on('console', message => { if (message.type() === 'error') browserErrors.push(message.text()) })
   await page.goto('./')
-  await button(page, 'OPM').click()
+  await switchBaseSystem(page, 'OPM')
 })
 
 test.afterEach(() => {
@@ -115,7 +116,7 @@ test('applies optional atmospheric choices to modern captures without discountin
 test('exports modern source costs independently of assistance and preserves the requested Stock Eeloo itinerary', async ({ page }) => {
   await plan(page, 'stock:kerbin:surface', 'opm:tekto:surface')
   await idealTektoArrival(page)
-  await button(page, 'Planetary system, planet packs & add-ons').click()
+  await managePlanetPacks(page)
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   const downloading = page.waitForEvent('download')
   await manager.getByRole('button', { name: 'Export current pack', exact: true }).click()
@@ -129,7 +130,7 @@ test('exports modern source costs independently of assistance and preserves the 
   expect(pack.maneuvers.find(edge => edge.id === 'opm:tekto:orbit->opm:tekto:surface')?.deltaV).toBe(2600)
   expect(pack.maneuvers.filter(edge => edge.sourceId === 'kowgan-opm-1.8.1')).toHaveLength(4)
   await manager.getByRole('button', { name: 'Done', exact: true }).click()
-  await button(page, 'Stock').click()
+  await switchBaseSystem(page, 'Stock')
   await button(page, 'Clear route').click()
   await plan(page, 'stock:kerbin:surface', 'stock:eeloo:surface')
   await expect(total(page)).toHaveText('7,460 m/s')

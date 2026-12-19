@@ -1,3 +1,4 @@
+import { expectSystem, switchBaseSystem } from './helpers/planetarySystem'
 import { restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
@@ -20,8 +21,8 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', error => browserErrors.push(error.message))
   page.on('console', message => { if (message.type() === 'error') browserErrors.push(message.text()) })
   await page.goto('./')
-  await button(page, 'RSS').click()
-  await expect(button(page, 'RSS')).toHaveAttribute('aria-pressed', 'true')
+  await switchBaseSystem(page, 'RSS')
+  await expectSystem(page, 'RSS')
 })
 
 test.afterEach(() => {

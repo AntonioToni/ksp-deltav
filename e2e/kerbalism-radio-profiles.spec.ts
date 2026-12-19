@@ -1,3 +1,4 @@
+import { aboutEntry, openLegacyCommnet } from './helpers/about'
 import { equivalentMetres, fillCustomPowerMetres } from './helpers/customPower'
 import { openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
 import { exactPower } from './helpers/antennaArray'
@@ -14,7 +15,6 @@ const profiles = [
   { id: 'rss-kerbalism', name: kerbalismRss },
   { id: 'rss-cbk-kerbalism', name: kerbalismCbk },
 ] as const
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const planner = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })
 const panel = (page: Page) => planner(page).getByRole('tabpanel')
 const combo = (page: Page, name: string) => /^Antenna [AB]$/.test(name)
@@ -31,7 +31,7 @@ test.beforeEach(async ({ page }) => {
   page.on('console', message => { if (message.type() === 'error') browserErrors.push(message.text()) })
   await preferAdvancedRelayMode(page)
   await page.goto('./')
-  await expect(button(page, 'CommNet relay planner')).toBeVisible()
+  await expect(aboutEntry(page)).toBeVisible()
 })
 
 test.afterEach(() => {
@@ -39,7 +39,7 @@ test.afterEach(() => {
 })
 
 async function openPlanner(page: Page) {
-  await button(page, 'CommNet relay planner').click()
+  await openLegacyCommnet(page)
   await expect(planner(page)).toBeVisible()
 }
 
@@ -359,15 +359,15 @@ test('keeps the selected Kerbalism profile and local drafts through tabs and reo
   await planner(page).getByRole('button', { name: 'Close', exact: true }).click()
   await expect(page.getByTestId('route-total')).toHaveText(missionTotal!)
   await expect(missionModeButton(page, 'round-trip')).toHaveAttribute('aria-pressed', 'true')
-  await button(page, 'CommNet relay planner').focus()
-  await button(page, 'CommNet relay planner').press('Enter')
+
+  await openLegacyCommnet(page, 'keyboard')
   await expect(planner(page).getByRole('tab', { name: 'Signals', exact: true })).toHaveAttribute('aria-selected', 'true')
   await expect(combo(page, 'Radio setup')).toHaveText(kerbalismRss)
   await expect(combo(page, 'Antenna A')).toHaveText('Communotron 8')
   await expect(metric(page, 'signal-range')).toHaveText(range!)
   await page.keyboard.press('Escape')
   await expect(planner(page)).not.toBeVisible()
-  await expect(button(page, 'CommNet relay planner')).toBeFocused()
+  await expect(aboutEntry(page)).toBeFocused()
 })
 
 test('labels Kerbalism stock and RSS Normal occlusion from the selected radio preset', async ({ page }) => {
