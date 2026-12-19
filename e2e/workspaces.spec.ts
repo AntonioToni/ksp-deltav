@@ -123,28 +123,31 @@ test('a Network edit is protected from a competing tab on Timeline', async ({ pa
   await second.close()
 })
 
-for (const [width, height] of [[320, 568], [667, 375], [768, 1024], [1440, 900]] as const) {
+for (const [width, height] of [
+  [320, 568], [375, 812], [390, 844], [430, 932], [667, 375], [844, 390],
+  [768, 1024], [1024, 768], [1280, 720], [1440, 900], [1920, 1080],
+] as const) {
   test(`workspace links and content fit ${width}×${height}`, async ({ page, hasTouch }) => {
     await page.setViewportSize({ width, height })
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('/')
-    const menu = width < 400 || height < 500
-    const navigationTarget = menu ? page.getByRole('button', { name: 'Switch workspace' }) : link(page, 'mission')
+    const navigationTarget = link(page, 'mission')
+    await expect(nav(page).getByRole('link')).toHaveCount(5)
     await expect(navigationTarget).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
     const startX = (await navigationTarget.boundingBox())!.x
     for (const id of workspaces) {
-      if (menu) await page.getByRole('button', { name: 'Switch workspace' }).click()
-      const target = menu ? page.getByRole('menuitem', { name: routes[id].label, exact: true }) : link(page, id)
+      const target = link(page, id)
+      await expect(target).toHaveAttribute('href', routes[id].path)
+      expect((await target.boundingBox())!.width).toBeGreaterThanOrEqual(44)
       await expect(target).toBeInViewport({ ratio: 1 })
       expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44)
       if (hasTouch) await target.tap()
       else await target.click()
-      if (menu) await expect(page.getByRole('button', { name: 'Switch workspace' })).toContainText(routes[id].label.split(' ')[0]!)
-      else await expect(target).toHaveAttribute('aria-current', 'page')
+      await expect(target).toHaveAttribute('aria-current', 'page')
       await expect(content(page, id)).toBeVisible()
       expect((await navigationTarget.boundingBox())!.x).toBeCloseTo(startX, 0)
-      expect(await page.evaluate(() => [...document.querySelectorAll('html,header,nav,main,main .MuiDialogContent-root')]
+      expect(await page.evaluate(() => [...document.querySelectorAll('html,header,nav,main,footer,[data-configuration],main .MuiDialogContent-root')]
         .every(el => el.scrollWidth <= el.clientWidth + 1))).toBe(true)
     }
   })

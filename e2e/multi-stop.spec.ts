@@ -1,11 +1,11 @@
-import { breakdownDisclosure, setBreakdown } from './helpers/breakdownDisclosure'
+import { switchBaseSystem, planetarySystem, quickSystem } from './helpers/planetarySystem'
+import { breakdownDisclosure, restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
 import { opmPack } from '../src/data/opm'
 import { expectedMission, expectBreakdownPages } from './helpers/breakdownPages'
 
 const state = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
-const pack = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })
 const editStops = (page: Page) => page.getByRole('button', { name: /^Stops \(\d+\)$/ })
 const editor = (page: Page) => page.getByRole('dialog', { name: /^Mission stops\b/ })
 const stopRows = (page: Page) => editor(page).getByRole('list', { name: 'Mission stops', exact: true }).getByRole('listitem')
@@ -52,11 +52,14 @@ async function finishEditing(page: Page) {
 }
 
 async function reserve(page: Page, percentage: 20 | 100) {
+  const reopen = await breakdownDisclosure(page).getAttribute('aria-expanded') === 'true' && await page.locator('[data-configuration]').isHidden()
+  await restoreMissionControls(page)
   const slider = page.getByRole('slider', { name: 'Delta-V reserve', exact: true })
   await slider.focus()
   await slider.press(percentage === 100 ? 'End' : 'Home')
   if (percentage === 20) for (let index = 0; index < 4; index++) await slider.press('ArrowRight')
   await expect(slider).toHaveAttribute('aria-valuenow', String(percentage))
+  if (reopen) await setBreakdown(page, true)
 }
 
 async function expectStage(page: Page, position: string, start: string, end: string, cost?: string) {
@@ -115,8 +118,10 @@ test('visits the Mun before Minmus and budgets each stage and the complete round
   await expectStage(page, 'Leg 2 of 2', 'Mun surface', 'Minmus surface', '1,090')
   await expect(nextStage(page)).toBeDisabled()
 
+  await restoreMissionControls(page)
   await missionModeButton(page, 'round-trip').click()
   await expect(page.getByTestId('route-total')).toHaveText('9,020 m/s')
+  await setBreakdown(page, true)
   await expectStage(page, 'Leg 1 of 2', 'Kerbin surface', 'Mun surface', '5,120')
   await page.getByRole('tab', { name: 'Return', exact: true }).click()
   await expectStage(page, 'Leg 1 of 2', 'Minmus surface', 'Mun surface', '1,090')
@@ -134,7 +139,7 @@ for (const mission of [
   { pack: 'RSS', start: 'rss:earth:surface', end: 'rss:moon:surface', home: 'Earth surface', stop: 'Earth low orbit', target: 'Moon surface', base: '14,660', first: '9,000', second: '5,660', returnSecond: '5,660', returnFirst: '9,000', reserved: '17,592' },
 ]) {
   test(`splits the sourced ${mission.pack} budget at a stop and reverses its stage order`, async ({ page }) => {
-    await pack(page, mission.pack).click()
+    await switchBaseSystem(page, mission.pack)
     await plan(page, mission.start, mission.end)
     await openEditor(page)
     await addStop(page, mission.stop)
@@ -144,7 +149,9 @@ for (const mission of [
     await expectStage(page, 'Leg 1 of 2', mission.home, mission.stop, mission.first)
     await nextStage(page).click()
     await expectStage(page, 'Leg 2 of 2', mission.stop, mission.target, mission.second)
+    await restoreMissionControls(page)
     await missionModeButton(page, 'return-only').click()
+    await setBreakdown(page, true)
     await expectStage(page, 'Leg 1 of 2', mission.target, mission.stop, mission.returnSecond)
     await nextStage(page).click()
     await expectStage(page, 'Leg 2 of 2', mission.stop, mission.home, mission.returnFirst)
@@ -203,6 +210,8 @@ test('adds stops from the map and cancels a map pick without changing the select
   await expect(editor(page)).toBeVisible()
   await expect(stopRows(page)).toHaveCount(0)
   await editor(page).getByRole('button', { name: 'Select stop on map', exact: true }).click()
+  await expect(editor(page)).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Cancel stop selection', exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(editor(page)).toBeVisible()
   await expect(stopRows(page)).toHaveCount(0)
@@ -217,7 +226,7 @@ test('adds stops from the map and cancels a map pick without changing the select
 })
 
 test('retains supported stops across packs, drops unavailable stops, and clears them with the mission', async ({ page }) => {
-  await pack(page, 'OPM').click()
+  await switchBaseSystem(page, 'OPM')
   await plan(page, 'stock:kerbin:surface', 'stock:minmus:surface')
   await openEditor(page)
   await addStop(page, 'Mun surface')
@@ -225,13 +234,13 @@ test('retains supported stops across packs, drops unavailable stops, and clears 
   await finishEditing(page)
   await missionModeButton(page, 'return-only').click()
   await reserve(page, 20)
-  await pack(page, 'Stock').click()
+  await switchBaseSystem(page, 'Stock')
   await openEditor(page)
   await expect(stopRows(page)).toHaveCount(1)
   await expect(stopRows(page)).toContainText(['Mun surface'])
   await finishEditing(page)
   await expect(page.getByTestId('route-total')).toHaveText('3,372 m/s')
-  await pack(page, 'RSS').click()
+  await switchBaseSystem(page, 'RSS')
   await openEditor(page)
   await expect(stopRows(page)).toHaveCount(0)
   await addStop(page, 'Earth low orbit')
@@ -277,7 +286,10 @@ for (const viewport of [
     await addStop(page, 'Mun surface')
     await finishEditing(page)
     await expect(page.getByTestId('route-total')).toHaveText('6,210 m/s')
-    for (const name of ['Stock', 'OPM', 'RSS']) await expectOnScreen(pack(page, name), page)
+    await expectOnScreen(planetarySystem(page), page)
+    await planetarySystem(page).click()
+    for (const name of ['Stock', 'OPM', 'RSS']) await expectOnScreen(quickSystem(page, name), page)
+    await page.keyboard.press('Escape')
     for (const mode of ['one-way', 'round-trip', 'return-only'] as const) await expectOnScreen(missionModeButton(page, mode), page)
     await expectOnScreen(editStops(page), page)
     await expectOnScreen(page.getByRole('button', { name: 'Clear route', exact: true }), page)
@@ -297,7 +309,7 @@ for (const viewport of [
 for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }]) {
   test(`pages a long OPM journey separately from a zero-length stop at ${viewport.width}×${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport)
-    await pack(page, 'OPM').click()
+    await switchBaseSystem(page, 'OPM')
     await plan(page, 'stock:mun:surface', 'opm:tal:surface')
     await openEditor(page)
     await addStop(page, 'Mun surface')
@@ -324,6 +336,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }
     await expectStage(page, 'Leg 1 of 2', 'Tal surface', 'Mun surface')
     await expect(page.getByTestId('maneuver-position')).toHaveText(`1–${pageSize} of 12`)
     await expect(page.getByTestId('route-total')).toHaveText('29,692 m/s')
+    await restoreMissionControls(page)
     await expectOnScreen(editStops(page), page)
     await expectPageFits(page)
   })

@@ -1,4 +1,5 @@
-import { openAbout } from './helpers/about'
+import { managePlanetPacks, planetarySystem } from './helpers/planetarySystem'
+import { openAbout, aboutEntry, openLegacyCommnet } from './helpers/about'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import type { PlanetPack } from '../src/types/planner'
@@ -23,7 +24,7 @@ test.afterEach(() => expect(pageErrors, 'The deployed application should not thr
 async function loadPlanner(page: Page) {
   await page.goto('./')
   await expect(page.getByRole('heading', { name: 'KSP Mission Planner', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'CommNet relay planner', exact: true })).toBeVisible()
+  await expect(aboutEntry(page)).toBeVisible()
 }
 
 function storagePack(id: string, name: string): PlanetPack {
@@ -137,15 +138,15 @@ test('keeps mission planning, header controls, preview identification and relay 
   }
   await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
   for (const control of [
-    header.getByRole('button', { name: 'Landing & Capture', exact: true }),
-    header.getByRole('button', { name: 'CommNet relay planner', exact: true }),
+    page.getByRole('button', { name: 'Landing & Capture', exact: true }),
+    planetarySystem(page),
     header.getByRole('button', { name: 'Plans', exact: true }),
-    page.viewportSize()!.width < 600 ? header.getByRole('button', { name: 'More options' }) : header.getByRole('link', { name: 'GitHub project (opens in a new tab)', exact: true }),
+    aboutEntry(page),
     ...(preview ? [badge] : []),
   ]) {
     await expect(control).toBeInViewport({ ratio: .99999 })
   }
-  await header.getByRole('button', { name: 'CommNet relay planner', exact: true }).click()
+  await openLegacyCommnet(page)
   await expect(relayDialog(page)).toBeVisible()
   for (const tab of ['Network', 'Deployment', 'Body data', 'Signals']) {
     await relayDialog(page).getByRole('tab', { name: tab, exact: true }).click()
@@ -171,12 +172,12 @@ test('isolates preview preferences and imported packs while preserving productio
     localStorage.setItem(`${otherPrefix}${packsKey}`, 'other-preview-sentinel')
   }, { relayKey, packsKey, otherPrefix, productionSaved })
   await page.reload()
-  await page.getByRole('button', { name: 'CommNet relay planner', exact: true }).click()
+  await openLegacyCommnet(page)
   const modes = relayDialog(page).getByRole('group', { name: 'Relay planner mode', exact: true })
   await expect(modes.getByRole('button', { name: preview ? 'Basic' : 'Advanced', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await modes.getByRole('button', { name: preview ? 'Advanced' : 'Basic', exact: true }).click()
   await relayDialog(page).getByRole('button', { name: 'Close', exact: true }).click()
-  await page.getByRole('button', { name: /^Custom planet packs(?: & add-ons)?$/ }).click()
+  await managePlanetPacks(page)
   const packs = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await packs.getByRole('tab', { name: 'Custom packs', exact: true }).click()
   await expect(packs.getByRole('button', { name: 'Use Production saved pack', exact: true })).toHaveCount(preview ? 0 : 1)
@@ -193,7 +194,7 @@ test('isolates preview preferences and imported packs while preserving productio
   expect(saved[`${otherPrefix}${relayKey}`]).toBe('basic')
   expect(saved[`${otherPrefix}${packsKey}`]).toBe('other-preview-sentinel')
   await page.reload()
-  await page.getByRole('button', { name: 'CommNet relay planner', exact: true }).click()
+  await openLegacyCommnet(page)
   await expect(relayDialog(page).getByRole('group', { name: 'Relay planner mode', exact: true }).getByRole('button', { name: preview ? 'Advanced' : 'Basic', exact: true })).toHaveAttribute('aria-pressed', 'true')
 })
 
@@ -302,7 +303,7 @@ test('keeps test builds free of browser analytics and discloses production RUM',
     return route.abort()
   })
   await page.goto('./')
-  await page.getByRole('button', { name: 'CommNet relay planner', exact: true }).click()
+  await openLegacyCommnet(page)
   await relayDialog(page).getByRole('tab', { name: 'Signals', exact: true }).click()
   await expect(relayDialog(page).getByRole('tab', { name: 'Signals', exact: true })).toHaveAttribute('aria-selected', 'true')
   await expect(page.locator('script[data-goatcounter], script[data-cf-beacon]')).toHaveCount(0)

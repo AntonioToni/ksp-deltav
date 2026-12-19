@@ -1,3 +1,4 @@
+import { confirmPackSwitch, managePlanetPacks } from './helpers/planetarySystem'
 import { expect, test, type Page } from '@playwright/test'
 import { opmKcalbelohPack, stockKcalbelohPack } from '../src/data/kcalbeloh'
 import { kcalbelohSystemViewId } from '../src/components/mapLayout'
@@ -21,7 +22,7 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', error => browserErrors.push(error.message))
   page.on('console', message => { if (message.type() === 'error') browserErrors.push(message.text()) })
   await page.goto('./')
-  await expect(button(page, 'Custom planet packs & add-ons')).toBeVisible()
+  await expect(button(page, 'Planetary system, planet packs & add-ons')).toBeVisible()
 })
 
 test.afterEach(() => {
@@ -29,10 +30,11 @@ test.afterEach(() => {
 })
 
 async function configuration(page: Page, name: string) {
-  await button(page, 'Custom planet packs & add-ons').click()
+  await managePlanetPacks(page)
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: `Use ${name}`, exact: true }).click()
+  await confirmPackSwitch(page)
   await expect(manager).not.toBeVisible()
 }
 
@@ -286,7 +288,9 @@ for (const config of configurations) {
     await view(page, 'All systems')
     const map = overview(page)
     await expect(map).toHaveAttribute('data-map-mode', 'phone')
-    await page.setViewportSize({ width: 390, height: 820 })
+    // The persistent navigation and disclosure row now reserve 66 more
+    // pixels than the old dock. Test both sides of the available-map threshold.
+    await page.setViewportSize({ width: 390, height: 886 })
     await expect(map).toHaveAttribute('data-map-mode', 'phone-stacked')
     await expect(map.locator('[data-map-panel] text')).toHaveText(['Kerbol system', 'Kcalbeloh system'])
     await expect(map.getByText('Wormhole', { exact: true })).toBeVisible()

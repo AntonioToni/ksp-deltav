@@ -1,3 +1,4 @@
+import { openLegacyCommnet } from './helpers/about'
 import { openRelayHelpTopic, preferAdvancedRelayMode } from './helpers/relayMode'
 import { chooseSignalAntennaOption, openSignalSimulation, selectCircularSignalReference } from './helpers/signalGeometry'
 import { expect, test, type Locator, type Page } from '@playwright/test'
@@ -22,7 +23,7 @@ test.beforeEach(async ({ page }) => {
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
   await preferAdvancedRelayMode(page)
   await page.goto('./')
-  await page.getByRole('button', { name: 'CommNet relay planner', exact: true }).click()
+  await openLegacyCommnet(page)
   await expect(planner(page)).toBeVisible()
 })
 

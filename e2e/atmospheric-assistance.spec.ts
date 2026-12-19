@@ -1,4 +1,5 @@
-import { breakdownDisclosure, setBreakdown } from './helpers/breakdownDisclosure'
+import { confirmPackSwitch, expectSystem, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
+import { breakdownDisclosure, restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { PlanetPack } from '../src/types/planner'
@@ -244,11 +245,13 @@ test('preserves the Duna ascent cost for return-only and round-trip missions', a
   await page.getByRole('tab', { name: 'Return', exact: true }).click()
   await expect(page.getByTestId('leg-total')).toHaveText('3,120 m/s')
   await expect(panel(page).getByRole('listitem').first()).toContainText('1,450 m/s')
+  await restoreMissionControls(page)
   await missionModeButton(page, 'return-only').click()
   await expect(total(page)).toHaveText('3,120 m/s')
   await expect(dunaCapture).toHaveAttribute('data-aerobraking-state', 'enabled')
   await expect(dunaCapture.locator('path')).toHaveAttribute('fill', '#39FF14')
   await expect(kerbinDescent).toHaveAttribute('data-aerobraking-state', 'applied')
+  await restoreMissionControls(page)
   await button(page, 'Swap origin and destination').click()
   await expect(total(page)).toHaveText('4,560 m/s')
   await expect(dunaCapture).toHaveAttribute('data-aerobraking-state', 'applied')
@@ -337,7 +340,7 @@ test('retains bundled moon-return transfer costs while replacing only the entere
 test('keeps atmospheric choices, trip mode and reserve after clearing a route and drops incompatible body choices on pack change', async ({ page }) => {
   await planDuna(page)
   await dunaAssistance(page)
-  await button(page, 'OPM').click()
+  await switchBaseSystem(page, 'OPM')
   await expect(total(page)).toHaveText('4,560 m/s')
   await openEditor(page, 'Duna')
   await expect(await captureSwitch(page, 'Duna')).toBeChecked()
@@ -352,7 +355,7 @@ test('keeps atmospheric choices, trip mode and reserve after clearing a route an
   await expect(total(page)).toHaveCount(0)
   await expect(appliedArrows(page)).toHaveCount(0)
   await expect(arrow(page, 'duna:encounter', 'duna:elliptical')).toHaveAttribute('data-aerobraking-state', 'enabled')
-  await expect(button(page, 'OPM')).toHaveAttribute('aria-pressed', 'true')
+  await expectSystem(page, 'OPM')
   await expect(missionModeButton(page, 'round-trip')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('slider', { name: 'Delta-V reserve' })).toHaveAttribute('aria-valuenow', '20')
   await openEditor(page, 'Duna')
@@ -362,8 +365,8 @@ test('keeps atmospheric choices, trip mode and reserve after clearing a route an
   await state(page, 'stock:kerbin:surface').click()
   await state(page, 'stock:duna:surface').click()
   await expect(total(page)).toHaveText('9,216 m/s')
-  await button(page, 'RSS').click()
-  await button(page, 'Stock').click()
+  await switchBaseSystem(page, 'RSS')
+  await switchBaseSystem(page, 'Stock')
   await openEditor(page, 'Duna')
   await expect(await captureSwitch(page, 'Duna')).not.toBeChecked()
 })
@@ -371,7 +374,7 @@ test('keeps atmospheric choices, trip mode and reserve after clearing a route an
 test('exports source costs unchanged after applying atmospheric adjustments', async ({ page }) => {
   await planDuna(page)
   await dunaAssistance(page)
-  await button(page, 'Custom planet packs & add-ons').click()
+  await managePlanetPacks(page)
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   const downloading = page.waitForEvent('download')
   await manager.getByRole('button', { name: 'Export current pack', exact: true }).click()
@@ -389,12 +392,13 @@ test('respects imported atmosphere support metadata without inventing assistance
   const pack = JSON.parse(await readFile('docs/examples/custom-pack.json', 'utf8')) as PlanetPack
   pack.bodies = pack.bodies.map(body => body.id === 'example:haven'
     ? { ...body, hasAtmosphere: true, supportsAtmosphericBraking: false } : body)
-  await button(page, 'Custom planet packs & add-ons').click()
+  await managePlanetPacks(page)
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByLabel('Import planet pack', { exact: true }).setInputFiles({
     name: 'unsupported-atmosphere.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)),
   })
   await manager.getByRole('button', { name: `Use ${pack.name}`, exact: true }).click()
+  await confirmPackSwitch(page)
   await openEditor(page)
   await expect(editor(page).getByRole('checkbox')).toHaveCount(0)
   await expect(editor(page).getByText('This pack has no separate atmospheric arrival or landing burns that these options can change.', { exact: true })).toBeVisible()
@@ -402,7 +406,7 @@ test('respects imported atmosphere support metadata without inventing assistance
 })
 
 test('excludes unmodeled RSS atmospheres and applies an Earth landing allowance only on the return', async ({ page }) => {
-  await button(page, 'RSS').click()
+  await switchBaseSystem(page, 'RSS')
   await state(page, 'rss:earth:surface').click()
   await state(page, 'rss:moon:surface').click()
   await expect(total(page)).toHaveText('14,660 m/s')
@@ -439,8 +443,6 @@ for (const viewport of [
     await setBreakdown(page, true)
     await onScreen(atmosphereButton(page), page)
     await onScreen(panel(page), page)
-    await onScreen(page.getByTestId('atmospheric-reference'), page)
-    await onScreen(page.getByTestId('atmospheric-change'), page)
     const panelBounds = await panel(page).boundingBox()
     const headerBounds = await page.getByRole('banner').boundingBox()
     const footerBounds = await page.getByRole('contentinfo').boundingBox()
@@ -451,6 +453,9 @@ for (const viewport of [
       expect(panelBounds.y).toBeGreaterThanOrEqual(headerBounds.y + headerBounds.height - 1)
       expect(panelBounds.y + panelBounds.height).toBeLessThanOrEqual(footerBounds.y + 1)
     }
+    await restoreMissionControls(page)
+    await onScreen(page.getByTestId('atmospheric-reference'), page)
+    await onScreen(page.getByTestId('atmospheric-change'), page)
     const geometry = await page.locator('svg[aria-label$="system Delta-V state map"]').evaluate(element => {
       const bounds = element.getBoundingClientRect()
       return [...element.querySelectorAll('[data-node-id]')].map(node => {

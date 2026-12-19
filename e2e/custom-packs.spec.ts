@@ -1,6 +1,7 @@
+import { confirmPackSwitch, expectSystem, switchBaseSystem, managePlanetPacks, configurations, quickSystem } from './helpers/planetarySystem'
 import { openAbout } from './helpers/about'
 import { accessWorkingRecord } from './fixtures/workingRecords'
-import { breakdownDisclosure, setBreakdown } from './helpers/breakdownDisclosure'
+import { breakdownDisclosure, restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import type { ManeuverKind, NodeKind, PlanetPack } from '../src/types/planner'
@@ -8,7 +9,7 @@ import { missionModeButton } from './helpers/missionMode'
 
 const storageKey = 'ksp-deltav:custom-packs:v1'
 const manager = (page: Page) => page.getByRole('dialog', { name: 'Planet packs', exact: true })
-const managerButton = (page: Page) => page.getByRole('button', { name: 'Custom planet packs & add-ons', exact: true })
+const managerButton = (page: Page) => page.getByRole('button', { name: 'Planetary system, planet packs & add-ons', exact: true })
 const node = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
 const done = (page: Page) => manager(page).getByRole('button', { name: 'Done', exact: true })
 const installed = (page: Page) => manager(page).getByRole('list', { name: 'Custom planet packs', exact: true }).getByRole('listitem')
@@ -90,7 +91,7 @@ test.afterEach(() => {
 })
 
 async function openManager(page: Page) {
-  await managerButton(page).click()
+  await managePlanetPacks(page)
   await expect(manager(page)).toBeVisible()
 }
 
@@ -104,6 +105,7 @@ async function importAndUse(page: Page, pack = customPack()) {
   await openManager(page)
   await importJson(page, pack)
   await manager(page).getByRole('button', { name: `Use ${pack.name}`, exact: true }).click()
+  await confirmPackSwitch(page)
   await expect(manager(page)).not.toBeVisible()
 }
 
@@ -128,7 +130,7 @@ async function assertOnScreen(locator: Locator, page: Page) {
 
 test('uses imported directed costs for all mission modes, ordered stops, and one complete reserve', async ({ page }) => {
   await importAndUse(page)
-  await expect(managerButton(page)).toHaveAttribute('aria-pressed', 'true')
+  await expect(managerButton(page)).toHaveAccessibleDescription(customPack().name)
   await node(page, 'test:home:surface').click()
   await node(page, 'test:moon:surface').click()
   await expect(page.getByTestId('route-total')).toHaveText('1,410 m/s')
@@ -179,6 +181,7 @@ test('rejects malformed, reserved, duplicate and unsafe presentation data withou
     await expect(installed(page)).toHaveCount(1)
   }
   await manager(page).getByRole('button', { name: 'Use Test planetary system', exact: true }).click()
+  await confirmPackSwitch(page)
   await node(page, 'test:home:surface').click()
   await node(page, 'test:moon:surface').click()
   await expect(page.getByTestId('route-total')).toHaveText('1,410 m/s')
@@ -230,11 +233,20 @@ test('exports a complete built-in template and keeps compatible endpoints when u
   const renamed = { ...exported, id: 'my-stock', name: 'My Stock copy', shortName: 'My Stock' }
   await importJson(page, renamed)
   await manager(page).getByRole('button', { name: 'Use My Stock copy', exact: true }).click()
+  await confirmPackSwitch(page)
   await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
   await expect(button(page, 'Choose origin')).toContainText('Kerbin surface')
   await expect(button(page, 'Choose destination')).toContainText('Mun surface')
-  await expect(managerButton(page)).toHaveAttribute('aria-pressed', 'true')
-  await button(page, 'Stock').click()
+  await expect(managerButton(page)).toHaveAccessibleDescription(renamed.name)
+  await switchBaseSystem(page, 'Stock')
+  await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
+  await page.getByRole('navigation', { name: 'Workspaces' }).getByRole('link', { name: 'Bodies', exact: true }).click()
+  await managerButton(page).click()
+  await configurations(page).getByRole('menuitemradio', { name: renamed.name, exact: true }).click()
+  await confirmPackSwitch(page)
+  await expect(page).toHaveURL(/\/bodies$/)
+  await expect(managerButton(page)).toHaveAccessibleDescription(renamed.name)
+  await page.getByRole('navigation', { name: 'Workspaces' }).getByRole('link', { name: 'Mission', exact: true }).click()
   await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
 })
 
@@ -245,7 +257,7 @@ test('restores saved packs after reload and safely removes the active custom sys
   expect(saved.packs).toHaveLength(1)
   await expect.poll(async () => (await accessWorkingRecord(page))?.draft.inputs.mission.packId).toBe(saved.packs[0].id)
   await page.reload()
-  await expect(managerButton(page)).toHaveAttribute('aria-pressed', 'true')
+  await expect(managerButton(page)).toHaveAccessibleDescription(saved.packs[0].name)
   await openManager(page)
   await expect(installed(page)).toHaveCount(1)
   await expect(installed(page)).toHaveAttribute('aria-current', 'true')
@@ -258,10 +270,11 @@ test('restores saved packs after reload and safely removes the active custom sys
   await expect(installed(page).getByText('Active', { exact: true })).toBeVisible()
   await expect(installed(page).getByRole('button', { name: 'Use Test planetary system', exact: true })).toHaveCount(0)
   await manager(page).getByRole('button', { name: 'Remove Test planetary system', exact: true }).click()
+  await confirmPackSwitch(page)
   await expect(installed(page)).toHaveCount(0)
   await expect(manager(page).getByText('Current pack: Stock Kerbol system', { exact: true })).toBeVisible()
   await manager(page).getByRole('button', { name: 'Done', exact: true }).click()
-  await expect(button(page, 'Stock')).toHaveAttribute('aria-pressed', 'true')
+  await expectSystem(page, 'Stock')
   await expect(page.locator('[data-node-id]')).toHaveCount(50)
   await expect(page.getByTestId('route-total')).toHaveCount(0)
   await expect(button(page, 'Choose origin')).toContainText('Select origin')
@@ -288,6 +301,7 @@ test('ignores corrupt saved data and remains usable when browser storage is bloc
   await expect(installed(page)).toHaveCount(1)
   await expect(manager(page).getByRole('alert')).toContainText(/session|browser/i)
   await manager(page).getByRole('button', { name: 'Use Test planetary system', exact: true }).click()
+  await confirmPackSwitch(page)
   await node(page, 'test:home:surface').click()
   await node(page, 'test:moon:surface').click()
   await expect(page.getByTestId('route-total')).toHaveText('1,410 m/s')
@@ -305,6 +319,7 @@ test('caps imported packs at five and rejects an oversized file before reading i
   await expect(manager(page).getByRole('button', { name: 'Import JSON', exact: true })).toBeDisabled()
   await expect(manager(page).getByText('All 5 pack slots are in use. Remove a pack to import another.', { exact: true })).toBeVisible()
   await manager(page).getByRole('button', { name: 'Remove Test pack 2', exact: true }).click()
+  await confirmPackSwitch(page)
   await expect(manager(page).getByRole('button', { name: 'Import JSON', exact: true })).toBeEnabled()
   await importJson(page, customPack('test-6', 'Replacement pack'))
   await expect(installed(page)).toHaveCount(5)
@@ -312,7 +327,7 @@ test('caps imported packs at five and rejects an oversized file before reading i
 
 test('navigates the dialog tabs and controls with the keyboard and restores focus after Escape', async ({ page }) => {
   await managerButton(page).focus()
-  await managerButton(page).press('Enter')
+  await managePlanetPacks(page, 'keyboard')
   const dialog = manager(page)
   const custom = dialog.getByRole('tab', { name: 'Custom packs', exact: true })
   const addons = dialog.getByRole('tab', { name: 'Add-ons', exact: true })
@@ -343,7 +358,7 @@ test('navigates the dialog tabs and controls with the keyboard and restores focu
   await page.keyboard.press('Escape')
   await expect(manager(page)).not.toBeVisible()
   await expect(managerButton(page)).toBeFocused()
-  await expect(button(page, 'Stock')).toHaveAttribute('aria-pressed', 'true')
+  await expectSystem(page, 'Stock')
 })
 
 test('keeps a 102-maneuver imported stage inside the phone map area', async ({ page }) => {
@@ -371,17 +386,21 @@ test('keeps a 102-maneuver imported stage inside the phone map area', async ({ p
   await expect(panel.getByRole('listitem')).toHaveCount(103 - lastPageStart)
   await expect(panel.getByRole('listitem').last()).toContainText('Planet 34 orbit')
   await expect(button(page, 'Next maneuvers')).toBeDisabled()
+  await restoreMissionControls(page)
   await missionModeButton(page, 'round-trip').click()
+  await setBreakdown(page, true)
   await expect(page.getByTestId('route-total')).toHaveText('204 m/s')
   await expect(page.getByTestId('maneuver-position')).toHaveText(/^1–[1-8] of 102$/)
   await button(page, 'Next maneuvers').click()
   await page.getByRole('tab', { name: 'Return', exact: true }).click()
   await expect(page.getByTestId('maneuver-position')).toHaveText(/^1–[1-8] of 102$/)
   await expect(button(page, 'Previous maneuvers')).toBeDisabled()
+  await restoreMissionControls(page)
   const reserve = page.getByRole('slider', { name: 'Delta-V reserve', exact: true })
   await reserve.focus()
   await reserve.press('End')
   await expect(page.getByTestId('route-total')).toHaveText('408 m/s')
+  await setBreakdown(page, true)
   for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }]) {
     await page.setViewportSize(viewport)
     await assertOnScreen(panel, page)
@@ -391,6 +410,7 @@ test('keeps a 102-maneuver imported stage inside the phone map area', async ({ p
     expect(footerBounds).not.toBeNull()
     if (panelBounds && footerBounds) expect(panelBounds.y + panelBounds.height).toBeLessThanOrEqual(footerBounds.y + 1)
   }
+  await restoreMissionControls(page)
   await button(page, /^Stops \(\d+\)$/).click()
   const stops = page.getByRole('dialog', { name: /^Mission stops\b/ })
   await stops.getByRole('combobox', { name: 'Choose a stop', exact: true }).fill('Planet 17 orbit')
@@ -444,15 +464,16 @@ test('keeps long configuration names and header controls usable through tablet a
   delete pack.shortName
   await importAndUse(page, pack)
   const header = page.getByRole('banner')
-  const label = header.getByText(`${pack.name} - KSP 1`, { exact: true })
+  const label = header.getByRole('button', { name: 'Planetary system, planet packs & add-ons' })
 
   for (const width of [600, 667, 749, 750, 768, 844, 899, 900, 999, 1000, 1280]) {
     for (const height of [375, 800]) {
       await page.setViewportSize({ width, height })
-      const compact = height === 375 && width < 1280
-      const nav = header.getByRole('navigation', { name: 'Workspaces' })
-      if (compact) await expect(nav.getByRole('button', { name: 'Switch workspace' })).toBeVisible()
-      else await expect(nav.getByRole('link')).toHaveCount(5)
+      const compact = width < 1000 || height === 375 && width < 1280
+      const nav = page.getByRole('navigation', { name: 'Workspaces' })
+      await expect(nav.getByRole('link')).toHaveCount(5)
+      await expect(nav).toBeInViewport({ ratio: 1 })
+      await expect(header.getByRole('navigation')).toHaveCount(compact ? 0 : 1)
       await expect(label).toBeVisible()
       await expect(label).toHaveAttribute('title', pack.name)
       const layout = await header.evaluate((element, packName) => {
@@ -460,7 +481,7 @@ test('keeps long configuration names and header controls usable through tablet a
         const title = element.querySelector('h1')!
         const controls = Array.from(element.querySelectorAll('button, a'))
         return {
-          labelFits: label.clientWidth >= 48 && getComputedStyle(label).textOverflow === 'ellipsis',
+          labelFits: label.clientWidth >= 48 && [...label.querySelectorAll('span')].some(text => text.textContent === packName && getComputedStyle(text).textOverflow === 'ellipsis'),
           titleFits: title.scrollWidth <= title.clientWidth,
           headerFits: element.scrollWidth <= element.clientWidth,
           visibleControls: controls.filter(control => {
@@ -469,7 +490,7 @@ test('keeps long configuration names and header controls usable through tablet a
           }).length,
         }
       }, pack.name)
-      expect(layout, `${width}×${height}`).toEqual({ labelFits: true, titleFits: true, headerFits: true, visibleControls: compact ? 7 : 11 })
+      expect(layout, `${width}×${height}`).toEqual({ labelFits: true, titleFits: true, headerFits: true, visibleControls: compact ? 3 : 8 })
     }
   }
 })
@@ -482,24 +503,26 @@ for (const viewport of [
     await page.setViewportSize(viewport)
     const pack = customPack('long-pack-name', 'TestPlanetarySystem'.repeat(4))
     await importAndUse(page, pack)
-    await expect(page.getByText(viewport.height <= 500 ? 'Test system - KSP 1' : 'System · Test system', { exact: true })).toBeVisible()
+    await expect(managerButton(page)).toHaveText('Test system')
     const map = page.getByRole('group', { name: 'Test star system Delta-V state map', exact: true })
     await assertOnScreen(map, page)
     await expect(page.locator('[data-node-id]')).toHaveCount(6)
     for (const state of await page.locator('[data-node-id]').all()) await assertOnScreen(state, page)
-    for (const name of ['Stock', 'OPM', 'RSS', 'Custom planet packs & add-ons', 'One way', 'Round trip', 'Return only', /^Stops \(\d+\)$/, 'Choose origin', 'Choose destination']) await assertOnScreen(button(page, name), page)
-    const systems = await page.getByRole('group', { name: 'Planet pack', exact: true }).boundingBox()
+    for (const name of ['Planetary system, planet packs & add-ons', 'One way', 'Round trip', 'Return only', /^Stops \(\d+\)$/, 'Choose origin', 'Choose destination']) await assertOnScreen(button(page, name), page)
+    const systems = await managerButton(page).boundingBox()
     const trips = await page.getByRole('group', { name: 'Mission mode', exact: true }).boundingBox()
     expect(systems).not.toBeNull()
     expect(trips).not.toBeNull()
     if (systems && trips) {
-      expect(Math.abs(systems.y - trips.y)).toBeLessThanOrEqual(1)
-      expect(systems.x + systems.width).toBeLessThanOrEqual(trips.x + 1)
+      expect(systems.y + systems.height).toBeLessThanOrEqual(trips.y + 1)
     }
     const geometry = await page.evaluate(() => ({ width: innerWidth, height: innerHeight, documentWidth: document.documentElement.scrollWidth, documentHeight: document.documentElement.scrollHeight }))
     expect(geometry.documentWidth).toBeLessThanOrEqual(geometry.width)
     expect(geometry.documentHeight).toBeLessThanOrEqual(geometry.height)
-    await openManager(page)
+    await managerButton(page).click()
+    for (const name of ['Stock', 'OPM', 'RSS']) await assertOnScreen(quickSystem(page, name), page)
+    await expect(configurations(page).getByRole('menuitemradio', { checked: true })).toHaveText(pack.name)
+    await configurations(page).getByRole('menuitem', { name: 'Manage planet packs' }).click()
     const dialog = manager(page)
     await assertOnScreen(dialog, page)
     const tablist = dialog.getByRole('tablist', { name: 'Planet pack sections', exact: true })

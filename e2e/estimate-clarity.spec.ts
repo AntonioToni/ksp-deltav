@@ -1,4 +1,5 @@
-import { openAbout } from './helpers/about'
+import { confirmPackSwitch, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
+import { openAbout, openLegacyCommnet } from './helpers/about'
 import { setBreakdown } from './helpers/breakdownDisclosure'
 import { openRelayHelpTopic, preferAdvancedRelayMode } from './helpers/relayMode'
 import { readFile } from 'node:fs/promises'
@@ -31,7 +32,7 @@ test.beforeEach(async ({ page }) => {
   page.on('console', message => { if (message.type() === 'error') browserErrors.push(message.text()) })
   await preferAdvancedRelayMode(page)
   await page.goto('./')
-  await expect(button(page, 'Custom planet packs & add-ons')).toBeVisible()
+  await expect(button(page, 'Planetary system, planet packs & add-ons')).toBeVisible()
 })
 
 test.afterEach(() => {
@@ -39,13 +40,15 @@ test.afterEach(() => {
 })
 
 async function useKcalbeloh(page: Page) {
-  await button(page, 'Custom planet packs & add-ons').click()
+  await managePlanetPacks(page)
   await manager(page).getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager(page).getByRole('button', { name: 'Use Stock + Kcalbeloh', exact: true }).click()
+  await confirmPackSwitch(page)
   await expect(manager(page)).not.toBeVisible()
 }
 
 async function select(page: Page, id: string) {
+  await expect(page.locator('[data-map-viewport]')).toBeVisible()
   if (await state(page, id).count() === 0) {
     const bodyId = id.slice(0, id.lastIndexOf(':'))
     const region = stockKcalbelohPack.mapRegions!.find(region => region.bodyIds.includes(bodyId))
@@ -73,7 +76,7 @@ async function expectSummary(page: Page, kind: string, amount: string, maneuvers
 async function openLinks(page: Page) {
   if (await button(page, 'Link allowances').isVisible()) await button(page, 'Link allowances').click()
   else {
-    await button(page, 'Custom planet packs & add-ons').click()
+    await managePlanetPacks(page)
     await manager(page).getByRole('tab', { name: 'Add-ons', exact: true }).click()
     await manager(page).getByRole('button', { name: 'Link allowances', exact: true }).click()
   }
@@ -178,7 +181,7 @@ test('opens the requested estimate tab and keeps privacy collapsed and keyboard 
 })
 
 test('distinguishes the retained Stock map escape from OPM modeled transfers and capture', async ({ page }) => {
-  await button(page, 'OPM').click()
+  await switchBaseSystem(page, 'OPM')
   await plan(page, 'stock:kerbin:orbit', 'opm:sarnus:orbit')
   await expect(total(page)).toHaveText('4,070 m/s')
   await openMissionInfo(page)
@@ -196,7 +199,8 @@ test('distinguishes the retained Stock map escape from OPM modeled transfers and
   await page.keyboard.press('Shift+Tab')
   await page.keyboard.press('Tab')
   await expect(modeled).toHaveAttribute('aria-description', /^.+ · Calculated estimate$/)
-  const tooltip = page.getByRole('tooltip').filter({ hasText: 'Calculated estimate' })
+  const explanation = (await modeled.getAttribute('aria-description'))!
+  const tooltip = page.getByRole('tooltip', { name: explanation, exact: true })
   await expect(tooltip).toBeVisible()
   await expect(tooltip).toHaveText(/^.+ · Calculated estimate$/)
   await expect(total(page)).toHaveText('4,070 m/s')
@@ -295,10 +299,11 @@ test('keeps imported source declarations separate from independently checked bui
   const pack = JSON.parse(await readFile('docs/examples/custom-pack.json', 'utf8')) as PlanetPack
   pack.sources[0]!.budgetType = 'reference'
   pack.maneuvers.find(edge => edge.id === 'example:haven-ascent')!.id = 'allowance:author-supplied:forward'
-  await button(page, 'Custom planet packs & add-ons').click()
+  await managePlanetPacks(page)
   await manager(page).getByRole('tab', { name: 'Custom packs', exact: true }).click()
   await manager(page).getByLabel('Import planet pack', { exact: true }).setInputFiles({ name: 'declared-reference.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)) })
   await manager(page).getByRole('button', { name: `Use ${pack.name}`, exact: true }).click()
+  await confirmPackSwitch(page)
   await plan(page, 'example:haven:surface', 'example:haven:orbit')
   await expect(total(page)).toHaveText('400 m/s')
   await expect(page.getByTestId('route-status')).not.toContainText('Includes your link allowances')
@@ -355,7 +360,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 700, height: 900 }
   test(`shows complete relay physics and identifies the RSS radio setup at ${viewport.width}×${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport)
     await useKcalbeloh(page)
-    await button(page, 'CommNet relay planner').click()
+    await openLegacyCommnet(page)
     await relays(page).getByRole('combobox', { name: 'Relay body', exact: true }).click()
     await page.getByRole('option', { name: 'Suluco', exact: true }).click()
     await relays(page).getByRole('tab', { name: 'Body data', exact: true }).click()
@@ -378,8 +383,8 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 700, height: 900 }
     await expect(relayField(page, 'Atmosphere height')).toBeFocused()
     await onScreen(relays(page).getByRole('button', { name: 'Close', exact: true }), page)
     await relays(page).getByRole('button', { name: 'Close', exact: true }).click()
-    await button(page, 'RSS').click()
-    await button(page, 'CommNet relay planner').click()
+    await switchBaseSystem(page, 'RSS')
+    await openLegacyCommnet(page)
     await expect(relays(page).getByText('RSS body data', { exact: true })).toBeVisible()
     await expect(relays(page).getByRole('combobox', { name: 'Radio setup', exact: true })).toHaveText('RSS CommNet (without CBK)')
     await relays(page).getByRole('tab', { name: 'Body data', exact: true }).click()

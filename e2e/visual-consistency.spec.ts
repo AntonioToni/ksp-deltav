@@ -1,10 +1,11 @@
+import { expectSystem, switchBaseSystem } from './helpers/planetarySystem'
+import { openLegacyCommnet } from './helpers/about'
 import { setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test } from '@playwright/test'
 
 test('keeps concise maneuver source hints accessible with keyboard and touch', async ({ page, hasTouch }) => {
   await page.goto('./')
-  const system = page.getByRole('group', { name: 'Planet pack' })
-  await expect(system.getByRole('button', { name: 'Stock', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expectSystem(page, 'Stock')
   const map = page.getByRole('main', { name: 'Interactive Delta-V map' })
   const origin = map.locator('[data-node-id="stock:kerbin:surface"]')
   const destination = map.locator('[data-node-id="stock:mun:surface"]')
@@ -80,11 +81,11 @@ for (const { viewport, fallbackFont } of [
       const stopsBox = (await stops.boundingBox())!
       const clearBox = (await clear.boundingBox())!
       const reserve = (await page.getByText('Delta-V reserve', { exact: true }).boundingBox())!
-      const stock = (await page.getByRole('button', { name: 'Stock', exact: true }).boundingBox())!
+      const trip = (await page.getByRole('group', { name: 'Mission mode', exact: true }).boundingBox())!
       expect(stopsBox.y).toBeCloseTo(clearBox.y)
       expect(stopsBox.height).toBeCloseTo(clearBox.height)
       expect(Math.abs(stopsBox.width - clearBox.width)).toBeLessThan(1)
-      expect(Math.abs(stopsBox.y + stopsBox.height - stock.y - stock.height)).toBeLessThanOrEqual(1)
+      expect(Math.abs(stopsBox.y + stopsBox.height - trip.y - trip.height)).toBeLessThanOrEqual(1)
       expect(clearBox.x).toBeGreaterThan(stopsBox.x)
       expect(reserve.y).toBeGreaterThan(stopsBox.y + stopsBox.height)
     }
@@ -129,7 +130,7 @@ test('keeps the 320px fallback-font dock stable with a long RSS mission and stop
   await page.goto('./')
   await page.evaluate(() => document.fonts.ready)
   const button = (name: string) => page.getByRole('button', { name, exact: true })
-  await button('RSS').click()
+  await switchBaseSystem(page, 'RSS')
   const height = async () => Promise.all([
     page.getByRole('contentinfo').evaluate(el => el.getBoundingClientRect().height),
     page.locator('[data-map-viewport]').evaluate(el => el.getBoundingClientRect().height),
@@ -218,7 +219,7 @@ test('centers the relay planner and shares the body below the tabs', async ({ pa
   const viewport = { width: 2560, height: 1440 }
   await page.setViewportSize(viewport)
   await page.goto('./')
-  await page.getByRole('button', { name: 'CommNet relay planner', exact: true }).click()
+  await openLegacyCommnet(page)
   const dialog = page.getByRole('dialog', { name: 'CommNet relay planner' })
   const tabs = dialog.getByRole('tablist', { name: 'Relay planner sections' })
   const relayBody = dialog.getByRole('combobox', { name: 'Relay body', exact: true })

@@ -74,17 +74,17 @@ export function newPlan(pack: PlanetPack): PlanningState {
 
 // Compare encoded inputs, including raw text and policy flags, never derived altitudes.
 // Map iteration and object key order carry no meaning. Route and relay arrays do.
-function comparisonKey(state: PlanningState) {
+function comparisonKeys(state: PlanningState) {
   const { relay, signals, mission, radio } = encodePlanningInputs(state)
   relay?.profiles.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
   signals?.relayLoadouts.sort(([a], [b]) => a - b)
   for (const map of [signals?.orbitalDrafts, signals?.fixedAngles]) map?.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
-  return JSON.stringify({ mission, radio, relay, signals }, (_, value: unknown) =>
+  const key = (slice: unknown) => JSON.stringify(slice, (_, value: unknown) =>
     isRecord(value) ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])) : value)
+  return { mission: key(mission), radio: key(radio), relay: key(relay), signals: key(signals) }
 }
 
-export function hasPlanChanges(state: PlanningState, pack: PlanetPack, baseline = newPlan(pack)) {
-  if (baseline.mission.packId !== state.mission.packId) return true
+function changedSections(state: PlanningState, pack: PlanetPack, baseline: PlanningState) {
   const expected = { ...baseline }
   // Visiting CommNet and Signals seeds defaults. Only expand absent slices for comparison.
   const initialId = pack.nodes.find(node => node.id === baseline.mission.endId)?.bodyId ?? pack.transferHubBodyId ?? null
@@ -100,8 +100,19 @@ export function hasPlanChanges(state: PlanningState, pack: PlanetPack, baseline 
     const catalog = getSignalOrbitalCatalog(pack)
     expected.signals = defaultSignals(catalog.bodies.filter(body => catalog.selectableBodyIds.includes(body.id)), pack.transferHubBodyId, initialId)
   }
-  return comparisonKey(state) !== comparisonKey(expected)
+  const current = comparisonKeys(state)
+  const defaults = comparisonKeys(expected)
+  return (['mission', 'radio', 'relay', 'signals'] as const).filter(section => current[section] !== defaults[section])
 }
+
+export function hasPlanChanges(state: PlanningState, pack: PlanetPack, baseline = newPlan(pack)) {
+  return baseline.mission.packId !== state.mission.packId || changedSections(state, pack, baseline).length > 0
+}
+
+export function changedCommunicationSections(state: PlanningState, pack: PlanetPack) {
+  return changedSections(state, pack, { mission: state.mission }).filter(section => section !== 'mission')
+}
+
 
 type InstalledPack = (id: string) => PlanetPack | undefined
 

@@ -1,11 +1,11 @@
-import { breakdownDisclosure, setBreakdown } from './helpers/breakdownDisclosure'
+import { expectSystem, switchBaseSystem } from './helpers/planetarySystem'
+import { breakdownDisclosure, restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
 import { opmPack } from '../src/data/opm'
 import { expectedMission, expectBreakdownPages } from './helpers/breakdownPages'
 
 const node = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
-const packButton = (page: Page, name: 'Stock' | 'OPM') => page.getByRole('button', { name, exact: true })
 const maneuverList = (page: Page) => page.getByRole('list', { name: 'Maneuver breakdown' })
 
 let browserErrors: string[]
@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
     if (message.type() === 'error') browserErrors.push(message.text())
   })
   await page.goto('./')
-  await expect(packButton(page, 'Stock')).toHaveAttribute('aria-pressed', 'true')
+  await expectSystem(page, 'Stock')
 })
 
 test.afterEach(() => {
@@ -105,8 +105,9 @@ test('preserves shared endpoints and mission options across packs while clearing
   await missionModeButton(page, 'round-trip').click()
   await addTwentyPercentReserve(page)
   await setBreakdown(page, true)
-  await packButton(page, 'OPM').click()
-  await expect(packButton(page, 'OPM')).toHaveAttribute('aria-pressed', 'true')
+  await restoreMissionControls(page)
+  await switchBaseSystem(page, 'OPM')
+  await expectSystem(page, 'OPM')
   await expect(page.getByRole('button', { name: 'Choose origin', exact: true })).toContainText('Kerbin surface')
   await expect(page.getByRole('button', { name: 'Choose destination', exact: true })).toContainText('Mun surface')
   await expect(page.getByTestId('route-total')).toHaveText('8,208 m/s')
@@ -117,7 +118,8 @@ test('preserves shared endpoints and mission options across packs while clearing
   await node(page, 'opm:tekto:surface').click()
   await expect(page.getByRole('button', { name: 'Choose destination', exact: true })).toContainText('Tekto surface')
   await setBreakdown(page, true)
-  await packButton(page, 'Stock').click()
+  await restoreMissionControls(page)
+  await switchBaseSystem(page, 'Stock')
   await expect(page.getByRole('button', { name: 'Choose origin', exact: true })).toContainText('Kerbin surface')
   await expect(page.getByRole('button', { name: 'Choose destination', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('button', { name: 'Choose destination', exact: true })).toContainText('Select destination')
@@ -126,11 +128,11 @@ test('preserves shared endpoints and mission options across packs while clearing
   await expect(missionModeButton(page, 'round-trip')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('slider', { name: 'Delta-V reserve', exact: true })).toHaveAttribute('aria-valuenow', '20')
 
-  await packButton(page, 'OPM').click()
+  await switchBaseSystem(page, 'OPM')
   await page.getByRole('button', { name: 'Choose origin', exact: true }).click()
   await node(page, 'opm:tekto:surface').click()
   await node(page, 'stock:mun:surface').click()
-  await packButton(page, 'Stock').click()
+  await switchBaseSystem(page, 'Stock')
   await expect(page.getByRole('button', { name: 'Choose origin', exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('button', { name: 'Choose origin', exact: true })).toContainText('Select origin')
   await expect(page.getByRole('button', { name: 'Choose destination', exact: true })).toContainText('Mun surface')
@@ -138,7 +140,7 @@ test('preserves shared endpoints and mission options across packs while clearing
 })
 
 test('clears endpoints while keeping the active pack, trip mode and reserve', async ({ page }) => {
-  await packButton(page, 'OPM').click()
+  await switchBaseSystem(page, 'OPM')
   await node(page, 'stock:kerbin:surface').click()
   await node(page, 'opm:tekto:surface').click()
   await expect(page.getByTestId('route-total')).toHaveText('11,927 m/s')
@@ -147,8 +149,9 @@ test('clears endpoints while keeping the active pack, trip mode and reserve', as
   await addTwentyPercentReserve(page)
   await expect(page.getByTestId('route-total')).toHaveText('24,545 m/s')
   await setBreakdown(page, true)
+  await restoreMissionControls(page)
   await page.getByRole('button', { name: 'Clear route', exact: true }).click()
-  await expect(packButton(page, 'OPM')).toHaveAttribute('aria-pressed', 'true')
+  await expectSystem(page, 'OPM')
   await expect(missionModeButton(page, 'round-trip')).toHaveAttribute('aria-pressed', 'true')
   await expect(breakdownDisclosure(page)).toHaveAttribute('aria-expanded', 'false')
   await expect(page.getByRole('slider', { name: 'Delta-V reserve', exact: true })).toHaveAttribute('aria-valuenow', '20')
@@ -158,7 +161,7 @@ test('clears endpoints while keeping the active pack, trip mode and reserve', as
 })
 
 test('routes to Eeloo through its OPM parent instead of using the stock interplanetary branch', async ({ page }) => {
-  await packButton(page, 'OPM').click()
+  await switchBaseSystem(page, 'OPM')
   await node(page, 'stock:kerbin:orbit').click()
   await node(page, 'stock:eeloo:surface').click()
   await expect(page.getByRole('button', { name: 'Choose destination', exact: true })).toContainText('Eeloo surface')
@@ -170,7 +173,7 @@ test('routes to Eeloo through its OPM parent instead of using the stock interpla
 
 test('makes every new OPM state selectable and omits surfaces for gas giants', async ({ page }, testInfo) => {
   test.setTimeout(60_000)
-  await packButton(page, 'OPM').click()
+  await switchBaseSystem(page, 'OPM')
   await expect(page.locator('[data-node-id]')).toHaveCount(opmPack.nodes.length)
   for (const name of ['Jool', 'Sarnus', 'Urlum', 'Neidon']) {
     await expect(page.getByRole('button', { name: `${name} surface`, exact: true })).toHaveCount(0)
@@ -193,7 +196,7 @@ for (const viewport of [
 ]) {
   test(`fits the contextual 12-maneuver OPM return leg above usable controls at ${viewport.width}×${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport)
-    await packButton(page, 'OPM').click()
+    await switchBaseSystem(page, 'OPM')
     await node(page, 'stock:mun:surface').click()
     await node(page, 'opm:tal:surface').click()
     await missionModeButton(page, 'round-trip').click()
@@ -222,12 +225,14 @@ for (const viewport of [
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width)
 
+    await restoreMissionControls(page)
     await page.locator('.MuiSlider-root').click()
     await slider.press('Home')
     await expect(slider).toHaveAttribute('aria-valuenow', '0')
     await setBreakdown(page, false)
     await expect(maneuverList(page)).toHaveCount(0)
     await setBreakdown(page, true)
+    await restoreMissionControls(page)
     await page.getByRole('button', { name: 'Clear route', exact: true }).click()
     await expect(breakdownDisclosure(page)).toHaveAttribute('aria-expanded', 'false')
     await expect(missionModeButton(page, 'round-trip')).toHaveAttribute('aria-pressed', 'true')
@@ -244,7 +249,7 @@ for (const viewport of [
 ]) {
   test(`fits the OPM map and tabbed round-trip details without scrolling at ${viewport.width}×${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport)
-    await packButton(page, 'OPM').click()
+    await switchBaseSystem(page, 'OPM')
     await assertOpmFitsScreen(page)
     await node(page, 'stock:kerbin:surface').click()
     await node(page, 'opm:tekto:surface').click()
@@ -268,7 +273,7 @@ for (const viewport of [
     await setBreakdown(page, false)
     await page.getByRole('button', { name: 'Clear route', exact: true }).click()
     await expect(missionModeButton(page, 'round-trip')).toHaveAttribute('aria-pressed', 'true')
-    await expect(packButton(page, 'OPM')).toHaveAttribute('aria-pressed', 'true')
+    await expectSystem(page, 'OPM')
     await assertOpmFitsScreen(page)
   })
 }

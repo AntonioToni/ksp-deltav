@@ -1,3 +1,5 @@
+import { confirmPackSwitch, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
+import { openLegacyCommnet } from './helpers/about'
 import { expect, test, type Page } from '@playwright/test'
 
 const viewport = (page: Page) => page.locator('[data-map-viewport]')
@@ -144,7 +146,7 @@ test('preserves the camera and route geometry across mission changes and a respo
   await button(page, 'Swap origin and destination').click()
   await button(page, 'Show breakdown').click()
   await button(page, 'Hide breakdown').click()
-  await button(page, 'CommNet relay planner').click()
+  await openLegacyCommnet(page)
   await button(page, 'Close relay planner').click()
   const stops = button(page, 'Stops (0)')
   await stops.click()
@@ -168,17 +170,18 @@ test('preserves the camera and route geometry across mission changes and a respo
   expect((await box(page))[2]! / resized[2]!).toBeCloseTo(1.4)
   await zoomIn(page).click()
   await expect(zoomOut(page)).toBeEnabled()
-  await button(page, 'OPM').click()
+  await switchBaseSystem(page, 'OPM')
   await expect(zoomOut(page)).toBeDisabled()
 })
 
 test('resets for an explicit region change and reveals a stop from outside the current region', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto('./')
-  await button(page, 'Custom planet packs & add-ons').click()
+  await managePlanetPacks(page)
   const packs = page.getByRole('dialog', { name: 'Planet packs' })
   await packs.getByRole('tab', { name: 'Add-ons' }).click()
   await packs.getByRole('button', { name: 'Use Stock + Kcalbeloh', exact: true }).click()
+  await confirmPackSwitch(page)
   await chooseView(page, 'All systems')
   await zoomIn(page).click()
   await expect(zoomOut(page)).toBeEnabled()
@@ -294,7 +297,7 @@ test('uses the full map surface while retaining the original centered fit and cl
 test('keeps RSS centered across the ultrawide height transition and fits back after zooming', async ({ page }) => {
   await page.setViewportSize({ width: 3440, height: 1440 })
   await page.goto('./')
-  await button(page, 'RSS').click()
+  await switchBaseSystem(page, 'RSS')
   await page.evaluate(() => document.fonts.ready)
   const measure = () => svg(page).evaluate(el => {
     const map = el as SVGSVGElement

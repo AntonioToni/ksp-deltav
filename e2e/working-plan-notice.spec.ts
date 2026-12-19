@@ -1,3 +1,4 @@
+import { openLegacyCommnet } from './helpers/about'
 import { expect, test } from '@playwright/test'
 import { accessWorkingRecord } from './fixtures/workingRecords'
 
@@ -69,7 +70,7 @@ for (const viewport of [
     await accessWorkingRecord(page, { ...saved, revision: 'newer-again' })
     await page.evaluate(() => window.dispatchEvent(new Event('focus')))
     await expect(alert).toBeVisible()
-    await page.getByRole('button', { name: 'CommNet relay planner', exact: true }).click()
+    await openLegacyCommnet(page)
     const relay = page.getByRole('dialog', { name: 'CommNet relay planner' })
     const relayAlert = relay.getByRole('alert').filter({ hasText: 'The saved working plan needs your review.' })
     await expect(relayAlert).toBeVisible()

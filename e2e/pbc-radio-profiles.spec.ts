@@ -1,3 +1,5 @@
+import { confirmPackSwitch, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
+import { aboutEntry, openLegacyCommnet } from './helpers/about'
 import { equivalentMetres, fillCustomPowerMetres } from './helpers/customPower'
 import { openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
 import { exactPower } from './helpers/antennaArray'
@@ -22,7 +24,7 @@ test.beforeEach(async ({ page }) => {
   page.on('console', message => { if (message.type() === 'error') browserErrors.push(message.text()) })
   await preferAdvancedRelayMode(page)
   await page.goto('./')
-  await expect(page.getByRole('button', { name: 'CommNet relay planner', exact: true })).toBeVisible()
+  await expect(aboutEntry(page)).toBeVisible()
 })
 
 test.afterEach(() => {
@@ -30,7 +32,7 @@ test.afterEach(() => {
 })
 
 async function openPlanner(page: Page) {
-  await page.getByRole('button', { name: 'CommNet relay planner', exact: true }).click()
+  await openLegacyCommnet(page)
   await expect(planner(page)).toBeVisible()
 }
 
@@ -76,7 +78,7 @@ async function finishArray(dialog: Locator, action: 'Apply' | 'Cancel') {
 }
 
 test('shares the optional OPM DSN extension without changing vessel power', async ({ page }) => {
-  await page.getByRole('button', { name: 'OPM', exact: true }).click()
+  await switchBaseSystem(page, 'OPM')
   await openPlanner(page)
   const extension = () => planner(page).getByRole('checkbox', { name: /OPM \+ CustomBarnKit DSN/ })
   await expect(extension()).not.toBeChecked()
@@ -108,10 +110,11 @@ test('shares the optional OPM DSN extension without changing vessel power', asyn
   await expect(metric(page, 'relay-dsn-power')).toHaveText('2,000 Gm')
 
   await closePlanner(page)
-  await page.getByRole('button', { name: 'Custom planet packs & add-ons', exact: true }).click()
+  await managePlanetPacks(page)
   const packs = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await packs.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await packs.getByRole('button', { name: 'Use OPM + Kcalbeloh', exact: true }).click()
+  await confirmPackSwitch(page)
   await openPlanner(page)
   await expect(extension()).not.toBeChecked()
   await extension().check()
@@ -326,17 +329,18 @@ test('keeps Communotron 8 direct-only and restores the matching PBC Kerbalism pr
 })
 
 test('never enables PBC automatically for OPM or Kcalbeloh physical data', async ({ page }) => {
-  await page.getByRole('button', { name: 'OPM', exact: true }).click()
+  await switchBaseSystem(page, 'OPM')
   await openPlanner(page)
   await expect(combo(page, 'Radio setup')).toHaveText('Stock CommNet')
   await choose(page, 'Radio setup', pbc)
   await choose(page, 'Relay body', 'Duna')
   await expect(combo(page, 'Radio setup')).toHaveText(pbc)
   await closePlanner(page)
-  await page.getByRole('button', { name: 'Custom planet packs & add-ons', exact: true }).click()
+  await managePlanetPacks(page)
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: 'Use Stock + Kcalbeloh', exact: true }).click()
+  await confirmPackSwitch(page)
   await expect(manager).not.toBeVisible()
   await openPlanner(page)
   await expect(combo(page, 'Radio setup')).toHaveText('Stock CommNet')

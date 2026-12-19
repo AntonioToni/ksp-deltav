@@ -44,9 +44,25 @@ the shell and six entries. [Registry tests](../src/build/plannerRoutes.test.ts),
 [workspace tests](../e2e/workspaces.spec.ts), [import tests](../e2e/plan-sharing.spec.ts)
 and [deployment smoke](../e2e/deployment-routes.spec.ts) cover the handoff.
 See the [desktop and mobile review](assets/workspace-review/README.md).
-Review and hosted validation must complete before 07. Existing planner
+Existing planner
 adapters, read-only body data and the Timeline empty state leave the later
 layouts, library, campaigns and live provider in their original rows.
+
+**07 evidence.** The [responsive layout contract](ARCHITECTURE.md#responsive-workspace-layout-pr-07)
+defines the shared header, bottom navigation, panel behaviors and visual
+conventions. Mission exercises the pinned desktop dock, compact mobile
+setup and replacement results panel. The cleanup makes planetary configuration
+global, replaces decorative selection borders with surface fills, and keeps
+the legacy combined CommNet view under About. Preserve meaningful provenance
+and warnings while keeping recurring controls and workspace layouts usable.
+See the [review gallery](assets/responsive-review/README.md)
+and [interaction tests](../e2e/workspace-layout.spec.ts). Physical Safari
+and keyboard checks remain outstanding. Review the running preview and
+gallery before merging 07. Start 08 after merge.
+
+**08 review.** Compare the existing desktop dock with a left sidebar on
+real missions. Evaluate a chronological itinerary with connected steps,
+aligned Delta-V values, leg subtotals, provenance and a prominent budget.
 
 ## Phase 4 — Mission and Network
 

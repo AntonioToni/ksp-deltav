@@ -1,3 +1,4 @@
+import { switchBaseSystem } from './helpers/planetarySystem'
 import { openAbout } from './helpers/about'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { atmosphereDialog, openAtmosphere } from './helpers/atmosphere'
@@ -99,7 +100,7 @@ test('enlarges endpoint portraits across desktop layouts while keeping long labe
 
 test('shares Stock portraits with OPM and uses RSS-specific portraits', async ({ page }) => {
   await page.goto('./')
-  await button(page, 'OPM').click()
+  await switchBaseSystem(page, 'OPM')
   await openAtmosphere(page)
   const picker = atmosphereDialog(page).getByRole('combobox', { name: 'Celestial body', exact: true })
   await expect(picker).toContainText('Kerbin')
@@ -109,7 +110,7 @@ test('shares Stock portraits with OPM and uses RSS-specific portraits', async ({
   await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
 
-  await button(page, 'RSS').click()
+  await switchBaseSystem(page, 'RSS')
   await openAtmosphere(page, 'Earth')
   await expectPortrait(picker, 'earth', 24)
   await page.keyboard.press('Escape')

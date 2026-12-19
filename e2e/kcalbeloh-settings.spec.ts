@@ -1,3 +1,4 @@
+import { confirmPackSwitch, expectSystem, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { setBreakdown } from './helpers/breakdownDisclosure'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
@@ -26,7 +27,7 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', error => browserErrors.push(error.message))
   page.on('console', message => { if (message.type() === 'error') browserErrors.push(message.text()) })
   await page.goto('./')
-  await expect(button(page, 'Custom planet packs & add-ons')).toBeVisible()
+  await expect(button(page, 'Planetary system, planet packs & add-ons')).toBeVisible()
 })
 
 test.afterEach(() => {
@@ -34,7 +35,7 @@ test.afterEach(() => {
 })
 
 async function openAddons(page: Page) {
-  await button(page, 'Custom planet packs & add-ons').click()
+  await managePlanetPacks(page)
   await manager(page).getByRole('tab', { name: 'Add-ons', exact: true }).click()
 }
 
@@ -43,6 +44,7 @@ async function useConfiguration(page: Page, enabled = false, base: 'Stock' | 'OP
   await wormholes(page).setChecked(enabled)
   const name = `${base} + Kcalbeloh${enabled ? '' : ' (wormholes off)'}`
   await manager(page).getByRole('button', { name: `Use ${name}`, exact: true }).click()
+  await confirmPackSwitch(page)
   await expect(manager(page)).not.toBeVisible()
 }
 
@@ -52,6 +54,7 @@ async function view(page: Page, name: string | RegExp) {
 }
 
 async function select(page: Page, id: string) {
+  await expect(page.locator('[data-map-viewport]')).toBeVisible()
   if (await state(page, id).count() === 0) {
     const bodyId = id.slice(0, id.lastIndexOf(':'))
     const region = stockKcalbelohPack.mapRegions!.find(region => region.bodyIds.includes(bodyId))
@@ -125,6 +128,7 @@ test('keeps installation changes in a draft until a configuration is chosen', as
   await expect(wormholes(page)).toBeChecked()
   await wormholes(page).uncheck()
   await manager(page).getByRole('button', { name: 'Use Stock + Kcalbeloh (wormholes off)', exact: true }).click()
+  await confirmPackSwitch(page)
   await expect(total(page)).toHaveText('5,120 m/s')
   await openAddons(page)
   await expect(wormholes(page)).not.toBeChecked()
@@ -151,8 +155,8 @@ test('keeps installation changes in a draft until a configuration is chosen', as
 test('retains disabled wormholes across Stock and OPM while RSS returns to its base dataset', async ({ page }) => {
   await useConfiguration(page)
   await plan(page, 'stock:kerbin:surface', 'stock:mun:surface')
-  await button(page, 'OPM').click()
-  await expect(button(page, 'OPM')).toHaveAttribute('aria-pressed', 'true')
+  await switchBaseSystem(page, 'OPM')
+  await expectSystem(page, 'OPM + Kcalbeloh (wormholes off)')
   await expect(total(page)).toHaveText('5,120 m/s')
   await view(page, 'All systems')
   await expect(page.locator('[data-node-id]')).toHaveCount(143)
@@ -160,15 +164,15 @@ test('retains disabled wormholes across Stock and OPM while RSS returns to its b
   await expect(wormholes(page)).not.toBeChecked()
   await expect(activeChoice(page)).toContainText('OPM + Kcalbeloh (wormholes off)')
   await manager(page).getByRole('button', { name: 'Done', exact: true }).click()
-  await button(page, 'Stock').click()
+  await switchBaseSystem(page, 'Stock')
   await view(page, 'All systems')
   await expect(page.locator('[data-node-id]')).toHaveCount(97)
   await expect(total(page)).toHaveText('5,120 m/s')
   await openAddons(page)
   await expect(wormholes(page)).not.toBeChecked()
   await manager(page).getByRole('button', { name: 'Done', exact: true }).click()
-  await button(page, 'RSS').click()
-  await expect(button(page, 'RSS')).toHaveAttribute('aria-pressed', 'true')
+  await switchBaseSystem(page, 'RSS')
+  await expectSystem(page, 'RSS')
   await expect(page.getByRole('combobox', { name: 'Map view', exact: true })).toHaveCount(0)
 })
 
@@ -273,6 +277,7 @@ test('exports the portal-free topology and imports it only after choosing a cust
   }
   await input.setInputFiles(file(custom))
   await manager(page).getByRole('button', { name: 'Use My wormhole-free Kcalbeloh', exact: true }).click()
+  await confirmPackSwitch(page)
   await plan(page, 'kcalbeloh:suluco:surface', 'kcalbeloh:tot:surface')
   await expect(total(page)).toHaveText('3,931 m/s')
   await button(page, 'Clear route').click()
