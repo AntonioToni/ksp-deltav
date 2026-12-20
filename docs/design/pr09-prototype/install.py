@@ -44,12 +44,27 @@ body_characteristics = between('<RelayBodyCharacteristics', '        </Box>', bo
 body_help = between('<RelayBodyHelp', '        </Box>', body)
 modals = between('{customEdit && <CustomAntennaDialog', '  </>', body)
 diagram_sx = """{{...commNetPanel, '& figure > svg': {
-  '@media (min-width: 1000px) and (min-height: 700px)': { height: 'clamp(245px, 33dvh, 360px)', maxHeight: 'none' },
+  '[data-center-layout="network"] &': { height: 'clamp(245px, 33dvh, 360px)', maxHeight: 'none' },
+  '[data-center-layout="stacked"] &': { height: 205 },
+  '[data-center-layout="beside"] &': { height: 'clamp(240px, 32dvh, 355px)', maxHeight: 'none' },
 }, '@media (orientation: landscape) and (max-height: 500px) and (max-width: 1279px)': {
   p: 1, '& figure': { alignItems: 'start' },
   '& figure > svg': { height: 'clamp(100px, 29dvh, 150px)' },
   '& figure > figcaption > .MuiStack-root': { flexDirection: 'row', flexWrap: 'wrap', gap: .75 },
 }}}"""
+carrier_diagram_sx = """{{...commNetPanel, '[data-center-layout="beside"] & svg': {
+  height: 'clamp(265px, 31dvh, 400px)', maxHeight: 'none',
+}}}"""
+burn_preview_sx = """{{display:'none', '[data-center-layout="beside"] &': { display:'grid',
+  gridTemplateColumns:'repeat(2,minmax(0,1fr))', gap:1, fontVariantNumeric:'tabular-nums',
+  '& dt':{...commNetType.caption,color:'text.secondary'}, '& dd':{m:0,overflowWrap:'anywhere'},
+}, m:0}}"""
+deployment_sx = """{{display:'grid', gap: 1.25, alignItems:'start',
+  gridTemplateColumns:'minmax(0, 1fr)',
+  '[data-center-layout="stacked"] &': {
+    '@container (min-width: 660px)': { gridTemplateColumns:'minmax(0, 1.45fr) minmax(0, 1fr)' },
+  },
+}}"""
 block = f'''  if (designReview && body) return <>
     <NetworkReviewLayout initialSetup={{tab === 'body'}} summary={{success ? (input.hasSurface ? `Local equatorial coverage · ${{coverage}}` : 'Surface coverage unavailable') : 'Network needs valid inputs'}}
       setup={{<Stack spacing={{1.5}} data-review-setup>
@@ -86,22 +101,34 @@ block = f'''  if (designReview && body) return <>
       </Stack>}}
       deployment={{<Stack spacing={{1.25}}>
         <Typography component="h3" sx={{{{fontSize:16,fontWeight:700}}}}>Deployment</Typography>
-        <Typography sx={{{{...commNetType.secondary,color:'text.secondary'}}}}>{{body.name}} · {{satelliteCount}} relays · {{Number.isFinite(input.altitudeM) ? distance(input.altitudeM) : 'Incomplete target orbit'}}{{success ? ` · ${{duration(success.orbitalPeriodS)}} target period` : ''}}</Typography>
-        <Box sx={{{{display:'grid',gridTemplateColumns:'minmax(0, 1fr)', gap:1.25, '@media (min-width: 1500px)':{{gridTemplateColumns:'minmax(0, 1fr) minmax(0, 1.05fr)'}}}}}}>
-          <Stack spacing={{1.25}}>
+        <Box sx={deployment_sx}>
+          <Box sx={{{{minWidth:0}}}}>
+            {{success && deploymentValues && <Box sx={carrier_diagram_sx}><DeploymentDiagram input={{input}} result={{success}} bodyName={{body.name}} bodyColor={{body.color}} /></Box>}}
+          </Box>
+          <Stack spacing={{1.25}} sx={{{{minWidth:0}}}}>
             {carrier}
             {{advanced && {clearance}}}
-            {{success && deploymentValues && <Box sx={{commNetPanel}}><DeploymentDiagram input={{input}} result={{success}} bodyName={{body.name}} bodyColor={{body.color}} /></Box>}}
-          </Stack>
-          <Stack spacing={{1.25}}>
             {{success && deploymentValues ? <>
               <DeploymentValidity plan={{success.deployment}} clearance={{!advanced ? distance(input.safetyMarginM) : undefined}} />
-              <DeploymentPlan values={{deploymentValues}} />
+              {{success.deployment.status === 'clear' && <Box component="dl" sx={{{{m:0,display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:1,fontVariantNumeric:'tabular-nums','& dt':{{...commNetType.caption,color:'text.secondary'}},'& dd':{{m:0,color:'primary.light',fontWeight:700,overflowWrap:'anywhere'}}}}}}>
+                <Box><dt>Release interval</dt><dd data-testid="relay-release-interval">{{deploymentValues.interval}}</dd></Box>
+                <Box><dt>Total deployment time</dt><dd data-testid="relay-deployment-duration">{{deploymentValues.total}}</dd></Box>
+              </Box>}}
+              {{success.deployment.status === 'clear' && <Box component="dl" sx={burn_preview_sx}>
+                <Box><dt>Carrier injection</dt><dd>{{deploymentValues.injection}}</dd></Box>
+                <Box><dt>Circularization per relay</dt><dd>{{deploymentValues.circularization}}</dd></Box>
+              </Box>}}
             </> : {blocked}}}
           </Stack>
         </Box>
-        {release}
-        <DeploymentFieldGuide source={{source}} />
+        <Box component="details" sx={{{{minWidth:0,'& > summary':{{cursor:'pointer',minHeight:44,alignContent:'center',color:'primary.light',fontWeight:700}},'&[open] > summary':{{mb:1}}}}}}>
+          <summary>Deployment details</summary>
+          <Stack spacing={{1.25}}>
+            {{success && deploymentValues && <DeploymentPlan values={{deploymentValues}} includeTiming={{false}} />}}
+            {release}
+            <DeploymentFieldGuide source={{source}} />
+          </Stack>
+        </Box>
       </Stack>}}
     />
     {modals}
@@ -116,3 +143,13 @@ path.write_text(source)
 shutil.copyfile(assets / 'NetworkReviewLayout.tsx', root / 'src/components/NetworkReviewLayout.tsx')
 path = root / 'src/workspaces/Network.tsx'
 path.write_text(path.read_text().replace('maxWidth: 1200', "maxWidth: new URLSearchParams(location.search).get('review') === 'combined' ? 'none' : 1200"))
+
+# Keep timing prominent once, while reusing the application readout for orbital and burn details.
+path = root / 'src/components/RelayDeploymentResults.tsx'
+readout = path.read_text().replace(
+    'DeploymentPlan({ values }: { values: DeploymentReadout })',
+    'DeploymentPlan({ values, includeTiming = true }: { values: DeploymentReadout; includeTiming?: boolean })',
+)
+timing = readout.index('    <Box sx={pair}>', readout.index('export function DeploymentPlan'))
+end = readout.index('    </Box>', timing) + len('    </Box>')
+path.write_text(readout[:timing] + '    {includeTiming && ' + readout[timing:end].lstrip() + '}' + readout[end:])

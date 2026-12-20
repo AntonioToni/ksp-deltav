@@ -29,3 +29,19 @@ Stock Kerbin, four relays, a 600 km circular target, Stock CommNet, HG-5 relays 
 | [320 × 568 · Manual body inputs](custom-320.webp) | Imported Haven example pack. Missing physical data is left for manual entry. The prototype run verified that the incomplete plan has no release schedule. |
 | [667 × 375 · Short landscape](landscape-667.webp) | Relay geometry and its legend share the same row above the two navigation strips. |
 | [768 × 1024 · OPM tablet](opm-tablet-768.webp) | Body data for Tekto displays its reviewed preset inside Setup. A resize check also exercised the open desktop side panels at 1024 × 768. |
+
+## Combined desktop refinement
+
+All three matched comparisons use four Stock Kerbin relays at 600 km with the same radio and antenna selections. The original 1440 × 900 prototype capture is retained from the first review.
+
+| Viewport | Comparison |
+| --- | --- |
+| 1440 × 900 | [Original prototype](stock-1440.webp) · [Refined stack, both diagrams open](combined-stacked-1440.webp) |
+| 1920 × 1080 | [Top-aligned stack](combined-stacked-1920.webp) · [Side by side](combined-beside-1920.webp) |
+| 2560 × 1440 | [Recommended wide layout](combined-beside-2560.webp) |
+| 1280 × 720 | [Deployment open and center independently scrolled](combined-short-1280.webp) |
+| 1920 × 1080 | [Advanced and Kerbalism results with a four-antenna array](combined-kerbalism-1920.webp) |
+| 1440 × 900 | [Deployment collapsed](combined-collapsed-1440.webp) |
+| 390 × 844 | [Compact Deployment with persistent coverage and view navigation](combined-mobile-390.webp) |
+
+[Measured center dimensions and planner values](combined-observations.json). The other images above preserve the original review evidence.
