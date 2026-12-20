@@ -1,3 +1,4 @@
+import { showNetworkView } from './helpers/networkWorkspace'
 import { expect, test } from '@playwright/test'
 import { accessWorkingRecord as working } from './fixtures/workingRecords'
 import { confirmPackSwitch, configurations, expectSystem, manageOption, managePlanetPacks, planetarySystem, packSwitchConfirmation, quickSystem, switchBaseSystem } from './helpers/planetarySystem'
@@ -24,6 +25,7 @@ test('switches the shared system from all five workspaces and preserves compatib
 
   await nav.getByRole('link', { name: 'Network & Deployment' }).click()
   await expectSystem(page, 'OPM')
+  await showNetworkView(page, 'Setup')
   await page.getByLabel('Orbit altitude', { exact: true }).fill('')
   await trigger.click()
   await quickSystem(page, 'RSS').click()
@@ -35,6 +37,7 @@ test('switches the shared system from all five workspaces and preserves compatib
   await confirmation.getByRole('button', { name: 'Switch system', exact: true }).click()
   expect(await url()).toBe('/network-deployment')
   await expectSystem(page, 'RSS')
+  await showNetworkView(page, 'Setup')
   await expect(page.getByLabel('Orbit altitude', { exact: true })).not.toHaveValue('')
   await expect.poll(async () => (await working(page))?.draft.inputs.mission.packId).toBe('rss')
   await nav.getByRole('link', { name: 'Signals' }).click()
@@ -117,10 +120,10 @@ test('global menu and navigation selection are accessible without writes or unre
 
   await nav.getByRole('link', { name: 'Network & Deployment' }).click()
   const network = page.getByRole('main', { name: 'Network & Deployment' })
-  const tab = network.getByRole('tab', { name: 'Network', exact: true })
-  await expect(tab).toHaveAttribute('aria-selected', 'true')
-  await expect(tab).toHaveCSS('background-color', 'rgb(38, 68, 90)')
-  await expect(tab).toHaveCSS('border-bottom-width', '0px')
+  const selected = network.getByRole('group', { name: 'Network views' }).getByRole('button', { name: 'Network', exact: true })
+  await expect(selected).toHaveAttribute('aria-pressed', 'true')
+  await expect(selected).toHaveCSS('background-color', 'rgb(38, 68, 90)')
+  await expect(selected).toHaveCSS('border-bottom-width', '0px')
   await openLegacyCommnet(page, 'keyboard')
   await expect(page).toHaveURL(/\/commnet$/)
   await expect(page.getByRole('dialog', { name: 'CommNet relay planner' })).toBeVisible()

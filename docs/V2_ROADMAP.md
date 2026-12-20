@@ -80,6 +80,10 @@ and camera. See the [design record and implemented gallery](design/PR08_MISSION_
 | 10 Find feasible constellations | [#26](https://github.com/AntonioToni/ksp-deltav/issues/26) · 04, 09 | Bounded deterministic local circular equatorial search using existing engines | Independent small-grid oracle, worst rotation, bounds, occlusion, SOI, science availability, ranking, no solution and timing | Every result satisfies constraints with explicit resolution, scope and failure reasons. |
 | 11 Compare and apply candidates | #26 · 09–10 | Optional dialog, comparison, explicit apply and guide | Cancel, apply, edit, save/share, stale inputs, keyboard and touch | Only a confirmed candidate changes manual inputs. Local coverage and deployment burns are clearly scoped. |
 
+PR 09 implements the combined manual workspace under the persistent shell.
+See the [design record and implemented gallery](design/PR09_NETWORK_DEPLOYMENT_WORKSPACE.md)
+for layout, compatibility boundaries and focused verification.
+
 ## Phase 5 — Signals and conditional telemetry
 
 | PR and objective | Owner · prerequisites | Scope | Validation | Complete when |

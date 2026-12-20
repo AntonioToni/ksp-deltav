@@ -275,6 +275,23 @@ Optional slots include local actions, compact summaries and lower
 content. Missing panels reserve no columns. Use independent collapse or
 expansion where it gives users useful control over space.
 
+Network & Deployment uses the workspace shell and its compact breakpoint with
+a dedicated layout. The desktop has two pinned, independent side scroll
+regions and stacked geometry in a central scroll region. The existing dock
+and dismissible-result contract remains available to other workspaces without
+changes. Compact Network uses one mounted, visible region at a time with
+persistent view controls and a coverage summary. Focus, view selection, panel
+scroll and Deployment details belong to the presentation and do not write to
+the planning store.
+
+The dedicated route and the legacy CommNet dialog use the same relay editor.
+Setup owns shared constellation fields and Body data. The Deployment card
+owns carrier direction and clearance, and its full-width details show the
+current result. Opening the dedicated route initializes Radio and Relay as
+before, and Signals inputs remain lazy. Existing working, named and portable
+plans therefore use the existing records, including raw per-body drafts and
+rotation.
+
 Mission pins a two-row bottom dock on desktop. Trip mode sits above the
 paired endpoints. Landing & Capture aligns above Destination and still
 applies to the full mission. Route actions sit above reserve, and the trip

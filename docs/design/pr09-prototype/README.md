@@ -28,3 +28,21 @@ The script uses fresh browser contexts and writes screenshots plus `final-observ
 [Design review](../PR09_NETWORK_DEPLOYMENT_WORKSPACE.md) · [Gallery](../../assets/network-deployment-review/README.md)
 
 The previous 1440 × 900 prototype capture was generated with the installer and capture script from commit `6faeccdc22dd51baa97959b019aa68aa2d7590f8`. It uses the same Stock Kerbin scenario as the final stacked capture.
+
+## Implementation evidence
+
+Build the current checkout and the unmodified development baseline
+`95fd2f13bd7ca112d34c3ff49d16773a3445ac7e` with `VITE_DEPLOY_TARGET=cloudflare npm run build`.
+Serve the two builds separately on loopback with their normal
+`/network-deployment` route. The implementation uses the route directly.
+Run the capture script from the implementation checkout.
+
+```bash
+REVIEW_URL=http://127.0.0.1:4229 BASELINE_URL=http://127.0.0.1:4230 \
+  REVIEW_OUTPUT=/tmp/pr09-implementation node docs/design/pr09-prototype/capture-implementation.mjs
+```
+
+The script compares displayed readouts for Stock in both carrier directions,
+Probes Before Crew + Kerbalism with a relay array, an OPM preset, an RSS
+preset and a manual draft using the example Haven pack. It writes the
+screenshots and numerical observations.

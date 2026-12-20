@@ -64,3 +64,18 @@ The matched 1440 × 900 comparison uses Stock Kerbin, four HG-5 relays and a 600
 With both side panels open, the Relay geometry and Deployment SVGs grow from about **212 and 246 px** tall at 1440 × 900 to **257 and 298 px** at 1920 × 1080 and **347 and 403 px** at 2560 × 1440. Both cards share the same width, capped at 1280 px, and the gap is 16 px at each desktop size.
 
 [Measured layout and calculation values](final-observations.json)
+
+## Implemented workspace
+
+These images show the production implementation built and served locally with real planner data. The normal desktop comparison uses the same Stock Kerbin scenario as the approved prototype.
+
+| View | Implementation |
+| --- | --- |
+| 1440 × 900 | [Final desktop](implemented-desktop.webp) · [Approved prototype](final-1440.webp) |
+| 1920 × 1080 | [Larger diagrams](implemented-large.webp) · [Full-width Deployment details](implemented-details.webp) |
+| 1280 × 720 | [Independent central scrolling](implemented-short.webp) |
+| Advanced | [Probes Before Crew + Kerbalism and a four-antenna array](implemented-kerbalism.webp) |
+| Blocked carrier | [Visible warning with timing and burns withheld](implemented-blocked.webp) |
+| 390 × 844 phone | [Network](implemented-mobile-network.webp) · [Setup](implemented-mobile-setup.webp) · [Results](implemented-mobile-results.webp) · [Deployment](implemented-mobile-deployment.webp) · [Expanded details](implemented-mobile-details.webp) |
+
+[Baseline and implementation parity observations](implementation-parity.json) · [How to reproduce](../../design/pr09-prototype/README.md#implementation-evidence)

@@ -1,6 +1,6 @@
 # PR 09A — Network & Deployment workspace design
 
-The final PR 09A direction keeps Setup on the left and Network Results on the right, with Relay geometry and Deployment stacked at every desktop size. Both cards are present. Deployment details are disclosed within the second card. Phones and narrow tablets retain the four approved compact views.
+The implemented workspace keeps Setup on the left and Network Results on the right, with Relay geometry and Deployment stacked at every desktop size. Both cards are present. Deployment details are disclosed within the second card. Phones and narrow tablets retain the four approved compact views.
 
 [Rendered review gallery](../assets/network-deployment-review/README.md) · [Prototype instructions](pr09-prototype/README.md)
 
@@ -49,9 +49,9 @@ The prototype follows the shared compact thresholds. At 768 × 1024 it shows a s
 
 Shared and derived components come from `RelayPlannerDialog`, including `RelayDiagram`, `NetworkOverview`, `NetworkLinkPerformance`, `RelayNetworkAssumptions`, `DeploymentDiagram`, `DeploymentValidity`, `DeploymentInstructions` and the existing antenna/body/dialog primitives. The prototype presents these actual components in a disposable copy. It establishes panel composition and reading order. Its spacing and presentation copy remain reviewable.
 
-## PR 09B integration and parity
+## PR 09B implementation and parity
 
-1. Compose the current Network and Deployment sections under `WorkspaceLayout` and the persistent application shell. Reuse shared disclosure and scroll contracts. If needed, add an opt-in central lower region and compact exclusive-view option. Keep the default `WorkspaceLayout` behavior and Mission layout intact.
+1. The dedicated layout reuses the shell and compact breakpoint. Its two pinned side panels and exclusive views are separate from the shared map dock and dismissible-result behavior. Mission keeps its existing layout.
 2. Keep one relay editor/controller and the existing calculation inputs. Continue using the shared planetary resolver and per-body profiles. Move existing dialogs with their ownership and explicit commit/cancel behavior. Make invalid-setting and provenance links reveal the correct panel, focus the target and restore the trigger across mobile views and desktop disclosures.
 3. Keep the application-level `PlanningLifecycle`, store and slice initialization. Open Network through the existing relay and Radio visits. Visiting it must leave the Signals slice uninitialized. Shared radio changes should propagate to the other communications workspace without duplicating setters or relaying data through a component store.
 4. Keep raw drafts, adoption state, manual fallback, same-system restores and the existing destructive switch safeguard. Keep working-plan revisions, named plans, portable sharing, custom packs and `/commnet` compatible. Disclosure, modal staging, focus, scroll and resizing are transient. Verify that navigation and disclosure cause no extra planning publications or writes. Verify intentional persisted updates, including diagram rotation, through the current owner.
@@ -72,6 +72,14 @@ The 1440 × 900 comparison uses Stock Kerbin, four relays, a 600 km circular tar
 
 The matched Probes Before Crew + Kerbalism run used a four-antenna relay array. Both layouts displayed 6.643 kB/s neighbor rate and 2.611 kB/s worst rotational surface rate. Tekto in OPM used the reviewed body preset. The imported Haven example pack exercised the manual form and blocked release state with missing physical parameters. Its sample bodies are synthetic, so that capture is evidence of input handling only.
 
-## Final maintainer review
+## Implementation review
 
-Review the [matched before-and-after captures](../assets/network-deployment-review/README.md#final-stacked-refinement), including the short desktop and blocked Deployment. PR 09B still needs full persistence and accessibility verification, extreme body and orbit data, focus behavior across viewport changes, and responsive warning cases. Any shared layout extension should be opt-in so the other workspaces keep their existing behavior.
+[Implementation gallery](../assets/network-deployment-review/README.md#implemented-workspace) · [Approved visual reference](../assets/network-deployment-review/README.md#final-stacked-refinement)
+
+The production workspace uses the approved stack and exclusive compact views. Deployment details span the entire card beneath the diagram and summary. The parameter grid moves from four columns to two or one based on the card's width. Instructions use the available width with a readable line-length cap. The compact navigation replaces the generic Back to Setup button. Feasibility warnings retain contextual links to the relevant editor.
+
+The route uses the existing relay controller and view components. The panel and disclosure state is transient. Legacy `/commnet` keeps its tabs, duplicate convenience fields and dialog wrappers for compatibility. Network and Deployment use a single editing location for shared constellation fields. This PR adds no planning schema or route changes.
+
+The [parity run](../assets/network-deployment-review/implementation-parity.json) compares displayed readouts with a separately built development baseline. The six cases cover both Stock carrier directions, a Probes Before Crew + Kerbalism relay array, fractional inputs and range modifier on OPM Tekto, RSS Earth, and manual physical data in the Haven example pack. The focused browser regressions cover ten requested viewport sizes, portal editing, portable loads, compatible and destructive pack switches, cross-tab recovery, lazy Signals initialization, and unchanged working-plan revisions for presentation interactions.
+
+The production build increased the shared lazy relay UI chunk from 23.84 kB to 27.33 kB gzip. Calculation engines and the shared navigation are unchanged. Local checks and screenshots use Chromium. Hosted coverage, publication, Safari and physical-device behavior are separate review items.

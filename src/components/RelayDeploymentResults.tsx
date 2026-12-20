@@ -10,7 +10,9 @@ const statusLabels = {
   marginal: 'Orbit at a limit', unchecked: 'Outer orbit limit not checked',
 } as const
 
-export function DeploymentValidity({ plan, clearance }: { plan: RelayDeployment; clearance?: string }) {
+export function DeploymentValidity({ plan, clearance, compactSuccess }: { plan: RelayDeployment; clearance?: string; compactSuccess?: boolean }) {
+  if (compactSuccess && plan.status === 'clear') return <Typography data-testid="relay-deployment-status"
+    sx={{ ...commNetType.secondary, color: 'success.light' }}>{statusLabels.clear}</Typography>
   return <Alert severity={plan.status === 'clear' ? 'success' : plan.status === 'blocked' ? 'error' : 'warning'}
     sx={{ py: 0, alignItems: 'center', '& .MuiAlert-message': { minWidth: 0 } }}>
     <Typography data-testid="relay-deployment-status" sx={{ ...commNetType.body, fontWeight: 700 }}>{statusLabels[plan.status]}</Typography>
@@ -42,7 +44,7 @@ function DeploymentMetric({ label, value, testId, primary }: { label: string; va
   </Box>
 }
 
-interface DeploymentReadout {
+export interface DeploymentReadout {
   interval: string
   total: string
   periapsis: string
