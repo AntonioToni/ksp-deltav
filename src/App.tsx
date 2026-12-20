@@ -53,10 +53,11 @@ export default function App({ planningStore }: { planningStore?: PlanningStore }
 }
 
 function ApplicationShell({ store, pack, availablePacks, customPackState, importPack, removePack,
-  openPlans, closePlans, previewing, notice }: PlanningWorkspaceProps) {
+  openPlans, closePlans, previewing, notice, mapViewRef, replacement }: PlanningWorkspaceProps) {
   const { route, suffix } = useNavigation()
   const showRelays = route === 'commnet'
   const map = route === 'mission' || showRelays
+  useEffect(() => { if (!map) mapViewRef.current = null }, [map, mapViewRef])
   const [mission, { connectionPlan: setConnectionPlan }] = usePlanningSlice(store, 'mission', () => defaultMission(stockPack, true))
   const { connectionPlan, endId } = mission
   const initialBodyId = pack.nodes.find(node => node.id === endId)?.bodyId ?? pack.transferHubBodyId ?? null
@@ -240,7 +241,7 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
 
       {map ? <>
         <WorkspaceBoundary>
-          <Mission store={store} pack={pack} notice={notice} showRelays={showRelays}
+          <Mission store={store} pack={pack} mapViewRef={mapViewRef} replacement={replacement} notice={notice} showRelays={showRelays}
             isCustomPack={isCustomPack} showPacks={showPacks}
             showAllowances={showAllowances} setShowAllowances={setShowAllowances}
             showAtmosphere={showAtmosphere} setShowAtmosphere={setShowAtmosphere}

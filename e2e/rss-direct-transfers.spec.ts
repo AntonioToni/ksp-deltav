@@ -465,8 +465,8 @@ test('fits explicit inner high bands and Mars moon breakdowns across screen size
       expect(panel.y + panel.height).toBeLessThanOrEqual(dock.y + 1)
     }
     for (const row of await rows(page).all()) {
-      await row.scrollIntoViewIfNeeded()
-      await expect(row).toBeInViewport({ ratio: .99 })
+      await row.evaluate(element => element.scrollIntoView({ block: 'center' }))
+      await expect(row).toBeInViewport({ ratio: 1 })
     }
     await pageFits(page)
     if (testInfo.project.name === 'desktop') await page.screenshot({ path: `/tmp/rss-inner-high-${viewport.width}.png`, animations: 'disabled' })
@@ -495,8 +495,8 @@ test('fits the corrected Uranus moon branch and breakdown on narrow, landscape, 
       expect(panel.y + panel.height).toBeLessThanOrEqual(dock.y + 1)
     }
     for (const row of await rows(page).all()) {
-      await row.scrollIntoViewIfNeeded()
-      await expect(row).toBeInViewport({ ratio: .99 })
+      await row.evaluate(element => element.scrollIntoView({ block: 'center' }))
+      await expect(row).toBeInViewport({ ratio: 1 })
     }
     await pageFits(page)
     if (testInfo.project.name === 'desktop') await page.screenshot({ path: `/tmp/rss-uranus-${viewport.width}.png`, animations: 'disabled' })

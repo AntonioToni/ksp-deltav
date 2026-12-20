@@ -224,7 +224,7 @@ test('keeps an equal-valued personal landing distinct from the atmospheric place
   await info(page).getByRole('button', { name: 'Close', exact: true }).click()
   await setBreakdown(page, true)
   const descent = basisRows(page, 'user').filter({ hasText: 'Duna surface' })
-  await expect(descent).toContainText('Yours')
+  await expect(descent).toContainText('Your allowance')
   await expect(descent).toHaveAttribute('aria-description', /^.+ · Your allowance$/)
 })
 

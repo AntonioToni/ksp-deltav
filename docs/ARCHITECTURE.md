@@ -66,7 +66,9 @@ Share plans. Mission and CommNet use the same opener. Each incoming request
 gets a fresh dialog. Dismissal returns to an open manager. History traversal
 closes the manager, and a standalone preview has no parent to reopen.
 A store replacement resets the manager, prompts and workspace together,
-including map focus, pagination, tabs and local drafts. Ordinary navigation
+including map focus, itinerary visibility, tabs and local drafts. A plotted
+Mission replacement on the same reference pack resumes its in-memory map
+region and camera. Ordinary navigation
 keeps the working store and subscriptions alive. Existing dialogs own named
 transactions, sharing and preview details. Pack selection, allowance editing,
 estimate help and relay focus remain coupled to the current workspace.
@@ -274,13 +276,17 @@ content. Missing panels reserve no columns. Use independent collapse or
 expansion where it gives users useful control over space.
 
 Mission pins a two-row bottom dock on desktop. Trip mode sits above the
-paired endpoints, route actions sit above reserve, and the trip budget
-and Maneuvers disclosure share the right edge. The budget dialog gives
+paired endpoints. Landing & Capture aligns above Destination and still
+applies to the full mission. Route actions sit above reserve, and the trip
+budget and Maneuvers disclosure share the right edge. Fixed slots for the
+reference comparison and route status keep the dock and fitted map stable
+through mission edits. The budget dialog gives
 base, reserve and rounding. The dock displays the total and applicable
 pre-reserve reference comparison.
 
 The right-side itinerary fits short results and caps long results to its
-own scroll region. It presents directions, planned checkpoint portraits,
+own scroll region below the persistent Sources & assumptions and direction
+actions. It presents directions, planned checkpoint portraits,
 connected maneuver rows and subtotals in route order. Source and adjustment
 dialogs preserve the result position and restore focus. On mobile, Setup
 collapses in one action. Maneuvers uses the dock’s space and closing it

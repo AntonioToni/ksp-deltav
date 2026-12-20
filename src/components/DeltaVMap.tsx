@@ -1,10 +1,10 @@
-import { useId, useLayoutEffect, useMemo, useState } from 'react'
+import { useCallback, useId, useLayoutEffect, useMemo, useState } from 'react'
 import { keyframes } from '@emotion/react'
 import { Box, Button, IconButton, ListSubheader, MenuItem, TextField, Tooltip, Typography, useMediaQuery } from '@mui/material'
 import AddRounded from '@mui/icons-material/AddRounded'
 import RemoveRounded from '@mui/icons-material/RemoveRounded'
 import FitScreenRounded from '@mui/icons-material/FitScreenRounded'
-import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
+import type { CSSProperties, KeyboardEvent, ReactNode, RefObject } from 'react'
 import type { ManeuverEdge, NodeKind, PlanetPack, RouteResult } from '../types/planner'
 import { arrowPosition, connectionPoints, createMapLayout, hasKcalbelohSystemView, kcalbelohSystemViewId, maneuverPoints, packForMapRegion, pathFromPoints } from './mapLayout'
 import type { MapMode, Point } from './mapLayout'
@@ -17,9 +17,21 @@ import { surfaces } from '../theme'
 import { phoneSheetQuery, phoneStyles } from '../responsive'
 import { actionSize } from './planPresentation'
 import { useMapCamera } from './useMapCamera'
+import type { MapCamera } from './mapCamera'
 import { atmosphericArrowColors, atmosphericArrowPath } from './atmosphericArrowStyle'
 
+export interface MissionMapView {
+  camera: MapCamera
+  mode: MapMode
+  regionId: string
+  referencePack: PlanetPack
+  replacement: number
+}
+
 interface DeltaVMapProps {
+  mapViewRef: RefObject<MissionMapView | null>
+  referencePack: PlanetPack
+  replacement: number
   pack: PlanetPack
   startId: string | null
   endId: string | null
@@ -49,7 +61,8 @@ const routeTravel = keyframes`
   to { stroke-dashoffset: var(--route-flow-to); }
 `
 
-export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoints, adjustments = noAdjustments, enabledAerobraking, appliedAerobraking, route, focusNodeId = null, relayPlannerOpen = false, notice, onSelect }: DeltaVMapProps) {
+export default function DeltaVMap({ pack, mapViewRef, referencePack, replacement, startId, endId, waypointIds = noWaypoints, adjustments = noAdjustments, enabledAerobraking, appliedAerobraking, route, focusNodeId = null, relayPlannerOpen = false, notice, onSelect }: DeltaVMapProps) {
+  const [canResume] = useState(startId !== null || endId !== null)
   const [mode, setMode] = useState<MapMode>('wide')
   const [inspectedId, setInspectedId] = useState<string | null>(null)
   const [viewMenuOpen, setViewMenuOpen] = useState(false)
@@ -90,7 +103,23 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
   }, [visiblePack, mode, wideLayout, phoneOverviews, mobile])
   const phone = mode === 'phone' || mode === 'phone-stacked'
   const portrait = mode === 'portrait' || phone
-  const { viewport: container, svg, limit, zoomIn, zoomOut, fit } = useMapCamera(layout, wideLayout, regionId)
+  const restoreCamera = useCallback(() => {
+    const saved = mapViewRef.current
+    // A replacement may remount the map while keeping the same reference pack.
+    if (!canResume || saved?.referencePack !== referencePack || saved.replacement === replacement) return undefined
+    if (saved.mode !== mode || saved.regionId !== regionId) {
+      setMode(saved.mode)
+      setRegionChoice(previous => ({ ...previous, regionId: saved.regionId }))
+      return null // Wait for the saved map geometry before restoring its camera.
+    }
+    return saved.camera
+  }, [canResume, mapViewRef, mode, referencePack, regionId, replacement])
+  const rememberCamera = useCallback((camera: MapCamera) => {
+    const saved = mapViewRef.current
+    if (saved?.camera === camera && saved.mode === mode && saved.regionId === regionId && saved.referencePack === referencePack && saved.replacement === replacement) return
+    mapViewRef.current = { camera, mode, regionId, referencePack, replacement }
+  }, [mapViewRef, mode, regionId, referencePack, replacement])
+  const { viewport: container, svg, limit, zoomIn, zoomOut, fit } = useMapCamera(layout, wideLayout, regionId, restoreCamera, rememberCamera)
   const kcalbelohMap = layout.presentation === 'system' || layout.presentation === 'regional' || layout.presentation === 'overview'
   const connectionWidth = kcalbelohMap ? 12.3 : portrait ? 8 : 13.2
   const aerobrakingArrow = atmosphericArrowPath(connectionWidth)

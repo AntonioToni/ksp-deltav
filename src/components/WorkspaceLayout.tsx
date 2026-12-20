@@ -19,7 +19,7 @@ interface Panel {
 interface Props {
   children: ReactNode
   configuration?: Omit<Panel, 'content'> & { content: ReactNode | ((resultsToggle: ReactNode) => ReactNode) } & { placement?: 'left' | 'dock'; pinOnDesktop?: boolean; expandOnMobile?: boolean; compactTitle?: string }
-  results?: Panel & { open: boolean; onChange: (open: boolean) => void; replaceConfigurationOnMobile?: boolean; compactTitle?: string; fitContentOnDesktop?: boolean; triggerInDock?: boolean }
+  results?: Panel & { open: boolean; onChange: (open: boolean) => void; replaceConfigurationOnMobile?: boolean; compactTitle?: string; fitContentOnDesktop?: boolean; triggerInDock?: boolean; toolbar?: ReactNode }
   resultsScrollRef?: Ref<HTMLDivElement>
   lower?: ReactNode
   summary?: ReactNode
@@ -139,7 +139,8 @@ export default function WorkspaceLayout({ children, configuration, results, resu
           {compact && !replaceConfig && <SheetSize label={resultLabel} id={resultId} expanded={!!fullResults} toggle={() => setFull(fullResults ? null : 'results')} />}
           <IconButton ref={resultsClose} aria-label={`Close ${resultLabel}`} onClick={closeResults} sx={control}><CloseRounded sx={{ fontSize: 20 }} /></IconButton>
         </Box>
-        <Box ref={resultsScrollRef} data-results-scroll='' sx={{ ...scroll, flex: '1 1 auto' }}><Box>{results.content}</Box></Box>
+        {results.toolbar}
+        <Box ref={resultsScrollRef} data-results-scroll='' sx={{ ...scroll, flex: '1 1 auto', scrollPaddingBlock: results.toolbar ? '4px' : undefined }}><Box>{results.content}</Box></Box>
       </Box>}
     </Box>
     {!dockTrigger && (configuration || results || summary || actions) && <Box component="footer" sx={{ flexShrink: 0, gridColumn: '1 / -1', bgcolor: surfaces.panel, borderTop: '1px solid', borderColor: 'divider' }}>

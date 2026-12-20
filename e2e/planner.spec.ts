@@ -172,7 +172,8 @@ test('shows the complete modeled direct transfer in compact route details', asyn
   await expect(legs).toHaveCount(1)
   await expect(legs.first()).toContainText('Eve low orbit')
   await expect(legs.first()).toContainText('3,268 m/s')
-  await expect(legs.first()).toContainText('Model')
+  await expect(legs.first()).toContainText('Calculated estimate')
+  await expect(legs.first()).toHaveAccessibleDescription(/Calculated estimate$/)
 })
 
 test('keeps the atmospheric landing assumption available as a compact note', async ({ page }) => {

@@ -107,15 +107,11 @@ for (const { viewport, fallbackFont } of [
     await expect(page.getByTestId('route-total')).toHaveText('10,240 m/s')
     await unchanged()
     await page.getByRole('button', { name: 'Swap origin and destination' }).click()
-    const heightWithComparison = await height()
-    const [initialDock, initialMap] = initial
-    const [comparisonDock, comparisonMap] = heightWithComparison
-    expect((comparisonDock ?? 0) - (initialDock ?? 0)).toBeLessThanOrEqual(25)
-    expect((initialMap ?? 0) - (comparisonMap ?? 0)).toBeLessThanOrEqual(25)
+    await unchanged()
     await expect(page.getByRole('button', { name: 'Edit landing and capture at Kerbin' })).toHaveAccessibleDescription(/Atmospheric braking/)
     await expect(page.getByTestId('atmospheric-reference')).toBeInViewport({ ratio: 1 })
     await page.getByRole('button', { name: 'Round trip', exact: true }).click()
-    expect(await height()).toEqual(heightWithComparison)
+    await unchanged()
 
     const disclosure = page.getByRole('button', { name: 'Show breakdown', exact: true })
     await disclosure.press('Space')
@@ -132,6 +128,66 @@ for (const { viewport, fallbackFont } of [
     await unchanged()
   })
 }
+
+test('keeps the dock, primary controls and zoomed map fixed when an Eve reference comparison appears', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('./')
+  await page.evaluate(() => document.fonts.ready)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const map = page.locator('[data-map-viewport]')
+  const svg = map.locator('svg[data-map-presentation]')
+  const landing = button('Landing & Capture')
+  const destination = button('Choose destination')
+  const landingRect = (await landing.boundingBox())!
+  const destinationRect = (await destination.boundingBox())!
+  expect(landingRect.x).toBe(destinationRect.x)
+  expect(landingRect.y + landingRect.height).toBeLessThan(destinationRect.y)
+
+  const observed = [
+    page.locator('[data-configuration]'), map, landing, destination, button('Choose origin'),
+    button('Swap origin and destination'), button('Clear route'), button('Budget assumptions'),
+    page.getByRole('button', { name: /^Stops \(/ }), page.locator('#delta-v-reserve-slider'),
+    page.getByRole('group', { name: 'Mission mode' }), page.getByRole('button', { name: 'Show breakdown' }),
+  ]
+  const geometry = async () => ({
+    view: await svg.getAttribute('viewBox'),
+    bounds: await Promise.all(observed.map(locator => locator.boundingBox())),
+  })
+  let fixed = await geometry()
+  const unchanged = async () => {
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+    expect(await geometry()).toEqual(fixed)
+  }
+  await page.locator('[data-node-id="stock:kerbin:surface"]').press('Enter')
+  await unchanged()
+  await page.locator('[data-node-id="stock:eve:surface"]').press('Enter')
+  await expect(page.getByTestId('route-total')).toHaveText('13,800 m/s')
+  await expect(page.getByTestId('atmospheric-reference')).toHaveCount(0)
+  await unchanged()
+  const initialView = await svg.getAttribute('viewBox')
+  await button('Zoom in').click()
+  await expect(svg).not.toHaveAttribute('viewBox', initialView!)
+  fixed = await geometry()
+  await button('Return only').click()
+  await expect(page.getByTestId('route-total')).toHaveText('10,400 m/s')
+  const comparison = page.getByRole('group', { name: 'Landing and capture budget' })
+  await expect(comparison).toContainText('13,800 m/s reference')
+  await expect(comparison).toContainText('pre-reserve')
+  await unchanged()
+  const reserve = page.getByRole('slider', { name: 'Delta-V reserve' })
+  await reserve.press('End')
+  await expect(page.getByTestId('route-total')).toHaveText('20,800 m/s')
+  await expect(comparison).toContainText('13,800 m/s reference')
+  await unchanged()
+  await button('Round trip').click()
+  await unchanged()
+  await button('Swap origin and destination').click()
+  await unchanged()
+  await button('Clear route').click()
+  await expect(comparison).toHaveCount(0)
+  await unchanged()
+})
 
 test('keeps the 320px fallback-font dock stable with a long RSS mission and stops', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
@@ -168,7 +224,9 @@ test('keeps the 320px fallback-font dock stable with a long RSS mission and stop
       expect(Number((await total.innerText()).replace(/[^\d]/g, ''))).toBeGreaterThan(20_000)
       expect(await height()).toEqual(initial)
       await expect(total).toBeInViewport({ ratio: 1 })
-      await expect(reserve).toBeInViewport({ ratio: 1 })
+      await expect(reserve).toHaveAttribute('aria-valuenow', key === 'Home' ? '0' : '100')
+      await expect(reserve).toBeFocused()
+      await expect(page.locator('#delta-v-reserve-slider')).toBeInViewport({ ratio: 1 })
     }
   }
   await button('Swap origin and destination').click()

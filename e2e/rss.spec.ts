@@ -242,8 +242,9 @@ test('keeps a large RSS mission budget and reserve text visible at 320 pixels', 
   await slider.press('End')
   await expect(page.getByTestId('route-total')).toHaveText('193,372 m/s')
   await expectBudgetDetails(page, '96,686', '96,686')
+  await expect(page.getByTestId('reserve-percentage')).toHaveText('+100%')
 
-  for (const locator of [page.getByTestId('route-total'), page.getByText('Round-trip budget', { exact: true }), page.getByText('+100%', { exact: true })]) {
+  for (const locator of [page.getByTestId('route-total'), page.getByText('Round-trip budget', { exact: true }), page.getByTestId('reserve-percentage')]) {
     const textBounds = await locator.evaluate(element => {
       const range = document.createRange()
       range.selectNodeContents(element)

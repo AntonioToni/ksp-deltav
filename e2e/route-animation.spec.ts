@@ -178,9 +178,16 @@ test('keeps zero-length duplicate stages and animates a complete round trip in i
   // from the animation or reverse the full mission's ordered route.
   const roundTripPath = await trail(page).getAttribute('d')
   await setBreakdown(page, true)
-  const finalLeg = itineraryLeg(page, 'Leg 2 of 2', 'Return')
-  await finalLeg.scrollIntoViewIfNeeded()
-  await expect(finalLeg).toBeInViewport()
+  for (const direction of ['Outbound', 'Return'] as const) {
+    const duplicate = itineraryLeg(page, 'Leg 2 of 3', direction)
+    await expect(duplicate.getByLabel('Departure: Mun surface', { exact: true })).toBeVisible()
+    await expect(duplicate.getByLabel('Arrival: Mun surface', { exact: true })).toBeVisible()
+    await expect(duplicate.getByText('No maneuvers required.')).toBeVisible()
+    await expect(duplicate.getByTestId('stage-total')).toHaveText('0 m/s')
+  }
+  const finalArrival = itineraryLeg(page, 'Leg 3 of 3', 'Return').getByLabel('Arrival: Kerbin surface')
+  await finalArrival.scrollIntoViewIfNeeded()
+  await expect(finalArrival).toBeInViewport()
   await expect(trail(page)).toHaveAttribute('d', roundTripPath!)
 })
 

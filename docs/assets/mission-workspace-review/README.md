@@ -2,9 +2,32 @@
 
 [Design review and recommendation](../../design/PR08_MISSION_WORKSPACE.md) · [Local reproduction](../../design/pr08-prototype/README.md) · [Browser measurements](measurements.json)
 
-## PR 08B implementation
+## Final PR 08B refinement
 
-Local production builds used `VITE_DEPLOY_TARGET=cloudflare` and system Chromium 156 at 1× screenshot scale with reduced motion. The images use the Mission source and styles in this PR's implementation commit, based on `ef99a2d7b0fa20937f63f37c7d3adb58570c9e0e`. They show local renders and do not identify a published Cloudflare artifact. Phone and tablet captures use Chromium touch emulation where the scenario was started at a mobile size. [Dimensions and amounts](implementation/measurements.json) · [Performance methodology](../../design/PR08_MISSION_PERFORMANCE.md)
+Matched local Chromium renders compare the same Kerbin and Eve endpoints. One way is 13,800 m/s. Return only is 10,400 m/s and identifies the original 13,800 m/s reference before reserve. Landing & Capture aligns above Destination. The map and control positions stay fixed as the comparison appears. These captures come from local Cloudflare-targeted builds, separate from the published preview.
+
+| View | Local capture |
+| --- | --- |
+| 1440 × 900 · Kerbin–Eve, zero reserve | [One way, no comparison](final-refinement/desktop-eve-before-comparison.webp) · [Return only, with comparison](final-refinement/desktop-eve-with-comparison.webp) |
+| 1440 × 900 · Kerbin–Mun round trip | [Complete itinerary](final-refinement/desktop-complete-itinerary.webp) |
+| 390 × 844 · OPM repeated-stop round trip, 35,621 m/s | [Setup](final-refinement/mobile-setup-390.webp) · [Maneuvers](final-refinement/mobile-maneuvers-390.webp) |
+| 320 × 568 · Venus elliptical capture orbit to Io surface, 100% reserve | [Long endpoint and 74,024 m/s budget](final-refinement/mobile-long-rss-320.webp) |
+| 667 × 375 · Stock round trip | [Setup](final-refinement/landscape-setup-667.webp) · [Maneuvers](final-refinement/landscape-itinerary-667.webp) |
+
+Rounded CSS pixels for the Kerbin–Eve mission. The first pair at each baseline is One way → Return only. The refined dimensions are identical in both states. The dock height excludes the outer 1 px border.
+
+| Viewport | `414c002` dock | Refined dock | `414c002` map height | Refined map dimensions |
+| --- | ---: | ---: | ---: | ---: |
+| 1280 × 720 | 108 → 130 | 136 | 559 → 537 | 1280 × 531 |
+| 1440 × 900 | 108 → 130 | 136 | 739 → 717 | 1440 × 711 |
+| 1920 × 1080 | 108 → 130 | 136 | 919 → 897 | 1920 × 891 |
+| 2560 × 1440 | 108 → 130 | 136 | 1279 → 1257 | 2560 × 1251 |
+
+Desktop checks compared exact configuration and map bounds, SVG viewBox, endpoints, trip controls, swap, reserve and actions through route edits. Additional checks at 430 × 932, 768 × 1024 and 1024 × 768 used Chromium touch emulation. Physical devices and Safari were outside this pass. [Measured bounds and viewBoxes](final-refinement/measurements.json) · [Design review](../../design/PR08_MISSION_WORKSPACE.md#final-pr-08b-refinement)
+
+## Initial PR 08B implementation
+
+These earlier captures document `414c002`. Local production builds used `VITE_DEPLOY_TARGET=cloudflare` and system Chromium 156 at 1× screenshot scale with reduced motion. The images use the Mission source and styles in this PR's implementation commit, based on `ef99a2d7b0fa20937f63f37c7d3adb58570c9e0e`. They show local renders and do not identify a published Cloudflare artifact. Phone and tablet captures use Chromium touch emulation where the scenario was started at a mobile size. [Dimensions and amounts](implementation/measurements.json) · [Performance methodology](../../design/PR08_MISSION_PERFORMANCE.md)
 
 | Viewport and scenario | Final local capture |
 | --- | --- |
