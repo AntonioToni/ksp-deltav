@@ -1,0 +1,548 @@
+{
+  "browser": "156.0.8078.79",
+  "metrics": {
+    "1440×900 PR 07 baseline": {
+      "map": {
+        "w": 1066,
+        "h": 678,
+        "scroll": 0
+      },
+      "results": {
+        "w": 374,
+        "h": 678,
+        "scroll": 0
+      },
+      "itineraryScroll": 0,
+      "controls": {
+        "w": 1440,
+        "h": 125,
+        "scroll": 0
+      },
+      "mode": "wide",
+      "scale": 0.74
+    },
+    "1280×720 A": {
+      "closed": {
+        "map": {
+          "w": 1280,
+          "h": 530,
+          "scroll": 0
+        },
+        "results": {
+          "w": 0,
+          "h": 0,
+          "scroll": 0
+        },
+        "itineraryScroll": 0,
+        "controls": {
+          "w": 1280,
+          "h": 138,
+          "scroll": 0
+        },
+        "mode": "wide",
+        "scale": 0.706
+      },
+      "open": {
+        "map": {
+          "w": 940,
+          "h": 530,
+          "scroll": 0
+        },
+        "results": {
+          "w": 340,
+          "h": 522,
+          "scroll": 0
+        },
+        "itineraryScroll": 0,
+        "controls": {
+          "w": 1280,
+          "h": 138,
+          "scroll": 0
+        },
+        "mode": "wide",
+        "scale": 0.653
+      }
+    },
+    "1280×720 B": {
+      "closed": {
+        "map": {
+          "w": 978,
+          "h": 668,
+          "scroll": 0
+        },
+        "results": {
+          "w": 0,
+          "h": 0,
+          "scroll": 0
+        },
+        "itineraryScroll": 0,
+        "controls": {
+          "w": 302,
+          "h": 668,
+          "scroll": 0
+        },
+        "mode": "wide",
+        "scale": 0.679
+      },
+      "open": {
+        "map": {
+          "w": 638,
+          "h": 668,
+          "scroll": 0
+        },
+        "results": {
+          "w": 340,
+          "h": 668,
+          "scroll": 0
+        },
+        "itineraryScroll": 0,
+        "controls": {
+          "w": 302,
+          "h": 668,
+          "scroll": 0
+        },
+        "mode": "portrait",
+        "scale": 0.821
+      }
+    },
+    "1440×900 A": {
+      "closed": {
+        "map": {
+          "w": 1440,
+          "h": 710,
+          "scroll": 0
+        },
+        "results": {
+          "w": 0,
+          "h": 0,
+          "scroll": 0
+        },
+        "itineraryScroll": 0,
+        "controls": {
+          "w": 1440,
+          "h": 138,
+          "scroll": 0
+        },
+        "mode": "wide",
+        "scale": 0.946
+      },
+      "open": {
+        "map": {
+          "w": 1080,
+          "h": 710,
+          "scroll": 0
+        },
+        "results": {
+          "w": 360,
+          "h": 522,
+          "scroll": 0
+        },
+        "itineraryScroll": 0,
+        "controls": {
+          "w": 1440,
+          "h": 138,
+          "scroll": 0
+        },
+        "mode": "wide",
+        "scale": 0.75
+      }
+    },
+    "1440×900 B": {
+      "closed": {
+        "map": {
+          "w": 1138,
+          "h": 848,
+          "scroll": 0
+        },
+        "results": {
+          "w": 0,
+          "h": 0,
+          "scroll": 0
+        },
+        "itineraryScroll": 0,
+        "controls": {
+          "w": 302,
+          "h": 848,
+          "scroll": 0
+        },
+        "mode": "wide",
+        "scale": 0.79
+      },
+      "open": {
+        "map": {
+          "w": 778,
+          "h": 848,
+          "scroll": 0
+        },
+        "results": {
+          "w": 360,
+          "h": 848,
+          "scroll": 0
+        },
+        "itineraryScroll": 0,
+        "controls": {
+          "w": 302,
+          "h": 848,
+          "scroll": 0
+        },
+        "mode": "portrait",
+        "scale": 1.058
+      }
+    },
+    "1920×1080 A": {
+      "closed": {
+        "map": {
+          "w": 1920,
+          "h": 890,
+          "scroll": 0
+        },
+        "results": {
+          "w": 0,
+          "h": 0,
+          "scroll": 0
+        },
+        "itineraryScroll": 0,
+        "controls": {
+          "w": 1920,
+          "h": 138,
+          "scroll": 0
+        },
+        "mode": "wide",
+        "scale": 1.186
+      },
+      "open": {
+        "map": {
+          "w": 1524,
+          "h": 890,
+          "scroll": 0
+        },
+        "results": {
+          "w": 396,
+          "h": 522,
+          "scroll": 0
+        },
+        "itineraryScroll": 0,
+        "controls": {
+          "w": 1920,
+          "h": 138,
+          "scroll": 0
+        },
+        "mode": "wide",
+        "scale": 1.058
+      }
+    },
+    "1920×1080 B": {
+      "closed": {
+        "map": {
+          "w": 1618,
+          "h": 1028,
+          "scroll": 0
+        },
+        "results": {
+          "w": 0,
+          "h": 0,
+          "scroll": 0
+        },
+        "itineraryScroll": 0,
+        "controls": {
+          "w": 302,
+          "h": 1028,
+          "scroll": 0
+        },
+        "mode": "wide",
+        "scale": 1.124
+      },
+      "open": {
+        "map": {
+          "w": 1222,
+          "h": 1028,
+          "scroll": 0
+        },
+        "results": {
+          "w": 396,
+          "h": 1028,
+          "scroll": 0
+        },
+        "itineraryScroll": 0,
+        "controls": {
+          "w": 302,
+          "h": 1028,
+          "scroll": 0
+        },
+        "mode": "wide",
+        "scale": 0.849
+      }
+    },
+    "1440×900 repeated A": {
+      "map": {
+        "w": 1080,
+        "h": 710,
+        "scroll": 0
+      },
+      "results": {
+        "w": 360,
+        "h": 710,
+        "scroll": 0
+      },
+      "itineraryScroll": 960,
+      "controls": {
+        "w": 1440,
+        "h": 138,
+        "scroll": 0
+      },
+      "mode": "wide",
+      "scale": 0.75
+    },
+    "1440×900 repeated B": {
+      "map": {
+        "w": 778,
+        "h": 848,
+        "scroll": 0
+      },
+      "results": {
+        "w": 360,
+        "h": 848,
+        "scroll": 0
+      },
+      "itineraryScroll": 821,
+      "controls": {
+        "w": 302,
+        "h": 848,
+        "scroll": 0
+      },
+      "mode": "portrait",
+      "scale": 1.058
+    },
+    "1440×900 Kcalbeloh overview A": {
+      "map": {
+        "w": 1080,
+        "h": 656,
+        "scroll": 0
+      },
+      "results": {
+        "w": 360,
+        "h": 424,
+        "scroll": 0
+      },
+      "itineraryScroll": 0,
+      "controls": {
+        "w": 1440,
+        "h": 144,
+        "scroll": 0
+      },
+      "mode": "wide",
+      "scale": 0.326
+    },
+    "1440×900 Kcalbeloh overview B": {
+      "map": {
+        "w": 778,
+        "h": 800,
+        "scroll": 0
+      },
+      "results": {
+        "w": 360,
+        "h": 848,
+        "scroll": 0
+      },
+      "itineraryScroll": 0,
+      "controls": {
+        "w": 302,
+        "h": 848,
+        "scroll": 0
+      },
+      "mode": "portrait",
+      "scale": 0.797
+    }
+  },
+  "mobileMetrics": {
+    "phone-320-long-endpoint": {
+      "map": {
+        "w": 320,
+        "h": 139,
+        "scroll": 0
+      },
+      "results": {
+        "w": 0,
+        "h": 0,
+        "scroll": 0
+      },
+      "itineraryScroll": 0,
+      "controls": {
+        "w": 320,
+        "h": 235,
+        "scroll": 0
+      },
+      "mode": "phone",
+      "scale": 0.093
+    },
+    "phone-320-empty": {
+      "map": {
+        "w": 320,
+        "h": 229,
+        "scroll": 0
+      },
+      "results": {
+        "w": 0,
+        "h": 0,
+        "scroll": 0
+      },
+      "itineraryScroll": 0,
+      "controls": {
+        "w": 320,
+        "h": 199,
+        "scroll": 0
+      },
+      "mode": "phone",
+      "scale": 0.175
+    },
+    "phone-390-setup": {
+      "map": {
+        "w": 390,
+        "h": 464,
+        "scroll": 0
+      },
+      "results": {
+        "w": 0,
+        "h": 0,
+        "scroll": 0
+      },
+      "itineraryScroll": 0,
+      "controls": {
+        "w": 390,
+        "h": 239,
+        "scroll": 0
+      },
+      "mode": "phone",
+      "scale": 0.255
+    },
+    "phone-390-itinerary": {
+      "map": {
+        "w": 390,
+        "h": 351,
+        "scroll": 0
+      },
+      "results": {
+        "w": 390,
+        "h": 351,
+        "scroll": 0
+      },
+      "itineraryScroll": 1640,
+      "controls": {
+        "w": 0,
+        "h": 0,
+        "scroll": 0
+      },
+      "mode": "phone",
+      "scale": 0.2
+    },
+    "phone-430-rss-collapsed": {
+      "map": {
+        "w": 430,
+        "h": 791,
+        "scroll": 0
+      },
+      "results": {
+        "w": 0,
+        "h": 0,
+        "scroll": 0
+      },
+      "itineraryScroll": 0,
+      "controls": {
+        "w": 0,
+        "h": 0,
+        "scroll": 0
+      },
+      "mode": "phone",
+      "scale": 0.251
+    },
+    "landscape-setup": {
+      "map": {
+        "w": 667,
+        "h": 130,
+        "scroll": 0
+      },
+      "results": {
+        "w": 0,
+        "h": 0,
+        "scroll": 0
+      },
+      "itineraryScroll": 0,
+      "controls": {
+        "w": 667,
+        "h": 109,
+        "scroll": 0
+      },
+      "mode": "short",
+      "scale": 0.225
+    },
+    "landscape-itinerary": {
+      "map": {
+        "w": 0,
+        "h": 0,
+        "scroll": 0
+      },
+      "results": {
+        "w": 667,
+        "h": 239,
+        "scroll": 0
+      },
+      "itineraryScroll": 332,
+      "controls": {
+        "w": 0,
+        "h": 0,
+        "scroll": 0
+      },
+      "mode": "short",
+      "scale": 1
+    },
+    "tablet-portrait-itinerary": {
+      "map": {
+        "w": 768,
+        "h": 444,
+        "scroll": 0
+      },
+      "results": {
+        "w": 768,
+        "h": 444,
+        "scroll": 0
+      },
+      "itineraryScroll": 0,
+      "controls": {
+        "w": 0,
+        "h": 0,
+        "scroll": 0
+      },
+      "mode": "wide",
+      "scale": 0.533
+    },
+    "tablet-landscape-custom": {
+      "map": {
+        "w": 684,
+        "h": 561,
+        "scroll": 0
+      },
+      "results": {
+        "w": 340,
+        "h": 300,
+        "scroll": 0
+      },
+      "itineraryScroll": 0,
+      "controls": {
+        "w": 1024,
+        "h": 111,
+        "scroll": 0
+      },
+      "mode": "wide",
+      "scale": 0.475
+    }
+  },
+  "budgets": {
+    "Stock repeated-stop round trip, 15% reserve": "23,184 m/s",
+    "Kcalbeloh–Rouqea round trip with directional user inputs": "900 m/s",
+    "OPM Tekto round trip via Mun, Minmus, Mun with 15% reserve": "35,621 m/s",
+    "RSS Earth–Moon return only, 20% reserve": "17,592 m/s",
+    "Stock Kerbin–Mun round trip with custom Kerbin landing": "6,990 m/s",
+    "Stock Kerbin–Duna one way": "6,520 m/s",
+    "Installed Stock export, Kerbin–Mun one way": "5,120 m/s"
+  }
+}
