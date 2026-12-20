@@ -91,11 +91,12 @@ interface Props {
   about: boolean
   legacyLink?: ComponentProps<typeof EstimateInfoDialog>['legacyLink']
   closeAbout: () => void
+  onAboutExited: () => void
 }
 
 export default function Mission({ store, pack, showRelays, isCustomPack, notice,
   showPacks, showAllowances, setShowAllowances, showAtmosphere, setShowAtmosphere,
-  about, legacyLink, closeAbout }: Props) {
+  about, legacyLink, closeAbout, onAboutExited }: Props) {
   const [mission, fields, updateMission] = usePlanningSlice(store, 'mission', () => defaultMission(stockPack, true))
   const { connectionPlan, atmosphericPlan, startId, endId, waypointIds, redundancy, missionMode } = mission
   const { connectionPlan: setConnectionPlan, atmosphericPlan: setAtmosphericPlan,
@@ -629,7 +630,8 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
 
       <AtmosphereDialog open={showAtmosphere} pack={pack} plan={atmosphericPlan} isBuiltIn={!isCustomPack} initialBodyId={atmosphereBodyId} onApply={options => { setAtmosphericPlan(options); setShowAtmosphere(false); setAtmosphereBodyId(null); resetDetails() }} onClose={() => { setShowAtmosphere(false); setAtmosphereBodyId(null) }} />
 
-      <EstimateInfoDialog legacyLink={legacyLink} open={showInfo || about} initialSection={about ? 'sources' : infoSection} pack={pack} customPack={isCustomPack} groups={basisGroups} budget={budget} notices={estimateNotices} warning={unavailableInterstellarNotice} defaultReentry={defaultReentry} atmosphericLanding={atmosphericLanding} idealCapture={idealCapture} onClose={() => { setShowInfo(false); closeAbout() }} />
+      {/* Release the About modal before the legacy planner takes focus. */}
+      {!showRelays && <EstimateInfoDialog legacyLink={legacyLink} open={showInfo || about} initialSection={about ? 'sources' : infoSection} pack={pack} customPack={isCustomPack} groups={basisGroups} budget={budget} notices={estimateNotices} warning={unavailableInterstellarNotice} defaultReentry={defaultReentry} atmosphericLanding={atmosphericLanding} idealCapture={idealCapture} onClose={() => { setShowInfo(false); closeAbout() }} onExited={onAboutExited} />}
     </>
   )
 }

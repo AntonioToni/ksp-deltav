@@ -7,10 +7,14 @@ export const manageOption = (page: Page) => configurations(page).getByRole('menu
 
 export const packSwitchConfirmation = (page: Page) => page.getByRole('alertdialog', { name: /^Switch to / })
 
-export async function confirmPackSwitch(page: Page) {
+export async function confirmPackSwitch(page: Page, completed = planetarySystem(page)) {
   const confirmation = packSwitchConfirmation(page)
+  // The selector is exposed again after an immediate switch. A destructive
+  // switch instead opens the alert dialog and masks the selector.
+  await expect(confirmation.or(completed).first()).toBeVisible()
   if (await confirmation.isVisible()) {
     await confirmation.getByRole('button', { name: /^(Switch system|Remove and switch)$/ }).click()
+    await expect(completed).toBeVisible()
   }
 }
 

@@ -1,4 +1,4 @@
-import { confirmPackSwitch, expectSystem, switchBaseSystem, managePlanetPacks, configurations, quickSystem } from './helpers/planetarySystem'
+import { confirmPackSwitch, expectSystem, switchBaseSystem, managePlanetPacks, configurations, packSwitchConfirmation, quickSystem } from './helpers/planetarySystem'
 import { openAbout } from './helpers/about'
 import { accessWorkingRecord } from './fixtures/workingRecords'
 import { breakdownDisclosure, restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
@@ -270,9 +270,8 @@ test('restores saved packs after reload and safely removes the active custom sys
   await expect(installed(page).getByText('Active', { exact: true })).toBeVisible()
   await expect(installed(page).getByRole('button', { name: 'Use Test planetary system', exact: true })).toHaveCount(0)
   await manager(page).getByRole('button', { name: 'Remove Test planetary system', exact: true }).click()
-  await confirmPackSwitch(page)
+  await confirmPackSwitch(page, manager(page).getByText('Current pack: Stock Kerbol system', { exact: true }))
   await expect(installed(page)).toHaveCount(0)
-  await expect(manager(page).getByText('Current pack: Stock Kerbol system', { exact: true })).toBeVisible()
   await manager(page).getByRole('button', { name: 'Done', exact: true }).click()
   await expectSystem(page, 'Stock')
   await expect(page.locator('[data-node-id]')).toHaveCount(50)
@@ -319,7 +318,7 @@ test('caps imported packs at five and rejects an oversized file before reading i
   await expect(manager(page).getByRole('button', { name: 'Import JSON', exact: true })).toBeDisabled()
   await expect(manager(page).getByText('All 5 pack slots are in use. Remove a pack to import another.', { exact: true })).toBeVisible()
   await manager(page).getByRole('button', { name: 'Remove Test pack 2', exact: true }).click()
-  await confirmPackSwitch(page)
+  await expect(packSwitchConfirmation(page)).toBeHidden()
   await expect(manager(page).getByRole('button', { name: 'Import JSON', exact: true })).toBeEnabled()
   await importJson(page, customPack('test-6', 'Replacement pack'))
   await expect(installed(page)).toHaveCount(5)

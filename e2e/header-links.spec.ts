@@ -8,7 +8,7 @@ for (const viewport of [
   { width: 667, height: 375 },
   { width: 1920, height: 1080 },
 ]) {
-  test(`keeps the GitHub link and planner controls usable at ${viewport.width}×${viewport.height}`, async ({ page }) => {
+  test(`keeps the GitHub link and planner controls usable at ${viewport.width}×${viewport.height}`, async ({ page, hasTouch }) => {
     await page.setViewportSize(viewport)
     await page.goto('./')
 
@@ -71,8 +71,8 @@ for (const viewport of [
       { button: 'CommNet relay planner', dialogName: 'CommNet relay planner', closeName: 'Close relay planner' },
       { button: 'Model assumptions and data sources', dialogName: 'About these estimates', closeName: 'Close' },
     ]) {
-      if (dialogName === 'About these estimates') await openAbout(page)
-      else if (dialogName === 'CommNet relay planner') await openLegacyCommnet(page)
+      if (dialogName === 'About these estimates') await openAbout(page, hasTouch ? 'tap' : 'click')
+      else if (dialogName === 'CommNet relay planner') await openLegacyCommnet(page, hasTouch ? 'tap' : 'click')
       else await actions.getByRole('button', { name: button, exact: true }).click()
       const dialog = page.getByRole('dialog', { name: dialogName, exact: true })
       await expect(dialog).toBeVisible()
@@ -92,3 +92,23 @@ for (const viewport of [
     await expect(aboutEntry(page)).toBeVisible()
   })
 }
+
+test('opens About from the current header action after crossing the overflow breakpoint', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('./')
+  const header = page.getByRole('banner')
+  const dialog = page.getByRole('dialog', { name: 'About these estimates', exact: true })
+  await expect(header.getByRole('button', { name: 'More options', exact: true })).toBeVisible()
+
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await openAbout(page)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(header.getByRole('button', { name: 'About', exact: true })).toBeFocused()
+
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openAbout(page, 'keyboard')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(header.getByRole('button', { name: 'More options', exact: true })).toBeFocused()
+})

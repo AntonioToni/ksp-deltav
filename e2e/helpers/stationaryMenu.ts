@@ -1,6 +1,6 @@
 import { expect, type Locator } from '@playwright/test'
 
-export async function selectDuringMenuTransition(picker: Locator, option: Locator, input: 'mouse' | 'touch' = 'mouse') {
+export async function selectDuringMenuTransition(picker: Locator, option: Locator, input: 'mouse' | 'touch' = 'mouse', progress = .5) {
   const page = picker.page()
   const menu = page.locator('.MuiMenu-paper').filter({ has: option })
   // Hold the CSS transition so we can advance it between press and release.
@@ -10,12 +10,12 @@ export async function selectDuringMenuTransition(picker: Locator, option: Locato
     if (touch) await picker.tap()
     else await picker.click()
     await expect.poll(() => menu.evaluate(paper => paper.getAnimations().length)).toBeGreaterThan(0)
-    await menu.evaluate(paper => {
+    await menu.evaluate((paper, progress) => {
       for (const animation of paper.getAnimations()) {
         animation.pause()
-        animation.currentTime = Number(animation.effect!.getComputedTiming().endTime) / 2
+        animation.currentTime = Number(animation.effect!.getComputedTiming().endTime) * progress
       }
-    })
+    }, progress)
     const bounds = (await option.boundingBox())!
     const point = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }
     if (touch) {
