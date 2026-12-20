@@ -1,3 +1,4 @@
+import { expectBudgetDetails, itineraryLeg, maneuverRows } from './helpers/itinerary'
 import { confirmPackSwitch, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
@@ -166,9 +167,7 @@ test('keeps moon-to-moon transfers and their ordered high-orbit stop in every mi
   await expect(page.locator('[data-route-edge][data-edge-id*="stock:kerbin:"]')).toHaveCount(0)
   await expectDirection(page, 'stock:ike:orbit', 'stock:gilly:orbit')
   await setBreakdown(page, true)
-  await expect(page.getByTestId('stage-total')).toHaveText('1,248 m/s')
-  await button(page, 'Next stage').click()
-  await expect(page.getByTestId('stage-total')).toHaveText('470 m/s')
+  await expect(page.getByTestId('stage-total')).toHaveText(['1,248 m/s', '470 m/s'])
   await restoreMissionControls(page)
   await missionModeButton(page, 'round-trip').click()
   await expect(total(page)).toHaveText('3,436 m/s')
@@ -210,7 +209,7 @@ test('reverses the same band for return-only and budgets a round trip and reserv
   for (let index = 0; index < 4; index++) await reserve.press('ArrowRight')
   await expect(reserve).toHaveAttribute('aria-valuenow', '20')
   await expect(total(page)).toHaveText('1,839 m/s')
-  await expect(page.getByTestId('route-base')).toHaveText('1,532 base')
+  await expectBudgetDetails(page, '1,532')
   await expect(direct(page)).toHaveCount(1)
 })
 
@@ -245,10 +244,10 @@ test('keeps an ordered direct multi-stop route and its animation through the cho
   await expect(page.getByTestId('route-status')).not.toContainText('Includes an intermediate transfer via Kerbin')
   const amount = Number((await total(page).textContent())!.replace(/[^\d]/g, ''))
   await setBreakdown(page, true)
-  await expect(page.getByTestId('stage-total')).toHaveText('1,532 m/s')
-  await button(page, 'Next stage').click()
-  await expect(rows(page)).toHaveCount(1)
-  await expect(rows(page).first()).toContainText('Jool low orbit')
+  await expect(page.getByTestId('stage-total').first()).toHaveText('1,532 m/s')
+  const secondLeg = maneuverRows(itineraryLeg(page, 'Leg 2 of 2'))
+  await expect(secondLeg).toHaveCount(1)
+  await expect(secondLeg.first()).toContainText('Jool low orbit')
   await restoreMissionControls(page)
   await missionModeButton(page, 'round-trip').click()
   await expect(total(page)).toHaveText(`${(amount * 2).toLocaleString('en-US')} m/s`)

@@ -1,3 +1,4 @@
+import { expectBudgetDetails, itineraryDirection, maneuverRows } from './helpers/itinerary'
 import { switchBaseSystem, planetarySystem, configurations, quickSystem } from './helpers/planetarySystem'
 import { breakdownDisclosure, restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
@@ -6,8 +7,8 @@ import { missionMode, missionModeButton } from './helpers/missionMode'
 const node = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
 const origin = (page: Page) => page.getByRole('button', { name: 'Choose origin', exact: true })
 const destination = (page: Page) => page.getByRole('button', { name: 'Choose destination', exact: true })
-const panel = (page: Page) => page.getByRole('region', { name: 'Maneuver breakdown panel', exact: true })
-const maneuvers = (page: Page) => page.getByRole('list', { name: 'Maneuver breakdown', exact: true }).getByRole('listitem')
+const panel = (page: Page) => page.getByRole('region', { name: 'Maneuver itinerary panel', exact: true })
+const maneuvers = (page: Page) => maneuverRows(panel(page))
 const highlightedEdges = (page: Page) => page.locator('[data-route-edge="true"]')
 
 const missions = [
@@ -168,16 +169,16 @@ for (const mission of missions) {
     if (mission.pack === 'OPM') expect(returnEdges.some(id => id?.includes('stock:jool:'))).toBe(false)
 
     await addTwentyPercentReserve(page)
-    await expect(page.getByTestId('route-base')).toHaveText(`${mission.returnBase} base`)
-    await expect(page.getByTestId('route-margin')).toHaveText(`+ ${mission.reserve} reserve`)
+    await expectBudgetDetails(page, mission.returnBase)
     await expect(page.getByTestId('route-total')).toHaveText(`${mission.total} m/s`)
     expect(await edgeIds(page)).toEqual(returnEdges)
     await setBreakdown(page, true)
-    await expect(panel(page).getByText(`Start · ${mission.targetName}`, { exact: true })).toBeVisible()
-    await expect(panel(page).getByText(`End · ${mission.homeName}`, { exact: true })).toBeVisible()
+    await expect(panel(page).getByTestId('itinerary-reserve')).toHaveText(`${mission.reserve} m/s`)
+    await expect(panel(page).getByLabel(`Departure: ${mission.targetName}`, { exact: true })).toBeVisible()
+    await expect(panel(page).getByLabel(`Arrival: ${mission.homeName}`, { exact: true })).toBeVisible()
     await expect(maneuvers(page).last()).toContainText(mission.homeName)
-    await expect(page.getByRole('tab', { name: 'Outbound', exact: true })).toHaveCount(0)
-    await expect(page.getByRole('tab', { name: 'Return', exact: true })).toHaveCount(0)
+    await expect(itineraryDirection(page, 'Outbound')).toHaveCount(0)
+    await expect(itineraryDirection(page, 'Return')).toBeVisible()
     if (mission.pack === 'Stock') {
       await expect(highlightedEdges(page)).toHaveCount(4)
       await expect(page.locator('[data-aerobraking-edge][data-selected="true"]')).toHaveCount(2)
@@ -200,21 +201,21 @@ test('switches modes, swaps the return direction, and clears a zero-distance mis
   await returnOnly.click()
   await expect(returnOnly, 'Clicking the current mode must keep one choice selected').toHaveAttribute('aria-pressed', 'true')
   await setBreakdown(page, true)
-  await expect(panel(page).getByText('Start · Mun surface', { exact: true })).toBeVisible()
+  await expect(panel(page).getByLabel('Departure: Mun surface', { exact: true })).toBeVisible()
   await restoreMissionControls(page)
   const roundTrip = missionModeButton(page, 'round-trip')
   await roundTrip.focus()
   await roundTrip.press('Enter')
   await expect(page.getByTestId('route-total')).toHaveText('6,840 m/s')
   await setBreakdown(page, true)
-  await expect(page.getByRole('tab', { name: 'Outbound', exact: true })).toHaveAttribute('aria-selected', 'true')
-  await page.getByRole('tab', { name: 'Return', exact: true }).click()
+  await expect(itineraryDirection(page, 'Outbound')).toBeVisible()
+  await expect(itineraryDirection(page, 'Return')).toBeVisible()
   await restoreMissionControls(page)
   await missionModeButton(page, 'one-way').click()
   await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
   await setBreakdown(page, true)
-  await expect(panel(page).getByText('Start · Kerbin surface', { exact: true })).toBeVisible()
-  await expect(page.getByRole('tab')).toHaveCount(0)
+  await expect(panel(page).getByLabel('Departure: Kerbin surface', { exact: true })).toBeVisible()
+  await expect(itineraryDirection(page, 'Return')).toHaveCount(0)
   expect(await edgeIds(page)).toEqual(outboundEdges)
 
   await restoreMissionControls(page)
@@ -224,8 +225,8 @@ test('switches modes, swaps the return direction, and clears a zero-distance mis
   await expect(origin(page)).toContainText('Mun surface')
   await expect(destination(page)).toContainText('Kerbin surface')
   await setBreakdown(page, true)
-  await expect(panel(page).getByText('Start · Kerbin surface', { exact: true })).toBeVisible()
-  await expect(panel(page).getByText('End · Mun surface', { exact: true })).toBeVisible()
+  await expect(panel(page).getByLabel('Departure: Kerbin surface', { exact: true })).toBeVisible()
+  await expect(panel(page).getByLabel('Arrival: Mun surface', { exact: true })).toBeVisible()
   expect(await edgeIds(page)).toEqual(outboundEdges)
 
   await restoreMissionControls(page)
@@ -268,8 +269,8 @@ test('retains return-only mode and reserve through compatible and incompatible p
   await node(page, 'rss:moon:surface').click()
   await expect(page.getByTestId('route-total')).toHaveText('17,592 m/s')
   await setBreakdown(page, true)
-  await expect(panel(page).getByText('Start · Moon surface', { exact: true })).toBeVisible()
-  await expect(panel(page).getByText('End · Earth surface', { exact: true })).toBeVisible()
+  await expect(panel(page).getByLabel('Departure: Moon surface', { exact: true })).toBeVisible()
+  await expect(panel(page).getByLabel('Arrival: Earth surface', { exact: true })).toBeVisible()
 })
 
 for (const viewport of [
@@ -297,8 +298,10 @@ for (const viewport of [
       await setBreakdown(page, true)
       // Allow IntersectionObserver's floating-point error below one thousandth of a pixel.
       const fullyVisible = { ratio: 0.999999 }
-      await expect(panel(page).getByText(`Start · ${mission.targetName}`, { exact: true })).toBeInViewport(fullyVisible)
-      await expect(panel(page).getByText(`End · ${mission.homeName}`, { exact: true })).toBeInViewport(fullyVisible)
+      await expect(panel(page).getByLabel(`Departure: ${mission.targetName}`, { exact: true })).toBeInViewport(fullyVisible)
+      const arrival = panel(page).getByLabel(`Arrival: ${mission.homeName}`, { exact: true })
+      await arrival.scrollIntoViewIfNeeded()
+      await expect(arrival).toBeInViewport(fullyVisible)
       const bounds = await panel(page).boundingBox()
       const footer = await page.getByRole('contentinfo').boundingBox()
       expect(bounds).not.toBeNull()

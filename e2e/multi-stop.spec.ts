@@ -3,16 +3,13 @@ import { breakdownDisclosure, restoreMissionControls, setBreakdown } from './hel
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
 import { opmPack } from '../src/data/opm'
-import { expectedMission, expectBreakdownPages } from './helpers/breakdownPages'
+import { expectedMission, expectItinerary, itineraryDirection, itineraryLeg, maneuverRows } from './helpers/itinerary'
 
 const state = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
 const editStops = (page: Page) => page.getByRole('button', { name: /^Stops \(\d+\)$/ })
 const editor = (page: Page) => page.getByRole('dialog', { name: /^Mission stops\b/ })
 const stopRows = (page: Page) => editor(page).getByRole('list', { name: 'Mission stops', exact: true }).getByRole('listitem')
-const breakdown = (page: Page) => page.getByRole('region', { name: 'Maneuver breakdown panel', exact: true })
-const maneuvers = (page: Page) => page.getByRole('list', { name: 'Maneuver breakdown', exact: true }).getByRole('listitem')
-const nextStage = (page: Page) => page.getByRole('button', { name: 'Next stage', exact: true })
-const previousStage = (page: Page) => page.getByRole('button', { name: 'Previous stage', exact: true })
+const breakdown = (page: Page) => page.getByRole('region', { name: 'Maneuver itinerary panel', exact: true })
 
 let browserErrors: string[]
 
@@ -51,22 +48,22 @@ async function finishEditing(page: Page) {
   await expect(editor(page)).not.toBeVisible()
 }
 
-async function reserve(page: Page, percentage: 20 | 100) {
+async function reserve(page: Page, percentage: 15 | 20 | 100) {
   const reopen = await breakdownDisclosure(page).getAttribute('aria-expanded') === 'true' && await page.locator('[data-configuration]').isHidden()
   await restoreMissionControls(page)
   const slider = page.getByRole('slider', { name: 'Delta-V reserve', exact: true })
   await slider.focus()
   await slider.press(percentage === 100 ? 'End' : 'Home')
-  if (percentage === 20) for (let index = 0; index < 4; index++) await slider.press('ArrowRight')
+  if (percentage < 100) for (let index = 0; index < percentage / 5; index++) await slider.press('ArrowRight')
   await expect(slider).toHaveAttribute('aria-valuenow', String(percentage))
   if (reopen) await setBreakdown(page, true)
 }
 
-async function expectStage(page: Page, position: string, start: string, end: string, cost?: string) {
-  await expect(page.getByTestId('stage-position')).toHaveText(position)
-  await expect(breakdown(page).getByText(`Start · ${start}`, { exact: true })).toBeVisible()
-  await expect(breakdown(page).getByText(`End · ${end}`, { exact: true })).toBeVisible()
-  if (cost !== undefined) await expect(page.getByTestId('stage-total')).toHaveText(`${cost} m/s`)
+async function expectStage(page: Page, position: string, start: string, end: string, cost?: string, direction: 'Outbound' | 'Return' = 'Outbound') {
+  const leg = itineraryLeg(page, position, direction)
+  await expect(leg.getByLabel(`Departure: ${start}`, { exact: true })).toBeVisible()
+  await expect(leg.getByLabel(`Arrival: ${end}`, { exact: true })).toBeVisible()
+  if (cost !== undefined) await expect(leg.getByTestId('stage-total')).toHaveText(`${cost} m/s`)
 }
 
 async function expectOnScreen(locator: Locator, page: Page) {
@@ -113,25 +110,20 @@ test('visits the Mun before Minmus and budgets each stage and the complete round
   await expect(breakdownDisclosure(page)).toHaveAttribute('aria-expanded', 'false')
   await setBreakdown(page, true)
   await expectStage(page, 'Leg 1 of 2', 'Kerbin surface', 'Mun surface', '5,120')
-  await expect(previousStage(page)).toBeDisabled()
-  await nextStage(page).click()
   await expectStage(page, 'Leg 2 of 2', 'Mun surface', 'Minmus surface', '1,090')
-  await expect(nextStage(page)).toBeDisabled()
 
   await restoreMissionControls(page)
   await missionModeButton(page, 'round-trip').click()
   await expect(page.getByTestId('route-total')).toHaveText('9,020 m/s')
   await setBreakdown(page, true)
   await expectStage(page, 'Leg 1 of 2', 'Kerbin surface', 'Mun surface', '5,120')
-  await page.getByRole('tab', { name: 'Return', exact: true }).click()
-  await expectStage(page, 'Leg 1 of 2', 'Minmus surface', 'Mun surface', '1,090')
-  await nextStage(page).click()
-  await expectStage(page, 'Leg 2 of 2', 'Mun surface', 'Kerbin surface', '1,720')
+  await expectStage(page, 'Leg 1 of 2', 'Minmus surface', 'Mun surface', '1,090', 'Return')
+  await expectStage(page, 'Leg 2 of 2', 'Mun surface', 'Kerbin surface', '1,720', 'Return')
   await reserve(page, 20)
-  await expect(page.getByTestId('route-base')).toHaveText('9,020 base')
-  await expect(page.getByTestId('route-margin')).toHaveText('+ 1,804 reserve')
+  await expect(page.getByTestId('itinerary-base')).toHaveText('9,020 m/s')
+  await expect(page.getByTestId('itinerary-reserve')).toHaveText('1,804 m/s')
   await expect(page.getByTestId('route-total')).toHaveText('10,824 m/s')
-  await expect(page.getByTestId('stage-total')).toHaveText('1,720 m/s')
+  await expect(itineraryDirection(page, 'Return').getByTestId('stage-total')).toHaveText(['1,090 m/s', '1,720 m/s'])
 })
 
 for (const mission of [
@@ -147,14 +139,12 @@ for (const mission of [
     await expect(page.getByTestId('route-total')).toHaveText(`${mission.base} m/s`)
     await setBreakdown(page, true)
     await expectStage(page, 'Leg 1 of 2', mission.home, mission.stop, mission.first)
-    await nextStage(page).click()
     await expectStage(page, 'Leg 2 of 2', mission.stop, mission.target, mission.second)
     await restoreMissionControls(page)
     await missionModeButton(page, 'return-only').click()
     await setBreakdown(page, true)
-    await expectStage(page, 'Leg 1 of 2', mission.target, mission.stop, mission.returnSecond)
-    await nextStage(page).click()
-    await expectStage(page, 'Leg 2 of 2', mission.stop, mission.home, mission.returnFirst)
+    await expectStage(page, 'Leg 1 of 2', mission.target, mission.stop, mission.returnSecond, 'Return')
+    await expectStage(page, 'Leg 2 of 2', mission.stop, mission.home, mission.returnFirst, 'Return')
     await reserve(page, 20)
     await expect(page.getByTestId('route-total')).toHaveText(`${mission.reserved} m/s`)
   })
@@ -172,10 +162,10 @@ test('preserves duplicate zero-length stages and limits the itinerary to four st
   await finishEditing(page)
   await expect(state(page, 'stock:mun:surface')).toHaveAttribute('data-waypoint-indexes', '1,2')
   await setBreakdown(page, true)
-  await nextStage(page).click()
   await expectStage(page, 'Leg 2 of 5', 'Mun surface', 'Mun surface', '0')
-  await expect(maneuvers(page)).toHaveCount(0)
-  await expect(breakdown(page).getByText('No maneuvers required.', { exact: true })).toBeVisible()
+  const zero = itineraryLeg(page, 'Leg 2 of 5')
+  await expect(maneuverRows(zero)).toHaveCount(0)
+  await expect(zero.getByText('No maneuvers required.', { exact: true })).toBeVisible()
 })
 
 test('reorders and removes stops, reverses them when swapping endpoints, and removes the entire list', async ({ page }) => {
@@ -297,17 +287,14 @@ for (const viewport of [
     await setBreakdown(page, true)
     await expectStage(page, 'Leg 1 of 2', 'Kerbin surface', 'Mun surface', '5,120')
     await expectDetailsAboveControls(page)
-    await nextStage(page).click()
     await expectStage(page, 'Leg 2 of 2', 'Mun surface', 'Minmus surface', '1,090')
     await expectDetailsAboveControls(page)
-    await expectOnScreen(previousStage(page), page)
-    await expectOnScreen(nextStage(page), page)
     await expectPageFits(page)
   })
 }
 
 for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }]) {
-  test(`pages a long OPM journey separately from a zero-length stop at ${viewport.width}×${viewport.height}`, async ({ page }) => {
+  test(`scrolls the long OPM return and retains its zero-length stop at ${viewport.width}×${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport)
     await switchBaseSystem(page, 'OPM')
     await plan(page, 'stock:mun:surface', 'opm:tal:surface')
@@ -319,25 +306,65 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }
     // Both 7,423 m/s directions use Tal/Wal/Urlum/Kerbin/Mun, then add 100% reserve.
     await expect(page.getByTestId('route-total')).toHaveText('29,692 m/s')
     await setBreakdown(page, true)
-    await page.getByRole('tab', { name: 'Return', exact: true }).click()
-    await expectStage(page, 'Leg 1 of 2', 'Tal surface', 'Mun surface')
+    await expectStage(page, 'Leg 1 of 2', 'Tal surface', 'Mun surface', undefined, 'Return')
     const journey = expectedMission(opmPack, 'stock:mun:surface', 'opm:tal:surface', 'round-trip', ['stock:mun:surface']).returnStages[0]!
     expect(journey.legs).toHaveLength(12)
-    const pageSize = await expectBreakdownPages(page, opmPack, journey)
+    await expectItinerary(page, opmPack, journey, itineraryLeg(page, 'Leg 1 of 2', 'Return'))
+    await expectStage(page, 'Leg 2 of 2', 'Mun surface', 'Mun surface', '0', 'Return')
+    const zero = itineraryLeg(page, 'Leg 2 of 2', 'Return')
+    await expect(maneuverRows(zero)).toHaveCount(0)
+    await zero.scrollIntoViewIfNeeded()
+    await expect(zero.getByText('No maneuvers required.')).toBeInViewport()
     await expectDetailsAboveControls(page)
-    await page.getByRole('button', { name: 'Next maneuvers', exact: true }).click()
-    await expect(page.getByTestId('maneuver-position')).toHaveText(`${pageSize + 1}–${Math.min(2 * pageSize, 12)} of 12`)
-    await nextStage(page).click()
-    await expectStage(page, 'Leg 2 of 2', 'Mun surface', 'Mun surface', '0')
-    await expect(maneuvers(page)).toHaveCount(0)
-    await expect(page.getByTestId('maneuver-position')).toHaveCount(0)
-    await expectDetailsAboveControls(page)
-    await previousStage(page).click()
-    await expectStage(page, 'Leg 1 of 2', 'Tal surface', 'Mun surface')
-    await expect(page.getByTestId('maneuver-position')).toHaveText(`1–${pageSize} of 12`)
     await expect(page.getByTestId('route-total')).toHaveText('29,692 m/s')
     await restoreMissionControls(page)
     await expectOnScreen(editStops(page), page)
     await expectPageFits(page)
+  })
+}
+
+for (const mission of [
+  { pack: 'Stock', end: 'stock:duna:surface', total: '23,184' },
+  { pack: 'OPM', end: 'opm:tekto:surface', total: '35,621' },
+] as const) {
+  test(`keeps both planned Mun visits in the ${mission.pack} itinerary at 15% reserve`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    if (mission.pack === 'OPM') await switchBaseSystem(page, 'OPM')
+    await plan(page, 'stock:kerbin:surface', mission.end)
+    await openEditor(page)
+    for (const stop of ['Mun surface', 'Minmus low orbit', 'Mun surface']) await addStop(page, stop)
+    await finishEditing(page)
+    await missionModeButton(page, 'round-trip').click()
+    await reserve(page, 15)
+    await expect(page.getByTestId('route-total')).toHaveText(`${mission.total} m/s`)
+    await setBreakdown(page, true)
+    const outbound = itineraryDirection(page, 'Outbound')
+    const visits = outbound.locator('[data-checkpoint="stock:mun:surface"]')
+    await expect(visits).toHaveCount(2)
+    await expect(visits.nth(0)).toHaveAttribute('data-visit-position', '1')
+    await expect(visits.nth(1)).toHaveAttribute('data-visit-position', '3')
+    const panel = breakdown(page)
+    const scroll = panel.locator('[data-results-scroll]')
+    await panel.getByRole('button', { name: 'Jump to return' }).click()
+    await expect(itineraryDirection(page, 'Return').getByRole('heading', { name: 'Return' })).toBeFocused()
+    const position = await scroll.evaluate(el => el.scrollTop)
+    expect(position).toBeGreaterThan(0)
+    for (const [action, title] of [
+      ['Sources & assumptions', 'About these estimates'],
+      ['Landing & Capture', 'Landing & Capture'],
+    ]) {
+      const button = page.getByRole('button', { name: action, exact: true })
+      await button.click()
+      const dialog = page.getByRole('dialog', { name: title, exact: true })
+      await expect(dialog).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(dialog).toBeHidden()
+      await expect(button).toBeFocused()
+      await expect.poll(() => scroll.evaluate(el => el.scrollTop)).toBe(position)
+    }
+    await page.reload()
+    await expect(breakdownDisclosure(page)).toHaveAttribute('aria-expanded', 'false')
+    await expect(editStops(page)).toHaveAccessibleName('Stops (3)')
+    await expect(page.getByTestId('route-total')).toHaveText(`${mission.total} m/s`)
   })
 }

@@ -1,3 +1,4 @@
+import { expectBudgetDetails } from './helpers/itinerary'
 import { switchBaseSystem } from './helpers/planetarySystem'
 import { restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
@@ -106,7 +107,7 @@ for (const example of examples) {
     await reserve.focus()
     await reserve.press('Home')
     for (let index = 0; index < 4; index++) await reserve.press('ArrowRight')
-    await expect(page.getByTestId('route-base')).toHaveText(`${(example.total * 2).toLocaleString('en-US')} base`)
+    await expectBudgetDetails(page, `${(example.total * 2).toLocaleString('en-US')}`)
     await expect(total(page)).toHaveText(formatted(Math.ceil(example.total * 2 * 1.2)))
   })
 
@@ -120,9 +121,7 @@ for (const example of examples) {
     await expect(direct(page)).toHaveCount(2)
     await direction(page, from, to, stop)
     await setBreakdown(page, true)
-    await expect(page.getByTestId('stage-total')).toHaveText(formatted(example.firstStage))
-    await button(page, 'Next stage').click()
-    await expect(page.getByTestId('stage-total')).toHaveText(formatted(example.lastStage))
+    await expect(page.getByTestId('stage-total')).toHaveText([formatted(example.firstStage), formatted(example.lastStage)])
     await restoreMissionControls(page)
     await missionModeButton(page, 'return-only').click()
     await expect(total(page)).toHaveText(formatted(example.detour))

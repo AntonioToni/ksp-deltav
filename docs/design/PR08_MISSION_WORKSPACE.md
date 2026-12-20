@@ -1,6 +1,20 @@
-# PR 08A — Mission workspace design review
+# PR 08 — Mission workspace design and implementation
 
-**Approved direction.** Mission uses Alternative A, the pinned desktop dock. The maintainer rejected the permanent left configuration sidebar for Mission after the map and screen-space comparison. The chronological itinerary is approved in principle. The refined dock, portrait treatment and compact controls below are ready for visual approval.
+## PR 08B implementation
+
+Mission keeps the v1.3.0-inspired bottom dock. The permanent left sidebar was declined in PR 08A. The final desktop dock puts 38 px trip controls above the endpoints with Swap between them. Stops, Clear route and Landing & Capture share the row above the reserve slider. The budget uses up to 34 px digits with Maneuvers beneath. The compact pre-reserve comparison opens the relevant adjustment. Empty and unavailable states are distinct from `0 m/s`. Base, reserve and rounding are available through Budget assumptions and within the itinerary.
+
+The itinerary uses the existing route and cost basis. It proceeds through Outbound and Return or starts at the selected destination in Return only. Planned visits carry 17 px portraits or a body-color fallback. Repeated visits retain distinct route positions, and the turnaround appears once. Connected rows show the existing maneuver descriptions and tabular costs. Direction and multi-stop leg subtotals have stronger weight. Estimated, imported, assisted, placeholder and user-supplied costs retain their meanings and source details. Direction shortcuts share a sticky row with Sources & assumptions on long round trips. The close action stays above the scroller.
+
+On phones, the text-labelled Landing & Capture action stays in the compact action bar. Standard trip and endpoint touch targets are at least 44 px and endpoint text can wrap. Setup collapse and results replacement keep the budget visible. Closing Maneuvers restores the prior Setup state and focus. Short landscape uses the map row while results are open. At tablet and desktop breakpoints, the map remains mounted and adopts the available width.
+
+The map retains its existing zoom, fit, pan, pinch and regional picker. Cross-region route context stays available. A redundant single-region caption is omitted in its own close-up. The planner still owns stop ordering, reversal, clearing, bounds and warnings. Plan restoration, sharing, custom packs and calculation sources use the existing application store and contracts. Opening or closing results changes local presentation state only. The About and planetary switch stabilization code and regression scenarios are preserved.
+
+The gallery records local production renders and the six approved budget scenarios. The performance report compares the same workloads on both baselines and the final application. Browser regression assertions now traverse the chronological results, including the 102-maneuver imported route, and preserve numeric, persistence and responsive assertions. Hosted results and publication are for the maintainer to review. [Implementation gallery](../assets/mission-workspace-review/README.md#pr-08b-implementation) · [Local performance observations](PR08_MISSION_PERFORMANCE.md)
+
+## PR 08A exploration record
+
+**Approved direction.** Mission uses Alternative A, the pinned desktop dock. The maintainer rejected the permanent left configuration sidebar for Mission after the map and screen-space comparison. The chronological itinerary is approved in principle. The material below documents the design prototypes shown during approval.
 
 This is the Operate-mode design brief for players planning a fuel budget, revising a route and checking where the costs come from. The real Delta-V map remains the primary tool for selecting states and inspecting the route. The original comparison uses the existing dark Material UI surfaces, Roboto, map and planning logic. The [matched Chromium gallery](../assets/mission-workspace-review/README.md) includes the PR 07 baseline and both alternatives.
 

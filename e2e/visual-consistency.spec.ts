@@ -17,12 +17,14 @@ test('keeps concise maneuver source hints accessible with keyboard and touch', a
   await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
   await setBreakdown(page, true)
 
-  const breakdown = page.getByRole('region', { name: 'Maneuver breakdown panel' })
+  const breakdown = page.getByRole('region', { name: 'Maneuver itinerary panel' })
   const firstManeuver = breakdown.getByRole('listitem').first()
   await expect(firstManeuver).toContainText('3,400 m/s')
   await expect(firstManeuver).toHaveAccessibleDescription('Kerbin ascent · Reference map')
   await expect(firstManeuver).not.toHaveAttribute('title')
   await breakdown.getByRole('button', { name: 'Close breakdown' }).focus()
+  await page.keyboard.press('Tab')
+  await expect(breakdown.getByRole('button', { name: 'Sources & assumptions' })).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(firstManeuver).toBeFocused()
   await expect(firstManeuver).toHaveCSS('outline-style', 'solid')
@@ -85,7 +87,10 @@ for (const { viewport, fallbackFont } of [
       expect(stopsBox.y).toBeCloseTo(clearBox.y)
       expect(stopsBox.height).toBeCloseTo(clearBox.height)
       expect(Math.abs(stopsBox.width - clearBox.width)).toBeLessThan(1)
-      expect(Math.abs(stopsBox.y + stopsBox.height - trip.y - trip.height)).toBeLessThanOrEqual(1)
+      const originBox = (await origin.boundingBox())!
+      expect(trip.y + trip.height).toBeLessThanOrEqual(originBox.y + 1)
+      expect(trip.height).toBeGreaterThanOrEqual(38)
+      expect(trip.height).toBeLessThanOrEqual(46)
       expect(clearBox.x).toBeGreaterThan(stopsBox.x)
       expect(reserve.y).toBeGreaterThan(stopsBox.y + stopsBox.height)
     }
@@ -102,16 +107,20 @@ for (const { viewport, fallbackFont } of [
     await expect(page.getByTestId('route-total')).toHaveText('10,240 m/s')
     await unchanged()
     await page.getByRole('button', { name: 'Swap origin and destination' }).click()
-    await unchanged()
+    const heightWithComparison = await height()
+    const [initialDock, initialMap] = initial
+    const [comparisonDock, comparisonMap] = heightWithComparison
+    expect((comparisonDock ?? 0) - (initialDock ?? 0)).toBeLessThanOrEqual(25)
+    expect((initialMap ?? 0) - (comparisonMap ?? 0)).toBeLessThanOrEqual(25)
     await expect(page.getByRole('button', { name: 'Edit landing and capture at Kerbin' })).toHaveAccessibleDescription(/Atmospheric braking/)
     await expect(page.getByTestId('atmospheric-reference')).toBeInViewport({ ratio: 1 })
     await page.getByRole('button', { name: 'Round trip', exact: true }).click()
-    await unchanged()
+    expect(await height()).toEqual(heightWithComparison)
 
     const disclosure = page.getByRole('button', { name: 'Show breakdown', exact: true })
     await disclosure.press('Space')
     await expect(page.getByRole('button', { name: 'Hide breakdown', exact: true })).toHaveAttribute('aria-expanded', 'true')
-    const panel = page.getByRole('region', { name: 'Maneuver breakdown panel' })
+    const panel = page.getByRole('region', { name: 'Maneuver itinerary panel' })
     await expect(panel).toHaveAttribute('id', 'maneuver-breakdown-panel')
     await panel.getByRole('button', { name: 'Close breakdown' }).focus()
     await page.keyboard.press('Escape')
@@ -135,11 +144,12 @@ test('keeps the 320px fallback-font dock stable with a long RSS mission and stop
     page.getByRole('contentinfo').evaluate(el => el.getBoundingClientRect().height),
     page.locator('[data-map-viewport]').evaluate(el => el.getBoundingClientRect().height),
   ])
-  const initial = await height()
+  const empty = await height()
   for (const id of ['rss:earth:surface', 'rss:mercury:elliptical']) {
     await page.locator(`[data-node-id="${id}"]`).press('Enter')
-    expect(await height()).toEqual(initial)
   }
+  const initial = await height()
+  await expect(button('Choose destination')).toBeInViewport({ ratio: 1 })
   await expect(button('Choose destination')).toHaveAccessibleDescription('Mercury elliptical capture orbit')
   await button('Stops (0)').click()
   const editor = page.getByRole('dialog', { name: 'Mission stops' })
@@ -157,14 +167,14 @@ test('keeps the 320px fallback-font dock stable with a long RSS mission and stop
       await expect(total).toHaveText(/\d[\d,]+ m\/s/)
       expect(Number((await total.innerText()).replace(/[^\d]/g, ''))).toBeGreaterThan(20_000)
       expect(await height()).toEqual(initial)
-      await expect(page.getByTestId('route-base')).toBeInViewport({ ratio: 1 })
-      await expect(page.getByTestId('route-margin')).toBeInViewport({ ratio: 1 })
+      await expect(total).toBeInViewport({ ratio: 1 })
+      await expect(reserve).toBeInViewport({ ratio: 1 })
     }
   }
   await button('Swap origin and destination').click()
   expect(await height()).toEqual(initial)
   await button('Clear route').click()
-  expect(await height()).toEqual(initial)
+  expect(await height()).toEqual(empty)
 })
 
 for (const viewport of [{ width: 1920, height: 1080 }, { width: 2560, height: 1440 }]) {

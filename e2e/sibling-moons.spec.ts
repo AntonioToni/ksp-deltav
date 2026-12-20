@@ -122,9 +122,7 @@ test('continues an arriving planetary mission between moons without an extra par
   await expect(sibling(page)).toHaveAttribute('data-edge-id', 'sibling:stock:laythe:orbit->stock:vall:orbit')
   await expect(selected(page).and(page.locator('[data-edge-id*="stock:jool:orbit"]'))).toHaveCount(0)
   await setBreakdown(page, true)
-  await expect(page.getByTestId('stage-total')).toHaveText('3,890 m/s')
-  await button(page, 'Next stage').click()
-  await expect(page.getByTestId('stage-total')).toHaveText('1,176 m/s')
+  await expect(page.getByTestId('stage-total')).toHaveText(['3,890 m/s', '1,176 m/s'])
   await restoreMissionControls(page)
   await missionModeButton(page, 'round-trip').click()
   // The legacy incoming Jool context survives the moon visits. Its reference

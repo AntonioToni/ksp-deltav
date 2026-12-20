@@ -188,7 +188,8 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
     const region = regions.find(candidate => bodyId && candidate.bodyIds.includes(bodyId))
     return region ? [region] : []
   }).filter((region, index, all) => region.id !== all[index - 1]?.id) : []
-  const regionSummary = routeRegions.length ? `Route: ${routeRegions.map(region => region.label).join(' → ')}`
+  const regionSummary = routeRegions.length === 1 && (regionId === routeRegions[0]?.id || isCloseUp) ? null
+    : routeRegions.length ? `Route: ${routeRegions.map(region => region.label).join(' → ')}`
     : layout.presentation === 'overview' ? 'Zoom in for details, or choose a system for a closer look.'
       : kcalbelohMap ? 'Select destinations to reveal extra transfer connections.'
       : regionId === 'all' ? 'All systems · Choose a system for a closer look.' : 'Routes use the whole map, whichever view you choose.'
@@ -253,13 +254,13 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           ]}
         </TextField>
         {isCloseUp && <Button size="small" onClick={() => changeView(kcalbelohSystemViewId)} aria-description="Shows Kcalbeloh, Maelg, Sunorc and Aralc together" sx={{ flexShrink: 0, minWidth: 0, minHeight: { xs: 42, sm: 32 }, px: .75, fontSize: 12, textTransform: 'none', whiteSpace: 'nowrap' }}>System overview</Button>}
-        <Typography role="status" sx={{ flexBasis: { xs: '100%', sm: 'auto' }, fontSize: 12, lineHeight: 1.4, color: 'text.secondary', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+        {regionSummary && <Typography role="status" sx={{ flexBasis: { xs: '100%', sm: 'auto' }, fontSize: 12, lineHeight: 1.4, color: 'text.secondary', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
           ...(hasSystemOverview && !isCloseUp && {
             [regionId === 'all' ? phoneStyles : `${phoneStyles} and (orientation: portrait)`]: {
               flex: '1 1 0', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', whiteSpace: 'normal',
             },
           }),
-        }}>{regionSummary}</Typography>
+        }}>{regionSummary}</Typography>}
       </Box>}
       <Box sx={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex' }}>
       <Box ref={container} data-map-viewport="true" sx={{

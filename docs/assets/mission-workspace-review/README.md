@@ -1,10 +1,42 @@
-# PR 08A — Mission visual review
+# PR 08 — Mission visual review
 
 [Design review and recommendation](../../design/PR08_MISSION_WORKSPACE.md) · [Local reproduction](../../design/pr08-prototype/README.md) · [Browser measurements](measurements.json)
 
+## PR 08B implementation
+
+Local production builds used `VITE_DEPLOY_TARGET=cloudflare` and system Chromium 156 at 1× screenshot scale with reduced motion. The images use the Mission source and styles in this PR's implementation commit, based on `ef99a2d7b0fa20937f63f37c7d3adb58570c9e0e`. They show local renders and do not identify a published Cloudflare artifact. Phone and tablet captures use Chromium touch emulation where the scenario was started at a mobile size. [Dimensions and amounts](implementation/measurements.json) · [Performance methodology](../../design/PR08_MISSION_PERFORMANCE.md)
+
+| Viewport and scenario | Final local capture |
+| --- | --- |
+| 1440 × 900 · Empty Stock mission | [Empty dock](implementation/desktop-empty-1440.webp) |
+| 1280 × 720 and 1920 × 1080 · Stock Kerbin–Mun round trip | [1280 closed](implementation/desktop-stock-1280.webp) · [1920 closed](implementation/desktop-stock-1920.webp) |
+| 1440 × 900 · Stock Kerbin–Mun round trip, 6,840 m/s | [Short itinerary](implementation/desktop-short-1440.webp) |
+| 1440 × 900 · Kerbin–Mun–Minmus–Mun–Duna and return, 15% reserve, 23,184 m/s | [Repeated visits](implementation/desktop-repeated-1440.webp) |
+| 1440 × 900 · OPM via the same stops to Tekto and back, 15% reserve, 35,621 m/s | [Long itinerary](implementation/desktop-opm-1440.webp) |
+| 1440 × 900 · RSS Moon–Earth return, 20% reserve, 17,592 m/s | [Return-only itinerary](implementation/desktop-rss-1440.webp) |
+| 1440 × 900 · Stock + Kcalbeloh, 400 / 500 m/s user allowances | [Kcalbeloh overview and itinerary](implementation/desktop-kcalbeloh-1440.webp) |
+| 390 × 844 · OPM repeated-stop round trip | [Setup](implementation/phone-opm-setup-390.webp) · [Long itinerary](implementation/phone-opm-itinerary-390.webp) |
+| 390 × 844 · Stock Kerbin–Mun round trip | [Short itinerary](implementation/phone-short-itinerary-390.webp) |
+| 430 × 932 · RSS return only | [Collapsed Setup](implementation/phone-rss-collapsed-430.webp) |
+| 320 × 568 · Kcalbeloh reference orbit → Rouqea orbit | [Wrapped endpoints](implementation/phone-long-endpoints-320.webp) |
+| 667 × 375 · Stock Kerbin–Mun round trip | [Landscape Setup](implementation/landscape-setup-667.webp) · [Landscape itinerary](implementation/landscape-itinerary-667.webp) |
+| 390 × 844, 768 × 1024 and 1024 × 768 · Installed Stock export, Kerbin–Mun one way, 5,120 m/s | [Phone](implementation/phone-custom-390.webp) · [Tablet portrait](implementation/tablet-custom-768.webp) · [Tablet landscape](implementation/tablet-custom-1024.webp) |
+
+The matched Stock round trip below uses zero reserve. Values are rounded CSS pixels. Dock height measures the configuration region and excludes its 1 px outer border. The 130 px dock gains 14 px of map height over the approved refinement at all three sizes. The production shell uses its normal responsive results-rail sizing.
+
+| Viewport | Refined prototype → implemented dock | Closed map, prototype → implementation | Open map, prototype → implementation |
+| --- | ---: | ---: | ---: |
+| 1280 × 720 | 145 → 130 | 1280 × 523 → 1280 × 537 | 940 × 523 → 947 × 537 |
+| 1440 × 900 | 145 → 130 | 1440 × 703 → 1440 × 717 | 1080 × 703 → 1066 × 717 |
+| 1920 × 1080 | 145 → 130 | 1920 × 883 → 1920 × 897 | 1524 × 883 → 1500 × 897 |
+
+The short right-hand itinerary is 559 px high at 1440 and 1920 and uses the available 537 px at 1280. The repeated-stop and Tekto routes scroll independently. The 667 × 375 itinerary temporarily uses the map row. The captures fit the document width and height at all shown sizes. A separate local interaction pass verified touch pinch and Fit, both breakpoint directions, Escape focus restoration and reachable Setup actions at 390 × 400. Small Stock and OPM map labels at fit still rely on the existing zoom controls on narrow screens. Physical devices, Safari and screen-reader testing are outside this local capture pass.
+
+## PR 08A prototype history
+
 ## Approved dock refinement
 
-The left-sidebar comparison below is the historical record. The selected dock follows the actual v1.3.0 release and is shown with a Stock Kerbin–Mun round trip at 6,840 m/s and zero reserve. These Chromium captures use the existing planner and repository portraits. The full gallery is local render evidence. The draft's standard preview still runs the existing workspace.
+The left-sidebar comparison below is the historical record. The selected dock follows the actual v1.3.0 release and is shown with a Stock Kerbin–Mun round trip at 6,840 m/s and zero reserve. These Chromium captures use the existing planner and repository portraits. The full gallery is local render evidence. The following renders were captured in isolated prototype checkouts during design review.
 
 | View | Rendered evidence |
 | --- | --- |

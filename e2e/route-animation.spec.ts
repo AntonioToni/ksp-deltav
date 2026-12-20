@@ -1,3 +1,4 @@
+import { itineraryLeg } from './helpers/itinerary'
 import { confirmPackSwitch, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
@@ -173,12 +174,13 @@ test('keeps zero-length duplicate stages and animates a complete round trip in i
   await missionModeButton(page, 'round-trip').click()
   await expectDirection(page, 'stock:kerbin:surface', 'stock:kerbin:surface')
   await expectOrderedVisits(page, ['stock:kerbin:surface', 'stock:mun:surface', 'stock:duna:surface', 'stock:mun:surface', 'stock:kerbin:surface'])
-  // Opening another breakdown stage must not drop the other mission stages
+  // Scrolling to a later itinerary leg must not drop the other mission stages
   // from the animation or reverse the full mission's ordered route.
   const roundTripPath = await trail(page).getAttribute('d')
   await setBreakdown(page, true)
-  await page.getByRole('tab', { name: 'Return', exact: true }).click()
-  await page.getByRole('button', { name: 'Next stage', exact: true }).click()
+  const finalLeg = itineraryLeg(page, 'Leg 2 of 2', 'Return')
+  await finalLeg.scrollIntoViewIfNeeded()
+  await expect(finalLeg).toBeInViewport()
   await expect(trail(page)).toHaveAttribute('d', roundTripPath!)
 })
 

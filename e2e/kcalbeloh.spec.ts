@@ -7,7 +7,7 @@ import type { PlanetPack } from '../src/types/planner'
 import { opmKcalbelohPack, stockKcalbelohPack } from '../src/data/kcalbeloh'
 import { buildGraph } from '../src/utils/buildGraph'
 import { applyConnectionAllowances } from '../src/utils/connectionAllowances'
-import { expectedMission, expectBreakdownPages } from './helpers/breakdownPages'
+import { expectedMission, expectItinerary, itineraryDirection } from './helpers/itinerary'
 import { missionModeButton } from './helpers/missionMode'
 import { chooseAtmosphericBody, setCustomLanding } from './helpers/atmosphere'
 
@@ -299,7 +299,7 @@ test('calculates global missions and searched stops while regional views change 
   await expect(page.locator('[data-unpriced-id="kcalbeloh:connect-black-hole"]')).toHaveCount(1)
 })
 
-test('paginates a long built-in journey without dropping maneuvers', async ({ page }) => {
+test('scrolls a long built-in journey without dropping maneuvers', async ({ page }) => {
   await useConfiguration(page, 'OPM + Kcalbeloh')
   await enterLinks(page, [
     { label: opmWormhole, forward: '1000' },
@@ -318,7 +318,7 @@ test('paginates a long built-in journey without dropping maneuvers', async ({ pa
   const pack = { ...opmKcalbelohPack, maneuvers: [...opmKcalbelohPack.maneuvers, ...edges] }
   const journey = expectedMission(pack, 'opm:tal:surface', 'kcalbeloh:mehtna:surface', 'one-way')
   expect(journey.legs).toHaveLength(12)
-  await expectBreakdownPages(page, pack, journey)
+  await expectItinerary(page, pack, journey, itineraryDirection(page, 'Outbound'))
 })
 
 test('limits relay planning to physical planets and moons and preserves the Delta-V mission', async ({ page }) => {
@@ -361,3 +361,18 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }
     await expect(total(page)).toHaveText('3,931 m/s')
   })
 }
+
+test('shows the 400 and 500 m/s user allowances in their respective trip directions', async ({ page }) => {
+  await useConfiguration(page)
+  await plan(page, 'kcalbeloh:kcalbeloh:reference', 'kcalbeloh:rouqea:orbit')
+  await missionModeButton(page, 'round-trip').click()
+  await expect(page.getByLabel('Delta-V budget', { exact: true })).toHaveText('Unavailable')
+  await enterLinks(page, [{ label: blackHoleLink, forward: '400', reverse: '500' }])
+  await expect(total(page)).toHaveText('900 m/s')
+  await setBreakdown(page, true)
+  for (const [direction, cost] of [['Outbound', 400], ['Return', 500]] as const) {
+    const row = itineraryDirection(page, direction).locator('[data-maneuver]')
+    await expect(row).toHaveAttribute('data-budget-basis', 'user')
+    await expect(row).toContainText(`${cost} m/s`)
+  }
+})

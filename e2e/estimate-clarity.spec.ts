@@ -315,7 +315,8 @@ test('keeps imported source declarations separate from independently checked bui
   await expect(info(page).getByText(/sources and methods have not been independently checked/)).toBeVisible()
   await info(page).getByRole('button', { name: 'Close', exact: true }).click()
   await setBreakdown(page, true)
-  await expect(basisRows(page, 'imported')).toContainText('Imported')
+  await expect(basisRows(page, 'imported')).toHaveAccessibleDescription(/Imported/)
+  await expect(page.getByText('Pack data', { exact: true })).toBeVisible()
 })
 
 test('shows whole-number rounding separately from a zero-percent reserve', async ({ page }) => {

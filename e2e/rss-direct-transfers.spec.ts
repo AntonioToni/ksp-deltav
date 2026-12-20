@@ -1,3 +1,4 @@
+import { expectBudgetDetails, itineraryLeg, maneuverRows } from './helpers/itinerary'
 import { expectSystem, switchBaseSystem } from './helpers/planetarySystem'
 import { restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
@@ -151,8 +152,7 @@ test('reverses RSS direct flow and applies the reserve once to a complete round 
   await reserve.press('Home')
   for (let step = 0; step < 4; step++) await reserve.press('ArrowRight')
   await expect(reserve).toHaveAttribute('aria-valuenow', '20')
-  await expect(page.getByTestId('route-base')).toHaveText('15,700 base')
-  await expect(page.getByTestId('route-margin')).toHaveText('+ 3,140 reserve')
+  await expectBudgetDetails(page, '15,700', '3,140')
   await expect(total(page)).toHaveText('18,840 m/s')
   await noEarthVisit(page)
 })
@@ -166,11 +166,10 @@ test('keeps an ordered Vesta stop in RSS multi-stop totals, stages, and animatio
   await direction(page, 'rss:mars:orbit', 'rss:ceres:orbit', ['rss:vesta:orbit'])
   await noEarthVisit(page)
   await setBreakdown(page, true)
-  await expect(page.getByTestId('stage-total')).toHaveText('4,022 m/s')
-  await button(page, 'Next stage').click()
-  await expect(page.getByTestId('stage-total')).toHaveText('1,102 m/s')
-  await expect(rows(page)).toHaveCount(1)
-  await expect(rows(page).first()).toHaveAttribute('data-budget-basis', 'model')
+  await expect(page.getByTestId('stage-total')).toHaveText(['4,022 m/s', '1,102 m/s'])
+  const secondLeg = maneuverRows(itineraryLeg(page, 'Leg 2 of 2'))
+  await expect(secondLeg).toHaveCount(1)
+  await expect(secondLeg.first()).toHaveAttribute('data-budget-basis', 'model')
   await restoreMissionControls(page)
   await missionModeButton(page, 'return-only').click()
   await expect(total(page)).toHaveText('5,124 m/s')
@@ -309,16 +308,13 @@ test('keeps ordered Vesta and Uranus high stops in the corrected outer-system fl
   await direction(page, from, to, [vesta, high])
   await noEarthVisit(page)
   await setBreakdown(page, true)
-  for (const [index, cost] of [1372, 6567, 8768].entries()) {
-    if (index) await button(page, 'Next stage').click()
-    await expect(page.getByTestId('stage-total')).toHaveText(formatted(cost))
-  }
+  await expect(page.getByTestId('stage-total')).toHaveText([1372, 6567, 8768].map(formatted))
   await restoreMissionControls(page)
   await missionModeButton(page, 'return-only').click()
   await expect(total(page)).toHaveText('16,707 m/s')
   await direction(page, to, from, [high, vesta])
   await setBreakdown(page, true)
-  await expect(page.getByTestId('stage-total')).toHaveText('8,768 m/s')
+  await expect(page.getByTestId('stage-total').first()).toHaveText('8,768 m/s')
   await restoreMissionControls(page)
   await missionModeButton(page, 'round-trip').click()
   await expect(total(page)).toHaveText('33,414 m/s')
@@ -336,7 +332,7 @@ test('retains an Earth parking visit when the user explicitly requests it', asyn
   await direction(page, 'rss:ceres:surface', 'rss:miranda:orbit', ['rss:earth:orbit', 'rss:uranus:elliptical'])
   await setBreakdown(page, true)
   // 270 surface + 145 lowering + 4,383 Ceres escape + 1,691 rail + 3,210 Earth capture.
-  await expect(page.getByTestId('stage-total')).toHaveText('9,699 m/s')
+  await expect(page.getByTestId('stage-total').first()).toHaveText('9,699 m/s')
 })
 
 test('connects every explicit inner high reference with complete paid direct pairs', async ({ page }) => {
@@ -417,15 +413,12 @@ test('keeps ordered Mercury and Mars high stops with paid arrivals in both direc
   await direction(page, from, to, [mercury, mars])
   await noEarthVisit(page)
   await setBreakdown(page, true)
-  for (const [index, cost] of [20560, 14362, 1216].entries()) {
-    if (index) await button(page, 'Next stage').click()
-    await expect(page.getByTestId('stage-total')).toHaveText(formatted(cost))
-  }
+  await expect(page.getByTestId('stage-total')).toHaveText([20560, 14362, 1216].map(formatted))
   await restoreMissionControls(page)
   await missionModeButton(page, 'return-only').click()
   await expect(total(page)).toHaveText('36,138 m/s')
   await setBreakdown(page, true)
-  await expect(page.getByTestId('stage-total')).toHaveText('1,216 m/s')
+  await expect(page.getByTestId('stage-total').first()).toHaveText('1,216 m/s')
   await direction(page, to, from, [mars, mercury])
   await restoreMissionControls(page)
   await missionModeButton(page, 'round-trip').click()
@@ -461,7 +454,7 @@ test('fits explicit inner high bands and Mars moon breakdowns across screen size
     await noEarthVisit(page)
     await setBreakdown(page, true)
     await expect(rows(page)).toHaveCount(3)
-    const panel = await page.getByRole('region', { name: 'Maneuver breakdown panel', exact: true }).boundingBox()
+    const panel = await page.getByRole('region', { name: 'Maneuver itinerary panel', exact: true }).boundingBox()
     const dock = await page.getByRole('contentinfo').boundingBox()
     expect(panel).not.toBeNull()
     expect(dock).not.toBeNull()
@@ -471,7 +464,10 @@ test('fits explicit inner high bands and Mars moon breakdowns across screen size
       expect(panel.x + panel.width).toBeLessThanOrEqual(viewport.width + 1)
       expect(panel.y + panel.height).toBeLessThanOrEqual(dock.y + 1)
     }
-    for (const row of await rows(page).all()) await expect(row).toBeInViewport({ ratio: .99999 })
+    for (const row of await rows(page).all()) {
+      await row.scrollIntoViewIfNeeded()
+      await expect(row).toBeInViewport({ ratio: .99 })
+    }
     await pageFits(page)
     if (testInfo.project.name === 'desktop') await page.screenshot({ path: `/tmp/rss-inner-high-${viewport.width}.png`, animations: 'disabled' })
   }
@@ -488,7 +484,7 @@ test('fits the corrected Uranus moon branch and breakdown on narrow, landscape, 
     await noEarthVisit(page)
     await setBreakdown(page, true)
     await expect(rows(page)).toHaveCount(4)
-    const panel = await page.getByRole('region', { name: 'Maneuver breakdown panel', exact: true }).boundingBox()
+    const panel = await page.getByRole('region', { name: 'Maneuver itinerary panel', exact: true }).boundingBox()
     const dock = await page.getByRole('contentinfo').boundingBox()
     expect(panel).not.toBeNull()
     expect(dock).not.toBeNull()
@@ -498,7 +494,10 @@ test('fits the corrected Uranus moon branch and breakdown on narrow, landscape, 
       expect(panel.x + panel.width).toBeLessThanOrEqual(viewport.width + 1)
       expect(panel.y + panel.height).toBeLessThanOrEqual(dock.y + 1)
     }
-    for (const row of await rows(page).all()) await expect(row).toBeInViewport({ ratio: .99999 })
+    for (const row of await rows(page).all()) {
+      await row.scrollIntoViewIfNeeded()
+      await expect(row).toBeInViewport({ ratio: .99 })
+    }
     await pageFits(page)
     if (testInfo.project.name === 'desktop') await page.screenshot({ path: `/tmp/rss-uranus-${viewport.width}.png`, animations: 'disabled' })
   }
