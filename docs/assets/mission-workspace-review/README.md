@@ -2,6 +2,18 @@
 
 [Design review and recommendation](../../design/PR08_MISSION_WORKSPACE.md) · [Local reproduction](../../design/pr08-prototype/README.md) · [Browser measurements](measurements.json)
 
+## Mission design freeze
+
+Three local Chromium captures record the final spacing and narrow-screen corrections. At 1440 × 900 the gap from the trip buttons to the endpoints increased from 4 to 9 CSS px. The dock stayed 136 px high and the map stayed 1440 × 711 px.
+
+| View | Local capture |
+| --- | --- |
+| 320 × 700 · Kerbin–Mun one way | [Endpoint headings and 24 px portraits](design-freeze/endpoints.webp) |
+| 320 × 568 · Working-plan conflict | [Recovery notice](design-freeze/recovery.webp) |
+| 1440 × 900 · Kerbin–Mun round trip | [Desktop row spacing](design-freeze/desktop.webp) |
+
+At 320 × 568 both recovery actions were visible. The alert ended at y = 172.31 px, 64 px above the controls, with the original map bounds and viewBox preserved. These captures use the local production build. [Design freeze and regression notes](../../design/PR08_MISSION_WORKSPACE.md#mission-design-freeze)
+
 ## Final PR 08B refinement
 
 Matched local Chromium renders compare the same Kerbin and Eve endpoints. One way is 13,800 m/s. Return only is 10,400 m/s and identifies the original 13,800 m/s reference before reserve. Landing & Capture aligns above Destination. The map and control positions stay fixed as the comparison appears. These captures come from local Cloudflare-targeted builds, separate from the published preview.

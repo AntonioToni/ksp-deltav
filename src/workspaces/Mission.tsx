@@ -352,7 +352,7 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
   </Stack>
 
   const tripControls = <Box sx={{ gridArea: 'selectors', width: '100%', maxWidth: 320, minWidth: 0,
-    ...(!compact && { gridColumn: '1 / 3', gridRow: 1 }) }}>
+    ...(!compact && { gridColumn: '1 / 3', gridRow: 1, alignSelf: 'start' }) }}>
     <Typography sx={{ mb: .375, fontSize: 12, display: compact ? undefined : 'none', lineHeight: 1.15, color: 'text.secondary', letterSpacing: '.06em', textTransform: 'uppercase', [isCustomPack ? '@media (max-height: 500px)' : compactBreakdown]: { display: 'none' } }}>Trip</Typography>
     <ToggleButtonGroup exclusive fullWidth aria-label="Mission mode" value={missionMode} onChange={(_, value: MissionMode | null) => { if (value !== null) { setMissionMode(value); resetItinerary() } }} sx={{ ...selectorGroupStyles, ...(!compact && { '& .MuiToggleButton-root': { minHeight: 'calc(var(--mission-control-height) - 2px)', fontSize: 13, px: .25, py: .5, gap: .5 } }), '@media (max-width: 1199px)': { '& [aria-hidden]': { display: 'none' }, '& .MuiToggleButton-root': { gap: 0 } }, '@media (max-width: 359px)': { '& .MuiToggleButton-root': { fontSize: 12 } } }}>
       <ToggleButton value="one-way"><Box component="span" aria-hidden="true" sx={{ fontSize: 17, lineHeight: 1 }}>→</Box>One way</ToggleButton>
@@ -388,9 +388,9 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
           '--mission-control-height': '40px', '--mission-endpoint-row': '54px',
           '@media (pointer: coarse)': { '--mission-control-height': '44px', '--mission-endpoint-row': '64px' },
           gridTemplateColumns: 'minmax(0, 1.8fr) minmax(215px, 1fr) clamp(238px, 20vw, 290px)',
-          gridTemplateRows: 'var(--mission-control-height) var(--mission-endpoint-row) 28px',
+          gridTemplateRows: 'calc(var(--mission-control-height) + 5px) var(--mission-endpoint-row) 28px',
           gridTemplateAreas: '"mission actions budget" "mission reserve budget" "status status budget"',
-          alignItems: 'center', px: desktopDockInset, py: .5, rowGap: .375,
+          alignItems: 'center', px: desktopDockInset, pt: .25, pb: .125, rowGap: .375,
         } }),
         [compactBreakdown]: { pt: .25, pb: .125, rowGap: .5 },
         [landscapeStyles]: {
@@ -404,9 +404,9 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
       }}>
         {compact && tripControls}
         <Box sx={{ gridArea: 'mission', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 30px minmax(0, 1fr)', gap: .5, alignItems: 'center', minWidth: 0,
-          ...(!compact && { gridTemplateRows: 'var(--mission-control-height) var(--mission-endpoint-row)', rowGap: .375 }), [phoneStyles]: { gridTemplateColumns: 'minmax(0, 1fr) 44px minmax(0, 1fr)' }, [landscapeStyles]: { gridTemplateColumns: 'minmax(0, 1fr) 44px minmax(0, 1fr)' } }}>
+          ...(!compact && { gridTemplateRows: 'calc(var(--mission-control-height) + 5px) var(--mission-endpoint-row)', rowGap: .375 }), [phoneStyles]: { gridTemplateColumns: 'minmax(0, 1fr) 44px minmax(0, 1fr)' }, [landscapeStyles]: { gridTemplateColumns: 'minmax(0, 1fr) 44px minmax(0, 1fr)' } }}>
           {!compact && tripControls}
-          {!compact && <Box sx={{ gridColumn: 3, gridRow: 1, justifySelf: 'start' }}>{missionActions}</Box>}
+          {!compact && <Box sx={{ gridColumn: 3, gridRow: 1, placeSelf: 'start' }}>{missionActions}</Box>}
           {(['start', 'end'] as const).map((endpoint, index) => {
             const nodeId = endpoint === 'start' ? startId : endId
             const node = nodeId ? nodesById.get(nodeId) : undefined
@@ -422,7 +422,7 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
                   px: 1, py: .75, gap: .75, minHeight: 44, justifyContent: 'flex-start', textAlign: 'left', borderRadius: 1.25, overflow: 'hidden',
                   [portraitDock]: { py: .5 },
                   [tightEndpoint]: { px: .5, py: .25 },
-                  [narrowDock]: { minHeight: 54 },
+                  [narrowDock]: { minHeight: 54, display: 'grid', gridTemplateColumns: '24px minmax(0, 1fr)', columnGap: .5, rowGap: 0, alignContent: 'center' },
                   [landscapeStyles]: { minHeight: 52 },
                   ...(!compact && { height: 54, py: .25 }),
                   [compactDesktopDock]: { gap: .5, pr: .75 },
@@ -434,12 +434,13 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
                     [desktopDock]: { '--body-image-size': '36px' },
                     [compactDesktopDock]: { '--body-image-size': '28px' },
                     [tightEndpoint]: { '--body-image-size': '20px' },
+                    [narrowDock]: { '--body-image-size': '24px', gridColumn: 1, gridRow: 2 },
                   }}><CelestialBodyImage packId={pack.id} body={body} /></Box>}
-                  <Box component="span" sx={{ minWidth: 0, flex: 1 }}>
-                    <Typography component="span" sx={{ display: 'block', fontSize: 12, letterSpacing: '.045em', textTransform: 'uppercase', lineHeight: 1.2, opacity: .9, whiteSpace: 'nowrap', [narrowDock]: { fontSize: 11, letterSpacing: '.025em' }, '@media (min-width: 700px) and (max-width: 899px), (max-height: 500px) and (max-width: 699px)': { fontSize: 11, letterSpacing: '.035em' } }}>{endpoint === 'start' ? 'A' : 'B'} · {label}</Typography>
+                  <Box component="span" sx={{ minWidth: 0, flex: 1, [narrowDock]: { display: 'contents' } }}>
+                    <Typography component="span" sx={{ display: 'block', fontSize: 12, letterSpacing: '.045em', textTransform: 'uppercase', lineHeight: 1.2, opacity: .9, whiteSpace: 'nowrap', [narrowDock]: { gridColumn: '1 / -1', gridRow: 1, fontSize: 11, letterSpacing: '.025em', whiteSpace: 'normal' }, '@media (min-width: 700px) and (max-width: 899px), (max-height: 500px) and (max-width: 699px)': { fontSize: 11, letterSpacing: '.035em' } }}>{endpoint === 'start' ? 'A' : 'B'} · {label}</Typography>
                     <Typography component="span" id={`${endpoint}-state`} sx={{
                       display: 'block', fontSize: 14, fontWeight: 700, overflowWrap: 'anywhere', lineHeight: 1.2, mt: .25,
-                      [narrowDock]: { fontSize: 13 }, [landscapeStyles]: { fontSize: 13 },
+                      [narrowDock]: { gridColumn: body ? 2 : '1 / -1', gridRow: 2, minWidth: 0, fontSize: 13 }, [landscapeStyles]: { fontSize: 13 },
                       ...(!compact && { display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', lineHeight: 1.1 }),
                     }}>{node?.label ?? `Select ${label.toLowerCase()}`}</Typography>
                   </Box>
@@ -460,7 +461,7 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
           </Box>
 
           <Stack sx={{ gridArea: 'actions', gap: .5, alignItems: { xs: 'flex-start', sm: 'stretch' }, justifyContent: 'center',
-            [desktopDock]: { flexDirection: 'row', alignSelf: 'end', '& > button': { flex: 1, minHeight: 38, ...(!compact && { minWidth: 0, minHeight: 'var(--mission-control-height)' }) } },
+            [desktopDock]: { flexDirection: 'row', alignSelf: compact ? 'end' : 'start', '& > button': { flex: 1, minHeight: 38, ...(!compact && { minWidth: 0, minHeight: 'var(--mission-control-height)' }) } },
             [`@media ${phone}, ${shortLandscape}`]: { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', alignItems: 'stretch',
               '& > button': { minWidth: 0, minHeight: 44, px: .5, fontSize: 13, whiteSpace: 'normal' },
               '& .MuiButton-startIcon': { display: 'none' },

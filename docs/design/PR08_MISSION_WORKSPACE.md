@@ -1,5 +1,13 @@
 # PR 08 — Mission workspace design and implementation
 
+## Mission design freeze
+
+The approved dock and chronological itinerary are frozen subject to hosted validation. At narrow widths endpoint headings span the button above the portrait and state label. The decorative 24 px portraits, descriptions, touch targets and long-name wrapping are preserved. The old heading shared its width with the portrait, leaving insufficient room for the full Destination label under the hosted font metrics.
+
+The recovery notice now sizes the alert itself within the map overlay. At narrow widths the two conflict actions can share a row. The alert scrolls inside the overlay when needed, leaving the planner controls and the map pan strip clear. The existing camera, projection, gesture and recovery assertions were retained. Desktop rows use 5 px more separation taken from dock padding, preserving the 136 px dock height.
+
+[Hosted regression run](https://github.com/AntonioToni/ksp-deltav/actions/runs/50659848227) · [Final local captures](../assets/mission-workspace-review/README.md#mission-design-freeze)
+
 ## Final PR 08B refinement
 
 Landing & Capture sits above the Destination selector on desktop. The label, icon and state indicator retain their mission-wide meaning. On phones and compact tablets the existing action row remains. Stops and Clear route share the space above reserve. Desktop keeps fixed tracks for the comparison, route status and two-line endpoint labels. The comparison names the reference value, shows units on both amounts, and specifies pre-reserve in the visible text and accessible description. Exceptionally long desktop endpoint names keep their full accessible description and tooltip. Mobile labels can wrap further.

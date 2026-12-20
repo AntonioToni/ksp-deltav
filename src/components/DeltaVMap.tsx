@@ -539,15 +539,25 @@ export default function DeltaVMap({ pack, mapViewRef, referencePack, replacement
         position: 'absolute', top: 10, left: '50%', transform: 'translateX(-50%)', zIndex: 2,
         width: 'max-content', maxWidth: 'min(640px, calc(100% - 20px))',
         // Preserve a strip of canvas above the bottom toolbar for pan gestures.
-        maxHeight: 'max(44px, 100% - 74px)', overflow: 'auto', overscrollBehavior: 'contain',
+        maxHeight: 'max(0px, 100% - 74px)', display: 'flex',
         // Keep the notice clear of the toolbar's fitted position.
-        '[data-map-toolbar-position^="top-"]:not([data-map-toolbar-vertical]) ~ &': { top: 54, maxHeight: 'max(44px, 100% - 118px)' },
+        '[data-map-toolbar-position^="top-"]:not([data-map-toolbar-vertical]) ~ &': { top: 54, maxHeight: 'max(0px, 100% - 118px)' },
         '[data-map-toolbar-vertical] ~ &': { maxWidth: 'min(640px, calc(100% - 66px))' },
         '[data-map-toolbar-vertical][data-map-toolbar-position$="-left"] ~ &': { left: 'calc(50% + 23px)' },
         '[data-map-toolbar-vertical][data-map-toolbar-position$="-right"] ~ &': { left: 'calc(50% - 23px)' },
         '& .MuiAlert-root': {
           bgcolor: surfaces.panel, border: '1px solid', borderColor: 'divider',
+          // Bound the alert itself so its text and actions scroll inside the map.
+          minHeight: 0, overflow: 'auto', overscrollBehavior: 'contain',
           py: .5, '& .MuiAlert-message': { minWidth: 0, overflowWrap: 'anywhere', py: .5 },
+          '@media (max-width: 359px)': {
+            px: 1, lineHeight: 1.35,
+            '& .MuiAlert-icon': { mr: 1 },
+            '& .MuiAlert-message > .MuiStack-root': {
+              display: 'grid', gridTemplateColumns: 'minmax(0, .85fr) minmax(0, 1.15fr)',
+              '& .MuiButton-root': { minWidth: 0, px: .25, lineHeight: 1.15 },
+            },
+          },
           '& .MuiButton-root': { ...actionSize, whiteSpace: 'normal' },
         },
       }}>{notice}</Box>}
