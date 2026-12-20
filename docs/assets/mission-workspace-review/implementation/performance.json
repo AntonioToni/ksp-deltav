@@ -1,0 +1,742 @@
+{
+  "browser": "156.0.8078.79",
+  "results": {
+    "PR07": {
+      "desktop": {
+        "timings": {
+          "startup": [
+            939.7,
+            817.7,
+            1300.1
+          ],
+          "firstTimeline": [
+            362,
+            341.2,
+            370.7
+          ],
+          "firstMission": [
+            115.1,
+            110.9,
+            131.6
+          ],
+          "repeatTimeline": [
+            61.1,
+            49.1,
+            63.5
+          ],
+          "repeatMission": [
+            95.8,
+            91.5,
+            121.6
+          ],
+          "simpleOpen": [
+            133.7,
+            126.1,
+            144.1
+          ],
+          "simpleClose": [
+            100,
+            97.6,
+            132.4
+          ],
+          "complexOpen": [
+            118.3,
+            95.3,
+            141.5
+          ],
+          "reachReturn": [
+            101.2,
+            99,
+            117
+          ],
+          "complexClose": [
+            115.7,
+            99.8,
+            133.2
+          ],
+          "zoom": [
+            100.1,
+            99.9,
+            117.3
+          ],
+          "pan": [
+            97.8,
+            96,
+            145.6
+          ]
+        },
+        "observations": {
+          "closed": {
+            "Documents": 2,
+            "JSEventListeners": 451,
+            "Nodes": 1080,
+            "JSHeapUsedSize": 13411328
+          },
+          "open": {
+            "Documents": 2,
+            "JSEventListeners": 452,
+            "Nodes": 1082,
+            "JSHeapUsedSize": 13487388
+          },
+          "rows": 4,
+          "scroll": {
+            "client": 452,
+            "height": 452
+          },
+          "reclosed": {
+            "Documents": 2,
+            "JSEventListeners": 464,
+            "Nodes": 1135,
+            "JSHeapUsedSize": 14135856
+          }
+        },
+        "writes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "sameRecord": true,
+        "slices": [
+          "mission"
+        ],
+        "viewport": {
+          "width": 1280,
+          "height": 720
+        },
+        "initial": {
+          "raw": 1059355,
+          "gzip": 331847,
+          "brotli": 279910
+        },
+        "files": [
+          "ChevronRightRounded-DrzbS8y8.js",
+          "CloseRounded-cfBeEJPy.js",
+          "Mission-BmY3I29T.js",
+          "SwapHorizRounded-tcqF3ulq.js",
+          "main-Dhn4w8ph.js"
+        ]
+      },
+      "mobile": {
+        "timings": {
+          "startup": [
+            1171.2,
+            839.3,
+            1250.2
+          ],
+          "firstTimeline": [
+            850.3,
+            343.6,
+            859.7
+          ],
+          "firstMission": [
+            146.6,
+            109.7,
+            182.7
+          ],
+          "repeatTimeline": [
+            61.4,
+            47.7,
+            66.3
+          ],
+          "repeatMission": [
+            128.6,
+            105.2,
+            182.3
+          ],
+          "simpleOpen": [
+            118.4,
+            108.1,
+            141
+          ],
+          "simpleClose": [
+            101,
+            100.6,
+            118
+          ],
+          "complexOpen": [
+            101.5,
+            81.2,
+            114.3
+          ],
+          "reachReturn": [
+            100.5,
+            99.5,
+            117.6
+          ],
+          "complexClose": [
+            116,
+            99.8,
+            116.8
+          ],
+          "zoom": [
+            100.1,
+            99.4,
+            118.6
+          ],
+          "pan": [
+            112.2,
+            94.7,
+            126.2
+          ]
+        },
+        "observations": {
+          "closed": {
+            "Documents": 2,
+            "JSEventListeners": 452,
+            "Nodes": 1084,
+            "JSHeapUsedSize": 13646760
+          },
+          "open": {
+            "Documents": 2,
+            "JSEventListeners": 452,
+            "Nodes": 1079,
+            "JSHeapUsedSize": 13682060
+          },
+          "rows": 4,
+          "scroll": {
+            "client": 303,
+            "height": 303
+          },
+          "reclosed": {
+            "Documents": 2,
+            "JSEventListeners": 465,
+            "Nodes": 1139,
+            "JSHeapUsedSize": 14282312
+          }
+        },
+        "writes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "sameRecord": true,
+        "slices": [
+          "mission"
+        ],
+        "viewport": {
+          "width": 412,
+          "height": 839
+        },
+        "initial": {
+          "raw": 1059355,
+          "gzip": 331847,
+          "brotli": 279910
+        },
+        "files": [
+          "ChevronRightRounded-DrzbS8y8.js",
+          "CloseRounded-cfBeEJPy.js",
+          "Mission-BmY3I29T.js",
+          "SwapHorizRounded-tcqF3ulq.js",
+          "main-Dhn4w8ph.js"
+        ]
+      },
+      "total": {
+        "raw": 1302560,
+        "gzip": 410515,
+        "brotli": 348499
+      }
+    },
+    "Pre-08B": {
+      "desktop": {
+        "timings": {
+          "startup": [
+            1272.3,
+            770.2,
+            1311.7
+          ],
+          "firstTimeline": [
+            386.4,
+            356,
+            864
+          ],
+          "firstMission": [
+            118,
+            104.7,
+            214.1
+          ],
+          "repeatTimeline": [
+            69,
+            57.4,
+            101.6
+          ],
+          "repeatMission": [
+            111.8,
+            106.5,
+            126.6
+          ],
+          "simpleOpen": [
+            121.7,
+            112.2,
+            171.5
+          ],
+          "simpleClose": [
+            101.1,
+            99.1,
+            129.6
+          ],
+          "complexOpen": [
+            117.1,
+            99.9,
+            140.2
+          ],
+          "reachReturn": [
+            117,
+            99.3,
+            119.2
+          ],
+          "complexClose": [
+            116.3,
+            99.5,
+            166.3
+          ],
+          "zoom": [
+            100,
+            93.2,
+            100.4
+          ],
+          "pan": [
+            100.5,
+            95,
+            113.6
+          ]
+        },
+        "observations": {
+          "closed": {
+            "Documents": 2,
+            "JSEventListeners": 451,
+            "Nodes": 1080,
+            "JSHeapUsedSize": 13400624
+          },
+          "open": {
+            "Documents": 2,
+            "JSEventListeners": 452,
+            "Nodes": 1082,
+            "JSHeapUsedSize": 13477300
+          },
+          "rows": 4,
+          "scroll": {
+            "client": 452,
+            "height": 452
+          },
+          "reclosed": {
+            "Documents": 2,
+            "JSEventListeners": 464,
+            "Nodes": 1135,
+            "JSHeapUsedSize": 14125656
+          }
+        },
+        "writes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "sameRecord": true,
+        "slices": [
+          "mission"
+        ],
+        "viewport": {
+          "width": 1280,
+          "height": 720
+        },
+        "initial": {
+          "raw": 1059644,
+          "gzip": 331901,
+          "brotli": 280193
+        },
+        "files": [
+          "ChevronRightRounded-DNmw6-mu.js",
+          "CloseRounded-COgfaR_S.js",
+          "Mission-2AvbUaXj.js",
+          "SwapHorizRounded-D1FwVlFN.js",
+          "main-U222fSsi.js"
+        ]
+      },
+      "mobile": {
+        "timings": {
+          "startup": [
+            870.2,
+            843.7,
+            1280.4
+          ],
+          "firstTimeline": [
+            845.1,
+            345.7,
+            871.4
+          ],
+          "firstMission": [
+            137.6,
+            113.5,
+            163.2
+          ],
+          "repeatTimeline": [
+            52.6,
+            49.8,
+            110.4
+          ],
+          "repeatMission": [
+            126.5,
+            115.7,
+            153.9
+          ],
+          "simpleOpen": [
+            126.6,
+            112.4,
+            152.9
+          ],
+          "simpleClose": [
+            100.8,
+            100.2,
+            118
+          ],
+          "complexOpen": [
+            103.2,
+            92.4,
+            120.8
+          ],
+          "reachReturn": [
+            118.9,
+            99,
+            133.4
+          ],
+          "complexClose": [
+            116,
+            99.4,
+            132.9
+          ],
+          "zoom": [
+            100.3,
+            99.7,
+            124
+          ],
+          "pan": [
+            111.1,
+            93.3,
+            128.7
+          ]
+        },
+        "observations": {
+          "closed": {
+            "Documents": 2,
+            "JSEventListeners": 452,
+            "Nodes": 1084,
+            "JSHeapUsedSize": 13653844
+          },
+          "open": {
+            "Documents": 2,
+            "JSEventListeners": 452,
+            "Nodes": 1079,
+            "JSHeapUsedSize": 13688100
+          },
+          "rows": 4,
+          "scroll": {
+            "client": 303,
+            "height": 303
+          },
+          "reclosed": {
+            "Documents": 2,
+            "JSEventListeners": 465,
+            "Nodes": 1139,
+            "JSHeapUsedSize": 14289648
+          }
+        },
+        "writes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "sameRecord": true,
+        "slices": [
+          "mission"
+        ],
+        "viewport": {
+          "width": 412,
+          "height": 839
+        },
+        "initial": {
+          "raw": 1059644,
+          "gzip": 331901,
+          "brotli": 280193
+        },
+        "files": [
+          "ChevronRightRounded-DNmw6-mu.js",
+          "CloseRounded-COgfaR_S.js",
+          "Mission-2AvbUaXj.js",
+          "SwapHorizRounded-D1FwVlFN.js",
+          "main-U222fSsi.js"
+        ]
+      },
+      "total": {
+        "raw": 1302849,
+        "gzip": 410567,
+        "brotli": 348650
+      }
+    },
+    "08B": {
+      "desktop": {
+        "timings": {
+          "startup": [
+            1214.7,
+            824,
+            1275.4
+          ],
+          "firstTimeline": [
+            364.1,
+            354,
+            869.5
+          ],
+          "firstMission": [
+            95.3,
+            75,
+            114.2
+          ],
+          "repeatTimeline": [
+            60.5,
+            56.1,
+            71.9
+          ],
+          "repeatMission": [
+            109.1,
+            96.6,
+            161.8
+          ],
+          "simpleOpen": [
+            121.2,
+            110,
+            136.5
+          ],
+          "simpleClose": [
+            102,
+            99.7,
+            118.8
+          ],
+          "complexOpen": [
+            118.8,
+            110.2,
+            165.8
+          ],
+          "reachReturn": [
+            83,
+            66.1,
+            85.4
+          ],
+          "scroll300": [
+            65.9,
+            64.2,
+            66.3
+          ],
+          "complexClose": [
+            115.9,
+            99.5,
+            133.4
+          ],
+          "zoom": [
+            100.2,
+            98.5,
+            101.3
+          ],
+          "pan": [
+            96.9,
+            94.6,
+            116.9
+          ]
+        },
+        "observations": {
+          "closed": {
+            "Documents": 2,
+            "JSEventListeners": 444,
+            "Nodes": 994,
+            "JSHeapUsedSize": 12953564
+          },
+          "open": {
+            "Documents": 2,
+            "JSEventListeners": 465,
+            "Nodes": 1458,
+            "JSHeapUsedSize": 13887416
+          },
+          "rows": 32,
+          "scroll": {
+            "client": 490,
+            "height": 1774
+          },
+          "reclosed": {
+            "Documents": 2,
+            "JSEventListeners": 478,
+            "Nodes": 1440,
+            "JSHeapUsedSize": 13572848
+          }
+        },
+        "writes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "sameRecord": true,
+        "slices": [
+          "mission"
+        ],
+        "viewport": {
+          "width": 1280,
+          "height": 720
+        },
+        "initial": {
+          "raw": 1059059,
+          "gzip": 331714,
+          "brotli": 279707
+        },
+        "files": [
+          "CloseRounded-CGuC2e_H.js",
+          "Mission-DTItv-jE.js",
+          "SwapHorizRounded-DEChCGSR.js",
+          "main-Dlk5gkp0.js"
+        ]
+      },
+      "mobile": {
+        "timings": {
+          "startup": [
+            1219.4,
+            850.2,
+            1259.2
+          ],
+          "firstTimeline": [
+            384.8,
+            343.2,
+            854.5
+          ],
+          "firstMission": [
+            138.9,
+            123.9,
+            148.9
+          ],
+          "repeatTimeline": [
+            57.1,
+            52.6,
+            62.3
+          ],
+          "repeatMission": [
+            122.3,
+            111,
+            168.1
+          ],
+          "simpleOpen": [
+            115.7,
+            89.3,
+            156.8
+          ],
+          "simpleClose": [
+            100.5,
+            98.6,
+            116
+          ],
+          "complexOpen": [
+            121.7,
+            111.5,
+            178.2
+          ],
+          "reachReturn": [
+            83,
+            63.6,
+            99.4
+          ],
+          "scroll300": [
+            65.9,
+            63.7,
+            78.2
+          ],
+          "complexClose": [
+            116.6,
+            100.2,
+            134.9
+          ],
+          "zoom": [
+            99.6,
+            98,
+            116.8
+          ],
+          "pan": [
+            95.2,
+            92.6,
+            115.3
+          ]
+        },
+        "observations": {
+          "closed": {
+            "Documents": 2,
+            "JSEventListeners": 445,
+            "Nodes": 998,
+            "JSHeapUsedSize": 13170088
+          },
+          "open": {
+            "Documents": 2,
+            "JSEventListeners": 465,
+            "Nodes": 1458,
+            "JSHeapUsedSize": 14114288
+          },
+          "rows": 32,
+          "scroll": {
+            "client": 303,
+            "height": 1571
+          },
+          "reclosed": {
+            "Documents": 2,
+            "JSEventListeners": 479,
+            "Nodes": 1447,
+            "JSHeapUsedSize": 13818620
+          }
+        },
+        "writes": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "sameRecord": true,
+        "slices": [
+          "mission"
+        ],
+        "viewport": {
+          "width": 412,
+          "height": 839
+        },
+        "initial": {
+          "raw": 1059059,
+          "gzip": 331714,
+          "brotli": 279707
+        },
+        "files": [
+          "CloseRounded-CGuC2e_H.js",
+          "Mission-DTItv-jE.js",
+          "SwapHorizRounded-DEChCGSR.js",
+          "main-Dlk5gkp0.js"
+        ]
+      },
+      "total": {
+        "raw": 1302484,
+        "gzip": 410492,
+        "brotli": 348384
+      }
+    }
+  }
+}

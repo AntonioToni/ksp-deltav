@@ -10,7 +10,7 @@ const point = (event: MouseEvent): CameraPoint => ({ x: event.clientX, y: event.
 const distance = (a: CameraPoint, b: CameraPoint) => Math.hypot(a.x - b.x, a.y - b.y)
 const center = (a: CameraPoint, b: CameraPoint) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 
-export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId: string) {
+export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId: string, restoreCamera: () => MapCamera | null | undefined, rememberCamera: (camera: MapCamera) => void) {
   const viewport = useRef<HTMLDivElement>(null)
   const svg = useRef<SVGSVGElement>(null)
   const camera = useRef(fitCamera)
@@ -25,9 +25,12 @@ export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId:
     const surface = viewport.current
     const map = svg.current
     if (!surface || !map) return
+    const restored = restoreCamera()
+    if (restored === null) return
     const old = previous.current
     previous.current = { layout, regionId }
-    if (old.regionId !== regionId) camera.current = fitCamera
+    if (restored) camera.current = restored
+    else if (old.regionId !== regionId) camera.current = fitCamera
     else if (old.layout !== layout) {
       const current = camera.current
       const oldCenter = { x: current.x + old.layout.width / (2 * current.zoom), y: current.y + old.layout.height / (2 * current.zoom) }
@@ -60,6 +63,7 @@ export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId:
     function draw() {
       if (projection.scale <= 0) return
       const current = camera.current
+      rememberCamera(current)
       const { x, y, width, height } = cameraViewBox(current, rect, projection)
       map!.setAttribute('viewBox', `${x} ${y} ${width} ${height}`)
       const nextLimit = current.zoom === 1 ? 'fit' : current.zoom === maximumZoom ? 'maximum' : 'between'
@@ -246,7 +250,7 @@ export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId:
       window.removeEventListener('blur', blur)
       motion.removeEventListener('change', motionChanged)
     }
-  }, [layout, wideLayout, regionId])
+  }, [layout, wideLayout, regionId, restoreCamera, rememberCamera])
 
   return { viewport, svg, limit, zoomIn, zoomOut, fit }
 }

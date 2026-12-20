@@ -53,10 +53,11 @@ export default function App({ planningStore }: { planningStore?: PlanningStore }
 }
 
 function ApplicationShell({ store, pack, availablePacks, customPackState, importPack, removePack,
-  openPlans, closePlans, previewing, notice }: PlanningWorkspaceProps) {
+  openPlans, closePlans, previewing, notice, mapViewRef, replacement }: PlanningWorkspaceProps) {
   const { route, suffix } = useNavigation()
   const showRelays = route === 'commnet'
   const map = route === 'mission' || showRelays
+  useEffect(() => { if (!map) mapViewRef.current = null }, [map, mapViewRef])
   const [mission, { connectionPlan: setConnectionPlan }] = usePlanningSlice(store, 'mission', () => defaultMission(stockPack, true))
   const { connectionPlan, endId } = mission
   const initialBodyId = pack.nodes.find(node => node.id === endId)?.bodyId ?? pack.transferHubBodyId ?? null
@@ -72,6 +73,7 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
   const [showAtmosphere, setShowAtmosphere] = useState(false)
   const relayClosing = useRef(false)
   const aboutEntry = useRef<HTMLButtonElement>(null)
+  const restoreAboutEntry = useRef(false)
   const [showAllowances, setShowAllowances] = useState(false)
   const [more, setMore] = useState<HTMLElement | null>(null)
   const shell = useVisualViewport()
@@ -138,6 +140,21 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
       relayClosing.current = false
       if (resolveRoute(location.pathname) === 'commnet' || !entry || entry.closest('[aria-hidden="true"]')) return
       if (!focused || focused === document.body || focused.closest('[aria-hidden="true"]')) entry.focus({ preventScroll: true })
+    })
+  }
+
+  function closeAbout() {
+    if (about) restoreAboutEntry.current = true
+    setAbout(false)
+  }
+
+  function restoreAboutFocus() {
+    if (!restoreAboutEntry.current) return
+    restoreAboutEntry.current = false
+    // The overflow item is no longer mounted. Wait for the modal to release the header.
+    queueMicrotask(() => {
+      const entry = aboutEntry.current
+      if (entry && !entry.closest('[aria-hidden="true"]')) entry.focus({ preventScroll: true })
     })
   }
 
@@ -224,11 +241,11 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
 
       {map ? <>
         <WorkspaceBoundary>
-          <Mission store={store} pack={pack} notice={notice} showRelays={showRelays}
+          <Mission store={store} pack={pack} mapViewRef={mapViewRef} replacement={replacement} notice={notice} showRelays={showRelays}
             isCustomPack={isCustomPack} showPacks={showPacks}
             showAllowances={showAllowances} setShowAllowances={setShowAllowances}
             showAtmosphere={showAtmosphere} setShowAtmosphere={setShowAtmosphere}
-            about={about} legacyLink={legacyLink} closeAbout={() => setAbout(false)} />
+            about={about} legacyLink={legacyLink} closeAbout={closeAbout} onAboutExited={restoreAboutFocus} />
         </WorkspaceBoundary>
         {visitedCommnet && <WorkspaceBoundary>
           <RelayPlannerDialog key={pack.id} {...workspace} suffix={suffix} open={showRelays} onPlans={openPlans}
@@ -246,7 +263,7 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
         </WorkspaceBoundary>
         <EstimateInfoDialog open={about} initialSection="sources" pack={pack} customPack={isCustomPack}
           groups={[]} budget={null} notices={[]} warning={null} defaultReentry={false} atmosphericLanding={false}
-          idealCapture={false} sourcesOnly legacyLink={legacyLink} onClose={() => setAbout(false)} />
+          idealCapture={false} sourcesOnly legacyLink={legacyLink} onClose={closeAbout} onExited={restoreAboutFocus} />
         <ConnectionAllowancesDialog open={showAllowances} pack={pack} plan={connectionPlan}
           onApply={options => { setConnectionPlan(options); setShowAllowances(false) }} onClose={() => setShowAllowances(false)} />
       </Box>}

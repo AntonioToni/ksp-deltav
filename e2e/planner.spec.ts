@@ -1,7 +1,7 @@
 import { breakdownDisclosure, restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { stockPack } from '../src/data/stock'
-import { expectedMission, expectBreakdownPages } from './helpers/breakdownPages'
+import { expectedMission, expectItinerary, expectBudgetDetails, itineraryDirection } from './helpers/itinerary'
 import { missionModeButton } from './helpers/missionMode'
 
 const state = (page: Page, body: string, kind: string) =>
@@ -89,8 +89,7 @@ test('keeps the maneuver breakdown off by default and reveals compact base costs
   await expect(page.locator('[data-route-edge="true"]')).toHaveCount(4)
   await setBreakdown(page, true)
   const panel = breakdown(page)
-  await expect(panel.getByRole('button', { name: 'Previous stage', exact: true })).toHaveCount(0)
-  await expect(panel.getByRole('button', { name: 'Next stage', exact: true })).toHaveCount(0)
+  await expect(itineraryDirection(page, 'Outbound').getByRole('region')).toHaveCount(1)
   const legs = panel.getByRole('listitem')
   await expect(legs).toHaveCount(4)
   for (const [index, cost] of ['3,400', '860', '280', '580'].entries()) {
@@ -120,8 +119,7 @@ test('adds redundancy to the budget without changing the route or its maneuver c
   for (let step = 0; step < 4; step++) await slider.press('ArrowRight')
   await expect(slider).toHaveAttribute('aria-valuenow', '20')
   await expect(page.getByTestId('route-total')).toHaveText('6,144 m/s')
-  await expect(page.getByTestId('route-base')).toContainText('5,120')
-  await expect(page.getByTestId('route-margin')).toContainText('1,024')
+  await expectBudgetDetails(page, '5,120', '1,024')
   expect(await page.locator('[data-route-edge="true"]').evaluateAll(edges => edges.map(edge => edge.getAttribute('data-edge-id')).sort())).toEqual(routeEdges)
   await setBreakdown(page, true)
   await expect(breakdown(page).getByRole('listitem').first()).toContainText('3,400 m/s')
@@ -174,7 +172,8 @@ test('shows the complete modeled direct transfer in compact route details', asyn
   await expect(legs).toHaveCount(1)
   await expect(legs.first()).toContainText('Eve low orbit')
   await expect(legs.first()).toContainText('3,268 m/s')
-  await expect(legs.first()).toContainText('Model')
+  await expect(legs.first()).toContainText('Calculated estimate')
+  await expect(legs.first()).toHaveAccessibleDescription(/Calculated estimate$/)
 })
 
 test('keeps the atmospheric landing assumption available as a compact note', async ({ page }) => {
@@ -260,16 +259,15 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }
     await slider.press('End')
     await expect(slider).toHaveAttribute('aria-valuenow', '100')
     await setBreakdown(page, true)
-    await page.getByRole('tab', { name: 'Return', exact: true }).click()
 
     const list = breakdown(page)
-    const panel = page.getByRole('region', { name: 'Maneuver breakdown panel', exact: true })
+    const panel = page.getByRole('region', { name: 'Maneuver itinerary panel', exact: true })
     const journey = expectedMission(stockPack, 'stock:mun:orbit', 'stock:laythe:surface', 'round-trip').returnRoute!
     expect(journey.legs).toHaveLength(10)
     // Outward 7,930 + contextual return 13,490, including Jool's 2,780 m/s
     // low capture and raise; 100% reserve doubles that complete round trip.
     await expect(page.getByTestId('route-total')).toHaveText('42,840 m/s')
-    await expectBreakdownPages(page, stockPack, journey)
+    await expectItinerary(page, stockPack, journey, itineraryDirection(page, 'Return'))
     await assertOnScreen(panel, page)
     const panelBounds = await panel.boundingBox()
     const footerBounds = await page.getByRole('contentinfo').boundingBox()

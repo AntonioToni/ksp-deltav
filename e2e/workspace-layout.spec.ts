@@ -1,3 +1,4 @@
+import { itineraryDirection } from './helpers/itinerary'
 import { switchBaseSystem } from './helpers/planetarySystem'
 import { expect, test, type Page } from '@playwright/test'
 import { accessWorkingRecord as working } from './fixtures/workingRecords'
@@ -29,9 +30,8 @@ test('desktop dock stays pinned while the map and results use the full width', a
   await expect(button(page, 'Zoom out')).toBeEnabled()
   const initial = (await map(page).boundingBox())!
   await button(page, 'Show breakdown').press('Enter')
-  const leg = page.getByRole('tab', { name: 'Return' })
-  await leg.click()
-  await expect(page.getByTestId('leg-total')).toHaveText('1,720 m/s')
+  const leg = itineraryDirection(page, 'Return')
+  await expect(leg.getByTestId('leg-total')).toHaveText('1,720 m/s')
   const open = (await map(page).boundingBox())!
   const panel = (await results(page).boundingBox())!
   expect(open.x).toBeCloseTo(initial.x)
@@ -44,12 +44,12 @@ test('desktop dock stays pinned while the map and results use the full width', a
   await expect(button(page, 'Show breakdown')).toBeFocused()
   await expect(button(page, 'Zoom out')).toBeEnabled()
   await button(page, 'Show breakdown').click()
-  await expect(leg).toHaveAttribute('aria-selected', 'true')
+  await expect(leg).toBeVisible()
   await page.setViewportSize({ width: 375, height: 812 })
   await expect(configuration(page)).toBeHidden()
   await page.setViewportSize({ width: 1024, height: 768 })
   await expect(configuration(page)).toBeVisible()
-  await expect(leg).toHaveAttribute('aria-selected', 'true')
+  await expect(leg).toBeVisible()
   await expect(page.getByTestId('route-total')).toHaveText('6,840 m/s')
   expect(await camera.evaluate(el => el === document.querySelector('[data-map-viewport]'))).toBe(true)
   expect(await working(page)).toEqual(before)
@@ -70,8 +70,7 @@ test('mobile results replace the dock and restore its previous state', async ({ 
   await expect(configuration(page)).toBeHidden()
   await expect(page.getByRole('contentinfo')).toContainText('6,840 m/s')
   await activate('Show breakdown')
-  await page.getByRole('tab', { name: 'Return' }).click()
-  await expect(page.getByTestId('leg-total')).toHaveText('1,720 m/s')
+  await expect(itineraryDirection(page, 'Return').getByTestId('leg-total')).toHaveText('1,720 m/s')
   await button(page, 'Close breakdown').press('Escape')
   await expect(button(page, 'Show breakdown')).toBeFocused()
   await expect(configuration(page)).toBeHidden()
@@ -88,7 +87,7 @@ test('mobile results replace the dock and restore its previous state', async ({ 
   await activate('Show breakdown')
   await expect(configuration(page)).toBeHidden()
   await expect(button(page, 'Expand breakdown')).toHaveCount(0)
-  await expect(page.getByRole('tab', { name: 'Return' })).toHaveAttribute('aria-selected', 'true')
+  await expect(itineraryDirection(page, 'Return')).toBeVisible()
   await expect(button(page, 'Close breakdown')).toBeInViewport({ ratio: 1 })
   await activate('Close breakdown')
   await expect(configuration(page)).toBeVisible()

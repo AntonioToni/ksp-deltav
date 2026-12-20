@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Box, Button, ListSubheader, Menu, MenuItem } from '@mui/material'
+import { Box, Button, Fade, ListSubheader, Menu, MenuItem } from '@mui/material'
 import CheckRounded from '@mui/icons-material/CheckRounded'
 import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded'
 import ExtensionOutlined from '@mui/icons-material/ExtensionOutlined'
@@ -53,6 +53,7 @@ export default function PlanetarySystemMenu({ pack, availablePacks, onSelect, on
       <ExpandMoreRounded sx={{ fontSize: 15, flexShrink: 0, '@media (max-width: 359px)': { fontSize: 12 } }} />
     </Button>
     <Menu variant="menu" anchorEl={anchor} open={open} onClose={() => setAnchor(null)}
+      slots={{ transition: Fade }}
       anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}
       slotProps={{ paper: { sx: { width: 322, scrollPaddingBottom: '48px' } }, list: {
         id: 'planetary-configurations', 'aria-label': 'Planetary configurations',

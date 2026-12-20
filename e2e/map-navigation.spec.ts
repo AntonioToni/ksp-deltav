@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { confirmPackSwitch, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { openLegacyCommnet } from './helpers/about'
 import { expect, test, type Page } from '@playwright/test'
@@ -172,6 +173,50 @@ test('preserves the camera and route geometry across mission changes and a respo
   await expect(zoomOut(page)).toBeEnabled()
   await switchBaseSystem(page, 'OPM')
   await expect(zoomOut(page)).toBeDisabled()
+})
+
+test('retains the zoomed map when opening a saved or imported mission on the same pack', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('./')
+  await node(page, 'stock:kerbin:surface').click()
+  await node(page, 'stock:eve:surface').click()
+  const total = page.getByTestId('route-total')
+  await expect(total).toHaveText('13,800 m/s')
+  const fitted = await box(page)
+  await zoomIn(page).click()
+  await waitForSettledZoom(page, fitted[2]! / 1.4)
+  const zoomed = await box(page)
+  const click = (name: string) => button(page, name).click()
+  await click('Plans')
+  await click('Save as')
+  await page.getByLabel('Plan name').fill('Eve check')
+  await click('Save')
+  await expect(page.getByText('Named plan up to date')).toBeVisible()
+  await click('Share / Export')
+  const [file] = await Promise.all([page.waitForEvent('download'), click('Export JSON')])
+  const contents = await readFile(await file.path())
+  await click('Close')
+  await click('Done')
+
+  await click('Return only')
+  await expect(total).toHaveText('10,400 m/s')
+  await click('Plans')
+  await click('Open Eve check')
+  await click('Continue without saving')
+  await expect(total).toHaveText('13,800 m/s')
+  await expect(zoomOut(page)).toBeEnabled()
+  expect(await box(page)).toEqual(zoomed)
+
+  await click('Return only')
+  await expect(total).toHaveText('10,400 m/s')
+  await click('Plans')
+  await page.getByLabel('Import plan file').setInputFiles({ name: 'eve.json', mimeType: 'application/json', buffer: contents })
+  await click('Load plan')
+  await click('Continue without saving')
+  await expect(total).toHaveText('13,800 m/s')
+  await expect(zoomOut(page)).toBeEnabled()
+  expect(await box(page)).toEqual(zoomed)
 })
 
 test('resets for an explicit region change and reveals a stop from outside the current region', async ({ page }) => {

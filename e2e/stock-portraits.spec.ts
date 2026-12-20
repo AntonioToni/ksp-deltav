@@ -63,6 +63,31 @@ test('keeps Stock portraits decorative and within the existing controls on a nar
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
 })
 
+test('fits both narrow Stock endpoint headings and portraits with fallback fonts', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 })
+  await page.route(/\.woff2?$/, route => route.abort())
+  await page.goto('./')
+  await page.evaluate(() => document.fonts.ready)
+  const endpoints = [
+    { control: button(page, 'Choose origin'), id: 'kerbin', state: 'Kerbin surface', heading: 'A · Origin' },
+    { control: button(page, 'Choose destination'), id: 'mun', state: 'Mun surface', heading: 'B · Destination' },
+  ]
+  const heights = await Promise.all(endpoints.map(async ({ control }) => (await control.boundingBox())!.height))
+  for (const [index, endpoint] of endpoints.entries()) {
+    const { control, id, state, heading } = endpoint
+    await node(page, `stock:${id}:surface`).press('Enter')
+    await expect(control).toHaveAccessibleDescription(state)
+    expect((await control.boundingBox())!.height).toBe(heights[index])
+    expect(heights[index]).toBeGreaterThanOrEqual(44)
+    await expectPortrait(control, id, 24)
+    await expect(control.locator('img')).toHaveCSS('width', '24px')
+    expect(await control.getByText(heading, { exact: true })
+      .evaluate(label => label.scrollWidth <= label.clientWidth)).toBe(true)
+  }
+  await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+})
+
 test('enlarges endpoint portraits across desktop layouts while keeping long labels readable', async ({ page }) => {
   await page.setViewportSize({ width: 899, height: 850 })
   await page.goto('./')

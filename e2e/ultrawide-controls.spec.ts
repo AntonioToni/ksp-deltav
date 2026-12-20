@@ -52,7 +52,6 @@ async function centralControlsFit(page: Page) {
     page.getByRole('slider', { name: 'Delta-V reserve', exact: true }),
     button(page, 'Budget assumptions'), button(page, /^Stops \(\d+\)$/),
     button(page, 'Clear route'), breakdownDisclosure(page),
-    page.getByTestId('route-status'),
     button(page, 'Landing & Capture'),
     ...headerControls,
   ]) {
@@ -109,7 +108,7 @@ for (const viewport of [
     await expect(total(page)).toHaveText('6,840 m/s')
 
     await setBreakdown(page, true)
-    const panel = await bounds(page.getByRole('region', { name: 'Maneuver breakdown panel', exact: true }))
+    const panel = await bounds(page.getByRole('region', { name: 'Maneuver itinerary panel', exact: true }))
     const activeFooter = await bounds(page.getByRole('contentinfo'))
     expect(panel.y + panel.height).toBeLessThanOrEqual(activeFooter.y)
     const map = await bounds(page.getByRole('main', { name: 'Interactive Delta-V map' }))

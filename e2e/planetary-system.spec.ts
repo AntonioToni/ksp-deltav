@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { accessWorkingRecord as working } from './fixtures/workingRecords'
 import { confirmPackSwitch, configurations, expectSystem, manageOption, managePlanetPacks, planetarySystem, packSwitchConfirmation, quickSystem, switchBaseSystem } from './helpers/planetarySystem'
 import { openLegacyCommnet } from './helpers/about'
+import { selectDuringMenuTransition } from './helpers/stationaryMenu'
 
 test('switches the shared system from all five workspaces and preserves compatible Mission edits', async ({ page }) => {
   await page.goto('/')
@@ -66,6 +67,20 @@ test('switches the shared system from all five workspaces and preserves compatib
   await managePlanetPacks(page)
   await expect(page.getByRole('dialog', { name: 'Planet packs' })).toBeVisible()
   await page.keyboard.press('Escape')
+  await expect(trigger).toBeFocused()
+})
+
+test('keeps global planetary options under the pointer during the menu transition', async ({ page, hasTouch }) => {
+  await page.goto('/signals')
+  await switchBaseSystem(page, 'RSS')
+  await expectSystem(page, 'RSS')
+  const trigger = planetarySystem(page)
+  const menu = configurations(page)
+  const option = menu.getByRole('menuitemradio', { name: 'Stock + Kcalbeloh', exact: true })
+  await selectDuringMenuTransition(trigger, option, hasTouch ? 'touch' : 'mouse', .1)
+  await expect(menu).toBeHidden()
+  await expect(packSwitchConfirmation(page)).toBeHidden()
+  await expectSystem(page, 'Stock + Kcalbeloh')
   await expect(trigger).toBeFocused()
 })
 

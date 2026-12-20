@@ -96,7 +96,7 @@ test('plans a mission by touch and inspects a relay path while resizing the phon
   await page.locator('#delta-v-reserve-slider').tap()
   const budget = await page.getByTestId('route-total').innerText()
   await button(page, 'Show breakdown').tap()
-  await expect(page.getByRole('list', { name: 'Maneuver breakdown' })).toBeInViewport()
+  await expect(page.getByRole('region', { name: 'Outbound', exact: true }).locator('[data-maneuver]').first()).toBeInViewport()
   await button(page, 'Close breakdown').tap()
   await button(page, 'Landing & Capture').tap()
   await expect(page.getByRole('dialog', { name: 'Landing & Capture' })).toBeInViewport()

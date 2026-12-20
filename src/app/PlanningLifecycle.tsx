@@ -1,6 +1,7 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material'
+import type { MissionMapView } from '../components/DeltaVMap'
 import SavedPlansDialog from '../components/SavedPlansDialog'
 import WorkingPlanNotice from '../components/WorkingPlanNotice'
 import { paper as planPaper, planAction } from '../components/planPresentation'
@@ -18,6 +19,8 @@ import { saveCustomPacks, validateCustomPackAddition } from '../utils/customPack
 export interface PlanningWorkspaceProps {
   store: PlanningStore
   pack: PlanetPack
+  mapViewRef: RefObject<MissionMapView | null>
+  replacement: number
   availablePacks: readonly PlanetPack[]
   customPackState: ReturnType<typeof readInstalledPacks>
   importPack: (candidate: PlanetPack) => string | null
@@ -44,6 +47,7 @@ export default function PlanningLifecycle({ planningStore, workspace: Workspace 
     injected: !!planningStore,
   }))
   const replacement = useSyncExternalStore(store.subscribe, store.getReplacement)
+  const mapViewRef = useRef<MissionMapView>(null)
   const packId = useSyncExternalStore(store.subscribe, () => store.getState().mission.packId)
   const [customPackState, setCustomPackState] = useState(readInstalledPacks)
   const customPacks = customPackState.packs
@@ -129,7 +133,7 @@ export default function PlanningLifecycle({ planningStore, workspace: Workspace 
     : undefined
   return <>
     <Fragment key={replacement}>
-      <Workspace store={store} pack={pack} availablePacks={availablePacks} customPackState={customPackState}
+      <Workspace store={store} pack={pack} mapViewRef={mapViewRef} replacement={replacement} availablePacks={availablePacks} customPackState={customPackState}
         importPack={importPack} removePack={removePack} openPlans={() => setPlansFor(replacement)}
         closePlans={closePlans} previewing={!!incoming} notice={notice} />
       {persistence && (plansFor === replacement || incoming) && <SavedPlansDialog

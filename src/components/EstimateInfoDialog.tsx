@@ -29,6 +29,7 @@ interface Props {
   atmosphericLanding: boolean
   idealCapture: boolean
   onClose: () => void
+  onExited?: () => void
 }
 
 const sectionHeading = { fontSize: 16, fontWeight: 700, mb: .75 } as const
@@ -164,7 +165,7 @@ function Content({ sourcesOnly, initialSection, pack, customPack, groups, budget
 }
 
 export default function EstimateInfoDialog(props: Props) {
-  return <Dialog open={props.open} onClose={props.onClose} maxWidth="sm" fullWidth aria-labelledby="model-info-heading" sx={{ '& .MuiDialog-paper': { m: 1, width: 'calc(100% - 16px)', maxHeight: 'calc(100dvh - 16px)' } }}>
+  return <Dialog open={props.open} onClose={props.onClose} onTransitionExited={props.onExited} maxWidth="sm" fullWidth aria-labelledby="model-info-heading" sx={{ '& .MuiDialog-paper': { m: 1, width: 'calc(100% - 16px)', maxHeight: 'calc(100dvh - 16px)' } }}>
     <DialogTitle id="model-info-heading" sx={{ px: 2, py: 1.5, fontSize: { xs: 18, sm: 20 }, fontWeight: 500 }}>About these estimates</DialogTitle>
     <Content key={`${props.pack.id}:${props.open}:${props.initialSection}`} {...props} />
     <DialogActions sx={{ px: 2, py: 1, flexShrink: 0, borderTop: '1px solid', borderColor: 'divider', bgcolor: surfaces.inset }}>

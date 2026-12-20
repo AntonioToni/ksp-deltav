@@ -1,3 +1,4 @@
+import { itineraryLeg } from './helpers/itinerary'
 import { confirmPackSwitch, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
@@ -173,12 +174,20 @@ test('keeps zero-length duplicate stages and animates a complete round trip in i
   await missionModeButton(page, 'round-trip').click()
   await expectDirection(page, 'stock:kerbin:surface', 'stock:kerbin:surface')
   await expectOrderedVisits(page, ['stock:kerbin:surface', 'stock:mun:surface', 'stock:duna:surface', 'stock:mun:surface', 'stock:kerbin:surface'])
-  // Opening another breakdown stage must not drop the other mission stages
+  // Scrolling to a later itinerary leg must not drop the other mission stages
   // from the animation or reverse the full mission's ordered route.
   const roundTripPath = await trail(page).getAttribute('d')
   await setBreakdown(page, true)
-  await page.getByRole('tab', { name: 'Return', exact: true }).click()
-  await page.getByRole('button', { name: 'Next stage', exact: true }).click()
+  for (const direction of ['Outbound', 'Return'] as const) {
+    const duplicate = itineraryLeg(page, 'Leg 2 of 3', direction)
+    await expect(duplicate.getByLabel('Departure: Mun surface', { exact: true })).toBeVisible()
+    await expect(duplicate.getByLabel('Arrival: Mun surface', { exact: true })).toBeVisible()
+    await expect(duplicate.getByText('No maneuvers required.')).toBeVisible()
+    await expect(duplicate.getByTestId('stage-total')).toHaveText('0 m/s')
+  }
+  const finalArrival = itineraryLeg(page, 'Leg 3 of 3', 'Return').getByLabel('Arrival: Kerbin surface')
+  await finalArrival.scrollIntoViewIfNeeded()
+  await expect(finalArrival).toBeInViewport()
   await expect(trail(page)).toHaveAttribute('d', roundTripPath!)
 })
 

@@ -3,7 +3,7 @@ import { breakdownDisclosure, restoreMissionControls, setBreakdown } from './hel
 import { expect, test, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
 import { opmPack } from '../src/data/opm'
-import { expectedMission, expectBreakdownPages } from './helpers/breakdownPages'
+import { expectedMission, expectItinerary, expectBudgetDetails, itineraryDirection, maneuverRows } from './helpers/itinerary'
 
 const node = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
 const maneuverList = (page: Page) => page.getByRole('list', { name: 'Maneuver breakdown' })
@@ -71,7 +71,7 @@ async function assertOpmFitsScreen(page: Page) {
   }
 }
 
-test('budgets both directions of a round trip and shows each leg in compact tabs', async ({ page }) => {
+test('budgets both directions of a round trip and shows both directions in order', async ({ page }) => {
   await expect(missionModeButton(page, 'one-way')).toHaveAttribute('aria-pressed', 'true')
   await planMunLanding(page)
   await missionModeButton(page, 'round-trip').click()
@@ -80,19 +80,15 @@ test('budgets both directions of a round trip and shows each leg in compact tabs
   await expect(page.locator('[data-aerobraking-edge][data-selected="true"]')).toHaveCount(2)
   await addTwentyPercentReserve(page)
   await expect(page.getByTestId('route-total')).toHaveText('8,208 m/s')
-  await expect(page.getByTestId('route-base')).toContainText('6,840')
-  await expect(page.getByTestId('route-margin')).toContainText('1,368')
+  await expectBudgetDetails(page, '6,840', '1,368')
 
   await setBreakdown(page, true)
-  const outbound = page.getByRole('tab', { name: 'Outbound', exact: true })
-  const inbound = page.getByRole('tab', { name: 'Return', exact: true })
-  await expect(outbound).toHaveAttribute('aria-selected', 'true')
-  await expect(maneuverList(page).getByRole('listitem')).toHaveCount(4)
-  await expect(maneuverList(page).getByRole('listitem').last()).toContainText('Mun surface')
-  await inbound.click()
-  await expect(inbound).toHaveAttribute('aria-selected', 'true')
-  await expect(maneuverList(page).getByRole('listitem')).toHaveCount(4)
-  await expect(maneuverList(page).getByRole('listitem').last()).toContainText('Kerbin surface')
+  const outbound = maneuverRows(itineraryDirection(page, 'Outbound'))
+  const inbound = maneuverRows(itineraryDirection(page, 'Return'))
+  await expect(outbound).toHaveCount(4)
+  await expect(outbound.last()).toContainText('Mun surface')
+  await expect(inbound).toHaveCount(4)
+  await expect(inbound.last()).toContainText('Kerbin surface')
   await expect(page.getByTestId('route-total')).toHaveText('8,208 m/s')
   await setBreakdown(page, false)
   await missionModeButton(page, 'one-way').click()
@@ -205,15 +201,13 @@ for (const viewport of [
     await slider.press('End')
     await expect(slider).toHaveAttribute('aria-valuenow', '100')
     await setBreakdown(page, true)
-    await page.getByRole('tab', { name: 'Return', exact: true }).click()
 
     const journey = expectedMission(opmPack, 'stock:mun:surface', 'opm:tal:surface', 'round-trip').returnRoute!
     expect(journey.legs).toHaveLength(12)
     // Both 7,423 m/s directions use Tal/Wal/Urlum/Kerbin/Mun; reserve doubles their sum.
     await expect(page.getByTestId('route-total')).toHaveText('29,692 m/s')
-    const pageSize = viewport.width <= 699 || viewport.height <= 750 ? 8 : 17
-    await expectBreakdownPages(page, opmPack, journey, pageSize)
-    const panel = await page.getByRole('region', { name: 'Maneuver breakdown panel', exact: true }).boundingBox()
+    await expectItinerary(page, opmPack, journey, itineraryDirection(page, 'Return'))
+    const panel = await page.getByRole('region', { name: 'Maneuver itinerary panel', exact: true }).boundingBox()
     const footer = await page.getByRole('contentinfo').boundingBox()
     expect(panel).not.toBeNull()
     expect(footer).not.toBeNull()
@@ -247,7 +241,7 @@ for (const viewport of [
   { width: 844, height: 390 },
   { width: 667, height: 375 },
 ]) {
-  test(`fits the OPM map and tabbed round-trip details without scrolling at ${viewport.width}×${viewport.height}`, async ({ page }) => {
+  test(`fits the OPM map and scrolls both round-trip directions within the panel at ${viewport.width}×${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport)
     await switchBaseSystem(page, 'OPM')
     await assertOpmFitsScreen(page)
@@ -257,9 +251,11 @@ for (const viewport of [
     await expect(page.getByTestId('route-total')).toBeVisible()
     await assertOpmFitsScreen(page)
     await setBreakdown(page, true)
-    for (const name of ['Outbound', 'Return']) {
-      await page.getByRole('tab', { name, exact: true }).click()
-      const panel = await page.getByRole('region', { name: 'Maneuver breakdown panel', exact: true }).boundingBox()
+    for (const name of ['Outbound', 'Return'] as const) {
+      const heading = itineraryDirection(page, name).getByRole('heading', { name, exact: true })
+      await heading.scrollIntoViewIfNeeded()
+      await expect(heading).toBeInViewport()
+      const panel = await page.getByRole('region', { name: 'Maneuver itinerary panel', exact: true }).boundingBox()
       const footer = await page.getByRole('contentinfo').boundingBox()
       expect(panel).not.toBeNull()
       expect(footer).not.toBeNull()

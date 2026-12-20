@@ -1,0 +1,491 @@
+{
+  "browser": "156.0.8078.79",
+  "metrics": {
+    "1280×720": {
+      "closed": {
+        "map": {
+          "w": 1280,
+          "h": 537,
+          "scroll": 0
+        },
+        "results": {
+          "w": 0,
+          "h": 0,
+          "scroll": 0
+        },
+        "itineraryScroll": 0,
+        "controls": {
+          "w": 1280,
+          "h": 130,
+          "scroll": 0
+        },
+        "mode": "wide",
+        "scale": 0.716
+      },
+      "open": {
+        "map": {
+          "w": 947,
+          "h": 537,
+          "scroll": 0
+        },
+        "results": {
+          "w": 333,
+          "h": 537,
+          "scroll": 0
+        },
+        "itineraryScroll": 55,
+        "controls": {
+          "w": 1280,
+          "h": 130,
+          "scroll": 0
+        },
+        "mode": "wide",
+        "scale": 0.658
+      },
+      "controls": [
+        [
+          "→One way",
+          38
+        ],
+        [
+          "⇄Round trip",
+          38
+        ],
+        [
+          "←Return only",
+          38
+        ],
+        [
+          "A · OriginKerbin surface",
+          50
+        ],
+        [
+          "B · DestinationMun surface",
+          50
+        ],
+        [
+          "",
+          30
+        ],
+        [
+          "Stops (0)",
+          38
+        ],
+        [
+          "Clear route",
+          38
+        ],
+        [
+          "Landing & Capture",
+          38
+        ],
+        [
+          "Round-trip budget",
+          22
+        ],
+        [
+          "-3,400 vs 10,240 m/s · pre-reserve",
+          22
+        ],
+        [
+          "Maneuvers",
+          31
+        ]
+      ]
+    },
+    "1440×900": {
+      "closed": {
+        "map": {
+          "w": 1440,
+          "h": 717,
+          "scroll": 0
+        },
+        "results": {
+          "w": 0,
+          "h": 0,
+          "scroll": 0
+        },
+        "itineraryScroll": 0,
+        "controls": {
+          "w": 1440,
+          "h": 130,
+          "scroll": 0
+        },
+        "mode": "wide",
+        "scale": 0.956
+      },
+      "open": {
+        "map": {
+          "w": 1066,
+          "h": 717,
+          "scroll": 0
+        },
+        "results": {
+          "w": 374,
+          "h": 559,
+          "scroll": 0
+        },
+        "itineraryScroll": 0,
+        "controls": {
+          "w": 1440,
+          "h": 130,
+          "scroll": 0
+        },
+        "mode": "wide",
+        "scale": 0.74
+      },
+      "controls": [
+        [
+          "→One way",
+          38
+        ],
+        [
+          "⇄Round trip",
+          38
+        ],
+        [
+          "←Return only",
+          38
+        ],
+        [
+          "A · OriginKerbin surface",
+          50
+        ],
+        [
+          "B · DestinationMun surface",
+          50
+        ],
+        [
+          "",
+          30
+        ],
+        [
+          "Stops (0)",
+          38
+        ],
+        [
+          "Clear route",
+          38
+        ],
+        [
+          "Landing & Capture",
+          38
+        ],
+        [
+          "Round-trip budget",
+          22
+        ],
+        [
+          "-3,400 vs 10,240 m/s · pre-reserve",
+          22
+        ],
+        [
+          "Maneuvers",
+          31
+        ]
+      ]
+    },
+    "1920×1080": {
+      "closed": {
+        "map": {
+          "w": 1920,
+          "h": 897,
+          "scroll": 0
+        },
+        "results": {
+          "w": 0,
+          "h": 0,
+          "scroll": 0
+        },
+        "itineraryScroll": 0,
+        "controls": {
+          "w": 1920,
+          "h": 130,
+          "scroll": 0
+        },
+        "mode": "wide",
+        "scale": 1.196
+      },
+      "open": {
+        "map": {
+          "w": 1500,
+          "h": 897,
+          "scroll": 0
+        },
+        "results": {
+          "w": 420,
+          "h": 559,
+          "scroll": 0
+        },
+        "itineraryScroll": 0,
+        "controls": {
+          "w": 1920,
+          "h": 130,
+          "scroll": 0
+        },
+        "mode": "wide",
+        "scale": 1.042
+      },
+      "controls": [
+        [
+          "→One way",
+          38
+        ],
+        [
+          "⇄Round trip",
+          38
+        ],
+        [
+          "←Return only",
+          38
+        ],
+        [
+          "A · OriginKerbin surface",
+          50
+        ],
+        [
+          "B · DestinationMun surface",
+          50
+        ],
+        [
+          "",
+          30
+        ],
+        [
+          "Stops (0)",
+          38
+        ],
+        [
+          "Clear route",
+          38
+        ],
+        [
+          "Landing & Capture",
+          38
+        ],
+        [
+          "Round-trip budget",
+          22
+        ],
+        [
+          "-3,400 vs 10,240 m/s · pre-reserve",
+          22
+        ],
+        [
+          "Maneuvers",
+          31
+        ]
+      ]
+    }
+  },
+  "mobileMetrics": {
+    "phone-opm-setup-390": {
+      "map": {
+        "w": 390,
+        "h": 464,
+        "scroll": 0
+      },
+      "results": {
+        "w": 0,
+        "h": 0,
+        "scroll": 0
+      },
+      "itineraryScroll": 0,
+      "controls": {
+        "w": 390,
+        "h": 239,
+        "scroll": 0
+      },
+      "mode": "phone",
+      "scale": 0.255
+    },
+    "phone-opm-itinerary-390": {
+      "map": {
+        "w": 390,
+        "h": 351,
+        "scroll": 0
+      },
+      "results": {
+        "w": 390,
+        "h": 351,
+        "scroll": 0
+      },
+      "itineraryScroll": 1625,
+      "controls": {
+        "w": 0,
+        "h": 0,
+        "scroll": 0
+      },
+      "mode": "phone",
+      "scale": 0.2
+    },
+    "phone-rss-collapsed-430": {
+      "map": {
+        "w": 430,
+        "h": 791,
+        "scroll": 0
+      },
+      "results": {
+        "w": 0,
+        "h": 0,
+        "scroll": 0
+      },
+      "itineraryScroll": 0,
+      "controls": {
+        "w": 0,
+        "h": 0,
+        "scroll": 0
+      },
+      "mode": "phone",
+      "scale": 0.251
+    },
+    "phone-long-endpoints-320": {
+      "map": {
+        "w": 320,
+        "h": 144,
+        "scroll": 0
+      },
+      "results": {
+        "w": 0,
+        "h": 0,
+        "scroll": 0
+      },
+      "itineraryScroll": 0,
+      "controls": {
+        "w": 320,
+        "h": 230,
+        "scroll": 0
+      },
+      "mode": "phone",
+      "scale": 0.096
+    },
+    "phone-short-itinerary-390": {
+      "map": {
+        "w": 390,
+        "h": 351,
+        "scroll": 0
+      },
+      "results": {
+        "w": 390,
+        "h": 351,
+        "scroll": 0
+      },
+      "itineraryScroll": 221,
+      "controls": {
+        "w": 0,
+        "h": 0,
+        "scroll": 0
+      },
+      "mode": "phone",
+      "scale": 0.269
+    },
+    "landscape-setup-667": {
+      "map": {
+        "w": 667,
+        "h": 139,
+        "scroll": 0
+      },
+      "results": {
+        "w": 0,
+        "h": 0,
+        "scroll": 0
+      },
+      "itineraryScroll": 0,
+      "controls": {
+        "w": 667,
+        "h": 100,
+        "scroll": 0
+      },
+      "mode": "short",
+      "scale": 0.242
+    },
+    "landscape-itinerary-667": {
+      "map": {
+        "w": 0,
+        "h": 0,
+        "scroll": 0
+      },
+      "results": {
+        "w": 667,
+        "h": 239,
+        "scroll": 0
+      },
+      "itineraryScroll": 333,
+      "controls": {
+        "w": 0,
+        "h": 0,
+        "scroll": 0
+      },
+      "mode": "short",
+      "scale": 1
+    },
+    "phone-custom-390": {
+      "map": {
+        "w": 390,
+        "h": 351,
+        "scroll": 0
+      },
+      "results": {
+        "w": 390,
+        "h": 351,
+        "scroll": 0
+      },
+      "itineraryScroll": 0,
+      "controls": {
+        "w": 0,
+        "h": 0,
+        "scroll": 0
+      },
+      "mode": "phone",
+      "scale": 0.388
+    },
+    "tablet-custom-768": {
+      "map": {
+        "w": 768,
+        "h": 444,
+        "scroll": 0
+      },
+      "results": {
+        "w": 768,
+        "h": 444,
+        "scroll": 0
+      },
+      "itineraryScroll": 0,
+      "controls": {
+        "w": 0,
+        "h": 0,
+        "scroll": 0
+      },
+      "mode": "wide",
+      "scale": 0.533
+    },
+    "tablet-custom-1024": {
+      "map": {
+        "w": 724,
+        "h": 547,
+        "scroll": 0
+      },
+      "results": {
+        "w": 300,
+        "h": 377,
+        "scroll": 0
+      },
+      "itineraryScroll": 0,
+      "controls": {
+        "w": 1024,
+        "h": 124,
+        "scroll": 0
+      },
+      "mode": "wide",
+      "scale": 0.503
+    }
+  },
+  "budgets": {
+    "Stock Kerbin–Mun round trip": "6,840 m/s",
+    "Stock repeated-stop round trip, 15% reserve": "23,184 m/s",
+    "OPM repeated-stop round trip, 15% reserve": "35,621 m/s",
+    "RSS Moon to Earth return only, 20% reserve": "17,592 m/s",
+    "Kcalbeloh directional allowances, 400 outbound and 500 return": "900 m/s",
+    "Installed Stock export, Kerbin to Mun one way": "5,120 m/s"
+  }
+}

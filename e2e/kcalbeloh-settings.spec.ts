@@ -1,3 +1,4 @@
+import { itineraryLeg } from './helpers/itinerary'
 import { confirmPackSwitch, expectSystem, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { setBreakdown } from './helpers/breakdownDisclosure'
 import { readFile } from 'node:fs/promises'
@@ -191,7 +192,7 @@ test('keeps published local missions, ordered stops, and return modes usable wit
   await missionModeButton(page, 'return-only').click()
   await expect(total(page)).toHaveText('3,931 m/s')
   await setBreakdown(page, true)
-  await expect(page.getByTestId('stage-position')).toHaveText('Leg 1 of 2')
+  await expect(itineraryLeg(page, 'Leg 1 of 2', 'Return')).toBeVisible()
 })
 
 test('explains disconnected cross-system routes including an off-system intermediate stop', async ({ page }) => {

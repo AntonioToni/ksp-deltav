@@ -66,7 +66,9 @@ Share plans. Mission and CommNet use the same opener. Each incoming request
 gets a fresh dialog. Dismissal returns to an open manager. History traversal
 closes the manager, and a standalone preview has no parent to reopen.
 A store replacement resets the manager, prompts and workspace together,
-including map focus, pagination, tabs and local drafts. Ordinary navigation
+including map focus, itinerary visibility, tabs and local drafts. A plotted
+Mission replacement on the same reference pack resumes its in-memory map
+region and camera. Ordinary navigation
 keeps the working store and subscriptions alive. Existing dialogs own named
 transactions, sharing and preview details. Pack selection, allowance editing,
 estimate help and relay focus remain coupled to the current workspace.
@@ -273,14 +275,28 @@ Optional slots include local actions, compact summaries and lower
 content. Missing panels reserve no columns. Use independent collapse or
 expansion where it gives users useful control over space.
 
-Mission pins its bottom dock on desktop. On mobile, Setup collapses or
-restores the compact dock in one action. Maneuvers uses the dock's space
-and closing it restores the prior setup visibility. A compact budget is
-available when the dock is hidden. Results maintain their own scroll
-container and adapt pagination to the available space. Viewport changes
-keep the mounted map and camera, and the map fits uniformly to the
-available width and height. PR 08 will compare the desktop dock with a
-sidebar and review the chronological itinerary.
+Mission pins a two-row bottom dock on desktop. Trip mode sits above the
+paired endpoints. Landing & Capture aligns above Destination and still
+applies to the full mission. Route actions sit above reserve, and the trip
+budget and Maneuvers disclosure share the right edge. Fixed slots for the
+reference comparison and route status keep the dock and fitted map stable
+through mission edits. The budget dialog gives
+base, reserve and rounding. The dock displays the total and applicable
+pre-reserve reference comparison.
+
+The right-side itinerary fits short results and caps long results to its
+own scroll region below the persistent Sources & assumptions and direction
+actions. It presents directions, planned checkpoint portraits,
+connected maneuver rows and subtotals in route order. Source and adjustment
+dialogs preserve the result position and restore focus. On mobile, Setup
+collapses in one action. Maneuvers uses the dock’s space and closing it
+restores the prior Setup state. A compact budget is available while Setup
+is hidden. Responsive transitions keep the mounted map and its camera.
+
+Itinerary visibility, scroll and selection focus are transient. The
+presentation reads the existing memoized route and budget and shares the
+same application-level planning store, restoration and pack-switch rules.
+[Mission review and implementation](design/PR08_MISSION_WORKSPACE.md)
 
 Disclosures expose visibility and the controlled region. Escape and close
 return focus to the disclosure. Sheets are non-modal and leave pointer
@@ -362,7 +378,7 @@ before migrating each workspace, then compare desktop and mobile side by side.
 
 | Route and workspace | Desktop structure and required behavior |
 | --- | --- |
-| `/` Mission | Keep the actual Delta-V map central, collapsible configuration left, chronological maneuvers right and compact summary. Preserve waypoint order, repeated visits, trip modes, reserves, landing, capture, directional allowances, estimates and provenance. |
+| `/` Mission | Keep the actual Delta-V map central, configuration and budget pinned below it, and an on-demand chronological itinerary at right. Preserve waypoint order, repeated visits, trip modes, reserves, landing, capture, directional allowances, estimates and provenance. |
 | `/network-deployment` Network & Deployment | Configuration left, existing geometric ring center, performance right and expandable deployment diagram below. Preserve manual arrays, profiles, body drafts, clearance and resonance. Recommendations (#26) are a user-invoked comparison with explicit apply. Keep deployment costs separate from mission totals. |
 | `/signals` Interactive Signals | Endpoints and ordered relays left, technical interactive 2D projection of existing 3D calculations center, metrics and hops right, graphs and time controls below. Preserve numerical modes, occlusion, direction, direct versus relay comparisons and Kerbalism rates. Distinguish hypothetical and live data. |
 | `/timeline` Mission Timeline | Mission list and filters left, wide Gantt view, details initially collapsed on the right, chronological upcoming events below. Offer an agenda on narrow screens. |

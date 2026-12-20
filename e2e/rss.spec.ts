@@ -4,10 +4,9 @@ import { breakdownDisclosure, restoreMissionControls, setBreakdown } from './hel
 import { expect, test, type Page } from '@playwright/test'
 import { missionMode, missionModeButton } from './helpers/missionMode'
 import { rssPack } from '../src/data/rss'
-import { expectedMission, expectBreakdownPages } from './helpers/breakdownPages'
+import { expectedMission, expectItinerary, expectBudgetDetails, itineraryDirection, maneuverRows } from './helpers/itinerary'
 
 const node = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
-const maneuverList = (page: Page) => page.getByRole('list', { name: 'Maneuver breakdown' })
 
 let browserErrors: string[]
 
@@ -98,7 +97,7 @@ async function assertRssFitsScreen(page: Page) {
 }
 
 async function assertDetailsAboveDock(page: Page) {
-  const panel = await page.getByRole('region', { name: 'Maneuver breakdown panel', exact: true }).boundingBox()
+  const panel = await page.getByRole('region', { name: 'Maneuver itinerary panel', exact: true }).boundingBox()
   const footer = await page.getByRole('contentinfo').boundingBox()
   const viewport = page.viewportSize()
   expect(panel).not.toBeNull()
@@ -123,22 +122,20 @@ test('budgets the sourced Earth–Moon mission and its directed return before ad
   await expect(page.getByTestId('route-total')).toHaveText('29,320 m/s')
   await expect(page.locator('[data-route-edge="true"]')).toHaveCount(8)
   await addTwentyPercentReserve(page)
-  await expect(page.getByTestId('route-base')).toContainText('29,320')
-  await expect(page.getByTestId('route-margin')).toContainText('5,864')
+  await expectBudgetDetails(page, '29,320', '5,864')
   await expect(page.getByTestId('route-total')).toHaveText('35,184 m/s')
 
   await setBreakdown(page, true)
-  await expect(page.getByRole('tab', { name: 'Outbound', exact: true })).toHaveAttribute('aria-selected', 'true')
-  const legs = maneuverList(page).getByRole('listitem')
+  const legs = maneuverRows(itineraryDirection(page, 'Outbound'))
   await expect(legs).toHaveCount(4)
   for (const [index, cost] of ['9,000', '3,120', '820', '1,720'].entries()) {
     await expect(legs.nth(index)).toContainText(`${cost} m/s`)
   }
   await expect(legs.last()).toContainText('Moon surface')
-  await page.getByRole('tab', { name: 'Return', exact: true }).click()
-  await expect(legs).toHaveCount(4)
-  await expect(legs.last()).toContainText('Earth surface')
-  await expect(page.getByTestId('leg-total')).toHaveText('14,660 m/s')
+  const inbound = itineraryDirection(page, 'Return')
+  await expect(maneuverRows(inbound)).toHaveCount(4)
+  await expect(maneuverRows(inbound).last()).toContainText('Earth surface')
+  await expect(inbound.getByTestId('leg-total')).toHaveText('14,660 m/s')
   await expect(page.getByTestId('route-total')).toHaveText('35,184 m/s')
 })
 
@@ -244,20 +241,20 @@ test('keeps a large RSS mission budget and reserve text visible at 320 pixels', 
   await slider.focus()
   await slider.press('End')
   await expect(page.getByTestId('route-total')).toHaveText('193,372 m/s')
-  await expect(page.getByTestId('route-base')).toContainText('96,686')
-  await expect(page.getByTestId('route-margin')).toContainText('96,686')
+  await expectBudgetDetails(page, '96,686', '96,686')
+  await expect(page.getByTestId('reserve-percentage')).toHaveText('+100%')
 
-  for (const id of ['route-total', 'route-base', 'route-margin']) {
-    const textBounds = await page.getByTestId(id).evaluate(element => {
+  for (const locator of [page.getByTestId('route-total'), page.getByText('Round-trip budget', { exact: true }), page.getByTestId('reserve-percentage')]) {
+    const textBounds = await locator.evaluate(element => {
       const range = document.createRange()
       range.selectNodeContents(element)
       const bounds = range.getBoundingClientRect()
       return { left: bounds.left, top: bounds.top, right: bounds.right, bottom: bounds.bottom }
     })
-    expect(textBounds.left, `${id} should fit left`).toBeGreaterThanOrEqual(0)
-    expect(textBounds.top, `${id} should fit above`).toBeGreaterThanOrEqual(0)
-    expect(textBounds.right, `${id} text should fit right`).toBeLessThanOrEqual(320)
-    expect(textBounds.bottom, `${id} text should fit below`).toBeLessThanOrEqual(568)
+    expect(textBounds.left, 'Budget should fit left').toBeGreaterThanOrEqual(0)
+    expect(textBounds.top, 'Budget should fit above').toBeGreaterThanOrEqual(0)
+    expect(textBounds.right, 'Budget text should fit right').toBeLessThanOrEqual(320)
+    expect(textBounds.bottom, 'Budget text should fit below').toBeLessThanOrEqual(568)
   }
   await assertSettingsVisible(page)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
@@ -274,7 +271,6 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }
     await slider.focus()
     await slider.press('End')
     await setBreakdown(page, true)
-    await page.getByRole('tab', { name: 'Return', exact: true }).click()
     const journey = expectedMission(rssPack, 'rss:rhea:surface', 'rss:umbriel:surface', 'round-trip').returnRoute!
     expect(journey.legs).toHaveLength(7)
     // 12,203 m/s each way through the two modeled high references, then 100% reserve.
@@ -283,7 +279,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }
     await expect(page.locator('[data-route-edge="true"][data-edge-id*="rss:earth:"]')).toHaveCount(0)
     await expect(page.locator('[data-route-edge="true"][data-edge-id*="rss:titan:"]')).toHaveCount(0)
     await expect(page.locator('[data-route-edge="true"][data-edge-id*="rss:titania:"]')).toHaveCount(0)
-    await expectBreakdownPages(page, rssPack, journey)
+    await expectItinerary(page, rssPack, journey, itineraryDirection(page, 'Return'))
     await assertDetailsAboveDock(page)
     await restoreMissionControls(page)
     await assertSettingsVisible(page)
@@ -334,9 +330,10 @@ for (const viewport of [
     await expect(page.getByTestId('route-total')).toBeVisible()
     await assertRssFitsScreen(page)
     await setBreakdown(page, true)
-    for (const name of ['Outbound', 'Return']) {
-      await page.getByRole('tab', { name, exact: true }).click()
-      await expect(maneuverList(page)).toBeVisible()
+    for (const name of ['Outbound', 'Return'] as const) {
+      const first = maneuverRows(itineraryDirection(page, name)).first()
+      await first.scrollIntoViewIfNeeded()
+      await expect(first).toBeInViewport()
       await assertDetailsAboveDock(page)
     }
     await setBreakdown(page, false)

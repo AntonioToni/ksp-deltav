@@ -1,3 +1,4 @@
+import { expectBudgetDetails, itineraryDirection, maneuverRows } from './helpers/itinerary'
 import { confirmPackSwitch, expectSystem, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { breakdownDisclosure, restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { readFile } from 'node:fs/promises'
@@ -11,7 +12,7 @@ const editor = atmosphereDialog
 const state = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
 const allowance = landingInput
 const apply = (page: Page) => editor(page).getByRole('button', { name: 'Apply', exact: true })
-const panel = (page: Page) => page.getByRole('region', { name: 'Maneuver breakdown panel', exact: true })
+const panel = (page: Page) => page.getByRole('region', { name: 'Maneuver itinerary panel', exact: true })
 const total = (page: Page) => page.getByTestId('route-total')
 
 const arrow = (page: Page, from: string, to: string) => page.locator(
@@ -218,8 +219,7 @@ test('uses an entered landing allowance and applies the mission reserve once aft
   await expect(page.getByTestId('atmospheric-change')).toContainText('1,960')
   await reserve(page, 20)
   await expect(total(page)).toHaveText('5,472 m/s')
-  await expect(page.getByTestId('route-base')).toHaveText('4,560 base')
-  await expect(page.getByTestId('route-margin')).toHaveText('+ 912 reserve')
+  await expectBudgetDetails(page, '4,560', '912')
   await setBreakdown(page, true)
   const descent = panel(page).getByRole('listitem').filter({ hasText: 'Duna surface' })
   await expect(descent).toContainText('100 m/s')
@@ -242,9 +242,9 @@ test('preserves the Duna ascent cost for return-only and round-trip missions', a
   await expect(kerbinDescent.locator('path')).toHaveAttribute('fill', '#39FF14')
   await expect(dunaDescent.locator('path')).toHaveAttribute('fill', '#F1F5F9')
   await setBreakdown(page, true)
-  await page.getByRole('tab', { name: 'Return', exact: true }).click()
-  await expect(page.getByTestId('leg-total')).toHaveText('3,120 m/s')
-  await expect(panel(page).getByRole('listitem').first()).toContainText('1,450 m/s')
+  const inbound = itineraryDirection(page, 'Return')
+  await expect(inbound.getByTestId('leg-total')).toHaveText('3,120 m/s')
+  await expect(maneuverRows(inbound).first()).toContainText('1,450 m/s')
   await restoreMissionControls(page)
   await missionModeButton(page, 'return-only').click()
   await expect(total(page)).toHaveText('3,120 m/s')

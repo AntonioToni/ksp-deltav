@@ -60,9 +60,16 @@ and [interaction tests](../e2e/workspace-layout.spec.ts). Physical Safari
 and keyboard checks remain outstanding. Review the running preview and
 gallery before merging 07. Start 08 after merge.
 
-**08 review.** Compare the existing desktop dock with a left sidebar on
-real missions. Evaluate a chronological itinerary with connected steps,
-aligned Delta-V values, leg subtotals, provenance and a prominent budget.
+**08A design and regression stabilization.** The desktop comparison on real
+missions selected the pinned bottom dock. The chronological itinerary uses
+selective portraits at planned checkpoints. Shared About and planetary
+switch regression corrections landed separately on the same draft branch.
+
+**08B implementation.** Keep mobile Setup, replacement results and persistent
+budget. The desktop dock uses compact trip controls above paired endpoints.
+Show the base and reserve inside budget details and the itinerary. Keep source
+and adjustment dialogs on the existing planner state and preserve the map
+and camera. See the [design record and implemented gallery](design/PR08_MISSION_WORKSPACE.md).
 
 ## Phase 4 — Mission and Network
 

@@ -1,10 +1,10 @@
-import { useId, useLayoutEffect, useMemo, useState } from 'react'
+import { useCallback, useId, useLayoutEffect, useMemo, useState } from 'react'
 import { keyframes } from '@emotion/react'
 import { Box, Button, IconButton, ListSubheader, MenuItem, TextField, Tooltip, Typography, useMediaQuery } from '@mui/material'
 import AddRounded from '@mui/icons-material/AddRounded'
 import RemoveRounded from '@mui/icons-material/RemoveRounded'
 import FitScreenRounded from '@mui/icons-material/FitScreenRounded'
-import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
+import type { CSSProperties, KeyboardEvent, ReactNode, RefObject } from 'react'
 import type { ManeuverEdge, NodeKind, PlanetPack, RouteResult } from '../types/planner'
 import { arrowPosition, connectionPoints, createMapLayout, hasKcalbelohSystemView, kcalbelohSystemViewId, maneuverPoints, packForMapRegion, pathFromPoints } from './mapLayout'
 import type { MapMode, Point } from './mapLayout'
@@ -17,9 +17,21 @@ import { surfaces } from '../theme'
 import { phoneSheetQuery, phoneStyles } from '../responsive'
 import { actionSize } from './planPresentation'
 import { useMapCamera } from './useMapCamera'
+import type { MapCamera } from './mapCamera'
 import { atmosphericArrowColors, atmosphericArrowPath } from './atmosphericArrowStyle'
 
+export interface MissionMapView {
+  camera: MapCamera
+  mode: MapMode
+  regionId: string
+  referencePack: PlanetPack
+  replacement: number
+}
+
 interface DeltaVMapProps {
+  mapViewRef: RefObject<MissionMapView | null>
+  referencePack: PlanetPack
+  replacement: number
   pack: PlanetPack
   startId: string | null
   endId: string | null
@@ -49,7 +61,8 @@ const routeTravel = keyframes`
   to { stroke-dashoffset: var(--route-flow-to); }
 `
 
-export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoints, adjustments = noAdjustments, enabledAerobraking, appliedAerobraking, route, focusNodeId = null, relayPlannerOpen = false, notice, onSelect }: DeltaVMapProps) {
+export default function DeltaVMap({ pack, mapViewRef, referencePack, replacement, startId, endId, waypointIds = noWaypoints, adjustments = noAdjustments, enabledAerobraking, appliedAerobraking, route, focusNodeId = null, relayPlannerOpen = false, notice, onSelect }: DeltaVMapProps) {
+  const [canResume] = useState(startId !== null || endId !== null)
   const [mode, setMode] = useState<MapMode>('wide')
   const [inspectedId, setInspectedId] = useState<string | null>(null)
   const [viewMenuOpen, setViewMenuOpen] = useState(false)
@@ -90,7 +103,23 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
   }, [visiblePack, mode, wideLayout, phoneOverviews, mobile])
   const phone = mode === 'phone' || mode === 'phone-stacked'
   const portrait = mode === 'portrait' || phone
-  const { viewport: container, svg, limit, zoomIn, zoomOut, fit } = useMapCamera(layout, wideLayout, regionId)
+  const restoreCamera = useCallback(() => {
+    const saved = mapViewRef.current
+    // A replacement may remount the map while keeping the same reference pack.
+    if (!canResume || saved?.referencePack !== referencePack || saved.replacement === replacement) return undefined
+    if (saved.mode !== mode || saved.regionId !== regionId) {
+      setMode(saved.mode)
+      setRegionChoice(previous => ({ ...previous, regionId: saved.regionId }))
+      return null // Wait for the saved map geometry before restoring its camera.
+    }
+    return saved.camera
+  }, [canResume, mapViewRef, mode, referencePack, regionId, replacement])
+  const rememberCamera = useCallback((camera: MapCamera) => {
+    const saved = mapViewRef.current
+    if (saved?.camera === camera && saved.mode === mode && saved.regionId === regionId && saved.referencePack === referencePack && saved.replacement === replacement) return
+    mapViewRef.current = { camera, mode, regionId, referencePack, replacement }
+  }, [mapViewRef, mode, regionId, referencePack, replacement])
+  const { viewport: container, svg, limit, zoomIn, zoomOut, fit } = useMapCamera(layout, wideLayout, regionId, restoreCamera, rememberCamera)
   const kcalbelohMap = layout.presentation === 'system' || layout.presentation === 'regional' || layout.presentation === 'overview'
   const connectionWidth = kcalbelohMap ? 12.3 : portrait ? 8 : 13.2
   const aerobrakingArrow = atmosphericArrowPath(connectionWidth)
@@ -188,7 +217,8 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
     const region = regions.find(candidate => bodyId && candidate.bodyIds.includes(bodyId))
     return region ? [region] : []
   }).filter((region, index, all) => region.id !== all[index - 1]?.id) : []
-  const regionSummary = routeRegions.length ? `Route: ${routeRegions.map(region => region.label).join(' → ')}`
+  const regionSummary = routeRegions.length === 1 && (regionId === routeRegions[0]?.id || isCloseUp) ? null
+    : routeRegions.length ? `Route: ${routeRegions.map(region => region.label).join(' → ')}`
     : layout.presentation === 'overview' ? 'Zoom in for details, or choose a system for a closer look.'
       : kcalbelohMap ? 'Select destinations to reveal extra transfer connections.'
       : regionId === 'all' ? 'All systems · Choose a system for a closer look.' : 'Routes use the whole map, whichever view you choose.'
@@ -253,13 +283,13 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
           ]}
         </TextField>
         {isCloseUp && <Button size="small" onClick={() => changeView(kcalbelohSystemViewId)} aria-description="Shows Kcalbeloh, Maelg, Sunorc and Aralc together" sx={{ flexShrink: 0, minWidth: 0, minHeight: { xs: 42, sm: 32 }, px: .75, fontSize: 12, textTransform: 'none', whiteSpace: 'nowrap' }}>System overview</Button>}
-        <Typography role="status" sx={{ flexBasis: { xs: '100%', sm: 'auto' }, fontSize: 12, lineHeight: 1.4, color: 'text.secondary', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+        {regionSummary && <Typography role="status" sx={{ flexBasis: { xs: '100%', sm: 'auto' }, fontSize: 12, lineHeight: 1.4, color: 'text.secondary', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
           ...(hasSystemOverview && !isCloseUp && {
             [regionId === 'all' ? phoneStyles : `${phoneStyles} and (orientation: portrait)`]: {
               flex: '1 1 0', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', whiteSpace: 'normal',
             },
           }),
-        }}>{regionSummary}</Typography>
+        }}>{regionSummary}</Typography>}
       </Box>}
       <Box sx={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex' }}>
       <Box ref={container} data-map-viewport="true" sx={{
@@ -509,15 +539,25 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
         position: 'absolute', top: 10, left: '50%', transform: 'translateX(-50%)', zIndex: 2,
         width: 'max-content', maxWidth: 'min(640px, calc(100% - 20px))',
         // Preserve a strip of canvas above the bottom toolbar for pan gestures.
-        maxHeight: 'max(44px, 100% - 74px)', overflow: 'auto', overscrollBehavior: 'contain',
+        maxHeight: 'max(0px, 100% - 74px)', display: 'flex',
         // Keep the notice clear of the toolbar's fitted position.
-        '[data-map-toolbar-position^="top-"]:not([data-map-toolbar-vertical]) ~ &': { top: 54, maxHeight: 'max(44px, 100% - 118px)' },
+        '[data-map-toolbar-position^="top-"]:not([data-map-toolbar-vertical]) ~ &': { top: 54, maxHeight: 'max(0px, 100% - 118px)' },
         '[data-map-toolbar-vertical] ~ &': { maxWidth: 'min(640px, calc(100% - 66px))' },
         '[data-map-toolbar-vertical][data-map-toolbar-position$="-left"] ~ &': { left: 'calc(50% + 23px)' },
         '[data-map-toolbar-vertical][data-map-toolbar-position$="-right"] ~ &': { left: 'calc(50% - 23px)' },
         '& .MuiAlert-root': {
           bgcolor: surfaces.panel, border: '1px solid', borderColor: 'divider',
+          // Bound the alert itself so its text and actions scroll inside the map.
+          minHeight: 0, overflow: 'auto', overscrollBehavior: 'contain',
           py: .5, '& .MuiAlert-message': { minWidth: 0, overflowWrap: 'anywhere', py: .5 },
+          '@media (max-width: 359px)': {
+            px: 1, lineHeight: 1.35,
+            '& .MuiAlert-icon': { mr: 1 },
+            '& .MuiAlert-message > .MuiStack-root': {
+              display: 'grid', gridTemplateColumns: 'minmax(0, .85fr) minmax(0, 1.15fr)',
+              '& .MuiButton-root': { minWidth: 0, px: .25, lineHeight: 1.15 },
+            },
+          },
           '& .MuiButton-root': { ...actionSize, whiteSpace: 'normal' },
         },
       }}>{notice}</Box>}
