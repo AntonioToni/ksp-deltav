@@ -1,10 +1,20 @@
 # PR 08A — Mission workspace design review
 
-**Recommendation for approval.** Keep the pinned desktop dock (A). Replace the paged breakdown with a chronological itinerary in a right-hand panel that fits short trips and scrolls independently for long ones. Keep mobile Setup compact and use the same itinerary when Maneuvers replaces Setup.
+**Approved direction.** Mission uses Alternative A, the pinned desktop dock. The maintainer rejected the permanent left configuration sidebar for Mission after the map and screen-space comparison. The chronological itinerary is approved in principle. The refined dock, portrait treatment and compact controls below are ready for visual approval.
 
-This is the Operate-mode design brief for players planning a fuel budget, revising a route and checking where the costs come from. The real Delta-V map remains the primary tool for selecting states and inspecting the route. Both concepts use the existing dark Material UI surfaces, Roboto, map and planning logic. The [matched Chromium gallery](../assets/mission-workspace-review/README.md) includes the PR 07 baseline and both alternatives.
+This is the Operate-mode design brief for players planning a fuel budget, revising a route and checking where the costs come from. The real Delta-V map remains the primary tool for selecting states and inspecting the route. The original comparison uses the existing dark Material UI surfaces, Roboto, map and planning logic. The [matched Chromium gallery](../assets/mission-workspace-review/README.md) includes the PR 07 baseline and both alternatives.
 
 The feature branch starts at verified `develop/v2.0.0` `3258d597fa73f7fe4f4854d22270f96f959a8d1e`, the squash merge of [PR 07](https://github.com/AntonioToni/ksp-deltav/pull/124). The verified `main` head was `bc1e789545b3e6479ad32c0ddf3c12a672f8a6fc`, with production at v1.3.0. The structural direction in [#112](https://github.com/AntonioToni/ksp-deltav/issues/112), body-reference guidance in [#60](https://github.com/AntonioToni/ksp-deltav/issues/60), the [roadmap](../V2_ROADMAP.md), [architecture](../ARCHITECTURE.md), [v1.3.0 baseline](../V1_3_0_BASELINE.md) and [PR 07 review galleries](../assets/responsive-review/README.md) are the review references. Issues #112, #60 and #93 remain open.
+
+## Final design refinement
+
+Use the released v1.3.0 dock as the visual reference. Place the trip mode above the paired endpoints and Swap. Group Stops and a quiet Clear route beside Landing & Capture, with reserve underneath. The reclaimed System selector space gives the endpoints room to breathe while the global shell retains system selection. A stable two-row grid keeps the map tall and the controls pinned. The reserve and action cluster stays near the route instead of expanding into a separate panel.
+
+Align the trip-mode budget with both rows. Give the effective total stronger weight and one consistent unit. Put the base and applied margin immediately underneath, with Maneuvers attached to the summary. When the planner exposes an atmospheric comparison, label it before reserve. Keep the summary flat and preserve the existing empty, unreachable and zero states. The [refinement gallery](../assets/mission-workspace-review/README.md#approved-dock-refinement) compares the released dock, the previous Alternative A, and the final compositions.
+
+Keep ordinary maneuvers on a thin connected line with aligned costs. Give leg subtotals the same numeric alignment as maneuvers but a stronger weight. The portrait variant replaces checkpoint markers with small existing body portraits at departure and planned arrivals. A turnaround is one visit. A later return to the same body is a distinct marker with its own leg position. Use a colored marker for missing imagery. The two treatments share the same itinerary structure and numbers so the comparison isolates the markers. The long route is easier to skim with portraits because the planned arrivals stand apart from the burns. The shortest trip is equally readable with dots. Recommend selective 18 px checkpoint portraits with labels and a colored fallback, pending visual sign-off.
+
+On mobile, combine direction jumps and Sources & assumptions in one row on long routes. Keep the calculation summary, close action and persistent budget. Setup stays compact and returns to its prior visibility after results close. Landscape can temporarily use the map row for results. The prototype keeps itinerary scroll and focus when closing Sources & assumptions or Landing & Capture. PR 08B should extend and validate this behavior for all allowance editors and after applying route changes. Where recalculation changes the route, retain the closest surviving position.
 
 ## What needs to improve
 
@@ -31,7 +41,7 @@ The feature branch starts at verified `develop/v2.0.0` `3258d597fa73f7fe4f4854d2
 | Current body references live under Bodies and in the legacy Body data tab reached via About or the existing compatibility entry. Map inspection exposes state context. Landing & Capture has its own body selector. | Retain those entry points. Portraits identify endpoints. | Same. | Same. Any additional contextual body reference affordance requires a separate #60 decision. |
 | Working plan restores before writes. Plans offers local named copies, preview/accept import, selective JSON and built-in share links. Custom sharing requires JSON with pack evidence. Recovery, conflict handling and unrelated slices remain app-owned. | Existing global Plans action, recovery notices and applied inputs. | Same. | Same. Setup/itinerary visibility, scroll and jump positions are presentation state. |
 
-## Desktop comparison
+## Original desktop comparison
 
 **A · Refined bottom dock.** Two rows group endpoints, trip mode and reserve, and the stops/clear and landing/results actions. The budget reads as a single block with its reference comparison close by. The map gets the full width when Maneuvers is closed. Opening the panel takes one column and keeps a clean map gesture area. A short itinerary ends at its content, leaving space below its rail. A long itinerary uses the full height of the map row. The dock has the stronger wide overview, at the cost of vertical map room. Complex editing still opens Stops for the ordered list.
 
@@ -39,7 +49,7 @@ The feature branch starts at verified `develop/v2.0.0` `3258d597fa73f7fe4f4854d2
 
 [Measured map bounds and fitted layout](../assets/mission-workspace-review/README.md#desktop-map-measurements)
 
-A is the better default for a map-led workflow. Selecting a simple mission takes the same clicks in both. A gives the user a wider map before and after results open. B is strongest for verifying an ordered stop sequence alongside a long itinerary, and for reading the Stock map at its narrower portrait fit. The gallery gives B credit for that readability advantage even where its canvas area is smaller. At 1280 the map difference matters more than the convenience of a dedicated fixed stop synopsis. Regional views and zoom remain available in either concept.
+The maintainer selected A for the map-led workflow. Selecting a simple mission takes the same clicks in both. A gives the user a wider map before and after results open. B is strongest for verifying an ordered stop sequence alongside a long itinerary, and for reading the Stock map at its narrower portrait fit. The gallery gives B credit for that readability advantage even where its canvas area is smaller. At 1280 the map difference matters more than the convenience of a dedicated fixed stop synopsis. Regional views and zoom remain available in either concept.
 
 ## Maneuver itinerary and budget
 
@@ -57,12 +67,12 @@ The 390 px OPM route shows how longer results scroll with the budget in view. At
 
 Keep group/selection semantics and a visible focus ring, use Escape and explicit close, and preserve the map and its camera when showing or hiding results. For 08B, check Tab order through the map, configuration and itinerary, including B if approved. Give detailed row provenance a usable keyboard and touch path without forcing traversal of every long-route row. Keep warnings and edits discoverable through text and accessible names. Check scroll containment, announced totals, reduced motion and focus restoration across breakpoint changes.
 
-## Decisions for maintainer approval
+## Remaining visual decisions
 
-1. **Desktop placement.** Approve A or B. If A, decide whether the Stops count alone is sufficient or whether a short ordered stop summary earns a row. The prototype keeps editing in the shared dialog.
-2. **Results footprint.** Approve the compact right rail with a height cap in A, or use a full-height rail. Confirm the top-to-bottom grouping, short-trip density and the direction shortcuts for long trips.
-3. **Provenance.** Confirm which per-maneuver distinctions should remain visible. Review a single focused method for reading source details on touch and keyboard. Confirm whether opening an adjustment should preserve the current results position after return.
-4. **Mobile.** Confirm the text treatment of Landing & Capture and the short-landscape replacement behavior. Decide whether the compact result region needs a larger share of tall-phone/tablet height for long missions.
+1. Confirm the final dock grouping and relative emphasis of the total, pre-reserve comparison and Maneuvers access at the three desktop widths.
+2. Approve the checkpoint portrait treatment or retain connected dots throughout. Compare the paired short and repeated-stop screenshots.
+3. Confirm the shared mobile provenance and jump row. In PR 08B validate the focus and scroll restoration contract for all adjustment and provenance entry points, including a changed route.
+4. Confirm the height cap and viewport behavior on physical mobile browsers. Use the existing compact replacement model.
 
 ## PR 08B after approval
 

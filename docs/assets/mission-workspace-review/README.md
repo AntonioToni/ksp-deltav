@@ -2,6 +2,41 @@
 
 [Design review and recommendation](../../design/PR08_MISSION_WORKSPACE.md) · [Local reproduction](../../design/pr08-prototype/README.md) · [Browser measurements](measurements.json)
 
+## Approved dock refinement
+
+The left-sidebar comparison below is the historical record. The selected dock follows the actual v1.3.0 release and is shown with a Stock Kerbin–Mun round trip at 6,840 m/s and zero reserve. These Chromium captures use the existing planner and repository portraits. The full gallery is local render evidence. The draft's standard preview still runs the existing workspace.
+
+| View | Rendered evidence |
+| --- | --- |
+| Released v1.3.0 dock · 1440 × 900 | [Release commit 77441a0](refinement/release-1440.webp) |
+| Refined dock · 1280 × 720 | [Results closed](refinement/refined-1280.webp) |
+| Refined dock · 1440 × 900 | [Results open](refinement/simple-portraits.webp) |
+| Refined dock · 1920 × 1080 | [Results closed](refinement/refined-1920.webp) |
+| 390 × 844 · OPM round trip via Mun, Minmus and Mun | [Setup](refinement/mobile-setup.webp) · [Itinerary](refinement/mobile-itinerary.webp) |
+| 320 × 568 · Kcalbeloh unpriced link, long endpoint names | [Setup and recovery action](refinement/mobile-narrow.webp) |
+| 667 × 375 · Stock round trip | [Landscape itinerary](refinement/mobile-landscape.webp) |
+
+| Identical mission data at 1440 × 900 | Connected dots | Selective portraits |
+| --- | --- | --- |
+| Kerbin–Mun round trip, 6,840 m/s | [Dots](refinement/simple-dots.webp) | [Portraits](refinement/simple-portraits.webp) |
+| Kerbin → Mun → Minmus low orbit → Mun → Duna and back, 23,184 m/s with 15% reserve | [Dots](refinement/complex-dots.webp) | [Portraits](refinement/complex-portraits.webp) |
+
+The two treatments use the same row spacing, labels and costs. Dots are visually quieter and remain robust at every size. The portraits make the planned arrivals easier to spot on the long itinerary. Both Mun visits stand out while the individual burns remain secondary. At 18 CSS px some dark or similarly colored bodies are hard to recognize on appearance alone. Keep the labels and contrast-tested fallback markers. Recommend selective portraits at planned checkpoints, with plain dots at technical steps.
+
+### Dock and map measurements
+
+Figures are CSS pixels. The first value is the previous Alternative A prototype. The second is the refinement with the same mission and fitted map. Dock height measures the full configuration region. The results rail keeps its previous width.
+
+| Viewport | Dock height | Map dimensions, results closed | Map dimensions, results open |
+| --- | ---: | ---: | ---: |
+| 1280 × 720 | 138 → 145 | 1280 × 530 → 1280 × 523 | 940 × 530 → 940 × 523 |
+| 1440 × 900 | 138 → 145 | 1440 × 710 → 1440 × 703 | 1080 × 710 → 1080 × 703 |
+| 1920 × 1080 | 138 → 145 | 1920 × 890 → 1920 × 883 | 1524 × 890 → 1524 × 883 |
+
+The OPM phone itinerary shares its direction controls with the provenance action on one row and shows the first leg subtotal in the initial view. In short landscape the itinerary takes the primary workspace row. Browser checks verified the matching budgets, the three portraits for the short route, repeated checkpoints, Setup restoration, and focus restoration after closing source and adjustment dialogs. Landing & Capture cancellation also preserved the scrolled desktop itinerary. Tests used local Chromium and emulated mobile viewports. [Raw refinement measurements](refinement/measurements.json)
+
+## Original comparison
+
 The baseline is the verified PR 07 development build running locally. A and B are exploratory layouts on that same source revision. Chromium rendered the live map and planner at 1× CSS pixel scale with reduced motion. The desktop pairs use identical inputs, itinerary state and Fit. Open each image for native resolution.
 
 | 1440 × 900 · A / Refined dock | 1440 × 900 · B / Left configuration |

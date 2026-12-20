@@ -201,8 +201,89 @@ async function complex(width, height, variant) {
   return page
 }
 
-try {
-  await mkdir(output, { recursive: true })
+async function captureRefinement() {
+  const release = await start(1440, 900, null)
+  await plan(release, simple, 'Round trip')
+  await expect(total(release)).toHaveText('6,840 m/s')
+  await shot(release, 'release-1440')
+  await release.close()
+
+  for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
+    const page = await start(width, height, 'refined')
+    await plan(page, simple, 'Round trip')
+    await expect(total(page)).toHaveText('6,840 m/s')
+    await fit(page)
+    const closed = await layout(page)
+    if (width !== 1440) await shot(page, 'refined-' + width)
+    await openResults(page)
+    await fit(page)
+    const open = await layout(page)
+    metrics[width + '×' + height] = { closed, open }
+    if (width === 1440) await shot(page, 'simple-dots')
+    await page.close()
+  }
+  const short = await start(1440, 900, 'refined&markers=portraits')
+  await plan(short, simple, 'Round trip')
+  await openResults(short)
+  await fit(short)
+  await expect(results(short).locator('[data-checkpoint] img')).toHaveCount(3)
+  await short.locator('[data-checkpoint] img').evaluateAll(images => Promise.all(images.map(image => image.decode())))
+  await shot(short, 'simple-portraits')
+  await short.close()
+
+  for (const treatment of ['dots', 'portraits']) {
+    const page = await complex(1440, 900, 'refined&markers=' + treatment)
+    await openResults(page)
+    await fit(page)
+    await expect(results(page).locator('[data-checkpoint="stock:mun:surface"]').first()).toBeVisible()
+    await shot(page, 'complex-' + treatment)
+    const scroll = results(page).locator(':scope > :last-child')
+    await scroll.evaluate(el => { el.scrollTop = 320 })
+    const before = await scroll.evaluate(el => el.scrollTop)
+    await btn(page, 'Landing & Capture').click()
+    const editor = page.getByRole('dialog', { name: 'Landing & Capture' })
+    await expect(editor).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(btn(page, 'Landing & Capture')).toBeFocused()
+    expect(await scroll.evaluate(el => el.scrollTop)).toBe(before)
+    await page.close()
+  }
+
+  const phone = await start(390, 844, 'refined&markers=portraits', true)
+  await system(phone, 'OPM')
+  await plan(phone, opm, 'Round trip')
+  await addStops(phone, ['Mun surface', 'Minmus low orbit', 'Mun surface'])
+  await reserve(phone, 3)
+  await recordBudget(phone, 'OPM repeated-stop trip', '35,621 m/s')
+  await shot(phone, 'mobile-setup')
+  await openResults(phone)
+  await expect(setup(phone)).toBeHidden()
+  await shot(phone, 'mobile-itinerary')
+  await btn(phone, 'Sources & assumptions').tap()
+  const sources = phone.getByRole('dialog', { name: 'About these estimates' })
+  await expect(sources).toBeVisible()
+  await sources.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(btn(phone, 'Sources & assumptions')).toBeFocused()
+  await btn(phone, 'Close breakdown').tap()
+  await expect(setup(phone)).toBeVisible()
+  await phone.close()
+
+  const narrow = await start(320, 568, 'refined', true)
+  await enterKcalbeloh(narrow)
+  await plan(narrow, ['kcalbeloh:kcalbeloh:reference', 'kcalbeloh:rouqea:orbit'])
+  await expect(total(narrow)).toHaveCount(0)
+  await expect(btn(narrow, 'Choose origin')).toContainText('Kcalbeloh 28.46 Gm reference orbit')
+  await shot(narrow, 'mobile-narrow')
+  await narrow.close()
+
+  const landscape = await start(667, 375, 'refined&markers=portraits', true)
+  await plan(landscape, simple, 'Round trip')
+  await openResults(landscape)
+  await shot(landscape, 'mobile-landscape')
+  await landscape.close()
+}
+
+async function captureOriginalReview() {
   const baseline = await start(1440, 900, null)
   await plan(baseline, simple, 'Round trip')
   await expect(total(baseline)).toHaveText('6,840 m/s')
@@ -346,6 +427,12 @@ try {
   await shot(tablet, 'tablet-landscape-custom')
   await tablet.close()
 
+}
+
+try {
+  await mkdir(output, { recursive: true })
+  if (process.env.REVIEW_REFINEMENT) await captureRefinement()
+  else await captureOriginalReview()
   if (errors.length) throw new Error(errors.join('\n'))
   await writeFile(path.join(output, 'measurements.json'), JSON.stringify({ browser: browser.version(), metrics, mobileMetrics, budgets }, null, 2) + '\n')
 } finally {
