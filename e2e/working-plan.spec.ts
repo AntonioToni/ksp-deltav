@@ -1,3 +1,5 @@
+import { confirmPackSwitch, expectSystem, managePlanetPacks } from './helpers/planetarySystem'
+import { aboutEntry, openLegacyCommnet } from './helpers/about'
 import { expect, test, type Page } from '@playwright/test'
 import { buildPlanningFixture } from './fixtures/planningBundle'
 import { accessWorkingRecord as access, type StoredDraft } from './fixtures/workingRecords'
@@ -8,7 +10,7 @@ let bundle: string
 test.beforeAll(async () => { bundle = await buildPlanningFixture() })
 
 const packKey = 'ksp-deltav:custom-packs:v1'
-const launcher = (page: Page) => page.getByRole('button', { name: 'CommNet relay planner', exact: true })
+const launcher = aboutEntry
 const relay = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })
 const node = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
 const packDialog = (page: Page) => page.getByRole('dialog', { name: 'Planet packs' })
@@ -92,7 +94,7 @@ test('persistently restores a mission and relay result through reload and CommNe
   await expect.poll(async () => (await access(page))?.draft.inputs.mission.endId).toBe('stock:mun:surface')
   expect((await access(page))?.draft.inputs).not.toHaveProperty('relay')
 
-  await launcher(page).click()
+  await openLegacyCommnet(page)
   await expect(page).toHaveURL(/\/commnet$/)
   const altitude = relay(page).getByLabel('Orbit altitude', { exact: true })
   await altitude.fill('845.123456789')
@@ -125,7 +127,7 @@ test('loads incomplete calendar and numeric drafts, ordered relays, signed UT an
   await expect(page.getByTestId('interplanetary-planner')).toHaveCount(0)
   expect(await access(page)).toEqual(envelope(draft))
 
-  await launcher(page).click()
+  await openLegacyCommnet(page)
   await relay(page).getByRole('button', { name: 'Advanced', exact: true }).click()
   await relay(page).getByRole('tab', { name: 'Deployment', exact: true }).click()
   await expect(relay(page).getByLabel('Clearance margin', { exact: true })).toHaveValue('')
@@ -191,12 +193,13 @@ test('keeps the previous durable plan when importing a session-only pack', async
   await node(page, 'stock:kerbin:surface').press('Enter')
   await expect.poll(async () => (await access(page))?.draft.inputs.mission.startId).toBe('stock:kerbin:surface')
   const before = await access(page)
-  await page.getByRole('button', { name: 'Custom planet packs & add-ons' }).click()
+  await managePlanetPacks(page)
   await packDialog(page).getByRole('tab', { name: 'Custom packs' }).click()
   await packDialog(page).locator('input[type="file"]').setInputFiles({
     name: 'my-stock.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)),
   })
   await packDialog(page).getByRole('button', { name: 'Use My stock copy', exact: true }).click()
+  await confirmPackSwitch(page)
   await expect(page.getByText(/planet pack is available only in this tab/)).toBeVisible()
   expect(await access(page)).toEqual(before)
 })
@@ -306,7 +309,7 @@ test('keeps a preview database isolated on the same origin', async ({ page }) =>
   const preview = 'ksp-deltav:preview:pr-24:ksp-deltav:planning'
   await access(page, envelope(draft), preview)
   await page.goto('./')
-  await expect(page.getByRole('button', { name: 'Stock', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expectSystem(page, 'Stock')
   await node(page, 'stock:kerbin:surface').press('Enter')
   await expect.poll(async () => (await access(page))?.draft.inputs.mission.packId).toBe('stock')
   expect(await access(page, undefined, preview)).toEqual(envelope(draft))
@@ -321,7 +324,7 @@ test('restores every exact built-in configuration without mounting a relay sessi
   for (const { draft, pack } of configurations) {
     await access(page, envelope(draft))
     await page.goto('./')
-    await page.getByRole('button', { name: 'Custom planet packs & add-ons' }).click()
+    await managePlanetPacks(page)
     await packDialog(page).getByRole('tab', { name: 'Custom packs' }).click()
     const customPanel = packDialog(page).getByRole('tabpanel', { name: 'Custom packs' })
     await expect(customPanel.getByText(pack.name, { exact: true })).toBeVisible()
@@ -393,7 +396,7 @@ test('retries an interrupted startup verification without overwriting the saved 
   expect(await access(page)).toEqual(baseline)
 
   await load.click()
-  await expect(page.getByRole('button', { name: 'OPM', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expectSystem(page, 'OPM')
   await expect(page.getByTestId('route-total')).toHaveCount(0)
   expect(await access(page)).toEqual(baseline)
 })

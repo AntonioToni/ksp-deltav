@@ -1,4 +1,5 @@
-import { setBreakdown } from './helpers/breakdownDisclosure'
+import { switchBaseSystem } from './helpers/planetarySystem'
+import { restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
 import { setIdealCapture } from './helpers/atmosphere'
@@ -17,7 +18,7 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', error => browserErrors.push(error.message))
   page.on('console', message => { if (message.type() === 'error') browserErrors.push(message.text()) })
   await page.goto('./')
-  await button(page, 'RSS').click()
+  await switchBaseSystem(page, 'RSS')
 })
 
 test.afterEach(() => {
@@ -93,6 +94,7 @@ for (const example of examples) {
     await expect(rows(page)).toContainText(['Ceres low orbit', `${example.name} low orbit`, `${example.name} surface`])
     await expect(rows(page).nth(1)).toContainText(formatted(example.pair))
     await expect(rows(page).nth(1)).toHaveAttribute('data-budget-basis', 'model')
+    await restoreMissionControls(page)
     await missionModeButton(page, 'return-only').click()
     await expect(total(page)).toHaveText(formatted(example.total))
     await expect(direct(page)).toHaveAttribute('data-edge-id', `direct:rss:${example.body}:orbit->rss:ceres:orbit`)
@@ -121,6 +123,7 @@ for (const example of examples) {
     await expect(page.getByTestId('stage-total')).toHaveText(formatted(example.firstStage))
     await button(page, 'Next stage').click()
     await expect(page.getByTestId('stage-total')).toHaveText(formatted(example.lastStage))
+    await restoreMissionControls(page)
     await missionModeButton(page, 'return-only').click()
     await expect(total(page)).toHaveText(formatted(example.detour))
     await direction(page, to, from, stop)
@@ -146,7 +149,7 @@ test('uses the destination moon branch without inserting unrelated Titan or Tita
 })
 
 test('does not turn an unrelated atmospheric option into an implicit Duna stop', async ({ page }) => {
-  await button(page, 'Stock').click()
+  await switchBaseSystem(page, 'Stock')
   await plan(page, 'stock:kerbin:surface', 'stock:dres:orbit')
   await expect(total(page)).toHaveText('6,240 m/s')
   await button(page, 'Landing & Capture').click()
@@ -169,8 +172,11 @@ test('keeps corrected direct routes and their breakdown readable across screen s
     await expect(total(page)).toHaveText('8,800 m/s')
     await setBreakdown(page, true)
     await expect(rows(page)).toHaveCount(3)
-    await direction(page, 'rss:ceres:surface', 'rss:mars:surface')
     await pageFits(page)
     if (testInfo.project.name === 'desktop') await page.screenshot({ path: `/tmp/itinerary-preference-${viewport.width}.png`, animations: 'disabled' })
+    // Short sheets temporarily take the map row. Verify the painted path on return.
+    await setBreakdown(page, false)
+    await direction(page, 'rss:ceres:surface', 'rss:mars:surface')
+    await pageFits(page)
   }
 })

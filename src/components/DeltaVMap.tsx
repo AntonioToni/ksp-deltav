@@ -433,7 +433,8 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
               aria-description={help} data-assisted={applied ? 'true' : undefined}
               data-aerobraking-state={state} data-aerobraking-edge={edge.id} data-from={edge.from} data-to={edge.to} data-selected={selected ? 'true' : 'false'}
               transform={`translate(${arrow.x} ${arrow.y}) rotate(${arrow.angle})`}>
-              <path d={aerobrakingArrow} fill={enabled ? atmosphericArrowColors.enabled : atmosphericArrowColors.available} />
+              {/* Keep the fitted arrow target wider than the pointer rounding error. */}
+              <path d={aerobrakingArrow} pointerEvents="all" strokeWidth={14} strokeLinejoin="round" fill={enabled ? atmosphericArrowColors.enabled : atmosphericArrowColors.available} />
             </g>
           </Tooltip>
         })}
@@ -507,10 +508,11 @@ export default function DeltaVMap({ pack, startId, endId, waypointIds = noWaypoi
       {notice && <Box sx={{
         position: 'absolute', top: 10, left: '50%', transform: 'translateX(-50%)', zIndex: 2,
         width: 'max-content', maxWidth: 'min(640px, calc(100% - 20px))',
-        maxHeight: 'calc(100% - 62px)', overflow: 'auto', overscrollBehavior: 'contain',
+        // Preserve a strip of canvas above the bottom toolbar for pan gestures.
+        maxHeight: 'max(44px, 100% - 74px)', overflow: 'auto', overscrollBehavior: 'contain',
         // Keep the notice clear of the toolbar's fitted position.
-        '[data-map-toolbar-position^="top-"]:not([data-map-toolbar-vertical]) ~ &': { top: 54, maxHeight: 'calc(100% - 64px)' },
-        '[data-map-toolbar-vertical] ~ &': { maxWidth: 'min(640px, calc(100% - 66px))', maxHeight: 'calc(100% - 20px)' },
+        '[data-map-toolbar-position^="top-"]:not([data-map-toolbar-vertical]) ~ &': { top: 54, maxHeight: 'max(44px, 100% - 118px)' },
+        '[data-map-toolbar-vertical] ~ &': { maxWidth: 'min(640px, calc(100% - 66px))' },
         '[data-map-toolbar-vertical][data-map-toolbar-position$="-left"] ~ &': { left: 'calc(50% + 23px)' },
         '[data-map-toolbar-vertical][data-map-toolbar-position$="-right"] ~ &': { left: 'calc(50% - 23px)' },
         '& .MuiAlert-root': {

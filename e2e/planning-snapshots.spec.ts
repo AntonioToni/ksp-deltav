@@ -1,3 +1,4 @@
+import { openLegacyCommnet } from './helpers/about'
 import { openSignalSimulation } from './helpers/signalGeometry'
 import { expect, test, type Page } from '@playwright/test'
 import { buildPlanningFixture } from './fixtures/planningBundle'
@@ -8,7 +9,7 @@ let browserFixture: string
 test.beforeAll(async () => { browserFixture = await buildPlanningFixture() })
 
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })
-const open = (page: Page) => page.getByRole('button', { name: 'CommNet relay planner', exact: true }).click()
+const open = (page: Page) => openLegacyCommnet(page)
 const tab = (page: Page, name: string) => dialog(page).getByRole('tab', { name, exact: true }).click()
 
 async function loadFixture(page: Page, initialDraft?: WorkingPlanningDraft, mode: 'injected' | 'signals' = 'injected') {
@@ -54,6 +55,24 @@ async function readResults(page: Page) {
   const science = await metric(page, 'signal-science-rate')
   return { mission, orbit, coverage, deployment, strength, science }
 }
+
+test('sheet reflow leaves unused slices untouched and plan replacement resets presentation', async ({ page }) => {
+  await page.setViewportSize({ width: 430, height: 932 })
+  await loadFixture(page)
+  const before = await capture(page)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Collapse configuration').click()
+  await button('Show breakdown').press('Enter')
+  await expect(button('Close breakdown')).toBeFocused()
+  await expect(page.locator('[data-configuration]')).toBeHidden()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expect(button('Expand breakdown')).toHaveCount(0)
+  expect(await page.evaluate(() => window.planningFixture.sections())).toEqual([false, false, false])
+  expect(await capture(page)).toEqual(before)
+  await page.evaluate(() => window.planningFixture.fixture('direct'))
+  await expect(button('Show breakdown')).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.locator('[data-configuration]')).toBeVisible()
+})
 
 test('observes radio without seeding a plan and edits it alongside standalone Signals', async ({ page }) => {
   await loadFixture(page, undefined, 'signals')

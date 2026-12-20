@@ -1,3 +1,4 @@
+import { openLegacyCommnet } from './helpers/about'
 import { fillCustomPowerMetres, fillCustomRateBytes } from './helpers/customPower'
 import { expect, test, type Page } from '@playwright/test'
 import { exactPower } from './helpers/antennaArray'
@@ -5,7 +6,7 @@ import { customNetworkField, openCustomNetworkAntenna, saveCustomNetworkAntenna 
 
 async function openNetwork(page: Page) {
   await page.goto('./')
-  await page.getByRole('button', { name: 'CommNet relay planner', exact: true }).click()
+  await openLegacyCommnet(page)
   return page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })
 }
 

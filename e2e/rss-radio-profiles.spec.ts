@@ -1,3 +1,5 @@
+import { switchBaseSystem } from './helpers/planetarySystem'
+import { aboutEntry, openLegacyCommnet } from './helpers/about'
 import { equivalentMetres, fillCustomPowerMetres } from './helpers/customPower'
 import { openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
 import { exactPower } from './helpers/antennaArray'
@@ -5,7 +7,6 @@ import { openRelayHelpTopic, preferAdvancedRelayMode } from './helpers/relayMode
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 const rssRadio = 'RSS CommNet (without CBK)'
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const planner = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })
 const combo = (page: Page, name: string) => planner(page).getByRole('combobox', { name, exact: true })
 const field = (page: Page, name: string) => planner(page).getByLabel(name, { exact: true }).and(planner(page).locator('input:visible'))
@@ -19,7 +20,7 @@ test.beforeEach(async ({ page }) => {
   page.on('console', message => { if (message.type() === 'error') browserErrors.push(message.text()) })
   await preferAdvancedRelayMode(page)
   await page.goto('./')
-  await expect(button(page, 'CommNet relay planner')).toBeVisible()
+  await expect(aboutEntry(page)).toBeVisible()
 })
 
 test.afterEach(() => {
@@ -27,8 +28,8 @@ test.afterEach(() => {
 })
 
 async function openPlanner(page: Page, rss = true) {
-  if (rss) await button(page, 'RSS').click()
-  await button(page, 'CommNet relay planner').click()
+  if (rss) await switchBaseSystem(page, 'RSS')
+  await openLegacyCommnet(page)
   await expect(planner(page)).toBeVisible()
 }
 
@@ -173,7 +174,7 @@ test('keeps radio setup independent of the planet pack and resets only with a ne
   await expect(combo(page, 'Radio setup')).toHaveText(rssRadio)
   await expect(combo(page, 'Relay body')).toHaveText('Mun')
   await planner(page).getByRole('button', { name: 'Close', exact: true }).click()
-  await button(page, 'OPM').click()
+  await switchBaseSystem(page, 'OPM')
   await openPlanner(page, false)
   await expect(combo(page, 'Radio setup')).toHaveText('Stock CommNet')
   await expect(metric(page, 'relay-dsn-range')).toHaveText('1.1 Gm')

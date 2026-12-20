@@ -1,3 +1,5 @@
+import { confirmPackSwitch, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
+import { aboutEntry, openLegacyCommnet } from './helpers/about'
 import { accessWorkingRecord } from './fixtures/workingRecords'
 import { fillCustomPowerMetres } from './helpers/customPower'
 import { openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
@@ -9,7 +11,7 @@ import type { PlanetPack } from '../src/types/planner'
 import { missionModeButton } from './helpers/missionMode'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
-const launcher = (page: Page) => button(page, 'CommNet relay planner')
+const launcher = aboutEntry
 const planner = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })
 const field = (page: Page, name: string) => planner(page).getByLabel(name, { exact: true }).and(planner(page).locator('input:visible'))
 const combo = (page: Page, name: string) => planner(page).getByRole('combobox', { name, exact: true })
@@ -32,7 +34,7 @@ test.afterEach(() => {
 })
 
 async function openPlanner(page: Page) {
-  await launcher(page).click()
+  await openLegacyCommnet(page)
   await expect(planner(page)).toBeVisible()
 }
 
@@ -41,10 +43,11 @@ async function section(page: Page, name: 'Network' | 'Deployment' | 'Body data')
 }
 
 async function useCustomPack(page: Page, pack: PlanetPack) {
-  await button(page, 'Custom planet packs & add-ons').click()
+  await managePlanetPacks(page)
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByLabel('Import planet pack', { exact: true }).setInputFiles({ name: 'custom.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)) })
   await manager.getByRole('button', { name: `Use ${pack.name}`, exact: true }).click()
+  await confirmPackSwitch(page)
 }
 
 async function choose(page: Page, label: string, name: string | RegExp) {
@@ -236,7 +239,7 @@ test('loads Eeloo sphere-of-influence data for its actual parent in Stock and OP
   const stockSoi = Number((await field(page, 'Sphere of influence').inputValue()).replaceAll(',', ''))
   expect(stockSoi).toBeGreaterThan(10_000)
   await planner(page).getByRole('button', { name: 'Close', exact: true }).click()
-  await button(page, 'OPM').click()
+  await switchBaseSystem(page, 'OPM')
   await openPlanner(page)
   await expect(combo(page, 'Relay body')).toHaveText('Eeloo')
   await section(page, 'Body data')
@@ -246,7 +249,7 @@ test('loads Eeloo sphere-of-influence data for its actual parent in Stock and OP
 })
 
 test('uses RSS body physics and patched antenna powers while omitting gas-giant surface coverage', async ({ page }) => {
-  await button(page, 'RSS').click()
+  await switchBaseSystem(page, 'RSS')
   await openPlanner(page)
   await expect(combo(page, 'Relay body')).toHaveText('Earth')
   await expect(combo(page, 'Radio setup')).toHaveText('RSS CommNet (without CBK)')
@@ -257,7 +260,7 @@ test('uses RSS body physics and patched antenna powers while omitting gas-giant 
   await openRelayHelpTopic(planner(page), 'Body field guide', 'Signal and orbit limits')
   await expect(planner(page).getByText(/RealAntennas and RemoteTech are not simulated/)).toBeVisible()
   await planner(page).getByRole('button', { name: 'Close', exact: true }).click()
-  await button(page, 'Stock').click()
+  await switchBaseSystem(page, 'Stock')
   await openPlanner(page)
   await choose(page, 'Relay body', 'Jool')
   await expect(metric(page, 'relay-coverage')).toHaveText('No surface')
@@ -289,8 +292,7 @@ test('preserves the Delta-V mission and reopens the same relay session', async (
 })
 
 test('opens and closes with the keyboard and restores the relay altitude after reload', async ({ page }) => {
-  await launcher(page).focus()
-  await launcher(page).press('Enter')
+  await openLegacyCommnet(page, 'keyboard')
   await expect(planner(page)).toBeVisible()
   await field(page, 'Orbit altitude').fill('900')
   await page.keyboard.press('Escape')

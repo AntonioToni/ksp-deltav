@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ComponentProps } from 'react'
 import {
   Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider,
   Link, Stack, Tab, Tabs, Typography,
@@ -16,6 +16,7 @@ const format = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 })
 
 interface Props {
   sourcesOnly?: boolean
+  legacyLink?: Pick<ComponentProps<'a'>, 'href' | 'onClick'>
   open: boolean
   initialSection: EstimateSection
   pack: PlanetPack
@@ -167,6 +168,7 @@ export default function EstimateInfoDialog(props: Props) {
     <DialogTitle id="model-info-heading" sx={{ px: 2, py: 1.5, fontSize: { xs: 18, sm: 20 }, fontWeight: 500 }}>About these estimates</DialogTitle>
     <Content key={`${props.pack.id}:${props.open}:${props.initialSection}`} {...props} />
     <DialogActions sx={{ px: 2, py: 1, flexShrink: 0, borderTop: '1px solid', borderColor: 'divider', bgcolor: surfaces.inset }}>
+      {props.legacyLink && <Button component="a" {...props.legacyLink} sx={{ mr: 'auto', fontSize: 14 }}>Legacy CommNet planner</Button>}
       <Button variant="contained" onClick={props.onClose} sx={{ minHeight: 36, px: 2, fontSize: 14, [phoneSheet]: { minHeight: 44 } }}>Close</Button>
     </DialogActions>
   </Dialog>

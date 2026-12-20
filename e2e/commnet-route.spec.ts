@@ -1,7 +1,9 @@
+import { confirmPackSwitch, managePlanetPacks } from './helpers/planetarySystem'
+import { openAbout, aboutEntry, legacyCommnetLink, openLegacyCommnet } from './helpers/about'
 import { expect, test, type Page } from '@playwright/test'
 
 const canonical = 'https://ksp.antoniotoni.com/'
-const launcher = (page: Page) => page.getByRole('button', { name: 'CommNet relay planner', exact: true })
+const launcher = aboutEntry
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })
 const swapEndpoints = (page: Page) => dialog(page).getByRole('button', { name: 'Swap signal endpoints', exact: true })
 const linkDirectionControl = (page: Page) => swapEndpoints(page).or(dialog(page).getByRole('button', { name: 'Reverse link', exact: true }))
@@ -36,15 +38,16 @@ test('opens the existing relay dialog on the same document, preserving mission a
   const originalSchema = await structuredData(page).allTextContents()
   const originalMetadata = await socialMetadata(page).evaluateAll(tags => tags.map(tag => tag.outerHTML))
   await expect(dialog(page)).toBeHidden()
-  await expect(launcher(page)).toHaveAttribute('href', '/commnet')
+  await openAbout(page)
+  await expect(legacyCommnetLink(page)).toHaveAttribute('href', '/commnet')
+  await page.keyboard.press('Escape')
   for (const id of ['stock:kerbin:surface', 'stock:mun:surface']) {
     const node = page.locator(`[data-node-id="${id}"]`)
     await node.focus()
     await node.press('Enter')
   }
   await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
-  await launcher(page).focus()
-  await launcher(page).press('Space')
+  await openLegacyCommnet(page, 'keyboard')
   await expect(page).toHaveURL(/\/commnet$/)
   await expect(dialog(page)).toBeVisible()
   await expect(page).toHaveTitle(/CommNet & Kerbalism Relay Planner/)
@@ -69,7 +72,7 @@ test('opens the existing relay dialog on the same document, preserving mission a
   await expect(page).toHaveURL(/\/$/)
   await expect(dialog(page)).toBeHidden()
   await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
-  await launcher(page).click()
+  await openLegacyCommnet(page)
   await expect(page).toHaveURL(/\/commnet$/)
   await expect(dialog(page)).toBeVisible()
   await page.keyboard.press('Escape')
@@ -94,7 +97,7 @@ test('direct navigation and refresh open the existing dialog, and closing a dire
   await expect(page).toHaveURL(/\/$/)
   await expect(dialog(page)).toBeHidden()
   await expect(launcher(page)).toBeFocused()
-  await launcher(page).press('Enter')
+  await openLegacyCommnet(page, 'keyboard')
   await expect(dialog(page)).toBeVisible()
   await page.reload()
   await expect(dialog(page)).toBeVisible()
@@ -155,7 +158,7 @@ test('serves distinct initial HTML and preserves deployment indexing rules', asy
 
 test('Back discards an array editor draft and preserves the committed array and tab', async ({ page }) => {
   await page.goto('/')
-  await launcher(page).click()
+  await openLegacyCommnet(page)
   const planner = dialog(page)
   const antenna = planner.getByRole('combobox', { name: 'Relay antenna', exact: true })
   const array = page.getByRole('dialog', { name: 'Relay antenna array', exact: true, includeHidden: true })
@@ -242,7 +245,7 @@ test('preserves antenna assignments and range when swapping slots or reversing t
 
 test('Back dismisses open selectors, custom antenna editors, and tooltips in the retained planner', async ({ page, hasTouch }) => {
   await page.goto('/')
-  await launcher(page).click()
+  await openLegacyCommnet(page)
   const planner = dialog(page)
   await planner.getByRole('tab', { name: 'Signals', exact: true }).click()
   const antenna = planner.getByRole('combobox', { name: 'Kerbin antenna', exact: true })
@@ -284,16 +287,16 @@ test('Back dismisses open selectors, custom antenna editors, and tooltips in the
 
 test('Forward closes Link allowances before restoring the planner', async ({ page }) => {
   await page.goto('/')
-  const packs = page.getByRole('button', { name: /^Custom planet packs(?: & add-ons)?$/ })
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
-  await packs.click()
+  await managePlanetPacks(page)
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: 'Use Stock + Kcalbeloh', exact: true }).click()
-  await launcher(page).click()
+  await confirmPackSwitch(page)
+  await openLegacyCommnet(page)
   await expect(dialog(page)).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(launcher(page)).toBeVisible()
-  await packs.click()
+  await managePlanetPacks(page)
   await manager.getByRole('button', { name: 'Link allowances', exact: true }).click()
   const allowances = page.getByRole('dialog', { name: 'Link allowances', exact: true, includeHidden: true })
   await expect(allowances).toBeVisible()
@@ -308,11 +311,12 @@ test('Forward closes Link allowances before restoring the planner', async ({ pag
 
 test('Forward closes the map view menu without changing the map view', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: /^Custom planet packs(?: & add-ons)?$/ }).click()
+  await managePlanetPacks(page)
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: 'Use Stock + Kcalbeloh', exact: true }).click()
-  await launcher(page).click()
+  await confirmPackSwitch(page)
+  await openLegacyCommnet(page)
   await page.goBack()
   const view = page.getByRole('combobox', { name: 'Map view', exact: true })
   const selectedView = await view.innerText()
@@ -331,7 +335,8 @@ test('rapid repeated launch and close keep a single in-app history entry', async
   await page.goto('/')
   const originalLength = await page.evaluate(() => history.length)
   for (let iteration = 0; iteration < 3; iteration++) {
-    await launcher(page).evaluate(element => { element.click(); element.click() })
+    await openAbout(page)
+    await legacyCommnetLink(page).evaluate(element => { element.click(); element.click() })
     await expect(page).toHaveURL(/\/commnet$/)
     await dialog(page).getByRole('button', { name: 'Close relay planner', exact: true }).evaluate(element => { element.click(); element.click() })
     await expect(page).toHaveURL(/\/$/)

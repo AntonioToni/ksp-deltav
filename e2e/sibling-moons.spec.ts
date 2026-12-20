@@ -1,4 +1,5 @@
-import { setBreakdown } from './helpers/breakdownDisclosure'
+import { confirmPackSwitch, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
+import { restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { missionModeButton } from './helpers/missionMode'
 
@@ -15,7 +16,7 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', error => browserErrors.push(error.message))
   page.on('console', message => { if (message.type() === 'error') browserErrors.push(message.text()) })
   await page.goto('./')
-  await expect(button(page, 'Custom planet packs & add-ons')).toBeVisible()
+  await expect(button(page, 'Planetary system, planet packs & add-ons')).toBeVisible()
 })
 
 test.afterEach(() => {
@@ -73,6 +74,7 @@ test('budgets Mun–Minmus without a Kerbin parking stop and animates both direc
   await expect(row).toHaveCount(1)
   await expect(row).toContainText('Minmus low orbit')
   await expect(row).toHaveAttribute('data-budget-basis', 'model')
+  await restoreMissionControls(page)
   await missionModeButton(page, 'return-only').click()
   await expect(total(page)).toHaveText('330 m/s')
   await expect(sibling(page)).toHaveAttribute('data-edge-id', 'sibling:stock:minmus:orbit->stock:mun:orbit')
@@ -99,7 +101,7 @@ for (const example of [
   { pack: 'RSS', from: 'rss:io:orbit', to: 'rss:europa:orbit', budget: '2,547 m/s' },
 ]) {
   test(`uses a complete local transfer for ${example.from} → ${example.to}`, async ({ page }) => {
-    await button(page, example.pack).click()
+    await switchBaseSystem(page, example.pack)
     await plan(page, example.from, example.to)
     await expect(total(page)).toHaveText(example.budget)
     await expect(selected(page)).toHaveCount(1)
@@ -123,6 +125,7 @@ test('continues an arriving planetary mission between moons without an extra par
   await expect(page.getByTestId('stage-total')).toHaveText('3,890 m/s')
   await button(page, 'Next stage').click()
   await expect(page.getByTestId('stage-total')).toHaveText('1,176 m/s')
+  await restoreMissionControls(page)
   await missionModeButton(page, 'round-trip').click()
   // The legacy incoming Jool context survives the moon visits. Its reference
   // departure pays 2,780 m/s each for low capture and the raise back to high
@@ -136,13 +139,14 @@ test('continues an arriving planetary mission between moons without an extra par
 })
 
 test('retains inherited moon transfers in both Kcalbeloh all-systems views', async ({ page }) => {
-  await button(page, 'Custom planet packs & add-ons').click()
+  await managePlanetPacks(page)
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: 'Use Stock + Kcalbeloh', exact: true }).click()
+  await confirmPackSwitch(page)
   await plan(page, 'stock:mun:orbit', 'stock:minmus:orbit')
   for (const base of ['Stock', 'OPM']) {
-    if (base === 'OPM') await button(page, 'OPM').click()
+    if (base === 'OPM') await switchBaseSystem(page, 'OPM')
     await page.getByRole('combobox', { name: 'Map view', exact: true }).click()
     await page.getByRole('option', { name: 'All systems', exact: true }).click()
     await expect(total(page)).toHaveText('330 m/s')
@@ -154,14 +158,15 @@ test('retains inherited moon transfers in both Kcalbeloh all-systems views', asy
 
 test('identifies remaining reference parking stops and keeps co-orbital exclusions explicit', async ({ page }) => {
   await plan(page, 'stock:mun:orbit', 'stock:ike:orbit')
-  await expect(page.getByTestId('route-status')).toContainText('Map route via Kerbin low orbit')
+  await expect(page.getByTestId('route-status')).not.toContainText('Map route via')
   await button(page, 'Budget assumptions').click()
   const info = page.getByRole('dialog', { name: 'About these estimates', exact: true })
   await info.locator('summary').getByText('Estimate limitations', { exact: true }).click()
+  await expect(info.getByText(/Map route via Kerbin low orbit/)).toBeVisible()
   await expect(info.getByText(/other flight plans may avoid it/)).toBeVisible()
   await info.getByRole('button', { name: 'Close', exact: true }).click()
   await button(page, 'Clear route').click()
-  await button(page, 'OPM').click()
+  await switchBaseSystem(page, 'OPM')
   await plan(page, 'opm:polta:orbit', 'opm:priax:orbit')
   // The supplied parent route is used rather than an unrequested Wal visit.
   await expect(total(page)).toHaveText('1,884 m/s')

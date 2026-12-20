@@ -1,4 +1,4 @@
-import { breakdownDisclosure, setBreakdown } from './helpers/breakdownDisclosure'
+import { breakdownDisclosure, restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { stockPack } from '../src/data/stock'
 import { expectedMission, expectBreakdownPages } from './helpers/breakdownPages'
@@ -125,6 +125,7 @@ test('adds redundancy to the budget without changing the route or its maneuver c
   expect(await page.locator('[data-route-edge="true"]').evaluateAll(edges => edges.map(edge => edge.getAttribute('data-edge-id')).sort())).toEqual(routeEdges)
   await setBreakdown(page, true)
   await expect(breakdown(page).getByRole('listitem').first()).toContainText('3,400 m/s')
+  await restoreMissionControls(page)
   await page.getByRole('button', { name: 'Clear route', exact: true }).click()
   await expect(slider).toHaveAttribute('aria-valuenow', '20')
   await expect(page.getByTestId('route-total')).toHaveCount(0)
@@ -279,13 +280,15 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width)
 
-    // Pointer input must still reach the redundancy control while details are open.
+    // The dock accepts pointer and keyboard input after inspecting results.
+    await restoreMissionControls(page)
     await page.locator('.MuiSlider-root').click()
     await slider.press('Home')
     await expect(slider).toHaveAttribute('aria-valuenow', '0')
     await setBreakdown(page, false)
     await expect(list).toHaveCount(0)
     await setBreakdown(page, true)
+    await restoreMissionControls(page)
     await page.getByRole('button', { name: 'Clear route', exact: true }).click()
     await expect(breakdownDisclosure(page)).toHaveAttribute('aria-expanded', 'false')
   })
@@ -311,7 +314,8 @@ for (const viewport of [
     await assertFitsScreen(page)
     await setBreakdown(page, true)
     await expect(breakdown(page)).toBeVisible()
-    // Details may overlay part of the map, but must leave mission controls usable.
+    // Inspect the dock after leaving results on compact screens.
+    await restoreMissionControls(page)
     await assertOnScreen(page.getByRole('button', { name: 'Choose origin', exact: true }), page)
     await assertOnScreen(page.getByRole('button', { name: 'Choose destination', exact: true }), page)
     await assertOnScreen(page.getByRole('slider', { name: 'Delta-V reserve', exact: true }), page)

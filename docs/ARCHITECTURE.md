@@ -224,10 +224,100 @@ sampling effects. Returning remounts the view and recomputes its results.
 | `/bodies` | Read-only body selection, overview and characteristics | 16 |
 | `/commnet` | Crawlable compatibility entry with dialog, tabs and workspace links | 22 parity review |
 
-The interim header uses horizontal links, abbreviated on phones, and a
-workspace menu on narrow phones and in short landscape. The bottom navigation, sheets and
-responsive panels remain with 07. Live integration remains with 14–15
-and 20, subject to the #93 activation gates.
+## Responsive workspace layout (PR 07)
+
+The persistent shell groups the KSP Mission Planner brand, the five
+workspace anchors and the global planning actions. Anchors use native
+modifier clicks, browser history and `aria-current`. Network can use a
+short visual label while keeping its full accessible name, Network &
+Deployment. Every workspace offers the same planetary configuration menu.
+It identifies the complete active pack, offers quick changes between base
+systems, lists other built-in configurations and installed packs, and opens
+the pack manager. Quick base changes retain compatible add-ons and settings
+using the existing registry. Interactive switches preview the losses from the
+same reconciliation used to apply the switch. They ask for confirmation only
+when existing inputs would be discarded. Cancelling leaves the working plan and
+its revision intact. Crossing between the top and bottom navigation preserves
+focus on the equivalent workspace link.
+
+Plans stays visible. GitHub and About are direct icon actions from 1536 CSS
+px and use More at constrained widths. Landing & Capture stays in Mission.
+Network & Deployment and Signals are the primary communication workspaces.
+About links to the combined legacy planner at `/commnet`, preserving its
+dialog, direct-entry behavior and aliases.
+
+### Space and breakpoints
+
+- At 1000 CSS px, two 300 px panels can leave 400 px for the primary view.
+  The desktop navigation can take a second row at constrained widths
+  and sits beside the brand and global actions from 1200 px.
+- Below 1000 px, or up to 1279 px when height is at most 500 px, use
+  bottom navigation. At 320 px each destination has 64 px before insets.
+  The icon and label stack below 600 px. Short landscape uses inline
+  labels in a 44 px navigation row.
+- The primary view and desktop results occupy the full workspace row.
+  Bound the results column and the width of dense dock controls
+  separately. At 1920 × 1080 the Mission map keeps 1500 px beside
+  results. The previous row cap left the map 1095 px.
+- The shell uses dynamic viewport height and all four safe-area insets.
+  Navigation, actions and results headers remain reachable outside
+  scroll containers. At less than 410 px in the map and results row,
+  results take that row to keep controls reachable in short landscape.
+
+### Integration contract
+
+Use `WorkspaceLayout` with primary content as children. Configuration
+defaults to a collapsible left column and may instead use a bottom dock.
+Results are controlled by the consumer through `open` and `onChange`.
+Optional slots include local actions, compact summaries and lower
+content. Missing panels reserve no columns. Use independent collapse or
+expansion where it gives users useful control over space.
+
+Mission pins its bottom dock on desktop. On mobile, Setup collapses or
+restores the compact dock in one action. Maneuvers uses the dock's space
+and closing it restores the prior setup visibility. A compact budget is
+available when the dock is hidden. Results maintain their own scroll
+container and adapt pagination to the available space. Viewport changes
+keep the mounted map and camera, and the map fits uniformly to the
+available width and height. PR 08 will compare the desktop dock with a
+sidebar and review the chronological itinerary.
+
+Disclosures expose visibility and the controlled region. Escape and close
+return focus to the disclosure. Sheets are non-modal and leave pointer
+gestures to the map. Portal dialogs retain their own focus and Escape
+handling. Keep simple scrollers or different arrangements for workspaces
+whose content calls for them.
+
+### Shared visual conventions
+
+Use the existing dark surface tokens for the map, shell and panels. Use
+divider borders to show the boundaries of adjacent surfaces. Set tabular
+numerals for aligned costs and totals, and reserve prominent cyan for
+current destinations, primary actions and important totals. Indicate the
+selected destination, tab or segment with a restrained surface fill and
+foreground color. Reserve borders for structure, control outlines and
+keyboard focus. Omit decorative selection underlines. Keep labels
+short, use consistent 18–20 px action icons, and use compact spacing
+that leaves 44 px touch targets on mobile. Show a visible focus outline,
+and pair tooltips on abbreviated actions with accessible names. Keep
+frequently used controls in the workspace and put supporting actions in
+a menu or dialog. Use scrollable panels and progressive disclosure when
+their content benefits from them. Keep route descriptions off persistent
+action rows where the map already communicates the route. Retain source
+attribution, assumptions and actionable warnings in their relevant context.
+
+Keep display state transient. The planning lifecycle owns the store,
+incoming previews, installed packs and writes above these components.
+Replacement resets the presentation subtree. Mission keys its layout by
+pack and clears incompatible breakdown state on pack changes. No layout
+preferences enter plan snapshots, links or browser storage.
+
+`useVisualViewport` follows a reduced visual viewport at normal zoom,
+coalesces updates per animation frame and scrolls the focused field into
+view. Pinch zoom stays under browser control. Chromium viewport, inset
+and reduced-motion tests cannot establish physical keyboard behavior,
+iOS Safari toolbar changes or hardware cutout geometry. Check these on
+devices before release. See the [review gallery](assets/responsive-review/README.md).
 
 ## Approved v2 direction
 

@@ -1,3 +1,5 @@
+import { confirmPackSwitch, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
+import { openLegacyCommnet } from './helpers/about'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
@@ -23,10 +25,11 @@ async function choose(page: Page, label: string, name: string) {
 }
 
 async function selectAddOn(page: Page, name: string) {
-  await button(page, 'Custom planet packs & add-ons').click()
+  await managePlanetPacks(page)
   const manager = page.getByRole('dialog', { name: 'Planet packs' })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: `Use ${name}`, exact: true }).click()
+  await confirmPackSwitch(page)
 }
 
 test('reuses illustrated body controls across the planner and preserves their selections', async ({ page }) => {
@@ -36,7 +39,7 @@ test('reuses illustrated body controls across the planner and preserves their se
     if (request.resourceType() === 'image' && (path.includes('-portraits/') || /\/assets\/[^/]+\.png$/.test(path))) imageRequests.add(path)
   })
   await page.goto('./')
-  await button(page, 'CommNet relay planner').click()
+  await openLegacyCommnet(page)
   await portrait(field(page), 'kerbin')
   await expect.poll(() => field(page).locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
   expect([...imageRequests]).toEqual([expect.stringMatching(/\/kerbin(?:-[\w-]+)?\.png$/)])
@@ -80,8 +83,8 @@ test('reuses illustrated body controls across the planner and preserves their se
 
 test('orders OPM moons by their real parent and supports keyboard typeahead through the scrollable list', async ({ page }) => {
   await page.goto('./')
-  await button(page, 'OPM').click()
-  await button(page, 'CommNet relay planner').click()
+  await switchBaseSystem(page, 'OPM')
+  await openLegacyCommnet(page)
   await field(page).press('ArrowDown')
   await expect(option(page, 'Sarnus')).toHaveCount(1)
   await expect(option(page, 'Eeloo')).toHaveAccessibleDescription('Orbits Sarnus')
@@ -106,7 +109,7 @@ for (const pack of ['Stock + Kcalbeloh', 'OPM + Kcalbeloh']) {
   test(`groups ${pack} without exposing stars as options and uses the correct imagery`, async ({ page }) => {
     await page.goto('./')
     await selectAddOn(page, pack)
-    await button(page, 'CommNet relay planner').click()
+    await openLegacyCommnet(page)
     await field(page).click()
     const heading = list(page).locator('li[role="presentation"]').filter({ hasText: /^Sunorc$/ })
     await expect(heading).toBeVisible()
@@ -127,8 +130,8 @@ for (const pack of ['Stock + Kcalbeloh', 'OPM + Kcalbeloh']) {
 
 test('keeps RSS dropdowns within narrow, landscape, and ultrawide viewports', async ({ page }) => {
   await page.goto('./')
-  await button(page, 'RSS').click()
-  await button(page, 'CommNet relay planner').click()
+  await switchBaseSystem(page, 'RSS')
+  await openLegacyCommnet(page)
   await tab(page, 'Signals').click()
   for (const [width, height] of [[320, 700], [740, 360], [2560, 1000]]) {
     await page.setViewportSize({ width, height })
@@ -159,14 +162,15 @@ test('wraps long custom body names and keeps color fallbacks without exposing th
   pack.bodies.find((body: { id: string }) => body.id === 'example:pebble').name = name
   await page.setViewportSize({ width: 320, height: 700 })
   await page.goto('./')
-  await button(page, 'Custom planet packs & add-ons').click()
+  await managePlanetPacks(page)
   const manager = page.getByRole('dialog', { name: 'Planet packs' })
   await manager.getByRole('tab', { name: 'Custom packs', exact: true }).click()
   await manager.getByLabel('Import planet pack', { exact: true }).setInputFiles({
     name: 'custom-bodies.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)),
   })
   await manager.getByRole('button', { name: `Use ${pack.name}`, exact: true }).click()
-  await button(page, 'CommNet relay planner').click()
+  await confirmPackSwitch(page)
+  await openLegacyCommnet(page)
   await tab(page, 'Signals').click()
   await planner(page).getByRole('button', { name: 'Advanced', exact: true }).click()
   await choose(page, 'Signal geometry', 'Circular reference orbits')

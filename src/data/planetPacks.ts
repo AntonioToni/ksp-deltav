@@ -4,7 +4,7 @@ import { stockPack } from './stock'
 import { rssPack } from './rss'
 import { stockKcalbelohPack, opmKcalbelohPack, stockKcalbelohNoWormholesPack, opmKcalbelohNoWormholesPack } from './kcalbeloh'
 
-/** Compact base-system buttons; add-on configurations are selected in the manager. */
+/** The base systems offered in the application configuration menu. */
 export const primaryPlanetPacks: readonly PlanetPack[] = [stockPack, opmPack, rssPack]
 
 export interface BuiltInConfiguration {

@@ -10,3 +10,8 @@ export async function setBreakdown(page: Page, open: boolean) {
   }
   await expect(disclosure).toHaveAttribute('aria-expanded', String(open))
 }
+
+// Compact Mission temporarily gives the configuration space to results.
+export async function restoreMissionControls(page: Page) {
+  if (await page.locator('[data-configuration]').isHidden()) await setBreakdown(page, false)
+}

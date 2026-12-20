@@ -1,3 +1,4 @@
+import { switchBaseSystem } from './helpers/planetarySystem'
 import { expect, test, type Page } from '@playwright/test'
 
 const node = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
@@ -20,7 +21,7 @@ async function pageFits(page: Page) {
 for (const pack of ['Stock', 'OPM', 'RSS']) {
   test(`keeps ${pack} map nodes at a comfortable size on large and ultrawide monitors`, async ({ page }) => {
     await page.goto('./')
-    await page.getByRole('button', { name: pack, exact: true }).click()
+    await switchBaseSystem(page, pack)
     for (const viewport of [
       { width: 2560, height: 1440 }, { width: 3440, height: 1440 },
       { width: 5120, height: 1440 }, { width: 5120, height: 2160 },

@@ -1,3 +1,5 @@
+import { confirmPackSwitch, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
+import { aboutEntry, openLegacyCommnet } from './helpers/about'
 import { preferAdvancedRelayMode } from './helpers/relayMode'
 import { chooseSignalAntennaOption, openSignalSimulation, selectCircularSignalReference } from './helpers/signalGeometry'
 import { readFile } from 'node:fs/promises'
@@ -26,7 +28,7 @@ test.beforeEach(async ({ page }) => {
   page.on('console', message => { if (message.type() === 'error') browserErrors.push(message.text()) })
   await preferAdvancedRelayMode(page)
   await page.goto('./')
-  await expect(button(page, 'CommNet relay planner')).toBeVisible()
+  await expect(aboutEntry(page)).toBeVisible()
 })
 
 test.afterEach(() => {
@@ -34,7 +36,7 @@ test.afterEach(() => {
 })
 
 async function openSignals(page: Page) {
-  await button(page, 'CommNet relay planner').click()
+  await openLegacyCommnet(page)
   await expect(planner(page)).toBeVisible()
   await section(page, 'Signals')
   await expect(signal(page)).toBeVisible()
@@ -84,10 +86,11 @@ async function onScreen(locator: Locator, page: Page) {
 }
 
 async function configuration(page: Page, name: string) {
-  await button(page, 'Custom planet packs & add-ons').click()
+  await managePlanetPacks(page)
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Add-ons', exact: true }).click()
   await manager.getByRole('button', { name: `Use ${name}`, exact: true }).click()
+  await confirmPackSwitch(page)
   await expect(manager).not.toBeVisible()
 }
 
@@ -272,7 +275,7 @@ test('preserves a direct-only loadout and reports an incompatible receiver after
 })
 
 test('applies RSS vessel scaling and the conditional DSN patch without scaling custom powers', async ({ page }) => {
-  await button(page, 'RSS').click()
+  await switchBaseSystem(page, 'RSS')
   await openSignals(page)
   await expect(combo(page, 'Planet A')).toHaveText('Earth')
   await expect(combo(page, 'Planet B')).toHaveText('Mars')
@@ -303,7 +306,7 @@ test('keeps OPM reparenting correct and starts fresh Signals state after a pack 
   await choose(page, 'Antenna A', 'Custom power')
   await field(page, 'Power A').fill('123456789')
   await closePlanner(page)
-  await button(page, 'OPM').click()
+  await switchBaseSystem(page, 'OPM')
   await openSignals(page)
   await expect(phase(page)).toHaveAttribute('aria-valuenow', '90')
   await expect(combo(page, 'Antenna A')).toHaveText('RA-100')
@@ -353,11 +356,12 @@ for (const pack of ['Stock + Kcalbeloh', 'OPM + Kcalbeloh']) {
 
 test('requires user-supplied signal geometry for an unfamiliar imported system', async ({ page }) => {
   const pack = JSON.parse(await readFile('docs/examples/custom-pack.json', 'utf8')) as { name: string }
-  await button(page, 'Custom planet packs & add-ons').click()
+  await managePlanetPacks(page)
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await manager.getByRole('tab', { name: 'Custom packs', exact: true }).click()
   await manager.getByLabel('Import planet pack', { exact: true }).setInputFiles({ name: 'manual-signals.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(pack)) })
   await manager.getByRole('button', { name: `Use ${pack.name}`, exact: true }).click()
+  await confirmPackSwitch(page)
   await openSignals(page)
   await expect(combo(page, 'Signal geometry')).toHaveText('Manual orbits')
   await expect(field(page, 'Orbit radius A')).toHaveValue('')
@@ -385,7 +389,7 @@ test('preserves mission and local relay inputs across Signals tabs and reopening
   await reserve.focus()
   for (let index = 0; index < 4; index++) await reserve.press('ArrowRight')
   await expect(page.getByTestId('route-total')).toHaveText('8,208 m/s')
-  await button(page, 'CommNet relay planner').click()
+  await openLegacyCommnet(page)
   await choose(page, 'Relay body', 'Kerbin')
   await field(page, 'Orbit altitude').fill('900')
   await section(page, 'Signals')
@@ -408,14 +412,14 @@ test('preserves mission and local relay inputs across Signals tabs and reopening
   await closePlanner(page)
   await expect(page.getByTestId('route-total')).toHaveText('8,208 m/s')
   await expect(missionModeButton(page, 'round-trip')).toHaveAttribute('aria-pressed', 'true')
-  await button(page, 'CommNet relay planner').focus()
-  await button(page, 'CommNet relay planner').press('Enter')
+
+  await openLegacyCommnet(page, 'keyboard')
   await expect(planner(page).getByRole('tab', { name: 'Signals', exact: true })).toHaveAttribute('aria-selected', 'true')
   await expect(field(page, 'Power A')).toHaveValue('100,000,000,000')
   await expect(metric(page, 'signal-range')).toHaveText('200 Gm')
   await page.keyboard.press('Escape')
   await expect(planner(page)).not.toBeVisible()
-  await expect(button(page, 'CommNet relay planner')).toBeFocused()
+  await expect(aboutEntry(page)).toBeFocused()
 })
 
 for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }, { width: 2560, height: 1440 }]) {

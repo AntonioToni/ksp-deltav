@@ -1,4 +1,5 @@
-import { setBreakdown } from './helpers/breakdownDisclosure'
+import { confirmPackSwitch, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
+import { restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { expect, test, type Page } from '@playwright/test'
 import { stockPack } from '../src/data/stock'
 import { missionModeButton } from './helpers/missionMode'
@@ -67,9 +68,11 @@ test('defaults only Kerbin landing to atmospheric re-entry and keeps launch and 
   await expect(rows(page).filter({ hasText: 'Kerbin low orbit' })).toContainText('860 m/s')
   await expect(rows(page).last()).toContainText('0 m/s')
   await expect(rows(page).last()).toHaveAttribute('data-budget-basis', 'ideal')
+  await restoreMissionControls(page)
   await missionModeButton(page, 'round-trip').click()
   await expect(total(page)).toHaveText('6,840 m/s')
 
+  await restoreMissionControls(page)
   await button(page, 'Clear route').click()
   await expect(missionModeButton(page, 'round-trip')).toHaveAttribute('aria-pressed', 'true')
   await missionModeButton(page, 'one-way').click()
@@ -104,9 +107,9 @@ test('distinguishes the default assumption from manual zero and keeps a landing 
   await chooseLandingMethod(page, 'Kerbin', 'reference')
   await apply(page)
   await expect(total(page)).toHaveText('3,400 m/s')
-  await button(page, 'OPM').click()
+  await switchBaseSystem(page, 'OPM')
   await expect(total(page)).toHaveText('3,400 m/s')
-  await button(page, 'Stock').click()
+  await switchBaseSystem(page, 'Stock')
   await expect(total(page)).toHaveText('3,400 m/s')
   await editAtmosphere(page)
   await expect(landingMethod(page, 'reference')).toBeChecked()
@@ -125,29 +128,31 @@ test('distinguishes the default assumption from manual zero and keeps a landing 
 
 test('keeps the default in built-in Kerbin configurations without applying it to RSS or imported packs', async ({ page }) => {
   await plan(page, 'stock:kerbin:orbit', 'stock:kerbin:surface')
-  await button(page, 'OPM').click()
+  await switchBaseSystem(page, 'OPM')
   await expect(total(page)).toHaveText('0 m/s')
   for (const configuration of ['Stock + Kcalbeloh', 'OPM + Kcalbeloh']) {
-    await button(page, 'Custom planet packs & add-ons').click()
+    await managePlanetPacks(page)
     await manager(page).getByRole('tab', { name: 'Add-ons', exact: true }).click()
     await manager(page).getByRole('button', { name: `Use ${configuration}`, exact: true }).click()
+    await confirmPackSwitch(page)
     await expect(total(page)).toHaveText('0 m/s')
   }
-  await button(page, 'RSS').click()
+  await switchBaseSystem(page, 'RSS')
   await expect(button(page, 'Landing & Capture')).toHaveAttribute('data-assistance-state', 'off')
   await plan(page, 'rss:earth:orbit', 'rss:earth:surface')
   await expect(total(page)).toHaveText('9,000 m/s')
 
-  await button(page, 'Stock').click()
+  await switchBaseSystem(page, 'Stock')
   await plan(page, 'stock:kerbin:orbit', 'stock:kerbin:surface')
   await expect(total(page)).toHaveText('0 m/s')
   const custom = { ...stockPack, id: 'custom:kerbin-reference', name: 'Imported Kerbin reference' }
-  await button(page, 'Custom planet packs & add-ons').click()
+  await managePlanetPacks(page)
   await manager(page).getByRole('tab', { name: 'Custom packs', exact: true }).click()
   await manager(page).getByLabel('Import planet pack', { exact: true }).setInputFiles({
     name: 'kerbin-reference.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(custom)),
   })
   await manager(page).getByRole('button', { name: `Use ${custom.name}`, exact: true }).click()
+  await confirmPackSwitch(page)
   await expect(total(page)).toHaveText('3,400 m/s')
   await expect(button(page, 'Landing & Capture')).toHaveAttribute('data-assistance-state', 'off')
   await editAtmosphere(page)

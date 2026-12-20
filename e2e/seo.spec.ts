@@ -1,3 +1,4 @@
+import { aboutEntry } from './helpers/about'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Browser, type Page } from '@playwright/test'
@@ -223,7 +224,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }
       if (new URL(request.url()).pathname.endsWith('/social-preview.png')) socialRequests.push(request.url())
     })
     await page.goto('./')
-    await expect(page.getByRole('button', { name: 'CommNet relay planner', exact: true })).toBeVisible()
+    await expect(aboutEntry(page)).toBeVisible()
     await expect(page.locator('#root > main')).toHaveCount(0)
     await expect(page.locator('h1')).toHaveCount(1)
     await expect(page.getByRole('heading', { name: 'KSP Mission Planner', exact: true })).toBeVisible()
