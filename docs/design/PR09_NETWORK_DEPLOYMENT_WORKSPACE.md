@@ -1,6 +1,6 @@
 # PR 09A — Network & Deployment workspace design
 
-The maintainer approved the three-column workspace, shared Setup, Network results hierarchy and four compact views. The refined prototype opens both diagrams when the center has room, stacks them at typical desktop widths and places them side by side on wider centers. Deployment remains independently collapsible.
+The final PR 09A direction keeps Setup on the left and Network Results on the right, with Relay geometry and Deployment stacked at every desktop size. Both cards are present. Deployment details are disclosed within the second card. Phones and narrow tablets retain the four approved compact views.
 
 [Rendered review gallery](../assets/network-deployment-review/README.md) · [Prototype instructions](pr09-prototype/README.md)
 
@@ -14,22 +14,22 @@ Planning context comes from the merged Mission shell and current [roadmap](../V2
 
 | Region | Recommended behavior |
 | --- | --- |
-| Desktop Setup | Independently scrollable and collapsible. Keep body, radio profile, orbit altitude, relay count, relay antenna and surface-client antenna together. Retain Basic and Advanced. Advanced adds grouped radio, DSN and Kerbalism controls when applicable. Body data opens within Setup with a clear way back, using the existing body inputs, references and guidance. |
+| Desktop Setup | Visible and independently scrollable. Keep body, radio profile, orbit altitude, relay count, relay antenna and surface-client antenna together. Retain Basic and Advanced. Advanced adds grouped radio, DSN and Kerbalism controls when applicable. Body data opens within Setup with a clear way back, using the existing body inputs, references and guidance. |
 | Desktop center | Keep the technical relay diagram primary, including the example craft, reachability arcs, neighbor links, link legend and Rotate relays. Keep title, diagram and legend in a consistent frame as values change. Use existing line styles, colors and descriptions. |
-| Desktop Results | Independently scrollable and collapsible. Put local equatorial coverage, neighbor connectivity, worst rotational surface link and relevant science rate first. Keep spacing, period, current link, best case, model limitations and sources underneath. Preserve warnings and their remediation. |
-| Desktop Deployment | Collapsible within the center. Carrier configuration and feasibility stay beside or below its diagram. Shared orbit inputs remain in Setup. |
+| Desktop Results | Visible and independently scrollable. Put local equatorial coverage, neighbor connectivity, worst rotational surface link and relevant science rate first. Keep spacing, period, current link, best case, model limitations and sources underneath. Preserve warnings and their remediation. |
+| Desktop Deployment | Second card in the center. Carrier configuration, feasibility, essential values and the details control sit beside the diagram when there is room and below it on compact layouts. Shared orbit inputs remain in Setup. |
 | Phone and narrow tablet | Keep the global header and five destinations. A four-button view bar exposes Network, Setup, Results and Deployment, with local equatorial coverage or an unavailable/incomplete message. Start on Network. Give the active view full width and one scroll region. Return from Deployment to the previous view, restoring prior focus and useful scroll position. |
 | Short landscape | Keep the same view bar and shell. Fit the relay diagram vertically with the legend alongside at suitable widths. Let form and release details scroll within their view. Use labeled controls so gestures are optional. |
 
-The prototype follows the shared compact thresholds. At 768 × 1024 it shows a single view. At 1024 × 768 the side panels reappear and Deployment starts collapsed. Both collapsed desktop panels and the mobile view switch are local presentation choices. For production, keep manual input and diagram rotation across view changes, move focus into a view when appropriate, and return it to the originating control when a panel or dialog closes. Keep disclosure state and focus predictable when crossing the responsive breakpoint. Target 44 px for primary touch actions, retain visible focus and support reduced motion, safe areas and keyboard opening at narrow widths.
+The prototype follows the shared compact thresholds. At 768 × 1024 it shows a single view. At 1024 × 768 the two side panels reappear and the center can scroll. Compact views preserve the active draft, rotation and per-view scroll position and restore focus on return. Keep predictable focus when crossing a responsive breakpoint and retain safe areas, reduced-motion support and visible keyboard focus in production.
 
-### Combined desktop visualization
+### Final desktop visualization
 
-- Open Deployment by default when the center measures at least **680 × 730 CSS px**. Stack both diagrams from the top. At 1440 × 900 this keeps each diagram and its labels readable without stretching the Network graphic across the full height.
-- Use side by side at **1160 × 740 CSS px** or more in the center. At 1920 × 1080 it puts both geometries on the same scan line with room for their legends. The stacked comparison gives each diagram more horizontal space and places the carrier controls closer to its legend, at the cost of more vertical travel. At 2560 × 1440 the side-by-side treatment uses the wider center and leaves room for Deployment details to expand. Measurements are for the available center **after** subtracting open side panels.
-- At 1280 × 720, start with Network and open Deployment on demand. The diagrams stack at readable sizes and the center scrolls independently while Setup and Results stay in place. Explicit open/close choices survive viewport changes during the session.
-- Replace the repeated workspace title with a slim row of labeled Show/Hide controls. Setup and Results keep their own independently scrollable panels. The controls remain in the row when a panel closes. Escape from Deployment closes it and restores focus to its control.
-- Keep carrier direction, feasibility and limits, and release timing for a clear orbit near the Deployment diagram. In side-by-side mode, also show estimated carrier injection and circularization costs. Expand **Deployment details** for apsides, modeled burns, release instructions and the field guide. A plan that is blocked, marginal, unchecked or incomplete omits the actionable timing summary. Existing calculated values and guidance remain available where the model supplies them; the ordered release instructions still require a clear orbit.
+- Stack two aligned cards with matching surfaces, padding and heading treatment, and a 16 px gap. The global navbar identifies the workspace and the Setup selector and diagrams identify the body. The earlier collapse toolbar, standalone body heading, horizontal rule and side-by-side treatments are retired.
+- Size the graphs from the height of the desktop center panel, with lower bounds for readability and upper bounds for tall displays. Cap the stack width on ultrawide desktops. The 1280 × 720 layout scrolls within the center with Setup and Results still independently accessible.
+- Keep carrier direction, concise success status or an explicit warning, release interval, total deployment time, carrier injection and circularization per relay visible for a feasible plan. Label each burn's direction. Blocked, marginal, unchecked and incomplete plans omit those timing and burn values. Keep physical diagnostics, guidance and the open details control accessible.
+- Expand **Deployment details** for target and carrier periods, resonance ratio, apsides, semi-major axis, clearance and sphere of influence as available, plus the ordered maneuvers and release sequence, assumptions and sources. Deployment burns remain separate from Mission totals.
+- Give selected antenna names more field width or room to wrap, with the existing full accessible description and picker. A future optional recommendation entry can sit with the orbit and relay-count inputs after PR 10–11.
 
 ## Capability and state inventory
 
@@ -47,7 +47,7 @@ The prototype follows the shared compact thresholds. At 768 × 1024 it shows a s
 | Deployment burns, release timing and guidance | Preserve the injection and per-relay circularization maneuvers and directions, ordered instructions, release interval and elapsed time through the last release. The first release is the planner's time origin. Keep the source/help and carrier diagram. Deployment costs stay independent of Mission totals. |
 | Invalid, incomplete, incompatible or unavailable inputs | Keep the precise diagnostic beside its output or editor. Show an actionable path to the failing field while preserving what the user typed. Keep the existing notice when Advanced settings are active in Basic mode. Retain valid Network readings when only the carrier is infeasible. A blocked or incomplete Deployment cannot show a stale schedule. Compatibility between configurations still belongs to the existing global switch flow. |
 
-Shared and derived components come from `RelayPlannerDialog`, including `RelayDiagram`, `NetworkOverview`, `NetworkLinkPerformance`, `RelayNetworkAssumptions`, `DeploymentDiagram`, `DeploymentValidity`, `DeploymentPlan`, `DeploymentInstructions` and the existing antenna/body/dialog primitives. The prototype presents these actual components in a disposable copy. It establishes panel composition and reading order. Its spacing and presentation copy remain reviewable.
+Shared and derived components come from `RelayPlannerDialog`, including `RelayDiagram`, `NetworkOverview`, `NetworkLinkPerformance`, `RelayNetworkAssumptions`, `DeploymentDiagram`, `DeploymentValidity`, `DeploymentInstructions` and the existing antenna/body/dialog primitives. The prototype presents these actual components in a disposable copy. It establishes panel composition and reading order. Its spacing and presentation copy remain reviewable.
 
 ## PR 09B integration and parity
 
@@ -72,8 +72,6 @@ The 1440 × 900 comparison uses Stock Kerbin, four relays, a 600 km circular tar
 
 The matched Probes Before Crew + Kerbalism run used a four-antenna relay array. Both layouts displayed 6.643 kB/s neighbor rate and 2.611 kB/s worst rotational surface rate. Tekto in OPM used the reviewed body preset. The imported Haven example pack exercised the manual form and blocked release state with missing physical parameters. Its sample bodies are synthetic, so that capture is evidence of input handling only.
 
-## Decisions for maintainer review
+## Final maintainer review
 
-Approve the measured desktop breakpoints, the compact secondary control row, and the Deployment summary with modeled burns previewed when the diagrams are side by side. Review wide and short desktop comparisons first. The approved Setup, Results, body references and four compact views carry forward.
-
-The isolated Chromium checks cover both desktop arrangements, keyboard disclosure, independent scrolling, compact view changes and retained rotation. PR 09B still needs full persistence and accessibility verification, extreme body and orbit data, focus behavior across viewport changes, and responsive warning cases. See the [refinement gallery](../assets/network-deployment-review/README.md#combined-desktop-refinement) for the matched captures and measured center dimensions.
+Review the [matched before-and-after captures](../assets/network-deployment-review/README.md#final-stacked-refinement), including the short desktop and blocked Deployment. PR 09B still needs full persistence and accessibility verification, extreme body and orbit data, focus behavior across viewport changes, and responsive warning cases. Any shared layout extension should be opt-in so the other workspaces keep their existing behavior.

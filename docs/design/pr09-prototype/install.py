@@ -43,28 +43,34 @@ body_reference = between('<RelayBodyOverview', '        </Box>', body)
 body_characteristics = between('<RelayBodyCharacteristics', '        </Box>', body)
 body_help = between('<RelayBodyHelp', '        </Box>', body)
 modals = between('{customEdit && <CustomAntennaDialog', '  </>', body)
-diagram_sx = """{{...commNetPanel, '& figure > svg': {
-  '[data-center-layout="network"] &': { height: 'clamp(245px, 33dvh, 360px)', maxHeight: 'none' },
-  '[data-center-layout="stacked"] &': { height: 205 },
-  '[data-center-layout="beside"] &': { height: 'clamp(240px, 32dvh, 355px)', maxHeight: 'none' },
-}, '@media (orientation: landscape) and (max-height: 500px) and (max-width: 1279px)': {
-  p: 1, '& figure': { alignItems: 'start' },
-  '& figure > svg': { height: 'clamp(100px, 29dvh, 150px)' },
-  '& figure > figcaption > .MuiStack-root': { flexDirection: 'row', flexWrap: 'wrap', gap: .75 },
-}}}"""
-carrier_diagram_sx = """{{...commNetPanel, '[data-center-layout="beside"] & svg': {
-  height: 'clamp(265px, 31dvh, 400px)', maxHeight: 'none',
-}}}"""
-burn_preview_sx = """{{display:'none', '[data-center-layout="beside"] &': { display:'grid',
-  gridTemplateColumns:'repeat(2,minmax(0,1fr))', gap:1, fontVariantNumeric:'tabular-nums',
-  '& dt':{...commNetType.caption,color:'text.secondary'}, '& dd':{m:0,overflowWrap:'anywhere'},
-}, m:0}}"""
-deployment_sx = """{{display:'grid', gap: 1.25, alignItems:'start',
-  gridTemplateColumns:'minmax(0, 1fr)',
+# Central sizing uses the available scroll panel, independent of plan data.
+diagram_sx = """{{...commNetPanel,
   '[data-center-layout="stacked"] &': {
-    '@container (min-width: 660px)': { gridTemplateColumns:'minmax(0, 1.45fr) minmax(0, 1fr)' },
+    minBlockSize: 'calc(clamp(185px, 25cqh, 355px) + 52px)',
+    '& figure > svg': { height: 'clamp(185px, 25cqh, 355px)', maxHeight: 'none' },
+  },
+  '@media (orientation: landscape) and (max-height: 500px) and (max-width: 1279px)': {
+    p: 1, '& figure': { alignItems: 'start' },
+    '& figure > svg': { height: 'clamp(100px, 29dvh, 150px)' },
+    '& figure > figcaption > .MuiStack-root': { flexDirection: 'row', flexWrap: 'wrap', gap: .75 },
   },
 }}"""
+deployment_sx = """{{display:'grid', gap: 1.5, alignItems:'center',
+  gridTemplateColumns:'minmax(0, 1fr)',
+  '&:has(details[open])': { alignItems:'start' },
+  '@container review-center (min-width: 620px)': {
+    gridTemplateColumns:'minmax(0, 1.5fr) minmax(0, 1fr)',
+    '& figure > svg': { height:'clamp(205px, 29cqh, 415px)', maxHeight:'none' },
+  },
+}}"""
+readout_sx = """{{m:0, display:'grid', gridTemplateColumns:'repeat(2,minmax(0,1fr))', gap:1,
+  fontVariantNumeric:'tabular-nums',
+  '& dt':{...commNetType.caption,color:'text.secondary'},
+  '& dd':{m:0,color:'primary.light',fontWeight:700,overflowWrap:'anywhere'},
+  '& dd span':{display:'block',...commNetType.caption,color:'text.secondary'},
+}}"""
+# Keep the existing picker and description, giving long selected names more horizontal room.
+setup = setup.replace('min(100%, 136px)', 'min(100%, 154px)')
 block = f'''  if (designReview && body) return <>
     <NetworkReviewLayout initialSetup={{tab === 'body'}} summary={{success ? (input.hasSurface ? `Local equatorial coverage · ${{coverage}}` : 'Surface coverage unavailable') : 'Network needs valid inputs'}}
       setup={{<Stack spacing={{1.5}} data-review-setup>
@@ -83,10 +89,9 @@ block = f'''  if (designReview && body) return <>
           {{advanced && <Stack spacing={{1}} sx={{{{'& .MuiOutlinedInput-root': {{minWidth:0}}, '& .MuiBox-root > .MuiFormControl-root': {{minWidth:0}}}}}}>{advanced}</Stack>}}
         </>}}
       </Stack>}}
-      network={{<Stack spacing={{1}} sx={{{{minWidth:0}}}}>
-        <Typography sx={{{{fontSize:18,fontWeight:700}}}}>{{body.name}}</Typography>
-        {{success ? <Box sx={diagram_sx}>{diagram}</Box> : networkError}}
-      </Stack>}}
+      network={{<Box data-review-card="relay" sx={diagram_sx}>
+        {{success ? {diagram} : <Stack spacing={{1}}><CommNetSection>Relay geometry</CommNetSection>{{networkError}}</Stack>}}
+      </Box>}}
       results={{<Stack spacing={{1.25}}>
         <Typography component="h3" sx={{{{fontSize:16,fontWeight:700}}}}>Network results</Typography>
         {{!dsnSettingsValid && <DsnModifierWarning onEdit={{!advanced ? () => openAdvanced('network') : undefined}} />}}
@@ -99,34 +104,41 @@ block = f'''  if (designReview && body) return <>
         </> : networkError}}
         {assumptions}
       </Stack>}}
-      deployment={{<Stack spacing={{1.25}}>
-        <Typography component="h3" sx={{{{fontSize:16,fontWeight:700}}}}>Deployment</Typography>
+      deployment={{<Stack data-review-card="deployment" spacing={{1}} sx={{commNetPanel}}>
+        <CommNetSection>Deployment</CommNetSection>
         <Box sx={deployment_sx}>
           <Box sx={{{{minWidth:0}}}}>
-            {{success && deploymentValues && <Box sx={carrier_diagram_sx}><DeploymentDiagram input={{input}} result={{success}} bodyName={{body.name}} bodyColor={{body.color}} /></Box>}}
+            {{success && deploymentValues && <DeploymentDiagram input={{input}} result={{success}} bodyName={{body.name}} bodyColor={{body.color}} />}}
           </Box>
           <Stack spacing={{1.25}} sx={{{{minWidth:0}}}}>
             {carrier}
             {{advanced && {clearance}}}
-            {{success && deploymentValues ? <>
-              <DeploymentValidity plan={{success.deployment}} clearance={{!advanced ? distance(input.safetyMarginM) : undefined}} />
-              {{success.deployment.status === 'clear' && <Box component="dl" sx={{{{m:0,display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:1,fontVariantNumeric:'tabular-nums','& dt':{{...commNetType.caption,color:'text.secondary'}},'& dd':{{m:0,color:'primary.light',fontWeight:700,overflowWrap:'anywhere'}}}}}}>
+            {{success && deploymentValues ? success.deployment.status === 'clear' ? <>
+              <Typography data-testid="relay-deployment-status" sx={{{{...commNetType.secondary,color:'success.light'}}}}>Orbit fits entered limits</Typography>
+              <Box component="dl" sx={readout_sx}>
                 <Box><dt>Release interval</dt><dd data-testid="relay-release-interval">{{deploymentValues.interval}}</dd></Box>
                 <Box><dt>Total deployment time</dt><dd data-testid="relay-deployment-duration">{{deploymentValues.total}}</dd></Box>
-              </Box>}}
-              {{success.deployment.status === 'clear' && <Box component="dl" sx={burn_preview_sx}>
-                <Box><dt>Carrier injection</dt><dd>{{deploymentValues.injection}}</dd></Box>
-                <Box><dt>Circularization per relay</dt><dd>{{deploymentValues.circularization}}</dd></Box>
-              </Box>}}
-            </> : {blocked}}}
-          </Stack>
-        </Box>
-        <Box component="details" sx={{{{minWidth:0,'& > summary':{{cursor:'pointer',minHeight:44,alignContent:'center',color:'primary.light',fontWeight:700}},'&[open] > summary':{{mb:1}}}}}}>
-          <summary>Deployment details</summary>
-          <Stack spacing={{1.25}}>
-            {{success && deploymentValues && <DeploymentPlan values={{deploymentValues}} includeTiming={{false}} />}}
-            {release}
-            <DeploymentFieldGuide source={{source}} />
+                <Box><dt>Carrier injection</dt><dd><output data-testid="relay-injection">{{deploymentValues.injection}}</output><span>{{deploymentMode === 'lower' ? 'Retrograde' : 'Prograde'}}</span></dd></Box>
+                <Box><dt>Circularization per relay</dt><dd><output data-testid="relay-circularization">{{deploymentValues.circularization}}</output><span>{{deploymentMode === 'lower' ? 'Prograde' : 'Retrograde'}}</span></dd></Box>
+              </Box>
+            </> : <DeploymentValidity plan={{success.deployment}} clearance={{distance(input.safetyMarginM)}} /> : {blocked}}}
+            <Box component="details" sx={{{{minWidth:0,'& > summary':{{cursor:'pointer',minHeight:44,alignContent:'center',color:'primary.light',fontWeight:700}},'&[open] > summary':{{mb:1}}}}}}>
+              <summary>Deployment details</summary>
+              <Stack spacing={{1.25}}>
+                {{success && deploymentValues && <Box component="dl" sx={readout_sx}>
+                  <Box><dt>Target period</dt><dd>{{duration(success.orbitalPeriodS)}}</dd></Box>
+                  <Box><dt>Carrier period</dt><dd>{{duration(success.deployment.carrierPeriodS)}}</dd></Box>
+                  <Box><dt>Periapsis altitude</dt><dd data-testid="relay-periapsis">{{deploymentValues.periapsis}}</dd></Box>
+                  <Box><dt>Apoapsis altitude</dt><dd data-testid="relay-apoapsis">{{deploymentValues.apoapsis}}</dd></Box>
+                  <Box><dt>Carrier semi-major axis</dt><dd>{{distance(success.deployment.semiMajorAxisM)}}</dd></Box>
+                  <Box><dt>Carrier / target period ratio</dt><dd>{{(success.deployment.carrierPeriodS / success.orbitalPeriodS).toLocaleString(undefined, {{maximumFractionDigits:4}})}}</dd></Box>
+                  <Box><dt>Clearance margin</dt><dd>{{distance(input.safetyMarginM)}}</dd></Box>
+                  <Box><dt>Sphere of influence</dt><dd>{{input.body.sphereOfInfluenceM === undefined ? 'Unchecked' : distance(input.body.sphereOfInfluenceM)}}</dd></Box>
+                </Box>}}
+                {release}
+                <DeploymentFieldGuide source={{source}} />
+              </Stack>
+            </Box>
           </Stack>
         </Box>
       </Stack>}}
@@ -139,17 +151,12 @@ source = source.replace("import { routeLink }", "import NetworkReviewLayout from
 source = source.replace('  const deploymentValues = tab', "  const designReview = !onClose && new URLSearchParams(location.search).get('review') === 'combined'\n  const deploymentValues = (tab", 1).replace("=== 'deployment' && success ? {", "=== 'deployment' || designReview) && success ? {", 1)
 insert = source.index("  if (!body && !onClose)")
 source = source[:insert] + block + source[insert:]
+source = source.replace(
+    '<Box component="span" aria-description={selectedName}>{compactName}</Box>',
+    '<Box component="span" aria-description={selectedName} sx={designReview ? {whiteSpace:"normal",overflowWrap:"anywhere"} : undefined}>{compactName}</Box>',
+    1,
+)
 path.write_text(source)
 shutil.copyfile(assets / 'NetworkReviewLayout.tsx', root / 'src/components/NetworkReviewLayout.tsx')
 path = root / 'src/workspaces/Network.tsx'
 path.write_text(path.read_text().replace('maxWidth: 1200', "maxWidth: new URLSearchParams(location.search).get('review') === 'combined' ? 'none' : 1200"))
-
-# Keep timing prominent once, while reusing the application readout for orbital and burn details.
-path = root / 'src/components/RelayDeploymentResults.tsx'
-readout = path.read_text().replace(
-    'DeploymentPlan({ values }: { values: DeploymentReadout })',
-    'DeploymentPlan({ values, includeTiming = true }: { values: DeploymentReadout; includeTiming?: boolean })',
-)
-timing = readout.index('    <Box sx={pair}>', readout.index('export function DeploymentPlan'))
-end = readout.index('    </Box>', timing) + len('    </Box>')
-path.write_text(readout[:timing] + '    {includeTiming && ' + readout[timing:end].lstrip() + '}' + readout[end:])

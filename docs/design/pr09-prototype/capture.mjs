@@ -16,11 +16,11 @@ const center = page => page.locator('[data-center-layout]')
 const orbit = page => page.getByTestId('deployment-diagram')
 const details = page => page.locator('summary', { hasText: 'Deployment details' })
 
-async function open(width, height, combined = true, touch = false, layout = '') {
+async function open(width, height, combined = true, touch = false) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: touch, reducedMotion: 'reduce' })
   page.setDefaultTimeout(7500)
   page.on('pageerror', error => errors.push(error.message))
-  await page.goto(origin + '/network-deployment' + (combined ? '?review=combined&layout=' + layout : ''))
+  await page.goto(origin + '/network-deployment' + (combined ? '?review=combined' : ''))
   await expect(diagram(page)).toBeVisible()
   return page
 }
@@ -54,6 +54,17 @@ async function metrics(page, ids) {
 const networkMetrics = ['relay-coverage', 'relay-ring-status', 'relay-period', 'relay-surface-worst-signal']
 const deploymentMetrics = ['relay-release-interval', 'relay-deployment-duration', 'relay-periapsis', 'relay-apoapsis', 'relay-injection', 'relay-circularization']
 
+async function geometry(page) {
+  return center(page).evaluate(el => {
+    const [relay, deployment] = Array.from(el.querySelectorAll('[data-review-card]'), card => card.getBoundingClientRect())
+    const [relaySvg, deploymentSvg] = Array.from(el.querySelectorAll('svg[role="img"]'), svg => svg.getBoundingClientRect().height)
+    return {
+      center: [el.clientWidth, el.clientHeight], cards: [relay.width, deployment.width],
+      separation: deployment.top - relay.bottom, diagrams: [relaySvg, deploymentSvg],
+    }
+  })
+}
+
 async function compareStock() {
   const original = await open(1440, 900, false)
   await stock(original)
@@ -65,45 +76,47 @@ async function compareStock() {
   const page = await open(1440, 900)
   await stock(page)
   expect(await metrics(page, networkMetrics)).toEqual(originalNetwork)
-  await expect(center(page)).toHaveAttribute('data-center-layout', 'stacked')
+  await expect(page.getByRole('group', { name: 'Workspace panels' })).toHaveCount(0)
+  for (const name of ['Setup', 'Results', 'Deployment']) await expect(button(page, 'Hide ' + name)).toHaveCount(0)
+  await expect(page.locator('[data-review-card=relay]').getByRole('heading', { name: 'Kerbin' })).toHaveCount(0)
   await expect(diagram(page)).toBeInViewport({ ratio: 0.98 })
   await expect(orbit(page)).toBeInViewport({ ratio: 0.98 })
-  evidence.layouts = { 'combined-stacked-1440': await center(page).evaluate(el => [el.clientWidth, el.clientHeight]) }
-  await shot(page, 'combined-stacked-1440')
+  evidence.layouts = { 'final-1440': await geometry(page) }
+  const visibleMetrics = deploymentMetrics.filter(id => id !== 'relay-apoapsis' && id !== 'relay-periapsis')
+  expect(await metrics(page, visibleMetrics)).toEqual(Object.fromEntries(visibleMetrics.map(id => [id, originalRelease[id]])))
+  await shot(page, 'final-1440')
   await details(page).press('Enter')
   expect(await metrics(page, deploymentMetrics)).toEqual(originalRelease)
+  await expect(page.getByText('0.75', { exact: true })).toBeVisible()
   await expect(page.getByTestId('deployment-steps').getByRole('listitem')).toHaveCount(4)
+  await page.getByTestId('deployment-steps').scrollIntoViewIfNeeded()
+  await shot(page, 'final-details')
   await details(page).press('Enter')
   const goodInterval = originalRelease['relay-release-interval']
+  const frame = await geometry(page)
   await button(page, 'Higher carrier').click()
   await expect(orbit(page)).toHaveAttribute('data-deployment-mode', 'higher')
   await expect(page.getByTestId('relay-release-interval')).not.toHaveText(goodInterval)
+  await expect(page.getByTestId('relay-injection').locator('..')).toContainText('Prograde')
+  expect(await geometry(page)).toEqual(frame)
   await button(page, 'Lower carrier').click()
-  await altitude(page).fill('80')
+  await expect(page.getByTestId('relay-injection').locator('..')).toContainText('Retrograde')
+  await altitude(page).fill('150')
   await expect(page.getByTestId('relay-deployment-status')).toHaveText('Deployment blocked')
-  await expect(page.getByTestId('relay-release-interval')).toHaveCount(0)
+  for (const id of visibleMetrics) await expect(page.getByTestId(id)).toHaveCount(0)
+  await orbit(page).scrollIntoViewIfNeeded()
+  await shot(page, 'final-blocked')
+  await altitude(page).fill('')
+  await expect(orbit(page)).toHaveCount(0)
+  for (const id of visibleMetrics) await expect(page.getByTestId(id)).toHaveCount(0)
   await altitude(page).fill('600')
   await expect(page.getByTestId('relay-release-interval')).toHaveText(goodInterval)
-  const frame = await center(page).boundingBox()
   await choose(page, 'Relay count', '5 relays')
-  await expect(details(page)).toBeVisible()
-  expect(await center(page).boundingBox()).toEqual(frame)
+  await expect(diagram(page).locator('[data-relay-satellite]')).toHaveCount(5)
+  await expect(page.getByTestId('relay-release-interval')).not.toHaveText(goodInterval)
+  expect(await geometry(page)).toEqual(frame)
   await choose(page, 'Relay count', '4 relays')
-  await button(page, 'Hide Deployment').press('Enter')
-  await expect(button(page, 'Show Deployment')).toBeFocused()
-  await expect(orbit(page)).toBeHidden()
-  await shot(page, 'combined-collapsed-1440')
-  await button(page, 'Show Deployment').press('Enter')
-  await orbit(page).scrollIntoViewIfNeeded()
-  await details(page).focus()
-  await page.keyboard.press('Escape')
-  await expect(button(page, 'Show Deployment')).toBeFocused()
-  for (const [label, region] of [['Setup', 'Network setup'], ['Results', 'Network results']]) {
-    await button(page, 'Hide ' + label).click()
-    await expect(group(page, region)).toBeHidden()
-    await button(page, 'Show ' + label).click()
-    await expect(group(page, region)).toBeVisible()
-  }
+  await expect(page.getByRole('combobox', { name: 'Surface antenna' }).locator('[aria-description="Communotron 16"]')).toBeVisible()
   await expect(altitude(page)).toHaveValue('600')
   evidence.stock = { network: originalNetwork, deployment: originalRelease }
   await page.close()
@@ -124,43 +137,43 @@ async function setKerbalismArray(page) {
 try {
   await mkdir(output, { recursive: true })
   await compareStock()
-  for (const [width, height, layout, expected, name] of [
-    [1920, 1080, 'stacked', 'stacked', 'combined-stacked-1920'],
-    [1920, 1080, '', 'beside', 'combined-beside-1920'],
-    [2560, 1440, '', 'beside', 'combined-beside-2560'],
-  ]) {
-    const page = await open(width, height, true, false, layout)
+  for (const [width, height] of [[1920, 1080], [2560, 1440]]) {
+    const page = await open(width, height)
     await stock(page)
-    await expect(center(page)).toHaveAttribute('data-center-layout', expected)
+    await expect(center(page)).toHaveAttribute('data-center-layout', 'stacked')
     await expect(diagram(page)).toBeInViewport({ ratio: 0.98 })
     await expect(orbit(page)).toBeInViewport({ ratio: 0.98 })
-    evidence.layouts[name] = await center(page).evaluate(el => [el.clientWidth, el.clientHeight])
-    await shot(page, name)
+    const layout = await geometry(page)
+    expect(layout.cards[0]).toBe(layout.cards[1])
+    expect(layout.separation).toBe(16)
+    expect(layout.diagrams[0]).toBeGreaterThan(evidence.layouts['final-1440'].diagrams[0])
+    expect(layout.diagrams[1]).toBeGreaterThan(evidence.layouts['final-1440'].diagrams[1])
+    evidence.layouts['final-' + width] = layout
+    await shot(page, 'final-' + width)
     await page.close()
   }
 
   const pbc = await open(1920, 1080)
   await setKerbalismArray(pbc)
   evidence.kerbalism = await metrics(pbc, [...networkMetrics, 'relay-neighbor-rate', 'relay-surface-worst-rate'])
-  await shot(pbc, 'combined-kerbalism-1920')
+  await shot(pbc, 'final-kerbalism')
   await pbc.close()
 
   const desktop = await open(1280, 720)
   await stock(desktop)
-  await expect(orbit(desktop)).toBeHidden()
-  await button(desktop, 'Show Deployment').click()
+  await expect(orbit(desktop)).toBeVisible()
   await details(desktop).press('Enter')
-  await orbit(desktop).scrollIntoViewIfNeeded()
   expect(await center(desktop).evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true)
+  await center(desktop).evaluate(el => {
+    const deployment = el.querySelector('[data-review-card="deployment"]')
+    el.scrollTo(0, el.scrollTop + deployment.getBoundingClientRect().top - el.getBoundingClientRect().top - 12)
+  })
+  expect(await center(desktop).evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+  await expect(orbit(desktop)).toBeInViewport({ ratio: 0.98 })
   await expect(group(desktop, 'Network setup')).toBeInViewport()
   await expect(group(desktop, 'Network results')).toBeInViewport()
-  evidence.layouts['combined-short-1280'] = await center(desktop).evaluate(el => [el.clientWidth, el.clientHeight])
-  await shot(desktop, 'combined-short-1280')
-  await desktop.setViewportSize({ width: 1440, height: 900 })
-  await expect(center(desktop)).toHaveAttribute('data-center-layout', 'stacked')
-  await button(desktop, 'Hide Setup').click()
-  await button(desktop, 'Hide Results').click()
-  await expect(center(desktop)).toHaveAttribute('data-center-layout', 'beside')
+  evidence.layouts['final-1280'] = await geometry(desktop)
+  await shot(desktop, 'final-1280')
   await desktop.close()
 
   const mobile = await open(390, 844, true, true)
@@ -175,7 +188,7 @@ try {
   await button(mobile, 'Setup').tap()
   await button(mobile, 'Deployment').tap()
   await expect(orbit(mobile)).toBeInViewport()
-  await shot(mobile, 'combined-mobile-390')
+  await shot(mobile, 'final-mobile-390')
   await details(mobile).tap()
   await mobile.getByTestId('deployment-steps').scrollIntoViewIfNeeded()
   const deploymentScroll = await center(mobile).evaluate(el => el.scrollTop)
@@ -194,10 +207,10 @@ try {
   await mobile.setViewportSize({ width: 768, height: 1024 })
   await expect(center(mobile)).toHaveAttribute('data-center-layout', 'compact')
   await mobile.setViewportSize({ width: 1024, height: 768 })
-  await expect(center(mobile)).toHaveAttribute('data-center-layout', 'network')
+  await expect(center(mobile)).toHaveAttribute('data-center-layout', 'stacked')
   await expect(group(mobile, 'Network results')).toBeVisible()
   await mobile.close()
 
   expect(errors).toEqual([])
-  await writeFile(join(output, 'combined-observations.json'), JSON.stringify({ browser: browser.version(), ...evidence }, null, 2) + '\n')
+  await writeFile(join(output, 'final-observations.json'), JSON.stringify({ browser: browser.version(), ...evidence }, null, 2) + '\n')
 } finally { await browser.close() }

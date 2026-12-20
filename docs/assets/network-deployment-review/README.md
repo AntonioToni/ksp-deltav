@@ -45,3 +45,22 @@ All three matched comparisons use four Stock Kerbin relays at 600 km with the sa
 | 390 × 844 | [Compact Deployment with persistent coverage and view navigation](combined-mobile-390.webp) |
 
 [Measured center dimensions and planner values](combined-observations.json). The other images above preserve the original review evidence.
+
+## Final stacked refinement
+
+The matched 1440 × 900 comparison uses Stock Kerbin, four HG-5 relays and a 600 km circular target in both prototypes. The before image was captured at commit [`6faeccd`](https://github.com/AntonioToni/ksp-deltav/commit/6faeccdc22dd51baa97959b019aa68aa2d7590f8). Earlier comparisons above are retained as review history.
+
+| View | Capture |
+| --- | --- |
+| 1440 × 900 | [Before](combined-stacked-1440.webp) · [Final aligned cards](final-1440.webp) |
+| 1920 × 1080 | [Stack with larger diagrams](final-1920.webp) |
+| 2560 × 1440 | [Wide desktop with bounded card width](final-2560.webp) |
+| 1280 × 720 | [Center scrolled to Deployment](final-1280.webp) |
+| Advanced | [Probes Before Crew + Kerbalism and a four-antenna array](final-kerbalism.webp) |
+| Blocked carrier | [Visible feasibility warning with timing and burns withheld](final-blocked.webp) |
+| Expanded details | [Orbital values and ordered release instructions](final-details.webp) |
+| 390 × 844 phone | [Deployment view with compact navigation](final-mobile-390.webp) |
+
+With both side panels open, the Relay geometry and Deployment SVGs grow from about **212 and 246 px** tall at 1440 × 900 to **257 and 298 px** at 1920 × 1080 and **347 and 403 px** at 2560 × 1440. Both cards share the same width, capped at 1280 px, and the gap is 16 px at each desktop size.
+
+[Measured layout and calculation values](final-observations.json)
