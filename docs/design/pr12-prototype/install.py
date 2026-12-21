@@ -29,6 +29,10 @@ advanced = part('          <Box component="details" open sx={signalDisclosurePan
 simulation = part('        {!manualLink && <Box component="details"', '\n      </Box>\n    </Stack>}', '      <SignalSection>Advanced setup and simulation')
 simulation = simulation.replace('<SignalPathSimulation input=', '<SignalPathSimulation reviewSummary={selectedSummary} input=')
 simulation = simulation.replace('            {!firstMissing && !receiverNeedsRelay && specificPerformance}\n', '')
+direct_charts = part('            {success && success.fallbackReasons.length', '\n          </Stack>}\n        </Box>}', '        {!manualLink && <Box component="details"')
+direct_charts = direct_charts.replace('            {phaseControl}\n', '').replace('<OrbitalSignalDiagram input=', '<OrbitalSignalDiagram reviewChartOnly input=')
+path_simulation = part('            {pathRadio?.status', '\n          </Stack>}', '        {!manualLink && <Box component="details"')
+path_simulation = path_simulation.replace('<SignalPathSimulation input=', '<SignalPathSimulation reviewSummary={selectedSummary} reviewMap={putMap} reviewHideChart={reviewPlot !== "positions"} reviewScope={scope} onReviewHop={setScope} input=')
 assumptions = part('    <SignalAssumptions hasRelays=', '\n    {customEdit &&', '      <SignalSection>Advanced setup and simulation')
 dialogs = source[source.index('    {customEdit && <CustomAntennaDialog', source.index('      <SignalSection>Advanced setup and simulation')):source.rindex('  </Box>')]
 
@@ -46,7 +50,34 @@ block = '''
     const needsCorrection = Boolean(hasRelays ? pathError : planningError || firstMissing || receiverNeedsRelay)
     const rightStatus = needsCorrection || selectedDirect && !success
       ? 'Check link setup' : selectedDirect && success ? status
-        : hasRelays ? `${relays.length + 1} hops · ${simulate && advanced ? 'selected positions' : 'sampled analysis'}` : 'Orbital range · sampled analysis'
+        : hasRelays ? `${relays.length + 1} hops · ${reviewMapFirst || simulate && advanced ? 'selected positions' : 'sampled analysis'}` : 'Orbital range · sampled analysis'
+    const inspect = (parameter: number) => effectivePositionMode === 'date' ? navigateTime(String(parameter)) : choosePhase(parameter)
+    const parameter = effectivePositionMode === 'date' ? selectedUT : phase
+    const before = sweep?.samples.slice().reverse().find(sample => sample.parameter < parameter - .001)
+    const after = sweep?.samples.find(sample => sample.parameter > parameter + .001)
+    const firstBlockage = sweep?.samples.find(sample => sample.occluded)
+    const movingId = input.sweepBodyId ?? input.bodyBId
+    const moving = effectivePositionMode === 'phase' && sweep ? {
+      id: movingId, select: choosePhase,
+      samples: sweep.samples.flatMap(sample => {
+        const point = input.sweepBodyId ? sample.bodyPositions[input.sweepBodyId] : sample.pointB
+        return point ? [{ point, parameter: sample.parameter }] : []
+      }),
+    } : undefined
+    const directMap = !needsCorrection && success?.pointA && success.pointB && <SignalsReviewMap
+      bodies={bodies} positions={{ ...success.bodyPositions, [input.bodyAId]: success.pointA, [input.bodyBId]: success.pointB }}
+      tracks={success.orbitPaths} focusCenter={success.centerId} ordered={[senderId, receiverId]}
+      title={effectivePositionMode === 'date' ? formatGameTime(selectedUT) : 'Hypothetical positions'}
+      circular={success.geometryUsed === 'circular'} actualTracks={success.geometryUsed === 'actual'} moving={moving}
+      links={[{ from: senderId, to: receiverId, distanceM: success.distanceM, strength: success.signalStrength,
+        state: success.localVisibilityUnknown && !success.occluded && success.linkStatus !== 'out-of-range'
+          ? 'unknown' : success.linkStatus, blockers: success.blockingBodyIds }]} />
+    const putMap = (children: ReactNode) => mapHost ? createPortal(children, mapHost) : null
+    const plots = <ToggleButtonGroup aria-label="Analysis scope" value={reviewPlot} exclusive size="small"
+      onChange={(_, value: typeof reviewPlot | null) => { if (value) setReviewPlot(value) }}
+      sx={{ alignSelf: 'start', '& button': { minHeight: 40 } }}>
+      <ToggleButton value="positions">Selected sweep</ToggleButton><ToggleButton value="range">Alignment range</ToggleButton>
+    </ToggleButtonGroup>
     const analysis = <>
       ENVELOPES
     </>
@@ -63,12 +94,37 @@ block = '''
         {manualLink ? <Box sx={signalResultSurface}><SignalSection>Manual link distance</SignalSection>
           <Typography sx={{ ...signalType.body, color: 'text.secondary', mt: 1 }}>This geometry has no orbital sweep. The result uses the entered separation and antenna settings.</Typography>
         </Box> : <>
+          {reviewMapFirst ? <>
+            {(!hasRelays || needsCorrection) && (directMap || <Box sx={signalResultSurface}>
+              <SignalSection>Orbital positions unavailable</SignalSection>
+              <Typography sx={{ ...signalType.caption, color: 'text.secondary', mt: .5 }}>
+                {result?.status === 'invalid' ? result.errors[0] : pathError ?? planningError ?? 'Complete the link setup to inspect orbital positions.'}
+              </Typography>
+              <Button size="small" sx={signalAction} onClick={() => setReviewView('setup')}>Review setup</Button>
+            </Box>)}
+            {hasRelays && !needsCorrection && <Box ref={setMapHost} sx={{ '&:empty': { display: 'none' } }} />}
+            {!needsCorrection && <>
+              <Box component="details" sx={signalDisclosurePanel}>
+                <Box component="summary" data-testid="review-position-details">Position and time</Box>
+                <Box sx={signalDisclosureContent}>{phaseControl}</Box>
+              </Box>
+              {directMap && <Stack direction="row" sx={{ flexWrap: 'wrap', gap: .5 }}>
+                <Button sx={signalAction} size="small" disabled={!before} onClick={() => before && inspect(before.parameter)}>Previous sample</Button>
+                <Button sx={signalAction} size="small" disabled={!after} onClick={() => after && inspect(after.parameter)}>Next sample</Button>
+                {firstBlockage && <Button sx={signalAction} size="small" onClick={() => inspect(firstBlockage.parameter)}>Inspect sampled blockage</Button>}
+              </Stack>}
+              {plots}
+              <Box hidden={reviewPlot !== 'range'}>{analysis}</Box>
+              {hasRelays ? <>PATH_SIMULATION</> : <Box hidden={reviewPlot !== 'positions'}>DIRECT_CHARTS</Box>}
+            </>}
+          </> : <>
           {needsCorrection ? <Box sx={signalResultSurface}>
             <SignalSection>Analysis unavailable</SignalSection>
             <Button size="small" sx={signalAction} onClick={() => setReviewView('results')}>View link diagnostics</Button>
           </Box> : analysis}
           {advanced ? SIMULATION : <Button size="small" sx={{ ...signalAction, alignSelf: 'start', minHeight: 44 }}
             onClick={() => { onOpenAdvanced(); setSimulate(true) }}>Inspect specific positions</Button>}
+          </>}
         </>}
       </Stack>}
       results={<Stack spacing={1.25}>
@@ -99,22 +155,34 @@ b = setup.index('          {hasRelays && <Stack', a)
 setup = setup[:a] + setup[b:]
 setup = setup.replace("            {radio.kerbalism && fullRate?.status === 'success' && summaryRow('Full-strength sender rate', formatScienceRateBitsPerSecond(fullRate.fullStrengthBitsPerSecond))}", "")
 # Include the original closing setup surface, plus any Basic-mode notices.
-for key, value in {'SETUP': setup, 'ENVELOPES': envelopes, 'ADVANCED': advanced, 'SIMULATION': simulation,
-                   'HOP': hop.replace('onScope={setScope}', 'onScope={value => { setScope(value); setReviewView("analysis") }}'), 'ASSUMPTIONS': assumptions, 'DIALOGS': dialogs}.items():
+for key, value in {'SETUP': setup, 'ENVELOPES': envelopes, 'ADVANCED': advanced, 'PATH_SIMULATION': path_simulation,
+                   'DIRECT_CHARTS': direct_charts, 'SIMULATION': simulation,
+                   'HOP': hop.replace('onScope={setScope}', 'onScope={value => { setScope(value); if (reviewMapFirst) setReviewPlot("range"); setReviewView("analysis") }}'), 'ASSUMPTIONS': assumptions, 'DIALOGS': dialogs}.items():
     block = block.replace(key, value)
 block = block.replace('{advanced ?         {!manualLink &&', '{advanced ? (').replace('</Box>} : <Button size="small" sx={{ ...signalAction, alignSelf:', '</Box>) : <Button size="small" sx={{ ...signalAction, alignSelf:')
-source = source.replace("import { useEffect", "import { createPortal } from 'react-dom'\nimport SignalsReviewLayout, { type ReviewView } from './SignalsReviewLayout'\nimport { useEffect", 1)
-source = source.replace('  initialBodyId: string | null', '  initialBodyId: string | null\n  reviewMode?: ReactNode', 1)
-source = source.replace('system, initialBodyId }: InterplanetaryPlannerProps)', 'system, initialBodyId, reviewMode }: InterplanetaryPlannerProps)', 1)
+source = source.replace("import { useEffect", "import { createPortal } from 'react-dom'\nimport SignalsReviewLayout, { type ReviewView } from './SignalsReviewLayout'\nimport SignalsReviewMap from './SignalsReviewMap'\nimport { useEffect", 1)
+source = source.replace('  initialBodyId: string | null', '  initialBodyId: string | null\n  reviewMode?: ReactNode\n  reviewMapFirst?: boolean', 1)
+source = source.replace('system, initialBodyId }: InterplanetaryPlannerProps)', 'system, initialBodyId, reviewMode, reviewMapFirst }: InterplanetaryPlannerProps)', 1)
 source = source.replace("  const advanced = mode", """  const [reviewView, setReviewView] = useState<ReviewView>('analysis')
   const [sampledHost, setSampledHost] = useState<HTMLDivElement | null>(null)
   const [selectedHost, setSelectedHost] = useState<HTMLDivElement | null>(null)
+  const [mapHost, setMapHost] = useState<HTMLDivElement | null>(null)
+  const [reviewPlot, setReviewPlot] = useState<'positions' | 'range'>('positions')
   const advanced = mode""", 1)
+source = source.replace('active && advanced && simulate && !manualLink && !hasRelays',
+                        'active && (reviewMapFirst || advanced && simulate) && !manualLink && !hasRelays', 1)
+a = source.index('  const specificPerformance = success')
+b = source.index('  return <Box data-testid="interplanetary-planner"', a)
+source = source[:a] + source[a:b].replace(
+    "gridTemplateColumns: 'repeat(2, minmax(0, 1fr))'",
+    "gridTemplateColumns: reviewMapFirst ? 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))' : 'repeat(2, minmax(0, 1fr))'",
+) + source[b:]
 source = source.replace("gridTemplateColumns: reference ? 'minmax(0, 1fr) minmax(0, 1fr)'", "gridTemplateColumns: reference && !reviewMode ? 'minmax(0, 1fr) minmax(0, 1fr)'", 1)
 source = source.replace("    '&::before, &::after':", "    ...(!reviewMode && { '&::before, &::after':", 1).replace("height: '1px', bgcolor: 'divider', flex: 1 },\n  } as const", "height: '1px', bgcolor: 'divider', flex: 1 } }),\n  } as const", 1)
 anchor = source.index('  return <Box data-testid="interplanetary-planner"')
 file.write_text(source[:anchor] + block + source[anchor:])
-shutil.copyfile(assets / 'SignalsReviewLayout.tsx', components / 'SignalsReviewLayout.tsx')
+for name in ('SignalsReviewLayout.tsx', 'SignalsReviewMap.tsx'):
+    shutil.copyfile(assets / name, components / name)
 
 def split_summary(filename, args_anchor, type_anchor, summary_start, summary_end, frame=False):
     path = components / filename
@@ -146,12 +214,77 @@ split_summary('SignalPathEnvelope.tsx', 'onScope ', '  scope: number; onScope: (
 split_summary('SignalPathSimulation.tsx', 'calendar ', '  formatTime: (value: number) => string; onPosition: (value: number) => void; calendar: CalendarKind',
               '    <Typography role="status"', '    <Box sx={signalResultSurface}>\n      <Typography sx={signalType.heading}>')
 
+# Project only the positions returned by the existing path sampler, and
+# navigate with the same handler as the path's existing date slider.
+file = components / 'SignalPathSimulation.tsx'
+data = file.read_text()
+data = "import SignalsReviewMap, { type ReviewMapLink } from './SignalsReviewMap'\n" + data
+data = data.replace(', reviewSummary }: {', ', reviewSummary, reviewMap, reviewHideChart, reviewScope, onReviewHop }: {')
+data = data.replace('  reviewSummary?:', """  reviewMap?: (content: React.ReactNode) => React.ReactNode
+  reviewHideChart?: boolean
+  reviewScope?: number
+  onReviewHop?: (index: number) => void
+  reviewSummary?:""", 1)
+anchor = data.index('  return <Stack', data.index('  const summary ='))
+data = data[:anchor] + """  function reviewLink(from: string, to: string, segment: Extract<DatedPathSample, { status: 'success' }>['direct'], strength: number, inRange: boolean, alternative: boolean): ReviewMapLink {
+    return { from, to, strength, distanceM: segment.distanceM, blockers: segment.blockers,
+      alternative, state: segment.blockers.length ? 'blocked' : !inRange ? 'out-of-range'
+        : segment.localVisibilityUnknown ? 'unknown' : 'available' }
+  }
+  const moving = !isDate && sweepBodyId && selected.positions[sweepBodyId] ? {
+    id: sweepBodyId, select: onPosition, samples: samples.flatMap((sample, index) => {
+      const point = sample.status === 'success' ? sample.positions[sweepBodyId] : undefined
+      return point ? [{ point, parameter: start + index / 240 * (end - start) }] : []
+    }),
+  } : undefined
+""" + data[anchor:]
+data = data.replace('    {reviewSummary ? reviewSummary(summary) : summary}', """    {reviewMap?.(<SignalsReviewMap bodies={bodies} positions={selected.positions} ordered={pathIds}
+      title={isDate ? formatTime(parameter) : 'Hypothetical positions'} circular={geometry === 'circular'} moving={moving}
+      focusedHop={reviewScope} onHop={index => onReviewHop?.(index === links.length ? -1 : index)}
+      links={(selected.links.map((link, index) => reviewLink(pathIds[index]!, pathIds[index + 1]!, link, links[index]!.signal, links[index]!.inRange, choice === 'direct')))
+        .concat(reviewLink(pathIds[0]!, pathIds.at(-1)!, selected.direct, direct.signal, direct.inRange, !best || choice === 'relay'))} />)}
+    {reviewSummary ? reviewSummary(summary) : summary}""", 1)
+data = data.replace('data-distance-m={segment.distanceM} sx={{ display:', 'data-distance-m={segment.distanceM} data-review-focused={reviewMap && reviewScope === index ? true : undefined} sx={{ bgcolor: reviewMap && reviewScope === index ? "action.selected" : undefined, display:', 1)
+data = data.replace('const path = (directOnly: boolean) =>', 'const path = (directOnly: boolean, hopIndex?: number) =>')
+data = data.replace("const value = directOnly || best && chooseBestPath(sample.direct, sample.route) !== 'relay' ? sample.direct : sample.route",
+                    "const value = hopIndex === undefined ? (directOnly || best && chooseBestPath(sample.direct, sample.route) !== 'relay' ? sample.direct : sample.route) : sample.links[hopIndex]!")
+data = data.replace('  const blockerNames =', '  const focused = reviewMap && reviewScope !== undefined && reviewScope >= 0 && reviewScope < links.length ? reviewScope : undefined\n  const blockerNames =', 1)
+data = data.replace('        {parameter >= start', """        {focused !== undefined && <path d={path(false, focused)} fill="none" stroke="#e9c381" strokeWidth={2} data-testid="review-hop-trace" />}
+        {parameter >= start""", 1)
+data = data.replace(" · dashed direct link</Typography>", " · dashed direct link{focused !== undefined && (' · Focused hop: ' + radio.hops[focused]!.name)}</Typography>", 1)
+data = data.replace('    <Box sx={signalResultSurface}>\n      <Typography sx={signalType.heading}>', '    <Box sx={signalResultSurface} hidden={reviewHideChart}>\n      <Typography sx={signalType.heading}>', 1)
+data = data.replace('data-testid="signal-path-simulation-chart" sx=', """data-testid="signal-path-simulation-chart" tabIndex={reviewMap ? 0 : undefined}
+        onClick={reviewMap ? event => {
+          const transform = event.currentTarget.getScreenCTM()
+          if (!transform) return
+          const coordinate = new DOMPoint(event.clientX, event.clientY).matrixTransform(transform.inverse())
+          const value = start + Math.max(0, Math.min(1, (coordinate.x - x(0)) / (x(240) - x(0)))) * (end - start)
+          onPosition(isDate ? Math.round(value) : value)
+        } : undefined}
+        onKeyDown={reviewMap ? event => {
+          if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+          event.preventDefault()
+          const delta = event.key === 'ArrowLeft' ? -1 : 1
+          const value = Math.max(start, Math.min(end, parameter + delta * (isDate ? Math.max(1, Math.round((end - start) / 240)) : 1)))
+          onPosition(value)
+        } : undefined} sx=""", 1)
+file.write_text(data)
+
+file = components / 'OrbitalSignalDiagram.tsx'
+data = file.read_text().replace('  input: OrbitalSignalInput', '  reviewChartOnly?: boolean\n  input: OrbitalSignalInput', 1)
+data = data.replace('({ input, sweep,', '({ reviewChartOnly, input, sweep,', 1)
+first = data.index('    <Box component="figure"')
+second = data.index('    <Box component="figure"', first + 1)
+data = data[:first] + data[first:second].strip('\n').replace('    <Box component="figure"', '    {!reviewChartOnly && <Box component="figure"', 1) + '}\n\n' + data[second:]
+file.write_text(data)
+
 file = root / 'src/workspaces/Signals.tsx'
 data = file.read_text()
 start = data.index('  return <CommunicationTheme>')
-data = data[:start] + '''  if (new URLSearchParams(location.search).get('review') === 'signals') return <CommunicationTheme>
+data = data[:start] + '''  const review = new URLSearchParams(location.search).get('review')
+  if (review === 'signals' || review === 'signals-graph') return <CommunicationTheme>
     <InterplanetaryPlanner store={store} system={system} mode={mode} initialBodyId={initialBodyId} active plannerOpen
-      onOpenAdvanced={() => changeMode('advanced')} reviewMode={<ModeToggle mode={mode} onChange={changeMode} />} />
+      onOpenAdvanced={() => changeMode('advanced')} reviewMapFirst={review === 'signals'} reviewMode={<ModeToggle mode={mode} onChange={changeMode} />} />
   </CommunicationTheme>
 ''' + data[start:]
 file.write_text(data)

@@ -12,15 +12,24 @@ npm ci
 npm run dev -- --host 127.0.0.1 --port 4240
 ```
 
-Open `http://127.0.0.1:4240/signals?review=signals` for the working design or `http://127.0.0.1:4240/signals` for the baseline layout. The existing CommNet tabs use the baseline layout. The normal Cloudflare preview does not apply the installer.
+Open one of these routes in the disposable checkout:
 
-Run the capture script from the design checkout with its normal dev dependencies. Use Playwright Chromium or point `CHROMIUM` at a local executable. It writes matched PNGs and observed numeric values. The gallery preserves the captures as lossless WebP at their original viewport sizes.
+- [Map-first review](http://127.0.0.1:4240/signals?review=signals)
+- [First PR 12A review](http://127.0.0.1:4240/signals?review=signals-graph)
+- [Current application](http://127.0.0.1:4240/signals)
+
+The installer reuses the planner controller, calculations, existing charts and evaluation jobs. Review-only changes add presentation slots and a map. The map projects returned positions and tracks and uses the existing orbital geometry utility for optional wider guides. The relay map uses the existing path sampler, which supplies positions without orbit tracks. The regular route and legacy CommNet keep the ordinary layout. The Cloudflare preview does not apply the installer.
+
+Run the capture scripts from the design checkout with its normal dev dependencies. Use Playwright Chromium or point `CHROMIUM` at a local executable. The scripts save PNGs and observed numeric values. The repository gallery uses lossless WebP at the original viewport sizes.
 
 ```bash
-REVIEW_URL=http://127.0.0.1:4240/signals REVIEW_OUTPUT=/tmp/pr12-captures \
+REVIEW_URL=http://127.0.0.1:4240/signals REVIEW_OUTPUT=/tmp/pr12-map-captures \
+  node docs/design/pr12-prototype/capture-map.mjs
+
+REVIEW_URL=http://127.0.0.1:4240/signals REVIEW_OUTPUT=/tmp/pr12-original-captures \
   node docs/design/pr12-prototype/capture.mjs
 ```
 
-The before layout was also captured before applying the installer. Compare the same inputs to the opt-in page. The review only adapts the layout and mounts existing summary JSX into a Results slot. It reuses the actual planner components and jobs without a new engine or data fixtures.
+The map-first capture checks matched numerical outputs, dragging and chart/keyboard selection, separate envelope alignment, camera actions, emulated pinch, relay scope and compact navigation. The prototype uses body-associated endpoints, currently supported phase and date modes, and known geometry. Autoplay, free-space vessels, live observation and production projection integration are documented design concepts.
 
 [Design record](../PR12_SIGNALS_WORKSPACE.md) · [Review gallery](../../assets/signals-workspace-review/README.md)

@@ -16,7 +16,7 @@ const hopGraph = page => page.getByTestId('signal-path-envelope-chart')
 async function open(width, height, review = true, touch = false) {
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: touch, reducedMotion: 'reduce' })
   page.on('pageerror', error => errors.push(error.message))
-  await page.goto(url + (review ? '?review=signals' : ''))
+  await page.goto(url + (review ? '?review=signals-graph' : ''))
   if (review) await expect(page.locator('[data-signals-review]')).toBeVisible()
   else await expect(page.getByRole('combobox', { name: 'Radio setup', exact: true })).toBeVisible()
   return page

@@ -393,6 +393,17 @@ state. Examples include applying a selected constellation, inspecting a body,
 opening Signals at an event UT and copying an observed snapshot to planning.
 Navigation alone never authorizes a plan replacement.
 
+### Signals Analysis integration
+
+PR 12B establishes Setup, Analysis and Results around one Signals controller
+and migrates the existing inputs, plots, calculations and legacy compatibility.
+PR 13 uses the principal Analysis slot for a top-down projection of validated
+3D body positions and link results. A compatible sweep shares the existing
+phase or UT cursor with the map and current metrics. The alignment envelope
+retains its own alignment selection. A manual-distance result keeps its
+unknown visibility and needs no map. Camera, plot and hop highlighting stay
+transient. [Signals design and handoff](design/PR12_SIGNALS_WORKSPACE.md)
+
 ### Signals exploration after PR 13
 
 After the dedicated Signals workspace and interactive orbital inspection,

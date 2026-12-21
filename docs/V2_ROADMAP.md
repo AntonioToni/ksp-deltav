@@ -103,8 +103,10 @@ exploration with no implementation commitment or v2.0.0 release gate.
 | 14 Implement the direct kRPC provider | #93 · 02, 05 | Explicit loopback connection, exact origins, manual approval, local processing, reviewed read procedure allowlist and permission disclosure | Verify browser, real-game telemetry, orbital accuracy, denial, revocation, stale sessions and offline startup | Validated provider for PR 15 and live PR 20. Public activation requires release validation. |
 | 15 Inspect live Signals, conditional | #90, #93 · 13–14 | Live UT, body/vessel discovery, selected positions and provenance | Frame comparisons, save changes, missing values, manual fallback and explicit snapshot copy | Compatible positions are distinguishable from estimates. No implicit plan writes occur. |
 
-PR 12A proposes the [Signals layout and review prototype](design/PR12_SIGNALS_WORKSPACE.md).
-PR 12B follows maintainer design approval.
+The [PR 12A Signals review](design/PR12_SIGNALS_WORKSPACE.md) coordinates the
+map-first design across PRs 12 and 13. After design approval, PR 12B migrates
+the existing planner into Setup, Analysis and Results. PR 13 validates the
+projection and its synchronization with compatible phase and UT inspection.
 
 ## Phase 6 — Body reference
 
