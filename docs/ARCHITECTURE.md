@@ -221,7 +221,7 @@ sampling effects. Returning remounts the view and recomputes its results.
 | Entry | Transitional implementation | Later ownership |
 | --- | --- | --- |
 | `/` | Existing map, configuration dock, controls, estimates and breakdown | 07–08 |
-| `/network-deployment` | Network, Deployment, effective body inputs and preset editing | 09, recommendations in 10–11 |
+| `/network-deployment` | Network, Deployment, effective body inputs and preset editing | 09; 10–11 deferred to prospective v2.1.0 |
 | `/signals` | Independent InterplanetaryPlanner with shared radio and pack references | 12–13 |
 | `/timeline` | Empty state with a link to Mission | 17–20 |
 | `/bodies` | Read-only body selection, overview and characteristics | 16 |
@@ -393,6 +393,15 @@ state. Examples include applying a selected constellation, inspecting a body,
 opening Signals at an event UT and copying an observed snapshot to planning.
 Navigation alone never authorizes a plan replacement.
 
+### Signals exploration after PR 13
+
+After the dedicated Signals workspace and interactive orbital inspection,
+evaluate whether antenna choice, science transmission targets, availability
+windows and intermediate relay configurations can support useful recommendations.
+This is feasibility exploration. Manual Signals and Network & Deployment
+remain the v2.0.0 scope. PR 15 telemetry, if approved, continues to use the
+separate observation and inspection contracts.
+
 ### Workspace contract
 
 Persistent horizontal navigation on desktop and a compact header plus five
@@ -406,7 +415,7 @@ before migrating each workspace, then compare desktop and mobile side by side.
 | Route and workspace | Desktop structure and required behavior |
 | --- | --- |
 | `/` Mission | Keep the actual Delta-V map central, configuration and budget pinned below it, and an on-demand chronological itinerary at right. Preserve waypoint order, repeated visits, trip modes, reserves, landing, capture, directional allowances, estimates and provenance. |
-| `/network-deployment` Network & Deployment | Configuration left, existing geometric ring center, performance right and expandable deployment diagram below. Preserve manual arrays, profiles, body drafts, clearance and resonance. Recommendations (#26) are a user-invoked comparison with explicit apply. Keep deployment costs separate from mission totals. |
+| `/network-deployment` Network & Deployment | Configuration left, existing geometric ring center, performance right and expandable deployment diagram below. Preserve manual arrays, profiles, body drafts, clearance and resonance. Optional constellation search and explicit candidate application (#26, PRs 10–11) are deferred to a prospective v2.1.0. Keep deployment costs separate from mission totals. |
 | `/signals` Interactive Signals | Endpoints and ordered relays left, technical interactive 2D projection of existing 3D calculations center, metrics and hops right, graphs and time controls below. Preserve numerical modes, occlusion, direction, direct versus relay comparisons and Kerbalism rates. Distinguish hypothetical and live data. |
 | `/timeline` Mission Timeline | Mission list and filters left, wide Gantt view, details initially collapsed on the right, chronological upcoming events below. Offer an agenda on narrow screens. |
 | `/bodies` Celestial Body Library | Searchable hierarchy with existing portraits, physical/orbital facts, relationships and sources. Read-only references stay distinct from effective overrides. Show unavailable values honestly. Contextual popovers/sheets must preserve map selection and zoom. Use a scrolling mobile view without a permanent bottom panel. |
@@ -499,7 +508,7 @@ primary v2.0.0 transport and accepted that kRPC cannot enforce read-only
 client permissions. PR 14 implements the direct provider. See the
 [feasibility report](research/KRPC_DIRECT_FEASIBILITY.md) for the evidence
 and remaining activation requirements. The prototype stays isolated from
-the production and preview CSPs. PRs 03–13 and other independent work
+the production and preview CSPs. PRs 03–09, 12–13 and other independent work
 can proceed while real-game testing is pending.
 
 1. Establish supported server/client versions, protocol, prerequisites and

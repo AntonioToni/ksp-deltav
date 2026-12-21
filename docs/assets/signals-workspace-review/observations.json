@@ -1,0 +1,38 @@
+{
+  "browser": "156.0.8078.79",
+  "stock": {
+    "envelope-best-signal": "98.94%",
+    "envelope-worst-signal": "71.3%",
+    "signal-range": "100 Gm",
+    "envelope-alignment-distance": "6.069 – 8.183 Gm"
+  },
+  "manual": {
+    "signal-link-status": "Within antenna range · blocking unknown",
+    "signal-distance": "25 Gm",
+    "signal-strength": "84.38%"
+  },
+  "kerbalismSelected": {
+    "signal-distance": "31.724 Gm",
+    "signal-strength": "89.54%",
+    "signal-transmission-efficiency": "51.48%",
+    "signal-science-rate": "370.64 kB/s"
+  },
+  "multiHop": {
+    "best": {
+      "signal-route-min": "67.44%",
+      "signal-route-max": "95%"
+    },
+    "forced": {
+      "signal-route-min": "17.34%",
+      "signal-route-max": "91.12%"
+    }
+  },
+  "rss": {
+    "signal-link-status": "Link available",
+    "signal-distance": "141.825 Gm"
+  },
+  "outOfRange": {
+    "signal-link-status": "Out of antenna range",
+    "signal-strength": "0%"
+  }
+}

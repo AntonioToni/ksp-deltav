@@ -1,4 +1,4 @@
-# v2.0.0 implementation roadmap
+# v2.0.0 — Mission Control roadmap
 
 [Issue #112](https://github.com/AntonioToni/ksp-deltav/issues/112) owns the
 approved direction, proposed order and release gates. It numbers 23 deliveries
@@ -9,8 +9,8 @@ Use the existing issues. See the [architecture](ARCHITECTURE.md) for design
 contracts and [v1.3.0 baseline](V1_3_0_BASELINE.md) for comparison cases.
 
 **Required** work includes standalone operation, five workspaces, manual
-planning parity, optional recommendations and a documented feasibility
-decision. Only 14, 15 and 20 depend on a positive live-integration decision.
+planning parity and a documented feasibility decision for KSP Mission Planner.
+Only 14, 15 and 20 depend on a positive live-integration decision.
 21 is nonblocking research. Each PR runs the [branch checks](DEPLOYMENT.md#v2-integration)
 plus the specific validation below. For UI work, inventory real controls and
 results first and verify keyboard, touch and responsive behavior before sign-off.
@@ -20,7 +20,7 @@ results first and verify keyboard, touch and responsive behavior before sign-off
 | PR and objective | Owner · prerequisites | Scope | Validation | Complete when |
 | --- | --- | --- | --- | --- |
 | 01 Establish development foundations | #112 · verified v1.3.0 | Integration branch, CI, preview boundaries, contracts and frozen fixtures | Compare release assets, run regression and deployment checks, observe first PR events | Reproducible baseline and protection/publication prerequisites are recorded. Verify external gates before feature merges. |
-| 02 Decide direct kRPC feasibility | [#93](https://github.com/AntonioToni/ksp-deltav/issues/93) · 01, parallel with 03–05 | Isolated prototype and version, protocol, license and browser matrix | Record loopback and authorization evidence, accepted permission limitation and pending real-game tests | [Reviewed decision](research/KRPC_DIRECT_FEASIBILITY.md) approves direct development conditionally. PRs 03–13 and other independent work can continue. |
+| 02 Decide direct kRPC feasibility | [#93](https://github.com/AntonioToni/ksp-deltav/issues/93) · 01, parallel with 03–05 | Isolated prototype and version, protocol, license and browser matrix | Record loopback and authorization evidence, accepted permission limitation and pending real-game tests | [Reviewed decision](research/KRPC_DIRECT_FEASIBILITY.md) approves direct development conditionally. PRs 03–09, 12–13 and other independent work can continue. |
 
 ## Phase 2 — Shared planning services
 
@@ -77,12 +77,22 @@ and camera. See the [design record and implemented gallery](design/PR08_MISSION_
 | --- | --- | --- | --- | --- |
 | 08 Migrate Mission | #112, [#60](https://github.com/AntonioToni/ksp-deltav/issues/60) · 07 | Real map, configuration, summary and chronological breakdown | Stops, repeated visits, reverse trips, assistance, allowances, totals and pan/zoom | Every prior input, cost, source and map interaction has a verified equivalent. |
 | 09 Combine Network & Deployment | #112 · 04, 07 | Manual inputs, presets, ring and deployment diagrams with shared results | Arrays, modes, rotational extrema, margins, resonances, preset adoption and reload | Manual plans preserve inputs, local coverage, costs and release timing. |
-| 10 Find feasible constellations | [#26](https://github.com/AntonioToni/ksp-deltav/issues/26) · 04, 09 | Bounded deterministic local circular equatorial search using existing engines | Independent small-grid oracle, worst rotation, bounds, occlusion, SOI, science availability, ranking, no solution and timing | Every result satisfies constraints with explicit resolution, scope and failure reasons. |
-| 11 Compare and apply candidates | #26 · 09–10 | Optional dialog, comparison, explicit apply and guide | Cancel, apply, edit, save/share, stale inputs, keyboard and touch | Only a confirmed candidate changes manual inputs. Local coverage and deployment burns are clearly scoped. |
+| 10 Find feasible constellations (deferred) | [#26](https://github.com/AntonioToni/ksp-deltav/issues/26) · 04, 09 | Bounded deterministic local circular equatorial search using existing engines | Independent small-grid oracle, worst rotation, bounds, occlusion, SOI, science availability, ranking, no solution and timing | Every result satisfies constraints with explicit resolution, scope and failure reasons. |
+| 11 Compare and apply candidates (deferred) | #26 · 09–10 | Optional dialog, comparison, explicit apply and guide | Cancel, apply, edit, save/share, stale inputs, keyboard and touch | Only a confirmed candidate changes manual inputs. Local coverage and deployment burns are clearly scoped. |
 
 PR 09 implements the combined manual workspace under the persistent shell.
 See the [design record and implemented gallery](design/PR09_NETWORK_DEPLOYMENT_WORKSPACE.md)
 for layout, compatibility boundaries and focused verification.
+
+**Release scope adjustment.** PRs 10 and 11 and [issue #26](https://github.com/AntonioToni/ksp-deltav/issues/26)
+are deferred to a prospective v2.1.0. Both PR numbers remain reserved and
+the issue remains open. The v2.0.0 release gates cover manual Network &
+Deployment workflows. Continue with PR 12 using the existing roadmap numbers.
+
+After PRs 12 and 13, evaluate whether Signals could recommend antenna
+loadouts, estimate workable science transmission targets or availability
+windows, or suggest intermediate relay configurations. This is future
+exploration with no implementation commitment or v2.0.0 release gate.
 
 ## Phase 5 — Signals and conditional telemetry
 
@@ -92,6 +102,9 @@ for layout, compatibility boundaries and focused verification.
 | 13 Make orbital inspection interactive | #90 · 12 | 2D projection, time controls and graphs. Include hypothetical vessel endpoints only where validated. | Compare positions and links with 3D results. Exercise large systems, interaction latency and accessible controls. | Inspection agrees with engine outputs and leaves unrelated plans intact. |
 | 14 Implement the direct kRPC provider | #93 · 02, 05 | Explicit loopback connection, exact origins, manual approval, local processing, reviewed read procedure allowlist and permission disclosure | Verify browser, real-game telemetry, orbital accuracy, denial, revocation, stale sessions and offline startup | Validated provider for PR 15 and live PR 20. Public activation requires release validation. |
 | 15 Inspect live Signals, conditional | #90, #93 · 13–14 | Live UT, body/vessel discovery, selected positions and provenance | Frame comparisons, save changes, missing values, manual fallback and explicit snapshot copy | Compatible positions are distinguishable from estimates. No implicit plan writes occur. |
+
+PR 12A proposes the [Signals layout and review prototype](design/PR12_SIGNALS_WORKSPACE.md).
+PR 12B follows maintainer design approval.
 
 ## Phase 6 — Body reference
 
