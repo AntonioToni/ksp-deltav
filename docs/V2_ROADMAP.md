@@ -99,14 +99,15 @@ exploration with no implementation commitment or v2.0.0 release gate.
 | PR and objective | Owner · prerequisites | Scope | Validation | Complete when |
 | --- | --- | --- | --- | --- |
 | 12 Migrate Signals | [#90](https://github.com/AntonioToni/ksp-deltav/issues/90) · 04–07 | Full page with existing endpoints, graphs, geometry modes, relays and results | Phase/date, manual distance, overrides, multi-hop direction, blockage and Kerbalism regressions | All prior inputs, modes and numeric outputs survive navigation and sharing. |
-| 13 Make orbital inspection interactive | #90 · 12 | 2D projection, time controls and graphs. Include hypothetical vessel endpoints only where validated. | Compare positions and links with 3D results. Exercise large systems, interaction latency and accessible controls. | Inspection agrees with engine outputs and leaves unrelated plans intact. |
-| 14 Implement the direct kRPC provider | #93 · 02, 05 | Explicit loopback connection, exact origins, manual approval, local processing, reviewed read procedure allowlist and permission disclosure | Verify browser, real-game telemetry, orbital accuracy, denial, revocation, stale sessions and offline startup | Validated provider for PR 15 and live PR 20. Public activation requires release validation. |
-| 15 Inspect live Signals, conditional | #90, #93 · 13–14 | Live UT, body/vessel discovery, selected positions and provenance | Frame comparisons, save changes, missing values, manual fallback and explicit snapshot copy | Compatible positions are distinguishable from estimates. No implicit plan writes occur. |
+| 13 Make orbital inspection interactive | #90 · 12 | 2D projection, interactive relay placement, circular prograde propagation, shared positioned endpoints, compatible UT inspection and versioned persistence. | Verify frame, placement, period, bounded-window sampling, 3D links, accessibility and working/named/portable compatibility. | Authored relay paths restore and validate; inspection agrees with engine results. |
+| 14 Implement the direct kRPC provider | #93 · 02, 05 | Explicit loopback connection, exact origins, manual approval, local processing, reviewed read procedure allowlist, permission disclosure and bounded coherent vessel observations | Verify browser, real-game telemetry, orbital accuracy, denial, revocation, stale sessions and offline startup | Validated provider for PR 15 and live PR 20. Public activation requires release validation. |
+| 15 Inspect live Signals, conditional | #90, #93 · 13–14 | Live UT, body/vessel discovery, compatible vessels and freshness in the shared Signals view | Frame comparisons, save changes, missing values, manual fallback and explicit snapshot copy | Compatible positions are distinguishable from estimates. No implicit plan writes occur. |
 
 The [PR 12A Signals review](design/PR12_SIGNALS_WORKSPACE.md) coordinates the
 map-first design across PRs 12 and 13. After design approval, PR 12B migrates
 the existing planner into Setup, Analysis and Results. PR 13 validates the
-projection and its synchronization with compatible phase and UT inspection.
+projection, relay placement and circular propagation. PRs 14 and 15 retain
+the separate provider and observation integration gates.
 
 ## Phase 6 — Body reference
 

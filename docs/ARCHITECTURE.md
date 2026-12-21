@@ -395,14 +395,21 @@ Navigation alone never authorizes a plan replacement.
 
 ### Signals Analysis integration
 
-PR 12B establishes Setup, Analysis and Results around one Signals controller
-and migrates the existing inputs, plots, calculations and legacy compatibility.
-PR 13 uses the principal Analysis slot for a top-down projection of validated
-3D body positions and link results. A compatible sweep shares the existing
-phase or UT cursor with the map and current metrics. The alignment envelope
-retains its own alignment selection. A manual-distance result keeps its
-unknown visibility and needs no map. Camera, plot and hop highlighting stay
-transient. [Signals design and handoff](design/PR12_SIGNALS_WORKSPACE.md)
+PR 12B migrates the existing planner into Setup, Analysis and Results around
+one controller. PR 13 validates the map, editable circular prograde relay
+orbits and compatible date/UT inspection. A positioned-endpoint resolver
+supplies a common 3D frame for body endpoints and authored relays. The radio
+engine consumes the resolved geometry and keeps its current directional,
+blocking and per-hop semantics. The projection is presentation only.
+Alignment range keeps its own selection. Bounded playback, camera and
+placement previews remain transient. Explicitly review the snapshot version
+before storing placed relay definitions.
+
+PR 14 retains transport and session ownership and validates coherent reads
+for a bounded selected vessel set. PR 15 adapts compatible observations to
+the same position model with source, frame and freshness. Copying any
+observed state into Planning requires an explicit reviewed action.
+[Signals design and handoff](design/PR12_SIGNALS_WORKSPACE.md)
 
 ### Signals exploration after PR 13
 

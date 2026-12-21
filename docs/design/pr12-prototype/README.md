@@ -14,7 +14,8 @@ npm run dev -- --host 127.0.0.1 --port 4240
 
 Open one of these routes in the disposable checkout:
 
-- [Map-first review](http://127.0.0.1:4240/signals?review=signals)
+- [Interactive relay review](http://127.0.0.1:4240/signals?review=signals)
+- [Previous map-first review](http://127.0.0.1:4240/signals?review=signals-map)
 - [First PR 12A review](http://127.0.0.1:4240/signals?review=signals-graph)
 - [Current application](http://127.0.0.1:4240/signals)
 
@@ -23,13 +24,13 @@ The installer reuses the planner controller, calculations, existing charts and e
 Run the capture scripts from the design checkout with its normal dev dependencies. Use Playwright Chromium or point `CHROMIUM` at a local executable. The scripts save PNGs and observed numeric values. The repository gallery uses lossless WebP at the original viewport sizes.
 
 ```bash
+REVIEW_URL=http://127.0.0.1:4240/signals REVIEW_OUTPUT=/tmp/pr12-orbital-review \
+  node docs/design/pr12-prototype/capture-orbits.mjs
+
 REVIEW_URL=http://127.0.0.1:4240/signals REVIEW_OUTPUT=/tmp/pr12-map-captures \
   node docs/design/pr12-prototype/capture-map.mjs
-
-REVIEW_URL=http://127.0.0.1:4240/signals REVIEW_OUTPUT=/tmp/pr12-original-captures \
-  node docs/design/pr12-prototype/capture.mjs
 ```
 
-The map-first capture checks matched numerical outputs, dragging and chart/keyboard selection, separate envelope alignment, camera actions, emulated pinch, relay scope and compact navigation. The prototype uses body-associated endpoints, currently supported phase and date modes, and known geometry. Autoplay, free-space vessels, live observation and production projection integration are documented design concepts.
+The interactive review checks matched body-link outputs, placement and confirmation, orbital propagation, finite-time playback, storage revision, drag and pinch, invalid placement, synthetic inspection and copy, and responsive fit. The relay paths show 3D separations where available and explicitly identify unvalidated radio results. Relay drafts, playback and synthetic observations use in-memory state. The prototype supports reviewed single-star date-based frames and conservatively limits other placements. The ordinary route and legacy CommNet keep the existing planner.
 
 [Design record](../PR12_SIGNALS_WORKSPACE.md) · [Review gallery](../../assets/signals-workspace-review/README.md)

@@ -11,7 +11,7 @@ const button = (page, name) => page.getByRole('button', { name, exact: true })
 const field = (page, name) => page.getByLabel(name, { exact: true })
 const views = page => page.getByRole('group', { name: 'Signals views' })
 
-async function open(width, height, review = 'signals', touch = false) {
+async function open(width, height, review = 'signals-map', touch = false) {
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: touch, reducedMotion: 'reduce' })
   page.on('pageerror', error => errors.push(error.message))
   await page.goto(url + (review ? '?review=' + review : ''))
@@ -103,7 +103,7 @@ try {
   await mkdir(output, { recursive: true })
   for (const [width, height, kerbalism] of [[1440, 900, false], [1920, 1080, true]]) {
     let baseline
-    for (const variant of ['signals-graph', 'signals']) {
+    for (const variant of ['signals-graph', 'signals-map']) {
       const page = await open(width, height, variant)
       await choose(page, 'Receiver body', 'Duna')
       if (kerbalism) {
@@ -197,7 +197,7 @@ try {
   await multi.close()
 
   let datedBaseline
-  for (const variant of ['signals-graph', 'signals']) {
+  for (const variant of ['signals-graph', 'signals-map']) {
     const rss = await open(2560, 1440, variant)
     await system(rss, 'RSS', 'Real Solar System')
     await choose(rss, 'Receiver body', 'Mars')
@@ -219,7 +219,7 @@ try {
     await rss.close()
   }
 
-  const opm = await open(1024, 768, 'signals', true)
+  const opm = await open(1024, 768, 'signals-map', true)
   await system(opm, 'OPM', 'Outer Planets Mod')
   await view(opm, 'Setup', true)
   await choose(opm, 'Receiver body', 'Sarnus')
@@ -232,7 +232,7 @@ try {
   await shot(opm, 'map-opm-1024')
   await opm.close()
 
-  const moon = await open(768, 1024, 'signals', true)
+  const moon = await open(768, 1024, 'signals-map', true)
   await view(moon, 'Setup', true)
   await choose(moon, 'Receiver body', 'Mun')
   await view(moon, 'Analysis', true)
@@ -244,7 +244,7 @@ try {
   await shot(moon, 'map-mun-768')
   await moon.close()
 
-  const phone = await open(390, 844, 'signals', true)
+  const phone = await open(390, 844, 'signals-map', true)
   await view(phone, 'Setup', true)
   await choose(phone, 'Receiver body', 'Duna')
   await view(phone, 'Analysis', true)
@@ -266,7 +266,7 @@ try {
   await phone.close()
 
   let manualBaseline
-  for (const variant of [null, 'signals']) {
+  for (const variant of [null, 'signals-map']) {
     const manual = await open(430, 932, variant, true)
     if (!variant) await expect(manual.locator('[data-signals-review]')).toHaveCount(0)
     await configureManual(manual, '25')
@@ -281,7 +281,7 @@ try {
     await manual.close()
   }
 
-  const invalid = await open(320, 568, 'signals', true)
+  const invalid = await open(320, 568, 'signals-map', true)
   await configureManual(invalid, '')
   await view(invalid, 'Results', true)
   await expect(invalid.getByTestId('signal-strength')).toHaveCount(0)

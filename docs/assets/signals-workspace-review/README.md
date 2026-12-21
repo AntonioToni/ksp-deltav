@@ -4,7 +4,28 @@ These captures use real planner data from the verified development baseline and 
 
 [Design and capability inventory](../../design/PR12_SIGNALS_WORKSPACE.md) · [Reproduction](../../design/pr12-prototype/README.md) · [Observed values](observations.json)
 
-## Map-first review
+## Final PR 12A interactive orbital relay review
+
+The same Stock Kerbin–Duna path and antenna settings are shown at 1440 × 900. The refinement puts placement and inspection time by the map, widens the selected sweep and clarifies the difference between range-only suitability and a selected link.
+
+| Previous map-first design | Interactive relay refinement |
+| --- | --- |
+| [![Previous map-first Signals layout](orbital-before-1440.webp)](orbital-before-1440.webp) | [![Map-first layout with Place relay and visible time controls](orbital-after-1440.webp)](orbital-after-1440.webp) |
+
+| Scenario | Review evidence |
+| --- | --- |
+| Stock two-relay path | [1920 × 1080](orbital-chain-1920.webp). One relay between Kerbin and Duna's orbital distances and another farther out, with authored order, a selected orbit and geometrical hop separations. Radio outputs for those hops are marked unvalidated. |
+| Kerbol blockage | [1440 × 900](orbital-blocked-1440.webp). Existing circular-reference calculation marks the selected link blocked and reports 0%. The range-only summary is visually secondary. |
+| Outside the review boundary | [1920 × 1080](orbital-boundary-1920.webp). A candidate outside the derived stellar region cannot be confirmed. |
+| RSS | [2560 × 1440](orbital-rss-2560.webp). Earth–Mars at a selected UT, a placed orbital relay and a full-width body comparison plot. |
+| OPM out of range | [1024 × 768](orbital-opm-1024.webp). The full separation fits and the sampled best of 0% has neutral styling. |
+| Hierarchical orbit | [768 × 1024](orbital-local-limit-768.webp). Kerbin–Mun retains its existing analysis and explains why local free-space placement is unavailable in this review. |
+| Synthetic read-only observation | [1920 × 1080](orbital-synthetic-1920.webp). Review the explicit UT copy while synthetic positions remain labeled and radio metrics unavailable. |
+| Compact placement | [390 × 844 phone](orbital-touch-390.webp), [320 × 390 keyboard-sized viewport](orbital-keyboard-320.webp) and [667 × 375 landscape](orbital-landscape-667.webp). Confirm or cancel a preview, access precise inputs and return to the map. |
+
+[Recorded values and propagation checks](orbital-observations.json) · [Prototype reproduction](../../design/pr12-prototype/README.md)
+
+## Previous map-first review
 
 The left and right panels keep configuration and results within reach while the central analysis scrolls. The same planet, antenna and radio inputs are used within each comparison. The first prototype frames show the default entry before opening its inspection disclosure.
 

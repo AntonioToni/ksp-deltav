@@ -1,0 +1,47 @@
+{
+  "browser": "156.0.8078.79",
+  "stock": {
+    "signal-link-status": "Link available",
+    "signal-distance": "31.724 Gm",
+    "signal-strength": "76.19%"
+  },
+  "blocked": {
+    "signal-link-status": "Blocked by Kerbol",
+    "signal-distance": "34.322 Gm",
+    "signal-strength": "0%"
+  },
+  "chain": {
+    "placementUT": 0,
+    "editedUT": 163714,
+    "firstRadiusM": 17000000746.076738,
+    "outerRadiusM": 45000001674.492836
+  },
+  "geometry": {
+    "toleranceM": 0.01,
+    "radiusM": 17000000000,
+    "epochS": 120000000,
+    "periodS": 12862571.246885873,
+    "outerOrbitPeriodS": 55395333.58193012,
+    "epochErrorM": 0,
+    "forwardQuarterErrorM": 0.000029156915843486786,
+    "backwardsQuarterErrorM": 0.00004425644874572754,
+    "fullPeriodErrorM": 0.00006039626896381378,
+    "boundaryM": 127175678784.00002,
+    "rejected": [
+      "This point is inside the central body.",
+      "Select a finite point in the reference plane at a valid UT.",
+      "Outside the supported stellar region.",
+      "Inside the exclusion region for fixture body.",
+      "Select a finite point in the reference plane at a valid UT."
+    ]
+  },
+  "rss": {
+    "signal-link-status": "Link available",
+    "signal-distance": "141.825 Gm",
+    "signal-strength": "98.56%"
+  },
+  "opm": {
+    "signal-link-status": "Out of antenna range",
+    "envelope-best-signal": "0%"
+  }
+}
