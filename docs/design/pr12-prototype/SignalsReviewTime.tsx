@@ -26,18 +26,16 @@ export default function SignalsReviewTime({ mode, changeMode, phase, choosePhase
   const step = date ? Math.max(1, Math.round((end - start) / 120)) : 5
   const [min, max, current] = date ? [start, end, Number.isFinite(currentUT) ? currentUT : start] : [0, 360, phase]
   const select = date ? setTime : choosePhase
+  if (playingKey !== undefined && !playing) setPlayingKey(undefined)
   useEffect(() => {
-    if (!playing) {
-      if (playingKey !== undefined) setPlayingKey(undefined)
-      return
-    }
+    if (!playing) return
     const timer = setTimeout(() => {
       const next = Math.min(end, currentUT + step)
       if (next === end) setPlayingKey(undefined)
       setTime(next)
     }, 250)
     return () => clearTimeout(timer)
-  }, [playing, playingKey, currentUT, end, step, setTime])
+  }, [playing, currentUT, end, step, setTime])
 
   function navigate(value: number) {
     setPlayingKey(undefined)

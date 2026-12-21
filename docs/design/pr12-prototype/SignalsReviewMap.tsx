@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type PointerEvent, type ReactNode, type SetStateAction } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type Dispatch, type PointerEvent, type ReactNode, type SetStateAction } from 'react'
 import { Box, Button, IconButton, MenuItem, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography, useMediaQuery } from '@mui/material'
 import AddRounded from '@mui/icons-material/AddRounded'
 import RemoveRounded from '@mui/icons-material/RemoveRounded'
@@ -77,6 +77,10 @@ export type { Link as ReviewMapLink }
 const endpointColors = ['#7dcaf5', '#cab6ed', '#e9c381']
 const format = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
 const noTracks: OrbitalTrack[] = []
+const syntheticRelays = [
+  { id: 'review-observed-a', label: 'Mock vessel 1' },
+  { id: 'review-observed-b', label: 'Mock vessel 2' },
+]
 const initialCamera = { x: 0, y: 0, zoom: 1 }
 type Camera = typeof initialCamera
 type Point = { x: number; y: number }
@@ -191,11 +195,11 @@ export default function SignalsReviewMap({
     })
   }
 
-  const syntheticIds = ['review-observed-a', 'review-observed-b']
-  const visibleRelays = mock ? syntheticIds.map((id, index) => ({ id, label: 'Mock vessel ' + (index + 1) })) : relays
-  const extraPositions = mock?.positions ?? (region && review ? Object.fromEntries(relays.map(relay =>
-    [relay.id, pointAtInspection(relay.orbit, region.origin, review.utS)])) : {})
-  const positions = mock ? mock.positions : { ...bodyPositions, ...extraPositions }
+  const visibleRelays = mock ? syntheticRelays : relays
+  const positions = mock?.positions ?? (region && review && relays.length ? {
+    ...bodyPositions,
+    ...Object.fromEntries(relays.map(relay => [relay.id, pointAtInspection(relay.orbit, region.origin, review.utS)])),
+  } : bodyPositions)
   const bodies: readonly OrbitalBody[] = [...catalog, ...visibleRelays.map(relay =>
     ({ id: relay.id, name: relay.label, parentBodyId: parent?.id ?? null, radiusM: 0 }))]
   const ordered = [...bodyPath.slice(0, -1), ...visibleRelays.map(relay => relay.id), bodyPath.at(-1)!]
@@ -206,7 +210,7 @@ export default function SignalsReviewMap({
     if (!region || !review) return
     // A frozen, synthetic scene in the review frame. No kRPC provider or real vessel records.
     const positions = { ...bodyPositions }
-    syntheticIds.forEach((id, index) => {
+    syntheticRelays.forEach(({ id }, index) => {
       const radius = region.outerRadiusM * (.21 + .15 * index)
       const phase = index ? 1.1 : 2.4
       positions[id] = addVectors(region.origin, { x: radius * Math.cos(phase), y: radius * Math.sin(phase), z: 0 })
@@ -236,7 +240,7 @@ export default function SignalsReviewMap({
     return () => resize.disconnect()
   }, [])
   const prefix = useId()
-  const byId = useMemo(() => new Map(bodies.map(body => [body.id, body])), [bodies])
+  const byId = new Map(bodies.map(body => [body.id, body]))
   const name = (id: string) => byId.get(id)?.name ?? id
   const blockers = links.flatMap(link => link.blockers)
 
@@ -247,11 +251,10 @@ export default function SignalsReviewMap({
     if (id !== focusCenter && parent && positions[parent]) ancestors.add(parent)
   }
   const pathIds = [...new Set([...ordered, ...blockers, ...ancestors])]
-  const systemIds = useMemo(() => bodies.filter(body => positions[body.id] && (body.parentBodyId === null ||
-    byId.get(body.parentBodyId)?.parentBodyId === null)).slice(0, 24).map(body => body.id), [bodies, byId, positions])
+  const systemIds = scope === 'system' ? bodies.filter(body => positions[body.id] && (body.parentBodyId === null ||
+    byId.get(body.parentBodyId)?.parentBodyId === null)).slice(0, 24).map(body => body.id) : []
   const visibleIds = scope === 'path' ? pathIds : [...new Set([...pathIds, ...systemIds])]
-  const contextTracks = useMemo(() => {
-    if (scope !== 'system' || !actualTracks) return []
+  function getContextTracks() {
     const known = new Set(tracks.map(track => track.bodyId))
     return bodies.filter(body => !known.has(body.id) && systemIds.includes(body.id) && body.parentBodyId && positions[body.parentBodyId])
       .flatMap(body => {
@@ -264,15 +267,19 @@ export default function SignalsReviewMap({
         return [{ bodyId: body.id, center, points: Array.from({ length: 65 }, (_, step) =>
           addVectors(center, orbitalPositionAtTrueAnomaly(elements, step * 360 / 64))) }]
       })
-  }, [scope, actualTracks, bodies, positions, tracks, systemIds])
-  const allTracks = scope === 'path' ? focusTracks : [...tracks, ...contextTracks]
+  }
+  const allTracks = scope === 'path' ? focusTracks : actualTracks ? [...tracks, ...getContextTracks()] : tracks
   const [fitRevision, setFitRevision] = useState(0)
-  const cachedFit = useRef<{ key: string; bounds: ReturnType<typeof getBounds> } | undefined>(undefined)
+  const [fitFrame, setFitFrame] = useState<{ key: string; bounds: ReturnType<typeof getBounds> }>()
   const fitKey = [scope, review?.systemId, bodyPath.join('/'), focusCenter, fitRevision, Boolean(mock)].join('|')
-  const fitIds = scope === 'path' ? pathIds : visibleIds
-  const fitPoints = [...fitIds.flatMap(id => positions[id] ? [positions[id]!] : []), ...allTracks.flatMap(track => track.points)]
-  if (!review || cachedFit.current?.key !== fitKey) cachedFit.current = { key: fitKey, bounds: getBounds(fitPoints) }
-  const [minX, maxX, minY, maxY] = cachedFit.current.bounds
+  let bounds = review && fitFrame?.key === fitKey ? fitFrame.bounds : undefined
+  if (!bounds) {
+    const fitPoints = [...visibleIds.flatMap(id => positions[id] ? [positions[id]!] : []), ...allTracks.flatMap(track => track.points)]
+    bounds = getBounds(fitPoints)
+    // Keep the placement camera framed while time, relay positions and selection change.
+    if (review) setFitFrame({ key: fitKey, bounds })
+  }
+  const [minX, maxX, minY, maxY] = bounds
   const dx = (maxX + minX) / 2
   const dy = (maxY + minY) / 2
   const pixelsPerMetre = Math.min((width - (narrow ? 68 : 100)) / Math.max(1, maxX - minX),
@@ -411,7 +418,7 @@ export default function SignalsReviewMap({
     </Stack>
     <Box sx={{ position: 'relative', bgcolor: '#0a1221' }}>
       <Box component="svg" ref={svg} role="group" aria-label="Top-down orbital map" tabIndex={0}
-        data-testid="review-orbit-map" data-scope={scope} data-review-fit={cachedFit.current?.bounds.join(",")} data-zoom={camera.zoom} data-pan={`${camera.x},${camera.y}`}
+        data-testid="review-orbit-map" data-scope={scope} data-review-fit={bounds.join(',')} data-zoom={camera.zoom} data-pan={`${camera.x},${camera.y}`}
         viewBox={`0 0 ${width} ${height}`} onPointerDown={pointerDown} onPointerMove={pointerMove}
         onPointerUp={event => endPointer(event, true)} onPointerCancel={event => endPointer(event, false)}
         onKeyDown={event => {

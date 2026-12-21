@@ -218,6 +218,7 @@ try {
   await button(desktop, 'Apply orbit').click()
   await expect(relay(desktop, 1)).toHaveAttribute('data-epoch', String(newTime))
   await expect(relay(desktop, 2)).toHaveAttribute('data-epoch', String(epoch))
+  await expect(map(desktop)).toHaveAttribute('data-review-fit', fit)
   evidence.chain = { placementUT: epoch, editedUT: newTime, firstRadiusM: relayRadius, outerRadiusM: outerRadius }
 
   await startPlacement(desktop)
@@ -237,6 +238,13 @@ try {
   await button(desktop, 'Use UT in Planning').click()
   await expect(relay(desktop, 1)).toBeVisible()
   expect(await currentUT(desktop)).toBe(newTime)
+
+  await button(desktop, 'Play').click()
+  await expect(button(desktop, 'Pause')).toBeVisible()
+  await startPlacement(desktop)
+  await expect(button(desktop, 'Play')).toBeDisabled()
+  await button(desktop, 'Cancel placement').click()
+  await expect(button(desktop, 'Play')).toBeEnabled()
 
   // Reuse the production vector/period/propagation helpers through the review model.
   evidence.geometry = await desktop.evaluate(async () => {
@@ -282,6 +290,23 @@ try {
   await expect(relay(desktop, 1)).toHaveAttribute('data-epoch', String(newTime))
   await expect(button(desktop, 'Add relay')).toBeDisabled()
   await expect(button(desktop, 'Place relay')).toBeDisabled()
+
+  const inspectionMode = desktop.getByRole('group', { name: 'Inspection mode' })
+  await button(desktop, 'Play').click()
+  await expect(button(desktop, 'Pause')).toBeVisible()
+  await button(inspectionMode, 'Orbital positions').click()
+  await enterDate(desktop)
+  await expect(button(desktop, 'Play')).toBeEnabled()
+
+  const timeSlider = desktop.getByRole('slider', { name: 'Inspection universal time' })
+  await timeSlider.press('End')
+  const windowEnd = await currentUT(desktop)
+  await expect(button(desktop, 'Play')).toBeDisabled()
+  await button(desktop, 'Previous inspection step').click()
+  await expect.poll(() => currentUT(desktop)).toBeLessThan(windowEnd)
+  await button(desktop, 'Play').click()
+  await expect(time(desktop)).toHaveAttribute('data-ut', String(windowEnd))
+  await expect(button(desktop, 'Play')).toBeDisabled()
   await desktop.close()
 
   const rss = await open(2560, 1440)

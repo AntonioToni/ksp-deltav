@@ -1,4 +1,5 @@
 import { showNetworkView } from './helpers/networkWorkspace'
+import { showSignalsView } from './helpers/signalsWorkspace'
 import { confirmPackSwitch, expectSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { openLegacyCommnet } from './helpers/about'
 import { expect, test, type Page } from '@playwright/test'
@@ -491,6 +492,7 @@ for (const [includeMission, includeNetwork, includeSignals, transport] of [
       }
     }
     if (!includeMission && includeNetwork) await showNetworkView(page, 'Setup')
+    if (!includeMission && !includeNetwork) await showSignalsView(page, 'Setup')
     await expect(button(page, advanced ? 'Advanced' : 'Basic')).toHaveAttribute('aria-pressed', 'true')
   })
 }
