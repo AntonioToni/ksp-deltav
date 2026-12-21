@@ -34,8 +34,8 @@ function OverviewRow({ label, value, testId, color, reserveRate, compact, help }
   </Stack>
 }
 
-export function NetworkOverview({ result, coverage, distance, period, dsn }: {
-  result: SuccessfulRelayPlan; coverage: string; distance: string; period: string; dsn?: string
+export function NetworkOverview({ result, coverage, distance, period, dsn, spacing }: {
+  result: SuccessfulRelayPlan; coverage: string; distance: string; period: string; dsn?: string; spacing?: string
 }) {
   return <Box component="section" sx={commNetPanel}>
     <CommNetSection>Network overview</CommNetSection>
@@ -43,15 +43,18 @@ export function NetworkOverview({ result, coverage, distance, period, dsn }: {
       <OverviewRow label="Equatorial coverage" value={coverage} testId="relay-coverage" color={result.coverageStatus === 'full' ? 'success.main' : undefined} />
       <OverviewRow label="Neighbor links" value={ringLabels[result.ringLinkStatus]} testId="relay-ring-status" color={relayStatusColor[result.ringLinkStatus]} />
       <OverviewRow label="Neighbor distance" value={distance} testId="relay-neighbor-distance" />
+      {spacing && <OverviewRow label="Relay spacing" value={spacing} testId="relay-neighbor-spacing" />}
       <OverviewRow label="Orbital period" value={period} testId="relay-period" />
       {dsn !== undefined && <OverviewRow label="Maximum relay-to-DSN range" value={dsn} testId="relay-dsn-range" />}
     </Stack>
   </Box>
 }
 
-export function NetworkStatus({ result }: { result: SuccessfulRelayPlan }) {
+export function NetworkStatus({ result, compactSuccess }: { result: SuccessfulRelayPlan; compactSuccess?: boolean }) {
   const ring = result.ringLinkStatus
   const coverage = result.coverageStatus
+  if (compactSuccess && coverage === 'full' && ring === 'available') return <Typography data-testid="relay-coverage-status"
+    sx={{ ...commNetType.secondary, color: 'success.light' }}>{coverageLabels.full}</Typography>
   return <Alert role="status" severity={ring !== 'available' || coverage !== null && coverage !== 'full' ? 'warning' : 'success'}
     sx={{ py: 0, alignItems: 'center', '& .MuiAlert-message': { minWidth: 0 } }}>
     <Typography data-testid="relay-coverage-status" sx={{ ...commNetType.body, fontWeight: 700 }}>

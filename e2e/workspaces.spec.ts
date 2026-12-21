@@ -1,3 +1,4 @@
+import { showNetworkView } from './helpers/networkWorkspace'
 import { readFileSync } from 'node:fs'
 import { test, expect, type Page } from '@playwright/test'
 import { routes, routeIds, workspaces, type Route } from '../src/build/plannerRoutes'
@@ -9,7 +10,7 @@ const { gz } = JSON.parse(readFileSync('src/planning/fixtures/v1.3.0.json', 'utf
 function content(page: Page, id: Route) {
   switch (id) {
     case 'mission': return page.locator('[data-map-viewport]')
-    case 'network': return page.getByTestId('relay-period')
+    case 'network': return page.getByRole('heading', { name: 'Relay geometry', exact: true })
     case 'signals': return page.getByTestId('interplanetary-planner')
     case 'timeline': return page.getByRole('heading', { name: 'Mission timeline' })
     case 'bodies': return page.getByRole('combobox', { name: 'Celestial body' })
@@ -96,6 +97,7 @@ test('Signals opens without relay, shares radio, and preserves independent draft
   await expect.poll(async () => (await working(page))?.draft.inputs.radio?.radioId).toBe('pbc')
   expect(Object.keys((await working(page))!.draft.inputs).sort()).toEqual(['mission', 'radio', 'signals'])
   await link(page, 'network').click()
+  await showNetworkView(page, 'Setup')
   await expect(setup).toHaveText('Probes Before Crew + CommNet')
   await setup.click()
   await page.getByRole('option', { name: 'Stock CommNet', exact: true }).click()
@@ -103,11 +105,13 @@ test('Signals opens without relay, shares radio, and preserves independent draft
   await link(page, 'signals').click()
   await expect(setup).toHaveText('Stock CommNet')
   await link(page, 'network').click()
+  await showNetworkView(page, 'Setup')
   await expect(page.getByLabel('Orbit altitude', { exact: true })).toHaveValue('')
 })
 
 test('a Network edit is protected from a competing tab on Timeline', async ({ page, context }) => {
   await page.goto('/network-deployment')
+  await showNetworkView(page, 'Setup')
   await page.getByLabel('Orbit altitude', { exact: true }).fill('876')
   await expect.poll(async () => Object.keys((await working(page))?.draft.inputs ?? {}).sort()).toEqual(['mission', 'radio', 'relay'])
   const second = await context.newPage()
@@ -119,6 +123,7 @@ test('a Network edit is protected from a competing tab on Timeline', async ({ pa
   await link(second, 'bodies').click()
   await load.click()
   await link(second, 'network').click()
+  await showNetworkView(second, 'Setup')
   await expect(second.getByLabel('Orbit altitude', { exact: true })).toHaveValue('876.125')
   await second.close()
 })

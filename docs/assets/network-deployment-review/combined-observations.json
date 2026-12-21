@@ -1,0 +1,49 @@
+{
+  "browser": "156.0.8078.79",
+  "layouts": {
+    "combined-stacked-1440": [
+      750,
+      813
+    ],
+    "combined-stacked-1920": [
+      1218,
+      993
+    ],
+    "combined-beside-1920": [
+      1218,
+      993
+    ],
+    "combined-beside-2560": [
+      1858,
+      1353
+    ],
+    "combined-short-1280": [
+      653,
+      633
+    ]
+  },
+  "stock": {
+    "network": {
+      "relay-coverage": "100%",
+      "relay-ring-status": "Available",
+      "relay-period": "1h 13m 15s",
+      "relay-surface-worst-signal": "41.16%"
+    },
+    "deployment": {
+      "relay-release-interval": "54m 56s",
+      "relay-deployment-duration": "2h 44m 49s",
+      "relay-periapsis": "181.2 km",
+      "relay-apoapsis": "600 km",
+      "relay-injection": "192.1 m/s",
+      "relay-circularization": "192.1 m/s"
+    }
+  },
+  "kerbalism": {
+    "relay-coverage": "100%",
+    "relay-ring-status": "Available",
+    "relay-period": "1h 13m 15s",
+    "relay-surface-worst-signal": "96.18%",
+    "relay-neighbor-rate": "6.643 kB/s",
+    "relay-surface-worst-rate": "2.611 kB/s"
+  }
+}

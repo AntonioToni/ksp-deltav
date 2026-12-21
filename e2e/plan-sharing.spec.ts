@@ -1,3 +1,4 @@
+import { showNetworkView } from './helpers/networkWorkspace'
 import { confirmPackSwitch, expectSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { openLegacyCommnet } from './helpers/about'
 import { expect, test, type Page } from '@playwright/test'
@@ -77,6 +78,7 @@ test('shares only selected inputs and exports exactly the same JSON as the curre
   await expect(page.getByTestId('interplanetary-planner')).toBeVisible()
   expect((await working(page))?.draft.inputs.relay).toBeUndefined()
   await page.getByRole('link', { name: 'Network & Deployment', exact: true }).click()
+  await showNetworkView(page, 'Setup')
   await expect(page.getByLabel('Orbit altitude', { exact: true })).not.toHaveValue('845.1234567890123')
   await expect(dialog(page, 'Loaded in this tab only')).toHaveCount(0)
 })
@@ -478,7 +480,7 @@ for (const [includeMission, includeNetwork, includeSignals, transport] of [
       await expect(button(page, 'Close relay planner')).toBeHidden()
       await openLegacyCommnet(page)
     } else {
-      const selected = page.getByTestId(includeNetwork ? 'relay-period' : 'interplanetary-planner')
+      const selected = includeNetwork ? page.getByRole('heading', { name: 'Relay geometry', exact: true }) : page.getByTestId('interplanetary-planner')
       await expect(selected).toBeVisible()
       if (transport === 'link') {
         await page.goBack()
@@ -488,6 +490,7 @@ for (const [includeMission, includeNetwork, includeSignals, transport] of [
         await expect(preview).toBeHidden()
       }
     }
+    if (!includeMission && includeNetwork) await showNetworkView(page, 'Setup')
     await expect(button(page, advanced ? 'Advanced' : 'Basic')).toHaveAttribute('aria-pressed', 'true')
   })
 }

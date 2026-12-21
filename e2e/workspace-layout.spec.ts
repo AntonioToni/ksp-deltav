@@ -1,3 +1,4 @@
+import { showNetworkView } from './helpers/networkWorkspace'
 import { itineraryDirection } from './helpers/itinerary'
 import { switchBaseSystem } from './helpers/planetarySystem'
 import { expect, test, type Page } from '@playwright/test'
@@ -105,6 +106,7 @@ test('mobile results replace the dock and restore its previous state', async ({ 
 test('a keyboard-sized viewport keeps a focused Network draft above navigation', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 })
   await page.goto('/network-deployment')
+  await showNetworkView(page, 'Setup')
   const altitude = page.getByLabel('Orbit altitude', { exact: true })
   await altitude.fill('')
   await page.setViewportSize({ width: 375, height: 390 })

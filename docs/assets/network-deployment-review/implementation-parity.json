@@ -1,0 +1,116 @@
+{
+  "browser": "156.0.8078.79",
+  "baseline": "95fd2f13bd7ca112d34c3ff49d16773a3445ac7e",
+  "cases": {
+    "Stock Kerbin · lower carrier": {
+      "network": {
+        "relay-coverage": "100%",
+        "relay-neighbor-distance": "1,697.1 km",
+        "relay-period": "1h 13m 15s",
+        "relay-neighbor-signal": "73.26%",
+        "relay-surface-worst-signal": "41.16%",
+        "relay-surface-best-signal": "67.73%"
+      },
+      "deployment": {
+        "relay-release-interval": "54m 56s",
+        "relay-deployment-duration": "2h 44m 49s",
+        "relay-injection": "192.1 m/s",
+        "relay-circularization": "192.1 m/s",
+        "relay-periapsis": "181.2 km",
+        "relay-apoapsis": "600 km"
+      }
+    },
+    "Stock Kerbin · higher carrier": {
+      "network": {
+        "relay-coverage": "100%",
+        "relay-neighbor-distance": "1,669.5 km",
+        "relay-period": "1h 34m 18s",
+        "relay-neighbor-signal": "74%",
+        "relay-surface-worst-signal": "30.68%",
+        "relay-surface-best-signal": "47.2%"
+      },
+      "deployment": {
+        "relay-release-interval": "1h 53m 10s",
+        "relay-deployment-duration": "7h 32m 40s",
+        "relay-injection": "87.8 m/s",
+        "relay-circularization": "87.8 m/s",
+        "relay-periapsis": "820.1 km",
+        "relay-apoapsis": "1,187.2 km"
+      }
+    },
+    "Probes Before Crew + Kerbalism · four-antenna array": {
+      "network": {
+        "relay-coverage": "100%",
+        "relay-neighbor-distance": "1,697.1 km",
+        "relay-period": "1h 13m 15s",
+        "relay-neighbor-signal": "99.74%",
+        "relay-surface-worst-signal": "96.18%",
+        "relay-surface-best-signal": "98.19%",
+        "relay-neighbor-rate": "6.643 kB/s",
+        "relay-surface-worst-rate": "2.611 kB/s"
+      },
+      "deployment": {
+        "relay-release-interval": "54m 56s",
+        "relay-deployment-duration": "2h 44m 49s",
+        "relay-injection": "192.1 m/s",
+        "relay-circularization": "192.1 m/s",
+        "relay-periapsis": "181.2 km",
+        "relay-apoapsis": "600 km"
+      }
+    },
+    "OPM Tekto · fractional orbit and range multiplier": {
+      "network": {
+        "relay-coverage": "100%",
+        "relay-neighbor-distance": "880.1 km",
+        "relay-period": "3h 17m 6s",
+        "relay-neighbor-signal": "93.42%",
+        "relay-surface-worst-signal": "69.48%",
+        "relay-surface-best-signal": "73.53%"
+      },
+      "deployment": {
+        "relay-release-interval": "2h 44m 15s",
+        "relay-deployment-duration": "13h 41m 16s",
+        "relay-injection": "31.3 m/s",
+        "relay-circularization": "31.3 m/s",
+        "relay-periapsis": "398.7 km",
+        "relay-apoapsis": "600.1 km"
+      }
+    },
+    "RSS Earth · reviewed preset": {
+      "network": {
+        "relay-coverage": "100%",
+        "relay-neighbor-distance": "9,571.1 km",
+        "relay-period": "2h 35m 19s",
+        "relay-neighbor-signal": "97.43%",
+        "relay-surface-worst-signal": "92.89%",
+        "relay-surface-best-signal": "97.14%"
+      },
+      "deployment": {
+        "relay-release-interval": "2h 9m 26s",
+        "relay-deployment-duration": "10h 47m 8s",
+        "relay-injection": "431.5 m/s",
+        "relay-circularization": "431.5 m/s",
+        "relay-periapsis": "1,009.3 km",
+        "relay-apoapsis": "3,200.1 km"
+      }
+    },
+    "Haven example · manually entered Kerbin physical values": {
+      "network": {
+        "relay-coverage": "100%",
+        "relay-neighbor-distance": "1,697.1 km",
+        "relay-period": "1h 13m 15s",
+        "relay-neighbor-signal": "73.26%",
+        "relay-surface-worst-signal": "41.16%",
+        "relay-surface-best-signal": "67.73%"
+      },
+      "deployment": {
+        "relay-release-interval": "54m 56s",
+        "relay-deployment-duration": "2h 44m 49s",
+        "relay-injection": "192.1 m/s",
+        "relay-circularization": "192.1 m/s",
+        "relay-periapsis": "181.2 km",
+        "relay-apoapsis": "600 km"
+      }
+    }
+  }
+}

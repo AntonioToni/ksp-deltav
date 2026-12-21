@@ -46,6 +46,8 @@ import CommNetNumberField from './CommNetNumberField'
 import CustomAntennaDialog from './CustomAntennaDialog'
 import CommNetBodySelect from './CommNetBodySelect'
 import { DsnModifierWarning } from './DsnModifierControls'
+import NetworkWorkspaceLayout, { type NetworkView } from './NetworkWorkspaceLayout'
+import NetworkDeploymentCard from './NetworkDeploymentCard'
 
 const InterplanetaryPlanner = lazy(() => import('./InterplanetaryPlanner'))
 
@@ -133,7 +135,7 @@ function bodyValueDisplay(value: string, scientific = false): string | null {
   return scientificNumber.format(parsed).replace(/E([+-]?\d+)/, (_, exponent: string) => ` × 10${[...exponent].map(character => superscript[character]).join('')}`)
 }
 
-export function RelayContent({ suffix = '', initialTab, store, open, pack, initialBodyId, onPlans, onClose }: Omit<RelayPlannerDialogProps, 'onExited' | 'onPlans' | 'onClose'> & Partial<Pick<RelayPlannerDialogProps, 'onClose' | 'onPlans'>>) {
+export function RelayContent({ suffix = '', initialTab, store, open, pack, initialBodyId, onPlans, onClose, workspace = false }: Omit<RelayPlannerDialogProps, 'onExited' | 'onPlans' | 'onClose'> & Partial<Pick<RelayPlannerDialogProps, 'onClose' | 'onPlans'>> & { workspace?: boolean }) {
   const system = useMemo(() => createPlanetarySystem(pack), [pack])
   const { references, catalog, bodySystems, bodyDataSystems, stellarReferences, relayBodies: bodies, browsableBodies } = system
   const first = initialRelayBody(bodies, initialBodyId, pack.transferHubBodyId)
@@ -180,6 +182,8 @@ export function RelayContent({ suffix = '', initialTab, store, open, pack, initi
   const [mode, setMode] = useState<RelayMode>(() => readRelayModePreference())
   const advanced = mode === 'advanced'
   const [tab, setTab] = useState<RelayTab>(() => !body ? 'signals' : initialTab ?? (references.relayPreset(body.id) || current.adoptedPreset ? 'network' : 'body'))
+  const [workspaceView, setWorkspaceView] = useState<NetworkView>(() => tab === 'body' ? 'setup' : 'network')
+  const [focusRequest, setFocusRequest] = useState<{ view: NetworkView; selector: string; fallback?: string } | null>(null)
   const [signalsOpened, setSignalsOpened] = useState(tab === 'signals')
   const dsnId = effectiveDsnId(selectedDsnId, opmDsnActive)
   const [customEdit, setCustomEdit] = useState<{ role: AntennaArrayRole; power: string; rate: string } | null>(null)
@@ -197,7 +201,22 @@ export function RelayContent({ suffix = '', initialTab, store, open, pack, initi
     writeRelayModePreference(next)
   }
 
-  function openAdvanced(section: RelayTab = tab) {
+  function revealWorkspace(view: NetworkView, selector: string) {
+    setWorkspaceView(view)
+    setFocusRequest({ view, selector, fallback: '[data-network-setup-heading]' })
+  }
+
+  function showBodyData() {
+    setTab('body')
+    revealWorkspace('setup', '[data-network-setup-heading]')
+  }
+
+  function openAdvanced(section: RelayTab = tab, selector?: string) {
+    if (workspace) {
+      const field = section === 'body' ? '[data-network-body-fields] input[aria-label="Body radius"]'
+        : section === 'deployment' ? '[data-network-clearance] input' : '[data-network-advanced] summary'
+      revealWorkspace(section === 'deployment' ? 'deployment' : 'setup', selector ?? field)
+    }
     if (section === 'body') setViewedStarId(undefined)
     changeMode('advanced')
     setTab(section)
@@ -256,7 +275,10 @@ export function RelayContent({ suffix = '', initialTab, store, open, pack, initi
       : cached ?? profile(nextBody, references.relayPreset(id), numeric(safetyMargin))
     updateRelay(previous => ({ ...previous, bodyId: id, phase: 0, profiles: new Map(previous.profiles).set(id, next) }))
     setViewedStarId(undefined)
-    if (!Number.isFinite(numeric(next.radius)) || !Number.isFinite(numeric(next.mu))) setTab('body')
+    if (!Number.isFinite(numeric(next.radius)) || !Number.isFinite(numeric(next.mu))) {
+      if (workspace && tab !== 'body') showBodyData()
+      else setTab('body')
+    }
   }
 
   function browseBody(id: string) {
@@ -300,7 +322,7 @@ export function RelayContent({ suffix = '', initialTab, store, open, pack, initi
   const missingArrayRole = missingRelay.length && relayId === 'array' ? 'relay' : missingClient.length && clientId === 'array' ? 'client' : null
   const result = networkOpened ? calculateRelayPlan(input) : null
   const success = result?.status === 'success' ? result : null
-  const deploymentValues = tab === 'deployment' && success ? {
+  const deploymentValues = (workspace || tab === 'deployment') && success ? {
     interval: duration(success.deployment.carrierPeriodS), total: duration(success.deployment.deploymentDurationS),
     periapsis: distance(success.deployment.periapsisAltitudeM), apoapsis: distance(success.deployment.apoapsisAltitudeM),
     injection: `${number.format(success.deployment.injectionDeltaVMps)} m/s`,
@@ -324,7 +346,8 @@ export function RelayContent({ suffix = '', initialTab, store, open, pack, initi
   function invalidSettingsSection(fallback: RelayTab): RelayTab {
     if (result?.status !== 'invalid') return fallback
     const error = result.errors[0] ?? ''
-    if (/Body radius|Gravitational parameter|Atmosphere height|Sphere of influence|Range multiplier|Occlusion factor/.test(error)) return 'body'
+    if (/Body radius|Gravitational parameter|Atmosphere height|Sphere of influence/.test(error)) return 'body'
+    if (/Range multiplier|Occlusion factor/.test(error)) return workspace ? 'network' : 'body'
     if (/Safety margin/.test(error) || numeric(safetyMargin) !== 10 && /Raise the relay orbit/.test(error)) return 'deployment'
     if (/antenna power|DSN power|Damping exponent/.test(error)) return 'network'
     return fallback
@@ -368,8 +391,8 @@ export function RelayContent({ suffix = '', initialTab, store, open, pack, initi
     const compactName = value === 'array' ? `Array (${arrayResult?.status === 'success' ? arrayResult.totalCount : '—'})`
       : value === 'communotron-16' ? selectedName
         : selectedName.replace(/^Communotron\s*/i, '').replace(/^DSN level\s*/i, 'Level ').replace('Custom antenna', 'Custom')
-    return <TextField select fullWidth size="small" label={label} value={value} error={unavailable || unavailableArray} onChange={event => { if (event.target.value !== 'array' && (!role || event.target.value !== 'custom')) setValue(event.target.value) }} helperText={<Box component="span" data-testid={`relay-${role ?? 'dsn'}-power`}>{unavailable ? 'Unavailable in this setup' : unavailableArray ? 'Edit array or restore its radio setup' : Number.isFinite(power) && power > 0 ? range(power) : 'Enter power'}</Box>} slotProps={{ select: { renderValue: () => <Tooltip describeChild title={<span>{selectedName} · {Number.isFinite(power) ? range(power) : 'Enter power'}</span>}>
-      <Box component="span" aria-description={selectedName}>{compactName}</Box>
+    return <TextField select fullWidth size="small" label={label} value={value} error={unavailable || unavailableArray} onChange={event => { if (event.target.value !== 'array' && (!role || event.target.value !== 'custom')) setValue(event.target.value) }} helperText={<Box component="span" data-testid={`relay-${role ?? 'dsn'}-power`}>{unavailable ? 'Unavailable in this setup' : unavailableArray ? 'Edit array or restore its radio setup' : Number.isFinite(power) && power > 0 ? range(power) : 'Enter power'}</Box>} slotProps={{ select: { SelectDisplayProps: workspace ? { 'aria-description': selectedName } : undefined, renderValue: () => <Tooltip describeChild title={<span>{selectedName} · {Number.isFinite(power) ? range(power) : 'Enter power'}</span>}>
+      <Box component="span" aria-description={selectedName} sx={workspace ? { whiteSpace: 'normal', overflowWrap: 'anywhere' } : undefined}>{compactName}</Box>
     </Tooltip> } }} sx={commNetField}>
       {unavailable && <MenuItem value={value} disabled sx={commNetType.body}>{unavailableName} (unavailable)</MenuItem>}
       {options.map(option => <MenuItem key={option.id} value={option.id} sx={commNetType.body}>{option.name}</MenuItem>)}
@@ -379,10 +402,27 @@ export function RelayContent({ suffix = '', initialTab, store, open, pack, initi
     </TextField>
   }
 
+  const legacyBodyBrowser = !workspace && tab === 'body'
   const bodyField = <CommNetBodySelect packId={pack.id}
-    systems={tab === 'body' ? bodyDataSystems : bodySystems} eligibleBodies={tab === 'body' ? browsableBodies : bodies}
-    label={tab === 'body' ? 'Celestial body' : 'Relay body'} value={tab === 'body' ? viewedBodyId : bodyId}
-    onChange={tab === 'body' ? browseBody : changeBody} />
+    systems={legacyBodyBrowser ? bodyDataSystems : bodySystems} eligibleBodies={legacyBodyBrowser ? browsableBodies : bodies}
+    label={tab === 'body' ? 'Celestial body' : 'Relay body'} value={legacyBodyBrowser ? viewedBodyId : bodyId}
+    onChange={legacyBodyBrowser ? browseBody : changeBody} />
+
+  function editInvalid(fallback: 'network' | 'deployment') {
+    const section = invalidSettingsSection(fallback)
+    const message = result?.status === 'invalid' ? result.errors[0] ?? '' : ''
+    if (workspace && section === 'body') {
+      const field = /^(Body radius|Gravitational parameter|Atmosphere height|Sphere of influence)/.exec(message)?.[0]
+      openAdvanced('body', field ? `[data-network-body-fields] input[aria-label="${field}"]` : undefined)
+      return
+    }
+    if (workspace && section !== 'body' && /altitude|Raise the relay orbit/i.test(message) &&
+        !(section === 'deployment' && numeric(safetyMargin) !== 10)) {
+      openAdvanced('network', '[data-network-target-altitude] input')
+      return
+    }
+    openAdvanced(section)
+  }
 
   const networkError = missingIds.length ? <UnavailableAntennaAlert names={missingNames} restoreLabel={getRadioProfile(restoreProfileId).name} onRestore={() => setRadioId(restoreProfileId)}
     replaceLabel={missingArrayRole ? 'Edit antenna array' : missingRelay.length ? 'Use HG-5' : 'Use Communotron 16'} onReplace={() => {
@@ -390,8 +430,275 @@ export function RelayContent({ suffix = '', initialTab, store, open, pack, initi
       else { if (missingRelay.length) setRelayId('hg-5'); if (missingClient.length) setClientId('communotron-16') }
   }} /> : <Alert severity="info" sx={{ py: .25, ...commNetType.secondary, '& .MuiAlert-message': { minWidth: 0 } }}>
       {result?.status === 'invalid' ? result.errors[0] : 'Enter the body and orbit data to calculate a network.'}
-      {!advanced && <Button size="small" onClick={() => openAdvanced(invalidSettingsSection('network'))} sx={{ ...commNetAction, display: 'block', mt: commNetGap.xs }}>Edit in Advanced mode</Button>}
+      {(!advanced || workspace) && <Button size="small" onClick={() => editInvalid('network')} sx={{ ...commNetAction, display: 'block', mt: commNetGap.xs }}>Edit in Advanced mode</Button>}
     </Alert>
+
+  const setupFields = <>
+    {bodyField}
+    <TextField select fullWidth size="small" label="Radio setup" value={radioId} onChange={event => setRadioId(event.target.value as RadioProfileId)} sx={commNetField}>
+      {radioProfileOptions.map(option => <MenuItem key={option.id} value={option.id} sx={commNetType.body}>{option.name}</MenuItem>)}
+    </TextField>
+    {usesRssBodyData && <Typography sx={{ ...commNetType.caption, color: 'text.secondary' }}>RSS body data</Typography>}
+    <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: commNetGap.sm }}>
+      <Box data-network-target-altitude={workspace || undefined}><CommNetNumberField grouped unitSize={13} label="Orbit altitude" min={0} value={current.altitude} unit="km" onChange={value => changeProfile({ altitude: value, altitudeAutomatic: false })} /></Box>
+      <TextField select fullWidth size="small" label="Relay count" value={satelliteCount} onChange={event => setSatelliteCount(Number(event.target.value))} sx={commNetField}>
+        {Array.from({ length: 11 }, (_, index) => index + 2).map(count => <MenuItem key={count} value={count} sx={commNetType.body}>{count} relays</MenuItem>)}
+      </TextField>
+    </Box>
+    <Box sx={{ display: 'grid', gridTemplateColumns: workspace ? 'minmax(0, 1fr)' : 'repeat(auto-fit, minmax(min(100%, 136px), 1fr))', gap: commNetGap.sm }}>
+      {antennaField('Relay antenna', relayId, setRelayId, relayAntennas, 'relay')}
+      {antennaField('Surface antenna', clientId, setClientId, clientAntennas, 'client')}
+    </Box>
+  </>
+
+  const linkPerformance = success && <NetworkLinkPerformance
+    relay={{ signal: signalPercent(success.neighborSignalStrength), signalColor: relayStatusColor[success.ringLinkStatus], ...(radioProfile.kerbalism && {
+      efficiency: signalPercent(success.neighborDampedStrength), rate: rateValue(relayBaseRate, neighborRate),
+    }) }}
+    surface={surfacePerformance}
+    note={radioProfile.kerbalism ? <>
+      {success.bestStationSignalStrength !== null && clientBaseRate?.status === 'success' && clientBaseRate.externalCount === 0
+        && <Typography sx={{ ...commNetType.caption, color: 'text.secondary' }}>Internal antennas provide control but do not transmit science.</Typography>}
+      {minimumBitsPerSecond > 0 && <Typography data-testid={rateFloorApplied ? 'relay-rate-floor' : undefined}
+        sx={{ ...commNetType.caption, color: rateFloorApplied ? 'warning.light' : 'text.secondary' }}>
+        <AlignmentText value={rateFloorApplied ? rateFloorMessage : ''} alternatives={[rateFloorMessage]} />
+      </Typography>}
+    </> : null}
+  />
+
+  const relayGeometry = body && success && <RelayDiagram showSurfaceStatus input={input} result={success} bodyName={body.name} bodyColor={body.color}
+    kerbalism={radioProfile.kerbalism} onRotate={() => setPhase(value => (value + 15) % 360)}
+    surfaceDetails={<NetworkSurfaceAtRotation values={{
+      signal: success.bestStationSignalStrength === null ? 'No surface' : signalPercent(success.bestStationSignalStrength),
+      signalColor: success.bestStationSignalStrength === null ? 'text.secondary'
+        : success.bestStationSignalStrength >= WEAK_SURFACE_SIGNAL ? 'success.main'
+          : success.bestStationSignalStrength > 0 || success.stationLinks.some(link => link.status === 'marginal') ? 'warning.main' : 'error.main',
+      ...(radioProfile.kerbalism && {
+        efficiency: success.bestStationDampedStrength === null ? undefined : signalPercent(success.bestStationDampedStrength),
+        rate: success.bestStationSignalStrength === null ? 'No surface' : rateValue(clientBaseRate, stationRate),
+      }),
+    }} />} />
+
+  const networkWarnings = <>
+    {success?.warnings.map(warning => <Typography key={warning} sx={{ mt: commNetGap.sm, ...commNetType.secondary, color: 'warning.light' }}>{warning}</Typography>)}
+  </>
+
+  const advancedRadio = <>
+    <CommNetTopic open title="Radio and DSN settings">
+      <Box sx={{ display: 'grid', gap: commNetGap.md, gridTemplateColumns: workspace ? 'minmax(0, 1fr)' : { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' } }}>
+        {antennaField('DSN level', dsnId, setDsnId, dsnLevels)}
+        <DsnSettings configuration={configuration} networkStyle />
+        {dsnId === 'custom' && <CommNetNumberField grouped unitSize={13} label="DSN power" value={dsnCustomPower} onChange={setDsnCustomPower} unit="m" min={Number.MIN_VALUE}
+          helperText="Enter the final effective power." />}
+        <CommNetNumberField label="Range multiplier" value={rangeMultiplier} min={Number.MIN_VALUE} onChange={setRangeMultiplier} />
+        <TextField select fullWidth size="small" label="Occlusion" value={occlusion} onChange={event => setOcclusion(event.target.value as typeof occlusion)} sx={commNetField}>
+          <MenuItem value="full" sx={commNetType.body}>Full radius</MenuItem><MenuItem value="normal" sx={commNetType.body}>{radioProfile.normalOcclusionLabel}</MenuItem>
+        </TextField>
+      </Box>
+    </CommNetTopic>
+    {radioProfile.kerbalism && <Stack spacing={1.5}>
+      <KerbalismSettings configuration={configuration} networkStyle />
+    </Stack>}
+  </>
+
+  const networkAssumptions = <RelayNetworkAssumptions profile={radioProfile.description} bodySource={source} radioSources={radioSources} kerbalism={radioProfile.kerbalism} pbc={radioProfile.pbc} home={homeName} />
+
+  const carrierDirection = <ToggleButtonGroup exclusive fullWidth aria-label="Carrier orbit" value={deploymentMode} onChange={(_, value: typeof deploymentMode | null) => { if (value) setDeploymentMode(value) }}
+    sx={commNetToggle}>
+    <ToggleButton value="lower">Lower carrier</ToggleButton><ToggleButton value="higher">Higher carrier</ToggleButton>
+  </ToggleButtonGroup>
+
+  const clearanceField = <>
+    {advanced && <CommNetNumberField label="Clearance margin" min={0} unitSize={13} value={safetyMargin} unit="km" onChange={value => {
+      updateRelay(previous => ({
+        ...previous, safetyMargin: value,
+        ...(current.altitudeAutomatic && { profiles: new Map(previous.profiles).set(bodyId, {
+          ...current, altitude: automaticAltitude(current, numeric(value)),
+        }) }),
+      }))
+    }} />}
+  </>
+
+  const deploymentError = <Alert severity="error" sx={{ py: .4 }}>
+    <Typography data-testid="relay-deployment-status" sx={{ ...commNetType.body, fontWeight: 700 }}>Deployment blocked</Typography>
+    <Typography sx={commNetType.secondary}>{result?.status === 'invalid' ? result.errors[0] : 'Enter a valid orbit first.'}</Typography>
+    {(!advanced || workspace) && <Button size="small" onClick={() => editInvalid('deployment')} sx={commNetAction}>Edit in Advanced mode</Button>}
+  </Alert>
+
+  const bodyProvenance = workspace && <Typography sx={{ ...commNetType.secondary, color: 'text.secondary', overflowWrap: 'anywhere' }}>
+    {preset ? <>
+      {bodyOverrides ? 'Baseline preset · ' : 'Reviewed preset · '}
+      {source ? <Link href={source.url} target="_blank" rel="noreferrer">{source.title}</Link> : viewedBody?.name}
+    </> : 'Manual parameters · No reviewed preset applied'}
+  </Typography>
+  const bodyFields = viewedBody && <Stack data-network-body-fields={workspace || undefined} spacing={1.5} sx={{ minWidth: 0, containerType: 'inline-size', gridArea: 'reference' }}>
+    {legacyBodyBrowser && stellarReference ? <RelayBodyReference bodyName={viewedBody.name} reference values={{
+      radius: String(stellarReference.radiusM / 1000), mu: String(stellarReference.gravitationalParameter ?? ''),
+      atmosphere: '', soi: '',
+    }}>
+      {bodyField}
+    </RelayBodyReference> : advanced ? <Stack component="section" spacing={1.5} sx={commNetPanel}>
+      <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: commNetGap.xs }}>
+        <CommNetSection>{workspace && preset
+          ? bodyOverrides ? 'Effective body overrides' : 'Reference body preset'
+          : builtInPreset ? current.edited ? 'Edited reference body data' : 'Reference body preset' : 'Custom body data'}</CommNetSection>
+        {builtInPreset && <Button size="small" onClick={() => setProfiles(previous => new Map(previous).set(bodyId, profile(body, builtInPreset, numeric(safetyMargin))))} sx={commNetAction}>Restore preset</Button>}
+      </Stack>
+      {bodyField}
+      {(!current.adoptedPreset || !matchingSource) && bodyProvenance}
+      {selectablePreset && matchingSource && <Stack spacing={.5} sx={{ alignItems: 'flex-start' }}>
+        <Typography sx={{ ...commNetType.secondary, color: 'text.secondary' }}>
+          {current.adoptedPreset ? 'Preset source' : 'Available preset'} · {matchingPreset && <>{matchingPreset.pack.shortName ?? matchingPreset.pack.name} · </>}
+          <Link href={matchingSource.url} target="_blank" rel="noreferrer">{matchingSource.title}</Link>
+        </Typography>
+        <Typography id="relay-matching-preset-help" sx={{ ...commNetType.caption, color: 'text.secondary' }}>
+          Use this only if it matches your installation. Applying it replaces the four physical inputs below.
+        </Typography>
+        <Button size="small" aria-describedby="relay-matching-preset-help" onClick={() => applyMatchingPreset(selectablePreset)} sx={commNetAction}>
+          {current.adoptedPreset ? 'Restore matching built-in preset' : 'Use matching built-in preset'}
+        </Button>
+      </Stack>}
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gridTemplateAreas: workspace ? '"radius atmosphere" "mu soi"' : '"radius atmosphere" "mu soi" "occlusion multiplier"', columnGap: commNetGap.sm, rowGap: commNetGap.md, '@container (max-width: 399px)': { gridTemplateAreas: workspace ? '"radius atmosphere" "mu mu" "soi soi"' : '"radius atmosphere" "mu mu" "soi soi" "occlusion multiplier"' },
+        ...(workspace && { '@container (max-width: 304px)': { gridTemplateColumns: 'minmax(0, 1fr)', gridTemplateAreas: '"radius" "atmosphere" "mu" "soi"' } }) }}>
+        <Box sx={{ gridArea: 'radius', minWidth: 0 }}><CommNetNumberField grouped unitSize={13} label="Body radius" value={current.radius} unit="km" min={Number.MIN_VALUE} onChange={value => changeProfile({ radius: value, edited: true })} /></Box>
+        <Box sx={{ gridArea: 'atmosphere', minWidth: 0 }}><CommNetNumberField grouped unitSize={13} label="Atmosphere height" min={0} value={current.atmosphere} unit="km" onChange={value => changeProfile({ atmosphere: value, edited: true })} /></Box>
+        <Box sx={{ gridArea: 'mu', minWidth: 0 }}>
+          <CommNetNumberField grouped unitSize={13} label="Gravitational parameter" value={current.mu} unit="m³/s²" min={Number.MIN_VALUE} onChange={value => changeProfile({ mu: value, edited: true })} />
+          {bodyValueDisplay(current.mu, true) !== null && <Typography component="output" aria-label="Gravitational parameter display" data-testid="relay-gravity-display" sx={{ display: 'block', mt: commNetGap.xs, ...commNetType.caption, color: 'text.secondary', fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}>≈ {bodyValueDisplay(current.mu, true)} m³/s²</Typography>}
+        </Box>
+        <Box sx={{ gridArea: 'soi', minWidth: 0 }}>
+          <CommNetNumberField grouped unitSize={13} label="Sphere of influence" min={0} value={current.soi} unit="km" placeholder="Not supplied" onChange={value => changeProfile({ soi: value, edited: true })} />
+          {bodyValueDisplay(current.soi) !== null && <Typography component="output" aria-label="Sphere of influence display" data-testid="relay-soi-display" sx={{ display: 'block', mt: commNetGap.xs, ...commNetType.caption, color: 'text.secondary', fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}>≈ {bodyValueDisplay(current.soi)} km</Typography>}
+        </Box>
+        {!workspace && <>
+        <TextField select fullWidth size="small" label="Occlusion" value={occlusion} onChange={event => setOcclusion(event.target.value as typeof occlusion)} sx={{ ...commNetField, gridArea: 'occlusion' }}>
+          <MenuItem value="full" sx={commNetType.body}>Full radius</MenuItem><MenuItem value="normal" sx={commNetType.body}>{radioProfile.normalOcclusionLabel}</MenuItem>
+        </TextField>
+        <Box sx={{ gridArea: 'multiplier', minWidth: 0 }}><CommNetNumberField label="Range multiplier" value={rangeMultiplier} min={Number.MIN_VALUE} onChange={setRangeMultiplier} /></Box>
+        </>}
+      </Box>
+      {result?.status === 'invalid' && invalidSettingsSection('network') === 'body' && <Alert severity="warning" sx={commNetType.secondary}>{result.errors[0]}</Alert>}
+      {!current.soi.trim() && <Typography sx={{ ...commNetType.secondary, color: 'text.secondary' }}>Sphere of influence unknown. Outer orbit limit unchecked.</Typography>}
+    </Stack> : <>
+      <RelayBodyReference bodyName={viewedBody.name} values={current} reference={Boolean(workspace ? preset : builtInPreset) && !bodyOverrides}
+        heading={workspace && preset && bodyOverrides ? 'Effective body overrides' : undefined}
+        provenance={bodyProvenance} onEdit={() => openAdvanced('body')}>
+        {bodyField}
+      </RelayBodyReference>
+      {bodySettingsActive && <AdvancedSettingsNotice onOpen={() => openAdvanced('body')} />}
+    </>}
+  </Stack>
+
+  const blockingRadius = occlusion === 'full' ? 'the full body radius'
+    : `${normalOcclusionFactor.toFixed(2)} × the body radius (${radioProfile.normalOcclusionLabel.replace(/ \(.*\)$/, '')})`
+  const bodyData = viewedBody && (workspace ? <Stack spacing={1.5}>
+    {bodyFields}
+    <RelayBodyHelp radioSources={[]} blockingRadius={blockingRadius} calculationOnly />
+  </Stack> : <Box role="tabpanel" id="relay-body-panel" aria-labelledby="relay-body-tab" sx={{
+    display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gridTemplateAreas: '"reference" "overview" "characteristics" "guide"',
+    gap: commNetGap.lg, alignItems: 'start',
+    '@media (min-width: 600px)': {
+      gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gridTemplateRows: 'auto 1fr auto',
+      gridTemplateAreas: '"reference overview" "characteristics overview" "guide guide"',
+    },
+  }}>
+    {bodyFields}
+    <Box sx={{ gridArea: 'overview', minWidth: 0 }}>
+      <RelayBodyOverview body={viewedBody} pack={pack} parent={selectableParent}
+        headingRef={bodyOverviewHeading} onSelectBody={navigateBody}
+        orbitingBodies={bodyDataSystems.flatMap(({ options }) => options
+          .map(({ body: candidate }) => candidate).filter(candidate => candidate.parentBodyId === viewedBody.id
+            && (candidate.kind === 'moon' || viewedBody.kind === 'star'
+              && (candidate.kind === 'planet' || stellarReferences.has(candidate.id)))))} />
+    </Box>
+    <Box sx={{ gridArea: 'characteristics', minWidth: 0 }}>
+      <RelayBodyCharacteristics body={viewedBody} pack={pack} catalog={catalog} references={references} />
+    </Box>
+    <Box sx={{ gridArea: 'guide', minWidth: 0 }}>
+      <RelayBodyHelp source={stellarReference ? stellarSource : source} radioSources={stellarReference ? [] : radioProfile.sources} stellar={Boolean(stellarReference)}
+        blockingRadius={blockingRadius} />
+    </Box>
+  </Box>)
+
+  const antennaDialogs = <>
+    {customEdit && <CustomAntennaDialog name={customRoleName} powerLabel={`${customRoleName} power`} power={customEdit.power}
+      onPowerChange={power => setCustomEdit({ ...customEdit, power })}
+      rate={radioProfile.kerbalism ? {
+        bits: customEdit.rate, onChange: rate => setCustomEdit({ ...customEdit, rate }),
+      } : undefined}
+      canApply={customValid} onApply={applyCustom} onClose={() => setCustomEdit(null)} />}
+    {editingArray && <AntennaArrayDialog open role={editingArray.role} entries={editingArray.entries} antennas={vesselAntennas} onApply={applyArray} onClose={() => setEditingArray(null)} />}
+  </>
+
+  if (workspace && body) {
+    const viewingBody = tab === 'body'
+    return <>
+      <NetworkWorkspaceLayout view={workspaceView} onView={setWorkspaceView} focusRequest={focusRequest}
+        summary={success ? input.hasSurface ? `Local equatorial coverage · ${coverage}` : 'Surface coverage unavailable' : 'Network needs valid inputs'}
+        setup={<Stack spacing={1.5}>
+          <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: .5 }}>
+            <Typography component="h3" tabIndex={-1} data-network-setup-heading sx={commNetType.heading}>
+              {viewingBody ? 'Body data' : 'Constellation setup'}
+            </Typography>
+            <ModeToggle mode={mode} onChange={changeMode} />
+          </Stack>
+          {viewingBody ? <>
+            <Button size="small" onClick={() => {
+              setViewedStarId(undefined)
+              setTab('network')
+              revealWorkspace('setup', '[data-network-body-action]')
+            }}>Back to constellation setup</Button>
+            {bodyData}
+          </> : <>
+            {setupFields}
+            <Button size="small" data-network-body-action onClick={showBodyData}>Body data</Button>
+            {!advanced && networkSettingsActive && <AdvancedSettingsNotice onOpen={() =>
+              openAdvanced(bodyOverrides ? 'body' : clearanceSettingsActive ? 'deployment' : 'network')} />}
+            {advanced && <Stack spacing={1} data-network-advanced>{advancedRadio}</Stack>}
+          </>}
+        </Stack>}
+        network={<Box data-network-card="relay" sx={{
+          ...commNetPanel,
+          '[data-network-center="stacked"] &': {
+            minBlockSize: 'calc(clamp(185px, 25cqh, 355px) + 52px)',
+            '& figure > svg': { height: 'clamp(185px, 25cqh, 355px)', maxHeight: 'none' },
+          },
+          [`@media ${shortLandscape}`]: {
+            p: 1, '& figure': { alignItems: 'start' },
+            '& figure > svg': { height: 'clamp(100px, 29dvh, 150px)' },
+            '& figure > figcaption > .MuiStack-root': { flexDirection: 'row', flexWrap: 'wrap', gap: .75 },
+          },
+        }}>
+          {success ? relayGeometry : <Stack spacing={1}><CommNetSection>Relay geometry</CommNetSection>{networkError}</Stack>}
+        </Box>}
+        results={<Stack spacing={1.25}>
+          <CommNetSection>Network results</CommNetSection>
+          {!dsnSettingsValid && <DsnModifierWarning onEdit={() => openAdvanced('network')} />}
+          {success ? <>
+            <NetworkOverview result={success} coverage={coverage} distance={distance(success.neighborDistanceM)}
+              period={duration(success.orbitalPeriodS)} spacing={`${number.format(360 / satelliteCount)}°`} dsn={advanced ? range(success.dsnRangeM) : undefined} />
+            <Typography sx={{ ...commNetType.caption, color: 'text.secondary' }}>
+              Local equatorial coverage and relay links. End-to-end DSN connectivity and global coverage are outside this model.
+            </Typography>
+            <NetworkStatus result={success} compactSuccess />
+            {linkPerformance}
+            {networkWarnings}
+          </> : networkError}
+          {networkAssumptions}
+        </Stack>}
+        deployment={<NetworkDeploymentCard result={success} input={input} values={deploymentValues} source={source}
+          bodyName={body.name} bodyColor={body.color} carrierDirection={carrierDirection}
+          clearance={advanced ? <Box data-network-clearance>{clearanceField}</Box> : undefined}
+          advancedNotice={!advanced && deploymentSettingsActive
+            ? <AdvancedSettingsNotice onOpen={() => openAdvanced(bodyOverrides ? 'body' : 'deployment')} /> : undefined}
+          error={deploymentError} duration={duration} distance={distance}
+          onEditTarget={() => revealWorkspace('setup', '[data-network-target-altitude] input')}
+          onEditBody={() => openAdvanced('body', '[data-network-body-fields] input[aria-label="Sphere of influence"]')}
+          onEditClearance={() => openAdvanced('deployment')} />}
+      />
+      {antennaDialogs}
+    </>
+  }
 
   if (!body && !onClose) return <Typography sx={{ p: 2 }}>This system has no relay bodies.</Typography>
 
@@ -437,21 +744,7 @@ export function RelayContent({ suffix = '', initialTab, store, open, pack, initi
                   networkResults.current?.scrollIntoView({ block: 'start' })
                 }} sx={{ ...commNetAction, display: 'inline-flex', flexShrink: 0, '@media (min-width: 850px)': { display: 'none' } }}>View results</Button>
               </Stack>
-              {bodyField}
-              <TextField select fullWidth size="small" label="Radio setup" value={radioId} onChange={event => setRadioId(event.target.value as RadioProfileId)} sx={commNetField}>
-                {radioProfileOptions.map(option => <MenuItem key={option.id} value={option.id} sx={commNetType.body}>{option.name}</MenuItem>)}
-              </TextField>
-              {usesRssBodyData && <Typography sx={{ ...commNetType.caption, color: 'text.secondary' }}>RSS body data</Typography>}
-              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: commNetGap.sm }}>
-                <CommNetNumberField grouped unitSize={13} label="Orbit altitude" min={0} value={current.altitude} unit="km" onChange={value => changeProfile({ altitude: value, altitudeAutomatic: false })} />
-                <TextField select fullWidth size="small" label="Relay count" value={satelliteCount} onChange={event => setSatelliteCount(Number(event.target.value))} sx={commNetField}>
-                  {Array.from({ length: 11 }, (_, index) => index + 2).map(count => <MenuItem key={count} value={count} sx={commNetType.body}>{count} relays</MenuItem>)}
-                </TextField>
-              </Box>
-              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 136px), 1fr))', gap: commNetGap.sm }}>
-                {antennaField('Relay antenna', relayId, setRelayId, relayAntennas, 'relay')}
-                {antennaField('Surface antenna', clientId, setClientId, clientAntennas, 'client')}
-              </Box>
+              {setupFields}
               {!advanced && networkSettingsActive && <AdvancedSettingsNotice onOpen={() => openAdvanced(bodySettingsActive ? 'body' : clearanceSettingsActive ? 'deployment' : 'network')} />}
             </Stack>
             {success && <NetworkOverview result={success} coverage={coverage} distance={distance(success.neighborDistanceM)}
@@ -461,34 +754,10 @@ export function RelayContent({ suffix = '', initialTab, store, open, pack, initi
             {!dsnSettingsValid && <DsnModifierWarning onEdit={!advanced ? () => openAdvanced('network') : undefined} />}
             {success ? <>
               <NetworkStatus result={success} />
-              <NetworkLinkPerformance
-                relay={{ signal: signalPercent(success.neighborSignalStrength), signalColor: relayStatusColor[success.ringLinkStatus], ...(radioProfile.kerbalism && {
-                  efficiency: signalPercent(success.neighborDampedStrength), rate: rateValue(relayBaseRate, neighborRate),
-                }) }}
-                surface={surfacePerformance}
-                note={radioProfile.kerbalism ? <>
-                  {success.bestStationSignalStrength !== null && clientBaseRate?.status === 'success' && clientBaseRate.externalCount === 0
-                    && <Typography sx={{ ...commNetType.caption, color: 'text.secondary' }}>Internal antennas provide control but do not transmit science.</Typography>}
-                  {minimumBitsPerSecond > 0 && <Typography data-testid={rateFloorApplied ? 'relay-rate-floor' : undefined}
-                    sx={{ ...commNetType.caption, color: rateFloorApplied ? 'warning.light' : 'text.secondary' }}>
-                    <AlignmentText value={rateFloorApplied ? rateFloorMessage : ''} alternatives={[rateFloorMessage]} />
-                  </Typography>}
-                </> : null}
-              />
+              {linkPerformance}
               <Box sx={commNetPanel}>
-                <RelayDiagram showSurfaceStatus input={input} result={success} bodyName={body.name} bodyColor={body.color}
-                  kerbalism={radioProfile.kerbalism} onRotate={() => setPhase(value => (value + 15) % 360)}
-                  surfaceDetails={<NetworkSurfaceAtRotation values={{
-                    signal: success.bestStationSignalStrength === null ? 'No surface' : signalPercent(success.bestStationSignalStrength),
-                    signalColor: success.bestStationSignalStrength === null ? 'text.secondary'
-                      : success.bestStationSignalStrength >= WEAK_SURFACE_SIGNAL ? 'success.main'
-                        : success.bestStationSignalStrength > 0 || success.stationLinks.some(link => link.status === 'marginal') ? 'warning.main' : 'error.main',
-                    ...(radioProfile.kerbalism && {
-                      efficiency: success.bestStationDampedStrength === null ? undefined : signalPercent(success.bestStationDampedStrength),
-                      rate: success.bestStationSignalStrength === null ? 'No surface' : rateValue(clientBaseRate, stationRate),
-                    }),
-                  }} />} />
-                {success.warnings.map(warning => <Typography key={warning} sx={{ mt: commNetGap.sm, ...commNetType.secondary, color: 'warning.light' }}>{warning}</Typography>)}
+                {relayGeometry}
+                {networkWarnings}
               </Box>
             </> : networkError}
           </Stack>
@@ -496,24 +765,10 @@ export function RelayContent({ suffix = '', initialTab, store, open, pack, initi
         {advanced && <Stack component="section" spacing={1.5}>
           <CommNetSection>Advanced configuration</CommNetSection>
           <Box sx={{ display: 'grid', alignItems: 'start', gap: commNetGap.md, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' } }}>
-            <CommNetTopic open title="Radio and DSN settings">
-              <Box sx={{ display: 'grid', gap: commNetGap.md, gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' } }}>
-                {antennaField('DSN level', dsnId, setDsnId, dsnLevels)}
-                <DsnSettings configuration={configuration} networkStyle />
-                {dsnId === 'custom' && <CommNetNumberField grouped unitSize={13} label="DSN power" value={dsnCustomPower} onChange={setDsnCustomPower} unit="m" min={Number.MIN_VALUE}
-                  helperText="Enter the final effective power." />}
-                <CommNetNumberField label="Range multiplier" value={rangeMultiplier} min={Number.MIN_VALUE} onChange={setRangeMultiplier} />
-                <TextField select fullWidth size="small" label="Occlusion" value={occlusion} onChange={event => setOcclusion(event.target.value as typeof occlusion)} sx={commNetField}>
-                  <MenuItem value="full" sx={commNetType.body}>Full radius</MenuItem><MenuItem value="normal" sx={commNetType.body}>{radioProfile.normalOcclusionLabel}</MenuItem>
-                </TextField>
-              </Box>
-            </CommNetTopic>
-            {radioProfile.kerbalism && <Stack spacing={1.5}>
-              <KerbalismSettings configuration={configuration} networkStyle />
-            </Stack>}
+            {advancedRadio}
           </Box>
         </Stack>}
-        <RelayNetworkAssumptions profile={radioProfile.description} bodySource={source} radioSources={radioSources} kerbalism={radioProfile.kerbalism} pbc={radioProfile.pbc} home={homeName} />
+        {networkAssumptions}
       </Stack>}
       {tab === 'deployment' && body && <Stack role="tabpanel" id="relay-deployment-panel" aria-labelledby="relay-deployment-tab" spacing={1.5} sx={{ minWidth: 0 }}>
         <Box sx={{ display: 'grid', gap: commNetGap.lg, alignItems: 'start', gridTemplateColumns: 'minmax(0, 1fr)',
@@ -524,20 +779,10 @@ export function RelayContent({ suffix = '', initialTab, store, open, pack, initi
             <CommNetSection>Deployment setup</CommNetSection>
             {bodyField}
             {!advanced && deploymentSettingsActive && <AdvancedSettingsNotice onOpen={() => openAdvanced(bodyOverrides ? 'body' : 'deployment')} />}
-            <ToggleButtonGroup exclusive fullWidth aria-label="Carrier orbit" value={deploymentMode} onChange={(_, value: typeof deploymentMode | null) => { if (value) setDeploymentMode(value) }}
-              sx={commNetToggle}>
-              <ToggleButton value="lower">Lower carrier</ToggleButton><ToggleButton value="higher">Higher carrier</ToggleButton>
-            </ToggleButtonGroup>
+            {carrierDirection}
             <Box sx={{ display: 'grid', gridTemplateColumns: advanced ? 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))' : 'minmax(0, 1fr)', gap: commNetGap.md }}>
               <CommNetNumberField grouped unitSize={13} label="Target orbit altitude" min={0} value={current.altitude} unit="km" onChange={value => changeProfile({ altitude: value, altitudeAutomatic: false })} />
-              {advanced && <CommNetNumberField label="Clearance margin" min={0} unitSize={13} value={safetyMargin} unit="km" onChange={value => {
-                updateRelay(previous => ({
-                  ...previous, safetyMargin: value,
-                  ...(current.altitudeAutomatic && { profiles: new Map(previous.profiles).set(bodyId, {
-                    ...current, altitude: automaticAltitude(current, numeric(value)),
-                  }) }),
-                }))
-              }} />}
+              {clearanceField}
             </Box>
             <Box component="dl" sx={{ m: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) fit-content(54%)', gap: commNetGap.xs, ...commNetType.secondary,
               '& dt': { color: 'text.secondary' }, '& dd': { m: 0, minWidth: 0, overflowWrap: 'anywhere', textAlign: 'right', fontWeight: 500, fontVariantNumeric: 'tabular-nums' } }}>
@@ -554,90 +799,14 @@ export function RelayContent({ suffix = '', initialTab, store, open, pack, initi
                 <CommNetSection>Orbital geometry</CommNetSection>
                 <DeploymentDiagram input={input} result={success} bodyName={body.name} bodyColor={body.color} />
               </Box>
-            </> : <Alert severity="error" sx={{ py: .4 }}>
-              <Typography data-testid="relay-deployment-status" sx={{ ...commNetType.body, fontWeight: 700 }}>Deployment blocked</Typography>
-              <Typography sx={commNetType.secondary}>{result?.status === 'invalid' ? result.errors[0] : 'Enter a valid orbit first.'}</Typography>
-              {!advanced && <Button size="small" onClick={() => openAdvanced(invalidSettingsSection('deployment'))} sx={commNetAction}>Edit in Advanced mode</Button>}
-            </Alert>}
+            </> : deploymentError}
           </Stack>
           <DeploymentInstructions plan={success?.deployment} values={deploymentValues} count={satelliteCount} altitude={distance(input.altitudeM)} />
         </Box>
         <DeploymentFieldGuide source={source} />
       </Stack>}
 
-      {viewedBody && tab === 'body' && <Box role="tabpanel" id="relay-body-panel" aria-labelledby="relay-body-tab" sx={{
-        display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gridTemplateAreas: '"reference" "overview" "characteristics" "guide"',
-        gap: commNetGap.lg, alignItems: 'start',
-        '@media (min-width: 600px)': {
-          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gridTemplateRows: 'auto 1fr auto',
-          gridTemplateAreas: '"reference overview" "characteristics overview" "guide guide"',
-        },
-      }}>
-        <Stack spacing={1.5} sx={{ minWidth: 0, containerType: 'inline-size', gridArea: 'reference' }}>
-          {stellarReference ? <RelayBodyReference bodyName={viewedBody.name} reference values={{
-            radius: String(stellarReference.radiusM / 1000), mu: String(stellarReference.gravitationalParameter ?? ''),
-            atmosphere: '', soi: '',
-          }}>
-            {bodyField}
-          </RelayBodyReference> : advanced ? <Stack component="section" spacing={1.5} sx={commNetPanel}>
-            <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: commNetGap.xs }}>
-              <CommNetSection>{builtInPreset ? current.edited ? 'Edited reference body data' : 'Reference body preset' : 'Custom body data'}</CommNetSection>
-              {builtInPreset && <Button size="small" onClick={() => setProfiles(previous => new Map(previous).set(bodyId, profile(body, builtInPreset, numeric(safetyMargin))))} sx={commNetAction}>Restore preset</Button>}
-            </Stack>
-            {bodyField}
-            {selectablePreset && matchingSource && <Stack spacing={.5} sx={{ alignItems: 'flex-start' }}>
-              <Typography sx={{ ...commNetType.secondary, color: 'text.secondary' }}>
-                {current.adoptedPreset ? 'Preset source' : 'Available preset'} · {matchingPreset && <>{matchingPreset.pack.shortName ?? matchingPreset.pack.name} · </>}
-                <Link href={matchingSource.url} target="_blank" rel="noreferrer">{matchingSource.title}</Link>
-              </Typography>
-              <Typography id="relay-matching-preset-help" sx={{ ...commNetType.caption, color: 'text.secondary' }}>
-                Use this only if it matches your installation. Applying it replaces the four physical inputs below.
-              </Typography>
-              <Button size="small" aria-describedby="relay-matching-preset-help" onClick={() => applyMatchingPreset(selectablePreset)} sx={commNetAction}>
-                {current.adoptedPreset ? 'Restore matching built-in preset' : 'Use matching built-in preset'}
-              </Button>
-            </Stack>}
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gridTemplateAreas: '"radius atmosphere" "mu soi" "occlusion multiplier"', columnGap: commNetGap.sm, rowGap: commNetGap.md, '@container (max-width: 399px)': { gridTemplateAreas: '"radius atmosphere" "mu mu" "soi soi" "occlusion multiplier"' } }}>
-              <Box sx={{ gridArea: 'radius', minWidth: 0 }}><CommNetNumberField grouped unitSize={13} label="Body radius" value={current.radius} unit="km" min={Number.MIN_VALUE} onChange={value => changeProfile({ radius: value, edited: true })} /></Box>
-              <Box sx={{ gridArea: 'atmosphere', minWidth: 0 }}><CommNetNumberField grouped unitSize={13} label="Atmosphere height" min={0} value={current.atmosphere} unit="km" onChange={value => changeProfile({ atmosphere: value, edited: true })} /></Box>
-              <Box sx={{ gridArea: 'mu', minWidth: 0 }}>
-                <CommNetNumberField grouped unitSize={13} label="Gravitational parameter" value={current.mu} unit="m³/s²" min={Number.MIN_VALUE} onChange={value => changeProfile({ mu: value, edited: true })} />
-                {bodyValueDisplay(current.mu, true) !== null && <Typography component="output" aria-label="Gravitational parameter display" data-testid="relay-gravity-display" sx={{ display: 'block', mt: commNetGap.xs, ...commNetType.caption, color: 'text.secondary', fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}>≈ {bodyValueDisplay(current.mu, true)} m³/s²</Typography>}
-              </Box>
-              <Box sx={{ gridArea: 'soi', minWidth: 0 }}>
-                <CommNetNumberField grouped unitSize={13} label="Sphere of influence" min={0} value={current.soi} unit="km" placeholder="Not supplied" onChange={value => changeProfile({ soi: value, edited: true })} />
-                {bodyValueDisplay(current.soi) !== null && <Typography component="output" aria-label="Sphere of influence display" data-testid="relay-soi-display" sx={{ display: 'block', mt: commNetGap.xs, ...commNetType.caption, color: 'text.secondary', fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}>≈ {bodyValueDisplay(current.soi)} km</Typography>}
-              </Box>
-              <TextField select fullWidth size="small" label="Occlusion" value={occlusion} onChange={event => setOcclusion(event.target.value as typeof occlusion)} sx={{ ...commNetField, gridArea: 'occlusion' }}>
-                <MenuItem value="full" sx={commNetType.body}>Full radius</MenuItem><MenuItem value="normal" sx={commNetType.body}>{radioProfile.normalOcclusionLabel}</MenuItem>
-              </TextField>
-              <Box sx={{ gridArea: 'multiplier', minWidth: 0 }}><CommNetNumberField label="Range multiplier" value={rangeMultiplier} min={Number.MIN_VALUE} onChange={setRangeMultiplier} /></Box>
-            </Box>
-            {result?.status === 'invalid' && invalidSettingsSection('network') === 'body' && <Alert severity="warning" sx={commNetType.secondary}>{result.errors[0]}</Alert>}
-            {!current.soi.trim() && <Typography sx={{ ...commNetType.secondary, color: 'text.secondary' }}>Sphere of influence unknown. Outer orbit limit unchecked.</Typography>}
-          </Stack> : <>
-            <RelayBodyReference bodyName={viewedBody.name} values={current} reference={Boolean(builtInPreset) && !bodyOverrides} onEdit={() => openAdvanced('body')}>
-              {bodyField}
-            </RelayBodyReference>
-            {bodySettingsActive && <AdvancedSettingsNotice onOpen={() => openAdvanced('body')} />}
-          </>}
-        </Stack>
-        <Box sx={{ gridArea: 'overview', minWidth: 0 }}>
-          <RelayBodyOverview body={viewedBody} pack={pack} parent={selectableParent}
-            headingRef={bodyOverviewHeading} onSelectBody={navigateBody}
-            orbitingBodies={bodyDataSystems.flatMap(({ options }) => options
-              .map(({ body: candidate }) => candidate).filter(candidate => candidate.parentBodyId === viewedBody.id
-                && (candidate.kind === 'moon' || viewedBody.kind === 'star'
-                  && (candidate.kind === 'planet' || stellarReferences.has(candidate.id)))))} />
-        </Box>
-        <Box sx={{ gridArea: 'characteristics', minWidth: 0 }}>
-          <RelayBodyCharacteristics body={viewedBody} pack={pack} catalog={catalog} references={references} />
-        </Box>
-        <Box sx={{ gridArea: 'guide', minWidth: 0 }}>
-          <RelayBodyHelp source={stellarReference ? stellarSource : source} radioSources={stellarReference ? [] : radioProfile.sources} stellar={Boolean(stellarReference)}
-            blockingRadius={occlusion === 'full' ? 'the full body radius' : `${normalOcclusionFactor.toFixed(2)} × the body radius (${radioProfile.normalOcclusionLabel.replace(/ \(.*\)$/, '')})`} />
-        </Box>
-      </Box>}
+      {tab === 'body' && bodyData}
     </DialogContent>
     {onClose && <DialogActions disableSpacing sx={{ px: 1, gap: .5, py: .5, justifyContent: 'flex-end', borderTop: '1px solid', borderColor: 'divider' }}>
       <Button id="relay-plans" aria-haspopup="dialog" size="small" startIcon={<FolderOutlined />} onClick={onPlans}
@@ -648,13 +817,7 @@ export function RelayContent({ suffix = '', initialTab, store, open, pack, initi
       <Link {...routeLink('signals', suffix)} aria-label="Signals workspace" sx={{ fontSize: 12, px: .5, py: 1.5 }}>Signals</Link>
       <Button size="small" variant="contained" onClick={onClose} sx={{ minHeight: 34, px: 2, fontSize: 12 }}>Close</Button>
     </DialogActions>}
-    {customEdit && <CustomAntennaDialog name={customRoleName} powerLabel={`${customRoleName} power`} power={customEdit.power}
-      onPowerChange={power => setCustomEdit({ ...customEdit, power })}
-      rate={radioProfile.kerbalism ? {
-        bits: customEdit.rate, onChange: rate => setCustomEdit({ ...customEdit, rate }),
-      } : undefined}
-      canApply={customValid} onApply={applyCustom} onClose={() => setCustomEdit(null)} />}
-    {editingArray && <AntennaArrayDialog open role={editingArray.role} entries={editingArray.entries} antennas={vesselAntennas} onApply={applyArray} onClose={() => setEditingArray(null)} />}
+    {antennaDialogs}
   </>
 }
 
