@@ -104,7 +104,8 @@ only. Profile changes leave unavailable parts and saved arrays intact.
 
 Network and Signals subscribe independently and render the same DSN and
 Kerbalism controls with their own styles. Network and Deployment share relay
-inputs. Body data follows the relay body except while browsing a star.
+inputs. Network Body data follows the active relay body. The legacy CommNet
+Body data tab also supports browsing stars without changing that body.
 Mission stops, Signals endpoints, relay hops, loadouts and sampling controls
 stay with their owners. A Signals-only import leaves relay inputs absent
 until a relay section opens. Network leaves Signals absent until visited.
@@ -220,7 +221,7 @@ sampling effects. Returning remounts the view and recomputes its results.
 | Entry | Transitional implementation | Later ownership |
 | --- | --- | --- |
 | `/` | Existing map, configuration dock, controls, estimates and breakdown | 07–08 |
-| `/network-deployment` | Network, Deployment and Body data from the existing planner | 09, recommendations in 10–11 |
+| `/network-deployment` | Network, Deployment, effective body inputs and preset editing | 09, recommendations in 10–11 |
 | `/signals` | Independent InterplanetaryPlanner with shared radio and pack references | 12–13 |
 | `/timeline` | Empty state with a link to Mission | 17–20 |
 | `/bodies` | Read-only body selection, overview and characteristics | 16 |
@@ -285,7 +286,16 @@ scroll and Deployment details belong to the presentation and do not write to
 the planning store.
 
 The dedicated route and the legacy CommNet dialog use the same relay editor.
-Setup owns shared constellation fields and Body data. The Deployment card
+Setup owns shared constellation fields and the effective Body data used for
+calculations. It exposes the reviewed baseline, manual overrides, explicit
+preset adoption and calculation-specific help. PR 16 owns the broader Bodies
+reference experience, including large portraits, parent and satellite
+relationships, hierarchical browsing, physical and orbital characteristics,
+stellar data and attribution. Contextual navigation to a selected body also
+belongs to PR 16. The legacy CommNet tab retains its full celestial browsing
+experience until the planned legacy retirement.
+
+The Deployment card
 owns carrier direction and clearance, and its full-width details show the
 current result. Opening the dedicated route initializes Radio and Relay as
 before, and Signals inputs remain lazy. Existing working, named and portable

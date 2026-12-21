@@ -1,3 +1,4 @@
+import { stockPack } from '../src/data/stock'
 import { expect, test, type Page } from '@playwright/test'
 import { accessWorkingRecord as working } from './fixtures/workingRecords'
 import { showNetworkView } from './helpers/networkWorkspace'
@@ -155,6 +156,78 @@ test('uses the existing array editor and Kerbalism rates in the dedicated route'
   await page.reload()
   await expect(page.getByRole('combobox', { name: 'Relay antenna', exact: true })).toContainText('Array (4)')
   await expect(page.getByTestId('relay-neighbor-rate')).toHaveText('6.643 kB/s')
+})
+
+test('keeps Body data limited to calculation inputs without changing the constellation', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await stock(page)
+  await button(page, 'Rotate relays').click()
+  const marker = geometry(page).locator('[data-relay-satellite="0"]')
+  const rotation = await marker.getAttribute('transform')
+  await expect.poll(async () => (await working(page))?.draft.inputs.relay?.phase).toBe(15)
+  const before = await working(page)
+  const oldBounds = await geometry(page).boundingBox()
+
+  await button(page, 'Body data').press('Enter')
+  await expect(setup(page).getByRole('heading', { name: 'Body data', exact: true })).toBeFocused()
+  const selector = setup(page).getByRole('combobox', { name: 'Celestial body', exact: true })
+  await expect(selector).toContainText('Kerbin')
+  await expect(selector.locator('img')).toHaveAttribute('width', '28')
+  await expect(setup(page).locator('img')).toHaveCount(1)
+  await expect(setup(page).getByRole('heading', { name: /Physical characteristics|Orbital characteristics|Natural satellites/ })).toHaveCount(0)
+  await expect(setup(page).getByText('Parent body', { exact: true })).toHaveCount(0)
+  for (const [field, value] of [['radius', '600 km'], ['atmosphere', '70 km'], ['soi', '84,159.3 km']]) {
+    await expect(setup(page).getByTestId(`relay-body-reference-${field}`)).toHaveText(value)
+  }
+  await expect(setup(page).getByTestId('relay-body-reference-mu')).toHaveAccessibleDescription(/Full value: 3531600000000/)
+  await expect(setup(page).getByText('Reviewed preset ·', { exact: false })).toBeVisible()
+  await expect(setup(page).getByRole('link')).toHaveCount(1)
+  await button(page, 'Edit in Advanced mode').press('Enter')
+  await expect(page.getByLabel('Body radius', { exact: true })).toBeFocused()
+  await expect(page.getByLabel('Body radius', { exact: true })).toHaveValue('600')
+  await expect(setup(page).locator('img')).toHaveCount(1)
+  await button(page, 'Back to constellation setup').press('Enter')
+  await expect(button(page, 'Body data')).toBeFocused()
+  await expect(altitude(page)).toHaveValue('600')
+  await expect(marker).toHaveAttribute('transform', rotation!)
+  expect(await geometry(page).boundingBox()).toEqual(oldBounds)
+  for (const [id, value] of Object.entries(stockDeployment)) await expect(page.getByTestId(id)).toHaveText(value)
+  expect(Object.keys(before!.draft.inputs).sort()).toEqual(['mission', 'radio', 'relay'])
+  expect(await working(page)).toEqual(before)
+})
+
+test('applies a suggested preset only after explicit adoption in the dedicated workspace', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/network-deployment')
+  await managePlanetPacks(page)
+  const dialog = page.getByRole('dialog', { name: 'Planet packs' })
+  await dialog.getByRole('tab', { name: 'Custom packs' }).click()
+  await dialog.getByLabel('Import planet pack').setInputFiles({
+    name: 'matching-stock.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ ...stockPack, id: 'matching-stock', name: 'Matching custom Stock' })),
+  })
+  await button(page, 'Use Matching custom Stock').click()
+  await confirmPackSwitch(page)
+  await expectSystem(page, 'Matching custom Stock')
+  await showNetworkView(page, 'Setup')
+  await button(page, 'Advanced').click()
+  const radius = page.getByLabel('Body radius', { exact: true })
+  await expect(radius).toHaveValue('')
+  await radius.fill('610')
+  await expect(radius).toHaveValue('610')
+  await button(page, 'Use matching built-in preset').click()
+  await expect(radius).toHaveValue('600')
+  await expect(setup(page).getByText(/Preset source · Stock/)).toBeVisible()
+  await radius.fill('620')
+  await expect(setup(page).getByRole('heading', { name: 'Effective body overrides' })).toBeVisible()
+  await button(page, 'Basic').click()
+  await expect(setup(page).getByTestId('relay-body-reference-radius')).toHaveText('620 km')
+  await expect(setup(page).getByText(/Baseline preset ·/)).toBeVisible()
+  await button(page, 'Edit in Advanced mode').click()
+  await button(page, 'Restore matching built-in preset').click()
+  await expect(radius).toHaveValue('600')
+  await button(page, 'Back to constellation setup').click()
+  await expect(button(page, 'Body data')).toBeFocused()
 })
 
 test('keeps reviewed presets and manual custom body data in Setup', async ({ page }) => {

@@ -79,3 +79,11 @@ These images show the production implementation built and served locally with re
 | 390 × 844 phone | [Network](implemented-mobile-network.webp) · [Setup](implemented-mobile-setup.webp) · [Results](implemented-mobile-results.webp) · [Deployment](implemented-mobile-deployment.webp) · [Expanded details](implemented-mobile-details.webp) |
 
 [Baseline and implementation parity observations](implementation-parity.json) · [How to reproduce](../../design/pr09-prototype/README.md#implementation-evidence)
+
+## Body data refinement
+
+Stock Kerbin with four HG-5 relays at 600 km. The dedicated Body data view shows the effective calculation parameters, preset provenance and field help. The selected body keeps its small portrait in the selector.
+
+- [Desktop Basic](implemented-body-basic.webp)
+- [Desktop Advanced](implemented-body-advanced.webp)
+- [Compact mobile Body data](implemented-body-mobile.webp)

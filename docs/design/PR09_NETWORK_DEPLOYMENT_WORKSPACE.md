@@ -35,7 +35,7 @@ The prototype follows the shared compact thresholds. At 768 × 1024 it shows a s
 
 | Existing capability | Proposed location and authority |
 | --- | --- |
-| Global planetary system, built-in systems and installed custom packs | Persistent shell controls the active planetary system. The relay body selector in Setup selects within that system. The in-panel Body data view preserves body browsing, stellar/related-body links and current reference/characteristics/help. A pack change continues to use the established compatibility and confirmation rules. |
+| Global planetary system, built-in systems and installed custom packs | Persistent shell controls the active planetary system. The relay body selector in Setup selects within that system. The in-panel Body data view uses the relay body selector and keeps calculation inputs, preset provenance and field help. A pack change continues to use the established compatibility and confirmation rules. |
 | Reviewed preset, manual body edits, suggested matches, custom bodies | Body data owns radius, gravitational parameter, atmosphere height and optional sphere of influence. Use the existing planetary reference resolver for reviewed presets and attribution, keep explicit adoption/restore, retain the raw per-body draft and automatic orbit-altitude flag, and preserve manual fallback when no reviewed body exists. Built-in data displays read-only until the existing edit path is used. |
 | Radio profile, range modifiers and Kerbalism | Setup has the radio profile up front. Advanced has the effective range multiplier, DSN modifier, OPM extension and Kerbalism automatic/custom damping, antenna speed and minimum throughput. These settings are shared `RadioPlanning` fields and use `useRadioConfiguration`. Their effective defaults and applicable fields come from the selected profile and system. |
 | DSN antenna/power, relay/client loadouts and rates | Advanced Setup shows the relay-specific DSN selection and custom power. Relay and surface-client antenna selectors remain in Basic. Preserve each individual custom power/rate and array editor, calculated aggregation, explicit Apply/Cancel and unavailable catalog selection recovery. Loadouts and DSN overrides remain relay draft fields. |
@@ -83,3 +83,11 @@ The route uses the existing relay controller and view components. The panel and 
 The [parity run](../assets/network-deployment-review/implementation-parity.json) compares displayed readouts with a separately built development baseline. The six cases cover both Stock carrier directions, a Probes Before Crew + Kerbalism relay array, fractional inputs and range modifier on OPM Tekto, RSS Earth, and manual physical data in the Haven example pack. The focused browser regressions cover ten requested viewport sizes, portal editing, portable loads, compatible and destructive pack switches, cross-tab recovery, lazy Signals initialization, and unchanged working-plan revisions for presentation interactions.
 
 The production build increased the shared lazy relay UI chunk from 23.84 kB to 27.33 kB gzip. Calculation engines and the shared navigation are unchanged. Local checks and screenshots use Chromium. Hosted coverage, publication, Safari and physical-device behavior are separate review items.
+
+### Body data design freeze
+
+Network & Deployment shows the effective radius, atmosphere height, gravitational parameter and sphere of influence. Basic shows the calculation inputs and preset source. Advanced keeps manual drafts, restore and explicit adoption in the same relay editor. Opening Body data and returning to Setup preserve the constellation, geometry, results and working revision.
+
+The full celestial reference experience belongs to PR 16. That includes large portraits, stellar information, parent and satellite navigation, and sourced physical and orbital characteristics. A contextual View in Bodies action is deferred with that work. Legacy CommNet retains its existing Body data tab and browsing until its scheduled retirement.
+
+[Body data screenshots](../assets/network-deployment-review/README.md#body-data-refinement)

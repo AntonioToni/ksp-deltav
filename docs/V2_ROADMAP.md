@@ -97,7 +97,7 @@ for layout, compatibility boundaries and focused verification.
 
 | PR and objective | Owner · prerequisites | Scope | Validation | Complete when |
 | --- | --- | --- | --- | --- |
-| 16 Build the Body Library | #60 · 04, 07 | Hierarchy, search, portraits, contextual information and sourced additional properties | Unit/parent checks, unavailable data, custom bodies, override separation and map focus | References are traceable, keyboard/touch accessible and consistent across workspaces. |
+| 16 Build the Body Library | #60 · 04, 07 | Hierarchy, search, portraits, stellar and orbital references, attribution and contextual navigation | Unit/parent checks, unavailable data, custom bodies, override separation and map focus | References are traceable, keyboard/touch accessible and consistent across workspaces. |
 
 ## Phase 7 — Campaigns and Timeline
 

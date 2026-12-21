@@ -213,7 +213,7 @@ export function RelayContent({ suffix = '', initialTab, store, open, pack, initi
 
   function openAdvanced(section: RelayTab = tab, selector?: string) {
     if (workspace) {
-      const field = section === 'body' ? '[data-network-body-fields] input:not([type="hidden"])'
+      const field = section === 'body' ? '[data-network-body-fields] input[aria-label="Body radius"]'
         : section === 'deployment' ? '[data-network-clearance] input' : '[data-network-advanced] summary'
       revealWorkspace(section === 'deployment' ? 'deployment' : 'setup', selector ?? field)
     }
@@ -402,10 +402,11 @@ export function RelayContent({ suffix = '', initialTab, store, open, pack, initi
     </TextField>
   }
 
+  const legacyBodyBrowser = !workspace && tab === 'body'
   const bodyField = <CommNetBodySelect packId={pack.id}
-    systems={tab === 'body' ? bodyDataSystems : bodySystems} eligibleBodies={tab === 'body' ? browsableBodies : bodies}
-    label={tab === 'body' ? 'Celestial body' : 'Relay body'} value={tab === 'body' ? viewedBodyId : bodyId}
-    onChange={tab === 'body' ? browseBody : changeBody} />
+    systems={legacyBodyBrowser ? bodyDataSystems : bodySystems} eligibleBodies={legacyBodyBrowser ? browsableBodies : bodies}
+    label={tab === 'body' ? 'Celestial body' : 'Relay body'} value={legacyBodyBrowser ? viewedBodyId : bodyId}
+    onChange={legacyBodyBrowser ? browseBody : changeBody} />
 
   function editInvalid(fallback: 'network' | 'deployment') {
     const section = invalidSettingsSection(fallback)
@@ -524,66 +525,84 @@ export function RelayContent({ suffix = '', initialTab, store, open, pack, initi
     {(!advanced || workspace) && <Button size="small" onClick={() => editInvalid('deployment')} sx={commNetAction}>Edit in Advanced mode</Button>}
   </Alert>
 
-  const bodyData = viewedBody && <Box role={workspace ? undefined : 'tabpanel'} id={workspace ? undefined : 'relay-body-panel'} aria-labelledby={workspace ? undefined : 'relay-body-tab'} sx={{
+  const bodyProvenance = workspace && <Typography sx={{ ...commNetType.secondary, color: 'text.secondary', overflowWrap: 'anywhere' }}>
+    {preset ? <>
+      {bodyOverrides ? 'Baseline preset · ' : 'Reviewed preset · '}
+      {source ? <Link href={source.url} target="_blank" rel="noreferrer">{source.title}</Link> : viewedBody?.name}
+    </> : 'Manual parameters · No reviewed preset applied'}
+  </Typography>
+  const bodyFields = viewedBody && <Stack data-network-body-fields={workspace || undefined} spacing={1.5} sx={{ minWidth: 0, containerType: 'inline-size', gridArea: 'reference' }}>
+    {legacyBodyBrowser && stellarReference ? <RelayBodyReference bodyName={viewedBody.name} reference values={{
+      radius: String(stellarReference.radiusM / 1000), mu: String(stellarReference.gravitationalParameter ?? ''),
+      atmosphere: '', soi: '',
+    }}>
+      {bodyField}
+    </RelayBodyReference> : advanced ? <Stack component="section" spacing={1.5} sx={commNetPanel}>
+      <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: commNetGap.xs }}>
+        <CommNetSection>{workspace && preset
+          ? bodyOverrides ? 'Effective body overrides' : 'Reference body preset'
+          : builtInPreset ? current.edited ? 'Edited reference body data' : 'Reference body preset' : 'Custom body data'}</CommNetSection>
+        {builtInPreset && <Button size="small" onClick={() => setProfiles(previous => new Map(previous).set(bodyId, profile(body, builtInPreset, numeric(safetyMargin))))} sx={commNetAction}>Restore preset</Button>}
+      </Stack>
+      {bodyField}
+      {(!current.adoptedPreset || !matchingSource) && bodyProvenance}
+      {selectablePreset && matchingSource && <Stack spacing={.5} sx={{ alignItems: 'flex-start' }}>
+        <Typography sx={{ ...commNetType.secondary, color: 'text.secondary' }}>
+          {current.adoptedPreset ? 'Preset source' : 'Available preset'} · {matchingPreset && <>{matchingPreset.pack.shortName ?? matchingPreset.pack.name} · </>}
+          <Link href={matchingSource.url} target="_blank" rel="noreferrer">{matchingSource.title}</Link>
+        </Typography>
+        <Typography id="relay-matching-preset-help" sx={{ ...commNetType.caption, color: 'text.secondary' }}>
+          Use this only if it matches your installation. Applying it replaces the four physical inputs below.
+        </Typography>
+        <Button size="small" aria-describedby="relay-matching-preset-help" onClick={() => applyMatchingPreset(selectablePreset)} sx={commNetAction}>
+          {current.adoptedPreset ? 'Restore matching built-in preset' : 'Use matching built-in preset'}
+        </Button>
+      </Stack>}
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gridTemplateAreas: workspace ? '"radius atmosphere" "mu soi"' : '"radius atmosphere" "mu soi" "occlusion multiplier"', columnGap: commNetGap.sm, rowGap: commNetGap.md, '@container (max-width: 399px)': { gridTemplateAreas: workspace ? '"radius atmosphere" "mu mu" "soi soi"' : '"radius atmosphere" "mu mu" "soi soi" "occlusion multiplier"' },
+        ...(workspace && { '@container (max-width: 304px)': { gridTemplateColumns: 'minmax(0, 1fr)', gridTemplateAreas: '"radius" "atmosphere" "mu" "soi"' } }) }}>
+        <Box sx={{ gridArea: 'radius', minWidth: 0 }}><CommNetNumberField grouped unitSize={13} label="Body radius" value={current.radius} unit="km" min={Number.MIN_VALUE} onChange={value => changeProfile({ radius: value, edited: true })} /></Box>
+        <Box sx={{ gridArea: 'atmosphere', minWidth: 0 }}><CommNetNumberField grouped unitSize={13} label="Atmosphere height" min={0} value={current.atmosphere} unit="km" onChange={value => changeProfile({ atmosphere: value, edited: true })} /></Box>
+        <Box sx={{ gridArea: 'mu', minWidth: 0 }}>
+          <CommNetNumberField grouped unitSize={13} label="Gravitational parameter" value={current.mu} unit="m³/s²" min={Number.MIN_VALUE} onChange={value => changeProfile({ mu: value, edited: true })} />
+          {bodyValueDisplay(current.mu, true) !== null && <Typography component="output" aria-label="Gravitational parameter display" data-testid="relay-gravity-display" sx={{ display: 'block', mt: commNetGap.xs, ...commNetType.caption, color: 'text.secondary', fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}>≈ {bodyValueDisplay(current.mu, true)} m³/s²</Typography>}
+        </Box>
+        <Box sx={{ gridArea: 'soi', minWidth: 0 }}>
+          <CommNetNumberField grouped unitSize={13} label="Sphere of influence" min={0} value={current.soi} unit="km" placeholder="Not supplied" onChange={value => changeProfile({ soi: value, edited: true })} />
+          {bodyValueDisplay(current.soi) !== null && <Typography component="output" aria-label="Sphere of influence display" data-testid="relay-soi-display" sx={{ display: 'block', mt: commNetGap.xs, ...commNetType.caption, color: 'text.secondary', fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}>≈ {bodyValueDisplay(current.soi)} km</Typography>}
+        </Box>
+        {!workspace && <>
+        <TextField select fullWidth size="small" label="Occlusion" value={occlusion} onChange={event => setOcclusion(event.target.value as typeof occlusion)} sx={{ ...commNetField, gridArea: 'occlusion' }}>
+          <MenuItem value="full" sx={commNetType.body}>Full radius</MenuItem><MenuItem value="normal" sx={commNetType.body}>{radioProfile.normalOcclusionLabel}</MenuItem>
+        </TextField>
+        <Box sx={{ gridArea: 'multiplier', minWidth: 0 }}><CommNetNumberField label="Range multiplier" value={rangeMultiplier} min={Number.MIN_VALUE} onChange={setRangeMultiplier} /></Box>
+        </>}
+      </Box>
+      {result?.status === 'invalid' && invalidSettingsSection('network') === 'body' && <Alert severity="warning" sx={commNetType.secondary}>{result.errors[0]}</Alert>}
+      {!current.soi.trim() && <Typography sx={{ ...commNetType.secondary, color: 'text.secondary' }}>Sphere of influence unknown. Outer orbit limit unchecked.</Typography>}
+    </Stack> : <>
+      <RelayBodyReference bodyName={viewedBody.name} values={current} reference={Boolean(workspace ? preset : builtInPreset) && !bodyOverrides}
+        heading={workspace && preset && bodyOverrides ? 'Effective body overrides' : undefined}
+        provenance={bodyProvenance} onEdit={() => openAdvanced('body')}>
+        {bodyField}
+      </RelayBodyReference>
+      {bodySettingsActive && <AdvancedSettingsNotice onOpen={() => openAdvanced('body')} />}
+    </>}
+  </Stack>
+
+  const blockingRadius = occlusion === 'full' ? 'the full body radius'
+    : `${normalOcclusionFactor.toFixed(2)} × the body radius (${radioProfile.normalOcclusionLabel.replace(/ \(.*\)$/, '')})`
+  const bodyData = viewedBody && (workspace ? <Stack spacing={1.5}>
+    {bodyFields}
+    <RelayBodyHelp radioSources={[]} blockingRadius={blockingRadius} calculationOnly />
+  </Stack> : <Box role="tabpanel" id="relay-body-panel" aria-labelledby="relay-body-tab" sx={{
     display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gridTemplateAreas: '"reference" "overview" "characteristics" "guide"',
     gap: commNetGap.lg, alignItems: 'start',
-    ...(!workspace && { '@media (min-width: 600px)': {
+    '@media (min-width: 600px)': {
       gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gridTemplateRows: 'auto 1fr auto',
       gridTemplateAreas: '"reference overview" "characteristics overview" "guide guide"',
-    } }),
+    },
   }}>
-    <Stack data-network-body-fields={workspace || undefined} spacing={1.5} sx={{ minWidth: 0, containerType: 'inline-size', gridArea: 'reference' }}>
-      {stellarReference ? <RelayBodyReference bodyName={viewedBody.name} reference values={{
-        radius: String(stellarReference.radiusM / 1000), mu: String(stellarReference.gravitationalParameter ?? ''),
-        atmosphere: '', soi: '',
-      }}>
-        {bodyField}
-      </RelayBodyReference> : advanced ? <Stack component="section" spacing={1.5} sx={commNetPanel}>
-        <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: commNetGap.xs }}>
-          <CommNetSection>{builtInPreset ? current.edited ? 'Edited reference body data' : 'Reference body preset' : 'Custom body data'}</CommNetSection>
-          {builtInPreset && <Button size="small" onClick={() => setProfiles(previous => new Map(previous).set(bodyId, profile(body, builtInPreset, numeric(safetyMargin))))} sx={commNetAction}>Restore preset</Button>}
-        </Stack>
-        {bodyField}
-        {selectablePreset && matchingSource && <Stack spacing={.5} sx={{ alignItems: 'flex-start' }}>
-          <Typography sx={{ ...commNetType.secondary, color: 'text.secondary' }}>
-            {current.adoptedPreset ? 'Preset source' : 'Available preset'} · {matchingPreset && <>{matchingPreset.pack.shortName ?? matchingPreset.pack.name} · </>}
-            <Link href={matchingSource.url} target="_blank" rel="noreferrer">{matchingSource.title}</Link>
-          </Typography>
-          <Typography id="relay-matching-preset-help" sx={{ ...commNetType.caption, color: 'text.secondary' }}>
-            Use this only if it matches your installation. Applying it replaces the four physical inputs below.
-          </Typography>
-          <Button size="small" aria-describedby="relay-matching-preset-help" onClick={() => applyMatchingPreset(selectablePreset)} sx={commNetAction}>
-            {current.adoptedPreset ? 'Restore matching built-in preset' : 'Use matching built-in preset'}
-          </Button>
-        </Stack>}
-        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gridTemplateAreas: workspace ? '"radius atmosphere" "mu soi"' : '"radius atmosphere" "mu soi" "occlusion multiplier"', columnGap: commNetGap.sm, rowGap: commNetGap.md, '@container (max-width: 399px)': { gridTemplateAreas: workspace ? '"radius atmosphere" "mu mu" "soi soi"' : '"radius atmosphere" "mu mu" "soi soi" "occlusion multiplier"' },
-          ...(workspace && { '@container (max-width: 304px)': { gridTemplateColumns: 'minmax(0, 1fr)', gridTemplateAreas: '"radius" "atmosphere" "mu" "soi"' } }) }}>
-          <Box sx={{ gridArea: 'radius', minWidth: 0 }}><CommNetNumberField grouped unitSize={13} label="Body radius" value={current.radius} unit="km" min={Number.MIN_VALUE} onChange={value => changeProfile({ radius: value, edited: true })} /></Box>
-          <Box sx={{ gridArea: 'atmosphere', minWidth: 0 }}><CommNetNumberField grouped unitSize={13} label="Atmosphere height" min={0} value={current.atmosphere} unit="km" onChange={value => changeProfile({ atmosphere: value, edited: true })} /></Box>
-          <Box sx={{ gridArea: 'mu', minWidth: 0 }}>
-            <CommNetNumberField grouped unitSize={13} label="Gravitational parameter" value={current.mu} unit="m³/s²" min={Number.MIN_VALUE} onChange={value => changeProfile({ mu: value, edited: true })} />
-            {bodyValueDisplay(current.mu, true) !== null && <Typography component="output" aria-label="Gravitational parameter display" data-testid="relay-gravity-display" sx={{ display: 'block', mt: commNetGap.xs, ...commNetType.caption, color: 'text.secondary', fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}>≈ {bodyValueDisplay(current.mu, true)} m³/s²</Typography>}
-          </Box>
-          <Box sx={{ gridArea: 'soi', minWidth: 0 }}>
-            <CommNetNumberField grouped unitSize={13} label="Sphere of influence" min={0} value={current.soi} unit="km" placeholder="Not supplied" onChange={value => changeProfile({ soi: value, edited: true })} />
-            {bodyValueDisplay(current.soi) !== null && <Typography component="output" aria-label="Sphere of influence display" data-testid="relay-soi-display" sx={{ display: 'block', mt: commNetGap.xs, ...commNetType.caption, color: 'text.secondary', fontVariantNumeric: 'tabular-nums', overflowWrap: 'anywhere' }}>≈ {bodyValueDisplay(current.soi)} km</Typography>}
-          </Box>
-          {!workspace && <>
-          <TextField select fullWidth size="small" label="Occlusion" value={occlusion} onChange={event => setOcclusion(event.target.value as typeof occlusion)} sx={{ ...commNetField, gridArea: 'occlusion' }}>
-            <MenuItem value="full" sx={commNetType.body}>Full radius</MenuItem><MenuItem value="normal" sx={commNetType.body}>{radioProfile.normalOcclusionLabel}</MenuItem>
-          </TextField>
-          <Box sx={{ gridArea: 'multiplier', minWidth: 0 }}><CommNetNumberField label="Range multiplier" value={rangeMultiplier} min={Number.MIN_VALUE} onChange={setRangeMultiplier} /></Box>
-          </>}
-        </Box>
-        {result?.status === 'invalid' && invalidSettingsSection('network') === 'body' && <Alert severity="warning" sx={commNetType.secondary}>{result.errors[0]}</Alert>}
-        {!current.soi.trim() && <Typography sx={{ ...commNetType.secondary, color: 'text.secondary' }}>Sphere of influence unknown. Outer orbit limit unchecked.</Typography>}
-      </Stack> : <>
-        <RelayBodyReference bodyName={viewedBody.name} values={current} reference={Boolean(builtInPreset) && !bodyOverrides} onEdit={() => openAdvanced('body')}>
-          {bodyField}
-        </RelayBodyReference>
-        {bodySettingsActive && <AdvancedSettingsNotice onOpen={() => openAdvanced('body')} />}
-      </>}
-    </Stack>
+    {bodyFields}
     <Box sx={{ gridArea: 'overview', minWidth: 0 }}>
       <RelayBodyOverview body={viewedBody} pack={pack} parent={selectableParent}
         headingRef={bodyOverviewHeading} onSelectBody={navigateBody}
@@ -597,9 +616,9 @@ export function RelayContent({ suffix = '', initialTab, store, open, pack, initi
     </Box>
     <Box sx={{ gridArea: 'guide', minWidth: 0 }}>
       <RelayBodyHelp source={stellarReference ? stellarSource : source} radioSources={stellarReference ? [] : radioProfile.sources} stellar={Boolean(stellarReference)}
-        blockingRadius={occlusion === 'full' ? 'the full body radius' : `${normalOcclusionFactor.toFixed(2)} × the body radius (${radioProfile.normalOcclusionLabel.replace(/ \(.*\)$/, '')})`} />
+        blockingRadius={blockingRadius} />
     </Box>
-  </Box>
+  </Box>)
 
   const antennaDialogs = <>
     {customEdit && <CustomAntennaDialog name={customRoleName} powerLabel={`${customRoleName} power`} power={customEdit.power}
