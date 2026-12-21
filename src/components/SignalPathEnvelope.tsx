@@ -79,9 +79,10 @@ const phoneGrid = { left: 40, right: 325, top: 12, bottom: 149, width: 336, heig
 const colors = { band: '#92d5c6', direct: '#82b9ea', block: '#e7bd7b' }
 const label = { signal: 'Signal', efficiency: 'Efficiency', science: 'Science' }
 
-export default function SignalPathEnvelope({ envelope, radio, mode, alignment, onAlignment, scope, onScope }: {
+export default function SignalPathEnvelope({ envelope, radio, mode, alignment, onAlignment, scope, onScope, renderSummary }: {
   envelope: Extract<PathEnvelope, { status: 'success' }>; radio: PathRadio; mode: PathSelectionMode; alignment: number; onAlignment: (angle: number) => void
   scope: number; onScope: (scope: number) => void
+  renderSummary?: (content: React.ReactNode) => React.ReactNode
 }) {
   const [selectedMetric, setMetric] = useState<PathMetric>('signal')
   const gradient = useId()
@@ -126,9 +127,9 @@ export default function SignalPathEnvelope({ envelope, radio, mode, alignment, o
   const pathNames = [...new Set(samples.map(sample => describeBound(sample.signal.min)))]
   const potential = (range: MetricRange | null, formatter = pathPercent) => rangeText(range, formatter)
 
-  return <SignalEnvelopeFrame kerbalism={!!radio.kerbalism} route><Stack spacing={1.5} sx={{ minWidth: 0 }}>
-    <Alert severity={full ? 'success' : insufficient ? 'error' : 'warning'} role="status" data-testid="signal-route-suitability" sx={{ py: 0, alignItems: 'center' }}>
-      <Typography sx={{ fontSize: 14, fontWeight: 700 }}>{full ? 'Full orbital range' : insufficient ? 'Insufficient orbital range' : 'Partial orbital range'}</Typography>
+  const summary = <>
+    <Alert severity={full ? (renderSummary ? 'info' : 'success') : insufficient ? 'error' : 'warning'} role="status" data-testid="signal-route-suitability" sx={{ py: 0, alignItems: 'center' }}>
+      <Typography sx={{ fontSize: 14, fontWeight: 700 }}>{full ? (renderSummary ? 'Within range in sampled model' : 'Full orbital range') : insufficient ? 'Insufficient orbital range' : 'Partial orbital range'}</Typography>
       <Typography sx={{ fontSize: 12 }}>{best
         ? full ? 'Every sampled configuration has an alternative within range, before blockage.'
           : insufficient ? 'Neither alternative is within range in any sample.' : 'Some samples have neither alternative within range, before blockage.'
@@ -138,11 +139,11 @@ export default function SignalPathEnvelope({ envelope, radio, mode, alignment, o
     {!insufficient && (poorSignal || poorRate) && <Alert severity="warning" sx={{ py: 0, alignItems: 'center', fontSize: 12 }}>
       <strong>Poor worst-case performance.</strong> {poorSignal && 'Signal below 5%. '} {poorRate && 'Science rate below 1 B/s.'}
     </Alert>}
-    <SignalSection>Route signal strength</SignalSection>
+    <SignalSection>{renderSummary ? 'Sampled potential signal' : 'Route signal strength'}</SignalSection>
     <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: signalGap.sm }}>
       {(['min', 'max'] as const).map((kind, index) => <Box key={kind} sx={{ ...signalResultSurface }}>
         <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>{index ? 'Best sampled case' : 'Worst sampled case'}</Typography>
-        <Typography component="output" data-testid={`signal-route-${kind}`} sx={{ ...signalType.result, display: 'block', color: index ? 'success.main' : 'text.primary' }}>{pathPercent(route.signal[kind].value)}</Typography>
+        <Typography component="output" data-testid={`signal-route-${kind}`} sx={{ ...signalType.result, display: 'block', color: index && route.signal[kind].value > 0 && !renderSummary ? 'success.main' : 'text.primary' }}>{pathPercent(route.signal[kind].value)}</Typography>
         {radio.kerbalism && <Stack spacing={.5} sx={{ mt: .5 }}>
           <Typography sx={{ ...signalType.secondary, fontWeight: 700, color: 'primary.main' }} data-testid={`signal-route-science-${kind}`}>{index ? 'Max.' : 'Min.'} science · {pathRate(route.science?.[kind].value ?? null)}</Typography>
           <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>{index ? 'Max.' : 'Min.'} efficiency · {route.efficiency ? pathPercent(route.efficiency[kind].value) : 'Unknown'}</Typography>
@@ -151,6 +152,9 @@ export default function SignalPathEnvelope({ envelope, radio, mode, alignment, o
     </Box>
     <SignalPathComparison total={envelope.total} chosen={chosen} alignment={alignment} best={best}
       kerbalism={!!radio.kerbalism} centerKnown={envelope.centerKnown} describeBound={describeBound} />
+  </>
+  const content = <Stack spacing={1.5} sx={{ minWidth: 0 }}>
+    {renderSummary ? renderSummary(summary) : summary}
     <Box sx={signalResultSurface} data-testid="alignment-graph-panel">
       <Stack direction="row" sx={{ flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: .75 }}>
         <SignalSection>Orbital signal range</SignalSection>
@@ -224,5 +228,6 @@ export default function SignalPathEnvelope({ envelope, radio, mode, alignment, o
         Shared parent radius is unknown. Blockage could not be checked.
       </Typography>}
     </Box>
-  </Stack></SignalEnvelopeFrame>
+  </Stack>
+  return renderSummary ? content : <SignalEnvelopeFrame kerbalism={!!radio.kerbalism} route>{content}</SignalEnvelopeFrame>
 }

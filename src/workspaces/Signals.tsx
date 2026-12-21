@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'react'
-import { Box, Stack, Typography } from '@mui/material'
+import { useMediaQuery } from '@mui/material'
+import { compactWorkspace } from '../responsive'
 import InterplanetaryPlanner from '../components/InterplanetaryPlanner'
 import { CommunicationTheme, ModeToggle, type PlannerProps } from '../components/CommunicationTheme'
 import { createPlanetarySystem } from '../data/planetarySystem'
 import { readRelayModePreference, writeRelayModePreference, type RelayMode } from '../utils/relayMode'
-import { phoneStyles } from '../responsive'
+import SignalsLayout from '../components/signals/SignalsLayout'
+import SignalOrbitMap from '../components/signals/SignalOrbitMap'
 
 export default function Signals({ store, pack, initialBodyId }: PlannerProps) {
+  const compact = useMediaQuery(compactWorkspace)
   const system = useMemo(() => createPlanetarySystem(pack), [pack])
   const [mode, setMode] = useState(readRelayModePreference)
   function changeMode(next: RelayMode) {
@@ -14,14 +17,8 @@ export default function Signals({ store, pack, initialBodyId }: PlannerProps) {
     writeRelayModePreference(next)
   }
   return <CommunicationTheme>
-    <Box sx={{ width: '100%', maxWidth: 1200, mx: 'auto', px: 1.5, pb: 2,
-      [phoneStyles]: { px: 1.25, '& .MuiInputBase-root': { minHeight: 44 }, '& summary': { minHeight: 40, alignContent: 'center' } } }}>
-      <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', py: 1 }}>
-        <Typography component="h2" sx={{ fontSize: 20, fontWeight: 500 }}>Signals</Typography>
-        <ModeToggle mode={mode} onChange={changeMode} />
-      </Stack>
-      <InterplanetaryPlanner store={store} system={system} mode={mode} initialBodyId={initialBodyId}
-        active plannerOpen onOpenAdvanced={() => changeMode('advanced')} />
-    </Box>
+    <InterplanetaryPlanner store={store} system={system} mode={mode} initialBodyId={initialBodyId}
+      active plannerOpen onOpenAdvanced={() => changeMode('advanced')}
+      workspace={{ compact, Layout: SignalsLayout, Map: SignalOrbitMap, modeControl: <ModeToggle mode={mode} onChange={changeMode} /> }} />
   </CommunicationTheme>
 }

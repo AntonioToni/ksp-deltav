@@ -222,7 +222,7 @@ sampling effects. Returning remounts the view and recomputes its results.
 | --- | --- | --- |
 | `/` | Existing map, configuration dock, controls, estimates and breakdown | 07–08 |
 | `/network-deployment` | Network, Deployment, effective body inputs and preset editing | 09; 10–11 deferred to prospective v2.1.0 |
-| `/signals` | Independent InterplanetaryPlanner with shared radio and pack references | 12–13 |
+| `/signals` | Dedicated Signals layout with shared InterplanetaryPlanner, radio and pack references | 12B, extended in 13 |
 | `/timeline` | Empty state with a link to Mission | 17–20 |
 | `/bodies` | Read-only body selection, overview and characteristics | 16 |
 | `/commnet` | Crawlable compatibility entry with dialog, tabs and workspace links | 22 parity review |
@@ -395,15 +395,19 @@ Navigation alone never authorizes a plan replacement.
 
 ### Signals Analysis integration
 
-PR 12B migrates the existing planner into Setup, Analysis and Results around
-one controller. PR 13 validates the map, editable circular prograde relay
-orbits and compatible date/UT inspection. A positioned-endpoint resolver
-supplies a common 3D frame for body endpoints and authored relays. The radio
-engine consumes the resolved geometry and keeps its current directional,
-blocking and per-hop semantics. The projection is presentation only.
-Alignment range keeps its own selection. Bounded playback, camera and
-placement previews remain transient. Explicitly review the snapshot version
-before storing placed relay definitions.
+PR 12B uses the existing InterplanetaryPlanner controller and calculations
+for both /signals and legacy /commnet. The dedicated workspace presents one
+ordered chain in Setup, a map and inspection in Analysis, and current and
+sampled performance in Results. Stable chain slot IDs are separate from the
+positions resolved for display. Camera, selection and the compatible
+inspection cursor are transient. Explicit precision and alignment edits
+retain the existing planning actions and version 1 formats.
+
+PR 13 extends the resolver for circular prograde relay orbits and validates
+generalized 3D link geometry and bounded route sampling. The map receives
+positions in a common frame. It can reuse the same renderer when node
+positions come from different validated sources. Explicitly review the
+snapshot version before storing placed relay definitions.
 
 PR 14 retains transport and session ownership and validates coherent reads
 for a bounded selected vessel set. PR 15 adapts compatible observations to

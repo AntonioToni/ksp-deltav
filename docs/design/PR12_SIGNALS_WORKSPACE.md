@@ -4,7 +4,23 @@ Recommend **map-first Analysis**. Keep Signal Setup and Signal Results on either
 
 [Visual review gallery](../assets/signals-workspace-review/README.md) · [Prototype reproduction](pr12-prototype/README.md) · [Interactive Signals issue #90](https://github.com/AntonioToni/ksp-deltav/issues/90)
 
-## Workspace layout
+## Implemented in PR 12B
+
+The dedicated /signals entry renders three independently scrollable regions on desktop and exclusive Setup, Analysis and Results views on compact screens. Analysis opens with Path scope and a validated 2D view of the calculation's 3D geometry. The map and graph fill the available center column. The inspection bar and precision controls keep a readable maximum width. Portrait thumbnails appear for a few focused bodies when zoom and space permit.
+
+Setup contains the single authored chain. Transmitter, relay and receiver slots derive from the existing Signals draft. Relay IDs and antenna settings survive reordering. A separate transient selection identifies a node or adjacent hop and connects the editor, map, selected sweep, alignment plot and Results. Results label the configured chain and identify which route the engine selected. They show selected-position status before sampled potential. The latter avoids success styling for a range-only result.
+
+InterplanetaryPlanner owns the shared settings, geometry, radio evaluation, sampled jobs and dialogs for both /signals and /commnet. Dedicated map and layout renderers are loaded with /signals. Camera and compact-panel state remain local. The selected-sweep cursor is transient within a compatible plan session. Explicit calendar, orbit and alignment edits still use the existing planning actions. Date playback advances a finite sample window at four updates per second and stops at the window boundary, when leaving Analysis or changing the inspection context. Camera movement and selection do not rerun the radio engines or write plans.
+
+The renderer receives frame-relative 3D positions keyed by authored node identity plus planetary context and evaluated links. Current body-bound positions use the existing reference resolver. PR 13 can resolve circular orbital relay drafts into the existing chain and common frame. PRs 14–15 can supply validated observations with explicit source and freshness at the same presentation boundary. Production exposes body-based relays, with the placement experiment and synthetic observation retained in the isolated review. Storage and route formats remain version 1 and legacy CommNet keeps its existing renderer.
+
+### Local production evidence
+
+The captured Stock and Kerbalism values were matched against a local build of development commit `35772bd`. Stock Kerbin–Duna reported 31.724 Gm and 76.19%. Circular-reference Kerbol blockage reported 0%. Kerbalism reported 89.54% raw signal, 51.48% efficiency and 370.64 kB/s. The two-relay case reported 87.33% best available and 62.18% forced. RSS at UT 36678896.125 read 141.825 Gm. The OPM configuration with insufficient antenna range reports 0% potential without a green status. [Recorded values and viewport observations](../assets/signals-workspace-review/production-observations.json)
+
+The local 2560 × 1440 layout used a 1799 × 570 px map. The production gzip sizes of the lazy Signals entry and shared planner chunks totaled about 49.54 kB, up from 39.33 kB in the development baseline. The main entry changed by about 0.14 kB gzip. This compares bundle output, not runtime latency. No new dependencies were added. Local Chromium included emulated touch and a keyboard-sized viewport. Hosted checks and Cloudflare publication are separate review steps.
+
+## Approved PR 12A layout
 
 | Area | Proposed layout and interaction |
 | --- | --- |
@@ -88,7 +104,7 @@ Restore the authored identity/order/loadout and raw precision drafts, validate f
 
 PRs 10 and 11 and issue #26 remain deferred to a prospective v2.1.0. Signals recommendations remain future exploration after PRs 12 and 13.
 
-## Maintainer review
+## PR 12A maintainer review
 
 The approved map-first structure and Path/System controls carry forward. Review the compact time bar, placement confirmation, explicit synthetic copy and restrained link/range styling. Remaining implementation decisions cover supported parent regions and their limits, the persistence version and legacy exposure, and the observation capability and skew tolerances. Local captures are linked in the [visual gallery](../assets/signals-workspace-review/README.md).
 

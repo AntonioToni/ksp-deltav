@@ -1,0 +1,54 @@
+{
+  "browser": "156.0.8078.79",
+  "viewports": [
+    "1440 × 900",
+    "1280 × 720",
+    "1920 × 1080",
+    "2560 × 1440",
+    "1024 × 768",
+    "390 × 844",
+    "320 × 568",
+    "768 × 1024",
+    "430 × 932",
+    "667 × 375"
+  ],
+  "stock": {
+    "signal-link-status": "Link available",
+    "signal-distance": "31.724 Gm",
+    "signal-strength": "76.19%"
+  },
+  "blocked": {
+    "signal-link-status": "Blocked by Kerbol",
+    "signal-distance": "34.322 Gm",
+    "signal-strength": "0%"
+  },
+  "stockMatchedBaseline": true,
+  "bestPath": {
+    "signal-simulated-route": "87.33%"
+  },
+  "forcedPath": {
+    "signal-simulated-route": "62.18%"
+  },
+  "kerbalism": {
+    "signal-link-status": "Link available",
+    "signal-distance": "31.724 Gm",
+    "signal-strength": "89.54%",
+    "signal-transmission-efficiency": "51.48%",
+    "signal-science-rate": "370.64 kB/s"
+  },
+  "kerbalismMatchedBaseline": true,
+  "rss": {
+    "signal-link-status": "Link available",
+    "signal-distance": "141.825 Gm",
+    "signal-strength": "98.56%"
+  },
+  "wideMap": {
+    "width": 1799,
+    "height": 570
+  },
+  "opm": {
+    "signal-link-status": "Out of antenna range",
+    "signal-distance": "125.229 Gm",
+    "envelope-best-signal": "0%"
+  }
+}

@@ -1,82 +1,54 @@
-import { useMemo } from 'react'
-import { Alert, Box, Slider, Stack, Typography, useMediaQuery } from '@mui/material'
-import { signalResultSurface, signalType } from './signalsStyles'
-import type { OrbitalSignalInput } from '../types/orbital'
-import { prepareOrbitalPath, type DatedPathSample } from '../utils/orbitalSignals'
-import { chooseBestPath, combineSignalPath, evaluatePathHop, type PathRadio, type PathSelectionMode } from '../utils/signalPath'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { Box, Button, Slider, Stack, Typography, useMediaQuery } from '@mui/material'
+import { signalAction, signalResultSurface, signalType } from './signalsStyles'
 import type { CalendarKind } from '../utils/gameTime'
 import { pathPercent, pathRate } from '../utils/formatPathMetrics'
+import { chooseBestPath } from '../utils/signalPath'
 import { phone } from '../responsive'
+import type { ValidSignalPathInspection } from './signals/useSignalPathInspection'
 
-function evaluate(sample: Extract<DatedPathSample, { status: 'success' }>, radio: PathRadio) {
-  const links = sample.links.map((link, i) => evaluatePathHop(radio.hops[i]!, link.distanceM, radio.kerbalism, link.blockers.length > 0))
-  const route = combineSignalPath(links)
-  const direct = evaluatePathHop(radio.direct, sample.direct.distanceM, radio.kerbalism, sample.direct.blockers.length > 0)
-  return { links, route, direct }
+interface Props {
+  inspection: ValidSignalPathInspection
+  formatTime: (value: number) => string
+  onPosition: (value: number) => void
+  calendar: CalendarKind
+  sweepBodyId?: string
+  workspace?: boolean
+  scope?: number
 }
 
-export default function SignalPathSimulation({ input, pathIds, phaseReferenceBodyId, radio, mode, dateWindowUT, formatTime, onPosition, calendar }: {
-  input: OrbitalSignalInput; pathIds: readonly string[]; phaseReferenceBodyId: string; radio: PathRadio; mode: PathSelectionMode; dateWindowUT: number
-  formatTime: (value: number) => string; onPosition: (value: number) => void; calendar: CalendarKind
+export function SignalPathCurrent({ inspection, scope, onHop, relatedHops }: {
+  inspection: ValidSignalPathInspection; scope?: number; onHop?: (scope: number) => void; relatedHops?: readonly number[]
 }) {
-  const { positionMode, utS, phaseDeg, ...settings } = input
-  const { bodies, geometry, referenceTrueAnomalyDeg, sweepBodyId, fixedTrueAnomaliesDeg, occlusionFactor } = settings
-  const isDate = positionMode === 'date'
-  const anchorUT = isDate ? dateWindowUT : utS
-  const geometryAt = useMemo(() => prepareOrbitalPath({
-    bodies, geometry, referenceTrueAnomalyDeg, sweepBodyId, fixedTrueAnomaliesDeg, occlusionFactor, utS: anchorUT,
-    positionMode, bodyAId: pathIds[0]!, bodyBId: pathIds.at(-1)!, phaseDeg: 0, powerA: 1, powerB: 1, rangeMultiplier: 1,
-  }, pathIds, phaseReferenceBodyId), [bodies, geometry, referenceTrueAnomalyDeg, sweepBodyId, fixedTrueAnomaliesDeg, occlusionFactor, anchorUT, positionMode, pathIds, phaseReferenceBodyId])
-  const parameter = isDate ? utS ?? 0 : phaseDeg
-  const selected = geometryAt.status === 'success' && Number.isFinite(parameter) ? geometryAt.sample(parameter) : null
-  const samples = useMemo(() => {
-    if (geometryAt.status !== 'success') return []
-    const { start, end } = geometryAt.interval
-    return Array.from({ length: 241 }, (_, index) => geometryAt.sample(start + index / 240 * (end - start)))
-  }, [geometryAt])
-  const narrow = useMediaQuery(phone)
-  const chart = useMemo(() => samples.map(sample => sample.status === 'success' ? evaluate(sample, radio) : null), [samples, radio])
-  if (geometryAt.status !== 'success' || selected?.status !== 'success') return <Alert severity="info" sx={{ fontSize: 12 }}>
-    {mode === 'best' && 'Path comparison unavailable. '}
-    {geometryAt.status === 'invalid' ? geometryAt.errors[0] : selected?.status === 'invalid' ? selected.errors[0] : 'Enter a valid in-game date and UT.'}
-  </Alert>
-  const { route, direct, links } = evaluate(selected, radio)
+  const { radio, selected, statusText, selectedUnknown, mode, choice, performance, route, direct, links, blockerNames } = inspection
   const best = mode === 'best'
-  const choice = best ? chooseBestPath(direct, route) : route.inRange ? 'relay' : 'none'
-  const performance = !best || choice === 'relay' ? route : direct
   const selectedTitle = best ? 'Selected signal' : 'Route signal'
-  const chartLabel = best ? 'Best available signal' : 'Route signal'
-  const bounds = geometryAt.interval
-  const start = bounds.start, end = bounds.end
-  const chartWidth = narrow ? 336 : 580
-  const x = (index: number) => 45 + index / 240 * (chartWidth - 59)
-  const y = (value: number) => 124 - value * 112
-  const path = (directOnly: boolean) => chart.map((sample, index) => {
-    if (!sample) return ''
-    const value = directOnly || best && chooseBestPath(sample.direct, sample.route) !== 'relay' ? sample.direct : sample.route
-    return `${index === 0 || chart[index - 1] === null ? 'M' : 'L'} ${x(index)} ${y(value.signal)}`
-  }).join(' ')
-  const blockerNames = (ids: readonly string[]) => ids.map(id => bodies.find(body => body.id === id)?.name ?? id).join(', ')
-  const localUnknown = selected.links.some(link => link.localVisibilityUnknown)
-  const selectedUnknown = choice === 'relay' ? localUnknown : choice === 'direct' && selected.direct.localVisibilityUnknown
-  const firstBlocked = selected.links.findIndex(link => link.blockers.length)
-  const firstInvalid = links.findIndex(link => !link.inRange)
-  const forcedStatus = firstBlocked >= 0 ? `Blocked · ${radio.hops[firstBlocked]!.name}`
-    : firstInvalid >= 0 ? `Out of range · ${radio.hops[firstInvalid]!.name}` : localUnknown ? 'Route within modelled range · local visibility unknown' : 'Route available at selected positions'
-  const status = !best ? forcedStatus : choice === 'none' ? 'Neither alternative is usable in the model at selected positions'
-    : selectedUnknown ? `${choice === 'direct' ? 'Direct connection' : 'Relay chain'} selected by modelled signal`
-      : choice === 'direct' ? 'Direct connection selected'
-      : direct.inRange ? 'Relay chain selected · stronger signal'
-        : selected.direct.blockers.length ? `Relay chain selected · direct blocked by ${blockerNames(selected.direct.blockers)}`
-          : 'Relay chain selected · direct out of range'
-
-  return <Stack spacing={.75} sx={{ minWidth: 0 }} data-testid="signal-path-simulation" data-path-mode={mode} data-selected-path={choice}>
-    <Typography role="status" sx={{ fontSize: 13, color: performance.inRange && !selectedUnknown ? 'success.main' : 'warning.light' }}>{status}{best && selectedUnknown && ' · local visibility unknown'}</Typography>
+  const currentLabel = choice === 'relay' || !best ? 'Weakest-hop efficiency' : 'Transmission efficiency'
+  return <Stack spacing={.75} sx={{ minWidth: 0 }} data-testid={onHop ? "signal-path-simulation" : undefined} data-path-mode={onHop ? mode : undefined} data-selected-path={onHop ? choice : undefined}>
+    <Typography role="status" sx={{ fontSize: 13, color: performance.inRange && !selectedUnknown ? 'success.main' : 'warning.light' }}>{statusText}</Typography>
     <Box sx={{ ...signalResultSurface, ...signalType.caption }}>
-      <Typography sx={{ ...signalType.body, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }} data-testid="signal-simulated-route">{selectedTitle} {pathPercent(performance.signal)} · Direct {pathPercent(direct.signal)}</Typography>
-      {radio.kerbalism && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
-        {choice === 'relay' || !best ? 'Weakest-hop efficiency' : 'Transmission efficiency'} {performance.efficiency === null ? 'Unknown' : pathPercent(performance.efficiency)} · Science {pathRate(performance.science)} · Direct {pathRate(direct.science)}
-      </Typography>}
+      {onHop ? <Stack spacing={.5}>
+        <Stack direction="row" sx={{ alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: .75 }}>
+          <Box>
+            <Typography sx={signalType.caption}>{selectedTitle}</Typography>
+            <Typography component="output" data-testid="signal-simulated-route" sx={{ ...signalType.result,
+              color: performance.signal > 0 && !selectedUnknown ? 'primary.light' : 'text.primary' }}>{pathPercent(performance.signal)}</Typography>
+          </Box>
+          <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>Direct {pathPercent(direct.signal)}</Typography>
+        </Stack>
+        {radio.kerbalism && <Stack spacing={.25}>
+          <Typography sx={signalType.body}>{currentLabel} · {performance.efficiency === null ? 'Unknown' : pathPercent(performance.efficiency)}</Typography>
+          <Typography sx={signalType.body}>Science · {pathRate(performance.science)}</Typography>
+          <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>Direct science · {pathRate(direct.science)}</Typography>
+        </Stack>}
+      </Stack> : <>
+        <Typography sx={{ ...signalType.body, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }} data-testid="signal-simulated-route">
+          {selectedTitle} {pathPercent(performance.signal)} · Direct {pathPercent(direct.signal)}
+        </Typography>
+        {radio.kerbalism && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
+          {currentLabel} {performance.efficiency === null ? 'Unknown' : pathPercent(performance.efficiency)} · Science {pathRate(performance.science)} · Direct {pathRate(direct.science)}
+        </Typography>}
+      </>}
       {choice === 'relay' && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Lowest signal · {radio.hops[route.lowestHop]!.name}{route.scienceHop !== null && ` · Rate bottleneck · ${radio.hops[route.scienceHop]!.name}`}</Typography>}
       {selected.direct.localVisibilityUnknown && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Direct local visibility unknown</Typography>}
       {selected.direct.blockers.length > 0 && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Direct blocked by {blockerNames(selected.direct.blockers)}</Typography>}
@@ -84,39 +56,113 @@ export default function SignalPathSimulation({ input, pathIds, phaseReferenceBod
     <Stack spacing={.5} aria-label="Hops at simulated positions">
       {selected.links.map((segment, index) => {
         const hop = links[index]!
-        return <Box key={index} data-testid={`signal-simulated-hop-${index}`} data-distance-m={segment.distanceM} sx={{ display: 'flex', gap: .5, flexWrap: 'wrap', justifyContent: 'space-between', fontSize: 12 }}>
-          <span>{radio.hops[index]!.name} · {(segment.distanceM / 1e9).toPrecision(4)} Gm</span>
-          <Box component="span" sx={{ color: hop.inRange ? 'text.secondary' : 'warning.light' }}>
-            {segment.blockers.length ? `Blocked by ${blockerNames(segment.blockers)}${segment.distanceM > radio.hops[index]!.maximumRangeM ? ' · also out of range' : ''}`
-              : hop.inRange ? `${pathPercent(hop.signal)}${segment.localVisibilityUnknown ? ' · local visibility unknown' : ''}` : 'Out of range'}
-            {radio.kerbalism && ` · ${pathRate(hop.science)}`}
-          </Box>
+        const name = radio.hops[index]!.name
+        const distance = (segment.distanceM / 1e9).toPrecision(4) + ' Gm'
+        const status = segment.blockers.length
+          ? `Blocked by ${blockerNames(segment.blockers)}${segment.distanceM > radio.hops[index]!.maximumRangeM ? ' · also out of range' : ''}`
+          : hop.inRange ? `${pathPercent(hop.signal)}${segment.localVisibilityUnknown ? ' · local visibility unknown' : ''}` : 'Out of range'
+        const highlighted = scope === index || (scope === -1 && relatedHops?.includes(index))
+        return <Box key={index} data-testid={`signal-simulated-hop-${index}`} data-distance-m={segment.distanceM}
+          sx={{ ...(onHop ? { display: 'block' } : { display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap' }), gap: .5, fontSize: 12 }}>
+          {onHop ? <Button fullWidth onClick={() => onHop(index)} aria-pressed={!!highlighted}
+            aria-label={`Select hop ${name}`} sx={{ ...signalAction, justifyContent: 'space-between', gap: 1, textAlign: 'left', px: .75,
+              bgcolor: highlighted ? 'action.selected' : 'transparent' }}>
+            <Box component="span" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+              <Box component="strong" sx={{ display: 'block', fontWeight: 600, color: 'text.primary' }}>{name}</Box>{distance}
+            </Box>
+            <Box component="span" sx={{ textAlign: 'right', color: hop.inRange ? 'text.primary' : 'warning.light' }}>
+              {status}{radio.kerbalism && <Box component="span" sx={{ display: 'block', color: 'text.secondary' }}>{pathRate(hop.science)}</Box>}
+            </Box>
+          </Button> : <>
+            <span>{name} · {distance}</span>
+            <Box component="span" sx={{ color: hop.inRange ? 'text.secondary' : 'warning.light' }}>
+              {status}{radio.kerbalism && ` · ${pathRate(hop.science)}`}
+            </Box>
+          </>}
         </Box>
       })}
     </Stack>
+  </Stack>
+}
+
+export function SignalPathChart({ inspection, formatTime, onPosition, calendar, sweepBodyId, workspace = false, scope = -1 }: Props) {
+  const { radio, interval, mode, chart, intervals, isDate, parameter, performance, links } = inspection
+  const narrow = useMediaQuery(phone)
+  const ref = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(0)
+  useLayoutEffect(() => {
+    if (!workspace || !ref.current) return
+    const resize = new ResizeObserver(([entry]) => { if (entry?.contentRect.width) setWidth(entry.contentRect.width) })
+    resize.observe(ref.current)
+    return () => resize.disconnect()
+  }, [workspace])
+  const best = mode === 'best'
+  const chartLabel = best ? 'Best available signal' : 'Route signal'
+  const { start, end } = interval
+  const chartWidth = workspace && width ? Math.max(260, Math.round(width)) : narrow ? 336 : 580
+  const x = (index: number) => 45 + index / intervals * (chartWidth - 59)
+  const y = (value: number) => 124 - value * 112
+  const path = (kind: 'direct' | 'route' | 'hop') => chart.map((sample, index) => {
+    if (!sample) return ''
+    const radio = kind === 'hop' ? sample.links[scope]! : kind === 'direct' || best && chooseBestPath(sample.direct, sample.route) !== 'relay'
+      ? sample.direct : sample.route
+    return `${index === 0 || chart[index - 1] === null ? 'M' : 'L'} ${x(index)} ${y(radio.signal)}`
+  }).join(' ')
+  const inWindow = parameter >= start && parameter <= end
+  const scoped = scope >= 0 && scope < links.length
+  function selectTime(value: number) {
+    onPosition(Math.min(end, Math.max(start, isDate ? Math.round(value) : value)))
+  }
+
+  return <Stack spacing={.5} sx={{ minWidth: 0 }}>
     <Box sx={signalResultSurface}>
       <Typography sx={signalType.heading}>{chartLabel} {isDate ? 'over time' : 'over orbit'}</Typography>
       {(isDate || sweepBodyId) && <Typography sx={{ ...signalType.body, color: 'text.secondary' }}>{isDate
-        ? `${((end - start) / (calendar === 'kerbin' ? 21600 : 86400)).toPrecision(4)} ${calendar === 'kerbin' ? 'Kerbin' : 'Earth'} days · ${bounds.label}`
-        : bounds.label}</Typography>}
-      <Box component="svg" viewBox={`0 0 ${chartWidth} 155`} role="img" aria-label={`${isDate ? 'Dated' : 'Relative-phase'} ${best ? 'best available' : 'route'} and direct signal chart`}
-        aria-description="The curves account for modeled body blockage. The dashed curve shows the direct connection."
-        data-testid="signal-path-simulation-chart" sx={{ display: 'block', width: '100%', fontSize: 14 }}>
-        {[0, .5, 1].map(fraction => <g key={fraction}>
-          <line x1={45} x2={x(240)} y1={y(fraction)} y2={y(fraction)} stroke="#304259" />
-          <text x={38} y={y(fraction) + 4} textAnchor="end" fill="#a8bad0">{pathPercent(fraction)}</text>
-        </g>)}
-        <path d={path(false)} fill="none" stroke="#92d5c6" strokeWidth={2} />
-        <path d={path(true)} fill="none" stroke="#82b9ea" strokeWidth={1.5} strokeDasharray="5 4" />
-        {parameter >= start && parameter <= end && <circle cx={x((parameter - start) / (end - start) * 240)} cy={y(performance.signal)} r={4} fill="#92d5c6" />}
-        <text x={45} y={146} fill="#a8bad0">{isDate ? formatTime(start) : '0°'}</text>
-        <text x={x(240)} y={146} fill="#a8bad0" textAnchor="end">{isDate ? formatTime(end) : '360°'}</text>
+        ? `${((end - start) / (calendar === 'kerbin' ? 21600 : 86400)).toPrecision(4)} ${calendar === 'kerbin' ? 'Kerbin' : 'Earth'} days · ${interval.label}`
+        : interval.label}</Typography>}
+      <Box ref={ref}>
+        <Box component="svg" viewBox={`0 0 ${chartWidth} 155`} role="img"
+          aria-label={`${isDate ? 'Dated' : 'Relative-phase'} ${best ? 'best available' : 'route'} and direct signal chart`}
+          aria-description="The curves account for modeled body blockage. The dashed curve shows the direct connection."
+          tabIndex={workspace ? 0 : undefined}
+          data-testid="signal-path-simulation-chart" sx={{ display: 'block', width: '100%', fontSize: 14, touchAction: 'pan-y' }}
+          onClick={workspace ? event => {
+            const transform = event.currentTarget.getScreenCTM()
+            if (!transform) return
+            const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(transform.inverse())
+            selectTime(start + (point.x - x(0)) / (x(intervals) - x(0)) * (end - start))
+          } : undefined}
+          onKeyDown={workspace ? event => {
+            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+            event.preventDefault()
+            selectTime(parameter + (event.key === 'ArrowLeft' ? -1 : 1) * (isDate ? Math.max(1, (end - start) / intervals) : 1))
+          } : undefined}>
+          {[0, .5, 1].map(fraction => <g key={fraction}>
+            <line x1={45} x2={x(intervals)} y1={y(fraction)} y2={y(fraction)} stroke="#304259" />
+            <text x={38} y={y(fraction) + 4} textAnchor="end" fill="#a8bad0">{pathPercent(fraction)}</text>
+          </g>)}
+          <path d={path('route')} fill="none" stroke="#92d5c6" strokeWidth={2} />
+          <path d={path('direct')} fill="none" stroke="#82b9ea" strokeWidth={1.5} strokeDasharray="5 4" />
+          {scoped && <path d={path('hop')} fill="none" stroke="#e9c381" strokeWidth={2} data-testid="signal-focused-hop-trace" />}
+          {inWindow && <circle cx={x((parameter - start) / (end - start) * intervals)} cy={y(performance.signal)} r={4} fill="#92d5c6" />}
+          <text x={45} y={146} fill="#a8bad0">{isDate ? formatTime(start) : '0°'}</text>
+          <text x={x(intervals)} y={146} fill="#a8bad0" textAnchor="end">{isDate ? formatTime(end) : '360°'}</text>
+        </Box>
       </Box>
-      <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{best ? 'Best available' : 'Route'} · dashed direct link</Typography>
-      {isDate && <Slider aria-label="Simulated game time" min={start} max={end} value={Math.min(end, Math.max(start, parameter))}
+      <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{best ? 'Best available' : 'Route'} · dashed direct link
+        {scoped && ` · Focused hop: ${radio.hops[scope]!.name}`}</Typography>
+      {isDate && !workspace && <Slider aria-label="Simulated game time" min={start} max={end} value={Math.min(end, Math.max(start, parameter))}
         step={1} onChange={(_, value) => { if (typeof value === 'number') onPosition(value) }}
         getAriaValueText={formatTime} sx={{ width: 'calc(100% - 16px)', mx: '8px' }} />}
     </Box>
     <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>The selected position is calculated separately. The chart may miss brief blockage. Distances use body centres; local visibility and bodies with missing data are not checked.</Typography>
+  </Stack>
+}
+
+export default function SignalPathSimulation(props: Props) {
+  return <Stack spacing={.75} sx={{ minWidth: 0 }} data-testid="signal-path-simulation"
+    data-path-mode={props.inspection.mode} data-selected-path={props.inspection.choice}>
+    <SignalPathCurrent inspection={props.inspection} />
+    <SignalPathChart {...props} />
   </Stack>
 }

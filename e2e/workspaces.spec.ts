@@ -1,3 +1,4 @@
+import { showSignalsView } from './helpers/signalsWorkspace'
 import { showNetworkView } from './helpers/networkWorkspace'
 import { readFileSync } from 'node:fs'
 import { test, expect, type Page } from '@playwright/test'
@@ -91,6 +92,7 @@ test('modifier-click opens an independent tab without navigating the opener', as
 
 test('Signals opens without relay, shares radio, and preserves independent drafts', async ({ page }) => {
   await page.goto('/signals')
+  await showSignalsView(page, 'Setup')
   const setup = page.getByRole('combobox', { name: 'Radio setup', exact: true })
   await setup.click()
   await page.getByRole('option', { name: 'Probes Before Crew + CommNet', exact: true }).click()
@@ -103,6 +105,7 @@ test('Signals opens without relay, shares radio, and preserves independent draft
   await page.getByRole('option', { name: 'Stock CommNet', exact: true }).click()
   await page.getByLabel('Orbit altitude', { exact: true }).fill('')
   await link(page, 'signals').click()
+  await showSignalsView(page, 'Setup')
   await expect(setup).toHaveText('Stock CommNet')
   await link(page, 'network').click()
   await showNetworkView(page, 'Setup')

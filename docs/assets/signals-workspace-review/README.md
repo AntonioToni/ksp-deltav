@@ -1,8 +1,28 @@
 # PR 12A Signals visual review
 
-These captures use real planner data from the verified development baseline and the isolated review layout. The ordinary app and Cloudflare preview use the current Signals presentation.
+The gallery includes the implemented PR 12B workspace and the earlier PR 12A design evidence.
 
 [Design and capability inventory](../../design/PR12_SIGNALS_WORKSPACE.md) · [Reproduction](../../design/pr12-prototype/README.md) · [Observed values](observations.json)
+
+## PR 12B implemented workspace
+
+These are Chromium captures from a local production build of PR 12B. The PR 12A images below document the isolated design review. The shipped workspace shows validated body-based links and existing manual geometry.
+
+| Approved prototype | Implemented workspace |
+| --- | --- |
+| [![Stock Kerbin–Duna PR 12A review](orbital-after-1440.webp)](orbital-after-1440.webp) | [![Stock Kerbin–Duna PR 12B local build](production-direct-1440.webp)](production-direct-1440.webp) |
+
+| Scenario | Implemented layout |
+| --- | --- |
+| Desktop ordered chain | [1280 × 720](production-chain-1280.webp). Setup edits the same authored relay order used by the map and Results. |
+| Blocked direct link | [1440 × 900](production-blocked-1440.webp). Kerbol blocks the selected link. The sampled range-only result appears separately. |
+| Kerbalism | [1920 × 1080](production-kerbalism-1920.webp). Raw signal, efficiency and science rate with the selected sweep. |
+| OPM System scope | [1024 × 768](production-opm-system-1024.webp). An out-of-range Sarnus link and neutral 0% sampled potential. |
+| RSS date inspection | [2560 × 1440](production-rss-2560.webp). Full-width map and shared date cursor. [Expanded precision controls](production-rss-precision-2560.webp). |
+| Compact views | [Analysis](production-mobile-analysis-390.webp), [Setup](production-mobile-setup-390.webp) and [Results](production-mobile-results-390.webp) at 390 × 844. |
+| Short landscape | [667 × 375](production-landscape-667.webp). The map and both navigation levels fit, with the time and graph controls available by scrolling Analysis. |
+
+[Recorded values and viewport observations](production-observations.json) · [Capture script](../../design/pr12-production-review.mjs)
 
 ## Final PR 12A interactive orbital relay review
 

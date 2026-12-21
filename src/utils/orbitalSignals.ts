@@ -45,6 +45,8 @@ export function supportsIndependentOrbitalPositions(first?: OrbitalBody, second?
 }
 
 interface Evaluator {
+  centerId: string | null
+  tracksAt: (positions: Record<string, Vector3>) => OrbitalTrack[]
   evaluate: (parameter: number, detailed?: boolean, includePositions?: boolean, occluderId?: string) => OrbitalSignalResult
   interval: OrbitalSweepInterval
   relativeSpeedBound?: (bodyId: string, referenceId: string) => number
@@ -89,6 +91,7 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[]): E
   if (input.geometry === 'manual-distance') {
     if (!Number.isFinite(input.distanceM) || input.distanceM! < 0 || input.distanceM! > 1e16) return { status: 'invalid', errors: ['Enter a link distance from 0 to 10,000,000 Gm.'] }
     return {
+      centerId: null, tracksAt: () => [],
       interval: { start: 0, end: 0, kind: 'phase', label: 'Manual link distance; positions and blocking are unknown.' },
       evaluate: () => ({ status: 'success', geometryUsed: 'manual-distance', positionMode: input.positionMode,
         phaseDeg: input.phaseDeg, utS: input.utS ?? 0, ...radioResult(input, input.distanceM!, []),
@@ -286,8 +289,19 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[]): E
     if (link.status === 'invalid') return link
     return { status: 'success', distanceM: vectorDistance(link.pointA, link.pointB), blockers: link.blockingBodyIds, unchecked: link.uncheckedBodyIds.length, localVisibilityUnknown: link.localVisibilityUnknown } as const
   }
+  function tracksAt(positions: Record<string, Vector3>) {
+    const orbitPaths: OrbitalTrack[] = []
+    for (const id of required) {
+      const body = byId.get(id)!
+      const orbit = orbitFor(body)
+      const center = body.parentBodyId === null ? undefined : positions[body.parentBodyId]
+      if (orbit && center && body.parentBodyId !== null) orbitPaths.push({ bodyId: id, parentBodyId: body.parentBodyId, center,
+        points: Array.from({ length: 129 }, (_, step) => addVectors(center, orbitalPositionAtTrueAnomaly(orbit, step / 128 * 360))) })
+    }
+    return orbitPaths
+  }
   return {
-    interval, relativeSpeedBound,
+    interval, relativeSpeedBound, tracksAt, centerId,
     evaluatePath: path ? (parameter): DatedPathSample => {
       const positions = positionsAt(parameter)
       const links = path.slice(1).map((id, index) => getPathSegment(path[index]!, id, positions))
@@ -302,14 +316,7 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[]): E
       const blockers = checkBlockers(input.bodyAId, input.bodyBId, positions, occluderId)
       if (blockers.status === 'invalid') return blockers
       const { pointA, pointB, minimumClearanceM, blockingBodyIds, onLimb, occluderClearancesM, uncheckedBodyIds, localVisibilityUnknown } = blockers
-      const orbitPaths: OrbitalTrack[] = []
-      if (detailed) for (const id of required) {
-        const body = byId.get(id)!
-        const orbit = orbitFor(body)
-        const center = body.parentBodyId === null ? undefined : positions[body.parentBodyId]
-        if (orbit && center && body.parentBodyId !== null) orbitPaths.push({ bodyId: id, parentBodyId: body.parentBodyId, center,
-          points: Array.from({ length: 129 }, (_, step) => addVectors(center, orbitalPositionAtTrueAnomaly(orbit, step / 128 * 360))) })
-      }
+      const orbitPaths = detailed ? tracksAt(positions) : []
       const anomalyAtDate = (id: string) => {
         const orbit = orbitFor(byId.get(id)!)
         return orbit && finitePositive(orbit.periodS) ? trueAnomalyAtUT(orbit, parameter) : 0
@@ -557,7 +564,7 @@ export function prepareOrbitalPath(input: OrbitalSignalInput, ids: readonly stri
   const [bodyAId, bodyBId] = reversePhaseFrame ? [ids.at(-1)!, ids[0]!] : [ids[0]!, ids.at(-1)!]
   const evaluator = createEvaluator({ ...input, bodyAId, bodyBId, powerA: 1, powerB: 1 }, ids)
   if ('status' in evaluator) return evaluator
-  return { status: 'success', interval: evaluator.interval, sample: (parameter: number) => {
+  return { status: 'success', interval: evaluator.interval, centerId: evaluator.centerId, tracksAt: evaluator.tracksAt, sample: (parameter: number) => {
     try { return evaluator.evaluatePath!(parameter) }
     catch (error) {
       if (error instanceof RangeError) return { status: 'invalid', errors: [error.message] as string[] } as const

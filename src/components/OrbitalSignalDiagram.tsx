@@ -6,6 +6,7 @@ import { signalType } from './signalsStyles'
 import type { OrbitalSignalInput, OrbitalSignalSweep, Vector3 } from '../types/orbital'
 
 interface OrbitalSignalDiagramProps {
+  chartOnly?: boolean
   input: OrbitalSignalInput
   sweep: OrbitalSignalSweep
   nameA: string
@@ -31,7 +32,7 @@ const distance = (value: number) => `${number.format(value / 1e9)} Gm`
 
 /** Only projection and presentation live here. Positions, orbit tracks,
  * blocking, sampling and interval selection all come from the shared engine. */
-export default function OrbitalSignalDiagram({ input, sweep, nameA, nameB, colorA, colorB, centerName, centerColor = '#edc778', kerbalism = false, receivingEndpoint = 'b', onPhaseChange, onTimeChange, formatTime = defaultTime, calendarDayS = 21_600 }: OrbitalSignalDiagramProps) {
+export default function OrbitalSignalDiagram({ chartOnly = false, input, sweep, nameA, nameB, colorA, colorB, centerName, centerColor = '#edc778', kerbalism = false, receivingEndpoint = 'b', onPhaseChange, onTimeChange, formatTime = defaultTime, calendarDayS = 21_600 }: OrbitalSignalDiagramProps) {
   const narrowViewport = useMediaQuery('(max-width: 599px)')
   const shortViewport = useMediaQuery('(max-height: 500px)')
   const containerRef = useRef<HTMLDivElement>(null)
@@ -49,7 +50,7 @@ export default function OrbitalSignalDiagram({ input, sweep, nameA, nameB, color
   if (!hasGeometry || !result.pointA || !result.pointB) return null
 
   const compact = shortViewport || (containerWidth > 0 ? containerWidth < 400 : narrowViewport)
-  const width = compact ? 320 : 480
+  const width = chartOnly && containerWidth > 0 ? Math.max(260, Math.floor(containerWidth - 2)) : compact ? 320 : 480
   const orbitHeight = compact ? 188 : 230
   const chartHeight = compact ? 126 : 148
   const phaseMode = input.positionMode === 'phase'
@@ -131,7 +132,7 @@ export default function OrbitalSignalDiagram({ input, sweep, nameA, nameB, color
   }
 
   return <Stack ref={containerRef} spacing={.75} sx={{ minWidth: 0, width: '100%' }}>
-    <Box component="figure" sx={{ m: 0, ...card }}>
+    {!chartOnly && <Box component="figure" sx={{ m: 0, ...card }}>
       <Box component="svg" role="img" aria-label={`${nameA} and ${nameB} orbital geometry`} aria-describedby={`${prefix}-orbit-description`}
         data-testid="signals-orbit-diagram" data-signal-phase={result.phaseDeg} data-signal-ut={result.utS} data-signal-receiver={receivingEndpoint} data-signal-geometry={result.geometryUsed} data-orbit-projection={topDown ? 'top-down' : 'tilted'}
         viewBox={`0 0 ${width} ${orbitHeight}`} preserveAspectRatio="xMidYMid meet"
@@ -188,7 +189,7 @@ export default function OrbitalSignalDiagram({ input, sweep, nameA, nameB, color
         {endpoint(pointB, result.pointB, nameB, colorB, 'B', labelB)}
         <text x={width / 2} y={orbitHeight - 5} textAnchor="middle" fill="#9db1ca" fontSize={12}>{positionLabel}</text>
       </Box>
-    </Box>
+    </Box>}
 
     <Box component="figure" sx={{ m: 0, ...card }}>
       <Typography component="figcaption" sx={{ px: 1, pt: .75, ...signalType.heading }}>

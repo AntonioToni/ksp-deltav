@@ -104,9 +104,10 @@ exploration with no implementation commitment or v2.0.0 release gate.
 | 15 Inspect live Signals, conditional | #90, #93 · 13–14 | Live UT, body/vessel discovery, compatible vessels and freshness in the shared Signals view | Frame comparisons, save changes, missing values, manual fallback and explicit snapshot copy | Compatible positions are distinguishable from estimates. No implicit plan writes occur. |
 
 The [PR 12A Signals review](design/PR12_SIGNALS_WORKSPACE.md) coordinates the
-map-first design across PRs 12 and 13. After design approval, PR 12B migrates
-the existing planner into Setup, Analysis and Results. PR 13 validates the
-projection, relay placement and circular propagation. PRs 14 and 15 retain
+map-first design across PRs 12 and 13. PR 12B implements Setup, Analysis and
+Results with existing body-based calculations and a shared controller. PR 13
+adds validated orbital relay placement, circular propagation and sharing.
+PRs 14 and 15 retain
 the separate provider and observation integration gates.
 
 ## Phase 6 — Body reference

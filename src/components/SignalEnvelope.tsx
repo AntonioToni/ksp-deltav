@@ -91,9 +91,10 @@ interface Props {
   alignment: number
   alignmentLabel: string
   onAlignmentChange: (angle: number) => void
+  renderSummary?: (content: React.ReactNode) => React.ReactNode
 }
 
-export default function SignalEnvelope({ envelope, maximumRangeM, exponent, science, scienceUnavailable, occlusionFactor, alignment, onAlignmentChange, alignmentLabel }: Props) {
+export default function SignalEnvelope({ envelope, maximumRangeM, exponent, science, scienceUnavailable, occlusionFactor, alignment, onAlignmentChange, alignmentLabel, renderSummary }: Props) {
   const [metric, setMetric] = useState<Metric>('signal')
   const gradient = useId()
   const compactDesktop = useMediaQuery(compactDesktopQuery)
@@ -135,21 +136,21 @@ export default function SignalEnvelope({ envelope, maximumRangeM, exponent, scie
   const blockage = envelopeBlockage(envelope, slice, occlusionFactor)
   const axis = rateAxis(plot.maximum)
   const range = (key: Metric) => spanText(formatMetric(key, sample.min[key] ?? 0), formatMetric(key, sample.max[key] ?? 0))
-  return <SignalEnvelopeFrame kerbalism={exponent !== undefined}><Stack spacing={compactDesktop ? 1 : 1.25} sx={{ minWidth: 0 }}>
-    <Alert severity={severity} role="status" data-testid="signal-envelope-suitability" sx={{ py: 0, alignItems: 'center' }}>
-      <Typography sx={{ fontSize: 14, fontWeight: 700 }}>{title}</Typography>
+  const summary = <>
+    <Alert severity={renderSummary && severity === 'success' ? 'info' : severity} role="status" data-testid="signal-envelope-suitability" sx={{ py: 0, alignItems: 'center' }}>
+      <Typography sx={{ fontSize: 14, fontWeight: 700 }}>{renderSummary && status === 'full' ? 'Within range in sampled model' : title}</Typography>
       <Typography sx={{ fontSize: 12 }}>{description}</Typography>
     </Alert>
     {status !== 'insufficient' && (poorSignal || poorScience) && <Alert severity="warning" sx={{ py: 0, alignItems: 'center', fontSize: 12 }}>
       <strong>Poor worst-case performance.</strong> {poorSignal ? 'Signal below 5%.' : ''} {poorScience ? 'Science rate below 1 B/s.' : ''}
     </Alert>}
-    <SignalSection>Signal strength</SignalSection>
+    <SignalSection>{renderSummary ? 'Sampled potential signal' : 'Signal strength'}</SignalSection>
     <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1 }}>
       {(['worst', 'best'] as const).map(key => {
         const data = evaluated[key]
         return <Box key={key} sx={{ ...signalResultSurface }}>
           <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>{key === 'best' ? 'Best case · closest' : 'Worst case · farthest'}</Typography>
-          <Typography component="output" data-testid={`envelope-${key}-signal`} sx={{ ...signalType.result, display: 'block', color: key === 'best' ? 'success.main' : 'text.primary' }}>{signalStrengthText(data.signal)}</Typography>
+          <Typography component="output" data-testid={`envelope-${key}-signal`} sx={{ ...signalType.result, display: 'block', color: key === 'best' && data.signal > 0 && !renderSummary ? 'success.main' : 'text.primary' }}>{signalStrengthText(data.signal)}</Typography>
           {data.science !== null && <Typography component="output" data-testid={`envelope-${key}-science`} sx={{ display: 'block', fontSize: 14, color: 'primary.main', fontWeight: 700, overflowWrap: 'anywhere' }}>{formatScienceRateBitsPerSecond(data.science)}</Typography>}
           <Typography sx={{ fontSize: 12, color: 'text.secondary', mt: .5 }}>
             {signalDistanceText(envelope[key === 'best' ? 'closest' : 'farthest'].distanceM)}
@@ -159,6 +160,9 @@ export default function SignalEnvelope({ envelope, maximumRangeM, exponent, scie
       })}
     </Box>
     {scienceUnavailable && <Typography sx={{ fontSize: 12, color: 'warning.light' }}>Science rate unavailable. {scienceUnavailable}</Typography>}
+  </>
+  const content = <Stack spacing={compactDesktop ? 1 : 1.25} sx={{ minWidth: 0 }}>
+    {renderSummary ? renderSummary(summary) : summary}
     <Box sx={signalResultSurface} data-testid="alignment-graph-panel">
       <Stack direction="row" sx={{ flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: .75 }}>
         <SignalSection>Orbital signal range</SignalSection>
@@ -219,5 +223,6 @@ export default function SignalEnvelope({ envelope, maximumRangeM, exponent, scie
         <AlignmentText value={blockageMessages[blockage]} alternatives={Object.values(blockageMessages)} />
       </Typography>
     </Box>
-  </Stack></SignalEnvelopeFrame>
+  </Stack>
+  return renderSummary ? content : <SignalEnvelopeFrame kerbalism={exponent !== undefined}>{content}</SignalEnvelopeFrame>
 }
