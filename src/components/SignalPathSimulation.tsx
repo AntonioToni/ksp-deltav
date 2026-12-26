@@ -3,6 +3,7 @@ import { Box, Button, Slider, Stack, Typography, useMediaQuery } from '@mui/mate
 import { signalAction, signalResultSurface, signalType } from './signalsStyles'
 import { EARTH_DAY_SECONDS, KERBIN_DAY_SECONDS, type CalendarKind } from '../utils/gameTime'
 import { pathPercent, pathRate } from '../utils/formatPathMetrics'
+import { formatScienceRateBitsPerSecond } from '../utils/formatScienceRate'
 import { chooseBestPath } from '../utils/signalPath'
 import { phone } from '../responsive'
 import type { ValidSignalPathInspection } from './signals/useSignalPathInspection'
@@ -44,7 +45,6 @@ export function SignalPathCurrent({ inspection, scope, onHop, relatedHops, forma
         </Stack>
         {radio.kerbalism && <Stack spacing={.25}>
           <Typography sx={signalType.body}>{currentLabel} · {performance.efficiency === null ? 'Unknown' : pathPercent(performance.efficiency)}</Typography>
-          <Typography sx={signalType.body}>Science · {pathRate(performance.science)}</Typography>
         </Stack>}
       </Stack> : <>
         <Typography sx={{ ...signalType.body, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }} data-testid="signal-simulated-route">
@@ -58,6 +58,14 @@ export function SignalPathCurrent({ inspection, scope, onHop, relatedHops, forma
       {!onHop && selected.direct.localVisibilityUnknown && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Direct local visibility unknown</Typography>}
       {!onHop && selected.direct.blockers.length > 0 && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Direct blocked by {blockerNames(selected.direct.blockers)}</Typography>}
     </Box>
+    {onHop && radio.kerbalism && <Box sx={signalResultSurface}>
+      <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>
+        {choice === 'relay' || !best ? 'Modeled relay-chain science rate' : 'Science rate · ' + radio.direct.name}
+      </Typography>
+      <Typography component="output" data-testid="signal-path-science-rate" sx={{ ...signalType.result, color: 'primary.light', whiteSpace: 'nowrap' }}>
+        {performance.science === null ? 'Unknown' : formatScienceRateBitsPerSecond(performance.science, 2)}
+      </Typography>
+    </Box>}
     {afterCurrent}
     <Stack spacing={.5} aria-label="Hops at simulated positions">
       {onHop && <Typography component="h4" sx={signalType.heading}>{choice === 'relay' ? 'Link details' : 'Configured relay hops'}</Typography>}

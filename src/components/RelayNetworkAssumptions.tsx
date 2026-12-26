@@ -9,6 +9,7 @@ export default function RelayNetworkAssumptions({ profile, bodySource, radioSour
   const sources = [...new Map(radioSources.filter(source => source.id !== bodySource?.id).map(source => [source.id, source])).values()]
   return <CommNetHelp title="Assumptions & limitations">
     <CommNetTopic title="Constellation geometry and coverage">
+      <Typography>Coverage and relay links are modeled locally along the equator. Global coverage and end-to-end DSN connectivity are outside this model.</Typography>
       <Typography>The diagram looks down on a circular equatorial orbit with evenly spaced relays. Coverage is the share of equatorial longitudes with a relay in range and above the horizon. Polar coverage, neighbor links and science throughput are separate.</Typography>
       <Typography>The blue point shows the strongest surface hop at the current rotation. Over a full rotation the hop is best directly below a relay and worst midway between relays. A zero worst case means the surface link can drop out. Bodies without a landable surface have no surface link.</Typography>
     </CommNetTopic>

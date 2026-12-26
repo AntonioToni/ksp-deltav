@@ -88,11 +88,11 @@ const distance = (value: number): string => {
 }
 const strength = (value: number) => value > 0 && value < .0001 ? '<0.01%' : `${percent.format(value * 100)}%`
 
-function Metric({ label, value, testId, color, secondary, description, rateText, rateTestId, availabilityText }: { label: string; value: string; testId: string; color?: string; secondary?: { label: string; value: string; testId: string }; description?: string; rateText?: string; rateTestId?: string; availabilityText?: string }) {
+function Metric({ label, value, testId, color, secondary, description, rateText, rateTestId, availabilityText, keepTogether }: { keepTogether?: boolean; label: string; value: string; testId: string; color?: string; secondary?: { label: string; value: string; testId: string }; description?: string; rateText?: string; rateTestId?: string; availabilityText?: string }) {
   // A portaled tooltip can outlive its visible anchor while the dialog scrolls.
   return <Tooltip title={description ? <span>{description}</span> : ''} describeChild slotProps={{ popper: { popperOptions: { strategy: 'fixed' } } }}><Box sx={signalResultSurface}>
     <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.3 }}>{label}</Typography>
-    <Typography component="output" data-testid={testId} aria-description={description} sx={{ ...signalType.result, display: 'block', color: color ?? 'text.primary' }}>{value}</Typography>
+    <Typography component="output" data-testid={testId} aria-description={description} sx={{ ...signalType.result, display: 'block', color: color ?? 'text.primary', whiteSpace: keepTogether ? 'nowrap' : undefined }}>{value}</Typography>
     {secondary && <Typography sx={{ mt: .5, fontSize: 12, color: 'text.secondary', lineHeight: 1.3 }}>{secondary.label} <Box component="output" data-testid={secondary.testId} aria-description="Kerbalism factor applied to science rate, separate from raw CommNet signal strength." sx={{ color: 'text.primary', fontVariantNumeric: 'tabular-nums' }}>{secondary.value}</Box></Typography>}
     {rateText !== undefined && <Typography sx={{ mt: .5, fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>Potential science rate <Box component="output" data-testid={rateTestId} sx={{ color: 'primary.main', fontVariantNumeric: 'tabular-nums' }}>{rateText}</Box></Typography>}
     {availabilityText && <Typography sx={{ mt: .5, fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>{availabilityText}</Typography>}
@@ -703,6 +703,20 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
     <span>{label}</span><Box component="span" sx={{ textAlign: 'right', color: 'text.primary', fontWeight: 500, overflowWrap: 'anywhere' }}>{value}</Box>
   </Stack>
 
+  const sampledBlockages = useMemo(() => {
+    const events: { start: number; end: number }[] = []
+    let current: (typeof events)[number] | undefined
+    if (sweepResult?.status === 'success') for (const sample of sweepResult.samples) {
+      if (!sample.occluded) current = undefined
+      else if (current) current.end = sample.parameter
+      else {
+        current = { start: sample.parameter, end: sample.parameter }
+        events.push(current)
+      }
+    }
+    return events
+  }, [sweepResult])
+
   const specificPerformance = success ? <>
     <Typography role="status" data-testid="signal-link-status" sx={{ fontSize: workspace ? 13 : 12, fontWeight: 500, color: success.localVisibilityUnknown && success.linkStatus === 'available' ? 'warning.light' : colors[success.linkStatus] }}>{status}</Typography>
     <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: .75,
@@ -713,15 +727,15 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
         secondary={radio.kerbalism ? { label: 'Transmission efficiency', value: strength(success.dampedStrength), testId: 'signal-transmission-efficiency' } : undefined} />
     </Box>
     {radio.kerbalism && <>
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: .75 }}>
-        <Metric label={`${success.localVisibilityUnknown ? 'Potential science rate' : 'Science rate'} · ${scienceDirection}`} value={rate ? formatScienceRateBitsPerSecond(rate.rateBitsPerSecond) : ratePlaceholder} testId="signal-science-rate" color="primary.main" description="Science transmitted per second on this hop, after Antenna speed, transmission efficiency, and any configured minimum. Displayed in decimal bytes per second." />
+      <Box sx={{ display: 'grid', gridTemplateColumns: workspace ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))', gap: .75 }}>
+        <Metric keepTogether={!!workspace && !!rate} label={`${success.localVisibilityUnknown ? 'Potential science rate' : 'Science rate'} · ${scienceDirection}`} value={rate ? formatScienceRateBitsPerSecond(rate.rateBitsPerSecond, workspace ? 2 : 3) : ratePlaceholder} testId="signal-science-rate" color="primary.main" description="Science transmitted per second on this hop, after Antenna speed, transmission efficiency, and any configured minimum. Displayed in decimal bytes per second." />
       </Box>
       {rate?.floorApplied && <Typography data-testid="signal-rate-floor" sx={{ fontSize: 12, color: 'secondary.main', lineHeight: 1.4 }}>The calculated rate is below your minimum; using {formatScienceRateBitsPerSecond(minimumBitsPerSecond)}. Disconnected links stay at zero.</Typography>}
-      <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>
+      {(senderBaseRate?.status === 'dsn' || senderBaseRate?.status === 'success' && senderBaseRate.externalCount === 0) && <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>
         {senderBaseRate?.status === 'dsn' ? 'A DSN receives science; choose a vessel as the sender to estimate a science rate.'
           : senderBaseRate?.status === 'success' && senderBaseRate.externalCount === 0 ? 'Internal antennas do not transmit science. Select an external antenna for a science rate.'
-            : "Estimated science rate for this link. A relay's next link can be slower; complete paths home aren't calculated."}
-      </Typography>
+            : null}
+      </Typography>}
     </>}
   </> : <Alert severity="info" sx={{ fontSize: 12, '& .MuiAlert-message': { minWidth: 0 } }}>
     <Typography sx={{ fontSize: 12, lineHeight: 1.45 }}>{result?.status === 'invalid' ? result.errors[0] : 'Enter two orbital radii and antenna powers.'}</Typography>
@@ -961,7 +975,9 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
         : direct.occluded ? `0% signal · ${status}` : direct.linkStatus === 'out-of-range' ? status
           : `${strength(direct.signalStrength)} signal · ${direct.localVisibilityUnknown ? 'Visibility unknown' : direct.linkStatus === 'marginal' ? 'At range boundary' : 'Direct connection'}`
         : hasRelays ? 'Relay path unavailable' : manualLink ? 'Enter a valid link distance' : 'Link unavailable'
-    const firstBlockage = sweep?.samples.find(sample => sample.occluded)
+    const inspectedParameter = datedWorkspace ? selectedUT : selectedPhase
+    const previousBlockage = sampledBlockages.findLast(event => event.end < inspectedParameter)
+    const nextBlockage = sampledBlockages.find(event => event.start > inspectedParameter)
     const activeTitle = path?.choice === 'relay' ? `Relay connection · ${routeTitle}`
       : path?.choice === 'direct' ? `Direct connection · ${directTitle}`
         : direct && !manualLink && !direct.occluded && direct.linkStatus !== 'out-of-range' ? `Direct connection · ${directTitle}`
@@ -1020,8 +1036,14 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
               {!path && sweep?.interval.overview && <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>
                 Coarse time samples may miss brief interruptions.
               </Typography>}
-              {firstBlockage && <Button sx={{ ...signalAction, alignSelf: 'start' }} size="small"
-                onClick={() => seekPosition(firstBlockage.parameter)}>Inspect sampled blockage</Button>}
+              {direct && sampledBlockages.length > 0 && <Stack direction="row" role="group" aria-label="Sampled blockage navigation"
+                sx={{ flexWrap: 'wrap', gap: .5, alignItems: 'center' }}>
+                <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>Sampled blockage</Typography>
+                <Button size="small" sx={signalAction} aria-label="Previous sampled blockage" disabled={!previousBlockage}
+                  onClick={() => previousBlockage && seekPosition(previousBlockage.start)}>Previous</Button>
+                <Button size="small" sx={signalAction} aria-label="Next sampled blockage" disabled={!nextBlockage}
+                  onClick={() => nextBlockage && seekPosition(nextBlockage.start)}>Next</Button>
+              </Stack>}
             </Stack>
             <Box hidden={plot !== 'range'} sx={{ minWidth: 0 }}>
               {envelopeReady ? envelopeContent : <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>Alignment plot unavailable. See Signal results for model limits and available estimates.</Typography>}

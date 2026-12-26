@@ -677,9 +677,6 @@ export function RelayContent({ suffix = '', initialTab, store, open, pack, initi
           {success ? <>
             <NetworkOverview result={success} coverage={coverage} distance={distance(success.neighborDistanceM)}
               period={duration(success.orbitalPeriodS)} spacing={`${number.format(360 / satelliteCount)}°`} dsn={advanced ? range(success.dsnRangeM) : undefined} />
-            <Typography sx={{ ...commNetType.caption, color: 'text.secondary' }}>
-              Local equatorial coverage and relay links. End-to-end DSN connectivity and global coverage are outside this model.
-            </Typography>
             <NetworkStatus result={success} compactSuccess />
             {linkPerformance}
             {networkWarnings}

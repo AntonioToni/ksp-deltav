@@ -100,7 +100,7 @@ try {
   await button(stock, 'Signal over time').click()
   await button(stock, 'Advanced').click()
   await choose(stock, 'Signal geometry', 'Circular reference orbits')
-  await button(stock, 'Inspect sampled blockage').click()
+  await button(stock, 'Next sampled blockage').click()
   await button(stock, 'Fit communication path').click()
   await top(stock)
   evidence.blocked = await metrics(stock, directIds)

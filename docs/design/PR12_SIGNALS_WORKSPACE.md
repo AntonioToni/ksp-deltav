@@ -4,6 +4,12 @@ Recommend **map-first Analysis**. Keep Signal Setup and Signal Results on either
 
 [Visual review gallery](../assets/signals-workspace-review/README.md) · [Prototype reproduction](pr12-prototype/README.md) · [Interactive Signals issue #90](https://github.com/AntonioToni/ksp-deltav/issues/90)
 
+## Final PR 12B targeted refinement
+
+The dedicated Results sidebar gives applicable current science rates a full-width row below strength and distance. Ordinary rates use up to two decimals, and small nonzero values retain meaningful precision, including the 0.125 B/s minimum. This affects display only. The existing assumptions disclosures explain per-link or modeled chain science rates and the limits of Network & Deployment's local equatorial model.
+
+The date-window graph groups consecutive blocked samples and offers Previous and Next relative to the inspected time. Each step selects the first sample of a distinct interruption without wrapping, changing the window or writing to the plan. The exact selected-position model still evaluates the connection at that time. Sampled event bounds are approximate, and coarse windows may miss brief interruptions. See the [matched production captures](../assets/signals-workspace-review/README.md#science-rate-and-sampled-blockage-navigation).
+
 ## Implemented in PR 12B
 
 The dedicated /signals entry renders three independently scrollable regions on desktop and exclusive Setup, Analysis and Results views on compact screens. Analysis opens with Path scope and a validated 2D view of the calculation's 3D geometry. The map and graph fill the available center column. The inspection bar and precision controls keep a readable maximum width. Portrait thumbnails appear for a few focused bodies when zoom and space permit.

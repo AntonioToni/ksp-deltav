@@ -136,6 +136,11 @@ the separate provider and observation integration gates.
 | 22 Prove parity | #112 · core workspace PRs | Retire obsolete wrappers only after parity. Audit accessibility, responsiveness, SEO, performance and migration. | Full regression, direct routes, cross-tab recovery, preview isolation and upgrade/rollback/forward recovery | Inventories reconcile, regressions are resolved or explicitly reviewed and rollback is rehearsed. |
 | 23 Release through review | #112 · 22 and release gates | Beta and RC feedback, fixes, guides, release notes and reviewed release PR into main | Validate the current merge, run all shards and review real desktop/mobile layouts and deployment evidence | Maintainer approves release after gates pass. Verify the deployed receipt and recovery path after release. |
 
+PR 22 also reviews cross-workspace sidebar widths, metric typography, card padding
+and radii, content gutters, graph and diagram labels, and secondary explanatory
+text. The review should preserve room for interactive maps and graphs, including
+the wider Signals center column.
+
 ### Scope limits
 
 - **Stretch** — automatic antenna discovery, comparison with game-reported

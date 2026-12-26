@@ -4,6 +4,17 @@ The gallery includes the implemented PR 12B workspace and the earlier PR 12A des
 
 [Design and capability inventory](../../design/PR12_SIGNALS_WORKSPACE.md) · [Reproduction](../../design/pr12-prototype/README.md) · [Observed values](observations.json)
 
+## Science rate and sampled blockage navigation
+
+These local Chromium captures compare identical planner inputs in the `23a34da` production build and the targeted refinement. The Kerbalism fixture uses a custom antenna and produced 510.462 B/s before display rounding. At 320 px the old value occupied two lines and the new 510.46 B/s readout fits on one.
+
+| View | Before | After |
+| --- | --- | --- |
+| 1920 × 1080 Kerbalism | [Current connection](target-before-science-1920.webp) | [Full-width science rate](target-after-science-1920.webp) |
+| 320 × 568 compact Results | [Wrapped science rate](target-before-science-320.webp) | [Single-line science rate](target-after-science-320.webp) |
+| 2560 × 1440 Kerbalism | | [Wide Signals workspace](target-after-science-2560.webp) |
+| 1920 × 1080 Stock | | [Sampled blockage controls and exact selected result](target-after-blockage-1920.webp) |
+
 ## Final layout polish
 
 These matched Chromium captures use the production builds at `65cdc0c` and the final polish. Stock comparisons use Kerbin–Duna at UT 0. RSS uses Earth–Mars at UT 36678896.125.
