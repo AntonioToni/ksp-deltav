@@ -1,3 +1,4 @@
+import { refineDatedTimes } from './signalPathSampling'
 import type {
   OrbitalBody, OrbitalElements, OrbitalSignalInput, OrbitalSignalResult,
   OrbitalSignalSample, OrbitalSignalSuccess, OrbitalSweepInterval,
@@ -487,6 +488,29 @@ function minimumInInterval(fn: (value: number) => number, start: number, end: nu
     }
   }
   return (start + end) / 2
+}
+
+/** Dedicated dated analysis uses the same bounded refinement as relay routes. */
+export function* sampleDatedDirect(input: OrbitalSignalInput, stellarIds: ReadonlySet<string>): Generator<void, OrbitalSignalSweepResult> {
+  const evaluator = createEvaluator(input)
+  if ('status' in evaluator) return evaluator
+  const current = evaluator.evaluate(input.utS ?? 0, true)
+  if (current.status === 'invalid') return current
+  const { interval } = evaluator
+  const refined = yield* refineDatedTimes({ interval, positionsAt: evaluator.positionsAt!,
+    occluders: evaluator.pathOccluders!, relativeSpeedBound: evaluator.relativeSpeedBound!,
+  }, [input.bodyAId, input.bodyBId], [], stellarIds, input.occlusionFactor)
+  const samples: OrbitalSignalSample[] = []
+  for (const parameter of refined.times) {
+    const sample = evaluator.evaluate(parameter)
+    if (sample.status === 'invalid') return sample
+    samples.push({ ...sample, parameter })
+    yield
+  }
+  const closest = samples.reduce((best, sample) => sample.distanceM < best.distanceM ? sample : best)
+  const farthest = samples.reduce((best, sample) => sample.distanceM > best.distanceM ? sample : best)
+  return { status: 'success', current, samples, closest, farthest, interval, samplingUnresolved: refined.unresolved,
+    scopeLabel: 'Sampled over the selected time window.' }
 }
 
 function calculateSweep(input: OrbitalSignalInput): OrbitalSignalSweepResult {

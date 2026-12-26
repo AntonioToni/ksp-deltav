@@ -15,15 +15,15 @@ async function placement(page: Page, radius: string, phase: string) {
 test('creates and edits independent orbital relays without persisting inspection changes', async ({ page }) => {
   await page.goto('/signals')
   const camera = await map(page).getAttribute('data-camera')
-  await button(page, 'Place relay').click()
+  await button(page, 'Place orbital relay').click()
   await placement(page, '0', '0')
   await expect(page.getByRole('status').filter({ hasText: 'outside the central star' })).toBeVisible()
   await expect(button(page, 'Confirm relay')).toBeDisabled()
   await page.getByRole('textbox', { name: 'Phase (°)' }).press('Escape')
   expect(await work(page)).toBeUndefined()
-  await expect(button(page, 'Place relay')).toBeFocused()
+  await expect(button(page, 'Place orbital relay')).toBeFocused()
 
-  await button(page, 'Place relay').press('Enter')
+  await button(page, 'Place orbital relay').press('Enter')
   await placement(page, '17', '-90')
   await expect(page.getByTestId('orbital-relay-preview')).toBeVisible()
   expect(await work(page)).toBeUndefined()
@@ -33,14 +33,14 @@ test('creates and edits independent orbital relays without persisting inspection
   await expect.poll(async () => (await work(page))?.draft.version).toBe(3)
 
   await showSignalsView(page, 'Setup')
-  await button(page, 'Add relay').click()
+  await button(page, 'Add body relay').click()
   await showSignalsView(page, 'Analysis')
-  await button(page, 'Place relay').click()
+  await button(page, 'Place orbital relay').click()
   await placement(page, '45', '85')
   await button(page, 'Confirm relay').click()
   await expect(station(page, 3)).toBeVisible()
   await expect.poll(async () => (await work(page))?.draft.inputs.signals?.relays.map(row => row.kind)).toEqual(['orbit', 'body', 'orbit'])
-  await expect(button(page, 'Place relay')).toBeDisabled()
+  await expect(button(page, 'Place orbital relay')).toBeDisabled()
   const original = await work(page)
   const priorX = await station(page, 3).getAttribute('data-x-m')
   const priorFirst = await station(page, 1).getAttribute('data-x-m')
@@ -69,7 +69,7 @@ test('creates and edits independent orbital relays without persisting inspection
 
 test('places a relay by map tap or click and ignores background drags', async ({ page }, testInfo) => {
   await page.goto('/signals')
-  await button(page, 'Place relay').click()
+  await button(page, 'Place orbital relay').click()
   const canvas = map(page)
   await canvas.scrollIntoViewIfNeeded()
   const box = (await canvas.boundingBox())!
@@ -101,7 +101,7 @@ test('places a relay by map tap or click and ignores background drags', async ({
 
 test('keeps new working revisions isolated from legacy slot writes and tombstones', async ({ page }) => {
   await page.goto('/signals')
-  await button(page, 'Place relay').click()
+  await button(page, 'Place orbital relay').click()
   await placement(page, '17', '-90')
   await button(page, 'Confirm relay').click()
   await expect.poll(async () => (await work(page))?.draft.version).toBe(3)
@@ -114,7 +114,6 @@ test('keeps new working revisions isolated from legacy slot writes and tombstone
   expect(await work(page)).toEqual(orbital)
 
   await showSignalsView(page, 'Setup')
-  await button(page, 'Edit relay 1').click()
   await button(page, 'Remove relay 1').click()
   await expect.poll(async () => (await work(page))?.draft.version).toBe(1)
   expect((await work(page))?.draft.inputs.signals?.relays).toEqual([])
@@ -133,7 +132,7 @@ test('uses a positioned relay when the modeled direct connection is blocked', as
   await page.getByRole('textbox', { name: 'Universal time', exact: true }).fill('7200')
   await button(page, 'Apply date').click()
   await expect(map(page).locator('[data-signal-map-hop="-1"]')).toHaveAttribute('data-link-status', 'blocked')
-  await button(page, 'Place relay').click()
+  await button(page, 'Place orbital relay').click()
   await placement(page, '17', '-90')
   await button(page, 'Confirm relay').click()
   await expect(map(page).locator('[data-signal-map-hop="-1"]')).toHaveAttribute('data-alternative', 'true')
@@ -144,14 +143,14 @@ test('uses a positioned relay when the modeled direct connection is blocked', as
   await expect(page.getByTestId('signal-path-science-rate')).not.toHaveText('Unknown')
 })
 
-test('inspects non-adjacent links and matching efficiency without changing the saved constellation', async ({ page }) => {
+test('inspects non-adjacent links and matching efficiency without changing the saved constellation', async ({ page }, testInfo) => {
   await page.goto('/signals')
   await showSignalsView(page, 'Setup')
   await page.getByRole('combobox', { name: 'Radio setup', exact: true }).click()
   await page.getByRole('option', { name: 'Kerbalism + CommNet', exact: true }).click()
   await showSignalsView(page, 'Analysis')
-  for (const phase of ['-120', '0', '120']) {
-    await button(page, 'Place relay').click()
+  for (const phase of ['-120', '25', '100']) {
+    await button(page, 'Place orbital relay').click()
     if (phase === '-120') await placement(page, '45', phase)
     else {
       await page.getByRole('combobox', { name: 'Reuse orbit radius' }).click()
@@ -163,14 +162,67 @@ test('inspects non-adjacent links and matching efficiency without changing the s
   await expect.poll(async () => (await work(page))?.draft.inputs.signals?.relays).toHaveLength(3)
   const record = await work(page)
   expect(record?.draft.inputs.signals?.relays.map(row => row.kind === 'orbit' && row.orbit.radiusM)).toEqual([45e9, 45e9, 45e9])
-  const radialLink = map(page).getByRole('button', { name: /^Orbital relay 1 → Orbital relay 3/ })
-  await expect(radialLink).toHaveCount(0)
+  await station(page, 1).press('Enter')
+  const camera = await map(page).getAttribute('data-camera')
+  await button(page, 'Evenly space relays').click()
+  await expect(page.getByTestId('relay-spacing-preview')).toHaveCount(2)
+  await expect(page.getByRole('status').filter({ hasText: 'Relay 1 stays fixed · 120° spacing' })).toBeVisible()
+  expect(await work(page)).toEqual(record)
+  await button(page, 'Cancel').click()
+  await expect(page.getByTestId('relay-spacing-preview')).toHaveCount(0)
+  expect(await work(page)).toEqual(record)
+  await button(page, 'Evenly space relays').click()
+  await button(page, 'Confirm spacing').click()
+  await expect.poll(async () => (await work(page))?.revision).not.toBe(record?.revision)
+  const spaced = await work(page)
+  const original = record?.draft.inputs.signals?.relays ?? []
+  const updated = spaced?.draft.inputs.signals?.relays ?? []
+  expect(updated[0]).toEqual(original[0])
+  expect(updated.map(row => row.id)).toEqual(original.map(row => row.id))
+  expect(spaced?.draft.inputs.signals?.relayLoadouts).toEqual(record?.draft.inputs.signals?.relayLoadouts)
+  await expect(map(page)).toHaveAttribute('data-camera', camera!)
+
+  const forward = map(page).getByRole('button', { name: /^Orbital relay 1 → Orbital relay 3/ })
+  const reverse = map(page).getByRole('button', { name: /^Orbital relay 3 → Orbital relay 1/ })
+  await expect(forward).toHaveCount(0)
   await button(page, 'All links').click()
-  await expect(radialLink).toHaveCount(1)
-  await radialLink.press('Enter')
-  await expect(radialLink).toHaveAttribute('aria-pressed', 'true')
+  await button(page, 'Fit communication path').click()
+  await map(page).scrollIntoViewIfNeeded()
+  for (const [link, direction] of [[forward, 'Orbital relay 1 → Orbital relay 3'], [reverse, 'Orbital relay 3 → Orbital relay 1']] as const) {
+    await link.press('Enter')
+    await expect(link).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByTestId('focused-direction-metrics')).toContainText(direction)
+  }
+  for (const link of [forward, reverse]) {
+    const point = await link.locator('line[data-link-hit-area]').evaluate((node: SVGLineElement) => {
+      const matrix = node.getScreenCTM()!
+      const a = new DOMPoint(node.x1.baseVal.value, node.y1.baseVal.value)
+      const b = new DOMPoint(node.x2.baseVal.value, node.y2.baseVal.value)
+      const at = new DOMPoint((a.x + b.x) / 2, (a.y + b.y) / 2).matrixTransform(matrix)
+      return { x: at.x, y: at.y }
+    })
+    if (testInfo.project.use.hasTouch) await page.touchscreen.tap(point.x, point.y)
+    else await page.mouse.click(point.x, point.y)
+    await expect(link).toHaveAttribute('aria-pressed', 'true')
+  }
+  expect(await forward.getAttribute('data-distance-m')).toBe(await reverse.getAttribute('data-distance-m'))
   await expect(page.getByTestId('signal-path-efficiency-trace')).toHaveAttribute('d', /^M /)
   await expect(page.getByTestId('signal-focused-hop-trace')).toHaveAttribute('d', /^M /)
+  const fitCamera = await map(page).getAttribute('data-camera')
+  const comparisonUT = await time(page).getAttribute('data-parameter')
+  await expect(page.getByTestId('signal-direct-comparison-trace')).toHaveCount(0)
+  await button(page, 'Direct comparison').click()
+  await expect(page.getByTestId('signal-direct-comparison-trace')).toHaveAttribute('d', /^M /)
+  await expect(time(page)).toHaveAttribute('data-parameter', comparisonUT!)
+  await button(page, 'Possible signal range').click()
+  const bin = page.getByTestId('sampled-alignment-envelope').getByRole('button').first()
+  await expect(bin).toBeVisible()
+  const sampledUT = await bin.getAttribute('data-ut')
+  await bin.press('Enter')
+  await expect(time(page)).toHaveAttribute('data-parameter', sampledUT!)
+  await expect(page.getByTestId('dated-signal-chart')).toBeVisible()
+  await expect(page.getByTestId('signal-exact-time')).toHaveAttribute('data-ut', sampledUT!)
+  await expect(map(page)).toHaveAttribute('data-camera', fitCamera!)
 
   const ut = await time(page).getAttribute('data-parameter')
   const x = await station(page, 1).getAttribute('data-x-m')
@@ -184,5 +236,5 @@ test('inspects non-adjacent links and matching efficiency without changing the s
   await showSignalsView(page, 'Setup')
   await button(page, 'Edit relay 1').click()
   await expect(button(page, 'Move relay 1 down')).toHaveCount(0)
-  expect(await work(page)).toEqual(record)
+  expect(await work(page)).toEqual(spaced)
 })

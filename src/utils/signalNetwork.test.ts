@@ -5,8 +5,9 @@ import { getRadioProfile } from '../data/radioProfiles'
 import { defaultSignalLoadout } from '../planning/state'
 import { orbitalPositionAtUT } from './orbitalGeometry'
 import { orbitalRelayId, relayElements, relayPlane, type PositionedEndpoint } from './orbitalRelay'
-import { calculateOrbitalSignal, prepareOrbitalPath } from './orbitalSignals'
-import { evaluateInspectedPath, prepareNetworkRadio, selectNetworkPath, type HopPerformance } from './signalPath'
+import { calculateOrbitalSignal, prepareOrbitalPath, sampleDatedDirect } from './orbitalSignals'
+import { evaluateInspectedPath, inspectedPathMetrics, prepareNetworkRadio, selectNetworkPath, type HopPerformance } from './signalPath'
+import { alignmentBins, sampledAlignment } from './signalAlignmentBins'
 import { pathSampleIntervals, sampleDatedPath } from './signalPathSampling'
 
 const radioOptions = { antennas: getRadioProfile('stock').vesselAntennas, dsnLevels: [], homeId: 'stock:kerbin', rangeMultiplier: 1 }
@@ -128,6 +129,12 @@ it('recovers short moving-endpoint obstruction in an outer orbit without changin
   const exact = calculateOrbitalSignal({ ...actual, utS: time })
   expect(exact).toMatchObject({ status: 'success', signalStrength: 0, blockingBodyIds: expect.arrayContaining([star.id]) })
   const year = 426 * 21_600
+  const directSweep = (start: number, end: number) => finish(sampleDatedDirect({ ...actual, utS: time, dateInterval: interval(start, end) }, stellar))
+  for (const sweep of [directSweep(0, end), directSweep(time - year / 2, time + year / 2)]) {
+    if (sweep.status !== 'success') throw Error(sweep.errors.join(', '))
+    expect(sweep.current).toEqual(exact)
+    expect(sweep.samples.some(sample => sample.blockingBodyIds.includes(star.id) && Math.abs(sample.parameter - time) < 70_000)).toBe(true)
+  }
   const short = prepare(time - year / 2, time + year / 2)
   expect(short.sample(time)).toEqual(full.sample(time))
   expect(finish(sampleDatedPath(short, identifiers, pairs, stellar, 1)).samples.some(({ sample }) =>
@@ -136,17 +143,19 @@ it('recovers short moving-endpoint obstruction in an outer orbit without changin
 
   const selected = full.sample(time)
   if (selected.status !== 'success') throw Error(selected.errors.join(', '))
-  const config = prepareNetworkRadio(identifiers.map(id => ({ bodyId: id, name: id, loadout: defaultSignalLoadout })), [11,12,13], radioOptions)
+  const config = prepareNetworkRadio(identifiers.map(id => ({ bodyId: id, name: id, loadout: defaultSignalLoadout })), [11,12,13],
+    { ...radioOptions, kerbalism: { exponent: 6.00918, speed: 1, minimumRate: 1 } })
   if (config.status !== 'success') throw Error(config.message)
   expect(evaluateInspectedPath(selected, config, 'network')).toMatchObject({ directBlocked: true, choice: 'relay', outage: false })
   const unknown = selected.links.map((link, index) => index > 0
     ? { ...link, blockers: [], unavailable: true as const }
     : link)
-  expect(evaluateInspectedPath({ ...selected, links: unknown }, config, 'network')).toMatchObject({
-    directBlocked: true, choice: 'none', outage: false, unresolved: true,
-  })
-  expect(evaluateInspectedPath({ ...selected, links: selected.links.map(link => ({ ...link, blockers: [star.id] })) },
-    config, 'network')).toMatchObject({ directBlocked: true, choice: 'none', outage: true })
+  const uncertain = evaluateInspectedPath({ ...selected, links: unknown }, config, 'network')
+  expect(uncertain).toMatchObject({ directBlocked: true, choice: 'none', outage: false, unresolved: true })
+  expect(inspectedPathMetrics(uncertain, 1)).toEqual({ signal: null, efficiency: null, science: null, direct: 0, hop: null })
+  const outage = evaluateInspectedPath({ ...selected, links: selected.links.map(link => ({ ...link, blockers: [star.id] })) }, config, 'network')
+  expect(outage).toMatchObject({ directBlocked: true, choice: 'none', outage: true })
+  expect(inspectedPathMetrics(outage, 1)).toEqual({ signal: 0, efficiency: 0, science: 0, direct: 0, hop: 0 })
 })
 
 
@@ -160,5 +169,26 @@ it('retains the available direct link when a configured body relay has no positi
   const exact = geometry.sample(0)
   if (exact.status !== 'success') throw Error(exact.errors.join(', '))
   expect(exact.links[1]).toHaveProperty('unavailable', true)
-  expect(evaluateInspectedPath(exact, config, 'network')).toMatchObject({ choice: 'direct', outage: false, unknown: true })
+  const chosen = evaluateInspectedPath(exact, config, 'network')
+  expect(chosen).toMatchObject({ choice: 'direct', outage: false, unknown: true })
+  expect(inspectedPathMetrics(chosen, 1)).toMatchObject({ signal: chosen.direct.signal, direct: chosen.direct.signal, hop: null })
+})
+
+it('retains observed extrema and real inspection dates without inventing alignments', () => {
+  const parent = { x: 40, y: 30, z: 1 }
+  const a = { x: 41, y: 30, z: 3 }
+  const angle = sampledAlignment(a, { x: 40, y: 31, z: -4 }, parent)
+  expect(angle).toBe(90)
+  expect(sampledAlignment(a, parent, parent)).toBeUndefined()
+  expect(sampledAlignment(a, parent, undefined)).toBeUndefined()
+  expect(alignmentBins([
+    { angle, signal: .66, ut: -1500.25 },
+    { angle: 91, signal: 0, ut: -1500 },
+    { angle: 101, signal: null, ut: 8900 },
+    { angle: 121, signal: .92, ut: 9200 },
+    { angle: undefined, signal: .5, ut: 9300 },
+  ])).toEqual([
+    { index: 9, low: 0, high: .66, ut: -1500.25 },
+    { index: 12, low: .92, high: .92, ut: 9200 },
+  ])
 })

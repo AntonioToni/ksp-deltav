@@ -229,5 +229,19 @@ export function evaluateInspectedPath(sample: Extract<DatedPathSample, { status:
   const unresolved = choice === 'none' && !!network?.candidates.some(path =>
     path.every(index => links[index]!.inRange || sample.links[index]?.unavailable))
   return { links, route, direct, choice, performance, activeEdges, unknown, unresolved,
+    unavailableEdges: sample.links.flatMap((link, index) => link.unavailable ? [index] : []),
     directBlocked: sample.direct.blockers.length > 0, outage: choice === 'none' && !unresolved }
+}
+
+/** A missing alternative must not turn a verified direct result into an unknown
+ * one. An unverified selected route must not inherit the direct link's zero. */
+export function inspectedPathMetrics(result: ReturnType<typeof evaluateInspectedPath> | null, focusedIndex = -1) {
+  const active = result?.unresolved ? null : result?.performance
+  return {
+    signal: active?.signal ?? null,
+    efficiency: active?.efficiency ?? null,
+    science: active?.science ?? null,
+    direct: result?.direct.signal ?? null,
+    hop: result?.unavailableEdges.includes(focusedIndex) ? null : result?.links[focusedIndex]?.signal ?? null,
+  }
 }

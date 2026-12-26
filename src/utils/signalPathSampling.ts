@@ -18,8 +18,8 @@ const maxExtraSamples = 640
 
 /** Probe distance to the finite segment in a moving body's frame. Distance
  * to a segment changes no faster than the faster endpoint in that frame. */
-export function* sampleDatedPath(geometry: Geometry, ids: readonly string[], pairs: readonly (readonly [number, number])[],
-  stellarIds: ReadonlySet<string>, occlusion: number, positionBudget = maxPositions): Generator<void, DatedPathSweep> {
+export function* refineDatedTimes(geometry: Pick<Geometry, 'interval' | 'occluders' | 'relativeSpeedBound' | 'positionsAt'>, ids: readonly string[], pairs: readonly (readonly [number, number])[],
+  stellarIds: ReadonlySet<string>, occlusion: number, positionBudget = maxPositions) {
   const { start, end } = geometry.interval
   const coarse = Array.from({ length: pathSampleIntervals + 1 }, (_, index) => start + index / pathSampleIntervals * (end - start))
   const retained = new Set(coarse)
@@ -97,10 +97,16 @@ export function* sampleDatedPath(geometry: Geometry, ids: readonly string[], pai
     }
   }
 
+  return { times: [...retained].sort((a, b) => a - b), unresolved, poses: positions.size, probes }
+}
+
+export function* sampleDatedPath(geometry: Geometry, ids: readonly string[], pairs: readonly (readonly [number, number])[],
+  stellarIds: ReadonlySet<string>, occlusion: number, positionBudget = maxPositions): Generator<void, DatedPathSweep> {
+  const { times, ...diagnostics } = yield* refineDatedTimes(geometry, ids, pairs, stellarIds, occlusion, positionBudget)
   const samples: TimedPathSample[] = []
-  for (const parameter of [...retained].sort((a, b) => a - b)) {
+  for (const parameter of times) {
     samples.push({ parameter, sample: geometry.sample(parameter) })
     yield
   }
-  return { samples, unresolved, poses: positions.size, probes }
+  return { samples, ...diagnostics }
 }

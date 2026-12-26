@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { OrbitalSignalInput, OrbitalSweepInterval } from '../../types/orbital'
 import type { PositionedEndpoint } from '../../utils/orbitalRelay'
 import { scheduleOrbitalSampling } from '../../utils/orbitalEnvelope'
+import { alignmentBins, sampledAlignment } from '../../utils/signalAlignmentBins'
 import { prepareOrbitalPath } from '../../utils/orbitalSignals'
 import { evaluateInspectedPath, type NetworkRadio, type PathRadio, type PathSelectionMode } from '../../utils/signalPath'
 import { pathSampleIntervals, sampleDatedPath, type TimedPathSample, type DatedPathSweep } from '../../utils/signalPathSampling'
@@ -77,3 +78,20 @@ export function useSignalPathInspection({ input, pathIds, phaseReferenceBodyId, 
 
 export type SignalPathInspection = NonNullable<ReturnType<typeof useSignalPathInspection>>
 export type ValidSignalPathInspection = Extract<SignalPathInspection, { status: 'success' }>
+
+
+export function useSampledSignalRange({ chart, samples, senderId, receiverId, senderParent, receiverParent }: {
+  chart: ValidSignalPathInspection['chart'] | undefined; samples: ValidSignalPathInspection['samples'] | undefined
+  senderId: string; receiverId: string; senderParent?: string | null; receiverParent?: string | null
+}) {
+  return useMemo(() => {
+    if (!chart || !samples || !senderParent || senderParent !== receiverParent) return []
+    return alignmentBins(chart.map(({ parameter, result }, index) => {
+      const sample = samples[index]?.sample
+      const positions = sample?.status === 'success' ? sample.positions : undefined
+      return { ut: parameter,
+        angle: sampledAlignment(positions?.[senderId], positions?.[receiverId], positions?.[senderParent]),
+        signal: result && !result.unresolved && !result.unknown ? result.performance.signal : null }
+    }))
+  }, [chart, samples, senderId, receiverId, senderParent, receiverParent])
+}

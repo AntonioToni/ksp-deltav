@@ -3,6 +3,22 @@
 Local production captures from Chromium. The Stock route begins with Kerbin and Duna. The Kerbalism mixed chain adds orbital relays at 17 Gm and 45 Gm and a body relay at Moho. Dashed relay tracks and enlarged markers share the existing uniform top-down projection.
 
 
+## Shared graph and constellation review
+
+Local production-build captures in Chromium. The matched 1920 × 1080 graph captures use Kerbalism, Jool with RA-100, Kerbin with DSN level 3, the same full Jool window and exact UT 1,650,000. The network adds three RA-100 relays at 45 Gm. The spacing preview starts at −120°, 25° and 100° at UT 0, and confirmation keeps relay 1 fixed and sets the other phases to 0° and 120°.
+
+| Scenario | Capture |
+| --- | --- |
+| Direct-only graph | [Kerbol interruption, 0% at the inspected date](polish-direct-long-1920.webp) |
+| The same date with an automatic network | [Active signal and efficiency with three collapsed relay editors](polish-network-long-1920.webp) |
+| Optional direct trace | [1920 × 1080](polish-network-comparison-1920.webp) · [2560 × 1440](polish-network-comparison-2560.webp) |
+| Sampled network alignment range | [Observed minima and maxima](polish-network-range-2560.webp) |
+| Relay spacing and editing | [120° preview with one editor open](polish-spacing-preview-1920.webp) · [Confirmed constellation and reciprocal-link inspection](polish-directional-inspection-2560.webp) |
+| Compact Results | [390 × 844, an active orbital relay](polish-mobile-results-390.webp) |
+| Legacy short-landscape menu | [Circular reference option at 667 × 375](polish-landscape-legacy-menu-667.webp) |
+
+At UT 1,650,000 the network selects one relay out of three. It reports 32.89% modeled strength, 0.84% weakest-hop efficiency and 6.06 kB/s. The independent direct calculation stays blocked in both cases. The sampled envelope summarizes only verified dates from the current window.
+
 ## Final automatic network refinement
 
 Local captures from the finished production build. The Kerbalism fixture uses Jool with RA-100, Kerbin with DSN level 3 and three RA-100 relays in 45 Gm Kerbol-centered orbits at −120°, 0° and 120° at UT 0. No relay placement or classification in these captures is simulated by the review harness.

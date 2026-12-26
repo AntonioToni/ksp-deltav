@@ -421,6 +421,14 @@ positions in a common frame. It can reuse the same renderer when node
 positions come from different validated sources. Explicitly review the
 snapshot version before storing placed relay definitions.
 
+The dedicated planner adapts direct and network date samples to a shared
+chart. Both use bounded obstruction refinement, with unknown graph values
+left as gaps and exact cursor evaluation independent of sampled extrema.
+Automatic networks can group verified samples by projected alignment in
+a common parent frame. The range view derives only from the existing window
+and its cursor selects an evaluated UT. Equal-radius spacing previews remain
+transient until one confirmed edit updates the eligible relay definitions.
+
 PR 14 retains transport and session ownership and validates coherent reads
 for a bounded selected vessel set. PR 15 adapts compatible observations to
 the same position model with source, frame and freshness. Copying any

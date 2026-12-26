@@ -19,10 +19,11 @@ interface Props {
   directSelected?: boolean
 }
 
-export function SignalPathCurrent({ inspection, scope, onHop, relatedHops, formatDistance, afterCurrent }: {
+export function SignalPathCurrent({ inspection, scope, onHop, relatedHops, formatDistance, afterCurrent, configuredRelays }: {
   inspection: ValidSignalPathInspection; scope?: number; onHop?: (scope: number) => void; relatedHops?: readonly number[]
   formatDistance?: (metres: number) => string
   afterCurrent?: ReactNode
+  configuredRelays?: number
 }) {
   const { radio, network, activeEdges, selected, statusText, selectedUnknown, mode, choice, performance, route, direct, links, blockerNames } = inspection
   const best = mode !== 'forced'
@@ -33,7 +34,8 @@ export function SignalPathCurrent({ inspection, scope, onHop, relatedHops, forma
   const lowest = nameFor(network ? activeEdges[route.lowestHop]! : route.lowestHop)
   const bottleneck = route.scienceHop === null ? undefined : nameFor(network ? activeEdges[route.scienceHop]! : route.scienceHop)
   return <Stack spacing={.75} sx={{ minWidth: 0 }} data-testid={onHop ? "signal-path-simulation" : undefined} data-path-mode={onHop ? mode : undefined} data-selected-path={onHop ? choice : undefined}>
-    <Typography role="status" sx={{ fontSize: 13, color: performance.inRange && !selectedUnknown ? 'success.main' : 'warning.light' }}>{statusText}</Typography>
+    {!(onHop && network && performance.inRange && !selectedUnknown && (choice === 'direct' || direct.inRange)) &&
+      <Typography role="status" sx={{ fontSize: 13, color: performance.inRange && !selectedUnknown ? 'success.main' : 'warning.light' }}>{statusText}</Typography>}
     <Box sx={{ ...signalResultSurface, ...signalType.caption }}>
       {onHop ? <Stack spacing={.5}>
         <Stack direction="row" sx={{ alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: .75 }}>
@@ -57,13 +59,13 @@ export function SignalPathCurrent({ inspection, scope, onHop, relatedHops, forma
           {currentLabel} {performance.efficiency === null ? 'Unknown' : pathPercent(performance.efficiency)} · Science {pathRate(performance.science)} · Direct {pathRate(direct.science)}
         </Typography>}
       </>}
-      {choice === 'relay' && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Lowest signal · {lowest}{bottleneck && ` · Rate bottleneck · ${bottleneck}`}</Typography>}
+      {choice === 'relay' && !network && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Lowest signal · {lowest}{bottleneck && ` · Rate bottleneck · ${bottleneck}`}</Typography>}
       {!onHop && selected.direct.localVisibilityUnknown && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Direct local visibility unknown</Typography>}
       {!onHop && selected.direct.blockers.length > 0 && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Direct blocked by {blockerNames(selected.direct.blockers)}</Typography>}
     </Box>
     {onHop && radio.kerbalism && <Box sx={signalResultSurface}>
       <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>
-        {choice === 'relay' || !best ? 'Modeled relay-chain science rate' : 'Science rate · ' + radio.direct.name}
+        {choice === 'relay' || !best ? network ? 'Science rate' : 'Modeled relay-chain science rate' : 'Science rate · ' + radio.direct.name}
       </Typography>
       <Typography component="output" data-testid="signal-path-science-rate" sx={{ ...signalType.result, color: 'primary.light', whiteSpace: 'nowrap' }}>
         {inspection.unresolved || performance.science === null ? 'Unknown' : formatScienceRateBitsPerSecond(performance.science, 2)}
@@ -71,14 +73,14 @@ export function SignalPathCurrent({ inspection, scope, onHop, relatedHops, forma
     </Box>}
     {afterCurrent}
     {shown.length > 0 && <Stack spacing={.5} aria-label="Hops at simulated positions">
-      {onHop && <Typography component="h4" sx={signalType.heading}>{choice === 'relay' ? 'Link details' : 'Configured relay hops'}</Typography>}
+      {onHop && <Typography component="h4" sx={signalType.heading}>{choice === 'relay' ? network ? `Active hops · ${activeEdges.length - 1}/${configuredRelays} relays` : 'Link details' : 'Configured relay hops'}</Typography>}
       {shown.map(index => {
         const segment = selected.links[index]!
         const hop = links[index]!
         const name = nameFor(index)
         const maximumRange = (network?.edges[index]?.hop ?? radio.hops[index]!).maximumRangeM
         const distance = formatDistance ? formatDistance(segment.distanceM) : (segment.distanceM / 1e9).toPrecision(4) + ' Gm'
-        const status = segment.blockers.length
+        const status = segment.unavailable ? 'Geometry unavailable' : segment.blockers.length
           ? `Blocked by ${blockerNames(segment.blockers)}${segment.distanceM > maximumRange ? ' · also out of range' : ''}`
           : hop.inRange ? `${pathPercent(hop.signal)}${segment.localVisibilityUnknown ? ' · local visibility unknown' : ''}` : 'Out of range'
         const highlighted = scope === index || (scope === -1 && relatedHops?.includes(index))
@@ -88,7 +90,10 @@ export function SignalPathCurrent({ inspection, scope, onHop, relatedHops, forma
             aria-label={`Select hop ${name}`} sx={{ ...signalAction, justifyContent: 'space-between', gap: 1, textAlign: 'left', px: .75,
               bgcolor: highlighted ? 'action.selected' : 'transparent' }}>
             <Box component="span" sx={{ minWidth: 0, overflowWrap: 'anywhere', fontVariantNumeric: 'tabular-nums' }}>
-              <Box component="strong" sx={{ display: 'block', fontWeight: 600, color: 'text.primary' }}>{name}</Box>{distance}
+              <Box component="strong" sx={{ display: 'block', fontWeight: 600, color: 'text.primary' }}>{name}</Box>{segment.unavailable ? '—' : distance}
+              {network && (name === lowest || name === bottleneck) && <Box component="span" sx={{ display: 'block', color: 'text.secondary' }}>
+                {name === lowest ? 'Weakest signal' : ''}{name === lowest && name === bottleneck ? ' · ' : ''}{name === bottleneck ? 'Rate bottleneck' : ''}
+              </Box>}
             </Box>
             <Box component="span" sx={{ textAlign: 'right', color: hop.inRange ? 'text.primary' : 'warning.light' }}>
               {status}{radio.kerbalism && <Box component="span" sx={{ display: 'block', color: 'text.secondary' }}>{pathRate(hop.science)}</Box>}
@@ -120,8 +125,8 @@ export function SignalPathChart({ inspection, formatTime, onPosition, calendar, 
   const path = (kind: 'direct' | 'route' | 'hop' | 'efficiency') => {
     let move = true
     return chart.map(({ parameter, result }) => {
-      const value = kind === 'efficiency' ? result?.performance.efficiency
-        : kind === 'hop' ? result?.links[scope]?.signal : kind === 'direct' ? result?.direct.signal
+      const value = kind === 'efficiency' ? result?.unresolved ? null : result?.performance.efficiency
+        : kind === 'hop' ? result?.unavailableEdges.includes(scope) ? null : result?.links[scope]?.signal : kind === 'direct' ? result?.direct.signal
           : result?.unresolved ? null : result?.performance.signal
       if (value === null || value === undefined) { move = true; return '' }
       const command = move ? 'M' : 'L'

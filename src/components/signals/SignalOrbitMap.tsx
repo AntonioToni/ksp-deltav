@@ -1,3 +1,4 @@
+import { pathPercent, pathRate } from '../../utils/formatPathMetrics'
 import { useId, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { Box, IconButton, Stack, ToggleButton, ToggleButtonGroup, Typography, useMediaQuery } from '@mui/material'
 import AddRounded from '@mui/icons-material/AddRounded'
@@ -59,6 +60,8 @@ export interface SignalOrbitMapProps {
   onHop: (index: number) => void
   placement?: {
     controls: ReactNode
+    sharedTrackIds?: readonly string[]
+    spacingPoints?: readonly { id: number; point: Vector3 }[]
     form?: ReactNode
     preview?: { point: Vector3; origin: Vector3; radiusM: number }
     onPoint?: (point: Point) => void
@@ -275,10 +278,16 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
     drawnLabels.push({ ...anchor, length })
     return [[key, { ...anchor, length, label }] as const]
   }))
+  const selectedOrbit = chain.find(node => node.id === selection)?.reference
+  const selectedOrbitId = selectedOrbit?.kind === 'orbital-relay' ? selectedOrbit.orbitId : undefined
+  const sharedTracks = placement?.sharedTrackIds ?? []
+  const sharedTrack = selectedOrbitId && sharedTracks.includes(selectedOrbitId) ? selectedOrbitId : sharedTracks[0]
+  const focusedLink = links.find(link => scopeHop >= 0 ? link.scope === scopeHop : directSelected && link.scope === -1)
   return <Box sx={{ ...signalResultSurface, p: 0, overflow: 'hidden' }} data-testid="signal-orbit-card">
     <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: .5, px: 1.25, py: .5, flexWrap: 'wrap' }}>
       <Typography component="h3" sx={signalType.heading}>Orbital map</Typography>
       {placement?.controls}
+      <Stack direction="row" sx={{ alignItems: 'center', gap: .75 }}>
       {network && <ToggleButton aria-label="All links" value="links" selected={allLinks} onChange={() => showAllLinks(!allLinks)}
         size="small" sx={{ minHeight: narrow ? 44 : 34, border: 0 }}>All links</ToggleButton>}
       {scene && <ToggleButtonGroup aria-label="Map scope" value={scope} exclusive size="small"
@@ -286,6 +295,7 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
         sx={{ '& button': { minHeight: narrow ? 44 : 34, border: 0 } }}>
         <ToggleButton value="path">Path</ToggleButton><ToggleButton value="system">System</ToggleButton>
       </ToggleButtonGroup>}
+      </Stack>
     </Stack>
     {scene ? <>
       <Box sx={{ position: 'relative', bgcolor: '#0a1221' }}>
@@ -307,11 +317,11 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
           <desc>Top-down projection of calculated three-dimensional positions. Markers are enlarged. Arrow keys pan. Use the wheel or zoom and fit buttons for scale.</desc>
           <defs>{Object.entries(style).map(([key, look]) => <marker key={key} id={prefix + '-' + key} markerWidth="7" markerHeight="7"
             refX="10" refY="3" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L6 3L0 6Z" fill={look.color} /></marker>)}</defs>
-          {tracks.filter(track => !track.bodyId.startsWith('/relay/') || chain.some(node => node.id === selection && node.reference.kind === 'orbital-relay' && node.reference.orbitId === track.bodyId)).map(track => <path key={track.bodyId} d={track.points.map((point, index) => {
+          {tracks.filter(track => !track.bodyId.startsWith('/relay/') || track.bodyId === selectedOrbitId || track.bodyId === sharedTrack).map(track => <path key={track.bodyId} d={track.points.map((point, index) => {
             const at = project(point)
             return `${index ? 'L' : 'M'}${at.x.toFixed(2)},${at.y.toFixed(2)}`
           }).join(' ')} fill="none" stroke={bodyById.get(track.bodyId)?.color ?? '#8baaca'}
-            strokeDasharray={track.bodyId.startsWith('/relay/') ? '6 5' : undefined} strokeOpacity={chainIds.has(track.bodyId) ? .55 : .32} />)}
+            strokeDasharray={track.bodyId.startsWith('/relay/') ? '6 5' : undefined} strokeOpacity={track.bodyId === selectedOrbitId ? .75 : chainIds.has(track.bodyId) ? .55 : .32} />)}
           {links.toSorted((a, b) => Number(!!b.alternative) - Number(!!a.alternative)).map(link => {
             const a = scene.nodePositions[link.from]
             const b = scene.nodePositions[link.to]
@@ -321,13 +331,17 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
             const selected = directSelected ? link.scope === -1 : scopeHop >= 0 ? scopeHop === link.scope : !!selection && (link.from === selection || link.to === selection)
             const amount = link.distanceM >= 1e9 ? distanceFormatter.format(link.distanceM / 1e9) + ' Gm' : distanceFormatter.format(link.distanceM / 1e3) + ' km'
             const label = `${name(link.from)} → ${name(link.to)} · ${look.text} · ${amount}${link.alternative ? ' · comparison' : ''}${link.blockers.length ? ' · ' + link.blockers.map(name).join(', ') : ''}`
-            const line = { x1: from.x, y1: from.y, x2: to.x, y2: to.y }
+            const paired = allLinks && links.some(reverse => reverse.from === link.to && reverse.to === link.from)
+            const length = Math.hypot(to.x - from.x, to.y - from.y)
+            const offset = paired && length > 0 ? 12 / length : 0
+            const dx = (from.y - to.y) * offset, dy = (to.x - from.x) * offset
+            const line = { x1: from.x + dx, y1: from.y + dy, x2: to.x + dx, y2: to.y + dy }
             return <g key={link.id} role="button" tabIndex={0} aria-label={label} aria-pressed={selected}
               data-signal-map-hop={link.scope} data-link-status={link.status} data-distance-m={link.distanceM} data-alternative={!!link.alternative}
               onClick={() => onHop(link.scope)} onKeyDown={event => {
                 if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onHop(link.scope) }
               }}>
-              <line {...line} stroke="transparent" strokeWidth={18} />
+              <line {...line} data-link-hit-area="" stroke="transparent" strokeWidth={paired ? 18 : 22} />
               <line {...line} stroke={look.color} opacity={link.alternative && !selected ? .42 : 1}
                 strokeWidth={selected ? 4 : link.strength > .5 ? 2.6 : 1.7}
                 strokeDasharray={look.spacing ?? (link.alternative ? '5 6' : undefined)} markerEnd={`url(#${prefix}-${link.status})`} />
@@ -362,6 +376,8 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
             <circle data-testid="orbital-relay-preview" cx={project(placement.preview.point).x} cy={project(placement.preview.point).y}
               r={8} fill="#263e58" stroke="#7dcaf5" strokeDasharray="3 2" />
           </g>}
+          {placement?.spacingPoints?.map(({ id, point }) => <circle key={id} data-testid="relay-spacing-preview"
+            cx={project(point).x} cy={project(point).y} r={8} fill="#263e58" stroke="#7dcaf5" strokeDasharray="3 2" pointerEvents="none" />)}
           {ghost && <circle cx={project(ghost).x} cy={project(ghost).y} r={8} fill="#263e58" stroke="#7dcaf5" strokeDasharray="3 2" />}
         </Box>
         <Stack direction="row" aria-label="Map camera controls" sx={{ position: 'absolute', right: 6, bottom: 6, p: .25, bgcolor: '#101c2c', borderRadius: 1,
@@ -375,6 +391,10 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
       <Stack direction="row" sx={{ px: 1.25, py: .75, gap: 1.25, flexWrap: 'wrap' }}>
         {states.map(state => <Typography key={state} sx={{ ...signalType.secondary, color: style[state].color }}>
           {style[state].spacing ? '┄' : '━'} {style[state].text}</Typography>)}
+        {focusedLink && allLinks && <Typography data-testid="focused-direction-metrics" sx={signalType.caption}>
+          {name(focusedLink.from)} → {name(focusedLink.to)} · {style[focusedLink.status].text}
+          {' · '}{pathPercent(focusedLink.strength)}{focusedLink.science !== undefined && ` · ${pathRate(focusedLink.science)}`}
+        </Typography>}
         {links.some(link => link.alternative) && <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>┄ Comparison</Typography>}
         <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>{scene.circular ? 'Circular reference · ' : ''}Top-down · Enlarged markers</Typography>
       </Stack>

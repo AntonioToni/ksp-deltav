@@ -12,10 +12,18 @@ export async function selectCircularSignalReference(page: Page) {
   const basic = modes.getByRole('button', { name: 'Basic', exact: true })
   const wasBasic = await basic.getAttribute('aria-pressed') === 'true'
   if (wasBasic) await modes.getByRole('button', { name: 'Advanced', exact: true }).click()
-  await dialog.getByRole('combobox', { name: 'Signal geometry', exact: true }).click()
-  const circular = page.getByRole('option', { name: 'Circular reference orbits', exact: true })
-  if (await circular.isEnabled()) await circular.click()
-  else await page.keyboard.press('Escape')
+  // Results above the select can finish sampling during a pointer press in
+  // a short scrolling dialog. Activate the focused select without coordinates.
+  const geometry = dialog.getByRole('combobox', { name: 'Signal geometry', exact: true })
+  await geometry.press('Enter')
+  const menu = page.getByRole('listbox')
+  await expect(menu).toBeVisible()
+  const circular = menu.getByRole('option', { name: 'Circular reference orbits', exact: true })
+  await expect(circular).toBeVisible()
+  if (await circular.isEnabled()) {
+    await circular.click()
+    await expect(signals).toHaveAttribute('data-signal-geometry', 'reference')
+  } else await page.keyboard.press('Escape')
   if (wasBasic) await basic.click()
 }
 

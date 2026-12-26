@@ -3,7 +3,7 @@ import { planetPacks } from '../data/planetPacks'
 import { getSignalOrbitalCatalog } from '../data/signalOrbitalCatalog'
 import type { Vector3 } from '../types/orbital'
 import { orbitalPositionAtUT, vectorDistance } from './orbitalGeometry'
-import { orbitalRelayId, previewRelayOrbit, relayElements, relayPlane, relayRegion, type AuthoredRelayOrbit } from './orbitalRelay'
+import { compatibleRelayGroup, orbitalRelayId, previewRelayOrbit, previewRelaySpacing, relayElements, relayPlane, relayRegion, type AuthoredRelayOrbit } from './orbitalRelay'
 import { prepareOrbitalPath } from './orbitalSignals'
 
 const origin = { x: 0, y: 0, z: 0 }
@@ -65,6 +65,34 @@ describe('orbital relay geometry', () => {
     expect(previewRelayOrbit(region, 'test', 60, 0, 0, { sun: origin })).toHaveProperty('error')
     expect(relayRegion([star, { ...planet, sphereOfInfluenceM: undefined }], ['p'])).toHaveProperty('error')
     expect(relayRegion([star, planet, { ...second, parentBodyId: null }], ['p', 'q'])).toHaveProperty('error')
+  })
+
+  it.each([2, 3])('spaces %s equal-radius relays at one inspected UT', count => {
+    const region = relayRegion([star, planet, second], ['p', 'q'])
+    if ('error' in region) throw Error(region.error)
+    const positions = { sun: origin, p: { x: 100, y: 0, z: 0 }, q: { x: -100, y: 0, z: 0 } }
+    const relay = (id: number, radius: number) => ({ kind: 'orbit' as const, id, orbit: orbit(radius, id * .27) })
+    const authored = [relay(3, count === 3 ? 60 : 59), relay(2, 60), relay(1, 60)]
+    const group = compatibleRelayGroup(authored, 2)
+    expect(group.map(row => row.id)).toEqual(count === 3 ? [2, 1, 3] : [2, 1])
+    const time = -315.125
+    const preview = previewRelaySpacing(group, region, time, positions)
+    if (!preview.changes) throw Error(preview.error)
+    expect(preview.changes.map(change => change.id)).toEqual(group.slice(1).map(row => row.id))
+    const models = [group[0]!.orbit, ...preview.changes.map(change => {
+      expect(change.orbit).toMatchObject({ epochS: time, radiusM: 60, parentId: 'sun', plane: relayPlane })
+      return change.orbit
+    })].map(definition => relayElements(definition, star)!)
+    for (const inspected of [time, time + 7.25 * models[0]!.periodS]) {
+      const current = models.map(model => orbitalPositionAtUT(model, inspected))
+      for (let index = 0; index < count; index++) {
+        expect(vectorDistance(current[index]!, current[(index + 1) % count]!))
+          .toBeCloseTo(120 * Math.sin(Math.PI / count), 10)
+      }
+    }
+    const incompatible = compatibleRelayGroup([relay(1, 60), relay(2, 59)], 1)
+    expect(incompatible).toHaveLength(1)
+    expect(previewRelaySpacing(incompatible, region, time, positions)).toHaveProperty('error')
   })
 
   it('uses the same 3D table for mixed links and retains the parent star as a blocker', () => {

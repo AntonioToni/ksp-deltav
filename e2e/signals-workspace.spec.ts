@@ -170,7 +170,7 @@ test('selects a usable relay chain through a full Jool window when Laythe blocks
   await showSignalsView(page, 'Setup')
   await choose(page, 'Receiver body', 'Jool')
   await choose(page, 'Kerbin antenna', 'DSN level 3')
-  await button(page, 'Add relay').click()
+  await button(page, 'Add body relay').click()
   await showSignalsView(page, 'Analysis')
   await applyUT(page, '7200')
   await dateTab(page, 'Timeline').click()

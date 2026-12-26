@@ -94,3 +94,33 @@ export function previewRelayOrbit(region: StellarRelayRegion, systemId: string, 
   }
   return { orbit, point, periodS: elements.periodS } as const
 }
+
+export function compatibleRelayGroup(relays: readonly SignalRelay[], referenceId: number) {
+  const reference = relays.find(row => row.id === referenceId)
+  if (reference?.kind !== 'orbit') return []
+  const { orbit } = reference
+  const rest = relays.filter((row): row is Extract<SignalRelay, { kind: 'orbit' }> =>
+    row.id !== referenceId && row.kind === 'orbit' && orbit.systemId === row.orbit.systemId &&
+    orbit.parentId === row.orbit.parentId && orbit.plane === row.orbit.plane &&
+    // Tolerance covers a numeric input round trip without equating different orbits.
+    Math.abs(orbit.radiusM - row.orbit.radiusM) <= 8 * Number.EPSILON * orbit.radiusM)
+  return [reference, ...rest.sort((a, b) => a.id - b.id)]
+}
+
+export function previewRelaySpacing(group: ReturnType<typeof compatibleRelayGroup>, region: StellarRelayRegion,
+  ut: number, positions: Readonly<Record<string, Vector3>>) {
+  const reference = group[0]
+  if (!reference || group.length < 2 || group.length > 3 || !Number.isFinite(ut)) return { error: 'Select compatible equal-radius orbital relays.' } as const
+  const elements = relayElements(reference.orbit, region.parent)
+  if (!elements) return { error: 'The reference orbit is unavailable.' } as const
+  const point = orbitalPositionAtUT(elements, ut)
+  const phase = Math.atan2(point.y, point.x)
+  const changes = []
+  for (const [index, row] of group.slice(1).entries()) {
+    const target = phase + 2 * Math.PI * (index + 1) / group.length
+    const next = previewRelayOrbit(region, row.orbit.systemId, row.orbit.radiusM, Math.atan2(Math.sin(target), Math.cos(target)), ut, positions)
+    if ('error' in next) return { error: next.error } as const
+    changes.push({ ...next, id: row.id })
+  }
+  return { changes } as const
+}
