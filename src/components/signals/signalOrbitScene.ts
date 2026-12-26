@@ -39,7 +39,7 @@ export interface SignalOrbitScene {
 
 export function bodyNodePositions(chain: readonly SignalChainNode[], positions: Readonly<Record<string, Vector3>>) {
   return Object.fromEntries(chain.flatMap(node => {
-    const position = node.reference.kind === 'body' ? positions[node.reference.bodyId] : undefined
+    const position = node.reference.kind === 'body' ? positions[node.reference.bodyId] : node.reference.kind === 'orbital-relay' ? positions[node.reference.orbitId] : undefined
     return position ? [[node.id, position]] : []
   }))
 }

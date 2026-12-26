@@ -44,7 +44,7 @@ export function planningDependencies(state: PlanningState, pack: PlanetPack, inc
 
   if (signals) {
     const ids = new Set([
-      signals.aId, signals.bId, signals.sweepBodyId, ...signals.relays.map(relay => relay.bodyId),
+      signals.aId, signals.bId, signals.sweepBodyId, ...signals.relays.map(relay => relay.kind === 'orbit' ? relay.orbit.parentId : relay.bodyId),
       ...signals.orbitalDrafts.keys(), ...signals.fixedAngles.keys(),
     ].filter(Boolean))
     for (const id of ids) {

@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { useId, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { Box, IconButton, Stack, ToggleButton, ToggleButtonGroup, Typography, useMediaQuery } from '@mui/material'
 import AddRounded from '@mui/icons-material/AddRounded'
 import RemoveRounded from '@mui/icons-material/RemoveRounded'
@@ -57,10 +57,18 @@ export interface SignalOrbitMapProps {
   scopeHop: number
   directSelected: boolean
   onHop: (index: number) => void
+  placement?: {
+    controls: ReactNode
+    form?: ReactNode
+    preview?: { point: Vector3; origin: Vector3; radiusM: number }
+    onPoint?: (point: Point) => void
+    onDrag?: (id: string, point: Point) => void
+    onDragStart?: () => void
+  }
   phaseMotion?: { bodyId: string; samples: readonly { point: Vector3; value: number }[]; inspect: (value: number) => void }
 }
 
-export default function SignalOrbitMap({ scene, unavailable, selection, onSelect, scopeHop, directSelected, onHop, phaseMotion }: SignalOrbitMapProps) {
+export default function SignalOrbitMap({ scene, unavailable, selection, onSelect, scopeHop, directSelected, onHop, phaseMotion, placement }: SignalOrbitMapProps) {
   const narrow = useMediaQuery('(max-width: 599px)')
   const short = useMediaQuery('(max-height: 500px)')
   const [dimensions, resize] = useState({ width: 720, height: 400 })
@@ -71,7 +79,7 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
   const [inspectedBody, setInspectedBody] = useState<string>()
   const [ghost, setGhost] = useState<Vector3>()
   const svg = useRef<SVGSVGElement>(null)
-  const drag = useRef<{ id: number; point: Point; camera: typeof baseCamera; moving: boolean; value?: number } | null>(null)
+  const drag = useRef<{ id: number; point: Point; camera: typeof baseCamera; moving: boolean; place: boolean; orbit?: string; value?: number } | null>(null)
   const pointers = useRef(new Map<number, Point>())
   const pinch = useRef<{ distance: number; zoom: number } | null>(null)
   const prefix = useId()
@@ -138,6 +146,8 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
     setCamera(baseCamera)
     setFrame({ id: scene.frame, bounds: boundsFor(target) })
   }
+  const worldAt = (point: Point) => ({ x: bounds.x + (point.x - width / 2 - camera.x) / scale,
+    y: bounds.y - (point.y - height / 2 - camera.y) / scale, z: 0 })
   const fromScreen = (event: PointerEvent<SVGSVGElement>) => {
     const matrix = event.currentTarget.getScreenCTM()
     return matrix && new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse())
@@ -160,9 +170,12 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
     } else if (pointers.current.size === 1) {
       const node = target?.getAttribute('data-chain-node')
       const body = target?.getAttribute('data-signal-map-body')
+      const orbit = node && placement?.onDrag && chain.find(item => item.id === node)?.reference.kind === 'orbital-relay' ? node : undefined
+      if (orbit) placement?.onDragStart?.()
       if (node) onSelect(node)
       if (body) setInspectedBody(body)
-      drag.current = { id: event.pointerId, point, camera, moving: !!phaseMotion && body === phaseMotion.bodyId }
+      drag.current = { id: event.pointerId, point, camera, orbit, place: !!placement?.onPoint && !target,
+        moving: !!phaseMotion && body === phaseMotion.bodyId }
     }
   }
   function pointerMove(event: PointerEvent<SVGSVGElement>) {
@@ -178,6 +191,12 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
     }
     const gesture = drag.current
     if (!gesture || gesture.id !== event.pointerId) return
+    if (gesture.orbit) {
+      if (Math.hypot(point.x - gesture.point.x, point.y - gesture.point.y) >= 7) setGhost(worldAt(point))
+      return
+    }
+    if (gesture.place && Math.hypot(point.x - gesture.point.x, point.y - gesture.point.y) < 7) return
+    if (gesture.place) gesture.place = false
     if (gesture.moving && phaseMotion) {
       let closest: typeof phaseMotion.samples[number] | undefined
       let min = Infinity
@@ -195,7 +214,14 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
     pointers.current.delete(event.pointerId)
     const gesture = drag.current
     if (gesture?.id === event.pointerId) {
-      if (commit && gesture.value !== undefined) phaseMotion?.inspect(gesture.value)
+      const at = commit ? fromScreen(event) : undefined
+      if (at) {
+        const moved = Math.hypot(at.x - gesture.point.x, at.y - gesture.point.y) >= 7
+        const world = worldAt(at)
+        if (gesture.orbit && moved) placement?.onDrag?.(gesture.orbit, world)
+        else if (gesture.place && !moved) placement?.onPoint?.(world)
+        else if (gesture.value !== undefined) phaseMotion?.inspect(gesture.value)
+      }
       drag.current = null
       setGhost(undefined)
     }
@@ -232,7 +258,7 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
     if (!node && priority(marker) === 4 && camera.zoom < contextThreshold) return []
     const at = project(point)
     if (at.x < 3 || at.x > width - 3 || at.y < 3 || at.y > height - 3) return []
-    const label = node?.role === 'relay' ? `${node.label} · R${chain.indexOf(node)}` : name(id)
+    const label = node?.role === 'relay' && node.reference.kind === 'body' ? `${node.label} · R${chain.indexOf(node)}` : name(id)
     const length = Math.min(width - 16, label.length * labelWidth)
     const offsets = at.x > width / 2 ? [-length - 13, 13] : [13, -length - 13]
     const anchors = [at.y - 10, at.y + 18, at.y - 28, at.y + 36].flatMap(y =>
@@ -247,8 +273,9 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
     return [[key, { ...anchor, length, label }] as const]
   }))
   return <Box sx={{ ...signalResultSurface, p: 0, overflow: 'hidden' }} data-testid="signal-orbit-card">
-    <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: .5, px: 1.25, py: .5 }}>
+    <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: .5, px: 1.25, py: .5, flexWrap: 'wrap' }}>
       <Typography component="h3" sx={signalType.heading}>Orbital map</Typography>
+      {placement?.controls}
       {scene && <ToggleButtonGroup aria-label="Map scope" value={scope} exclusive size="small"
         onChange={(_, next: Scope | null) => { if (next && next !== scope) fit(next) }}
         sx={{ '& button': { minHeight: narrow ? 44 : 34, border: 0 } }}>
@@ -270,16 +297,16 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
             setCamera(previous => ({ ...previous, x: previous.x + shift[0]!, y: previous.y + shift[1]! }))
           }}
           sx={{ display: 'block', width: '100%', height: short ? 150 : narrow ? 'clamp(230px, 42dvh, 355px)' : 'clamp(270px, 46dvh, 570px)',
-            touchAction: 'none', cursor: 'grab', '&:focus-visible': { outline: '2px solid #7dcaf5', outlineOffset: -2 },
+            touchAction: 'none', cursor: placement?.onPoint ? 'crosshair' : 'grab', '&:focus-visible': { outline: '2px solid #7dcaf5', outlineOffset: -2 },
             '& [role="button"]:focus-visible': { outline: 'none', filter: 'brightness(1.7)' } }}>
           <desc>Top-down projection of calculated three-dimensional positions. Markers are enlarged. Arrow keys pan. Use the wheel or zoom and fit buttons for scale.</desc>
           <defs>{Object.entries(style).map(([key, look]) => <marker key={key} id={prefix + '-' + key} markerWidth="7" markerHeight="7"
             refX="10" refY="3" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L6 3L0 6Z" fill={look.color} /></marker>)}</defs>
-          {tracks.map(track => <path key={track.bodyId} d={track.points.map((point, index) => {
+          {tracks.filter(track => !track.bodyId.startsWith('/relay/') || chain.some(node => node.id === selection && node.reference.kind === 'orbital-relay' && node.reference.orbitId === track.bodyId)).map(track => <path key={track.bodyId} d={track.points.map((point, index) => {
             const at = project(point)
             return `${index ? 'L' : 'M'}${at.x.toFixed(2)},${at.y.toFixed(2)}`
           }).join(' ')} fill="none" stroke={bodyById.get(track.bodyId)?.color ?? '#8baaca'}
-            strokeOpacity={chainIds.has(track.bodyId) ? .55 : .32} />)}
+            strokeDasharray={track.bodyId.startsWith('/relay/') ? '6 5' : undefined} strokeOpacity={chainIds.has(track.bodyId) ? .55 : .32} />)}
           {scene.links.map(link => {
             const a = scene.nodePositions[link.from]
             const b = scene.nodePositions[link.to]
@@ -317,12 +344,19 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
               {(selected || blockers.has(id) || phaseMotion?.bodyId === id) && <circle cx={at.x} cy={at.y} r={11}
                 fill="none" stroke={color} strokeDasharray={blockers.has(id) ? '3 3' : undefined} />}
               {thumbnail ? <image href={thumbnail} x={at.x - 8} y={at.y - 8} width={16} height={16} aria-hidden />
+                : node?.reference.kind === 'orbital-relay' ? <rect x={at.x - 5} y={at.y - 5} width={10} height={10} rx={2} fill={color} stroke="#0a1221" />
                 : node?.role === 'relay' ? <path d={`M${at.x} ${at.y - 6}l6 6 -6 6 -6 -6Z`} fill={color} stroke="#0a1221" />
                   : <circle cx={at.x} cy={at.y} r={node || focusIds.has(id) ? 5 : 2.5} fill={color} stroke="#0a1221" />}
               {label && <text x={label.x} y={label.y} fill={color} fontSize={labelSize} paintOrder="stroke" stroke="#0a1221" strokeWidth={3}
                 textLength={label.label.length * labelWidth > label.length ? label.length : undefined} lengthAdjust="spacingAndGlyphs">{label.label}</text>}
             </g>
           })}
+          {placement?.preview && <g aria-hidden="true" pointerEvents="none">
+            <circle cx={project(placement.preview.origin).x} cy={project(placement.preview.origin).y}
+              r={placement.preview.radiusM * scale} fill="none" stroke="#7dcaf5" strokeDasharray="5 6" opacity={.55} />
+            <circle data-testid="orbital-relay-preview" cx={project(placement.preview.point).x} cy={project(placement.preview.point).y}
+              r={8} fill="#263e58" stroke="#7dcaf5" strokeDasharray="3 2" />
+          </g>}
           {ghost && <circle cx={project(ghost).x} cy={project(ghost).y} r={8} fill="#263e58" stroke="#7dcaf5" strokeDasharray="3 2" />}
         </Box>
         <Stack direction="row" aria-label="Map camera controls" sx={{ position: 'absolute', right: 6, bottom: 6, p: .25, bgcolor: '#101c2c', borderRadius: 1,
@@ -340,5 +374,6 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
         <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>{scene.circular ? 'Circular reference · ' : ''}Top-down · Enlarged markers</Typography>
       </Stack>
     </> : <Typography sx={{ ...signalType.body, color: 'text.secondary', px: 1.25, pb: 1.25 }}>{unavailable}</Typography>}
+    {placement?.form}
   </Box>
 }

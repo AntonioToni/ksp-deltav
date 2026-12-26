@@ -1,3 +1,5 @@
+import { relayElements, relayRegion } from '../utils/orbitalRelay'
+import { getSignalOrbitalCatalog } from '../data/signalOrbitalCatalog'
 import { commNetSources } from '../data/commnet'
 import { getEffectiveDsnLevels, getRadioProfile, MAX_DSN_MODIFIER, radioProfileOptions, supportsOpmDsnExtension } from '../data/radioProfiles'
 import { getBasePackId } from '../data/planetPacks'
@@ -114,7 +116,11 @@ export function validatePlanningConsumers(state: PlanningState, pack: PlanetPack
     const relayIds = new Set(signals.relays.map(row => row.id))
     if (relayIds.size !== signals.relays.length || [...signals.relayLoadouts.keys()].some(id => !relayIds.has(id))) invalid('signals.relays')
     for (const row of signals.relays) {
-      if (!selectable(row.bodyId)) invalid('signals.relays', row.bodyId)
+      if (row.kind === 'orbit') {
+        const region = relayRegion(getSignalOrbitalCatalog(pack).bodies, [row.orbit.parentId])
+        if (row.orbit.systemId !== pack.id || 'error' in region || row.orbit.radiusM > region.outerRadiusM
+          || !relayElements(row.orbit, region.parent)) invalid('signals.orbit', row.orbit.parentId)
+      } else if (!selectable(row.bodyId)) invalid('signals.relays', row.bodyId)
       const draft = signals.relayLoadouts.get(row.id)
       if (draft) loadout(`signals.relayLoadouts[${row.id}]`, draft, 'client', false, true)
     }

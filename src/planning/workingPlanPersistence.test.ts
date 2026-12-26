@@ -572,7 +572,7 @@ describe('telemetry isolation at the autosave boundary', () => {
   })
 
   it('keeps a future working snapshot behind the recovery gate', async () => {
-    const value = { ...fixtures.working, draft: { ...fixtures.working.draft, version: 2 } }
+    const value = { ...fixtures.working, draft: { ...fixtures.working.draft, version: 3 } }
     const future = { present: true, revision: value.revision, value }
     const { controller, repo, edit } = fixture(structuredClone(future))
     await controller.start()

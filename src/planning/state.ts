@@ -1,3 +1,4 @@
+import type { SignalRelay } from '../utils/orbitalRelay'
 import type { CelestialBody, PlanetPack } from '../types/planner'
 import type { OrbitalBody, OrbitalPositionMode } from '../types/orbital'
 import type { RelayBodyData } from '../types/relay'
@@ -80,7 +81,7 @@ export interface SignalPlanning {
   manual: { a: string; b: string; center: string; initialized: boolean }
   manualDistance: string
   alignment: number
-  relays: { id: number; bodyId: string }[]
+  relays: SignalRelay[]
   relayLoadouts: ReadonlyMap<number, EndpointDraft>
   pathMode: PathSelectionMode
   phase: number

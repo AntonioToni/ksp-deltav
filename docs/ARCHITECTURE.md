@@ -516,6 +516,11 @@ and later clients recover newer records. Rolling back static assets cannot
 roll back a user's database. Follow the [operational rollback](DEPLOYMENT.md#pause-rollback-and-resume)
 without deleting site data.
 
+PR 13 uses a version 2 snapshot and isolated working-plan slot for orbital relay
+plans. The released v1 reader retains its existing database schema and working
+key. The complete [orbital placement and rollback contract](design/PR13_ORBITAL_RELAY_PLANNING.md)
+describes the model, compatibility and positioned-endpoint handoff.
+
 ### Timeline model (#91)
 
 A local campaign has stable identity and planetary compatibility information.

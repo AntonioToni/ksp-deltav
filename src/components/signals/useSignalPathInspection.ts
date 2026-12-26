@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { OrbitalSignalInput, OrbitalSweepInterval } from '../../types/orbital'
+import type { PositionedEndpoint } from '../../utils/orbitalRelay'
 import { scheduleOrbitalSampling } from '../../utils/orbitalEnvelope'
 import { prepareOrbitalPath, type DatedPathSample } from '../../utils/orbitalSignals'
 import { chooseBestPath, combineSignalPath, evaluatePathHop, type PathRadio, type PathSelectionMode } from '../../utils/signalPath'
@@ -25,9 +26,9 @@ function* pathSamples(geometry: ReadyGeometry) {
   return samples
 }
 
-export function useSignalPathInspection({ input, pathIds, phaseReferenceBodyId, radio, mode, dateWindowUT, dateInterval }: {
+export function useSignalPathInspection({ input, pathIds, phaseReferenceBodyId, radio, mode, dateWindowUT, dateInterval, placed }: {
   input: OrbitalSignalInput; pathIds: readonly string[]; phaseReferenceBodyId: string; radio: PathRadio | null
-  mode: PathSelectionMode; dateWindowUT: number; dateInterval?: OrbitalSweepInterval
+  placed?: ReadonlyMap<string, Extract<PositionedEndpoint, { kind: 'orbit' }>>; mode: PathSelectionMode; dateWindowUT: number; dateInterval?: OrbitalSweepInterval
 }) {
   const { positionMode, utS, phaseDeg, bodies, geometry, referenceTrueAnomalyDeg, sweepBodyId, fixedTrueAnomaliesDeg, occlusionFactor } = input
   const isDate = positionMode === 'date'
@@ -36,8 +37,8 @@ export function useSignalPathInspection({ input, pathIds, phaseReferenceBodyId, 
   const geometryAt = useMemo(() => enabled ? prepareOrbitalPath({
     bodies, geometry, referenceTrueAnomalyDeg, sweepBodyId, fixedTrueAnomaliesDeg, occlusionFactor, utS: anchorUT,
     positionMode, dateInterval, bodyAId: pathIds[0]!, bodyBId: pathIds.at(-1)!, phaseDeg: 0, powerA: 1, powerB: 1, rangeMultiplier: 1,
-  }, pathIds, phaseReferenceBodyId) : null,
-  [enabled, bodies, geometry, referenceTrueAnomalyDeg, sweepBodyId, fixedTrueAnomaliesDeg, occlusionFactor, anchorUT, positionMode, pathIds, phaseReferenceBodyId, dateInterval])
+  }, pathIds, phaseReferenceBodyId, placed) : null,
+  [enabled, bodies, geometry, referenceTrueAnomalyDeg, sweepBodyId, fixedTrueAnomaliesDeg, occlusionFactor, anchorUT, positionMode, pathIds, phaseReferenceBodyId, dateInterval, placed])
   const parameter = isDate ? utS ?? 0 : phaseDeg
   const selected = useMemo(() => geometryAt?.status === 'success' && Number.isFinite(parameter) ? geometryAt.sample(parameter) : null, [geometryAt, parameter])
   const legacySamples = useMemo(() => {
@@ -52,14 +53,15 @@ export function useSignalPathInspection({ input, pathIds, phaseReferenceBodyId, 
   }, [dateInterval, geometryAt])
   const samples = dateInterval ? sampled?.geometry === geometryAt ? sampled.samples : legacySamples : legacySamples
   const chart = useMemo(() => radio ? samples.map(sample => sample.status === 'success' ? evaluate(sample, radio) : null) : [], [samples, radio])
+  const evaluated = useMemo(() => radio && selected?.status === 'success' ? evaluate(selected, radio) : null, [radio, selected])
   if (!radio) return null
   const best = mode === 'best'
-  if (geometryAt?.status !== 'success' || selected?.status !== 'success') return {
+  if (geometryAt?.status !== 'success' || selected?.status !== 'success' || !evaluated) return {
     status: 'invalid' as const,
     message: (best ? 'Path comparison unavailable. ' : '') +
       (geometryAt?.status === 'invalid' ? geometryAt.errors[0] : selected?.status === 'invalid' ? selected.errors[0] : 'Enter a valid in-game date and UT.'),
   }
-  const { route, direct, links } = evaluate(selected, radio)
+  const { route, direct, links } = evaluated
   const choice = best ? chooseBestPath(direct, route) : route.inRange ? 'relay' : 'none'
   const performance = !best || choice === 'relay' ? route : direct
   const bodyName = (id: string) => bodies.find(body => body.id === id)?.name ?? id

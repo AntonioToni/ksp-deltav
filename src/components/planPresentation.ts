@@ -41,7 +41,7 @@ export function signalSummary(signals: SignalPlanning, pack: PlanetPack) {
   const [sender, receiver] = receivingEndpoint === 'a' ? [b, a] as const : [a, b] as const
   // Manual modes specify a single pair. Retained relay choices cannot
   // describe a calculated route until a planetary geometry is selected.
-  const chain = planetary ? [sender, ...relays.map(row => body(row.bodyId)), receiver] : [sender, receiver]
+  const chain = planetary ? [sender, ...relays.map((row, index) => row.kind === 'orbit' ? { id: undefined, name: 'Orbital relay ' + (index + 1) } : body(row.bodyId)), receiver] : [sender, receiver]
   const description = geometry === 'manual-distance' ? `Distance · ${quantity(manualDistance, 'Gm')}`
     : geometry === 'manual' ? `Orbits A ${quantity(manual.a, 'Gm')} · B ${quantity(manual.b, 'Gm')} · Center ${quantity(manual.center, 'km')}`
       : undefined
