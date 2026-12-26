@@ -19,6 +19,7 @@ export interface SignalOrbitalBody extends OrbitalBody {
   name: string
   color: string
   kind: BodyKind
+  sphereOfInfluenceM?: number
   sourceId?: string
   /** A compatibility patch can change parent gravity without changing a/e. */
   periodSourceId?: string
@@ -87,6 +88,7 @@ export function getSignalOrbitalCatalog(pack: PlanetPack, resolver = createPlane
       id: body.id, name: body.name, color: body.color, kind: body.kind,
       parentBodyId: body.parentId,
       radiusM: radiusOverride ?? reference?.radiusM ?? NaN,
+      sphereOfInfluenceM: reference?.relay?.sphereOfInfluenceM,
       gravitationalParameter: muOverride ?? reference?.gravitationalParameter,
       ...(body.parentId !== null && reference ? {
         orbit: { ...reference.orbit, ...orbitalReference?.elements },
