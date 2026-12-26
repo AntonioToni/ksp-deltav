@@ -6,6 +6,7 @@ import { signalType } from './signalsStyles'
 import type { OrbitalSignalInput, OrbitalSignalSweep, Vector3 } from '../types/orbital'
 
 interface OrbitalSignalDiagramProps {
+  chartOnly?: boolean
   input: OrbitalSignalInput
   sweep: OrbitalSignalSweep
   nameA: string
@@ -31,7 +32,7 @@ const distance = (value: number) => `${number.format(value / 1e9)} Gm`
 
 /** Only projection and presentation live here. Positions, orbit tracks,
  * blocking, sampling and interval selection all come from the shared engine. */
-export default function OrbitalSignalDiagram({ input, sweep, nameA, nameB, colorA, colorB, centerName, centerColor = '#edc778', kerbalism = false, receivingEndpoint = 'b', onPhaseChange, onTimeChange, formatTime = defaultTime, calendarDayS = 21_600 }: OrbitalSignalDiagramProps) {
+export default function OrbitalSignalDiagram({ chartOnly = false, input, sweep, nameA, nameB, colorA, colorB, centerName, centerColor = '#edc778', kerbalism = false, receivingEndpoint = 'b', onPhaseChange, onTimeChange, formatTime = defaultTime, calendarDayS = 21_600 }: OrbitalSignalDiagramProps) {
   const narrowViewport = useMediaQuery('(max-width: 599px)')
   const shortViewport = useMediaQuery('(max-height: 500px)')
   const containerRef = useRef<HTMLDivElement>(null)
@@ -49,9 +50,9 @@ export default function OrbitalSignalDiagram({ input, sweep, nameA, nameB, color
   if (!hasGeometry || !result.pointA || !result.pointB) return null
 
   const compact = shortViewport || (containerWidth > 0 ? containerWidth < 400 : narrowViewport)
-  const width = compact ? 320 : 480
+  const width = chartOnly && containerWidth > 0 ? Math.max(260, Math.floor(containerWidth - 2)) : compact ? 320 : 480
   const orbitHeight = compact ? 188 : 230
-  const chartHeight = compact ? 126 : 148
+  const chartHeight = chartOnly ? compact ? 176 : 222 : compact ? 126 : 148
   const phaseMode = input.positionMode === 'phase'
   const currentParameter = phaseMode ? input.phaseDeg : result.utS
   const focusName = centerName ?? input.bodies.find(body => body.id === result.centerId)?.name ?? 'shared reference'
@@ -105,7 +106,12 @@ export default function OrbitalSignalDiagram({ input, sweep, nameA, nameB, color
   const parameterSpan = Math.max(Number.MIN_VALUE, sweep.interval.end - sweep.interval.start)
   const chartX = (parameter: number) => plot.left + (parameter - sweep.interval.start) / parameterSpan * (plot.right - plot.left)
   const chartY = (value: number) => plot.bottom - value * (plot.bottom - plot.top)
-  const signalPath = (key: 'signalStrength' | 'dampedStrength') => sweep.samples.map((sample, index) => `${index ? 'L' : 'M'} ${chartX(sample.parameter)} ${chartY(sample[key])}`).join(' ')
+  const signalPath = (key: 'signalStrength' | 'dampedStrength') => sweep.samples.map((sample, index) => {
+    // Break the line at eclipse boundaries so narrow zero-signal events do not
+    // fill the plot with vertical strokes. The shaded intervals still show them.
+    const connected = index > 0 && (!chartOnly || sweep.samples[index - 1]!.occluded === sample.occluded)
+    return `${connected ? 'L' : 'M'} ${chartX(sample.parameter)} ${chartY(sample[key])}`
+  }).join(' ')
   const blockedIntervals: { start: number; end: number }[] = []
   let blockedStart: number | null = null
   for (const sample of sweep.samples) {
@@ -131,7 +137,7 @@ export default function OrbitalSignalDiagram({ input, sweep, nameA, nameB, color
   }
 
   return <Stack ref={containerRef} spacing={.75} sx={{ minWidth: 0, width: '100%' }}>
-    <Box component="figure" sx={{ m: 0, ...card }}>
+    {!chartOnly && <Box component="figure" sx={{ m: 0, ...card }}>
       <Box component="svg" role="img" aria-label={`${nameA} and ${nameB} orbital geometry`} aria-describedby={`${prefix}-orbit-description`}
         data-testid="signals-orbit-diagram" data-signal-phase={result.phaseDeg} data-signal-ut={result.utS} data-signal-receiver={receivingEndpoint} data-signal-geometry={result.geometryUsed} data-orbit-projection={topDown ? 'top-down' : 'tilted'}
         viewBox={`0 0 ${width} ${orbitHeight}`} preserveAspectRatio="xMidYMid meet"
@@ -188,13 +194,13 @@ export default function OrbitalSignalDiagram({ input, sweep, nameA, nameB, color
         {endpoint(pointB, result.pointB, nameB, colorB, 'B', labelB)}
         <text x={width / 2} y={orbitHeight - 5} textAnchor="middle" fill="#9db1ca" fontSize={12}>{positionLabel}</text>
       </Box>
-    </Box>
+    </Box>}
 
     <Box component="figure" sx={{ m: 0, ...card }}>
-      <Typography component="figcaption" sx={{ px: 1, pt: .75, ...signalType.heading }}>
+      {!chartOnly && <Typography component="figcaption" sx={{ px: 1, pt: .75, ...signalType.heading }}>
         {phaseMode ? 'Signal strength over orbit' : 'Signal strength over time'}
-      </Typography>
-      {!phaseMode && <Box sx={{ px: 1, pt: .25, color: 'text.secondary', overflowWrap: 'anywhere' }}>
+      </Typography>}
+      {!phaseMode && !chartOnly && <Box sx={{ px: 1, pt: .25, color: 'text.secondary', overflowWrap: 'anywhere' }}>
         <Typography sx={signalType.body}>{formatTime(sweep.interval.start)} – {formatTime(sweep.interval.end)}</Typography>
         <Typography sx={signalType.secondary}>{sweep.interval.label}</Typography>
       </Box>}
@@ -221,10 +227,11 @@ export default function OrbitalSignalDiagram({ input, sweep, nameA, nameB, color
           <line x1={plot.left} x2={plot.right} y1={chartY(value)} y2={chartY(value)} stroke="#677f9e" strokeOpacity={.25} strokeWidth={1} />
           <text x={plot.left - 5} y={chartY(value) + 3} textAnchor="end" fill="#a8bad0" fontSize={12}>{value * 100}%</text>
         </g>)}
-        {[0, .25, .5, .75, 1].map(fraction => {
+        {(chartOnly && compact ? [0, .5, 1] : [0, .25, .5, .75, 1]).map(fraction => {
           const parameter = sweep.interval.start + fraction * parameterSpan
           const days = (parameter - sweep.interval.start) / calendarDayS
-          return <text key={fraction} x={chartX(parameter)} y={chartHeight - 8} textAnchor="middle" fill="#a8bad0" fontSize={12}>{phaseMode ? `${number.format(parameter)}°` : `${days >= 10_000 ? compactNumber.format(days) : number.format(days)}d`}</text>
+          const anchor = chartOnly && fraction === 0 ? 'start' : chartOnly && fraction === 1 ? 'end' : 'middle'
+          return <text key={fraction} x={chartX(parameter)} y={chartHeight - 8} textAnchor={anchor} fill="#a8bad0" fontSize={12}>{phaseMode ? `${number.format(parameter)}°` : `${days >= 10_000 ? compactNumber.format(days) : number.format(days)}d`}</text>
         })}
         <g clipPath={`url(#${prefix}-plot-clip)`}>
           {blockedIntervals.map((interval, index) => <rect key={index} x={chartX(interval.start)} y={plot.top} width={Math.max(0, chartX(interval.end) - chartX(interval.start))} height={plot.bottom - plot.top} fill="#dd939c" fillOpacity={.12} data-signal-occlusion-band="true" data-interval-start={interval.start} data-interval-end={interval.end} />)}

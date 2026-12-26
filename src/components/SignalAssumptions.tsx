@@ -32,6 +32,7 @@ export default function SignalAssumptions({ hasRelays, kerbalism, alignment, not
         <Typography><strong>Kerbalism transmission</strong></Typography>
         <Typography>Hop efficiency is raw hop strength raised to the damping exponent. Path efficiency is the weakest hop’s factor. Raw path strength is the product of all hop strengths.</Typography>
         <Typography>Each transmitter’s base rate is the geometric mean of its active external antenna rates, weighted by antenna count. Antenna speed scales that rate to the full-strength sender rate. Hop efficiency then reduces it. The slowest directional hop limits the relay path.</Typography>
+        <Typography>Science rates are directional estimates for the modeled link. A relay’s next link can be slower. Relay-chain estimates use the slowest modeled hop and do not validate throughput along the complete path home.</Typography>
         <Typography>The minimum rate raises positive rates only. Blocked links, out-of-range links, and internal-only antennas have zero throughput. Missing sender rate data remains unknown.</Typography>
       </>}
     </CommNetTopic>

@@ -32,6 +32,8 @@ describe('local named plans', () => {
     const signals = defaultSignals(catalog.bodies.filter(body => catalog.selectableBodyIds.includes(body.id)), home.id, null)
     const visited = { ...newPlan(pack), radio, relay, signals }
     expect(hasPlanChanges(visited, pack, row.state)).toBe(false)
+    signals.positionMode = 'date'
+    expect(hasPlanChanges(visited, pack, row.state)).toBe(false)
     const profile = relay.profiles.get(home.id)!
     profile.altitude = '123.456789012345'
     expect(hasPlanChanges(visited, pack, row.state)).toBe(false)

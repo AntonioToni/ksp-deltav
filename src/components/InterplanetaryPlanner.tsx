@@ -3,6 +3,7 @@ import { defaultSignals, numericDraft as numeric, defaultSignalLoadout as defaul
 import { selectPositionMode, selectSignalTime, signalInspectionTime } from '../planning/signalTime'
 import { usePlanningSlice } from '../planning/usePlanningSlice'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import {
   Alert, Box, Button, ListSubheader, MenuItem,
   IconButton, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography,
@@ -12,6 +13,7 @@ import AddRounded from '@mui/icons-material/AddRounded'
 import ArrowDownwardRounded from '@mui/icons-material/ArrowDownwardRounded'
 import ArrowUpwardRounded from '@mui/icons-material/ArrowUpwardRounded'
 import CloseRounded from '@mui/icons-material/CloseRounded'
+import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded'
 import SwapHorizRounded from '@mui/icons-material/SwapHorizRounded'
 import { phoneSheet } from '../responsive'
 import { interplanetarySources } from '../data/interplanetary'
@@ -23,9 +25,9 @@ import CommNetBodySelect from './CommNetBodySelect'
 import { getRadioProfile, radioProfileOptions, type RadioProfileId } from '../data/radioProfiles'
 import { getKerbalismRadioProfileId } from '../data/kerbalism'
 import { calculateAntennaArray } from '../utils/antennaArray'
-import { calculateOrbitalSignal, sampleOrbitalSignals, supportsIndependentOrbitalPositions } from '../utils/orbitalSignals'
+import { calculateOrbitalSignal, sampleOrbitalSignals, signalPathPeriods, supportsIndependentOrbitalPositions } from '../utils/orbitalSignals'
 import { applyOrbitalOverrides } from '../utils/orbitalOverrides'
-import { utToGameDate } from '../utils/gameTime'
+import { EARTH_DAY_SECONDS, KERBIN_DAY_SECONDS, utToGameDate } from '../utils/gameTime'
 import { normalizeDegrees } from '../utils/orbitalGeometry'
 import type { OrbitalBody, OrbitalSignalInput, OrbitalSignalResult, OrbitalSignalSample } from '../types/orbital'
 import { resolveSignalEndpointPower } from '../utils/signalEndpoint'
@@ -47,12 +49,21 @@ import { scheduleOrbitalEnvelope, scheduleOrbitalSampling, type OrbitalEnvelope 
 import { MAX_KERBALISM_RATE_BITS_PER_SECOND } from '../utils/kerbalismBitrate'
 import { DsnModifierWarning } from './DsnModifierControls'
 import SignalPathEnvelope, { PathHopRanges } from './SignalPathEnvelope'
+import SignalPathComparison from './SignalPathComparison'
 import HierarchicalSignalBounds from './HierarchicalSignalBounds'
 import { boundOrbitalSeparation, hierarchySweepOrbits } from '../utils/hierarchicalSignals'
-import SignalPathSimulation from './SignalPathSimulation'
+import SignalPathSimulation, { SignalPathChart, SignalPathCurrent } from './SignalPathSimulation'
+import type SignalsLayout from './signals/SignalsLayout'
+import type { SignalsView } from './signals/SignalsLayout'
+import type SignalOrbitMap from './signals/SignalOrbitMap'
+import SignalInspectionBar from './signals/SignalInspectionBar'
+import { signalDateWindow, type SignalWindowPreset } from './signals/signalDateWindow'
+import { useSignalPathInspection } from './signals/useSignalPathInspection'
+import { bodyNodePositions, selectedPathLinks, type SignalChainNode, type SignalOrbitScene } from './signals/signalOrbitScene'
 import SignalAssumptions from './SignalAssumptions'
 import { buildPathEnvelope, preparePathEnvelope, type PathEnvelope } from '../utils/orbitalPathEnvelope'
 import { MAX_SIGNAL_RELAYS, preparePathRadio, type PathSelectionMode } from '../utils/signalPath'
+import { pathPercent, pathRate } from '../utils/formatPathMetrics'
 
 interface InterplanetaryPlannerProps {
   store: PlanningStore
@@ -62,6 +73,7 @@ interface InterplanetaryPlannerProps {
   onOpenAdvanced: () => void
   system: PlanetarySystem
   initialBodyId: string | null
+  workspace?: { compact: boolean; Layout: typeof SignalsLayout; Map: typeof SignalOrbitMap; modeControl: ReactNode }
 }
 
 type Endpoint = 'a' | 'b' | number
@@ -76,18 +88,18 @@ const distance = (value: number): string => {
 }
 const strength = (value: number) => value > 0 && value < .0001 ? '<0.01%' : `${percent.format(value * 100)}%`
 
-function Metric({ label, value, testId, color, secondary, description, rateText, rateTestId, availabilityText }: { label: string; value: string; testId: string; color?: string; secondary?: { label: string; value: string; testId: string }; description?: string; rateText?: string; rateTestId?: string; availabilityText?: string }) {
+function Metric({ label, value, testId, color, secondary, description, rateText, rateTestId, availabilityText, keepTogether }: { keepTogether?: boolean; label: string; value: string; testId: string; color?: string; secondary?: { label: string; value: string; testId: string }; description?: string; rateText?: string; rateTestId?: string; availabilityText?: string }) {
   // A portaled tooltip can outlive its visible anchor while the dialog scrolls.
   return <Tooltip title={description ? <span>{description}</span> : ''} describeChild slotProps={{ popper: { popperOptions: { strategy: 'fixed' } } }}><Box sx={signalResultSurface}>
     <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.3 }}>{label}</Typography>
-    <Typography component="output" data-testid={testId} aria-description={description} sx={{ ...signalType.result, display: 'block', color: color ?? 'text.primary' }}>{value}</Typography>
+    <Typography component="output" data-testid={testId} aria-description={description} sx={{ ...signalType.result, display: 'block', color: color ?? 'text.primary', whiteSpace: keepTogether ? 'nowrap' : undefined }}>{value}</Typography>
     {secondary && <Typography sx={{ mt: .5, fontSize: 12, color: 'text.secondary', lineHeight: 1.3 }}>{secondary.label} <Box component="output" data-testid={secondary.testId} aria-description="Kerbalism factor applied to science rate, separate from raw CommNet signal strength." sx={{ color: 'text.primary', fontVariantNumeric: 'tabular-nums' }}>{secondary.value}</Box></Typography>}
     {rateText !== undefined && <Typography sx={{ mt: .5, fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>Potential science rate <Box component="output" data-testid={rateTestId} sx={{ color: 'primary.main', fontVariantNumeric: 'tabular-nums' }}>{rateText}</Box></Typography>}
     {availabilityText && <Typography sx={{ mt: .5, fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>{availabilityText}</Typography>}
   </Box></Tooltip>
 }
 
-export default function InterplanetaryPlanner({ store, active, plannerOpen, mode, onOpenAdvanced, system, initialBodyId }: InterplanetaryPlannerProps) {
+export default function InterplanetaryPlanner({ store, active, plannerOpen, mode, onOpenAdvanced: openAdvanced, system, initialBodyId, workspace }: InterplanetaryPlannerProps) {
   const advanced = mode === 'advanced'
   const { pack, catalog, bodySystems, signalBodies: candidates } = system
   const configuration = useRadioConfiguration(store, system, 'visit')
@@ -97,8 +109,9 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
     antennaSpeed, minimumBitsPerSecond, rangeMultiplier: numericRange, advancedRadioSettingsActive } = configuration.effective
   const firstA = candidates.find(body => body.id === pack.transferHubBodyId) ?? candidates[0]
   const hasReferenceOrbits = candidates.some(body => body.orbit?.semiMajorAxisM)
-  const [signals, fields, updateSignals] = usePlanningSlice(store, 'signals', () => defaultSignals(candidates, pack.transferHubBodyId, initialBodyId))
-  const { geometry, aId, bId, manual, manualDistance, alignment, relays, relayLoadouts, pathMode, phase,
+  const [signals, fields, updateSignals] = usePlanningSlice(store, 'signals', () =>
+    defaultSignals(candidates, pack.transferHubBodyId, initialBodyId, workspace ? 'date' : 'phase'))
+  const { geometry, aId, bId, manual, manualDistance, alignment: savedAlignment, relays, relayLoadouts, pathMode, phase,
     pathPhaseAnchor, ut, calendarDraft, referenceUT, referenceAngle, positionBDraft, sweepBodyId,
     fixedAngles, orbitalDrafts, occlusionFactor, savedADraft, savedBDraft, receivingEndpoint } = signals
   const { geometry: setGeometry, aId: setAId, bId: setBId, manual: setManual, manualDistance: setManualDistance,
@@ -110,6 +123,20 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
   const [simulate, setSimulate] = useState(false)
   const [customEdit, setCustomEdit] = useState<{ endpoint: Endpoint; power: string; rate: string } | null>(null)
   const [scope, setScope] = useState(-1)
+  const [view, setView] = useState<SignalsView>('analysis')
+  function onOpenAdvanced() {
+    openAdvanced()
+    if (workspace) setView('setup')
+  }
+  const [plot, setPlot] = useState<'positions' | 'range'>('positions')
+  const [summaryHost, setSummaryHost] = useState<HTMLDivElement | null>(null)
+  const [nodeSelection, setNodeSelection] = useState<string | null>(null)
+  const [hopSelection, setHopSelection] = useState<string | null>(null)
+  const [manualInspection, setManualInspection] = useState(0)
+  const [cursor, setCursor] = useState<{ key: string; value: number } | null>(null)
+  const [alignmentCursor, setAlignmentCursor] = useState<{ key: string; value: number } | null>(null)
+  const [dateWindow, setDateWindow] = useState<{ key: string; size: SignalWindowPreset; anchor: number }>()
+  const [relayEditor, setRelayEditor] = useState<{ id: number; session: number }>()
   const [linksExpanded, setLinksExpanded] = useState<boolean | null>(null)
   const hasRelays = relays.length > 0
   // The endpoint slot that anchors a shared-parent path phase when the chain is created.
@@ -128,7 +155,7 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
     ?? overridden.bodies.find(body => body.id === bOptions[0]?.id)
   const reference = geometry === 'actual' || geometry === 'reference'
   const manualLink = geometry === 'manual-distance'
-  const { effectivePositionMode, selectedUT, sweepUT } = useMemo(() => signalInspectionTime(signals), [signals])
+  const { effectivePositionMode, selectedUT: savedUT, sweepUT } = useMemo(() => signalInspectionTime(signals), [signals])
   const arrayA = aDraft.array ? calculateAntennaArray(aDraft.array, 'client', radio.vesselAntennas) : null
   const arrayB = bDraft.array ? calculateAntennaArray(bDraft.array, 'client', radio.vesselAntennas) : null
   const endpointA = resolveSignalEndpointPower(aDraft, receivingEndpoint === 'a' ? 'receiver' : 'sender', radio.vesselAntennas, dsnLevels)
@@ -149,14 +176,51 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
   const senderId = receivingEndpoint === 'a' ? selectedBId : selectedAId
   const receiverId = receivingEndpoint === 'a' ? selectedAId : selectedBId
   const pathIds = useMemo(() => [senderId, ...relays.map(relay => relay.bodyId), receiverId], [senderId, relays, receiverId])
+  // Authored node identity stays stable if a relay changes body or order.
+  const chainIds = [receivingEndpoint === 'a' ? 'b' : 'a', ...relays.map(relay => 'relay:' + relay.id), receivingEndpoint]
+  const adjacentIds = chainIds.slice(1).map((id, index) => chainIds[index] + '/' + id)
+  const selectedNode = nodeSelection && chainIds.includes(nodeSelection) ? nodeSelection : null
+  const hopScope = workspace ? adjacentIds.indexOf(hopSelection ?? '') : scope
+  const relatedHops = selectedNode === null ? [] : [chainIds.indexOf(selectedNode) - 1, chainIds.indexOf(selectedNode)]
+  const planSession = store.getSession()
+  const inspectionKey = JSON.stringify([planSession, pack.id, pathIds, geometry, effectivePositionMode, ut, referenceUT, sweepUT,
+    pathMode, radioId, numericRange, dampingExponent, occlusionFactor,
+    phase, positionBDraft, referenceAngle, sweepBodyId, [...fixedAngles], [...orbitalDrafts]])
+  const cursorKey = effectivePositionMode === 'date' ? JSON.stringify([planSession, pack.id, geometry, ut, sweepUT]) : inspectionKey
+  const transient = workspace && cursor?.key === cursorKey ? cursor.value : undefined
+  const selectedUT = effectivePositionMode === 'date' ? transient ?? savedUT : savedUT
+  const selectedPhase = effectivePositionMode === 'phase' ? transient ?? phase : phase
+  const alignmentKey = JSON.stringify([planSession, pack.id, pathIds, geometry, savedAlignment])
+  const alignment = workspace && alignmentCursor?.key === alignmentKey ? alignmentCursor.value : savedAlignment
+  function inspectAlignment(value: number) {
+    if (workspace) setAlignmentCursor({ key: alignmentKey, value })
+    else setAlignment(value)
+  }
+  function inspectPosition(value: number) {
+    if (Number.isFinite(value)) setCursor({ key: cursorKey, value })
+  }
+  function seekPosition(value: number) {
+    setManualInspection(previous => previous + 1)
+    inspectPosition(value)
+  }
+  function selectNode(id: string) {
+    setNodeSelection(previous => previous === id ? null : id)
+    setHopSelection(null)
+  }
+  function selectHop(index: number) {
+    const id = adjacentIds[index] ?? 'direct'
+    setHopSelection(previous => previous === id ? null : id)
+    setNodeSelection(null)
+  }
   const sweepOrbits = useMemo(() => reference
     ? hierarchySweepOrbits(bodies, hasRelays ? pathIds : [selectedAId, selectedBId]) : [],
   [reference, bodies, hasRelays, pathIds, selectedAId, selectedBId])
   const sweepOrbit = sweepOrbits.find(orbit => orbit.id === sweepBodyId) ?? sweepOrbits[0]
+  const activeSweepId = sweepOrbit?.id
   const fixedTrueAnomaliesDeg = useMemo(() => Object.fromEntries(sweepOrbits.flatMap(({ id }) => {
     const angle = fixedAngles.get(id)
-    return id !== sweepOrbit?.id && angle !== undefined && angle.trim() !== '' ? [[id, numeric(angle)]] : []
-  })), [sweepOrbits, sweepOrbit, fixedAngles])
+    return id !== activeSweepId && angle !== undefined && angle.trim() !== '' ? [[id, numeric(angle)]] : []
+  })), [sweepOrbits, activeSweepId, fixedAngles])
   const powerA = endpointA.status === 'success' ? Number(endpointA.power) : NaN
   const powerB = endpointB.status === 'success' ? Number(endpointB.power) : NaN
   const numericOcclusion = numeric(occlusionFactor)
@@ -166,22 +230,53 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
   // the user selected when 0° and 360° describe the same point.
   const wrappedReference = normalizeDegrees(numericReference)
   const positionB = positionBDraft ?? String(wrappedReference ? normalizeDegrees(wrappedReference + phase) : phase)
-  const referenceAnomaly = effectivePositionMode === 'date' || sweepOrbit ? 0 : numericReference
+  const referenceAnomaly = effectivePositionMode === 'date' || activeSweepId !== undefined ? 0 : Number(numericReference)
+  const datedWorkspace = !!workspace && effectivePositionMode === 'date'
+  const periods = useMemo(() => datedWorkspace ? signalPathPeriods(bodies, pathIds) : null, [datedWorkspace, bodies, pathIds])
+  const windowKey = JSON.stringify([planSession, pack.id])
+  const preference = dateWindow?.key === windowKey ? dateWindow : undefined
+  const windowSize = preference && (preference.size !== 'orbit' || periods)
+    ? preference.size : periods ? 'orbit' : 'year'
+  const anchor = preference?.anchor ?? sweepUT
+  const calendar = catalog.calendar
+  const interval = useMemo(() => {
+    if (!datedWorkspace) return undefined
+    const span = signalDateWindow(calendar, windowSize, anchor, periods)
+    if (Number.isFinite(savedUT) && (savedUT < span.start || savedUT > span.end) && !Number.isFinite(preference?.anchor)) {
+      return signalDateWindow(calendar, windowSize, savedUT, periods)
+    }
+    return span
+  }, [datedWorkspace, calendar, windowSize, anchor, periods, savedUT, preference?.anchor])
   const numericDistance = numeric(manualDistance) * 1e9
   const baseInput = useMemo(() => ({
     bodies, bodyAId: selectedAId, bodyBId: selectedBId,
     geometry: geometry === 'reference' || geometry === 'manual' ? 'circular' as const : geometry,
-    referenceTrueAnomalyDeg: referenceAnomaly, sweepBodyId: sweepOrbit?.id, fixedTrueAnomaliesDeg, distanceM: numericDistance,
+    referenceTrueAnomalyDeg: referenceAnomaly, sweepBodyId: activeSweepId, fixedTrueAnomaliesDeg, distanceM: numericDistance,
     powerA, powerB, rangeMultiplier: numericRange, occlusionFactor: geometry === 'manual-distance' ? 1 : numericOcclusion, dampingExponent,
-  }), [bodies, selectedAId, selectedBId, geometry, referenceAnomaly, sweepOrbit, fixedTrueAnomaliesDeg, numericDistance, powerA, powerB, numericRange, numericOcclusion, dampingExponent])
-  const inputPhase = independentOrbitalPositions && effectivePositionMode === 'phase' && !Number.isFinite(numeric(positionB)) ? NaN : phase
-  const input: OrbitalSignalInput = { ...baseInput, positionMode: effectivePositionMode, phaseDeg: inputPhase, utS: selectedUT }
-  const sweepInput = useMemo<OrbitalSignalInput>(() => ({ ...baseInput, positionMode: effectivePositionMode, phaseDeg: 0, utS: sweepUT }), [baseInput, effectivePositionMode, sweepUT])
+  }), [bodies, selectedAId, selectedBId, geometry, referenceAnomaly, activeSweepId, fixedTrueAnomaliesDeg, numericDistance, powerA, powerB, numericRange, numericOcclusion, dampingExponent])
+  const inputPhase = independentOrbitalPositions && effectivePositionMode === 'phase' && !Number.isFinite(numeric(positionB)) ? NaN : selectedPhase
+  const input = useMemo<OrbitalSignalInput>(() => ({ ...baseInput, positionMode: effectivePositionMode, phaseDeg: inputPhase, utS: selectedUT }),
+    [baseInput, effectivePositionMode, inputPhase, selectedUT])
+  const sweepInput = useMemo<OrbitalSignalInput>(() => ({
+    ...baseInput, positionMode: effectivePositionMode, phaseDeg: 0, utS: interval?.start ?? sweepUT, dateInterval: interval,
+  }), [baseInput, effectivePositionMode, sweepUT, interval])
   // Moving B or navigating the graph changes the selected marker without
   // rebuilding the sweep. Moving A changes the sweep's reference position.
-  const showSimulation = active && advanced && simulate && !manualLink && !hasRelays
-  const sweepResult = useMemo(() => showSimulation ? sampleOrbitalSignals(sweepInput) : null, [sweepInput, showSimulation])
-  const calculated = showSimulation || manualLink && !hasRelays ? calculateOrbitalSignal(input) : null
+  const showSimulation = active && (workspace || advanced && simulate) && !manualLink && !hasRelays
+  const legacySweep = useMemo(() => showSimulation && !workspace ? sampleOrbitalSignals(sweepInput) : null, [sweepInput, showSimulation, workspace])
+  const [workspaceSweep, setWorkspaceSweep] = useState<{ input: OrbitalSignalInput; result: ReturnType<typeof sampleOrbitalSignals> }>()
+  const scheduleSweep = !!workspace && showSimulation
+  useEffect(() => {
+    if (!scheduleSweep) return
+    function* sweepWork() {
+      yield
+      return sampleOrbitalSignals(sweepInput)
+    }
+    return scheduleOrbitalSampling(sweepWork(), result => setWorkspaceSweep({ input: sweepInput, result }))
+  }, [scheduleSweep, sweepInput])
+  const sweepResult = workspace ? (workspaceSweep?.input === sweepInput ? workspaceSweep.result : null) : legacySweep
+  const calculated = useMemo(() => showSimulation || manualLink && !hasRelays ? calculateOrbitalSignal(input) : null,
+    [showSimulation, manualLink, hasRelays, input])
   const radioCheck = calculateOrbitalSignal({ ...input, geometry: 'manual-distance', distanceM: 0 })
   const circularEnvelope = geometry === 'reference' || geometry === 'manual'
   const envelopeInputs = useMemo(() => manualLink || hasRelays ? null : [bodies, selectedAId, selectedBId, circularEnvelope] as const,
@@ -338,12 +433,21 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
     ? success.linkStatus === 'out-of-range' ? 'Out of antenna range · blocking unknown' : 'Within antenna range · blocking unknown'
     : ({ available: 'Link available', marginal: 'Link at boundary', blocked: `Blocked by ${blockers(success.blockingBodyIds) || names.center}`, 'out-of-range': 'Out of antenna range' } as const)[success.linkStatus] : ''
   const editingDraft = editingArray !== null ? draftFor(editingArray) : defaultLoadout
-  const changeTime = (ut: string) => updateSignals(previous => selectSignalTime(previous, ut, 'edit'))
+  const changeTime = (ut: string) => {
+    setCursor(null)
+    updateSignals(previous => selectSignalTime(previous, ut, 'edit'))
+  }
   const navigateTime = (ut: string) => updateSignals(previous => selectSignalTime(previous, ut, 'navigate'))
+  function applyDate(value: number, draft: string) {
+    const outside = !interval || value < interval.start || value > interval.end
+    if (outside) setDateWindow({ key: windowKey, size: windowSize, anchor: value })
+    setCursor(null)
+    if (draft !== ut || calendarDraft) updateSignals(previous => selectSignalTime(previous, draft, outside ? 'edit' : 'navigate'))
+  }
   function formatGameTime(value: number) {
     const date = utToGameDate(value, catalog.calendar)
     if (!date) return `UT ${format.format(value)} s`
-    return `Y${date.year} D${date.day} ${String(date.hour).padStart(2, '0')}:${String(date.minute).padStart(2, '0')}`
+    return `Y${date.year} D${date.day} ${String(date.hour).padStart(2, '0')}:${String(date.minute).padStart(2, '0')}${workspace ? ':' + String(Math.floor(date.second)).padStart(2, '0') : ''}`
   }
   function potentialRate(sample: OrbitalSignalSample) {
     if (!senderBaseRate || senderBaseRate.status !== 'success') return ratePlaceholder
@@ -360,12 +464,16 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
         : sample.localVisibilityUnknown ? 'Within modelled antenna range · local visibility unknown' : undefined
   }
   function choosePhase(value: number) {
+    setCursor(null)
     setPositionBDraft(null)
     setPhase(value)
   }
+  const inspectedPositionB = transient !== undefined && effectivePositionMode === 'phase'
+    ? String(normalizeDegrees(Number(referenceAngle) + selectedPhase)) : positionB
   function changeOrbitalPosition(endpoint: 'a' | 'b', value: string) {
     const first = endpoint === 'a' ? value : referenceAngle
-    const second = endpoint === 'b' ? value : positionB
+    const second = endpoint === 'b' ? value : inspectedPositionB
+    setCursor(null)
     if (endpoint === 'a') setReferenceAngle(value)
     setPositionBDraft(second)
     const a = numeric(first), b = numeric(second)
@@ -374,9 +482,14 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
       setPhase(difference === 0 && b === 360 && a === 0 ? 360 : normalizeDegrees(difference))
     }
   }
-  const phaseControl = !manualLink && <SignalPositionControls mode={effectivePositionMode}
-    onModeChange={value => updateSignals(previous => selectPositionMode(previous, value))}
-    phase={phase} onPhaseChange={choosePhase} ut={ut} onUTChange={changeTime} onNavigateUT={navigateTime}
+  function changeInspectionMode(value: 'phase' | 'date') {
+    setCursor(null)
+    updateSignals(previous => selectPositionMode(previous, value))
+  }
+  const phaseControl = !manualLink && <SignalPositionControls mode={effectivePositionMode} hideModeSwitch={!!workspace}
+    onModeChange={changeInspectionMode}
+    phase={selectedPhase} onPhaseChange={choosePhase} ut={transient !== undefined && effectivePositionMode === 'date' ? String(selectedUT) : ut}
+    onUTChange={changeTime} onNavigateUT={workspace ? value => seekPosition(Number(value)) : navigateTime}
     referenceUT={referenceUT} onReferenceUTChange={setReferenceUT}
     calendar={catalog.calendar} calendarDraft={calendarDraft} onCalendarChange={(draft, result) => {
       if (result.status === 'success') changeTime(String(result.utS))
@@ -384,7 +497,7 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
     }}
     referenceAngle={referenceAngle}
     onReferenceAngleChange={value => { setPositionBDraft(null); setReferenceAngle(value) }}
-    orbitalPositions={independentOrbitalPositions ? { nameA: names.a, nameB: names.b, positionB, onChange: changeOrbitalPosition } : undefined}
+    orbitalPositions={independentOrbitalPositions ? { nameA: names.a, nameB: names.b, positionB: inspectedPositionB, onChange: changeOrbitalPosition } : undefined}
     sweep={sweep} path={hasRelays} pathReferenceName={hasRelays ? names[pathPhaseAnchor] : undefined}
     hierarchy={sweepOrbit ? { options: sweepOrbits, selected: sweepOrbit.id, onSelect: setSweepBodyId, angles: fixedAngles,
       onAngle: (id, value) => setFixedAngles(previous => new Map(previous).set(id, value)) } : undefined} circular={geometry === 'reference' || geometry === 'manual'} manualOrbits={geometry === 'manual'} />
@@ -399,7 +512,7 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
   }
 
   const signalResults = useRef<HTMLDivElement>(null)
-  const endpointGrid = { display: 'grid', gridTemplateColumns: reference ? 'minmax(0, 1fr) minmax(0, 1fr)' : 'minmax(0, 1fr)', gap: 1 } as const
+  const endpointGrid = { display: 'grid', gridTemplateColumns: reference && !workspace ? 'minmax(0, 1fr) minmax(0, 1fr)' : 'minmax(0, 1fr)', gap: 1 } as const
   const maximumRangeM = radioCheck.status === 'success' ? radioCheck.maximumRangeM : null
   const validOcclusion = Number.isFinite(numericOcclusion) && numericOcclusion > 0 && numericOcclusion <= 1
   const planningError = geometryErrors[0] ?? (!manualLink && !validOcclusion ? 'Occlusion factor must be greater than 0 and no more than 1.' : undefined)
@@ -418,6 +531,9 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
     [hasRelays, reference, bodies, pathIds, circularEnvelope])
   const pathError = !reference ? 'Manual orbits and exact distance specify two endpoints. Choose Actual or Circular reference orbits to evaluate the relay path.'
     : pathRadio?.status === 'invalid' ? pathRadio.message : planningError
+  const pathInspection = useSignalPathInspection({ input, pathIds, phaseReferenceBodyId, mode: pathMode, dateWindowUT: sweepUT, dateInterval: interval,
+    radio: active && hasRelays && (workspace || advanced && simulate) && pathRadio?.status === 'success' &&
+      !pathError && calendarErrors.length === 0 ? pathRadio : null })
   const pathValid = !pathError
   const pathInput = useMemo(() => pathGeometry && pathRadio?.status === 'success' && pathValid
     ? { geometry: pathGeometry, radio: pathRadio, occlusion: numericOcclusion } : null, [pathGeometry, pathRadio, pathValid, numericOcclusion])
@@ -445,15 +561,16 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
   const alignmentLabel = !hasRelays && receivingEndpoint === 'a' ? 'transmitter minus receiver projected longitude' : 'receiver minus transmitter projected longitude'
 
   function addRelay() {
+    if (relays.length >= MAX_SIGNAL_RELAYS) return
     const parent = bodies.find(body => body.id === senderId)?.parentBodyId
     const unused = candidates.filter(body => !pathIds.includes(body.id))
     const body = unused.find(body => body.parentBodyId === parent && ['stock:duna', 'rss:mars'].includes(body.id))
       ?? unused.find(body => body.parentBodyId === parent) ?? unused[0] ?? candidates.find(body => body.id !== receiverId)
     if (!body) return
+    const used = new Set(relays.map(relay => relay.id))
+    const id = Array.from({ length: MAX_SIGNAL_RELAYS }, (_, index) => index + 1).find(id => !used.has(id))!
     updateSignals(previous => {
       if (previous.relays.length >= MAX_SIGNAL_RELAYS) return previous
-      const used = new Set(previous.relays.map(relay => relay.id))
-      const id = Array.from({ length: MAX_SIGNAL_RELAYS }, (_, index) => index + 1).find(id => !used.has(id))!
       return {
         ...previous, relays: [...previous.relays, { id, bodyId: body.id }],
         ...(previous.relays.length ? {} : {
@@ -462,6 +579,7 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
         }),
       }
     })
+    if (workspace) setRelayEditor({ id, session: planSession })
     setScope(-1)
   }
 
@@ -475,6 +593,9 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
   }
 
   function removeRelay(id: number) {
+    if (relayEditor?.id === id) setRelayEditor(undefined)
+    if (nodeSelection === 'relay:' + id) setNodeSelection(null)
+    setHopSelection(null)
     updateSignals(previous => {
       const remainingLoadouts = new Map(previous.relayLoadouts)
       remainingLoadouts.delete(id)
@@ -505,31 +626,58 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
   </Tooltip>
   const linkActions = {
     alignItems: 'center', justifyContent: 'center', gap: signalGap.xs,
-    '&::before, &::after': { content: '""', height: '1px', bgcolor: 'divider', flex: 1 },
+    ...(!workspace && { '&::before, &::after': { content: '""', height: '1px', bgcolor: 'divider', flex: 1 } }),
   } as const
   const relayAction = { width: 32, height: 32, [phoneSheet]: { width: 44, height: 44 } } as const
   const relayControls = <Stack spacing={.65}>
-    {relays.map((relay, index) => <Box key={relay.id} data-testid="signal-relay-node" sx={{ borderTop: '1px solid', borderColor: 'divider', pt: signalGap.sm }}>
-      <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: .5, mb: .5 }}>
-        <Typography sx={{ ...signalType.body, fontWeight: 700 }}>Relay {index + 1}</Typography>
-        <Stack direction="row">
-          {relays.length > 1 && <>
-            <IconButton size="small" aria-label={`Move relay ${index + 1} up`} disabled={index === 0} onClick={() => moveRelay(index, -1)} sx={relayAction}><ArrowUpwardRounded fontSize="small" /></IconButton>
-            <IconButton size="small" aria-label={`Move relay ${index + 1} down`} disabled={index === relays.length - 1} onClick={() => moveRelay(index, 1)} sx={relayAction}><ArrowDownwardRounded fontSize="small" /></IconButton>
-          </>}
-          <IconButton size="small" aria-label={`Remove relay ${index + 1}`} onClick={() => removeRelay(relay.id)} sx={relayAction}><CloseRounded fontSize="small" /></IconButton>
-        </Stack>
+    {relays.map((relay, index) => {
+      const selected = selectedNode === 'relay:' + relay.id
+      const expanded = !workspace || (relayEditor?.session === planSession && relayEditor.id === relay.id)
+      const draft = draftFor(relay.id)
+      const antenna = draft.selection === 'array' ? 'Antenna array' : draft.selection === 'custom' ? 'Custom antenna'
+        : allAntennas.find(antenna => antenna.id === draft.selection)?.name ?? draft.selection
+      const editorId = 'signal-relay-editor-' + relay.id
+      const actions = <Stack direction="row" sx={{ justifyContent: 'flex-end' }}>
+        {relays.length > 1 && <>
+          <IconButton size="small" aria-label={`Move relay ${index + 1} up`} disabled={index === 0} onClick={() => moveRelay(index, -1)} sx={relayAction}><ArrowUpwardRounded fontSize="small" /></IconButton>
+          <IconButton size="small" aria-label={`Move relay ${index + 1} down`} disabled={index === relays.length - 1} onClick={() => moveRelay(index, 1)} sx={relayAction}><ArrowDownwardRounded fontSize="small" /></IconButton>
+        </>}
+        <IconButton size="small" aria-label={`Remove relay ${index + 1}`} onClick={() => removeRelay(relay.id)} sx={relayAction}><CloseRounded fontSize="small" /></IconButton>
       </Stack>
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: .75 }}>
-        <CommNetBodySelect packId={pack.id} systems={bodySystems} eligibleBodies={candidates}
-          label="Body" accessibleLabel={`Relay ${index + 1} body`} value={candidates.some(body => body.id === relay.bodyId) ? relay.bodyId : ''}
-          onChange={bodyId => {
-            setRelays(previous => previous.map(item => item.id === relay.id ? { ...item, bodyId } : item))
-            setScope(-1)
-          }} />
-        {endpointFields(relay.id)}
+      return <Box key={relay.id} data-testid="signal-relay-node" sx={{ borderTop: workspace ? 0 : '1px solid', borderColor: 'divider',
+        pt: workspace ? 0 : signalGap.sm,
+        ...(workspace && { borderLeft: '2px solid', borderLeftColor: selectedNode === 'relay:' + relay.id ? 'primary.light' : 'divider', pl: 1 }) }}>
+        <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: .5, mb: workspace ? 0 : .5 }}>
+          {workspace ? <Button aria-pressed={selected}
+            aria-label={`Select relay ${index + 1}`} aria-description={`${nameFor(relay.bodyId)} · ${antenna}`} onClick={() => selectNode('relay:' + relay.id)}
+            sx={{ ...signalAction, flex: 1, justifyContent: 'start', minWidth: 0, textAlign: 'left', px: .5,
+              '&[aria-pressed="true"]': { bgcolor: 'action.selected' } }}>
+            <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+              <Typography sx={{ ...signalType.body, fontWeight: 700 }}>Relay {index + 1} · {nameFor(relay.bodyId)}</Typography>
+              <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>{antenna}</Typography>
+            </Box>
+          </Button>
+            : <Typography sx={{ ...signalType.body, fontWeight: 700 }}>Relay {index + 1}</Typography>}
+          {workspace && <IconButton size="small" aria-label={`Edit relay ${index + 1}`} aria-expanded={expanded} aria-controls={editorId}
+            onClick={() => setRelayEditor(expanded ? undefined : { id: relay.id, session: planSession })} sx={relayAction}>
+            <ExpandMoreRounded fontSize="small" sx={{ transform: expanded ? 'rotate(180deg)' : undefined }} />
+          </IconButton>}
+          {!workspace && actions}
+        </Stack>
+        <Box id={workspace ? editorId : undefined} hidden={!expanded}>
+          {workspace && actions}
+          <Box sx={{ display: 'grid', gridTemplateColumns: workspace ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))', gap: .75 }}>
+            <CommNetBodySelect packId={pack.id} systems={bodySystems} eligibleBodies={candidates}
+              label="Body" accessibleLabel={`Relay ${index + 1} body`} value={candidates.some(body => body.id === relay.bodyId) ? relay.bodyId : ''}
+              onChange={bodyId => {
+                setRelays(previous => previous.map(item => item.id === relay.id ? { ...item, bodyId } : item))
+                setScope(-1)
+              }} />
+            {endpointFields(relay.id)}
+          </Box>
+        </Box>
       </Box>
-    </Box>)}
+    })}
     <Stack direction="row" sx={linkActions}>
       <Tooltip title={canReverse ? 'Swap transmitter and receiver and reverse relay order.' : 'Requires two vessels and a relay-capable transmitter.'}>
         <Box component="span" sx={{ minWidth: 0 }}><Button size="small" disabled={!canReverse} onClick={reversePath} startIcon={<SwapHorizRounded />} sx={signalAction}>{senderIsDsn ? 'Make DSN the receiver' : 'Reverse route'}</Button></Box>
@@ -555,207 +703,222 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
     <span>{label}</span><Box component="span" sx={{ textAlign: 'right', color: 'text.primary', fontWeight: 500, overflowWrap: 'anywhere' }}>{value}</Box>
   </Stack>
 
+  const sampledBlockages = useMemo(() => {
+    const events: { start: number; end: number }[] = []
+    let current: (typeof events)[number] | undefined
+    if (sweepResult?.status === 'success') for (const sample of sweepResult.samples) {
+      if (!sample.occluded) current = undefined
+      else if (current) current.end = sample.parameter
+      else {
+        current = { start: sample.parameter, end: sample.parameter }
+        events.push(current)
+      }
+    }
+    return events
+  }, [sweepResult])
+
   const specificPerformance = success ? <>
-    <Typography role="status" data-testid="signal-link-status" sx={{ fontSize: 12, fontWeight: 500, color: success.localVisibilityUnknown && success.linkStatus === 'available' ? 'warning.light' : colors[success.linkStatus] }}>{status}</Typography>
-    <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: .75 }}>
-      <Metric label={advanced ? 'Separation' : 'Separation at selected positions'} value={distance(success.distanceM)} testId="signal-distance" />
+    <Typography role="status" data-testid="signal-link-status" sx={{ fontSize: workspace ? 13 : 12, fontWeight: 500, color: success.localVisibilityUnknown && success.linkStatus === 'available' ? 'warning.light' : colors[success.linkStatus] }}>{status}</Typography>
+    <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: .75,
+      ...(workspace && { '& > :first-of-type': { order: 1 } }),
+    }}>
+      <Metric label={workspace ? 'Distance' : advanced ? 'Separation' : 'Separation at selected positions'} value={distance(success.distanceM)} testId="signal-distance" />
       <Metric label={advanced && success.occluded ? 'Actual signal strength' : 'Signal strength'} value={strength(success.signalStrength)} testId="signal-strength" color={colors[success.linkStatus]} description={manualLink ? 'Distance-based CommNet strength; body blocking cannot be determined from distance alone.' : 'Raw CommNet signal strength for the selected 3D positions, including blocking by bodies with known positions. Kerbalism damping does not change this value.'}
         secondary={radio.kerbalism ? { label: 'Transmission efficiency', value: strength(success.dampedStrength), testId: 'signal-transmission-efficiency' } : undefined} />
     </Box>
     {radio.kerbalism && <>
-      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: .75 }}>
-        <Metric label={`${success.localVisibilityUnknown ? 'Potential science rate' : 'Science rate'} · ${scienceDirection}`} value={rate ? formatScienceRateBitsPerSecond(rate.rateBitsPerSecond) : ratePlaceholder} testId="signal-science-rate" color="primary.main" description="Science transmitted per second on this hop, after Antenna speed, transmission efficiency, and any configured minimum. Displayed in decimal bytes per second." />
+      <Box sx={{ display: 'grid', gridTemplateColumns: workspace ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))', gap: .75 }}>
+        <Metric keepTogether={!!workspace && !!rate} label={`${success.localVisibilityUnknown ? 'Potential science rate' : 'Science rate'} · ${scienceDirection}`} value={rate ? formatScienceRateBitsPerSecond(rate.rateBitsPerSecond, workspace ? 2 : 3) : ratePlaceholder} testId="signal-science-rate" color="primary.main" description="Science transmitted per second on this hop, after Antenna speed, transmission efficiency, and any configured minimum. Displayed in decimal bytes per second." />
       </Box>
       {rate?.floorApplied && <Typography data-testid="signal-rate-floor" sx={{ fontSize: 12, color: 'secondary.main', lineHeight: 1.4 }}>The calculated rate is below your minimum; using {formatScienceRateBitsPerSecond(minimumBitsPerSecond)}. Disconnected links stay at zero.</Typography>}
-      <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>
+      {(senderBaseRate?.status === 'dsn' || senderBaseRate?.status === 'success' && senderBaseRate.externalCount === 0) && <Typography sx={{ fontSize: 12, color: 'text.secondary', lineHeight: 1.4 }}>
         {senderBaseRate?.status === 'dsn' ? 'A DSN receives science; choose a vessel as the sender to estimate a science rate.'
           : senderBaseRate?.status === 'success' && senderBaseRate.externalCount === 0 ? 'Internal antennas do not transmit science. Select an external antenna for a science rate.'
-            : "Estimated science rate for this link. A relay's next link can be slower; complete paths home aren't calculated."}
-      </Typography>
+            : null}
+      </Typography>}
     </>}
   </> : <Alert severity="info" sx={{ fontSize: 12, '& .MuiAlert-message': { minWidth: 0 } }}>
     <Typography sx={{ fontSize: 12, lineHeight: 1.45 }}>{result?.status === 'invalid' ? result.errors[0] : 'Enter two orbital radii and antenna powers.'}</Typography>
-    {effectivePositionMode === 'date' && <Button size="small" onClick={() => setPositionMode('phase')} sx={{ mt: .5, minHeight: 32, px: 1, fontSize: 12 }}>{independentOrbitalPositions ? 'Use Orbital positions' : 'Use Relative phase'}</Button>}
+    {!workspace && effectivePositionMode === 'date' && <Button size="small" onClick={() => setPositionMode('phase')} sx={{ mt: .5, minHeight: 32, px: 1, fontSize: 12 }}>{independentOrbitalPositions ? 'Use Orbital positions' : 'Use Relative phase'}</Button>}
     {!advanced && <Button size="small" onClick={onOpenAdvanced} sx={{ mt: .5, minHeight: 32, px: 1, fontSize: 12 }}>Edit in Advanced mode</Button>}
   </Alert>
 
-  return <Box data-testid="interplanetary-planner" data-signal-geometry={geometry} data-signal-position-mode={effectivePositionMode} sx={{ minWidth: 0 }}>
-    <Box sx={{ display: 'grid', gap: signalGap.lg, alignItems: 'start', gridTemplateColumns: 'minmax(0, 1fr)', '@media (min-width: 850px)': { gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.8fr)' } }}>
-      <Stack spacing={1.5} sx={{ minWidth: 0 }}>
-        <Stack spacing={1.5} sx={signalResultSurface}>
-          <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: signalGap.xs }}>
-            <SignalSection>Link setup</SignalSection>
-            <Button size="small" onClick={() => {
-              signalResults.current?.focus({ preventScroll: true })
-              signalResults.current?.scrollIntoView({ block: 'start' })
-            }} sx={{ ...signalAction, display: 'inline-flex', '@media (min-width: 850px)': { display: 'none' } }}>View results</Button>
-          </Stack>
-          <TextField select fullWidth size="small" label="Radio setup" value={radioId} onChange={event => onRadioChange(event.target.value as RadioProfileId)} sx={signalField}>
-            {radioProfileOptions.map(option => <MenuItem key={option.id} value={option.id} sx={signalType.body}>{option.name}</MenuItem>)}
-          </TextField>
-          {!dsnSettingsValid && <DsnModifierWarning onEdit={!advanced ? onOpenAdvanced : undefined} />}
-          {endpointGroup(transmittingEndpoint, 'Transmitter')}
-          {hasRelays ? relayControls : <Stack direction="row" sx={linkActions}>
-            <Tooltip describeChild title="Reverse transmission and retain each body’s settings">
-              <Button size="small" onClick={reverseLink} startIcon={<SwapHorizRounded />} sx={signalAction}>Reverse link</Button>
-            </Tooltip>
-            {addRelayButton}
-          </Stack>}
-          {endpointGroup(receivingEndpoint, 'Receiver')}
-          {!hasRelays && senderIsDsn && <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>
-            Ground station transmitter · Radio estimates only. Reverse the link for science or a relay route.
-          </Typography>}
-          {!hasRelays && (!showDirectBounds || showFullRate) && <Stack spacing={.5} sx={{ pt: 1, borderTop: '1px solid', borderColor: 'divider' }}>
-            {!showDirectBounds && summaryRow('Maximum antenna range', maximumRangeM === null ? '—' : <output data-testid="signal-range">{distance(maximumRangeM)}</output>)}
-            {showFullRate && summaryRow('Full-strength sender rate', <output data-testid="signal-full-strength-rate">{fullRate?.status === 'success' ? formatScienceRateBitsPerSecond(fullRate.fullStrengthBitsPerSecond) : ratePlaceholder}</output>)}
-          </Stack>}
-          {hasRelays && <Stack spacing={.5} sx={{ pt: signalGap.sm, borderTop: '1px solid', borderColor: 'divider' }}>
-            <ToggleButtonGroup value={pathMode} exclusive fullWidth size="small" aria-label="Path selection"
-              onChange={(_, value: PathSelectionMode | null) => { if (value) { setPathMode(value); setScope(-1) } }}
-              sx={signalToggle}>
-              <ToggleButton value="best">Best available path</ToggleButton>
-              <ToggleButton value="forced">Forced relay path</ToggleButton>
-            </ToggleButtonGroup>
-            {summaryRow(`${relays.length + 1} hops`, <span data-testid="signal-direction">{routeTitle}</span>)}
-            {radio.kerbalism && fullRate?.status === 'success' && summaryRow('Full-strength sender rate', formatScienceRateBitsPerSecond(fullRate.fullStrengthBitsPerSecond))}
-            {pathEnvelope?.status === 'success' && pathRadio?.status === 'success' && <PathHopRanges
-              bounds={pathEnvelope.slices[alignment]!.hops} totals={pathEnvelope.total.hops}
-              hopNames={pathRadio.hops.map(hop => hop.name)}
-              alignment={alignment} scope={scope} onScope={setScope} expanded={linksExpanded} onExpand={setLinksExpanded} />}
-          </Stack>}
-        </Stack>
-        {!advanced && advancedSettingsActive && <AdvancedSettingsNotice onOpen={onOpenAdvanced}
-          message={!hasReferenceOrbits ? 'Reference orbits are unavailable for this pair. Enter manual orbit radii or choose Manual link distance in Advanced mode.' : undefined} />}
-        {!advanced && geometry === 'manual' && <Box data-testid="signal-manual-summary" sx={signalResultSurface}>
-          <Typography sx={{ fontSize: 13, fontWeight: 700 }}>Manual orbit geometry is active</Typography>
-          <Typography sx={{ mt: .5, fontSize: 12, color: 'text.secondary' }}>Orbit radii: {Number.isFinite(numeric(manual.a)) ? distance(numeric(manual.a) * 1e9) : 'Not supplied'} / {Number.isFinite(numeric(manual.b)) ? distance(numeric(manual.b) * 1e9) : 'Not supplied'}. Central body radius: {Number.isFinite(numeric(manual.center)) ? distance(numeric(manual.center) * 1000) : 'Not supplied'}.</Typography>
-        </Box>}
-      </Stack>
-      <Stack component="section" ref={signalResults} tabIndex={-1} aria-label="Signal results" spacing={1} sx={{ minWidth: 0, scrollMarginTop: signalGap.sm }}>
-        {hasRelays ? pathError ? <Alert severity="info" sx={signalType.body}>{bestPathMode ? `Path comparison unavailable. ${pathError}` : pathError}
-          {!advanced && <Button size="small" onClick={onOpenAdvanced}>Open Advanced</Button>}
-        </Alert> : pathEnvelope?.status === 'success' && pathRadio?.status === 'success'
-          ? <SignalPathEnvelope envelope={pathEnvelope} radio={pathRadio} mode={pathMode} alignment={alignment} onAlignment={setAlignment} scope={scope} onScope={setScope} />
-          : pathEnvelope?.status === 'unavailable' && pathRadio?.status === 'success' && separation
-            ? <HierarchicalSignalBounds links={pathRadio.hops.map((hop, index) => ({ hop, separation: separation.hops[index]! }))}
-                direct={bestPathMode ? { hop: pathRadio.direct, separation: separation.direct } : undefined}
-                unavailableRoute={senderId === receiverId || pathIds.some((id, index) => id === pathIds[index - 1])
-                  ? pathEnvelope.reason : undefined}
-                kerbalism={pathRadio.kerbalism} formatDistance={distance} onOpenAdvanced={boundsAction} />
-          : !pathEnvelope && pathGeometry?.status === 'success'
-            ? <PendingSignalEnvelope kerbalism={!!radio.kerbalism} route />
-            : <Box sx={signalResultSurface} role="status">
-            <SignalSection>Orbital signal range</SignalSection>
-            <Typography sx={{ mt: .75, fontSize: 13 }}>{pathEnvelope?.status === 'unavailable' ? `${bestPathMode ? 'Path comparison unavailable. ' : ''}${pathEnvelope.reason}` : 'Sampling shared orbital configurations…'}</Typography>
-            {!advanced && pathEnvelope?.status === 'unavailable' && <Button size="small" onClick={onOpenAdvanced}>Open Advanced</Button>}
-          </Box> : firstMissing ? <UnavailableAntennaAlert
-          names={[...new Set(missingEndpoints.flatMap(endpoint => endpoint.names))]}
-          restoreLabel={restoreRadio.name} onRestore={() => onRadioChange(restoreRadio.id)}
-          replaceLabel={firstMissing.draft.selection === 'array' ? 'Edit antenna array' : 'Use RA-100'}
-          onReplace={() => { if (firstMissing.draft.selection === 'array') editArray(firstMissing.endpoint); else setDraft(firstMissing.endpoint, { selection: 'ra-100' }) }}
-        /> : receiverNeedsRelay ? <Alert severity="warning" data-testid="signal-receiver-warning" sx={{ fontSize: 12, '& .MuiAlert-message': { minWidth: 0 } }}>
-          <Typography sx={{ fontSize: 12, lineHeight: 1.45 }}>Choose a relay-capable antenna{allowDsn(receivingEndpoint) && ' or a DSN level'} for the receiver, or reverse the link.</Typography>
-          <Button size="small" onClick={() => setDraft(receivingEndpoint, { selection: 'ra-100' })} sx={{ mt: .5, minHeight: 32, px: 1, fontSize: 12 }}>Use RA-100</Button>
-          {!advanced && (receivingEndpoint === 'a' ? aDraft : bDraft).selection === 'array' && <Button size="small" onClick={() => editArray(receivingEndpoint)} sx={{ mt: .5, minHeight: 32, px: 1, fontSize: 12 }}>Edit antenna array</Button>}
-        </Alert> : planningError ? <Alert severity="info" sx={signalType.body}>{planningError}
-          {canEditPlanningError && <Button onClick={onOpenAdvanced} size="small">Edit in Advanced mode</Button>}
-        </Alert> : envelope?.status === 'success' && maximumRangeM !== null ? <SignalEnvelope envelope={envelope} maximumRangeM={maximumRangeM}
-          exponent={radio.kerbalism ? dampingExponent : undefined} science={fullRate?.status === 'success' ? scienceSettings : undefined}
-          scienceUnavailable={radio.kerbalism && fullRate?.status !== 'success' ? ratePlaceholder : undefined}
-          occlusionFactor={numericOcclusion} alignment={alignment} onAlignmentChange={setAlignment} alignmentLabel={alignmentLabel} />
-          : showDirectBounds
-            ? <HierarchicalSignalBounds links={[{ hop: {
-                name: `${nameFor(senderId)} → ${nameFor(receiverId)}`, maximumRangeM,
-                baseRate: senderBaseRate?.status === 'success' ? senderBaseRate.baseRateBitsPerSecond : null,
-              }, separation: separation.direct }]} kerbalism={fallbackRadio} formatDistance={distance} onOpenAdvanced={boundsAction} />
-          : envelope?.status === 'unavailable' ? <Box sx={signalResultSurface}>
-            <SignalSection>Orbital signal range</SignalSection>
-            <Typography sx={{ mt: 1, fontSize: 13 }}>{envelope.reason}</Typography>
-            {!advanced && <Button size="small" onClick={onOpenAdvanced}>Open Advanced</Button>}
-          </Box> : !manualLink ? <PendingSignalEnvelope kerbalism={!!radio.kerbalism} /> : null}
-        {!hasRelays && manualLink && maximumRangeM !== null && <SignalSection>Signal strength</SignalSection>}
-        {!hasRelays && manualLink && !firstMissing && !receiverNeedsRelay && <>{specificPerformance}
-          <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Body blocking and orbital positions are unknown.</Typography>
+  const writeSampledSummary = workspace ? (content: ReactNode) => summaryHost ? createPortal(<Stack spacing={1}>{content}</Stack>, summaryHost) : null : undefined
+  const hopRanges = pathEnvelope?.status === 'success' && pathRadio?.status === 'success' && <PathHopRanges
+    bounds={pathEnvelope.slices[alignment]!.hops} totals={pathEnvelope.total.hops} hopNames={pathRadio.hops.map(hop => hop.name)}
+    alignment={alignment} scope={hopScope} onScope={workspace ? value => { if (value >= 0) selectHop(value); else setHopSelection(null); setPlot('range'); setView('analysis') } : setScope}
+    expanded={linksExpanded ?? (workspace ? false : null)} onExpand={setLinksExpanded} workspace={!!workspace} />
+  const setupFields = <>
+    <TextField select fullWidth size="small" label="Radio setup" value={radioId} onChange={event => onRadioChange(event.target.value as RadioProfileId)} sx={signalField}>
+      {radioProfileOptions.map(option => <MenuItem key={option.id} value={option.id} sx={signalType.body}>{option.name}</MenuItem>)}
+    </TextField>
+    {!dsnSettingsValid && <DsnModifierWarning onEdit={!advanced ? onOpenAdvanced : undefined} />}
+    {endpointGroup(transmittingEndpoint, 'Transmitter')}
+    {hasRelays ? relayControls : <Stack direction="row" sx={linkActions}>
+      <Tooltip describeChild title="Reverse transmission and retain each body’s settings">
+        <Button size="small" onClick={reverseLink} startIcon={<SwapHorizRounded />} sx={signalAction}>Reverse link</Button>
+      </Tooltip>
+      {addRelayButton}
+    </Stack>}
+    {endpointGroup(receivingEndpoint, 'Receiver')}
+    {!hasRelays && senderIsDsn && <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>
+      Ground station transmitter · Radio estimates only. Reverse the link for science or a relay route.
+    </Typography>}
+    {!workspace && !hasRelays && (!showDirectBounds || showFullRate) && <Stack spacing={.5} sx={{ pt: 1, borderTop: '1px solid', borderColor: 'divider' }}>
+      {!showDirectBounds && summaryRow('Maximum antenna range', maximumRangeM === null ? '—' : <output data-testid="signal-range">{distance(maximumRangeM)}</output>)}
+      {showFullRate && summaryRow('Full-strength sender rate', <output data-testid="signal-full-strength-rate">{fullRate?.status === 'success' ? formatScienceRateBitsPerSecond(fullRate.fullStrengthBitsPerSecond) : ratePlaceholder}</output>)}
+    </Stack>}
+    {hasRelays && !workspace && <Stack spacing={.5} sx={{ pt: signalGap.sm, borderTop: '1px solid', borderColor: 'divider' }}>
+      <ToggleButtonGroup value={pathMode} exclusive fullWidth size="small" aria-label="Path selection"
+        onChange={(_, value: PathSelectionMode | null) => { if (value) { setPathMode(value); setScope(-1) } }}
+        sx={signalToggle}>
+        <ToggleButton value="best">Best available path</ToggleButton>
+        <ToggleButton value="forced">Forced relay path</ToggleButton>
+      </ToggleButtonGroup>
+      {!workspace && summaryRow(`${relays.length + 1} hops`, <span data-testid="signal-direction">{routeTitle}</span>)}
+      {!workspace && radio.kerbalism && fullRate?.status === 'success' && summaryRow('Full-strength sender rate', formatScienceRateBitsPerSecond(fullRate.fullStrengthBitsPerSecond))}
+      {!workspace && hopRanges}
+
+    </Stack>}
+  </>
+  const setupNotices = <>
+    {!advanced && advancedSettingsActive && <AdvancedSettingsNotice onOpen={onOpenAdvanced}
+      message={!hasReferenceOrbits ? 'Reference orbits are unavailable for this pair. Enter manual orbit radii or choose Manual link distance in Advanced mode.' : undefined} />}
+    {!advanced && geometry === 'manual' && <Box data-testid="signal-manual-summary" sx={signalResultSurface}>
+      <Typography sx={{ fontSize: 13, fontWeight: 700 }}>Manual orbit geometry is active</Typography>
+      <Typography sx={{ mt: .5, fontSize: 12, color: 'text.secondary' }}>Orbit radii: {Number.isFinite(numeric(manual.a)) ? distance(numeric(manual.a) * 1e9) : 'Not supplied'} / {Number.isFinite(numeric(manual.b)) ? distance(numeric(manual.b) * 1e9) : 'Not supplied'}. Central body radius: {Number.isFinite(numeric(manual.center)) ? distance(numeric(manual.center) * 1000) : 'Not supplied'}.</Typography>
+    </Box>}
+  </>
+  const advancedFields = <>
+    <Box component="details" open sx={signalDisclosurePanel}>
+      <Box component="summary">Radio and signal settings</Box>
+      <Stack spacing={1} sx={signalDisclosureContent}>
+        <TextField select fullWidth size="small" label="Signal geometry" value={geometry} onChange={event => changeGeometry(event.target.value as typeof geometry)} sx={signalField}>
+          <MenuItem value="actual" disabled={candidates.length < 2}>Actual orbits</MenuItem>
+          <MenuItem value="reference" disabled={candidates.length < 2}>Circular reference orbits</MenuItem>
+          <MenuItem value="manual-distance">Manual link distance</MenuItem>
+          <MenuItem value="manual">Manual orbits</MenuItem>
+        </TextField>
+        <DsnSettings configuration={configuration} />
+        <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1 }}>
+          <CommNetNumberField label="Range multiplier" value={rangeMultiplier} onChange={onRangeMultiplierChange} min={Number.MIN_VALUE} max={100} />
+          {!manualLink && <CommNetNumberField label="Occlusion factor" value={occlusionFactor} onChange={setOcclusionFactor} min={Number.MIN_VALUE} max={1} />}
+        </Box>
+        {manualLink && <CommNetNumberField grouped label="Link distance" value={manualDistance} onChange={setManualDistance} min={0} max={1e7} unit="Gm" helperText="Exact spacecraft separation. Distance alone cannot determine body blocking or orbital positions." />}
+        {geometry === 'manual' && <>
+          <CommNetNumberField grouped label="Orbit radius A" value={manual.a} onChange={value => setManual(previous => ({ ...previous, a: value, initialized: true }))} unit="Gm" min={Number.MIN_VALUE} />
+          <CommNetNumberField grouped label="Orbit radius B" value={manual.b} onChange={value => setManual(previous => ({ ...previous, b: value, initialized: true }))} unit="Gm" min={Number.MIN_VALUE} />
+          <CommNetNumberField grouped label="Central radius" value={manual.center} onChange={value => setManual(previous => ({ ...previous, center: value, initialized: true }))} unit="km" min={Number.MIN_VALUE} />
+          <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Enter both orbit radii from the same center, not as altitudes above a surface.</Typography>
         </>}
+        {([['a', aDraft], ['b', bDraft]] as const).map(([endpoint, draft]) => draft.selection === 'custom' && <Stack key={endpoint} spacing={.75}>
+          <CommNetNumberField grouped label={`Power ${endpoint.toUpperCase()}`} value={draft.customPower} onChange={value => setDraft(endpoint, { customPower: value })} min={Number.MIN_VALUE} max={1e18} unit="m" />
+          {radio.kerbalism && <ScienceRateField label={`Full-strength rate ${endpoint.toUpperCase()}`} valueBitsPerSecond={draft.customRate} onChangeBitsPerSecond={value => setDraft(endpoint, { customRate: value })} />}
+        </Stack>)}
       </Stack>
     </Box>
-    {advanced && <Stack sx={{ mt: signalGap.lg, gap: signalGap.md }}>
-      <SignalSection>Advanced setup and simulation</SignalSection>
-      <Box sx={{ display: 'grid', alignItems: 'start', gap: signalGap.md, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) minmax(0, 1.1fr)' } }}>
-        <Stack sx={{ minWidth: 0, gap: signalGap.md }}>
-          <Box component="details" open sx={signalDisclosurePanel}>
-            <Box component="summary">Radio and signal settings</Box>
-            <Stack spacing={1} sx={signalDisclosureContent}>
-              <TextField select fullWidth size="small" label="Signal geometry" value={geometry} onChange={event => changeGeometry(event.target.value as typeof geometry)} sx={signalField}>
-                <MenuItem value="actual" disabled={candidates.length < 2}>Actual orbits</MenuItem>
-                <MenuItem value="reference" disabled={candidates.length < 2}>Circular reference orbits</MenuItem>
-                <MenuItem value="manual-distance">Manual link distance</MenuItem>
-                <MenuItem value="manual">Manual orbits</MenuItem>
-              </TextField>
-              <DsnSettings configuration={configuration} />
-              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1 }}>
-                <CommNetNumberField label="Range multiplier" value={rangeMultiplier} onChange={onRangeMultiplierChange} min={Number.MIN_VALUE} max={100} />
-                {!manualLink && <CommNetNumberField label="Occlusion factor" value={occlusionFactor} onChange={setOcclusionFactor} min={Number.MIN_VALUE} max={1} />}
-              </Box>
-              {manualLink && <CommNetNumberField grouped label="Link distance" value={manualDistance} onChange={setManualDistance} min={0} max={1e7} unit="Gm" helperText="Exact spacecraft separation. Distance alone cannot determine body blocking or orbital positions." />}
-              {geometry === 'manual' && <>
-                <CommNetNumberField grouped label="Orbit radius A" value={manual.a} onChange={value => setManual(previous => ({ ...previous, a: value, initialized: true }))} unit="Gm" min={Number.MIN_VALUE} />
-                <CommNetNumberField grouped label="Orbit radius B" value={manual.b} onChange={value => setManual(previous => ({ ...previous, b: value, initialized: true }))} unit="Gm" min={Number.MIN_VALUE} />
-                <CommNetNumberField grouped label="Central radius" value={manual.center} onChange={value => setManual(previous => ({ ...previous, center: value, initialized: true }))} unit="km" min={Number.MIN_VALUE} />
-                <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Enter both orbit radii from the same center, not as altitudes above a surface.</Typography>
-              </>}
-              {([['a', aDraft], ['b', bDraft]] as const).map(([endpoint, draft]) => draft.selection === 'custom' && <Stack key={endpoint} spacing={.75}>
-                <CommNetNumberField grouped label={`Power ${endpoint.toUpperCase()}`} value={draft.customPower} onChange={value => setDraft(endpoint, { customPower: value })} min={Number.MIN_VALUE} max={1e18} unit="m" />
-                {radio.kerbalism && <ScienceRateField label={`Full-strength rate ${endpoint.toUpperCase()}`} valueBitsPerSecond={draft.customRate} onChangeBitsPerSecond={value => setDraft(endpoint, { customRate: value })} />}
-              </Stack>)}
-            </Stack>
-          </Box>
-          {radio.kerbalism && <KerbalismSettings configuration={configuration} />}
-          {geometry === 'actual' && <OrbitalElementsEditor bodies={overridden.bodies} bodyAId={aId} bodyBId={bId} drafts={orbitalDrafts} selection={orbitalEditorSelection} onSelectionChange={setOrbitalEditorSelection}
-            onChange={(id, key, value) => setOrbitalDrafts(previous => new Map(previous).set(id, { ...previous.get(id), [key]: value }))}
-            onRestore={id => setOrbitalDrafts(previous => {
-              if (id === undefined) return new Map()
-              const next = new Map(previous)
-              next.delete(id)
-              return next
-            })} />}
-        </Stack>
-        {!manualLink && <Box component="details" data-testid="signal-simulation" open={simulate} onToggle={event => setSimulate(event.currentTarget.open)} sx={signalDisclosurePanel}>
-          <Box component="summary">Simulate specific orbital positions</Box>
-          {active && hasRelays && simulate && reference && <Stack spacing={1} sx={signalDisclosureContent}>
-            {phaseControl}
-            {pathRadio?.status === 'success' && !planningError && calendarErrors.length === 0
-              ? <SignalPathSimulation input={input} pathIds={pathIds} phaseReferenceBodyId={phaseReferenceBodyId} radio={pathRadio} mode={pathMode} dateWindowUT={sweepUT} calendar={catalog.calendar} formatTime={formatGameTime}
-                  onPosition={value => { if (effectivePositionMode === 'date') navigateTime(String(value)); else choosePhase(value) }} />
-              : <Typography sx={{ fontSize: 12, color: 'warning.light' }}>{pathError ?? calendarErrors[0] ?? 'Check the path configuration.'}</Typography>}
-          </Stack>}
-          {showSimulation && <Stack spacing={1} sx={signalDisclosureContent}>
-            {!firstMissing && !receiverNeedsRelay && specificPerformance}
-            {success && success.fallbackReasons.length > 0 && <Alert severity="info" data-testid="signal-geometry-notice" sx={{ fontSize: 12, '& .MuiAlert-message': { minWidth: 0 } }}>Circular approximation: {success.fallbackReasons.join(' ')}</Alert>}
-            {success && sweepResult?.status === 'invalid' && <Alert severity="info" data-testid="signal-sweep-notice" sx={{ fontSize: 12, '& .MuiAlert-message': { minWidth: 0 } }}>Graph unavailable: {sweepResult.errors[0]} The selected-position result above is still calculated.</Alert>}
-            {reference && [...new Set([...(orbitA?.limitations ?? []), ...(orbitB?.limitations ?? [])])].map(note => <Typography key={note} sx={{ fontSize: 12, lineHeight: 1.4, color: 'text.secondary' }}>{note}</Typography>)}
-            {phaseControl}
-            {success && sweep && !manualLink && <OrbitalSignalDiagram input={input} sweep={sweep} kerbalism={radio.kerbalism} receivingEndpoint={receivingEndpoint} nameA={names.a} nameB={names.b} centerName={names.center} colorA={orbitA?.color ?? '#73c8fa'} colorB={orbitB?.color ?? '#e7bd7b'} centerColor={center?.color} onPhaseChange={choosePhase} onTimeChange={value => navigateTime(String(value))} formatTime={formatGameTime} calendarDayS={catalog.calendar === 'kerbin' ? 21600 : 86400} />}
-            {success && sweep && !manualLink && <Box sx={{ mt: .5 }}>
-              <Typography data-testid="signal-extrema-scope" sx={{ ...signalType.caption, mb: signalGap.sm, color: 'text.secondary' }}>
-                Range-only signal · {sweep.interval.overview ? 'Displayed samples' : effectivePositionMode === 'date' ? 'Selected time window' : 'Selected orbital sweep'}
-              </Typography>
-              <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: .75 }}>
-                <Metric label={`Closest position · ${distance(sweep.closest.distanceM)}`} value={strength(sweep.closest.rangeStrength)} testId="signal-best"
-                  secondary={radio.kerbalism ? { label: 'Transmission efficiency', value: strength(sweep.closest.dampedRangeStrength), testId: 'signal-best-transmission-efficiency' } : undefined}
-                  rateText={radio.kerbalism ? potentialRate(sweep.closest) : undefined} rateTestId="signal-best-rate" availabilityText={availabilityWarning(sweep.closest)} description="Potential signal before body blocking within the displayed sweep." />
-                <Metric label={`Farthest position · ${distance(sweep.farthest.distanceM)}`} value={strength(sweep.farthest.rangeStrength)} testId="signal-worst"
-                  secondary={radio.kerbalism ? { label: 'Transmission efficiency', value: strength(sweep.farthest.dampedRangeStrength), testId: 'signal-worst-transmission-efficiency' } : undefined}
-                  rateText={radio.kerbalism ? potentialRate(sweep.farthest) : undefined} rateTestId="signal-worst-rate" availabilityText={availabilityWarning(sweep.farthest)} description="Potential signal before body blocking within the displayed sweep." />
-              </Box>
-            </Box>}
-          </Stack>}
-        </Box>}
+    {radio.kerbalism && <KerbalismSettings configuration={configuration} />}
+    {geometry === 'actual' && <OrbitalElementsEditor bodies={overridden.bodies} bodyAId={aId} bodyBId={bId} drafts={orbitalDrafts} selection={orbitalEditorSelection} onSelectionChange={setOrbitalEditorSelection}
+      onChange={(id, key, value) => setOrbitalDrafts(previous => new Map(previous).set(id, { ...previous.get(id), [key]: value }))}
+      onRestore={id => setOrbitalDrafts(previous => {
+        if (id === undefined) return new Map()
+        const next = new Map(previous)
+        next.delete(id)
+        return next
+      })} />}
+  </>
+  const currentPath = pathInspection?.status === 'success' ? pathInspection : null
+  const directTitle = `${nameFor(senderId)} → ${nameFor(receiverId)}`
+  const pathComparison = workspace && hasRelays && (currentPath || pathMode === 'forced') ? <Stack spacing={.5} sx={{ ...signalType.caption, color: 'text.secondary' }}>
+    {currentPath && <>
+      <Typography sx={signalType.heading}>At the inspected {currentPath.isDate ? 'date' : 'alignment'}</Typography>
+      {summaryRow(`Direct · ${directTitle}`, <output>{pathPercent(currentPath.direct.signal)}</output>)}
+      <Typography sx={signalType.caption}>{[
+        currentPath.choice === 'direct' && 'Selected',
+        currentPath.selected.direct.blockers.length ? 'Blocked by ' + currentPath.blockerNames(currentPath.selected.direct.blockers)
+          : !currentPath.direct.inRange ? 'Out of range' : currentPath.selected.direct.localVisibilityUnknown ? 'Local visibility unknown'
+            : currentPath.choice === 'relay' && pathMode === 'best' ? 'Weaker signal' : 'In modeled range',
+        radio.kerbalism && pathRate(currentPath.direct.science),
+      ].filter(Boolean).join(' · ')}</Typography>
+      {summaryRow(`Via relays · ${routeTitle}`, <output>{pathPercent(currentPath.route.signal)}</output>)}
+      <Typography sx={signalType.caption}>{[
+        currentPath.choice === 'relay' && 'Selected',
+        !currentPath.route.inRange ? 'Chain unavailable · see link details'
+          : currentPath.selected.links.some(link => link.localVisibilityUnknown) ? 'Chain in modeled range · local visibility unknown'
+            : currentPath.choice === 'direct' ? 'Chain works independently in the model · not stronger' : 'Chain in modeled range',
+        radio.kerbalism && pathRate(currentPath.route.science),
+      ].filter(Boolean).join(' · ')}</Typography>
+    </>}
+    {pathMode === 'forced' && <>
+      <Typography sx={{ ...signalType.caption, color: 'warning.light' }}>This plan uses the configured relay chain even when the direct link is stronger.</Typography>
+      <Button size="small" sx={{ ...signalAction, alignSelf: 'start' }} onClick={() => setPathMode('best')}>Use automatic path selection</Button>
+    </>}
+  </Stack> : undefined
+  const envelopeContent = <>
+    {hasRelays ? pathError ? <Alert severity="info" sx={signalType.body}>{bestPathMode ? `Path comparison unavailable. ${pathError}` : pathError}
+        {!advanced && <Button size="small" onClick={onOpenAdvanced}>Open Advanced</Button>}
+      </Alert> : pathEnvelope?.status === 'success' && pathRadio?.status === 'success'
+        ? <SignalPathEnvelope envelope={pathEnvelope} radio={pathRadio} mode={pathMode} alignment={alignment} onAlignment={inspectAlignment} scope={hopScope} onScope={workspace ? value => { if (value >= 0) selectHop(value); else setHopSelection(null) } : setScope} renderSummary={writeSampledSummary} />
+        : pathEnvelope?.status === 'unavailable' && pathRadio?.status === 'success' && separation
+          ? <HierarchicalSignalBounds links={pathRadio.hops.map((hop, index) => ({ hop, separation: separation.hops[index]! }))}
+              direct={bestPathMode ? { hop: pathRadio.direct, separation: separation.direct } : undefined}
+              unavailableRoute={senderId === receiverId || pathIds.some((id, index) => id === pathIds[index - 1])
+                ? pathEnvelope.reason : undefined}
+              kerbalism={pathRadio.kerbalism} formatDistance={distance} onOpenAdvanced={boundsAction} />
+        : !pathEnvelope && pathGeometry?.status === 'success'
+          ? <PendingSignalEnvelope kerbalism={!!radio.kerbalism} route />
+          : <Box sx={signalResultSurface} role="status">
+          <SignalSection>Orbital signal range</SignalSection>
+          <Typography sx={{ mt: .75, fontSize: 13 }}>{pathEnvelope?.status === 'unavailable' ? `${bestPathMode ? 'Path comparison unavailable. ' : ''}${pathEnvelope.reason}` : 'Sampling shared orbital configurations…'}</Typography>
+          {!advanced && pathEnvelope?.status === 'unavailable' && <Button size="small" onClick={onOpenAdvanced}>Open Advanced</Button>}
+        </Box> : firstMissing ? <UnavailableAntennaAlert
+        names={[...new Set(missingEndpoints.flatMap(endpoint => endpoint.names))]}
+        restoreLabel={restoreRadio.name} onRestore={() => onRadioChange(restoreRadio.id)}
+        replaceLabel={firstMissing.draft.selection === 'array' ? 'Edit antenna array' : 'Use RA-100'}
+        onReplace={() => { if (firstMissing.draft.selection === 'array') editArray(firstMissing.endpoint); else setDraft(firstMissing.endpoint, { selection: 'ra-100' }) }}
+      /> : receiverNeedsRelay ? <Alert severity="warning" data-testid="signal-receiver-warning" sx={{ fontSize: 12, '& .MuiAlert-message': { minWidth: 0 } }}>
+        <Typography sx={{ fontSize: 12, lineHeight: 1.45 }}>Choose a relay-capable antenna{allowDsn(receivingEndpoint) && ' or a DSN level'} for the receiver, or reverse the link.</Typography>
+        <Button size="small" onClick={() => setDraft(receivingEndpoint, { selection: 'ra-100' })} sx={{ mt: .5, minHeight: 32, px: 1, fontSize: 12 }}>Use RA-100</Button>
+        {!advanced && (receivingEndpoint === 'a' ? aDraft : bDraft).selection === 'array' && <Button size="small" onClick={() => editArray(receivingEndpoint)} sx={{ mt: .5, minHeight: 32, px: 1, fontSize: 12 }}>Edit antenna array</Button>}
+      </Alert> : planningError ? <Alert severity="info" sx={signalType.body}>{planningError}
+        {canEditPlanningError && <Button onClick={onOpenAdvanced} size="small">Edit in Advanced mode</Button>}
+      </Alert> : envelope?.status === 'success' && maximumRangeM !== null ? <SignalEnvelope envelope={envelope} maximumRangeM={maximumRangeM}
+        exponent={radio.kerbalism ? dampingExponent : undefined} science={fullRate?.status === 'success' ? scienceSettings : undefined}
+        scienceUnavailable={radio.kerbalism && fullRate?.status !== 'success' ? ratePlaceholder : undefined}
+        occlusionFactor={numericOcclusion} alignment={alignment} onAlignmentChange={inspectAlignment} alignmentLabel={alignmentLabel} renderSummary={writeSampledSummary} />
+        : showDirectBounds
+          ? <HierarchicalSignalBounds links={[{ hop: {
+              name: `${nameFor(senderId)} → ${nameFor(receiverId)}`, maximumRangeM,
+              baseRate: senderBaseRate?.status === 'success' ? senderBaseRate.baseRateBitsPerSecond : null,
+            }, separation: separation.direct }]} kerbalism={fallbackRadio} formatDistance={distance} onOpenAdvanced={boundsAction} />
+        : envelope?.status === 'unavailable' ? <Box sx={signalResultSurface}>
+          <SignalSection>Orbital signal range</SignalSection>
+          <Typography sx={{ mt: 1, fontSize: 13 }}>{envelope.reason}</Typography>
+          {!advanced && <Button size="small" onClick={onOpenAdvanced}>Open Advanced</Button>}
+        </Box> : !manualLink ? <PendingSignalEnvelope kerbalism={!!radio.kerbalism} /> : null}
+  </>
+  const directPlot = <>
+    {success && success.fallbackReasons.length > 0 && <Alert severity="info" data-testid="signal-geometry-notice" sx={{ fontSize: 12, '& .MuiAlert-message': { minWidth: 0 } }}>Circular approximation: {success.fallbackReasons.join(' ')}</Alert>}
+    {success && sweepResult?.status === 'invalid' && <Alert severity="info" data-testid="signal-sweep-notice" sx={{ fontSize: 12, '& .MuiAlert-message': { minWidth: 0 } }}>Graph unavailable: {sweepResult.errors[0]} The selected-position result above is still calculated.</Alert>}
+    {reference && [...new Set([...(orbitA?.limitations ?? []), ...(orbitB?.limitations ?? [])])].map(note => <Typography key={note} sx={{ fontSize: 12, lineHeight: 1.4, color: 'text.secondary' }}>{note}</Typography>)}
+    {success && sweep && !manualLink && <OrbitalSignalDiagram chartOnly={!!workspace} input={input} sweep={sweep} kerbalism={radio.kerbalism} receivingEndpoint={receivingEndpoint} nameA={names.a} nameB={names.b} centerName={names.center} colorA={orbitA?.color ?? '#73c8fa'} colorB={orbitB?.color ?? '#e7bd7b'} centerColor={center?.color} onPhaseChange={workspace ? seekPosition : choosePhase} onTimeChange={workspace ? seekPosition : value => navigateTime(String(value))} formatTime={formatGameTime} calendarDayS={catalog.calendar === 'kerbin' ? KERBIN_DAY_SECONDS : EARTH_DAY_SECONDS} />}
+    {success && sweep && !manualLink && <Box sx={{ mt: .5 }}>
+      <Typography data-testid="signal-extrema-scope" sx={{ ...signalType.caption, mb: signalGap.sm, color: 'text.secondary' }}>
+        Range-only signal · {sweep.interval.overview ? 'Displayed samples' : effectivePositionMode === 'date' ? 'Selected time window' : 'Selected orbital sweep'}
+      </Typography>
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: .75 }}>
+        <Metric label={`Closest position · ${distance(sweep.closest.distanceM)}`} value={strength(sweep.closest.rangeStrength)} testId="signal-best"
+          secondary={radio.kerbalism ? { label: 'Transmission efficiency', value: strength(sweep.closest.dampedRangeStrength), testId: 'signal-best-transmission-efficiency' } : undefined}
+          rateText={radio.kerbalism ? potentialRate(sweep.closest) : undefined} rateTestId="signal-best-rate" availabilityText={availabilityWarning(sweep.closest)} description="Potential signal before body blocking within the displayed sweep." />
+        <Metric label={`Farthest position · ${distance(sweep.farthest.distanceM)}`} value={strength(sweep.farthest.rangeStrength)} testId="signal-worst"
+          secondary={radio.kerbalism ? { label: 'Transmission efficiency', value: strength(sweep.farthest.dampedRangeStrength), testId: 'signal-worst-transmission-efficiency' } : undefined}
+          rateText={radio.kerbalism ? potentialRate(sweep.farthest) : undefined} rateTestId="signal-worst-rate" availabilityText={availabilityWarning(sweep.farthest)} description="Potential signal before body blocking within the displayed sweep." />
       </Box>
-    </Stack>}
-
-    <SignalAssumptions hasRelays={hasRelays} kerbalism={!!radio.kerbalism} alignment={alignmentLabel} notes={catalog.notes} radioDescription={radio.description}
+    </Box>}
+  </>
+  const assumptions = <SignalAssumptions hasRelays={hasRelays} kerbalism={!!radio.kerbalism} alignment={alignmentLabel} notes={catalog.notes} radioDescription={radio.description}
       orbitalSources={catalog.sources} radioSources={[...interplanetarySources.filter(source => source.id === 'commnet-signal-strength'), ...radioSources]} />
+  const dialogs = <>
     {customEdit && <CustomAntennaDialog name={typeof customEdit.endpoint === 'number' ? labelFor(customEdit.endpoint) : names[customEdit.endpoint]}
       powerLabel="Effective antenna power" power={customEdit.power} onPowerChange={power => setCustomEdit({ ...customEdit, power })}
       receiving={customEdit.endpoint === receivingEndpoint || typeof customEdit.endpoint === 'number'}
@@ -770,5 +933,198 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
       showReceivingPower={typeof editingArray === 'number' || editingArray === receivingEndpoint}
       entries={editingDraft.array ?? [{ antennaId: radio.vesselAntennas.some(antenna => antenna.id === editingDraft.selection) ? editingDraft.selection : 'ra-100', count: 1 }]}
       antennas={radio.vesselAntennas} onClose={() => setEditingArray(null)} onApply={entries => { setDraft(editingArray, { selection: 'array', array: entries }); setEditingArray(null) }} />}
+  </>
+  if (workspace) {
+    const { Layout, Map: OrbitMap } = workspace
+    const chain = pathIds.map((bodyId, index): SignalChainNode => ({
+      id: chainIds[index]!, reference: { kind: 'body', bodyId }, label: nameFor(bodyId),
+      role: index === 0 ? 'transmitter' : index === pathIds.length - 1 ? 'receiver' : 'relay',
+    }))
+    const path = currentPath
+    const direct = !hasRelays && !planningError && !firstMissing && !receiverNeedsRelay ? success : null
+    const directPositions = direct?.pointA && direct.pointB
+      ? { ...direct.bodyPositions, [input.bodyAId]: direct.pointA, [input.bodyBId]: direct.pointB } : undefined
+    const scene: SignalOrbitScene | undefined = path ? {
+      frame: JSON.stringify([pack.id, path.centerId]), packId: pack.id, centerId: path.centerId, bodies, chain,
+      positions: path.selected.positions, nodePositions: bodyNodePositions(chain, path.selected.positions), tracks: path.tracks(), links: selectedPathLinks(chain, path), circular: circularEnvelope,
+    } : direct && directPositions ? {
+      frame: JSON.stringify([pack.id, direct.centerId]), packId: pack.id, centerId: direct.centerId, bodies, chain,
+      positions: directPositions, nodePositions: bodyNodePositions(chain, directPositions),
+      tracks: direct.orbitPaths, circular: direct.geometryUsed === 'circular',
+      links: [{ id: 'direct', from: chain[0]!.id, to: chain[1]!.id, scope: -1,
+        status: direct.localVisibilityUnknown && !direct.occluded && direct.linkStatus !== 'out-of-range' ? 'unknown' : direct.linkStatus,
+        strength: direct.signalStrength, distanceM: direct.distanceM, blockers: direct.blockingBodyIds }],
+    } : undefined
+    const unavailable = manualLink && !hasRelays ? 'Manual link distance provides a separation only. Orbital positions and local visibility are unknown.'
+      : (hasRelays ? pathError ?? (pathInspection?.status === 'invalid' ? pathInspection.message : undefined) : undefined)
+        ?? (result?.status === 'invalid' ? result.errors[0] : undefined)
+        ?? 'Orbital positions are unavailable for this configuration.'
+    const movingId = input.sweepBodyId ?? input.bodyBId
+    const phaseMotion = !hasRelays && effectivePositionMode === 'phase' && sweep ? {
+      bodyId: movingId, inspect: seekPosition, samples: sweep.samples.flatMap(sample => {
+        const point = sample.bodyPositions[movingId] ?? (movingId === input.bodyBId ? sample.pointB : undefined)
+        return point ? [{ point, value: sample.parameter }] : []
+      }),
+    } : undefined
+    const envelopeReady = hasRelays ? pathEnvelope?.status === 'success' : envelope?.status === 'success' && maximumRangeM !== null &&
+      !firstMissing && !receiverNeedsRelay && !planningError
+    const compactSummary = path ? !datedWorkspace ? `Hypothetical · ${path.statusText}`
+      : path.choice === 'none' ? 'No connection · Direct and relay paths unavailable'
+        : `${strength(path.performance.signal)} signal · ${path.choice === 'relay' ? 'Relay' : 'Direct'} connection${path.selectedUnknown ? ' · Visibility unknown' : ''}`
+      : direct ? manualLink ? `Distance estimate · ${status}` : !datedWorkspace ? `Hypothetical · ${status}`
+        : direct.occluded ? `0% signal · ${status}` : direct.linkStatus === 'out-of-range' ? status
+          : `${strength(direct.signalStrength)} signal · ${direct.localVisibilityUnknown ? 'Visibility unknown' : direct.linkStatus === 'marginal' ? 'At range boundary' : 'Direct connection'}`
+        : hasRelays ? 'Relay path unavailable' : manualLink ? 'Enter a valid link distance' : 'Link unavailable'
+    const inspectedParameter = datedWorkspace ? selectedUT : selectedPhase
+    const previousBlockage = sampledBlockages.findLast(event => event.end < inspectedParameter)
+    const nextBlockage = sampledBlockages.find(event => event.start > inspectedParameter)
+    const activeTitle = path?.choice === 'relay' ? `Relay connection · ${routeTitle}`
+      : path?.choice === 'direct' ? `Direct connection · ${directTitle}`
+        : direct && !manualLink && !direct.occluded && direct.linkStatus !== 'out-of-range' ? `Direct connection · ${directTitle}`
+          : manualLink && direct ? `Distance estimate · ${routeTitle}`
+            : path || direct ? 'No connection' : 'Connection unavailable'
+    const canUseHypothetical = datedWorkspace && !scene && /missing|complete orbital data|orbital period/i.test(unavailable)
+    const sampledComparison = pathEnvelope?.status === 'success' && pathRadio?.status === 'success'
+      ? { envelope: pathEnvelope, alignment, best: bestPathMode, radio: pathRadio } : undefined
+    const signalRange = <>
+      {(pathComparison || sampledComparison) && <SignalPathComparison current={pathComparison} sampled={sampledComparison} />}
+      {envelopeReady && <SignalSection>Potential signal range</SignalSection>}
+      <Box ref={setSummaryHost} sx={{ '&:empty': { display: 'none' } }} />
+      {!envelopeReady && envelopeContent}
+    </>
+    return <Box data-testid="interplanetary-planner" data-signal-geometry={geometry} data-signal-position-mode={effectivePositionMode}
+      sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0 }}>
+      <Layout compact={workspace.compact} view={view} setView={setView} summary={compactSummary}
+        setup={<Stack spacing={1.5}>
+          <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: .75 }}>
+            <SignalSection>Signal setup</SignalSection>{workspace.modeControl}
+          </Stack>
+          <Stack spacing={1.5} sx={signalResultSurface}>{setupFields}</Stack>
+          {setupNotices}
+          {advanced && <Stack spacing={1.25}>{advancedFields}</Stack>}
+        </Stack>}
+        analysis={<Stack spacing={1}>
+          <OrbitMap scene={scene} unavailable={unavailable} selection={selectedNode} onSelect={selectNode}
+            scopeHop={hopScope} directSelected={hopSelection === 'direct'} onHop={selectHop} phaseMotion={phaseMotion} />
+          {!manualLink && <>
+            {interval ? <>
+              <SignalInspectionBar key={windowKey} parameter={selectedUT} interval={sweep?.interval ?? interval} calendar={calendar} calendarDraft={calendarDraft}
+                savedUT={ut} saveDate={applyDate} inspect={inspectPosition} formatTime={formatGameTime}
+                session={inspectionKey + '/' + manualInspection + '/' + interval.start + '/' + interval.end}
+                active={active && (!workspace.compact || view === 'analysis')} ready={!!scene} size={windowSize}
+                outerBody={periods?.outerBody}
+                changeSize={size => setDateWindow({ key: windowKey, size, anchor: Number.isFinite(selectedUT) ? selectedUT : interval.start })} />
+              {canUseHypothetical && <Button sx={{ ...signalAction, alignSelf: 'start' }} onClick={() => changeInspectionMode('phase')}>
+                Use a hypothetical estimate
+              </Button>}
+            </> : <Box component="details" data-testid="signal-simulation" sx={{ ...signalDisclosurePanel, maxWidth: 840 }}>
+              <Box component="summary">{geometry === 'manual' ? 'Manual orbital alignment' : 'Saved hypothetical alignment'}</Box>
+              <Stack spacing={1} sx={signalDisclosureContent}>
+                {phaseControl}
+                {reference && <Button sx={{ ...signalAction, alignSelf: 'start' }} onClick={() => changeInspectionMode('date')}>Use in-game date</Button>}
+              </Stack>
+            </Box>}
+            <ToggleButtonGroup aria-label="Analysis scope" value={plot} exclusive size="small"
+              onChange={(_, value: typeof plot | null) => { if (value) setPlot(value) }}
+              sx={{ ...signalToggle, alignSelf: 'start', '& button': { minHeight: 40 } }}>
+              <ToggleButton value="positions">{datedWorkspace ? 'Signal over time' : 'Signal by orbital position'}</ToggleButton><ToggleButton value="range">Possible signal range</ToggleButton>
+            </ToggleButtonGroup>
+            <Stack hidden={plot !== 'positions'} spacing={1} sx={{ minWidth: 0, '&[hidden]': { display: 'none' } }}>
+              {path ? <SignalPathChart workspace inspection={path} calendar={catalog.calendar} formatTime={formatGameTime}
+                onPosition={seekPosition} scope={hopScope} directSelected={hopSelection === 'direct'} sweepBodyId={input.sweepBodyId} />
+                : direct ? directPlot : <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>Position samples unavailable.</Typography>}
+              {!path && sweep?.interval.overview && <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>
+                Coarse time samples may miss brief interruptions.
+              </Typography>}
+              {direct && sampledBlockages.length > 0 && <Stack direction="row" role="group" aria-label="Sampled blockage navigation"
+                sx={{ flexWrap: 'wrap', gap: .5, alignItems: 'center' }}>
+                <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>Sampled blockage</Typography>
+                <Button size="small" sx={signalAction} aria-label="Previous sampled blockage" disabled={!previousBlockage}
+                  onClick={() => previousBlockage && seekPosition(previousBlockage.start)}>Previous</Button>
+                <Button size="small" sx={signalAction} aria-label="Next sampled blockage" disabled={!nextBlockage}
+                  onClick={() => nextBlockage && seekPosition(nextBlockage.start)}>Next</Button>
+              </Stack>}
+            </Stack>
+            <Box hidden={plot !== 'range'} sx={{ minWidth: 0 }}>
+              {envelopeReady ? envelopeContent : <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>Alignment plot unavailable. See Signal results for model limits and available estimates.</Typography>}
+            </Box>
+          </>}
+        </Stack>}
+        results={<Stack spacing={1.25} sx={{ '& [data-testid="signal-distance"]': {
+          fontSize: { xs: 17, lg: 18 }, overflowWrap: 'anywhere',
+        } }}>
+          <SignalSection>Current connection</SignalSection>
+          <Typography data-testid="signal-direction" sx={{ ...signalType.body, fontWeight: 700, overflowWrap: 'anywhere' }}>{activeTitle}</Typography>
+          {hasRelays && pathMode === 'forced' && <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>Saved route preference · Via relays only</Typography>}
+          {path && <SignalPathCurrent inspection={path} scope={hopScope} onHop={selectHop} relatedHops={relatedHops}
+            formatDistance={distance} afterCurrent={signalRange} />}
+          {!hasRelays && !firstMissing && !receiverNeedsRelay &&
+            <Stack spacing={.75}>{specificPerformance}
+              {manualLink && <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>Body blocking and orbital positions are unknown.</Typography>}
+            </Stack>}
+          {hasRelays && !path && !pathError && <Typography sx={{ ...signalType.body, color: 'warning.light' }}>{unavailable}</Typography>}
+          {!path && signalRange}
+          {hopRanges}
+          {hasRelays && radio.kerbalism && fullRate?.status === 'success' &&
+            summaryRow('Full-strength sender rate', formatScienceRateBitsPerSecond(fullRate.fullStrengthBitsPerSecond))}
+          {!hasRelays && (!showDirectBounds || showFullRate) && <Stack spacing={.5}>
+            {!showDirectBounds && summaryRow('Maximum antenna range', maximumRangeM === null ? '—' : <output data-testid="signal-range">{distance(maximumRangeM)}</output>)}
+            {showFullRate && summaryRow('Full-strength sender rate', <output data-testid="signal-full-strength-rate">{fullRate?.status === 'success' ? formatScienceRateBitsPerSecond(fullRate.fullStrengthBitsPerSecond) : ratePlaceholder}</output>)}
+          </Stack>}
+          {assumptions}
+        </Stack>} />
+      {dialogs}
+    </Box>
+  }
+
+  return <Box data-testid="interplanetary-planner" data-signal-geometry={geometry} data-signal-position-mode={effectivePositionMode} sx={{ minWidth: 0 }}>
+    <Box sx={{ display: 'grid', gap: signalGap.lg, alignItems: 'start', gridTemplateColumns: 'minmax(0, 1fr)', '@media (min-width: 850px)': { gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.8fr)' } }}>
+      <Stack spacing={1.5} sx={{ minWidth: 0 }}>
+        <Stack spacing={1.5} sx={signalResultSurface}>
+          <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: signalGap.xs }}>
+            <SignalSection>Link setup</SignalSection>
+            <Button size="small" onClick={() => {
+              signalResults.current?.focus({ preventScroll: true })
+              signalResults.current?.scrollIntoView({ block: 'start' })
+            }} sx={{ ...signalAction, display: 'inline-flex', '@media (min-width: 850px)': { display: 'none' } }}>View results</Button>
+          </Stack>
+          {setupFields}
+        </Stack>
+        {setupNotices}
+      </Stack>
+      <Stack component="section" ref={signalResults} tabIndex={-1} aria-label="Signal results" spacing={1} sx={{ minWidth: 0, scrollMarginTop: signalGap.sm }}>
+        {envelopeContent}
+        {!hasRelays && manualLink && maximumRangeM !== null && <SignalSection>Signal strength</SignalSection>}
+        {!hasRelays && manualLink && !firstMissing && !receiverNeedsRelay && <>{specificPerformance}
+          <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Body blocking and orbital positions are unknown.</Typography>
+        </>}
+      </Stack>
+    </Box>
+    {advanced && <Stack sx={{ mt: signalGap.lg, gap: signalGap.md }}>
+      <SignalSection>Advanced setup and simulation</SignalSection>
+      <Box sx={{ display: 'grid', alignItems: 'start', gap: signalGap.md, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) minmax(0, 1.1fr)' } }}>
+        <Stack sx={{ minWidth: 0, gap: signalGap.md }}>
+          {advancedFields}
+        </Stack>
+        {!manualLink && <Box component="details" data-testid="signal-simulation" open={simulate} onToggle={event => setSimulate(event.currentTarget.open)} sx={signalDisclosurePanel}>
+          <Box component="summary">Simulate specific orbital positions</Box>
+          {active && hasRelays && simulate && reference && <Stack spacing={1} sx={signalDisclosureContent}>
+            {phaseControl}
+            {pathInspection?.status === 'success'
+              ? <SignalPathSimulation inspection={pathInspection} calendar={catalog.calendar} formatTime={formatGameTime} sweepBodyId={input.sweepBodyId}
+                  onPosition={value => { if (effectivePositionMode === 'date') navigateTime(String(value)); else choosePhase(value) }} />
+              : <Typography sx={{ fontSize: 12, color: 'warning.light' }}>{pathInspection?.message ?? pathError ?? calendarErrors[0] ?? 'Check the path configuration.'}</Typography>}
+          </Stack>}
+          {showSimulation && <Stack spacing={1} sx={signalDisclosureContent}>
+            {!firstMissing && !receiverNeedsRelay && specificPerformance}
+            {phaseControl}
+            {directPlot}
+          </Stack>}
+        </Box>}
+      </Box>
+    </Stack>}
+
+    {assumptions}
+    {dialogs}
   </Box>
 }

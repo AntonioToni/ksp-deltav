@@ -15,15 +15,17 @@ export function AlignmentText({ value, alternatives }: { value: string; alternat
   </Box>
 }
 
-export default function SignalAlignmentMetrics({ metrics }: { metrics: AlignmentMetric[] }) {
+export default function SignalAlignmentMetrics({ metrics, workspace = false }: { metrics: AlignmentMetric[]; workspace?: boolean }) {
   const desktopColumns = metrics.length === 4 ? 'minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr) minmax(0, 1.2fr)'
     : `repeat(${metrics.length}, minmax(0, 1fr))`
   const mobileColumns = metrics.length === 4 ? 'minmax(0, 1.12fr) minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))'
-  return <Box sx={{ display: 'grid', gridTemplateColumns: { xs: mobileColumns, md: desktopColumns }, gap: .75 }}>
+  return <Box sx={{ display: 'grid', gridTemplateColumns: workspace
+    ? 'repeat(auto-fit, minmax(min(100%, 138px), 1fr))' : { xs: mobileColumns, md: desktopColumns }, gap: .75 }}>
     {metrics.map(({ label, value, testId, alternatives }) => <Box key={label} data-alignment-card sx={{ minWidth: 0, bgcolor: '#73c8fa0b', p: .75, borderRadius: .75 }}>
-      <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>{label}</Typography>
+      <Typography sx={{ fontSize: workspace ? 12 : 11, color: 'text.secondary' }}>{label}</Typography>
       <Typography component="output" data-testid={testId} sx={{
-        display: 'block', fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums', lineHeight: 1.5, minHeight: '3em',
+        display: 'block', fontSize: workspace ? alternatives ? 14 : 18 : 13, fontWeight: 600,
+        fontVariantNumeric: 'tabular-nums', lineHeight: workspace ? 1.3 : 1.5, minHeight: workspace ? undefined : '3em',
       }}>
         {alternatives ? <AlignmentText value={value} alternatives={alternatives} />
           : value.split(' – ').map((bound, index) => <span key={index}>{index > 0 && ' – '}<Box component="span" sx={{ whiteSpace: 'nowrap' }}>{bound}</Box></span>)}

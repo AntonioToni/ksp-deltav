@@ -1,0 +1,40 @@
+{
+  "browser": "156.0.8078.79",
+  "stock": {
+    "signal-link-status": "Link available",
+    "signal-distance": "31.724 Gm",
+    "signal-strength": "76.19%"
+  },
+  "kerbalism": {
+    "signal-link-status": "Link available",
+    "signal-distance": "31.724 Gm",
+    "signal-strength": "89.54%",
+    "signal-transmission-efficiency": "51.48%",
+    "signal-science-rate": "370.64 kB/s"
+  },
+  "blocked": {
+    "signal-link-status": "Blocked by Kerbol",
+    "signal-distance": "34.322 Gm",
+    "signal-strength": "0%"
+  },
+  "bestPath": {
+    "signal-simulated-route": "Selected signal 87.33% · Direct 87.33%",
+    "signal-route-min": "67.44%",
+    "signal-route-max": "95%"
+  },
+  "forcedPath": {
+    "signal-simulated-route": "Route signal 62.18% · Direct 87.33%",
+    "signal-route-min": "17.34%",
+    "signal-route-max": "91.12%"
+  },
+  "rss": {
+    "signal-link-status": "Link available",
+    "signal-distance": "141.825 Gm",
+    "signal-strength": "98.56%"
+  },
+  "manual": {
+    "signal-link-status": "Within antenna range · blocking unknown",
+    "signal-distance": "25 Gm",
+    "signal-strength": "84.38%"
+  }
+}

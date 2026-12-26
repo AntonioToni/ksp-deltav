@@ -20,6 +20,7 @@ const MAX_ORBIT_AXIS_M = 1e16
 // enough headroom to certify them while bounding pathological custom orbits.
 const MAX_OCCULTATION_REFINEMENTS = 100_000
 class OrbitalSamplingError extends Error {}
+class OrbitalSamplingBudgetError extends OrbitalSamplingError {}
 
 /** Signal tables are indexed by pack-defined body IDs. */
 function bodyIdTable<Value>(): Record<string, Value> {
@@ -44,7 +45,30 @@ export function supportsIndependentOrbitalPositions(first?: OrbitalBody, second?
     && !usesLinkedTiming(first) && spatialMissing(first).length === 0 && spatialMissing(second).length === 0
 }
 
+function periodFor(body: OrbitalBody, byId: ReadonlyMap<string, OrbitalBody>) {
+  return finitePositive(body.orbit?.periodS) ? body.orbit.periodS
+    : deriveOrbitalPeriod(body.orbit?.semiMajorAxisM ?? NaN, byId.get(body.parentBodyId ?? '')?.gravitationalParameter ?? NaN)
+}
+
+export function signalPathPeriods(bodies: readonly OrbitalBody[], ids: readonly string[]) {
+  const byId = new Map(bodies.map(body => [body.id, body]))
+  try {
+    const frame = sharedOrbitalFrame(ids.map(id => orbitalLineage(byId, id)))
+    const orbits = [...new Set(frame?.edges.flat())].flatMap(id => {
+      const body = byId.get(id)!
+      const period = periodFor(body, byId)
+      return finitePositive(period) ? [{ period, name: body.name ?? id }] : []
+    }).sort((a, b) => b.period - a.period)
+    const outer = orbits[0]
+    return outer ? { shortest: orbits.at(-1)!.period, longest: outer.period, outerBody: outer.name } : null
+  } catch {
+    return null // The evaluator reports the invalid hierarchy to the user.
+  }
+}
+
 interface Evaluator {
+  centerId: string | null
+  tracksAt: (positions: Record<string, Vector3>) => OrbitalTrack[]
   evaluate: (parameter: number, detailed?: boolean, includePositions?: boolean, occluderId?: string) => OrbitalSignalResult
   interval: OrbitalSweepInterval
   relativeSpeedBound?: (bodyId: string, referenceId: string) => number
@@ -89,6 +113,7 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[]): E
   if (input.geometry === 'manual-distance') {
     if (!Number.isFinite(input.distanceM) || input.distanceM! < 0 || input.distanceM! > 1e16) return { status: 'invalid', errors: ['Enter a link distance from 0 to 10,000,000 Gm.'] }
     return {
+      centerId: null, tracksAt: () => [],
       interval: { start: 0, end: 0, kind: 'phase', label: 'Manual link distance; positions and blocking are unknown.' },
       evaluate: () => ({ status: 'success', geometryUsed: 'manual-distance', positionMode: input.positionMode,
         phaseDeg: input.phaseDeg, utS: input.utS ?? 0, ...radioResult(input, input.distanceM!, []),
@@ -132,12 +157,11 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[]): E
   }
   if (Object.values(fixed).some(value => !Number.isFinite(value))) return { status: 'invalid', errors: ['Enter finite fixed orbital angles or leave them blank to use the reference UT.'] }
   const layered = (path ?? [input.bodyAId, input.bodyBId]).some(id => byId.get(id)?.parentBodyId !== centerId)
-  const periodFor = (body: OrbitalBody) => finitePositive(body.orbit?.periodS) ? body.orbit.periodS
-    : deriveOrbitalPeriod(body.orbit?.semiMajorAxisM ?? NaN, byId.get(body.parentBodyId ?? '')?.gravitationalParameter ?? NaN)
+  const periodOf = (body: OrbitalBody) => periodFor(body, byId)
   const timingMissing = (body: OrbitalBody) => [
     ...(!Number.isFinite(body.orbit?.meanAnomalyAtEpochRad) ? ['mean anomaly at epoch'] : []),
     ...(!Number.isFinite(body.orbit?.epochS) ? ['reference epoch'] : []),
-    ...(!finitePositive(periodFor(body)) ? ['orbital period or parent gravity'] : []),
+    ...(!finitePositive(periodOf(body)) ? ['orbital period or parent gravity'] : []),
   ]
   const fallbackReasons: string[] = []
   for (const id of required) {
@@ -177,7 +201,7 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[]): E
       argumentOfPeriapsisDeg: actual ? orbit.argumentOfPeriapsisDeg! : 0,
       meanAnomalyAtEpochRad: orbit.meanAnomalyAtEpochRad ?? 0,
       epochS: orbit.epochS ?? 0,
-      periodS: periodFor(body),
+      periodS: periodOf(body),
     }
     resolved.set(body.id, value)
     return value
@@ -197,7 +221,7 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[]): E
     if (!finitePositive(orbit.periodS)) return orbitalPositionAtTrueAnomaly(orbit, orbit.meanAnomalyAtEpochRad * degreesPerRadian)
     return orbitalPositionAtUT(orbit, input.positionMode === 'date' ? parameter : utS)
   }
-  const interval = displayInterval(input, centerId, byId, required, periodFor, !!path, layered)
+  const interval = displayInterval(input, centerId, byId, required, periodOf, !!path, layered)
   const relativeSpeedBound = (bodyId: string, referenceId: string): number => {
     let first: string[]
     let second: string[]
@@ -286,8 +310,19 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[]): E
     if (link.status === 'invalid') return link
     return { status: 'success', distanceM: vectorDistance(link.pointA, link.pointB), blockers: link.blockingBodyIds, unchecked: link.uncheckedBodyIds.length, localVisibilityUnknown: link.localVisibilityUnknown } as const
   }
+  function tracksAt(positions: Record<string, Vector3>) {
+    const orbitPaths: OrbitalTrack[] = []
+    for (const id of required) {
+      const body = byId.get(id)!
+      const orbit = orbitFor(body)
+      const center = body.parentBodyId === null ? undefined : positions[body.parentBodyId]
+      if (orbit && center && body.parentBodyId !== null) orbitPaths.push({ bodyId: id, parentBodyId: body.parentBodyId, center,
+        points: Array.from({ length: 129 }, (_, step) => addVectors(center, orbitalPositionAtTrueAnomaly(orbit, step / 128 * 360))) })
+    }
+    return orbitPaths
+  }
   return {
-    interval, relativeSpeedBound,
+    interval, relativeSpeedBound, tracksAt, centerId,
     evaluatePath: path ? (parameter): DatedPathSample => {
       const positions = positionsAt(parameter)
       const links = path.slice(1).map((id, index) => getPathSegment(path[index]!, id, positions))
@@ -302,14 +337,7 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[]): E
       const blockers = checkBlockers(input.bodyAId, input.bodyBId, positions, occluderId)
       if (blockers.status === 'invalid') return blockers
       const { pointA, pointB, minimumClearanceM, blockingBodyIds, onLimb, occluderClearancesM, uncheckedBodyIds, localVisibilityUnknown } = blockers
-      const orbitPaths: OrbitalTrack[] = []
-      if (detailed) for (const id of required) {
-        const body = byId.get(id)!
-        const orbit = orbitFor(body)
-        const center = body.parentBodyId === null ? undefined : positions[body.parentBodyId]
-        if (orbit && center && body.parentBodyId !== null) orbitPaths.push({ bodyId: id, parentBodyId: body.parentBodyId, center,
-          points: Array.from({ length: 129 }, (_, step) => addVectors(center, orbitalPositionAtTrueAnomaly(orbit, step / 128 * 360))) })
-      }
+      const orbitPaths = detailed ? tracksAt(positions) : []
       const anomalyAtDate = (id: string) => {
         const orbit = orbitFor(byId.get(id)!)
         return orbit && finitePositive(orbit.periodS) ? trueAnomalyAtUT(orbit, parameter) : 0
@@ -330,6 +358,7 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[]): E
 function displayInterval(input: OrbitalSignalInput, centerId: string, bodies: Map<string, OrbitalBody>, required: Set<string>, periodFor: (body: OrbitalBody) => number, path = false, layered = false): OrbitalSweepInterval {
   if (input.positionMode === 'phase') return { start: 0, end: 360, kind: 'phase', label: input.sweepBodyId ? 'One revolution of the selected orbit; other local orbital angles are held fixed.'
     : 'Selected orbital sweep: 0°–360° relative phase.' }
+  if (input.dateInterval) return input.dateInterval
   const a = bodies.get(input.bodyAId)!
   const b = bodies.get(input.bodyBId)!
   const periods = [...required].map(id => periodFor(bodies.get(id)!)).filter(finitePositive)
@@ -488,7 +517,7 @@ function calculateSweep(input: OrbitalSignalInput): OrbitalSignalSweepResult {
         retained.add(left.parameter); retained.add(right.parameter)
         return
       }
-      if (++refinements > MAX_OCCULTATION_REFINEMENTS) throw new OrbitalSamplingError('This interval contains too many short-period or grazing occultations for a reliable compact graph. The selected-position link still works. Use an orbital sweep to explore other positions.')
+      if (++refinements > MAX_OCCULTATION_REFINEMENTS) throw new OrbitalSamplingBudgetError('This interval contains too many short-period or grazing occultations for a reliable compact graph. The selected-position link still works. Use an orbital sweep to explore other positions.')
       if (width <= parameterPrecision || depth >= 48 || parameter === left.parameter || parameter === right.parameter) {
         retained.add(left.parameter); retained.add(middle.parameter); retained.add(right.parameter)
         return
@@ -528,6 +557,10 @@ function calculateSweep(input: OrbitalSignalInput): OrbitalSignalSweepResult {
 export function sampleOrbitalSignals(input: OrbitalSignalInput): OrbitalSignalSweepResult {
   try { return calculateSweep(input) }
   catch (error) {
+    if (error instanceof OrbitalSamplingBudgetError && input.dateInterval && !input.dateInterval.overview) {
+      return sampleOrbitalSignals({ ...input, dateInterval: { ...input.dateInterval, overview: true,
+        label: 'Coarse overview · Brief interruptions may be missed' } })
+    }
     if (error instanceof OrbitalSamplingError || error instanceof RangeError) return { status: 'invalid', errors: [error.message] }
     throw error
   }
@@ -557,7 +590,7 @@ export function prepareOrbitalPath(input: OrbitalSignalInput, ids: readonly stri
   const [bodyAId, bodyBId] = reversePhaseFrame ? [ids.at(-1)!, ids[0]!] : [ids[0]!, ids.at(-1)!]
   const evaluator = createEvaluator({ ...input, bodyAId, bodyBId, powerA: 1, powerB: 1 }, ids)
   if ('status' in evaluator) return evaluator
-  return { status: 'success', interval: evaluator.interval, sample: (parameter: number) => {
+  return { status: 'success', interval: evaluator.interval, centerId: evaluator.centerId, tracksAt: evaluator.tracksAt, sample: (parameter: number) => {
     try { return evaluator.evaluatePath!(parameter) }
     catch (error) {
       if (error instanceof RangeError) return { status: 'invalid', errors: [error.message] as string[] } as const

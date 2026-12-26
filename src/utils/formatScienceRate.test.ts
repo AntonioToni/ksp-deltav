@@ -5,6 +5,14 @@ import { formatRateBytesPerSecond, formatScienceRateBitsPerSecond } from './form
 
 describe('science rate byte display', () => {
   it.each([
+    [510.461, '510.46 B/s'], [136.582, '136.58 B/s'], [27532, '27.53 kB/s'],
+    [20.386, '20.39 B/s'], [.125, '0.125 B/s'], [0, '0 B/s'],
+    [999.995, '1 kB/s'], [Number.MIN_VALUE, '6.18e-325 B/s'],
+  ])('formats current science rates with adaptive precision: %s', (value, expected) => {
+    expect(formatScienceRateBitsPerSecond(value === Number.MIN_VALUE ? value : value * 8, 2)).toBe(expected)
+  })
+
+  it.each([
     [0, '0 B/s'], [-0, '0 B/s'], [.125, '0.125 B/s'], [.0015, '0.0015 B/s'],
     [1, '1 B/s'], [70.3125, '70.313 B/s'], [999, '999 B/s'],
     [1000, '1 kB/s'], [4500, '4.5 kB/s'], [1e6, '1 MB/s'], [1e9, '1 GB/s'],

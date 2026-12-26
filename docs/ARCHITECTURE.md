@@ -221,8 +221,8 @@ sampling effects. Returning remounts the view and recomputes its results.
 | Entry | Transitional implementation | Later ownership |
 | --- | --- | --- |
 | `/` | Existing map, configuration dock, controls, estimates and breakdown | 07–08 |
-| `/network-deployment` | Network, Deployment, effective body inputs and preset editing | 09, recommendations in 10–11 |
-| `/signals` | Independent InterplanetaryPlanner with shared radio and pack references | 12–13 |
+| `/network-deployment` | Network, Deployment, effective body inputs and preset editing | 09; 10–11 deferred to prospective v2.1.0 |
+| `/signals` | Dedicated Signals layout with shared InterplanetaryPlanner, radio and pack references | 12B, extended in 13 |
 | `/timeline` | Empty state with a link to Mission | 17–20 |
 | `/bodies` | Read-only body selection, overview and characteristics | 16 |
 | `/commnet` | Crawlable compatibility entry with dialog, tabs and workspace links | 22 parity review |
@@ -393,6 +393,49 @@ state. Examples include applying a selected constellation, inspecting a body,
 opening Signals at an event UT and copying an observed snapshot to planning.
 Navigation alone never authorizes a plan replacement.
 
+### Signals Analysis integration
+
+PR 12B uses the existing InterplanetaryPlanner controller and calculations
+for both /signals and legacy /commnet. The dedicated workspace presents one
+ordered chain in Setup, a map and inspection in Analysis, and current and
+sampled performance in Results. Stable chain slot IDs are separate from the
+positions resolved for display. New dedicated Signals drafts use the same
+inspected UT for Timeline, the map and exact results. The Enter date form
+commits through the existing planning action. Camera, tab, window, cursor,
+relay disclosure and hypothetical envelope inspection are transient.
+Version 1 phase and forced-path inputs retain their calculation semantics.
+The dedicated workspace identifies those settings and offers explicit
+transitions. Legacy CommNet keeps its existing editor and sampling defaults.
+
+The primary date windows offer 30 days, 1 year, or one orbit of the body with
+the longest relevant period in the shared path frame. Days and years use the
+active calendar. Sampling retains a separate work budget. Direct analysis uses
+refined sampling for short windows and 241 overview samples for long or
+highly complex ones. Dated chains schedule 241 samples with cancellation.
+Both evaluate the selected UT independently. Moving the cursor does not
+resample the window, and the alignment envelope remains independent.
+
+PR 13 extends the resolver for circular prograde relay orbits and validates
+generalized 3D link geometry and bounded route sampling. The map receives
+positions in a common frame. It can reuse the same renderer when node
+positions come from different validated sources. Explicitly review the
+snapshot version before storing placed relay definitions.
+
+PR 14 retains transport and session ownership and validates coherent reads
+for a bounded selected vessel set. PR 15 adapts compatible observations to
+the same position model with source, frame and freshness. Copying any
+observed state into Planning requires an explicit reviewed action.
+[Signals design and handoff](design/PR12_SIGNALS_WORKSPACE.md)
+
+### Signals exploration after PR 13
+
+After the dedicated Signals workspace and interactive orbital inspection,
+evaluate whether antenna choice, science transmission targets, availability
+windows and intermediate relay configurations can support useful recommendations.
+This is feasibility exploration. Manual Signals and Network & Deployment
+remain the v2.0.0 scope. PR 15 telemetry, if approved, continues to use the
+separate observation and inspection contracts.
+
 ### Workspace contract
 
 Persistent horizontal navigation on desktop and a compact header plus five
@@ -406,7 +449,7 @@ before migrating each workspace, then compare desktop and mobile side by side.
 | Route and workspace | Desktop structure and required behavior |
 | --- | --- |
 | `/` Mission | Keep the actual Delta-V map central, configuration and budget pinned below it, and an on-demand chronological itinerary at right. Preserve waypoint order, repeated visits, trip modes, reserves, landing, capture, directional allowances, estimates and provenance. |
-| `/network-deployment` Network & Deployment | Configuration left, existing geometric ring center, performance right and expandable deployment diagram below. Preserve manual arrays, profiles, body drafts, clearance and resonance. Recommendations (#26) are a user-invoked comparison with explicit apply. Keep deployment costs separate from mission totals. |
+| `/network-deployment` Network & Deployment | Configuration left, existing geometric ring center, performance right and expandable deployment diagram below. Preserve manual arrays, profiles, body drafts, clearance and resonance. Optional constellation search and explicit candidate application (#26, PRs 10–11) are deferred to a prospective v2.1.0. Keep deployment costs separate from mission totals. |
 | `/signals` Interactive Signals | Endpoints and ordered relays left, technical interactive 2D projection of existing 3D calculations center, metrics and hops right, graphs and time controls below. Preserve numerical modes, occlusion, direction, direct versus relay comparisons and Kerbalism rates. Distinguish hypothetical and live data. |
 | `/timeline` Mission Timeline | Mission list and filters left, wide Gantt view, details initially collapsed on the right, chronological upcoming events below. Offer an agenda on narrow screens. |
 | `/bodies` Celestial Body Library | Searchable hierarchy with existing portraits, physical/orbital facts, relationships and sources. Read-only references stay distinct from effective overrides. Show unavailable values honestly. Contextual popovers/sheets must preserve map selection and zoom. Use a scrolling mobile view without a permanent bottom panel. |
@@ -499,7 +542,7 @@ primary v2.0.0 transport and accepted that kRPC cannot enforce read-only
 client permissions. PR 14 implements the direct provider. See the
 [feasibility report](research/KRPC_DIRECT_FEASIBILITY.md) for the evidence
 and remaining activation requirements. The prototype stays isolated from
-the production and preview CSPs. PRs 03–13 and other independent work
+the production and preview CSPs. PRs 03–09, 12–13 and other independent work
 can proceed while real-game testing is pending.
 
 1. Establish supported server/client versions, protocol, prerequisites and

@@ -1,0 +1,50 @@
+{
+  "before-timeline-1440": {
+    "dateFontPx": 13,
+    "sliderWidthPx": 564,
+    "labelGapPx": -7,
+    "cardHeightPx": 168
+  },
+  "before-timeline-390": {
+    "dateFontPx": 13,
+    "sliderWidthPx": 195,
+    "labelGapPx": -7,
+    "cardHeightPx": 183
+  },
+  "after-timeline-1440": {
+    "dateFontPx": 18,
+    "sliderWidthPx": 563,
+    "labelGapPx": 79.3,
+    "cardHeightPx": 130
+  },
+  "after-timeline-1920": {
+    "dateFontPx": 18,
+    "sliderWidthPx": 985,
+    "labelGapPx": 250.2,
+    "cardHeightPx": 130
+  },
+  "after-timeline-390": {
+    "dateFontPx": 16,
+    "sliderWidthPx": 178,
+    "labelGapPx": 5,
+    "cardHeightPx": 199
+  },
+  "after-range-1280": {
+    "dateFontPx": 18,
+    "sliderWidthPx": 478,
+    "labelGapPx": 79.3,
+    "cardHeightPx": 130
+  },
+  "after-timeline-320": {
+    "dateFontPx": 16,
+    "sliderWidthPx": 108,
+    "labelGapPx": 5,
+    "cardHeightPx": 199
+  },
+  "before-timeline-1920": {
+    "dateFontPx": 13,
+    "sliderWidthPx": 691,
+    "labelGapPx": -7,
+    "cardHeightPx": 168
+  }
+}

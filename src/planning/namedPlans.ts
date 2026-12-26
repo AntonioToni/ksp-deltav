@@ -98,7 +98,8 @@ function changedSections(state: PlanningState, pack: PlanetPack, baseline: Plann
   }
   if (state.signals && !expected.signals) {
     const catalog = getSignalOrbitalCatalog(pack)
-    expected.signals = defaultSignals(catalog.bodies.filter(body => catalog.selectableBodyIds.includes(body.id)), pack.transferHubBodyId, initialId)
+    expected.signals = defaultSignals(catalog.bodies.filter(body => catalog.selectableBodyIds.includes(body.id)), pack.transferHubBodyId, initialId,
+      state.signals.positionMode)
   }
   const current = comparisonKeys(state)
   const defaults = comparisonKeys(expected)

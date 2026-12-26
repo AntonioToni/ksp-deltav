@@ -8,6 +8,7 @@ import CommNetNumberField from './CommNetNumberField'
 
 interface Props {
   mode: OrbitalPositionMode
+  hideModeSwitch?: boolean
   onModeChange: (mode: OrbitalPositionMode) => void
   phase: number
   onPhaseChange: (phase: number) => void
@@ -76,7 +77,7 @@ function dateDraft(ut: string, calendar: CalendarKind) {
   }
 }
 
-export default function SignalPositionControls({ mode, onModeChange, phase, onPhaseChange, ut, onUTChange, onNavigateUT, calendar, calendarDraft, onCalendarChange, referenceUT, onReferenceUTChange, referenceAngle, onReferenceAngleChange, sweep, orbitalPositions, circular, manualOrbits, path = false, pathReferenceName, hierarchy }: Props) {
+export default function SignalPositionControls({ mode, hideModeSwitch, onModeChange, phase, onPhaseChange, ut, onUTChange, onNavigateUT, calendar, calendarDraft, onCalendarChange, referenceUT, onReferenceUTChange, referenceAngle, onReferenceAngleChange, sweep, orbitalPositions, circular, manualOrbits, path = false, pathReferenceName, hierarchy }: Props) {
   // Keep the clock's spelling while editing these fields so formatting a
   // valid HH:MM prefix does not interrupt typing or round entered seconds.
   const [clockEntry, setClockEntry] = useState<{ ut: string; calendar: CalendarKind; text: string } | null>(null)
@@ -104,12 +105,12 @@ export default function SignalPositionControls({ mode, onModeChange, phase, onPh
     onChange={isDate ? onUTChange : onReferenceUTChange} error={!validNumber(isDate ? ut : referenceUT)} unit="s" unitSize={16} />
 
   return <Stack sx={{ minWidth: 0, gap: isDate ? signalGap.sm : '.375rem' }}>
-    <ToggleButtonGroup exclusive fullWidth size="small" value={mode} aria-label="Planet position mode"
+    {!hideModeSwitch && <ToggleButtonGroup exclusive fullWidth size="small" value={mode} aria-label="Planet position mode"
       onChange={(_, value: OrbitalPositionMode | null) => { if (value) onModeChange(value) }}
       sx={signalToggle}>
       <ToggleButton value="phase">{orbitalPositions ? 'Orbital positions' : 'Relative phase'}</ToggleButton>
       <ToggleButton value="date" disabled={manualOrbits}>In-game date</ToggleButton>
-    </ToggleButtonGroup>
+    </ToggleButtonGroup>}
     {manualOrbits && <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>Manual radii support relative phase only. Use Actual orbits for date predictions.</Typography>}
     {mode === 'phase' && hierarchy && <TextField select fullWidth size="small" label="Orbit to sweep" value={hierarchy.selected}
       onChange={event => hierarchy.onSelect(event.target.value)} sx={signalField}>

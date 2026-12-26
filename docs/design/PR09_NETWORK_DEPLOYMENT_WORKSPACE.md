@@ -29,7 +29,7 @@ The prototype follows the shared compact thresholds. At 768 × 1024 it shows a s
 - Size the graphs from the height of the desktop center panel, with lower bounds for readability and upper bounds for tall displays. Cap the stack width on ultrawide desktops. The 1280 × 720 layout scrolls within the center with Setup and Results still independently accessible.
 - Keep carrier direction, concise success status or an explicit warning, release interval, total deployment time, carrier injection and circularization per relay visible for a feasible plan. Label each burn's direction. Blocked, marginal, unchecked and incomplete plans omit those timing and burn values. Keep physical diagnostics, guidance and the open details control accessible.
 - Expand **Deployment details** for target and carrier periods, resonance ratio, apsides, semi-major axis, clearance and sphere of influence as available, plus the ordered maneuvers and release sequence, assumptions and sources. Deployment burns remain separate from Mission totals.
-- Give selected antenna names more field width or room to wrap, with the existing full accessible description and picker. A future optional recommendation entry can sit with the orbit and relay-count inputs after PR 10–11.
+- Give selected antenna names more field width or room to wrap, with the existing full accessible description and picker. The future optional recommendation entry remains deferred with PRs 10–11.
 
 ## Capability and state inventory
 
@@ -57,7 +57,7 @@ Shared and derived components come from `RelayPlannerDialog`, including `RelayDi
 4. Keep raw drafts, adoption state, manual fallback, same-system restores and the existing destructive switch safeguard. Keep working-plan revisions, named plans, portable sharing, custom packs and `/commnet` compatible. Disclosure, modal staging, focus, scroll and resizing are transient. Verify that navigation and disclosure cause no extra planning publications or writes. Verify intentional persisted updates, including diagram rotation, through the current owner.
 5. Check numerical parity for changed radio models, counts, array/custom loadouts, body presets/manual values, both carrier directions, infeasible or unchecked carrier cases, saved/imported plans and legacy entry. Include keyboard, touch, breakpoint focus, tall/short viewport, scroll, safe-area and destructive-switch cancellation coverage. No calculation, reference, storage or transport changes are required.
 
-PR 10 owns the deterministic recommendation engine. PR 11 owns the optional entry, comparison and explicit application of a candidate. Leave room for a secondary action near Setup on desktop and after the main Setup fields on compact layouts. The current review has no placeholder button or ranking UI.
+PR 10 owns the recommendation engine and PR 11 owns comparison and explicit application. Both are deferred to a prospective v2.1.0 under #26. The v2.0.0 workspace supports manual planning.
 
 ## Focused evidence
 

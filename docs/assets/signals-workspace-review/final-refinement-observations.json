@@ -1,0 +1,58 @@
+{
+  "browser": "156.0.8078.79",
+  "viewports": [
+    "1440 × 900",
+    "2560 × 1440",
+    "1024 × 768",
+    "390 × 844",
+    "667 × 375"
+  ],
+  "stockAtUT0": {
+    "signal-link-status": "Link available",
+    "signal-distance": "32.896 Gm",
+    "signal-strength": "74.66%"
+  },
+  "desktopTimePlot": {
+    "width": 737,
+    "height": 222
+  },
+  "desktopPossiblePlot": {
+    "width": 713,
+    "height": 235
+  },
+  "blocked": {
+    "signal-link-status": "Blocked by Kerbol",
+    "signal-distance": "34.322 Gm",
+    "signal-strength": "0%"
+  },
+  "relay": {
+    "signal-direction": "Relay connection · Jool → Duna → Kerbin",
+    "signal-simulated-route": "15.59%"
+  },
+  "directWithRelays": {
+    "signal-direction": "Direct connection · Dres → Kerbin",
+    "signal-simulated-route": "88.43%"
+  },
+  "rss": {
+    "signal-link-status": "Link available",
+    "signal-distance": "141.825 Gm",
+    "signal-strength": "98.56%"
+  },
+  "wideMap": {
+    "width": 1799,
+    "height": 570
+  },
+  "wideTimePlot": {
+    "width": 1799,
+    "height": 222
+  },
+  "widePossiblePlot": {
+    "width": 1775,
+    "height": 235
+  },
+  "opm": {
+    "signal-link-status": "Out of antenna range",
+    "signal-distance": "145.747 Gm",
+    "signal-strength": "0%"
+  }
+}
