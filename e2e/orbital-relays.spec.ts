@@ -9,7 +9,7 @@ const station = (page: Page, id: number) => map(page).locator('[data-chain-node=
 const work = (page: Page) => accessWorkingRecord(page, undefined, undefined, 'current:orbits-v2')
 async function placement(page: Page, radius: string, phase: string) {
   await page.getByRole('textbox', { name: 'Orbital radius (Gm)' }).fill(radius)
-  await page.getByRole('textbox', { name: 'Phase (°)' }).fill(phase)
+  await page.getByRole('textbox', { name: 'Orbital angle (°)' }).fill(phase)
 }
 
 test('creates and edits independent orbital relays without persisting inspection changes', async ({ page }) => {
@@ -19,7 +19,7 @@ test('creates and edits independent orbital relays without persisting inspection
   await placement(page, '0', '0')
   await expect(page.getByRole('status').filter({ hasText: 'outside the central star' })).toBeVisible()
   await expect(button(page, 'Confirm relay')).toBeDisabled()
-  await page.getByRole('textbox', { name: 'Phase (°)' }).press('Escape')
+  await page.getByRole('textbox', { name: 'Orbital angle (°)' }).press('Escape')
   expect(await work(page)).toBeUndefined()
   await expect(button(page, 'Place orbital relay')).toBeFocused()
 
@@ -34,8 +34,10 @@ test('creates and edits independent orbital relays without persisting inspection
 
   await showSignalsView(page, 'Setup')
   await button(page, 'Add body relay').click()
-  await showSignalsView(page, 'Analysis')
-  await button(page, 'Place orbital relay').click()
+  await button(page, 'Place orbital relay on map').click()
+  await page.getByRole('combobox', { name: 'Relay count' }).click()
+  await expect(page.getByRole('option', { name: /relay/ })).toHaveCount(1)
+  await page.keyboard.press('Escape')
   await placement(page, '45', '85')
   await button(page, 'Confirm relay').click()
   await expect(station(page, 3)).toBeVisible()
@@ -155,7 +157,7 @@ test('inspects non-adjacent links and matching efficiency without changing the s
     else {
       await page.getByRole('combobox', { name: 'Reuse orbit radius' }).click()
       await page.getByRole('option', { name: /^Relay 1 · 45 Gm/ }).click()
-      await page.getByRole('textbox', { name: 'Phase (°)' }).fill(phase)
+      await page.getByRole('textbox', { name: 'Orbital angle (°)' }).fill(phase)
     }
     await button(page, 'Confirm relay').click()
   }
@@ -220,6 +222,9 @@ test('inspects non-adjacent links and matching efficiency without changing the s
   const sampledUT = await bin.getAttribute('data-ut')
   await bin.press('Enter')
   await expect(time(page)).toHaveAttribute('data-parameter', sampledUT!)
+  await expect(bin).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('selected-alignment-range')).toHaveText(/° · .*%/)
+  await button(page, 'Signal over time').click()
   await expect(page.getByTestId('dated-signal-chart')).toBeVisible()
   await expect(page.getByTestId('signal-exact-time')).toHaveAttribute('data-ut', sampledUT!)
   await expect(map(page)).toHaveAttribute('data-camera', fitCamera!)
@@ -237,4 +242,155 @@ test('inspects non-adjacent links and matching efficiency without changing the s
   await button(page, 'Edit relay 1').click()
   await expect(button(page, 'Move relay 1 down')).toHaveCount(0)
   expect(await work(page)).toEqual(spaced)
+})
+
+
+async function choose(page: Page, field: string, value: string) {
+  await page.getByRole('combobox', { name: field, exact: true }).click()
+  await page.getByRole('option', { name: value, exact: true }).click()
+}
+
+test('creates a pair in the two free slots without changing the existing body relay', async ({ page }, testInfo) => {
+  await page.goto('/signals')
+  await showSignalsView(page, 'Setup')
+  await button(page, 'Add body relay').click()
+  await expect.poll(async () => (await work(page))?.draft.inputs.signals?.relays).toHaveLength(1)
+  const before = await work(page)
+  await button(page, 'Place orbital relay on map').click()
+  const counts = page.getByRole('combobox', { name: 'Relay count', exact: true })
+  await expect(counts).toHaveText('1 relay')
+  await counts.click()
+  await expect(page.getByRole('option', { name: '3 relays', exact: true })).toHaveCount(0)
+  await page.getByRole('option', { name: '2 relays', exact: true }).click()
+  const canvas = map(page)
+  await canvas.scrollIntoViewIfNeeded()
+  const box = (await canvas.boundingBox())!
+  const markers = page.getByTestId('orbital-relay-preview')
+  async function anchor(x: number, y: number) {
+    const position = { x: box.width * x, y: box.height * y }
+    if (testInfo.project.use.hasTouch) await canvas.tap({ position })
+    else await canvas.click({ position })
+  }
+  await anchor(.43, .68)
+  await expect(markers).toHaveCount(2)
+  const firstPoint = await markers.first().getAttribute('data-x-m')
+  await anchor(.38, .68)
+  await expect(markers.first()).not.toHaveAttribute('data-x-m', firstPoint!)
+  await expect(page.getByTestId('orbital-constellation-track')).toHaveCount(1)
+  await button(page, 'Fit orbital preview').click()
+  const mapBounds = (await canvas.boundingBox())!
+  for (const point of await markers.all()) {
+    const bounds = (await point.boundingBox())!
+    expect(bounds.x).toBeGreaterThan(mapBounds.x)
+    expect(bounds.x + bounds.width).toBeLessThan(mapBounds.x + mapBounds.width)
+    expect(bounds.y).toBeGreaterThan(mapBounds.y)
+    expect(bounds.y + bounds.height).toBeLessThan(mapBounds.y + mapBounds.height)
+  }
+  expect(await work(page)).toEqual(before)
+  await button(page, 'Confirm 2 relays').click()
+  await expect.poll(async () => (await work(page))?.draft.inputs.signals?.relays).toHaveLength(3)
+  const after = (await work(page))!.draft.inputs.signals!
+  expect(after.relays[0]).toEqual(before?.draft.inputs.signals?.relays[0])
+  const placed = after.relays.flatMap(row => row.kind === 'orbit' ? [row.orbit] : [])
+  expect(placed[0]!.radiusM).toBe(placed[1]!.radiusM)
+  expect(placed[0]!.epochS).toBe(placed[1]!.epochS)
+  expect(Math.abs(placed[0]!.phaseRad - placed[1]!.phaseRad)).toBeCloseTo(Math.PI, 12)
+  await expect(button(page, 'Place orbital relay')).toBeDisabled()
+})
+
+test('places a precise three-relay constellation and reopens it without rounding or re-epoching', async ({ page }) => {
+  await page.goto('/signals')
+  await showSignalsView(page, 'Results')
+  await expect(page.getByText('During selected time window')).toBeVisible()
+  await expect(page.getByText('Distance range', { exact: true })).toBeVisible()
+  await expect(page.getByText('Sampled separations', { exact: true })).toHaveCount(0)
+  await showSignalsView(page, 'Analysis')
+  await button(page, 'Possible signal range').click()
+  await expect(page.getByText('Potential signal before blockage', { exact: true })).toBeVisible()
+  await button(page, 'Place orbital relay').click()
+  await choose(page, 'Relay count', '3 relays')
+  await choose(page, 'Relay antenna', 'RA-15')
+  await placement(page, '30.465920389335384', '119.93083700607495')
+  await expect(page.getByTestId('orbital-relay-preview')).toHaveCount(3)
+  await expect(page.getByText(/120° spacing/)).toBeVisible()
+  expect(await work(page)).toBeUndefined()
+  await button(page, 'Cancel').click()
+  expect(await work(page)).toBeUndefined()
+
+  await button(page, 'Place orbital relay').click()
+  await choose(page, 'Relay count', '3 relays')
+  await choose(page, 'Relay antenna', 'RA-15')
+  await placement(page, '30.465920389335384', '119.93083700607495')
+  await page.getByRole('textbox', { name: 'Orbital angle (°)' }).press('Enter')
+  await expect.poll(async () => (await work(page))?.draft.inputs.signals?.relays).toHaveLength(3)
+  const saved = (await work(page))!
+  const signals = saved.draft.inputs.signals!
+  expect(signals.relays.map(row => row.id)).toEqual([1, 2, 3])
+  expect(signals.relayLoadouts.map(([id, draft]) => [id, draft.selection])).toEqual([[1, 'ra-15'], [2, 'ra-15'], [3, 'ra-15']])
+  const placed = signals.relays.flatMap(row => row.kind === 'orbit' ? [row.orbit] : [])
+  expect(placed.map(row => row.radiusM)).toEqual(Array(3).fill(30.465920389335384 * 1e9))
+  expect(placed.map(row => row.epochS)).toEqual([0, 0, 0])
+  expect(placed[0]!.phaseRad).toBe(119.93083700607495 * Math.PI / 180)
+  await expect(station(page, 1)).toHaveAttribute('aria-pressed', 'true')
+  await button(page, 'Edit selected orbit').click()
+  await expect(page.getByRole('textbox', { name: 'Orbital radius (Gm)' })).toHaveValue('30.466')
+  await expect(page.getByRole('textbox', { name: 'Orbital angle (°)' })).toHaveValue('119.93')
+  await button(page, 'Apply changes').click()
+  expect(await work(page)).toEqual(saved)
+
+  await time(page).getByRole('slider').press('ArrowRight')
+  const later = await time(page).getAttribute('data-parameter')
+  expect(Number(later)).toBeGreaterThan(0)
+  await time(page).getByRole('slider').press('ArrowLeft')
+  await expect(time(page)).toHaveAttribute('data-parameter', '0')
+  expect(await work(page)).toEqual(saved)
+  await page.reload()
+  await expect(station(page, 3)).toBeVisible()
+  expect(await work(page)).toEqual(saved)
+  await showSignalsView(page, 'Setup')
+  await button(page, 'Edit relay 2').click()
+  await choose(page, 'Relay 2 antenna', 'RA-2')
+  await expect.poll(async () => (await work(page))?.draft.inputs.signals?.relayLoadouts.map(([id, draft]) => [id, draft.selection]))
+    .toEqual([[1, 'ra-15'], [2, 'ra-2'], [3, 'ra-15']])
+  expect((await work(page))?.draft.inputs.signals?.relays).toEqual(signals.relays)
+})
+
+test('reopens and shares the authored constellation with its original identities and loadouts', async ({ page, browser, hasTouch }) => {
+  await page.goto('/signals')
+  await button(page, 'Place orbital relay').click()
+  await choose(page, 'Relay count', '2 relays')
+  await choose(page, 'Relay antenna', 'RA-15')
+  await placement(page, '45', '25')
+  await button(page, 'Confirm 2 relays').click()
+  await expect.poll(async () => (await work(page))?.draft.version).toBe(3)
+  const original = (await work(page))!.draft.inputs.signals
+  await button(page, 'Plans').click()
+  await button(page, 'Save as').click()
+  await page.getByLabel('Plan name', { exact: true }).fill('Relay pair')
+  await page.getByLabel('Plan name', { exact: true }).press('Enter')
+  await expect(page.getByText('Named plan up to date')).toBeVisible()
+  await button(page, 'Done').click()
+  await showSignalsView(page, 'Setup')
+  await button(page, 'Remove relay 2').click()
+  await expect.poll(async () => (await work(page))?.draft.inputs.signals?.relays).toHaveLength(1)
+  await button(page, 'Plans').click()
+  await button(page, 'Open Relay pair').click()
+  await button(page, 'Continue without saving').click()
+  await expect.poll(async () => (await work(page))?.draft.inputs.signals).toEqual(original)
+  await button(page, 'Plans').click()
+  await button(page, 'Share / Export').click()
+  for (const section of ['Delta-V', 'Network']) {
+    const checkbox = page.getByRole('checkbox', { name: section })
+    if (await checkbox.isChecked()) await checkbox.uncheck()
+  }
+  const link = new URL(await page.getByLabel('Shareable link', { exact: true }).inputValue())
+  expect(link.hash).toMatch(/^#plan=3\./)
+  const recipient = await browser.newContext({ viewport: page.viewportSize() ?? undefined, hasTouch })
+  const receiver = await recipient.newPage()
+  await receiver.goto(new URL('/signals' + link.hash, page.url()).href)
+  await expect(receiver.getByRole('dialog', { name: 'Shared plan', exact: true })).toContainText('Compatible')
+  await button(receiver, 'Load plan').click()
+  await expect(station(receiver, 2)).toBeVisible()
+  await expect.poll(async () => (await work(receiver))?.draft.inputs.signals).toEqual(original)
+  await recipient.close()
 })

@@ -3,7 +3,7 @@ import { planetPacks } from '../data/planetPacks'
 import { getSignalOrbitalCatalog } from '../data/signalOrbitalCatalog'
 import type { Vector3 } from '../types/orbital'
 import { orbitalPositionAtUT, vectorDistance } from './orbitalGeometry'
-import { compatibleRelayGroup, orbitalRelayId, previewRelayOrbit, previewRelaySpacing, relayElements, relayPlane, relayRegion, type AuthoredRelayOrbit } from './orbitalRelay'
+import { compatibleRelayGroup, formatOrbitalCoordinate, orbitalRelayId, previewRelayConstellation, previewRelayOrbit, previewRelaySpacing, relayElements, relayPlane, relayRegion, type AuthoredRelayOrbit } from './orbitalRelay'
 import { prepareOrbitalPath } from './orbitalSignals'
 
 const origin = { x: 0, y: 0, z: 0 }
@@ -93,6 +93,50 @@ describe('orbital relay geometry', () => {
     const incompatible = compatibleRelayGroup([relay(1, 60), relay(2, 59)], 1)
     expect(incompatible).toHaveLength(1)
     expect(previewRelaySpacing(incompatible, region, time, positions)).toHaveProperty('error')
+  })
+
+  it.each([1, 2, 3])('previews %s new relays at one exact anchor and epoch', count => {
+    const region = relayRegion([star, planet, second], ['p', 'q'])
+    if ('error' in region) throw Error(region.error)
+    const positions = { sun: origin, p: { x: 100, y: 0, z: 0 }, q: { x: -100, y: 0, z: 0 } }
+    const radius = 60.12345678901234
+    const angle = 2.123456789012345
+    const epoch = -315.125
+    const result = previewRelayConstellation(region, 'test', radius, angle, epoch, count, positions)
+    if (!result.relays) throw Error(result.error)
+    expect(result.relays).toHaveLength(count)
+    expect(result.relays[0]!.orbit).toEqual(orbit(radius, angle, epoch))
+    const periods = new Set(result.relays.map(relay => relay.periodS))
+    expect(periods.size).toBe(1)
+    const models = result.relays.map(relay => {
+      expect(relay.orbit).toMatchObject({ radiusM: radius, epochS: epoch, parentId: 'sun', plane: relayPlane })
+      return relayElements(relay.orbit, star)!
+    })
+    for (const step of [-12.25, 0, 7.5]) {
+      const current = models.map(model => orbitalPositionAtUT(model, epoch + step * model.periodS))
+      for (let index = 1; index < count; index++) {
+        expect(vectorDistance(current[index - 1]!, current[index]!))
+          .toBeCloseTo(2 * radius * Math.sin(Math.PI / count), 10)
+      }
+    }
+  })
+
+  it('rejects the whole new group when a later relay would fail clearance', () => {
+    const region = relayRegion([star, planet, second], ['p', 'q'])
+    if ('error' in region) throw Error(region.error)
+    const positions = { sun: origin, p: { x: 100, y: 0, z: 0 }, q: { x: -100, y: 0, z: 0 } }
+    expect(previewRelayConstellation(region, 'test', 100, -2 * Math.PI / 3, 0, 1, positions)).toHaveProperty('relays')
+    expect(previewRelayConstellation(region, 'test', 100, -2 * Math.PI / 3, 0, 3, positions))
+      .toEqual({ error: 'Relay 2 · Choose a point outside the sphere of influence of p.' })
+    expect(previewRelayConstellation(region, 'test', 60, 0, 0, 4, positions)).toHaveProperty('error')
+  })
+
+  it('keeps orbital display precision useful close to zero', () => {
+    expect(formatOrbitalCoordinate(30.465920389335384, 3)).toBe('30.466')
+    expect(formatOrbitalCoordinate(119.93083700607495, 2)).toBe('119.93')
+    expect(formatOrbitalCoordinate(.00000012342, 3)).toBe('1.23e-7')
+    expect(formatOrbitalCoordinate(-.004567, 2)).toBe('-0.00457')
+    expect(formatOrbitalCoordinate(NaN, 2)).toBe('')
   })
 
   it('uses the same 3D table for mixed links and retains the parent star as a blocker', () => {

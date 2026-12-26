@@ -60,10 +60,11 @@ export interface SignalOrbitMapProps {
   onHop: (index: number) => void
   placement?: {
     controls: ReactNode
+    compactActionsBelow?: boolean
     sharedTrackIds?: readonly string[]
     spacingPoints?: readonly { id: number; point: Vector3 }[]
     form?: ReactNode
-    preview?: { point: Vector3; origin: Vector3; radiusM: number }
+    preview?: { points: readonly Vector3[]; origin: Vector3; radiusM: number }
     onPoint?: (point: Point) => void
     onDrag?: (id: string, point: Point) => void
     onDragStart?: () => void
@@ -133,9 +134,14 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
       .filter(body => scene.positions[body.id]).slice(0, 24).map(body => body.id) ?? []),
   ])]
   const ids = idsFor(scope)
-  function boundsFor(target: Scope) {
+  function boundsFor(target: Scope, includePreview = false) {
+    const preview = includePreview ? placement?.preview : undefined
+    const extent: Point[] = preview ? [
+      { x: preview.origin.x - preview.radiusM, y: preview.origin.y - preview.radiusM },
+      { x: preview.origin.x + preview.radiusM, y: preview.origin.y + preview.radiusM },
+    ] : []
     return framing([...(scene ? Object.values(scene.nodePositions) : []), ...idsFor(target).flatMap(id => scene?.positions[id] ? [scene.positions[id]] : []),
-      ...(target === 'path' ? pathTracks : [...(scene?.tracks ?? []), ...(scene ? systemTracks(scene) : [])]).flatMap(track => track.points)])
+      ...(target === 'path' ? pathTracks : [...(scene?.tracks ?? []), ...(scene ? systemTracks(scene) : [])]).flatMap(track => track.points), ...extent])
   }
   if (scene && frame?.id !== scene.frame) {
     setFrame({ id: scene.frame, bounds: boundsFor(scope) })
@@ -146,11 +152,11 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
     Math.max(1, height - (short ? 36 : 58)) / bounds.height) * camera.zoom
   const project = (point: Vector3) => ({ x: width / 2 + (point.x - bounds.x) * scale + camera.x,
     y: height / 2 - (point.y - bounds.y) * scale + camera.y })
-  function fit(target: Scope) {
+  function fit(target: Scope, includePreview = false) {
     if (!scene) return
     setScope(target)
     setCamera(baseCamera)
-    setFrame({ id: scene.frame, bounds: boundsFor(target) })
+    setFrame({ id: scene.frame, bounds: boundsFor(target, includePreview) })
   }
   const worldAt = (point: Point) => ({ x: bounds.x + (point.x - width / 2 - camera.x) / scale,
     y: bounds.y - (point.y - height / 2 - camera.y) / scale, z: 0 })
@@ -283,10 +289,12 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
   const sharedTracks = placement?.sharedTrackIds ?? []
   const sharedTrack = selectedOrbitId && sharedTracks.includes(selectedOrbitId) ? selectedOrbitId : sharedTracks[0]
   const focusedLink = links.find(link => scopeHop >= 0 ? link.scope === scopeHop : directSelected && link.scope === -1)
+  const showActionsBelow = (narrow || short) && placement?.compactActionsBelow
+  const fitLabel = placement?.preview ? 'Fit orbital preview' : 'Fit communication path'
   return <Box sx={{ ...signalResultSurface, p: 0, overflow: 'hidden' }} data-testid="signal-orbit-card">
     <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: .5, px: 1.25, py: .5, flexWrap: 'wrap' }}>
       <Typography component="h3" sx={signalType.heading}>Orbital map</Typography>
-      {placement?.controls}
+      {!showActionsBelow && placement?.controls}
       <Stack direction="row" sx={{ alignItems: 'center', gap: .75 }}>
       {network && <ToggleButton aria-label="All links" value="links" selected={allLinks} onChange={() => showAllLinks(!allLinks)}
         size="small" sx={{ minHeight: narrow ? 44 : 34, border: 0 }}>All links</ToggleButton>}
@@ -371,10 +379,16 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
             </g>
           })}
           {placement?.preview && <g aria-hidden="true" pointerEvents="none">
-            <circle cx={project(placement.preview.origin).x} cy={project(placement.preview.origin).y}
-              r={placement.preview.radiusM * scale} fill="none" stroke="#7dcaf5" strokeDasharray="5 6" opacity={.55} />
-            <circle data-testid="orbital-relay-preview" cx={project(placement.preview.point).x} cy={project(placement.preview.point).y}
-              r={8} fill="#263e58" stroke="#7dcaf5" strokeDasharray="3 2" />
+            <circle data-testid="orbital-constellation-track" cx={project(placement.preview.origin).x} cy={project(placement.preview.origin).y}
+              r={placement.preview.radiusM * scale} fill="none" stroke="#7dcaf5" strokeDasharray="5 6" opacity={.7} />
+            {placement.preview.points.map((point, index) => {
+              const at = project(point)
+              return <g key={index}>
+                <circle data-testid="orbital-relay-preview" data-x-m={point.x} data-y-m={point.y}
+                  cx={at.x} cy={at.y} r={9} fill="#101c2c" stroke="#7dcaf5" strokeDasharray="3 2" strokeWidth={2} />
+                {placement.preview!.points.length > 1 && <text x={at.x} y={at.y + 3.5} textAnchor="middle" fill="#b9e8ff" fontSize={10}>{index + 1}</text>}
+              </g>
+            })}
           </g>}
           {placement?.spacingPoints?.map(({ id, point }) => <circle key={id} data-testid="relay-spacing-preview"
             cx={project(point).x} cy={project(point).y} r={8} fill="#263e58" stroke="#7dcaf5" strokeDasharray="3 2" pointerEvents="none" />)}
@@ -384,7 +398,7 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
           '& button': { minHeight: narrow ? 44 : 34, minWidth: narrow ? 44 : 34 } }}>
           <IconButton title="Zoom out" aria-label="Zoom out" onClick={() => setCamera(value => ({ ...value, zoom: capZoom(value.zoom / 1.35) }))}><RemoveRounded fontSize="small" /></IconButton>
           <IconButton title="Zoom in" aria-label="Zoom in" onClick={() => setCamera(value => ({ ...value, zoom: capZoom(value.zoom * 1.35) }))}><AddRounded fontSize="small" /></IconButton>
-          <IconButton title="Fit communication path" aria-label="Fit communication path" onClick={() => fit('path')}><FitScreenRounded fontSize="small" /></IconButton>
+          <IconButton title={fitLabel} aria-label={fitLabel} onClick={() => fit('path', !!placement?.preview)}><FitScreenRounded fontSize="small" /></IconButton>
           <IconButton title="Reset map view" aria-label="Reset map view" onClick={() => { fit(scope); setInspectedBody(undefined) }}><RestartAltRounded fontSize="small" /></IconButton>
         </Stack>
       </Box>
@@ -400,5 +414,6 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
       </Stack>
     </> : <Typography sx={{ ...signalType.body, color: 'text.secondary', px: 1.25, pb: 1.25 }}>{unavailable}</Typography>}
     {placement?.form}
+    {showActionsBelow && <Box sx={{ px: 1.25, pb: 1.25 }}>{placement?.controls}</Box>}
   </Box>
 }

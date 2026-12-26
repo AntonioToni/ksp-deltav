@@ -3,6 +3,22 @@
 Local production captures from Chromium. The Stock route begins with Kerbin and Duna. The Kerbalism mixed chain adds orbital relays at 17 Gm and 45 Gm and a body relay at Moho. Dashed relay tracks and enlarged markers share the existing uniform top-down projection.
 
 
+## Direct constellation placement
+
+Local production-build captures from desktop and emulated mobile Chromium. The matched desktop fixture uses Jool with RA-100, Kerbin with DSN level 3, Kerbalism and a full Jool time window. Three new RA-100 relays share a 45 Gm orbit anchored at −120° at UT 0.
+
+| Scenario | Capture |
+| --- | --- |
+| Available-slot count and shared antenna | [Initial placement at 1920 × 1080](placement-count-menu-1920.webp) |
+| Preview a complete orbit | [Two relays at 180°, 1920 × 1080](placement-pair-preview-1920.webp) · [Three relays at 120°, 2560 × 1440](placement-triple-preview-2560.webp) |
+| Confirm and propagate | [UT 0, 2560 × 1440](placement-triple-confirmed-2560.webp) · [UT 1,650,000, relay 2 active](placement-triple-later-2560.webp) |
+| Direct-link Results, matched date and viewport | [Before at `d9babb1`](polish-direct-long-1920.webp) · [Compact observed ranges at 1920 × 1080](placement-direct-results-1920.webp) |
+| Network Results and alignment analysis | [Active hops · 1/3 relays](placement-triple-later-2560.webp) · [Selected alignment and its observed range](placement-alignment-range-2560.webp) |
+| Individual edit | [1366 × 768 desktop](placement-edit-1366.webp) · [667 × 375 landscape](placement-landscape-edit-667.webp) |
+| Compact placement and Results | [390 × 844 preview](placement-mobile-preview-390.webp) · [320 × 568 controls](placement-mobile-fields-320.webp) · [320 × 568 Results](placement-mobile-results-320.webp) |
+
+At UT 1,650,000 the relayed plan reports 32.89% modeled strength, 0.84% weakest-hop efficiency and 6.06 kB/s. The same direct link is blocked by Kerbol and reports 0%. Preview markers and the dashed track show proposed positions. The link and Results continue to describe the committed plan until confirmation.
+
 ## Shared graph and constellation review
 
 Local production-build captures in Chromium. The matched 1920 × 1080 graph captures use Kerbalism, Jool with RA-100, Kerbin with DSN level 3, the same full Jool window and exact UT 1,650,000. The network adds three RA-100 relays at 45 Gm. The spacing preview starts at −120°, 25° and 100° at UT 0, and confirmation keeps relay 1 fixed and sets the other phases to 0° and 120°.

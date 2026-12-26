@@ -84,7 +84,7 @@ export function previewRelayOrbit(region: StellarRelayRegion, systemId: string, 
   if (radiusM > region.outerRadiusM) return { error: 'Choose a point inside the supported stellar region.' } as const
   const elements = relayElements(orbit, region.parent)
   const origin = positions[region.parent.id]
-  if (!elements || !origin) return { error: 'Enter a finite radius, phase and inspection date in this stellar frame.' } as const
+  if (!elements || !origin) return { error: 'Enter a finite radius, orbital angle and inspection date in this stellar frame.' } as const
   const relative = orbitalPositionAtUT(elements, epochS)
   const point = { x: origin.x + relative.x, y: origin.y + relative.y, z: origin.z + relative.z }
   for (const body of region.exclusions) {
@@ -93,6 +93,27 @@ export function previewRelayOrbit(region: StellarRelayRegion, systemId: string, 
     if (vectorDistance(point, center) <= body.radiusM) return { error: 'Choose a point outside the sphere of influence of ' + body.name + '.' } as const
   }
   return { orbit, point, periodS: elements.periodS } as const
+}
+
+/** Preview the complete group before any authored relay or antenna state changes. */
+export function previewRelayConstellation(region: StellarRelayRegion, systemId: string, radiusM: number, anchorRad: number,
+  epochS: number, count: number, positions: Readonly<Record<string, Vector3>>) {
+  if (count !== 1 && count !== 2 && count !== 3) return { error: 'Choose one, two or three relays.' } as const
+  const relays: Exclude<ReturnType<typeof previewRelayOrbit>, { error: string }>[] = []
+  for (let index = 0; index < count; index++) {
+    const target = anchorRad + 2 * Math.PI * index / count
+    const phaseRad = index === 0 ? anchorRad : Math.atan2(Math.sin(target), Math.cos(target))
+    const preview = previewRelayOrbit(region, systemId, radiusM, phaseRad, epochS, positions)
+    if ('error' in preview) return { error: count === 1 ? preview.error : `Relay ${index + 1} · ${preview.error}` } as const
+    relays.push(preview)
+  }
+  return { relays } as const
+}
+
+export function formatOrbitalCoordinate(value: number, decimals: number): string {
+  if (!Number.isFinite(value)) return ''
+  const rounded = Number(value.toFixed(decimals))
+  return String(Math.abs(value) < 10 ** -decimals && value !== 0 ? Number(value.toPrecision(3)) : rounded)
 }
 
 export function compatibleRelayGroup(relays: readonly SignalRelay[], referenceId: number) {

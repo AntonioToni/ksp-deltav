@@ -1,6 +1,8 @@
 # PR 13 — Interactive orbital relay planning
 
-Signals can place and edit interplanetary relays in the existing Analysis map. **Place orbital relay** opens a preview, with optional radius and phase inputs. Click or tap empty space, then confirm. Pan, pinch and wheel zoom remain camera gestures. Select a relay to see its track and connected hops. Drag a relay or use **Edit selected orbit** to propose a change. Escape or Cancel discards the preview. The relay card in Setup owns antennas, arrays, order and removal. Body relays and orbital relays share the three-slot limit.
+Open **Place orbital relay** in Analysis or use **Place orbital relay on map** in Setup. Choose one to three relays, limited by the free slots, and a shared relay-capable antenna. Click or tap the map to set the radius and first orbital angle, or enter precise coordinates. Two relays use 180° spacing and three use 120°. The preview shows the entire group and a single dashed track. Choose another anchor to move the group. **Fit orbital preview** frames its orbit when it extends beyond the current view.
+
+Confirmation adds the whole group with one working-plan edit, including individual identities and antenna loadouts. Cancel or Escape discards the preview. The current network stays active until confirmation. Existing relays remain independent, can be edited in Setup, and retain **Evenly space relays** for compatible already-authored groups. **Edit selected orbit** or a marker drag proposes an individual change. On compact and short screens, confirmation and cancellation sit beside the placement controls.
 
 ## Placement regions and propagation
 
@@ -74,3 +76,18 @@ The production build, repository-wide lint and 78 focused Vitest cases passed. C
 The historical Kerbin–Duna fixture retained 31.724 Gm and 76.19%, the reviewed Kerbalism result retained 370.64 kB/s, and the modeled Kerbol blockage remained 0%. The focused geometry cases also retained the 17 Gm and 45 Gm propagation references.
 
 In five warmed runs per case on the same local Node process, the three-relay Jool sweep plus route evaluation had a median of 118.5 ms versus 124.7 ms using the starting sampler. Both retained identical timed geometry samples. The new direct-only sweep took 82.1 ms with 491 plotted points. The network retained 557 points, with 2,800 refinement poses and 6,982 probes. Exact network evaluation had a median of 0.067 ms over 240 positions. These are isolated calculation measurements. The two Signals chunks total 62.74 kB gzip versus 59.98 kB at the starting commit. [Local production captures](../assets/orbital-relay-review/README.md#shared-graph-and-constellation-review)
+
+
+### Constellation placement refinement
+
+A new group shares its parent, circular prograde plane, radius and inspected epoch. Every proposed position must pass the existing placement checks. The group is saved as ordinary orbital relays with individual antenna loadouts in the current snapshot format. Other relay definitions and historical ordered or forced selection policies are preserved. Setup and the map use the same placement editor.
+
+Map placement and orbit reopening display radius to three decimals in Gm and angle to two decimals, with extra precision for small nonzero values. The unrounded coordinates remain available to the evaluator and save action. Applying an unchanged orbit keeps its original epoch and working revision. Dragging, clicking a new anchor or editing a field deliberately changes the proposal. Plots and Results still evaluate the committed plan, and previews do not schedule speculative network sweeps.
+
+Results group the observed signal range and, for direct links, the sampled distance range. The potential alignment view owns the direct range-only figures and closest/farthest samples. Automatic network alignment shows distinct highest and lowest lines, highlights the inspected alignment and displays its observed values. Each selection still opens a real evaluated date. A sampled range describes the dates checked during the chosen window and can miss brief events.
+
+The completed build added 1.35 kB gzip to the two Signals chunks, from 62.74 to 64.09 kB. Routing, propagation and date-window sampling algorithms carry forward. [Production constellation captures](../assets/orbital-relay-review/README.md#direct-constellation-placement)
+
+The production build, repository-wide lint and 83 focused unit tests passed. Twenty-two targeted desktop/mobile Chromium cases covered numerical references, routing, graph inspection and the legacy landscape selector. Ten placement and persistence cases passed on the completed layout build, including preview framing, exact unchanged edits, independent antennas, working recovery, named-plan reopening and sharing into a fresh browser context. Compact captures checked document and panel overflow. Validation used Chromium emulation for touch and phone viewports.
+
+Stock Kerbin–Duna retained 31.724 Gm and 76.19%, the reviewed Kerbalism result retained 370.64 kB/s, and the 17 Gm and 45 Gm propagation fixtures passed. In the 45 Gm Jool constellation, the direct link remained eligible at UT 0. At UT 1,650,000 Kerbol blocked that link at 0%. Relay 2 carried the active connection at 32.89% and 6.06 kB/s in both the one-year and full-orbit windows, with identical exact positions.
