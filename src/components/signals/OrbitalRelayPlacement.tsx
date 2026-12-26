@@ -1,6 +1,6 @@
-import { Button, Stack, TextField, Typography } from '@mui/material'
+import { MenuItem, Stack, TextField, Typography } from '@mui/material'
 import type { ReactNode } from 'react'
-import { signalAction, signalField, signalType } from '../signalsStyles'
+import { signalField, signalType } from '../signalsStyles'
 
 export interface RelayPlacementDraft {
   id?: number
@@ -9,19 +9,22 @@ export interface RelayPlacementDraft {
   phase: string
 }
 
-export default function OrbitalRelayPlacement({ draft, change, parent, status, valid, confirm, cancel }: {
+export default function OrbitalRelayPlacement({ draft, change, parent, status, valid, confirm, radii }: {
   draft: RelayPlacementDraft
   change: (draft: RelayPlacementDraft) => void
   parent?: string
   status: ReactNode
   valid: boolean
   confirm: () => void
-  cancel: () => void
+  radii: { id: number; label: string; radius: string }[]
 }) {
-  return <Stack component="form" aria-label="Orbital relay placement" spacing={1} sx={{ px: 1.25, pb: 1.25 }} onSubmit={event => {
-    event.preventDefault()
-    if (valid) confirm()
-  }}>
+  return <Stack role="group" aria-label="Orbital relay placement" spacing={1} sx={{ px: 1.25, pb: 1.25 }}
+    onKeyDown={event => {
+      if (event.key === 'Enter' && event.target instanceof HTMLInputElement && valid) {
+        event.preventDefault()
+        confirm()
+      }
+    }}>
     <Stack direction="row" sx={{ alignItems: 'baseline', gap: 1, flexWrap: 'wrap' }}>
       <Typography sx={signalType.heading}>{draft.id === undefined ? 'Place relay' : 'Edit orbital relay'}</Typography>
       {parent && <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>{parent} · Circular prograde</Typography>}
@@ -35,9 +38,12 @@ export default function OrbitalRelayPlacement({ draft, change, parent, status, v
         slotProps={{ htmlInput: { inputMode: 'decimal' } }} />
     </Stack>
     <Typography role="status" sx={{ ...signalType.caption, minHeight: '1.4em', color: valid ? 'text.secondary' : 'warning.light' }}>{status}</Typography>
-    <Stack direction="row" sx={{ gap: .75, flexWrap: 'wrap', '& button': { minHeight: { xs: 44, sm: 34 } } }}>
-      <Button sx={signalAction} type="submit" disabled={!valid}>{draft.id === undefined ? 'Confirm placement' : 'Confirm orbit edit'}</Button>
-      <Button sx={signalAction} onClick={cancel}>Cancel</Button>
-    </Stack>
+    {radii.length > 0 && <TextField select size="small" label="Reuse orbit radius" value=""
+      onChange={event => {
+        const selected = radii.find(item => String(item.id) === event.target.value)
+        if (selected) change({ ...draft, radius: selected.radius })
+      }} sx={{ ...signalField, maxWidth: 240 }}>
+      {radii.map(item => <MenuItem key={item.id} value={String(item.id)}>{item.label}</MenuItem>)}
+    </TextField>}
   </Stack>
 }

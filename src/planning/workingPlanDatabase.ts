@@ -134,7 +134,7 @@ export async function openWorkingPlanDatabase(factory: IDBFactory, name?: string
           }
           // Once a working slot is isolated, subsequent body-only edits and
           // resets stay there so they cannot clobber work done during rollback.
-          store.put(value, isolated || draft?.version === 2 ? orbitalWorkingKey : workingKey)
+          store.put(value, isolated || (draft !== null && draft.version > 1) ? orbitalWorkingKey : workingKey)
           result({ status: 'saved', entry: { present: true, revision, value } })
         })
       })

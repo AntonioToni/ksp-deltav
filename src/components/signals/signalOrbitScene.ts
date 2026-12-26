@@ -21,6 +21,7 @@ export interface SignalMapLink {
   distanceM: number
   blockers: readonly string[]
   alternative?: boolean
+  candidateOnly?: boolean
 }
 
 export interface SignalOrbitScene {
@@ -65,7 +66,17 @@ export function selectedPathLinks(
   chain: readonly SignalChainNode[],
   inspection: import('./useSignalPathInspection').ValidSignalPathInspection,
 ): SignalMapLink[] {
-  const { selected, choice, mode, links, direct } = inspection
+  const { selected, choice, mode, links, direct, network, activeEdges } = inspection
+  if (network) return network.edges.map(({ from, to }, index) => {
+    const source = chain[from]!
+    const target = chain[to]!
+    const performance = links[index]!
+    const segment = selected.links[index]!
+    const active = activeEdges.includes(index)
+    return { id: index === 0 ? 'direct' : source.id + '/' + target.id, from: source.id, to: target.id, scope: index === 0 ? -1 : index,
+      status: segment.blockers.length ? 'blocked' : !performance.inRange ? 'out-of-range' : segment.localVisibilityUnknown ? 'unknown' : 'available',
+      strength: performance.signal, distanceM: segment.distanceM, blockers: segment.blockers, alternative: !active, candidateOnly: index !== 0 && !active }
+  })
   function link(index: number, comparison: boolean): SignalMapLink {
     const baseline = index < 0
     const from = baseline ? chain[0]! : chain[index]!

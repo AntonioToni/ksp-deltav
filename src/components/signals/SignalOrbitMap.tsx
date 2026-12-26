@@ -65,15 +65,18 @@ export interface SignalOrbitMapProps {
     onDrag?: (id: string, point: Point) => void
     onDragStart?: () => void
   }
+  network?: boolean
   phaseMotion?: { bodyId: string; samples: readonly { point: Vector3; value: number }[]; inspect: (value: number) => void }
 }
 
-export default function SignalOrbitMap({ scene, unavailable, selection, onSelect, scopeHop, directSelected, onHop, phaseMotion, placement }: SignalOrbitMapProps) {
+export default function SignalOrbitMap({ scene, unavailable, selection, onSelect, scopeHop, directSelected, onHop, phaseMotion, placement, network }: SignalOrbitMapProps) {
   const narrow = useMediaQuery('(max-width: 599px)')
   const short = useMediaQuery('(max-height: 500px)')
   const [dimensions, resize] = useState({ width: 720, height: 400 })
   const { width, height } = dimensions
   const [scope, setScope] = useState<Scope>('path')
+  const [allLinks, showAllLinks] = useState(false)
+  const links = scene?.links.filter(link => !link.candidateOnly || allLinks) ?? []
   const [camera, setCamera] = useState(baseCamera)
   const [frame, setFrame] = useState<{ id: string; bounds: ReturnType<typeof framing> }>()
   const [inspectedBody, setInspectedBody] = useState<string>()
@@ -117,7 +120,7 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
   const contextualTracks = useMemo(() => scene && scope === 'system' ? systemTracks(scene) : [], [scene, scope])
   const chain = scene?.chain ?? []
   const chainIds = new Set(chain.flatMap(node => node.reference.kind === 'body' ? [node.reference.bodyId] : []))
-  const blockers = new Set(scene?.links.flatMap(link => link.blockers))
+  const blockers = new Set(links.flatMap(link => link.blockers))
   const pathTracks = scene?.tracks.filter(track => track.bodyId !== scene.centerId) ?? []
   const tracks = scope === 'path' ? pathTracks : [...(scene?.tracks ?? []), ...contextualTracks]
   const focusIds = new Set([...chainIds, ...blockers, ...pathTracks.map(track => track.parentBodyId), ...(scene?.centerId ? [scene.centerId] : [])])
@@ -228,13 +231,13 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
     if (pointers.current.size < 2) pinch.current = null
   }
   const name = (id: string) => chain.find(node => node.id === id)?.label ?? bodyById.get(id)?.name ?? id
-  const activeLinks = scene?.links.filter(link => !link.alternative) ?? []
+  const activeLinks = links.filter(link => !link.alternative)
   const activeNodes = new Set(activeLinks.flatMap(link => [link.from, link.to]))
-  const linkSegments = scene?.links.flatMap(link => {
-    const from = scene.nodePositions[link.from], to = scene.nodePositions[link.to]
+  const linkSegments = links.flatMap(link => {
+    const from = scene?.nodePositions?.[link.from], to = scene?.nodePositions?.[link.to]
     return from && to ? [[project(from), project(to)] as const] : []
-  }) ?? []
-  const states = [...new Set((activeLinks.length ? activeLinks : scene?.links ?? []).map(link => link.status))]
+  })
+  const states = [...new Set((activeLinks.length ? activeLinks : links).map(link => link.status))]
   const chainMarkers = chain.flatMap(node => {
     const point = scene?.nodePositions[node.id]
     const id = node.reference.kind === 'body' ? node.reference.bodyId : node.id
@@ -276,6 +279,8 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
     <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: .5, px: 1.25, py: .5, flexWrap: 'wrap' }}>
       <Typography component="h3" sx={signalType.heading}>Orbital map</Typography>
       {placement?.controls}
+      {network && <ToggleButton aria-label="All links" value="links" selected={allLinks} onChange={() => showAllLinks(!allLinks)}
+        size="small" sx={{ minHeight: narrow ? 44 : 34, border: 0 }}>All links</ToggleButton>}
       {scene && <ToggleButtonGroup aria-label="Map scope" value={scope} exclusive size="small"
         onChange={(_, next: Scope | null) => { if (next && next !== scope) fit(next) }}
         sx={{ '& button': { minHeight: narrow ? 44 : 34, border: 0 } }}>
@@ -307,7 +312,7 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
             return `${index ? 'L' : 'M'}${at.x.toFixed(2)},${at.y.toFixed(2)}`
           }).join(' ')} fill="none" stroke={bodyById.get(track.bodyId)?.color ?? '#8baaca'}
             strokeDasharray={track.bodyId.startsWith('/relay/') ? '6 5' : undefined} strokeOpacity={chainIds.has(track.bodyId) ? .55 : .32} />)}
-          {scene.links.map(link => {
+          {links.toSorted((a, b) => Number(!!b.alternative) - Number(!!a.alternative)).map(link => {
             const a = scene.nodePositions[link.from]
             const b = scene.nodePositions[link.to]
             if (!a || !b) return null
@@ -370,7 +375,7 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
       <Stack direction="row" sx={{ px: 1.25, py: .75, gap: 1.25, flexWrap: 'wrap' }}>
         {states.map(state => <Typography key={state} sx={{ ...signalType.secondary, color: style[state].color }}>
           {style[state].spacing ? '┄' : '━'} {style[state].text}</Typography>)}
-        {scene.links.some(link => link.alternative) && <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>┄ Comparison</Typography>}
+        {links.some(link => link.alternative) && <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>┄ Comparison</Typography>}
         <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>{scene.circular ? 'Circular reference · ' : ''}Top-down · Enlarged markers</Typography>
       </Stack>
     </> : <Typography sx={{ ...signalType.body, color: 'text.secondary', px: 1.25, pb: 1.25 }}>{unavailable}</Typography>}

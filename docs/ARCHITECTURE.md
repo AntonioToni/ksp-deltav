@@ -516,10 +516,11 @@ and later clients recover newer records. Rolling back static assets cannot
 roll back a user's database. Follow the [operational rollback](DEPLOYMENT.md#pause-rollback-and-resume)
 without deleting site data.
 
-PR 13 uses a version 2 snapshot and isolated working-plan slot for orbital relay
-plans. The released v1 reader retains its existing database schema and working
-key. The complete [orbital placement and rollback contract](design/PR13_ORBITAL_RELAY_PLANNING.md)
-describes the model, compatibility and positioned-endpoint handoff.
+PR 13 uses version 2 snapshots for historical orbital routes and version 3
+for automatic networks. Both use the isolated working-plan slot. The released
+v1 reader retains its existing schema and key. Bounded routing resolves each
+candidate edge once per inspected date and shares the radio evaluator with the
+refined time graph. See the [placement, routing and rollback contract](design/PR13_ORBITAL_RELAY_PLANNING.md).
 
 ### Timeline model (#91)
 

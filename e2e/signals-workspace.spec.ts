@@ -98,13 +98,18 @@ test('preserves historical phase and Kerbalism results in the dedicated workspac
 })
 
 test('links compact relay cards to focused map hops and the active route', async ({ page }) => {
-  await page.goto('/signals')
-  await showSignalsView(page, 'Setup')
+  await page.goto('/commnet')
+  const legacy = page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })
+  await legacy.getByRole('tab', { name: 'Signals', exact: true }).click()
   await choose(page, 'Receiver body', 'Dres')
   await choose(page, 'Kerbin antenna', 'DSN level 3')
-  await button(page, 'Add relay').click()
-  await button(page, 'Add relay').click()
+  await button(legacy, 'Add relay').click()
+  await button(legacy, 'Add relay').click()
   await choose(page, 'Relay 2 body', 'Eve')
+  await expect.poll(async () => (await working(page))?.draft.inputs.signals?.pathMode).toBe('best')
+  await page.goto('/signals')
+  await showSignalsView(page, 'Setup')
+  await button(page, 'Edit relay 2').click()
   await button(page, 'Edit relay 2').click()
   await expect(page.getByRole('combobox', { name: 'Relay 2 body' })).toBeHidden()
   await button(page, 'Select relay 2').press('Enter')
@@ -188,7 +193,7 @@ test('selects a usable relay chain through a full Jool window when Laythe blocks
   if (await page.getByTestId('signals-compact-summary').isVisible()) {
     await expect(page.getByTestId('signals-compact-summary')).toHaveText('15.59% signal · Relay connection')
   }
-  await expect(currentPath(page).getByText('Relay chain selected · direct blocked by Laythe', { exact: true })).toBeVisible()
+  await expect(currentPath(page).getByText('Relay route selected · direct blocked by Laythe', { exact: true })).toBeVisible()
 })
 
 test('shows actual blockage and keeps manual distance separate from orbital positions', async ({ page }) => {

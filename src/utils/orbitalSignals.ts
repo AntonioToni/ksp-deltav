@@ -82,6 +82,8 @@ interface Evaluator {
   interval: OrbitalSweepInterval
   relativeSpeedBound?: (bodyId: string, referenceId: string) => number
   evaluatePath?: (parameter: number) => DatedPathSample
+  positionsAt?: (parameter: number) => Record<string, Vector3>
+  pathOccluders?: readonly OrbitalBody[]
 }
 
 function validateRadio(input: OrbitalSignalInput): string[] {
@@ -112,7 +114,7 @@ function radioResult(input: OrbitalSignalInput, distanceM: number,
 }
 
 function createEvaluator(input: OrbitalSignalInput, path?: readonly string[],
-  placed: ReadonlyMap<string, Extract<PositionedEndpoint, { kind: 'orbit' }>> = new Map()): Evaluator | { status: 'invalid'; errors: string[] } {
+  placed: ReadonlyMap<string, Extract<PositionedEndpoint, { kind: 'orbit' }>> = new Map(), pairs?: readonly (readonly [number, number])[]): Evaluator | { status: 'invalid'; errors: string[] } {
   if (typeof input !== 'object' || input === null || !['actual', 'circular', 'manual-distance'].includes(input.geometry)
     || !['phase', 'date'].includes(input.positionMode)) return { status: 'invalid', errors: ['Choose a supported geometry and planetary-position mode.'] }
   const errors = validateRadio(input)
@@ -160,15 +162,20 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[],
   try { lines = (path ?? [input.bodyAId, input.bodyBId]).map(id => relayOrbits.has(id) ? lineage(relayOrbits.get(id)!.parentId) : lineage(id)) }
   catch (error) { return { status: 'invalid', errors: [(error as Error).message] } }
   const bodyFrame = sharedOrbitalFrame((path ?? [input.bodyAId, input.bodyBId]).filter(id => !placed.has(id)).map(lineage))
-  const frame = placed.size && bodyFrame ? bodyFrame : sharedOrbitalFrame(lines)
+  const directFrame = sharedOrbitalFrame([lines[0]!, lines.at(-1)!])
+  const frame = (placed.size && bodyFrame ? bodyFrame : sharedOrbitalFrame(lines)) ?? (pairs ? directFrame : null)
   if (!frame) return { status: 'invalid', errors: [path ? 'These bodies have no verified shared orbital reference frame for the route.' : 'These bodies have no verified shared orbital reference frame. Use Manual link distance for this link.'] }
   const { centerId, edges } = frame
   const required = new Set(edges.flat())
+  const requiredForValidity = pairs ? new Set(directFrame?.edges.flat()) : required
   for (const { parentId } of relayOrbits.values()) {
     const originLine = lineage(parentId)
     const frameLine = lineage(centerId)
     const common = originLine.find(id => frameLine.includes(id))
-    if (!common) return { status: 'invalid', errors: ['An orbital relay is outside the selected shared frame.'] }
+    if (!common) {
+      if (pairs) continue
+      return { status: 'invalid', errors: ['An orbital relay is outside the selected shared frame.'] }
+    }
     for (const id of [...originLine.slice(0, originLine.indexOf(common)), ...frameLine.slice(0, frameLine.indexOf(common))]) required.add(id)
   }
   const aLine = lines[0]!, bLine = lines.at(-1)!
@@ -179,7 +186,7 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[],
   const manualPhase = (id: string) => phased && (id === sweepId
     || (explicitSweep ? Object.hasOwn(fixed, id) : id === input.bodyAId))
   if (phased && !required.has(sweepId)) return { status: 'invalid', errors: ['Choose an orbit that contributes to these positions.'] }
-  if ([...required].some(id => manualPhase(id) && usesLinkedTiming(byId.get(id)!))) {
+  if ([...requiredForValidity].some(id => manualPhase(id) && usesLinkedTiming(byId.get(id)!))) {
     return { status: 'invalid', errors: ['The linked Simetra and Simeht orbits need In-game date to preserve their shared timing.'] }
   }
   if (Object.values(fixed).some(value => !Number.isFinite(value))) return { status: 'invalid', errors: ['Enter finite fixed orbital angles or leave them blank to use the reference UT.'] }
@@ -191,7 +198,7 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[],
     ...(!finitePositive(periodOf(body)) ? ['orbital period or parent gravity'] : []),
   ]
   const fallbackReasons: string[] = []
-  for (const id of required) {
+  for (const id of requiredForValidity) {
     const body = byId.get(id)!
     if (!finitePositive(body.orbit?.semiMajorAxisM) || body.orbit.semiMajorAxisM > MAX_ORBIT_AXIS_M) errors.push(`${nameOf(body)} needs a semi-major axis greater than 0 and no more than 10,000,000 Gm. Enter orbital data or use Manual link distance.`)
     const needsTimedPosition = !manualPhase(id)
@@ -205,7 +212,7 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[],
   if (errors.length) return { status: 'invalid', errors }
   if (path && fallbackReasons.length) return { status: 'invalid', errors: ['The route needs complete orbital data. ' + fallbackReasons[0]!.split(';')[0] + '. Try Circular reference orbits or fill in the missing data.'] }
   if ((path || explicitSweep) && phased) {
-    for (const id of required) {
+    for (const id of requiredForValidity) {
       if (manualPhase(id)) continue
       const missing = timingMissing(byId.get(id)!)
       if (missing.length) return { status: 'invalid', errors: [`${nameOf(byId.get(id)!)} needs ${missing.join(', ')} to hold its position at the reference UT.`] }
@@ -252,11 +259,14 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[],
   const relativeSpeedBound = (bodyId: string, referenceId: string): number => {
     let first: string[]
     let second: string[]
-    try { first = lineage(bodyId); second = lineage(referenceId) }
+    const firstRelay = relayOrbits.get(bodyId)
+    const secondRelay = relayOrbits.get(referenceId)
+    try { first = lineage(firstRelay?.parentId ?? bodyId); second = lineage(secondRelay?.parentId ?? referenceId) }
     catch { return Infinity }
     const common = first.find(id => second.includes(id))
     if (!common) return Infinity
     const edges = [...first.slice(0, first.indexOf(common)), ...second.slice(0, second.indexOf(common))]
+    const relaySpeed = (relay?: typeof firstRelay) => relay ? 2 * Math.PI * relay.elements.semiMajorAxisM / relay.elements.periodS : 0
     return edges.reduce((sum, id) => {
       const body = byId.get(id)!
       const orbit = orbitFor(body)
@@ -267,7 +277,7 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[],
       }
       if (!finitePositive(orbit.periodS)) return Infinity
       return sum + 2 * Math.PI / orbit.periodS * orbit.semiMajorAxisM * Math.sqrt((1 + orbit.eccentricity) / (1 - orbit.eccentricity))
-    }, 0)
+    }, relaySpeed(firstRelay) + relaySpeed(secondRelay))
   }
   const occluderPaths = new Map<string, Set<string>>()
   const pathForOccluder = (id: string) => {
@@ -338,8 +348,12 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[],
   }
   const getPathSegment = (aId: string, bId: string, positions: Record<string, Vector3>) => {
     const link = checkBlockers(aId, bId, positions)
-    if (link.status === 'invalid') return link
-    return { status: 'success', distanceM: vectorDistance(link.pointA, link.pointB), blockers: link.blockingBodyIds, unchecked: link.uncheckedBodyIds.length, localVisibilityUnknown: link.localVisibilityUnknown || placed.size > 0 && link.uncheckedBodyIds.length > 0 } as const
+    if (link.status === 'invalid') {
+      if (pairs && (!positions[aId] || !positions[bId])) return { status: 'success', distanceM: NaN,
+        blockers: [], unchecked: 1, localVisibilityUnknown: true, unavailable: true } as const
+      return link
+    }
+    return { status: 'success', distanceM: vectorDistance(link.pointA, link.pointB), blockers: link.blockingBodyIds, unchecked: link.uncheckedBodyIds.length, localVisibilityUnknown: link.localVisibilityUnknown || (placed.size > 0 || !!pairs) && link.uncheckedBodyIds.length > 0 } as const
   }
   function tracksAt(positions: Record<string, Vector3>) {
     const orbitPaths: OrbitalTrack[] = []
@@ -358,11 +372,23 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[],
     return orbitPaths
   }
   return {
-    interval, relativeSpeedBound, tracksAt, centerId,
+    interval, relativeSpeedBound, tracksAt, centerId, positionsAt,
+    pathOccluders: input.bodies.filter(body => finitePositive(body.radiusM) && (actual || body.id === centerId)),
     evaluatePath: path ? (parameter): DatedPathSample => {
       const positions = positionsAt(parameter)
-      const links = path.slice(1).map((id, index) => getPathSegment(path[index]!, id, positions))
-      const direct = getPathSegment(path[0]!, path.at(-1)!, positions)
+      const cached = new Map<string, ReturnType<typeof getPathSegment>>()
+      function segment(a: string, b: string) {
+        const key = JSON.stringify(a < b ? [a, b] : [b, a])
+        const result = cached.get(key) ?? getPathSegment(a, b, positions)
+        cached.set(key, result)
+        return result
+      }
+      const links = pairs ? pairs.map(([from, to]) => segment(path[from]!, path[to]!))
+        : path.slice(1).map((id, index) => segment(path[index]!, id))
+      const direct = segment(path[0]!, path.at(-1)!)
+      if (direct.status === 'success' && 'unavailable' in direct) return {
+        status: 'invalid', errors: ['The transmitter and receiver need complete positions in the same frame.'],
+      }
       const invalid = [...links, direct].find(link => link.status === 'invalid')
       if (invalid) return invalid
       return { status: 'success', links: links.filter(link => link.status === 'success'), direct: direct as PathSegment, positions }
@@ -604,9 +630,10 @@ export function sampleOrbitalSignals(input: OrbitalSignalInput): OrbitalSignalSw
 
 
 interface PathSegment {
+  unavailable?: true
   status: 'success'
   distanceM: number
-  blockers: string[]
+  blockers: readonly string[]
   unchecked: number
   localVisibilityUnknown: boolean
 }
@@ -617,17 +644,20 @@ export type DatedPathSample = { status: 'success'; links: PathSegment[]; direct:
 /** A single common frame and position table serve every segment and the
  * direct baseline at each chosen UT or fixed-reference phase. */
 export function prepareOrbitalPath(input: OrbitalSignalInput, ids: readonly string[], phaseReferenceBodyId?: string,
-  placed: ReadonlyMap<string, Extract<PositionedEndpoint, { kind: 'orbit' }>> = new Map()) {
+  placed: ReadonlyMap<string, Extract<PositionedEndpoint, { kind: 'orbit' }>> = new Map(),
+  pairs?: readonly (readonly [number, number])[]) {
   if (input.geometry === 'manual-distance' || ids.length < 2 || ids[0] === ids.at(-1)
-    || ids.some((id, index) => (!placed.has(id) && !input.bodies.some(body => body.id === id)) || index > 0 && id === ids[index - 1])) {
+    || ids.some((id, index) => (!placed.has(id) && !input.bodies.some(body => body.id === id)) || !pairs && index > 0 && id === ids[index - 1])) {
     return { status: 'invalid', errors: ['Choose bodies with known orbits and distinct bodies at both ends of each hop and the complete route.'] } as const
   }
   // Keep the relative phase tied to the same endpoints when the radio path reverses.
   const reversePhaseFrame = input.positionMode === 'phase' && phaseReferenceBodyId === ids.at(-1)
   const [bodyAId, bodyBId] = reversePhaseFrame ? [ids.at(-1)!, ids[0]!] : [ids[0]!, ids.at(-1)!]
-  const evaluator = createEvaluator({ ...input, bodyAId, bodyBId, powerA: 1, powerB: 1 }, ids, placed)
+  const evaluator = createEvaluator({ ...input, bodyAId, bodyBId, powerA: 1, powerB: 1 }, ids, placed, pairs)
   if ('status' in evaluator) return evaluator
-  return { status: 'success', interval: evaluator.interval, centerId: evaluator.centerId, tracksAt: evaluator.tracksAt, sample: (parameter: number) => {
+  return { status: 'success', interval: evaluator.interval, centerId: evaluator.centerId, tracksAt: evaluator.tracksAt,
+    occluders: evaluator.pathOccluders!, positionsAt: evaluator.positionsAt!, relativeSpeedBound: evaluator.relativeSpeedBound!,
+    sample: (parameter: number) => {
     try { return evaluator.evaluatePath!(parameter) }
     catch (error) {
       if (error instanceof RangeError) return { status: 'invalid', errors: [error.message] as string[] } as const

@@ -1,6 +1,6 @@
 import type { CommNetAntenna, CommNetPowerPreset } from '../data/commnet'
 import { calculateKerbalismBitrate, resolveKerbalismBaseRate } from './kerbalismBitrate'
-import { calculateOrbitalSignal } from './orbitalSignals'
+import { calculateOrbitalSignal, type DatedPathSample } from './orbitalSignals'
 import { resolveSignalEndpointPower, type SignalEndpointLoadout } from './signalEndpoint'
 import { commNetSignalStrength, kerbalismDampedStrength, MAX_DAMPING_EXPONENT } from './signalStrength'
 
@@ -122,7 +122,7 @@ export function combineSignalPath(hops: readonly HopPerformance[]): PathPerforma
     scienceHop: hasScience && ratesKnown ? scienceHop : null }
 }
 
-export type PathSelectionMode = 'best' | 'forced'
+export type PathSelectionMode = 'best' | 'forced' | 'network'
 export type PathChoice = 'direct' | 'relay' | 'none'
 
 /** Rank the two configured candidates by raw end-to-end CommNet strength.
@@ -136,4 +136,98 @@ export function applyPathBlockage<T extends HopPerformance>(performance: T, bloc
   if (!blocked) return performance
   return { ...performance, inRange: false, signal: 0, efficiency: performance.efficiency === null ? null : 0,
     science: kerbalism ? 0 : null }
+}
+
+export interface NetworkEdge {
+  from: number
+  to: number
+  hop: PathHop
+}
+
+export interface NetworkRadio extends PathRadio {
+  network: {
+    edges: NetworkEdge[]
+    /** The direct edge is always first. Paths contain indexes into edges. */
+    candidates: number[][]
+  }
+}
+
+/** Resolve every eligible directional edge once, then enumerate simple paths.
+ * A bad relay loadout only disqualifies edges using that relay. */
+export function prepareNetworkRadio(nodes: readonly SignalPathNode[], relayIds: readonly number[], options: PathRadioOptions): NetworkRadio | Extract<PathRadioResult, { status: 'invalid' }> {
+  const last = nodes.length - 1
+  const baseline = preparePathRadio([nodes[0]!, nodes[last]!], options)
+  if (baseline.status !== 'success') return baseline
+  const edges: NetworkEdge[] = [{ from: 0, to: last, hop: baseline.direct }]
+  const relays = relayIds.map((id, index) => ({ id, index: index + 1 })).sort((a, b) => a.id - b.id).map(item => item.index)
+  const eligible = relays.filter(index => !nodes[index]!.loadout.selection.startsWith('dsn:'))
+  const from = [0, ...eligible]
+  const to = [...eligible, last]
+  const outgoing = new Map<number, number[]>([[0, [0]]])
+  for (const source of from) for (const target of to) {
+    if (source === target || source === 0 && target === last) continue
+    const pair = preparePathRadio([nodes[source]!, nodes[target]!], options)
+    if (pair.status !== 'success') continue
+    const index = edges.push({ from: source, to: target, hop: pair.direct }) - 1
+    outgoing.set(source, [...(outgoing.get(source) ?? []), index])
+  }
+  const candidates: number[][] = []
+  function visit(node: number, path: number[], seen: ReadonlySet<number>) {
+    if (node === last) {
+      candidates.push(path)
+      return
+    }
+    for (const index of outgoing.get(node) ?? []) {
+      const next = edges[index]!.to
+      if (!seen.has(next)) visit(next, [...path, index], new Set([...seen, next]))
+    }
+  }
+  visit(0, [], new Set([0]))
+  return { ...baseline, network: { edges, candidates } }
+}
+
+export function selectNetworkPath(candidates: readonly number[][], edges: readonly HopPerformance[], kerbalism: boolean) {
+  const usable = candidates.flatMap(path => {
+    const hops = path.map(index => edges[index]!)
+    const performance = combineSignalPath(hops)
+    return performance.inRange ? [{ path, performance }] : []
+  })
+  // If any usable alternative has an unknown rate, compare all by signal.
+  // This is a transitive ranking and does not penalize unknown rates as zero.
+  const comparedScience = kerbalism && usable.every(candidate => candidate.performance.science !== null)
+  let best: typeof usable[number] | undefined
+  const score = (candidate: typeof usable[number]) => comparedScience ? candidate.performance.science! : candidate.performance.signal
+  const compare = (a: number, b: number) => Math.abs(a - b) <= 8 * Number.EPSILON * Math.max(Math.abs(a), Math.abs(b)) ? 0 : a - b
+  for (const candidate of usable) {
+    if (!best) { best = candidate; continue }
+    const ranking = compare(score(candidate), score(best))
+      || compare(candidate.performance.signal, best.performance.signal)
+      || best.path.length - candidate.path.length
+    if (ranking > 0) best = candidate
+  }
+  return best
+}
+
+/** Shared by exact inspection and the dated chart. */
+export function evaluateInspectedPath(sample: Extract<DatedPathSample, { status: 'success' }>, radio: PathRadio | NetworkRadio, mode: PathSelectionMode) {
+  const network = 'network' in radio ? radio.network : undefined
+  const hops = network?.edges.map(edge => edge.hop) ?? radio.hops
+  const links = sample.links.map((link, index) => link.unavailable
+    ? { signal: 0, efficiency: null, science: null, inRange: false }
+    : evaluatePathHop(hops[index]!, link.distanceM, radio.kerbalism, link.blockers.length > 0))
+  const direct = network ? links[0]! : evaluatePathHop(radio.direct, sample.direct.distanceM, radio.kerbalism, sample.direct.blockers.length > 0)
+  const ordered = network ? combineSignalPath([direct]) : combineSignalPath(links)
+  const winner = network && selectNetworkPath(network.candidates, links, !!radio.kerbalism)
+  const choice = network ? winner ? winner.path.length === 1 ? 'direct' : 'relay' : 'none'
+    : mode === 'forced' ? ordered.inRange ? 'relay' : 'none' : chooseBestPath(direct, ordered)
+  const activeEdges = network ? winner?.path ?? [] : choice === 'relay' ? links.map((_, index) => index) : choice === 'direct' ? [-1] : []
+  const route = winner?.performance ?? ordered
+  const performance = mode === 'forced' || choice === 'relay' ? route : direct
+  // In network mode missing visibility is an explicit qualifier, not a measured zero.
+  const unknown = choice === 'relay' ? activeEdges.some(index => sample.links[index]?.localVisibilityUnknown)
+    : choice === 'direct' ? sample.direct.localVisibilityUnknown : false
+  const unresolved = choice === 'none' && !!network?.candidates.some(path =>
+    path.every(index => links[index]!.inRange || sample.links[index]?.unavailable))
+  return { links, route, direct, choice, performance, activeEdges, unknown, unresolved,
+    directBlocked: sample.direct.blockers.length > 0, outage: choice === 'none' && !unresolved }
 }

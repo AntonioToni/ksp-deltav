@@ -39,4 +39,29 @@ describe('orbital plan versioning', () => {
     expect(await validatePlanningSnapshot(incompatible)).toMatchObject({ status: 'invalid' })
     expect(working.value.inputs.signals?.relays).toHaveLength(2)
   })
+
+  it('keeps v1/v2 routing and writes v3 only for explicit automatic networks', async () => {
+    const saved = await validatePlanningSnapshot(fixtures.signals)
+    if (saved.status !== 'valid') throw Error(JSON.stringify(saved.issues))
+    const { value: state } = saved
+    state.signals!.relays = [orbitalRelay]
+    state.signals!.pathMode = 'forced'
+    const historical = await captureWorkingDraft(state)
+    if (historical.status !== 'valid') throw Error(JSON.stringify(historical.issues))
+    expect(historical.value.version).toBe(2)
+    expect(await validatePlanningSnapshot(historical.value)).toMatchObject({ status: 'valid', value: { signals: { pathMode: 'forced' } } })
+    state.signals!.pathMode = 'network'
+    const automatic = await capturePortablePlan(state, undefined, ['signals'])
+    if (automatic.status !== 'valid') throw Error(JSON.stringify(automatic.issues))
+    expect(automatic.value.version).toBe(3)
+    const { url } = await encodePlan(automatic.value, resolveDeploymentContext({}), 'https://example.test')
+    expect(url).toContain('#plan=3.')
+    expect(await validatePlanningSnapshot(await decodeFragment(new URL(url!).hash))).toMatchObject({
+      status: 'valid', value: { signals: { pathMode: 'network', relays: [orbitalRelay] } },
+    })
+    expect(await validatePlanningSnapshot({ ...automatic.value, version: 2 })).toMatchObject({ status: 'invalid' })
+    state.signals!.relays = []
+    expect(await captureWorkingDraft(state)).toMatchObject({ status: 'valid', value: { version: 1 } })
+  })
+
 })

@@ -1,5 +1,7 @@
 # PR 12A — Signals workspace design
 
+The later [PR 13 record](PR13_ORBITAL_RELAY_PLANNING.md) documents the implemented orbital network routing and refined time sampling. This record retains the PR 12 design and prototype decisions.
+
 Recommend **map-first Analysis**. Keep Signal Setup and Signal Results on either side of an independently scrollable center on desktop. Use the same three regions as exclusive views on compact screens, opening in Analysis. The orbital map is visible on entry wherever the selected geometry provides positions.
 
 [Visual review gallery](../assets/signals-workspace-review/README.md) · [Prototype reproduction](pr12-prototype/README.md) · [Interactive Signals issue #90](https://github.com/AntonioToni/ksp-deltav/issues/90)

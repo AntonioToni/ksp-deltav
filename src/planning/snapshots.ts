@@ -7,12 +7,12 @@ import {
 } from '../utils/planetaryCompatibility'
 import { validatePlanningConsumers, type ConsumerIssue } from './snapshotConsumers'
 import { captureRequirements, planningDependencies, verifyCoverage, type CoverageIssue } from './snapshotDependencies'
-import { decodePlanningInputs, encodePlanningInputs, isRecord, type SnapshotInputs } from './snapshotInputs'
+import { decodePlanningInputs, encodePlanningInputs, isRecord, planningInputVersion, type SnapshotInputs } from './snapshotInputs'
 import { defaultMission, type PlanningState } from './state'
 
 export const PLANNING_SNAPSHOT_VERSION = 1
-export type SnapshotVersion = 1 | 2
-export const isSnapshotVersion = (value: unknown): value is SnapshotVersion => value === 1 || value === 2
+export type SnapshotVersion = 1 | 2 | 3
+export const isSnapshotVersion = (value: unknown): value is SnapshotVersion => value === 1 || value === 2 || value === 3
 
 interface Snapshot {
   version: SnapshotVersion
@@ -115,7 +115,7 @@ function validateInputs(state: PlanningState, { pack, context }: PreparedPack, p
 
 async function capture(state: PlanningState, custom: PlanetPack | undefined, portable: boolean, includeMission = true) {
   const inputs = encodePlanningInputs(state)
-  const version = state.signals?.relays.some(row => row.kind === 'orbit') ? 2 : PLANNING_SNAPSHOT_VERSION
+  const version = planningInputVersion(state)
   const copy = decodePlanningInputs(inputs, version)
   if (!copy) return invalid('inputs')
   const prepared = await preparePack(copy.mission.packId, custom)

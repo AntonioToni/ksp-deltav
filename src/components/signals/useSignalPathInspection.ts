@@ -2,85 +2,77 @@ import { useEffect, useMemo, useState } from 'react'
 import type { OrbitalSignalInput, OrbitalSweepInterval } from '../../types/orbital'
 import type { PositionedEndpoint } from '../../utils/orbitalRelay'
 import { scheduleOrbitalSampling } from '../../utils/orbitalEnvelope'
-import { prepareOrbitalPath, type DatedPathSample } from '../../utils/orbitalSignals'
-import { chooseBestPath, combineSignalPath, evaluatePathHop, type PathRadio, type PathSelectionMode } from '../../utils/signalPath'
+import { prepareOrbitalPath } from '../../utils/orbitalSignals'
+import { evaluateInspectedPath, type NetworkRadio, type PathRadio, type PathSelectionMode } from '../../utils/signalPath'
+import { pathSampleIntervals, sampleDatedPath, type TimedPathSample, type DatedPathSweep } from '../../utils/signalPathSampling'
 
-const intervals = 240
-
-function evaluate(sample: Extract<DatedPathSample, { status: 'success' }>, radio: PathRadio) {
-  const links = sample.links.map((link, index) => evaluatePathHop(radio.hops[index]!, link.distanceM, radio.kerbalism, link.blockers.length > 0))
-  const route = combineSignalPath(links)
-  const direct = evaluatePathHop(radio.direct, sample.direct.distanceM, radio.kerbalism, sample.direct.blockers.length > 0)
-  return { links, route, direct }
-}
-
+const intervals = pathSampleIntervals
 type ReadyGeometry = Extract<ReturnType<typeof prepareOrbitalPath>, { status: 'success' }>
+const emptySamples: TimedPathSample[] = []
 
-function* pathSamples(geometry: ReadyGeometry) {
-  const { start, end } = geometry.interval
-  const samples: DatedPathSample[] = []
-  for (let index = 0; index <= intervals; index++) {
-    samples.push(geometry.sample(start + index / intervals * (end - start)))
-    yield
-  }
-  return samples
-}
-
-export function useSignalPathInspection({ input, pathIds, phaseReferenceBodyId, radio, mode, dateWindowUT, dateInterval, placed }: {
-  input: OrbitalSignalInput; pathIds: readonly string[]; phaseReferenceBodyId: string; radio: PathRadio | null
+export function useSignalPathInspection({ input, pathIds, phaseReferenceBodyId, radio, mode, dateWindowUT, dateInterval, placed, stellarIds }: {
+  input: OrbitalSignalInput; pathIds: readonly string[]; phaseReferenceBodyId: string; radio: PathRadio | NetworkRadio | null
   placed?: ReadonlyMap<string, Extract<PositionedEndpoint, { kind: 'orbit' }>>; mode: PathSelectionMode; dateWindowUT: number; dateInterval?: OrbitalSweepInterval
+  stellarIds: ReadonlySet<string>
 }) {
   const { positionMode, utS, phaseDeg, bodies, geometry, referenceTrueAnomalyDeg, sweepBodyId, fixedTrueAnomaliesDeg, occlusionFactor } = input
   const isDate = positionMode === 'date'
   const anchorUT = isDate ? dateInterval?.start ?? dateWindowUT : utS
   const enabled = !!radio
+  const network = radio && 'network' in radio ? radio.network : undefined
+  const pairs = useMemo(() => network?.edges.map(({ from, to }) => [from, to] as const), [network])
   const geometryAt = useMemo(() => enabled ? prepareOrbitalPath({
     bodies, geometry, referenceTrueAnomalyDeg, sweepBodyId, fixedTrueAnomaliesDeg, occlusionFactor, utS: anchorUT,
     positionMode, dateInterval, bodyAId: pathIds[0]!, bodyBId: pathIds.at(-1)!, phaseDeg: 0, powerA: 1, powerB: 1, rangeMultiplier: 1,
-  }, pathIds, phaseReferenceBodyId, placed) : null,
-  [enabled, bodies, geometry, referenceTrueAnomalyDeg, sweepBodyId, fixedTrueAnomaliesDeg, occlusionFactor, anchorUT, positionMode, pathIds, phaseReferenceBodyId, dateInterval, placed])
+  }, pathIds, phaseReferenceBodyId, placed, pairs) : null,
+  [enabled, bodies, geometry, referenceTrueAnomalyDeg, sweepBodyId, fixedTrueAnomaliesDeg, occlusionFactor, anchorUT, positionMode, pathIds, phaseReferenceBodyId, dateInterval, placed, pairs])
   const parameter = isDate ? utS ?? 0 : phaseDeg
   const selected = useMemo(() => geometryAt?.status === 'success' && Number.isFinite(parameter) ? geometryAt.sample(parameter) : null, [geometryAt, parameter])
   const legacySamples = useMemo(() => {
-    if (dateInterval || geometryAt?.status !== 'success') return []
+    if (dateInterval || geometryAt?.status !== 'success') return emptySamples
     const { start, end } = geometryAt.interval
-    return Array.from({ length: intervals + 1 }, (_, index) => geometryAt.sample(start + index / intervals * (end - start)))
+    return Array.from({ length: intervals + 1 }, (_, index) => {
+      const parameter = start + index / intervals * (end - start)
+      return { parameter, sample: geometryAt.sample(parameter) }
+    })
   }, [dateInterval, geometryAt])
-  const [sampled, setSampled] = useState<{ geometry: ReadyGeometry; samples: DatedPathSample[] }>()
+  const [sampled, setSampled] = useState<{ geometry: ReadyGeometry; sweep: DatedPathSweep }>()
   useEffect(() => {
     if (!dateInterval || geometryAt?.status !== 'success') return
-    return scheduleOrbitalSampling(pathSamples(geometryAt), samples => setSampled({ geometry: geometryAt, samples }))
-  }, [dateInterval, geometryAt])
-  const samples = dateInterval ? sampled?.geometry === geometryAt ? sampled.samples : legacySamples : legacySamples
-  const chart = useMemo(() => radio ? samples.map(sample => sample.status === 'success' ? evaluate(sample, radio) : null) : [], [samples, radio])
-  const evaluated = useMemo(() => radio && selected?.status === 'success' ? evaluate(selected, radio) : null, [radio, selected])
+    const links = pairs ?? pathIds.slice(1).map((_, index) => [index, index + 1] as const)
+    return scheduleOrbitalSampling(sampleDatedPath(geometryAt, pathIds, links, stellarIds, occlusionFactor),
+      sweep => setSampled({ geometry: geometryAt, sweep }))
+  }, [dateInterval, geometryAt, pairs, pathIds, stellarIds, occlusionFactor])
+  const sweep = sampled?.geometry === geometryAt ? sampled?.sweep : undefined
+  const samples = dateInterval ? sweep?.samples ?? emptySamples : legacySamples
+  const chart = useMemo(() => radio ? samples.map(({ parameter, sample }) => ({ parameter,
+    result: sample.status === 'success' ? evaluateInspectedPath(sample, radio, mode) : null })) : [], [samples, radio, mode])
+  const evaluated = useMemo(() => radio && selected?.status === 'success' ? evaluateInspectedPath(selected, radio, mode) : null, [radio, selected, mode])
   if (!radio) return null
-  const best = mode === 'best'
   if (geometryAt?.status !== 'success' || selected?.status !== 'success' || !evaluated) return {
     status: 'invalid' as const,
-    message: (best ? 'Path comparison unavailable. ' : '') +
+    message: (mode !== 'forced' ? 'Path comparison unavailable. ' : '') +
       (geometryAt?.status === 'invalid' ? geometryAt.errors[0] : selected?.status === 'invalid' ? selected.errors[0] : 'Enter a valid in-game date and UT.'),
   }
-  const { route, direct, links } = evaluated
-  const choice = best ? chooseBestPath(direct, route) : route.inRange ? 'relay' : 'none'
-  const performance = !best || choice === 'relay' ? route : direct
+  const { choice, direct, links, activeEdges, unknown: selectedUnknown } = evaluated
   const bodyName = (id: string) => bodies.find(body => body.id === id)?.name ?? id
   const blockerNames = (ids: readonly string[]) => ids.map(bodyName).join(', ')
   const localUnknown = selected.links.some(link => link.localVisibilityUnknown)
-  const selectedUnknown = choice === 'relay' ? localUnknown : choice === 'direct' && selected.direct.localVisibilityUnknown
   const firstBlocked = selected.links.findIndex(link => link.blockers.length)
   const firstInvalid = links.findIndex(link => !link.inRange)
-  const forcedStatus = firstBlocked >= 0 ? `Blocked · ${radio.hops[firstBlocked]!.name}`
+  const forcedStatus = mode !== 'forced' ? '' : firstBlocked >= 0 ? `Blocked · ${radio.hops[firstBlocked]!.name}`
     : firstInvalid >= 0 ? `Out of range · ${radio.hops[firstInvalid]!.name}` : localUnknown ? 'Route within modelled range · local visibility unknown' : 'Route available at selected positions'
-  const statusText = !best ? forcedStatus : choice === 'none' ? 'Neither alternative is usable in the model at selected positions'
-    : selectedUnknown ? `${choice === 'direct' ? 'Direct connection' : 'Relay chain'} selected by modelled signal · local visibility unknown`
+  const routeName = choice === 'direct' ? 'Direct connection' : network ? 'Relay route' : 'Relay chain'
+  const statusText = mode === 'forced' ? forcedStatus : choice === 'none' ? evaluated.unresolved ? 'No verified connection · relay geometry unavailable' : 'No usable connection in the model'
+    : selectedUnknown ? `${routeName} selected · local visibility unknown`
       : choice === 'direct' ? 'Direct connection selected'
-        : direct.inRange ? 'Relay chain selected · stronger signal'
-          : selected.direct.blockers.length ? `Relay chain selected · direct blocked by ${blockerNames(selected.direct.blockers)}`
-            : 'Relay chain selected · direct out of range'
+        : selected.direct.blockers.length ? `${routeName} selected · direct blocked by ${blockerNames(selected.direct.blockers)}`
+          : !direct.inRange ? `${routeName} selected · direct out of range`
+            : `${routeName} selected${network ? '' : ' · stronger signal'}`
   const tracks = () => geometryAt.tracksAt(selected.positions)
-  return { status: 'success' as const, selected, statusText, selectedUnknown, tracks, choice, performance, route, direct, links,
-    interval: geometryAt.interval, centerId: geometryAt.centerId, chart, samples, intervals, parameter, isDate, mode, radio, blockerNames }
+  return { ...evaluated, status: 'success' as const, selected, statusText, selectedUnknown, tracks,
+    interval: geometryAt.interval, centerId: geometryAt.centerId, chart, samples, intervals, parameter, isDate, mode, radio, network, blockerNames,
+    activeEdges, samplingUnresolved: sweep?.unresolved }
 }
 
 export type SignalPathInspection = NonNullable<ReturnType<typeof useSignalPathInspection>>

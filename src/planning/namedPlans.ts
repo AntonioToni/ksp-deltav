@@ -35,7 +35,7 @@ export function readNamedRecord(value: unknown): NamedRecord | undefined {
     || typeof value.createdAt !== 'number' || !Number.isSafeInteger(value.createdAt) || value.createdAt < 0
     || typeof value.updatedAt !== 'number' || !Number.isSafeInteger(value.updatedAt)
     || value.updatedAt < value.createdAt || value.updatedAt > 8.64e15
-    || !isRecord(value.draft) || value.draft.kind !== 'ksp-deltav-working' || value.draft.version !== value.version) return
+    || !isRecord(value.draft) || value.draft.kind !== 'ksp-deltav-working' || (isSnapshotVersion(value.draft.version) && value.draft.version !== value.version)) return
   return value as unknown as NamedRecord
 }
 

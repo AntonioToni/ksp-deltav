@@ -3,8 +3,8 @@ import type { DataSource } from '../types/planner'
 import { CommNetHelp, CommNetTopic } from './CommNetSections'
 import { signalGap, signalType } from './signalsStyles'
 
-export default function SignalAssumptions({ hasRelays, hasOrbitalRelays, kerbalism, alignment, notes, radioDescription, orbitalSources, radioSources }: {
-  hasRelays: boolean; hasOrbitalRelays?: boolean; kerbalism: boolean; alignment: string; notes: readonly string[]; radioDescription: string
+export default function SignalAssumptions({ hasRelays, hasOrbitalRelays, automatic, kerbalism, alignment, notes, radioDescription, orbitalSources, radioSources }: {
+  hasRelays: boolean; hasOrbitalRelays?: boolean; automatic?: boolean; kerbalism: boolean; alignment: string; notes: readonly string[]; radioDescription: string
   orbitalSources: readonly DataSource[]; radioSources: readonly DataSource[]
 }) {
   const orbitalIds = new Set(orbitalSources.map(source => source.id))
@@ -38,9 +38,10 @@ export default function SignalAssumptions({ hasRelays, hasOrbitalRelays, kerbali
       </>}
     </CommNetTopic>
     {hasRelays && <CommNetTopic title="Path selection">
+      {automatic ? <Typography><strong>Automatic routing</strong> compares the direct link and all simple paths through the configured relays. CommNet ranks usable paths by signal. Kerbalism ranks by directional bottleneck throughput when every usable candidate has a comparable rate. Otherwise it compares signal strength. Ties favor stronger signal, fewer hops and stable relay identities.</Typography> : <>
       <Typography><strong>Best available path</strong> compares the direct link and the complete configured chain at each sample. Potential results use the stronger range-only signal. Effective results check blockage and range first, then choose the strongest usable path. Direct wins ties.</Typography>
       <Typography><strong>Forced relay path</strong> evaluates the complete configured chain in order. The planner compares two alternatives and leaves other subsets and permutations to KSP’s automatic network routing.</Typography>
-      {kerbalism && <Typography>Kerbalism science rates follow the signal-selected path. A weaker signal path can carry science faster.</Typography>}
+      {kerbalism && <Typography>Kerbalism science rates follow the signal-selected path. A weaker signal path can carry science faster.</Typography>}</>}
     </CommNetTopic>}
     <CommNetTopic title="In-game date and orbital simulation">
       <Typography>In-game date uses universal time (UT) in seconds to propagate bodies from their pinned epochs. The date fields and UT update together. Enter time as HH:MM:SS. No save-file positions are imported.</Typography>

@@ -47,7 +47,7 @@ export async function readPlanFile(file: Blob) {
 
 export async function decodeFragment(fragment: string) {
   if (fragment.length > maxUrlLength) throw new Error('Plan link too long. Ask for a JSON file.')
-  const match = /^#plan=(1|2)\.(gz|raw)\.([A-Za-z0-9_-]+)$/.exec(fragment)
+  const match = /^#plan=(1|2|3)\.(gz|raw)\.([A-Za-z0-9_-]+)$/.exec(fragment)
   if (!match) throw new Error('Invalid or unsupported plan link. Check that the entire link was copied.')
   const payload = match[3]!
   let bytes
@@ -56,8 +56,8 @@ export async function decodeFragment(fragment: string) {
     if (base64url(bytes) !== payload) throw new Error()
   } catch { throw new Error('Invalid plan link encoding.') }
   const plan = parse(match[2] === 'gz' ? await inflate(bytes) : bytes)
-  if (match[1] === '2' && (typeof plan !== 'object' || plan === null || !('version' in plan) || plan.version !== 2)
-    || match[1] === '1' && typeof plan === 'object' && plan !== null && 'version' in plan && plan.version === 2) {
+  const version = typeof plan === 'object' && plan !== null && 'version' in plan ? plan.version : undefined
+  if (match[1] !== '1' ? version !== Number(match[1]) : version === 2 || version === 3) {
     throw new Error('Plan link and payload versions do not match.')
   }
   return plan

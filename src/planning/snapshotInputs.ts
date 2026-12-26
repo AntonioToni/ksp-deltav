@@ -75,16 +75,24 @@ const orbitalRelay = record({ kind: of('orbit'), id: instanceId, orbit: record({
 const signalFields = {
   geometry: of('actual', 'reference', 'manual', 'manual-distance'), aId: idOrEmpty, bId: idOrEmpty,
   manual: record({ a: text, b: text, center: text, initialized: bool }), manualDistance: text, alignment: number(0, 360, true),
-  relayLoadouts: entries(instanceId, endpoint, MAX_SIGNAL_RELAYS), pathMode: of('best', 'forced'), phase: number(0, 360),
+  relayLoadouts: entries(instanceId, endpoint, MAX_SIGNAL_RELAYS), phase: number(0, 360),
   pathPhaseAnchor: of('a', 'b'), positionMode: of('phase', 'date'), ut: text, windowUT: text, referenceUT: text,
   referenceAngle: text, positionBDraft: nullable(text), sweepBodyId: idOrEmpty, fixedAngles: entries(id, text, bodies),
   orbitalDrafts: entries(id, orbitalDraft, bodies), occlusionFactor: text, savedADraft: endpoint, savedBDraft: endpoint,
   receivingEndpoint: of('a', 'b'),
 }
 const optionalSignalFields = { calendarDraft: record({ year: text, day: text, time: text }) }
-const signals = (relays: Check) => record({ ...signalFields, relays: array(relays, MAX_SIGNAL_RELAYS) }, optionalSignalFields)
+const signals = (relays: Check, network = false) => record({ ...signalFields, pathMode: network ? of('network') : of('best', 'forced'), relays: array(relays, MAX_SIGNAL_RELAYS) }, optionalSignalFields)
 const inputsV1 = record({ mission }, { radio, relay, signals: signals(bodyRelayV1) })
-const inputsV2 = record({ mission, signals: signals(value => bodyRelayV2(value) || orbitalRelay(value)) }, { radio, relay })
+const positionedRelay = (value: unknown) => bodyRelayV2(value) || orbitalRelay(value)
+const inputsV2 = record({ mission, signals: signals(positionedRelay) }, { radio, relay })
+const inputsV3 = record({ mission, signals: signals(positionedRelay, true) }, { radio, relay })
+
+export function planningInputVersion(state: PlanningState) {
+  const signals = state.signals
+  if (signals?.pathMode === 'network' && signals.relays.length) return 3
+  return signals?.relays.some(row => row.kind === 'orbit') ? 2 : 1
+}
 
 type DraftFields = NonNullable<PlanningState['signals']>['orbitalDrafts'] extends ReadonlyMap<string, infer T> ? T : never
 type EncodedProfile = Omit<BodyDraft, 'altitude' | 'altitudeAutomatic'>
@@ -103,24 +111,24 @@ export interface SnapshotInputs {
 
 export function encodePlanningInputs(state: PlanningState): SnapshotInputs {
   const { mission, radio, relay, signals } = state
-  const version = signals?.relays.some(row => row.kind === 'orbit') ? 2 : 1
+  const version = planningInputVersion(state)
   return structuredClone({
     mission, ...(radio && { radio }),
     ...(relay && { relay: { ...relay, profiles: [...relay.profiles].map(([id, { altitude, altitudeAutomatic, ...draft }]) => [
       id, altitudeAutomatic ? { ...draft, altitudeAutomatic } : { ...draft, altitudeAutomatic, altitude },
     ]) } }),
     ...(signals && { signals: {
-      ...signals, relays: signals.relays.map(row => row.kind === 'orbit' ? row
-        : version === 2 ? { id: row.id, kind: 'body' as const, bodyId: row.bodyId } : { id: row.id, bodyId: row.bodyId }),
+      ...signals, pathMode: signals.pathMode === 'network' && version !== 3 ? 'best' : signals.pathMode, relays: signals.relays.map(row => row.kind === 'orbit' ? row
+        : version > 1 ? { id: row.id, kind: 'body' as const, bodyId: row.bodyId } : { id: row.id, bodyId: row.bodyId }),
       relayLoadouts: [...signals.relayLoadouts], fixedAngles: [...signals.fixedAngles], orbitalDrafts: [...signals.orbitalDrafts],
     } }),
   })
 }
 
-export function decodePlanningInputs(value: unknown, version: 1 | 2 = 1): PlanningState | undefined {
-  if (!(version === 2 ? inputsV2 : inputsV1)(value)) return
+export function decodePlanningInputs(value: unknown, version: 1 | 2 | 3 = 1): PlanningState | undefined {
+  if (!(version === 3 ? inputsV3 : version === 2 ? inputsV2 : inputsV1)(value)) return
   const { mission, radio, relay, signals } = structuredClone(value as SnapshotInputs)
-  if (version === 2 && !signals?.relays.some(row => row.kind === 'orbit')) return
+  if (version === 2 && !signals?.relays.some(row => row.kind === 'orbit') || version === 3 && !signals?.relays.length) return
   return {
     mission, ...(radio && { radio }),
     ...(relay && { relay: { ...relay, profiles: new Map(relay.profiles.map(([id, draft]) => [id, draft.altitudeAutomatic
