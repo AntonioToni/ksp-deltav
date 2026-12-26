@@ -4,7 +4,27 @@ The gallery includes the implemented PR 12B workspace and the earlier PR 12A des
 
 [Design and capability inventory](../../design/PR12_SIGNALS_WORKSPACE.md) · [Reproduction](../../design/pr12-prototype/README.md) · [Observed values](observations.json)
 
-## Final PR 12B refinement
+## Final layout polish
+
+These matched Chromium captures use the production builds at `65cdc0c` and the final polish. Stock comparisons use Kerbin–Duna at UT 0. RSS uses Earth–Mars at UT 36678896.125.
+
+| View | Before | After |
+| --- | --- | --- |
+| 1440 × 900 desktop | [Timeline](final-timeline-1440.webp) · [Enter date](final-enter-date-1440.webp) | [Timeline](polish-timeline-1440.webp) · [Enter date](polish-date-1440.webp) |
+| 1920 × 1080 desktop | [Timeline](polish-before-timeline-1920.webp) | [Timeline](polish-timeline-1920.webp) |
+| 2560 × 1440 RSS | [Timeline and orbital map](final-wide-rss-2560.webp) | [Timeline and orbital map](polish-wide-rss-2560.webp) |
+| 390 × 844 phone | [Analysis](final-mobile-analysis-390.webp) · [Enter date](final-mobile-enter-date-390.webp) | [Analysis](polish-mobile-analysis-390.webp) · [Enter date](polish-mobile-date-390.webp) |
+
+| Scenario | Polished workspace |
+| --- | --- |
+| Analysis plots | [Signal over time at 1440 × 900](polish-time-plot-1440.webp) · [Possible signal range and readouts at 1280 × 720](polish-range-1280.webp) |
+| Outer window and active routes | [Window choices](polish-outer-window-1440.webp) · [Active relay when Laythe blocks the direct link](polish-relay-selected-1440.webp) · [Three collapsed relay editors with a direct active link](polish-collapsed-relays-1440.webp) |
+| No connection | [Blocked by Kerbol](polish-blocked-1440.webp) · [Sarnus out of range at 1024 × 768](polish-opm-1024.webp) |
+| Compact layouts | [320 × 568 timeline](polish-timeline-320.webp) · [320 × 390 keyboard-sized date entry](polish-keyboard-320.webp) · [667 × 375 landscape](polish-landscape-667.webp) |
+
+[Timeline measurements](polish-timeline-measurements.json) · [Plot dimensions and observed values](polish-observations.json)
+
+## Date-first refinement before final polish
 
 Local production captures from Chromium. The dated Stock comparison starts at UT 0. The earlier capture below used the saved hypothetical alignment, which remains available for compatibility.
 
@@ -19,7 +39,7 @@ Local production captures from Chromium. The dated Stock comparison starts at UT
 | Compact 390 × 844 | [Analysis](final-mobile-analysis-390.webp) · [Enter date](final-mobile-enter-date-390.webp) · [Setup](final-mobile-setup-390.webp) · [Results](final-mobile-results-390.webp) |
 | Short landscape | [667 × 375](final-landscape-667.webp) |
 
-[Recorded measurements](final-refinement-observations.json) · [Production capture script](../../design/pr12-production-review.mjs)
+[Recorded measurements](final-refinement-observations.json) · [Date-first capture script](https://github.com/AntonioToni/ksp-deltav/blob/65cdc0cba4358aa500822a3f5bc4db52ff6bd00c/docs/design/pr12-production-review.mjs)
 
 ## Initial PR 12B implementation
 

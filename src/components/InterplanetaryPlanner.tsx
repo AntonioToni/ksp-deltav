@@ -57,7 +57,7 @@ import type SignalsLayout from './signals/SignalsLayout'
 import type { SignalsView } from './signals/SignalsLayout'
 import type SignalOrbitMap from './signals/SignalOrbitMap'
 import SignalInspectionBar from './signals/SignalInspectionBar'
-import { signalDateWindow, type SignalWindowSize } from './signals/signalDateWindow'
+import { signalDateWindow, type SignalWindowPreset } from './signals/signalDateWindow'
 import { useSignalPathInspection } from './signals/useSignalPathInspection'
 import { bodyNodePositions, selectedPathLinks, type SignalChainNode, type SignalOrbitScene } from './signals/signalOrbitScene'
 import SignalAssumptions from './SignalAssumptions'
@@ -135,7 +135,7 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
   const [manualInspection, setManualInspection] = useState(0)
   const [cursor, setCursor] = useState<{ key: string; value: number } | null>(null)
   const [alignmentCursor, setAlignmentCursor] = useState<{ key: string; value: number } | null>(null)
-  const [dateWindow, setDateWindow] = useState<{ key: string; size: SignalWindowSize; anchor: number }>()
+  const [dateWindow, setDateWindow] = useState<{ key: string; size: SignalWindowPreset; anchor: number }>()
   const [relayEditor, setRelayEditor] = useState<{ id: number; session: number }>()
   const [linksExpanded, setLinksExpanded] = useState<boolean | null>(null)
   const hasRelays = relays.length > 0
@@ -235,9 +235,7 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
   const periods = useMemo(() => datedWorkspace ? signalPathPeriods(bodies, pathIds) : null, [datedWorkspace, bodies, pathIds])
   const windowKey = JSON.stringify([planSession, pack.id])
   const preference = dateWindow?.key === windowKey ? dateWindow : undefined
-  const hasLocalPeriod = !!periods && periods.shortest < periods.longest
-  const windowSize = preference && (preference.size === 'local-orbit' ? hasLocalPeriod
-    : periods || preference.size === 'day' || preference.size === 'month' || preference.size === 'year')
+  const windowSize = preference && (preference.size !== 'orbit' || periods)
     ? preference.size : periods ? 'orbit' : 'year'
   const anchor = preference?.anchor ?? sweepUT
   const calendar = catalog.calendar
@@ -706,9 +704,11 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
   </Stack>
 
   const specificPerformance = success ? <>
-    <Typography role="status" data-testid="signal-link-status" sx={{ fontSize: 12, fontWeight: 500, color: success.localVisibilityUnknown && success.linkStatus === 'available' ? 'warning.light' : colors[success.linkStatus] }}>{status}</Typography>
-    <Box sx={{ display: 'grid', gridTemplateColumns: workspace ? 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))' : 'repeat(2, minmax(0, 1fr))', gap: .75 }}>
-      <Metric label={advanced ? 'Separation' : 'Separation at selected positions'} value={distance(success.distanceM)} testId="signal-distance" />
+    <Typography role="status" data-testid="signal-link-status" sx={{ fontSize: workspace ? 13 : 12, fontWeight: 500, color: success.localVisibilityUnknown && success.linkStatus === 'available' ? 'warning.light' : colors[success.linkStatus] }}>{status}</Typography>
+    <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: .75,
+      ...(workspace && { '& > :first-of-type': { order: 1 } }),
+    }}>
+      <Metric label={workspace ? 'Distance' : advanced ? 'Separation' : 'Separation at selected positions'} value={distance(success.distanceM)} testId="signal-distance" />
       <Metric label={advanced && success.occluded ? 'Actual signal strength' : 'Signal strength'} value={strength(success.signalStrength)} testId="signal-strength" color={colors[success.linkStatus]} description={manualLink ? 'Distance-based CommNet strength; body blocking cannot be determined from distance alone.' : 'Raw CommNet signal strength for the selected 3D positions, including blocking by bodies with known positions. Kerbalism damping does not change this value.'}
         secondary={radio.kerbalism ? { label: 'Transmission efficiency', value: strength(success.dampedStrength), testId: 'signal-transmission-efficiency' } : undefined} />
     </Box>
@@ -954,20 +954,25 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
     } : undefined
     const envelopeReady = hasRelays ? pathEnvelope?.status === 'success' : envelope?.status === 'success' && maximumRangeM !== null &&
       !firstMissing && !receiverNeedsRelay && !planningError
-    const compactSummary = path?.statusText ?? (hasRelays ? 'Relay path unavailable' : direct ? status
-      : envelopeReady ? 'Selected position unavailable · sampled range available' : manualLink ? 'Enter a valid link distance' : 'Link unavailable')
+    const compactSummary = path ? !datedWorkspace ? `Hypothetical · ${path.statusText}`
+      : path.choice === 'none' ? 'No connection · Direct and relay paths unavailable'
+        : `${strength(path.performance.signal)} signal · ${path.choice === 'relay' ? 'Relay' : 'Direct'} connection${path.selectedUnknown ? ' · Visibility unknown' : ''}`
+      : direct ? manualLink ? `Distance estimate · ${status}` : !datedWorkspace ? `Hypothetical · ${status}`
+        : direct.occluded ? `0% signal · ${status}` : direct.linkStatus === 'out-of-range' ? status
+          : `${strength(direct.signalStrength)} signal · ${direct.localVisibilityUnknown ? 'Visibility unknown' : direct.linkStatus === 'marginal' ? 'At range boundary' : 'Direct connection'}`
+        : hasRelays ? 'Relay path unavailable' : manualLink ? 'Enter a valid link distance' : 'Link unavailable'
     const firstBlockage = sweep?.samples.find(sample => sample.occluded)
     const activeTitle = path?.choice === 'relay' ? `Relay connection · ${routeTitle}`
       : path?.choice === 'direct' ? `Direct connection · ${directTitle}`
         : direct && !manualLink && !direct.occluded && direct.linkStatus !== 'out-of-range' ? `Direct connection · ${directTitle}`
           : manualLink && direct ? `Distance estimate · ${routeTitle}`
-            : path || direct ? 'No usable connection at the inspected ' + (datedWorkspace ? 'time' : 'alignment') : 'Connection unavailable'
+            : path || direct ? 'No connection' : 'Connection unavailable'
     const canUseHypothetical = datedWorkspace && !scene && /missing|complete orbital data|orbital period/i.test(unavailable)
     const sampledComparison = pathEnvelope?.status === 'success' && pathRadio?.status === 'success'
       ? { envelope: pathEnvelope, alignment, best: bestPathMode, radio: pathRadio } : undefined
     const signalRange = <>
       {(pathComparison || sampledComparison) && <SignalPathComparison current={pathComparison} sampled={sampledComparison} />}
-      {envelopeReady && <SignalSection>Signal range</SignalSection>}
+      {envelopeReady && <SignalSection>Potential signal range</SignalSection>}
       <Box ref={setSummaryHost} sx={{ '&:empty': { display: 'none' } }} />
       {!envelopeReady && envelopeContent}
     </>
@@ -991,7 +996,7 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
                 savedUT={ut} saveDate={applyDate} inspect={inspectPosition} formatTime={formatGameTime}
                 session={inspectionKey + '/' + manualInspection + '/' + interval.start + '/' + interval.end}
                 active={active && (!workspace.compact || view === 'analysis')} ready={!!scene} size={windowSize}
-                hasOuterPeriod={!!periods} hasLocalPeriod={hasLocalPeriod}
+                outerBody={periods?.outerBody}
                 changeSize={size => setDateWindow({ key: windowKey, size, anchor: Number.isFinite(selectedUT) ? selectedUT : interval.start })} />
               {canUseHypothetical && <Button sx={{ ...signalAction, alignSelf: 'start' }} onClick={() => changeInspectionMode('phase')}>
                 Use a hypothetical estimate
@@ -1012,6 +1017,9 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
               {path ? <SignalPathChart workspace inspection={path} calendar={catalog.calendar} formatTime={formatGameTime}
                 onPosition={seekPosition} scope={hopScope} directSelected={hopSelection === 'direct'} sweepBodyId={input.sweepBodyId} />
                 : direct ? directPlot : <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>Position samples unavailable.</Typography>}
+              {!path && sweep?.interval.overview && <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>
+                Coarse time samples may miss brief interruptions.
+              </Typography>}
               {firstBlockage && <Button sx={{ ...signalAction, alignSelf: 'start' }} size="small"
                 onClick={() => seekPosition(firstBlockage.parameter)}>Inspect sampled blockage</Button>}
             </Stack>
@@ -1021,7 +1029,7 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
           </>}
         </Stack>}
         results={<Stack spacing={1.25} sx={{ '& [data-testid="signal-distance"]': {
-          fontSize: { xs: 24, lg: 26 }, overflowWrap: 'normal', wordBreak: 'normal',
+          fontSize: { xs: 17, lg: 18 }, overflowWrap: 'anywhere',
         } }}>
           <SignalSection>Current connection</SignalSection>
           <Typography data-testid="signal-direction" sx={{ ...signalType.body, fontWeight: 700, overflowWrap: 'anywhere' }}>{activeTitle}</Typography>

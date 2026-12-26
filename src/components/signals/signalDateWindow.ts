@@ -4,14 +4,7 @@ import type { signalPathPeriods } from '../../utils/orbitalSignals'
 
 export type SignalWindowSize = 'day' | 'month' | 'year' | 'local-orbit' | 'orbit' | 'two-orbits'
 
-export const signalWindowOptions: ReadonlyArray<{ value: SignalWindowSize; label: string }> = [
-  { value: 'day', label: 'One in-game day' },
-  { value: 'month', label: '30 in-game days' },
-  { value: 'year', label: 'One in-game year' },
-  { value: 'local-orbit', label: 'One shortest orbital period' },
-  { value: 'orbit', label: 'One outer orbital period' },
-  { value: 'two-orbits', label: 'Two outer orbital periods' },
-]
+export type SignalWindowPreset = Extract<SignalWindowSize, 'month' | 'year' | 'orbit'>
 
 function calendarUT(calendar: CalendarKind, year: number, rest?: Partial<GameDate>) {
   const date = gameDateToUT({ year, day: 1, hour: 0, minute: 0, second: 0, ...rest }, calendar)
@@ -19,7 +12,7 @@ function calendarUT(calendar: CalendarKind, year: number, rest?: Partial<GameDat
 }
 
 export function signalDateWindow(calendar: CalendarKind, size: SignalWindowSize, anchor: number,
-  periods: ReturnType<typeof signalPathPeriods>): OrbitalSweepInterval {
+  periods: Pick<NonNullable<ReturnType<typeof signalPathPeriods>>, 'shortest' | 'longest'> | null): OrbitalSweepInterval {
   const day = calendar === 'kerbin' ? KERBIN_DAY_SECONDS : EARTH_DAY_SECONDS
   const date = utToGameDate(anchor, calendar)
   const year = date?.year ?? EARTH_EPOCH_YEAR

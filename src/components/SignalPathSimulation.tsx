@@ -34,12 +34,12 @@ export function SignalPathCurrent({ inspection, scope, onHop, relatedHops, forma
       {onHop ? <Stack spacing={.5}>
         <Stack direction="row" sx={{ alignItems: 'baseline', justifyContent: 'space-between', flexWrap: 'wrap', gap: .75 }}>
           <Box>
-            <Typography sx={signalType.caption}>{selectedTitle}</Typography>
+            <Typography sx={signalType.caption}>Signal strength</Typography>
             <Typography component="output" data-testid="signal-simulated-route" sx={{ ...signalType.result,
               color: performance.signal > 0 && !selectedUnknown ? 'primary.light' : 'text.primary' }}>{pathPercent(performance.signal)}</Typography>
           </Box>
           {choice === 'direct' && formatDistance && <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>
-            Separation · {formatDistance(selected.direct.distanceM)}
+            Distance · {formatDistance(selected.direct.distanceM)}
           </Typography>}
         </Stack>
         {radio.kerbalism && <Stack spacing={.25}>
@@ -64,7 +64,7 @@ export function SignalPathCurrent({ inspection, scope, onHop, relatedHops, forma
       {selected.links.map((segment, index) => {
         const hop = links[index]!
         const name = radio.hops[index]!.name
-        const distance = (segment.distanceM / 1e9).toPrecision(4) + ' Gm'
+        const distance = formatDistance ? formatDistance(segment.distanceM) : (segment.distanceM / 1e9).toPrecision(4) + ' Gm'
         const status = segment.blockers.length
           ? `Blocked by ${blockerNames(segment.blockers)}${segment.distanceM > radio.hops[index]!.maximumRangeM ? ' · also out of range' : ''}`
           : hop.inRange ? `${pathPercent(hop.signal)}${segment.localVisibilityUnknown ? ' · local visibility unknown' : ''}` : 'Out of range'
@@ -74,7 +74,7 @@ export function SignalPathCurrent({ inspection, scope, onHop, relatedHops, forma
           {onHop ? <Button fullWidth onClick={() => onHop(index)} aria-pressed={!!highlighted}
             aria-label={`Select hop ${name}`} sx={{ ...signalAction, justifyContent: 'space-between', gap: 1, textAlign: 'left', px: .75,
               bgcolor: highlighted ? 'action.selected' : 'transparent' }}>
-            <Box component="span" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+            <Box component="span" sx={{ minWidth: 0, overflowWrap: 'anywhere', fontVariantNumeric: 'tabular-nums' }}>
               <Box component="strong" sx={{ display: 'block', fontWeight: 600, color: 'text.primary' }}>{name}</Box>{distance}
             </Box>
             <Box component="span" sx={{ textAlign: 'right', color: hop.inRange ? 'text.primary' : 'warning.light' }}>
@@ -157,7 +157,9 @@ export function SignalPathChart({ inspection, formatTime, onPosition, calendar, 
         step={1} onChange={(_, value) => { if (typeof value === 'number') onPosition(value) }}
         getAriaValueText={formatTime} sx={{ width: 'calc(100% - 16px)', mx: '8px' }} />}
     </Box>
-    <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>The selected position is calculated separately. The chart may miss brief blockage. Distances use body centres; local visibility and bodies with missing data are not checked.</Typography>
+    <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{workspace
+      ? 'Samples may miss brief blockage. Exact results use the selected position.'
+      : 'The selected position is calculated separately. The chart may miss brief blockage. Distances use body centres; local visibility and bodies with missing data are not checked.'}</Typography>
   </Stack>
 }
 

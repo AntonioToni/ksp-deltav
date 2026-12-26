@@ -54,8 +54,13 @@ export function signalPathPeriods(bodies: readonly OrbitalBody[], ids: readonly 
   const byId = new Map(bodies.map(body => [body.id, body]))
   try {
     const frame = sharedOrbitalFrame(ids.map(id => orbitalLineage(byId, id)))
-    const periods = [...new Set(frame?.edges.flat())].map(id => periodFor(byId.get(id)!, byId)).filter(finitePositive)
-    return periods.length ? { shortest: Math.min(...periods), longest: Math.max(...periods) } : null
+    const orbits = [...new Set(frame?.edges.flat())].flatMap(id => {
+      const body = byId.get(id)!
+      const period = periodFor(body, byId)
+      return finitePositive(period) ? [{ period, name: body.name ?? id }] : []
+    }).sort((a, b) => b.period - a.period)
+    const outer = orbits[0]
+    return outer ? { shortest: orbits.at(-1)!.period, longest: outer.period, outerBody: outer.name } : null
   } catch {
     return null // The evaluator reports the invalid hierarchy to the user.
   }

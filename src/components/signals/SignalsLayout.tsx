@@ -77,8 +77,8 @@ export default function SignalsLayout({ setup, analysis, results, summary, view,
       </Box>)}
     </Box>
     {compact && <Box sx={{ flexShrink: 0, px: .5, borderTop: '1px solid', borderColor: 'divider', bgcolor: surfaces.panel }}>
-      <Typography role="status" data-testid="signals-compact-summary" sx={{ fontSize: 12, lineHeight: 1.2, textAlign: 'center',
-        color: 'text.secondary', px: .5, py: .5, overflowWrap: 'anywhere' }}>{summary}</Typography>
+      <Typography role="status" data-testid="signals-compact-summary" sx={{ fontSize: 13, lineHeight: 1.25, textAlign: 'center',
+        color: 'text.primary', fontVariantNumeric: 'tabular-nums', px: .5, py: .5, overflowWrap: 'anywhere' }}>{summary}</Typography>
       <Box role="group" aria-label="Signals views" sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: .25 }}>
         {views.map(([key, label]) => <Button key={key} aria-pressed={key === view} aria-controls={prefix + '-' + key}
           onClick={() => setView(key)} sx={{ minWidth: 0, minHeight: 44, fontSize: 13,

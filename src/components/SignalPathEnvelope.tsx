@@ -128,10 +128,15 @@ export default function SignalPathEnvelope({ envelope, radio, mode, alignment, o
     : slice.blocked === slice.checks ? 1 : slice.blocked ? 2 : 0
   const pathNames = [...new Set(samples.map(sample => describeBound(sample.signal.min)))]
   const potential = (range: MetricRange | null, formatter = pathPercent) => rangeText(range, formatter)
+  const alignmentControl = renderSummary ? 'Possible planetary alignments' : 'Explore orbital alignment'
+  const separation = slice.distance
+    ? { label: 'Separation range', value: `${distance(slice.distance.min)} – ${distance(slice.distance.max)}` }
+    : { label: isComparison ? 'Worst-case path' : 'Worst-case limiting hop', value: describeBound(slice.signal.min), alternatives: pathNames }
 
   const summary = <>
     <Alert severity={full ? (renderSummary ? 'info' : 'success') : insufficient ? 'error' : 'warning'} role="status" data-testid="signal-route-suitability" sx={{ py: 0, alignItems: 'center' }}>
-      <Typography sx={{ fontSize: 14, fontWeight: 700 }}>{full ? (renderSummary ? 'Within range in sampled model' : 'Full orbital range') : insufficient ? 'Insufficient orbital range' : 'Partial orbital range'}</Typography>
+      <Typography sx={{ fontSize: 14, fontWeight: 700 }}>{full ? (renderSummary ? 'Within antenna range before blockage' : 'Full orbital range')
+        : insufficient ? renderSummary ? 'Out of antenna range in all samples' : 'Insufficient orbital range' : 'Partial orbital range'}</Typography>
       <Typography sx={{ fontSize: 12 }}>{best
         ? full ? 'Every sampled configuration has an alternative within range, before blockage.'
           : insufficient ? 'Neither alternative is within range in any sample.' : 'Some samples have neither alternative within range, before blockage.'
@@ -141,10 +146,10 @@ export default function SignalPathEnvelope({ envelope, radio, mode, alignment, o
     {!insufficient && (poorSignal || poorRate) && <Alert severity="warning" sx={{ py: 0, alignItems: 'center', fontSize: 12 }}>
       <strong>Poor worst-case performance.</strong> {poorSignal && 'Signal below 5%. '} {poorRate && 'Science rate below 1 B/s.'}
     </Alert>}
-    <SignalSection>{renderSummary ? 'Sampled potential signal' : 'Route signal strength'}</SignalSection>
+    {!renderSummary && <SignalSection>Route signal strength</SignalSection>}
     <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: signalGap.sm }}>
       {(['min', 'max'] as const).map((kind, index) => <Box key={kind} sx={{ ...signalResultSurface }}>
-        <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>{index ? 'Best sampled case' : 'Worst sampled case'}</Typography>
+        <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>{index ? 'Best' : 'Worst'}{renderSummary ? ' case' : ' sampled case'}</Typography>
         <Typography component="output" data-testid={`signal-route-${kind}`} sx={{ ...signalType.result, display: 'block', color: index && route.signal[kind].value > 0 && !renderSummary ? 'success.main' : 'text.primary' }}>{pathPercent(route.signal[kind].value)}</Typography>
         {radio.kerbalism && <Stack spacing={.5} sx={{ mt: .5 }}>
           <Typography sx={{ ...signalType.secondary, fontWeight: 700, color: 'primary.main' }} data-testid={`signal-route-science-${kind}`}>{index ? 'Max.' : 'Min.'} science · {pathRate(route.science?.[kind].value ?? null)}</Typography>
@@ -181,8 +186,8 @@ export default function SignalPathEnvelope({ envelope, radio, mode, alignment, o
           onClick={event => {
             const bounds = event.currentTarget.getBoundingClientRect()
             onAlignment(Math.round(Math.max(0, Math.min(360, ((event.clientX - bounds.left) / bounds.width * grid.width - grid.left) * 360 / (grid.right - grid.left)))))
-          }} sx={{ display: 'block', width: '100%', fontSize: narrow ? 13.5 : 13, cursor: 'crosshair', touchAction: 'pan-y' }}>
-          <desc id={`${gradient}-description`}>Sampled performance at the shared connection alignment. Use Explore orbital alignment to choose an angle with the keyboard.</desc>
+          }} sx={{ display: 'block', width: '100%', fontSize: renderSummary ? 12 : narrow ? 13.5 : 13, cursor: 'crosshair', touchAction: 'pan-y' }}>
+          <desc id={`${gradient}-description`}>Sampled performance at the shared connection alignment. Use {alignmentControl} to choose an angle with the keyboard.</desc>
           <defs><linearGradient id={gradient} x2="0" y2="1"><stop stopColor={colors.band} stopOpacity=".34" /><stop offset="100%" stopColor={colors.band} stopOpacity=".1" /></linearGradient></defs>
           {[0, .25, .5, .75, 1].map(t => <g key={t}>
             <line x1={grid.left} x2={grid.right} y1={y(t * maximum)} y2={y(t * maximum)} stroke="#304259" />
@@ -207,20 +212,22 @@ export default function SignalPathEnvelope({ envelope, radio, mode, alignment, o
         {showDirect && <span><Box component="span" sx={{ color: colors.direct }}>┄</Box> Best sampled direct</span>}
         {(isComparison || envelope.centerKnown) && <span><Box component="span" sx={{ color: colors.block }}>▰</Box> {isComparison ? 'Possible interruption (range or blockage)' : `Possible blockage by ${envelope.centerName}`}</span>}
       </Stack>
-      <Stack direction="row" sx={{ justifyContent: 'space-between', mt: 1.5, pt: 1.5, borderTop: '1px solid', borderColor: 'divider', fontSize: 13 }}>
-        <Typography component="span" sx={{ fontSize: 13, fontWeight: 700 }}>Explore orbital alignment</Typography><output>{alignment}°</output>
+      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'baseline', gap: 1, mt: 1.5,
+        pt: renderSummary ? 0 : 1.5, borderTop: renderSummary ? 0 : '1px solid', borderColor: 'divider', fontSize: 13 }}>
+        <Typography component="span" sx={{ fontSize: renderSummary ? 14 : 13, fontWeight: 700 }}>{alignmentControl}</Typography>
+        <Box component="output" sx={{ color: renderSummary ? 'primary.light' : undefined, fontSize: renderSummary ? 18 : undefined,
+          fontVariantNumeric: 'tabular-nums' }}>{alignment}°</Box>
       </Stack>
-      <Slider min={0} max={360} value={alignment} aria-label="Explore orbital alignment" onChange={(_, value) => { if (typeof value === 'number') onAlignment(value) }}
+      <Slider min={0} max={360} value={alignment} aria-label={alignmentControl} onChange={(_, value) => { if (typeof value === 'number') onAlignment(value) }}
         getAriaValueText={value => `${value} degrees of route alignment`} sx={{ display: 'block', width: 'calc(100% - 16px)', mx: '8px' }} />
-      <SignalAlignmentMetrics metrics={[
-        { label: 'Signal range', value: potential(slice.signal) },
+      <SignalAlignmentMetrics workspace={!!renderSummary} metrics={[
+        { label: renderSummary ? 'Signal strength range' : 'Signal range', value: potential(slice.signal) },
+        ...(renderSummary ? [separation] : []),
         ...(radio.kerbalism ? [
           { label: 'Efficiency range', value: potential(slice.efficiency) },
           { label: 'Science rate range', value: potential(slice.science, pathRate) },
         ] : []),
-        slice.distance
-          ? { label: 'Separation range', value: `${distance(slice.distance.min)} – ${distance(slice.distance.max)}` }
-          : { label: isComparison ? 'Worst-case path' : 'Worst-case limiting hop', value: describeBound(slice.signal.min), alternatives: pathNames },
+        ...(!renderSummary ? [separation] : []),
       ]} />
       <Typography sx={{ mt: .65, fontSize: 12, color: 'warning.light' }}>
         {isComparison || envelope.centerKnown

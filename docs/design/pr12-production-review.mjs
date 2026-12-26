@@ -100,7 +100,6 @@ try {
   await button(stock, 'Signal over time').click()
   await button(stock, 'Advanced').click()
   await choose(stock, 'Signal geometry', 'Circular reference orbits')
-  await choose(stock, 'Time window', 'Two outer orbital periods')
   await button(stock, 'Inspect sampled blockage').click()
   await button(stock, 'Fit communication path').click()
   await top(stock)

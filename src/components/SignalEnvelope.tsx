@@ -140,15 +140,19 @@ export default function SignalEnvelope({ envelope, maximumRangeM, exponent, scie
   const blockage = envelopeBlockage(envelope, slice, occlusionFactor)
   const axis = rateAxis(plot.maximum)
   const range = (key: Metric) => spanText(formatMetric(key, sample.min[key] ?? 0), formatMetric(key, sample.max[key] ?? 0))
+  const alignmentControl = workspace ? 'Possible planetary alignments' : 'Explore orbital alignment'
+  const separation = { label: 'Separation range', value: spanText(signalDistanceText(slice.closest.distanceM),
+    signalDistanceText(slice.farthest.distanceM)), testId: 'envelope-alignment-distance' }
   const summary = <>
     <Alert severity={renderSummary && severity === 'success' ? 'info' : severity} role="status" data-testid="signal-envelope-suitability" sx={{ py: 0, alignItems: 'center' }}>
-      <Typography sx={{ fontSize: 14, fontWeight: 700 }}>{renderSummary && status === 'full' ? 'Within range in sampled model' : title}</Typography>
+      <Typography sx={{ fontSize: 14, fontWeight: 700 }}>{workspace && status === 'full' ? 'Within antenna range before blockage'
+        : workspace && status === 'insufficient' ? 'Out of antenna range in all samples' : title}</Typography>
       <Typography sx={{ fontSize: 12 }}>{description}</Typography>
     </Alert>
     {status !== 'insufficient' && (poorSignal || poorScience) && <Alert severity="warning" sx={{ py: 0, alignItems: 'center', fontSize: 12 }}>
       <strong>Poor worst-case performance.</strong> {poorSignal ? 'Signal below 5%.' : ''} {poorScience ? 'Science rate below 1 B/s.' : ''}
     </Alert>}
-    <SignalSection>{renderSummary ? 'Sampled potential signal' : 'Signal strength'}</SignalSection>
+    {!workspace && <SignalSection>Signal strength</SignalSection>}
     <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1 }}>
       {(['worst', 'best'] as const).map(key => {
         const data = evaluated[key]
@@ -186,7 +190,7 @@ export default function SignalEnvelope({ envelope, maximumRangeM, exponent, scie
             const position = (event.clientX - bounds.left) * grid.width / bounds.width
             onAlignmentChange(Math.round(Math.max(0, Math.min(360, (position - grid.left) * 360 / (grid.right - grid.left)))))
           }}
-          sx={{ width: '100%', display: 'block', mt: .75, cursor: 'crosshair', fontSize: narrow ? 13.5 : 13, touchAction: 'pan-y' }}>
+          sx={{ width: '100%', display: 'block', mt: .75, cursor: 'crosshair', fontSize: workspace ? 12 : narrow ? 13.5 : 13, touchAction: 'pan-y' }}>
           <desc id={`${gradient}-description`}>{`Distance-based potential. Orbital alignment is ${alignmentLabel}, wrapped to 0–360°. Use the alignment slider to choose an angle with the keyboard.`}</desc>
           <defs><linearGradient id={gradient} x2="0" y2="1"><stop stopColor="#92d5c6" stopOpacity=".32" /><stop offset="100%" stopColor="#92d5c6" stopOpacity=".1" /></linearGradient></defs>
           {[0, .25, .5, .75, 1].map(fraction => {
@@ -212,18 +216,20 @@ export default function SignalEnvelope({ envelope, maximumRangeM, exponent, scie
         <span><Box component="span" sx={{ color: '#92d5c6' }}>▰</Box> Potential {metricLabel[activeMetric].toLowerCase()}</span>
         {envelope.centerRadiusM !== null && <span><Box component="span" sx={{ color: '#e7bd7b' }}>▰</Box> Possible blockage by {envelope.centerName}</span>}
       </Stack>
-      <Stack direction="row" sx={{ mt: 1.5, pt: 1.5, borderTop: '1px solid', borderColor: 'divider', alignItems: 'center', justifyContent: 'space-between', fontSize: 13 }}>
-        <Box component="label" htmlFor="envelope-alignment" sx={{ fontWeight: 700 }}>Explore orbital alignment</Box>
-        <Box component="output" sx={{ color: 'primary.main' }}>{alignment}°</Box>
+      <Stack direction="row" sx={{ mt: 1.5, pt: workspace ? 0 : 1.5, borderTop: workspace ? 0 : '1px solid', borderColor: 'divider',
+        alignItems: 'baseline', justifyContent: 'space-between', gap: 1, fontSize: workspace ? 14 : 13 }}>
+        <Box component="span" sx={{ fontWeight: 700 }}>{alignmentControl}</Box>
+        <Box component="output" sx={{ color: 'primary.main', fontSize: workspace ? 18 : undefined, fontVariantNumeric: 'tabular-nums' }}>{alignment}°</Box>
       </Stack>
-      <Slider id="envelope-alignment" data-testid="envelope-alignment-control" aria-label="Explore orbital alignment" min={0} max={360} step={1} value={alignment}
+      <Slider id="envelope-alignment" data-testid="envelope-alignment-control" aria-label={alignmentControl} min={0} max={360} step={1} value={alignment}
         onChange={(_, value) => { if (typeof value === 'number') onAlignmentChange(value) }} getAriaValueText={value => `${value} degrees, ${alignmentLabel}`}
         sx={{ display: 'block', width: 'calc(100% - 16px)', mx: '8px' }} />
-      <SignalAlignmentMetrics metrics={[
-        { label: 'Signal range', value: range('signal'), testId: 'envelope-alignment-signal' },
+      <SignalAlignmentMetrics workspace={workspace} metrics={[
+        { label: workspace ? 'Signal strength range' : 'Signal range', value: range('signal'), testId: 'envelope-alignment-signal' },
+        ...(workspace ? [separation] : []),
         ...(exponent === undefined ? [] : [{ label: 'Efficiency range', value: range('efficiency'), testId: 'envelope-alignment-efficiency' }]),
         ...(sample.min.science === null ? [] : [{ label: 'Science rate range', value: range('science'), testId: 'envelope-alignment-science' }]),
-        { label: 'Separation range', value: spanText(signalDistanceText(slice.closest.distanceM), signalDistanceText(slice.farthest.distanceM)), testId: 'envelope-alignment-distance' },
+        ...(!workspace ? [separation] : []),
       ]} />
       <Typography sx={{ mt: .75, fontSize: 12, color: 'warning.light' }} data-testid="envelope-alignment-blockage">
         <AlignmentText value={blockageMessages[blockage]} alternatives={Object.values(blockageMessages)} />

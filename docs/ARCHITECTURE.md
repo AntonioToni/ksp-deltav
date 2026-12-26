@@ -407,9 +407,9 @@ Version 1 phase and forced-path inputs retain their calculation semantics.
 The dedicated workspace identifies those settings and offers explicit
 transitions. Legacy CommNet keeps its existing editor and sampling defaults.
 
-Selectable date windows use the active calendar and the longest and shortest
-periods in the shared path frame. The date window can span multiple outer
-revolutions. Sampling retains a separate work budget. Direct analysis uses
+The primary date windows offer 30 days, 1 year, or one orbit of the body with
+the longest relevant period in the shared path frame. Days and years use the
+active calendar. Sampling retains a separate work budget. Direct analysis uses
 refined sampling for short windows and 241 overview samples for long or
 highly complex ones. Dated chains schedule 241 samples with cancellation.
 Both evaluate the selected UT independently. Moving the cursor does not

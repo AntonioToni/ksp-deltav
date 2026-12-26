@@ -23,6 +23,24 @@ const roles = { transmitter: '#7dcaf5', receiver: '#e9c381', relay: '#cab6ed' }
 const distanceFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 })
 const capZoom = (value: number) => Math.min(20, Math.max(.45, value))
 
+function crossesLabel(from: Point, to: Point, x: number, y: number, length: number) {
+  let start = 0, end = 1
+  for (const [origin, delta, low, high] of [
+    [from.x, to.x - from.x, x - 2, x + length + 2],
+    [from.y, to.y - from.y, y - 15, y + 4],
+  ] as const) {
+    if (delta === 0) {
+      if (origin < low || origin > high) return false
+      continue
+    }
+    const a = (low - origin) / delta, b = (high - origin) / delta
+    start = Math.max(start, Math.min(a, b))
+    end = Math.min(end, Math.max(a, b))
+    if (start > end) return false
+  }
+  return true
+}
+
 function framing(points: readonly Point[]) {
   if (!points.length) return { x: 0, y: 0, width: 1, height: 1 }
   const xs = points.map(point => point.x)
@@ -110,8 +128,8 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
     setCamera(baseCamera)
   }
   const bounds = frame?.bounds ?? framing([])
-  const scale = Math.min(Math.max(1, width - (narrow ? 68 : 100)) / bounds.width,
-    Math.max(1, height - (short ? 43 : 75)) / bounds.height) * camera.zoom
+  const scale = Math.min(Math.max(1, width - (narrow ? 56 : 76)) / bounds.width,
+    Math.max(1, height - (short ? 36 : 58)) / bounds.height) * camera.zoom
   const project = (point: Vector3) => ({ x: width / 2 + (point.x - bounds.x) * scale + camera.x,
     y: height / 2 - (point.y - bounds.y) * scale + camera.y })
   function fit(target: Scope) {
@@ -186,6 +204,10 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
   const name = (id: string) => chain.find(node => node.id === id)?.label ?? bodyById.get(id)?.name ?? id
   const activeLinks = scene?.links.filter(link => !link.alternative) ?? []
   const activeNodes = new Set(activeLinks.flatMap(link => [link.from, link.to]))
+  const linkSegments = scene?.links.flatMap(link => {
+    const from = scene.nodePositions[link.from], to = scene.nodePositions[link.to]
+    return from && to ? [[project(from), project(to)] as const] : []
+  }) ?? []
   const states = [...new Set((activeLinks.length ? activeLinks : scene?.links ?? []).map(link => link.status))]
   const chainMarkers = chain.flatMap(node => {
     const point = scene?.nodePositions[node.id]
@@ -196,25 +218,30 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
     const point = scene?.positions[id]
     return point && !chainIds.has(id) ? [{ id, node: undefined, key: id, point }] : []
   })]
-  const priority = ({ id, key, node }: typeof markers[number]) => key === selection || !node && inspectedBody === id ? 0
-    : activeNodes.has(key) && node?.role !== 'relay' ? 1 : node ? 2 : blockers.has(id) ? 3 : 4
+  const priority = ({ id, key, node }: typeof markers[number]) => node?.role === 'transmitter' ? 0
+    : node?.role === 'receiver' ? 1 : node && (key === selection || activeNodes.has(key)) ? 2
+      : blockers.has(id) || id === scene?.centerId || inspectedBody === id ? 3 : 4
   const importantMarkers = markers.filter(marker => priority(marker) < 4).map(marker => ({ key: marker.key, ...project(marker.point) }))
+  const labelSize = narrow ? 13 : 14
+  const labelWidth = labelSize * .57
   const contextThreshold = scope === 'system' ? 1.6 : 1.15
   const drawnLabels: { x: number; y: number; length: number }[] = []
   const labelOrder = markers.toSorted((a, b) => priority(a) - priority(b))
   const labelPositions = new Map(labelOrder.flatMap(marker => {
     const { id, node, key, point } = marker
-    if (priority(marker) === 4 && id !== scene?.centerId && camera.zoom < contextThreshold) return []
+    if (!node && priority(marker) === 4 && camera.zoom < contextThreshold) return []
     const at = project(point)
     if (at.x < 3 || at.x > width - 3 || at.y < 3 || at.y > height - 3) return []
     const label = node?.role === 'relay' ? `${node.label} · R${chain.indexOf(node)}` : name(id)
-    const length = Math.min(width - 16, label.length * 7.3)
+    const length = Math.min(width - 16, label.length * labelWidth)
     const offsets = at.x > width / 2 ? [-length - 13, 13] : [13, -length - 13]
     const anchors = [at.y - 10, at.y + 18, at.y - 28, at.y + 36].flatMap(y =>
       offsets.map(offset => ({ x: Math.max(6, Math.min(width - length - 6, at.x + offset)), y })))
-    const anchor = anchors.find(({ x, y }) => y >= 12 && y <= height - 6 &&
-      drawnLabels.every(previous => Math.abs(previous.y - y) > 16 || x + length < previous.x - 3 || x > previous.x + previous.length + 3) &&
+    const clear = anchors.filter(({ x, y }) => y >= labelSize && y <= height - 6 &&
+      drawnLabels.every(previous => Math.abs(previous.y - y) > labelSize + 3 || x + length < previous.x - 3 || x > previous.x + previous.length + 3) &&
       importantMarkers.every(mark => mark.key === key || mark.x + 9 < x || mark.x - 9 > x + length || mark.y + 9 < y - 12 || mark.y - 9 > y + 3))
+    const anchor = clear.find(({ x, y }) => linkSegments.every(([from, to]) => !crossesLabel(from, to, x, y, length)))
+      ?? (priority(marker) <= 2 ? clear[0] : undefined)
     if (!anchor) return []
     drawnLabels.push({ ...anchor, length })
     return [[key, { ...anchor, length, label }] as const]
@@ -292,8 +319,8 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
               {thumbnail ? <image href={thumbnail} x={at.x - 8} y={at.y - 8} width={16} height={16} aria-hidden />
                 : node?.role === 'relay' ? <path d={`M${at.x} ${at.y - 6}l6 6 -6 6 -6 -6Z`} fill={color} stroke="#0a1221" />
                   : <circle cx={at.x} cy={at.y} r={node || focusIds.has(id) ? 5 : 2.5} fill={color} stroke="#0a1221" />}
-              {label && <text x={label.x} y={label.y} fill={color} fontSize={13}
-                textLength={label.label.length * 7.3 > label.length ? label.length : undefined} lengthAdjust="spacingAndGlyphs">{label.label}</text>}
+              {label && <text x={label.x} y={label.y} fill={color} fontSize={labelSize} paintOrder="stroke" stroke="#0a1221" strokeWidth={3}
+                textLength={label.label.length * labelWidth > label.length ? label.length : undefined} lengthAdjust="spacingAndGlyphs">{label.label}</text>}
             </g>
           })}
           {ghost && <circle cx={project(ghost).x} cy={project(ghost).y} r={8} fill="#263e58" stroke="#7dcaf5" strokeDasharray="3 2" />}
@@ -307,7 +334,7 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
         </Stack>
       </Box>
       <Stack direction="row" sx={{ px: 1.25, py: .75, gap: 1.25, flexWrap: 'wrap' }}>
-        {states.map(state => <Typography key={state} sx={{ ...signalType.caption, color: style[state].color }}>
+        {states.map(state => <Typography key={state} sx={{ ...signalType.secondary, color: style[state].color }}>
           {style[state].spacing ? '┄' : '━'} {style[state].text}</Typography>)}
         {scene.links.some(link => link.alternative) && <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>┄ Comparison</Typography>}
         <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>{scene.circular ? 'Circular reference · ' : ''}Top-down · Enlarged markers</Typography>

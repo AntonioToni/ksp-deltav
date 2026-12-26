@@ -146,7 +146,7 @@ test('loads incomplete calendar and numeric drafts, ordered relays, signed UT an
   await nav.getByRole('link', { name: 'Bodies' }).click()
   await expect(page.getByRole('heading', { name: 'Body data' })).toBeVisible()
   await nav.getByRole('link', { name: 'Signals' }).click()
-  await page.getByTestId('signal-simulation').locator(':scope > summary').press('Enter')
+  await page.getByRole('tab', { name: 'Enter date', exact: true }).press('Enter')
   await expect(page.getByLabel('In-game day', { exact: true })).toHaveValue('')
   await expect(page.getByLabel('In-game time', { exact: true })).toHaveValue('01:02:03.123456')
   const persisted = (await access(page))!.draft.inputs

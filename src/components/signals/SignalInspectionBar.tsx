@@ -3,7 +3,7 @@ import { Box, Button, MenuItem, Slider, Stack, Tab, Tabs, TextField, Typography 
 import type { OrbitalSweepInterval } from '../../types/orbital'
 import { gameDateToUT, parseCalendarDateDraft, utToGameDate, type CalendarDateDraft, type CalendarKind } from '../../utils/gameTime'
 import { signalAction, signalField, signalResultSurface, signalType } from '../signalsStyles'
-import { signalWindowOptions, type SignalWindowSize } from './signalDateWindow'
+import type { SignalWindowPreset } from './signalDateWindow'
 
 interface Props {
   parameter: number
@@ -17,10 +17,9 @@ interface Props {
   session: string
   active: boolean
   ready: boolean
-  size: SignalWindowSize
-  hasOuterPeriod: boolean
-  hasLocalPeriod: boolean
-  changeSize: (value: SignalWindowSize) => void
+  size: SignalWindowPreset
+  outerBody?: string
+  changeSize: (value: SignalWindowPreset) => void
 }
 
 const readout = { ...signalType.caption, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' } as const
@@ -56,14 +55,16 @@ function DateEntry({ parameter, calendar, calendarDraft, savedUT, saveDate }: Pi
     setEntry({ fields: next, ut: result.status === 'success' ? String(result.utS) : '', source: 'calendar' })
   }
 
-  return <Stack component="form" spacing={.75} sx={{ pt: 1 }} onSubmit={event => {
+  return <Stack component="form" sx={{ gap: 1.75, pt: .5,
+    '@container signals-time (min-width: 610px)': { flexDirection: 'row', alignItems: 'start' },
+  }} onSubmit={event => {
     event.preventDefault()
     if (valid) {
       saveDate(value, entry?.source === 'ut' || !entry && !calendarDraft ? ut : String(value))
       setEntry(undefined)
     }
   }}>
-    <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, .8fr) minmax(0, .7fr) minmax(0, 1.5fr)', gap: .75 }}>
+    <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, .8fr) minmax(0, .7fr) minmax(0, 1.5fr)', gap: 1, flex: 1.4 }}>
       <TextField size="small" label="Year" value={fields.year} onChange={event => editCalendar('year', event.target.value)}
         slotProps={{ htmlInput: { 'aria-label': 'In-game year', inputMode: 'numeric' } }} sx={signalField} />
       <TextField size="small" label="Day" value={fields.day} onChange={event => editCalendar('day', event.target.value)}
@@ -71,11 +72,11 @@ function DateEntry({ parameter, calendar, calendarDraft, savedUT, saveDate }: Pi
       <TextField size="small" label="Time" value={fields.time} onChange={event => editCalendar('time', event.target.value)}
         placeholder="HH:MM:SS" slotProps={{ htmlInput: { 'aria-label': 'In-game time' } }} sx={signalField} />
     </Box>
-    <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
+    <Stack direction="row" sx={{ alignItems: 'center', gap: 1, flex: 1 }}>
       <TextField size="small" label="Universal time" value={ut} onChange={event => {
         const text = event.target.value
         setEntry({ fields: calendarFields(text.trim() ? Number(text) : NaN, calendar), ut: text, source: 'ut' })
-      }} slotProps={{ htmlInput: { 'aria-label': 'Universal time', inputMode: 'decimal' } }} sx={{ ...signalField, flex: 1, maxWidth: 250 }} />
+      }} slotProps={{ htmlInput: { 'aria-label': 'Universal time', inputMode: 'decimal' } }} sx={{ ...signalField, flex: 1 }} />
       <Button type="submit" disabled={!valid} sx={{ ...signalAction, flexShrink: 0 }}>Apply date</Button>
     </Stack>
     {error && <Typography role="alert" sx={{ ...readout, color: 'error.light' }}>{error}</Typography>}
@@ -83,7 +84,7 @@ function DateEntry({ parameter, calendar, calendarDraft, savedUT, saveDate }: Pi
 }
 
 export default function SignalInspectionBar({ parameter, interval, inspect, calendar, calendarDraft, savedUT, saveDate, formatTime,
-  session, active, ready, size, hasOuterPeriod, hasLocalPeriod, changeSize }: Props) {
+  session, active, ready, size, outerBody, changeSize }: Props) {
   const [tab, setTab] = useState<'timeline' | 'date'>('timeline')
   const [playingSession, setPlayingSession] = useState<string>()
   const id = useId()
@@ -112,53 +113,63 @@ export default function SignalInspectionBar({ parameter, interval, inspect, cale
     inspect(Math.min(end, Math.max(start, value)))
   }
 
-  return <Box sx={signalResultSurface} data-testid="signal-inspection" data-playing={playing} data-parameter={parameter}
+  const panel = { gridArea: '1 / 1', minWidth: 0, '&[aria-hidden="true"]': { visibility: 'hidden' } } as const
+  const stepButton = { ...signalAction, minWidth: { xs: 44, sm: 36 }, px: 0 } as const
+  const orbitLabel = outerBody ? `1 ${outerBody} orbit` : undefined
+
+  return <Box sx={{ ...signalResultSurface, position: 'relative', containerType: 'inline-size', containerName: 'signals-time' }}
+    data-testid="signal-inspection" data-playing={playing} data-parameter={parameter}
     data-window-start={start} data-window-end={end} data-window-overview={!!interval.overview}>
-    <Stack sx={{ maxWidth: 840 }}>
-      <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: .5 }}>
-        <Tabs value={tab} onChange={(_, value: typeof tab) => { setTab(value); setPlayingSession(undefined) }}
-          aria-label="In-game date controls" sx={{ minHeight: 40, '& .MuiTabs-indicator': { display: 'none' },
-            '& .MuiTab-root': { ...signalAction, minHeight: { xs: 44, sm: 40 }, borderRadius: 1 },
-            '& .Mui-selected': { bgcolor: 'action.selected' } }}>
-          <Tab value="timeline" label="Timeline" id={id + '-timeline'} aria-controls={id + '-timeline-panel'} />
-          <Tab value="date" label="Enter date" id={id + '-date'} aria-controls={id + '-date-panel'} />
-        </Tabs>
-        <Typography sx={{ ...readout, fontSize: 13, color: 'text.primary' }}>{Number.isFinite(parameter) ? formatTime(parameter) : 'Date unavailable'}</Typography>
-      </Stack>
-      <Box role="tabpanel" hidden={tab !== 'timeline'} id={id + '-timeline-panel'} aria-labelledby={id + '-timeline'}>
-        <Stack spacing={.25} sx={{ pt: .5 }}>
-          <Stack direction="row" sx={{ alignItems: 'center', gap: 1 }}>
-            <Button sx={{ ...signalAction, minWidth: 57 }} size="small" disabled={!canPlay}
-              onClick={() => setPlayingSession(playing ? undefined : session)}>{playing ? 'Pause' : 'Play'}</Button>
-            <Button sx={{ ...signalAction, minWidth: 34 }} aria-label="Previous inspection step" disabled={!available || parameter <= start}
-              onClick={() => navigate(parameter - step)}>−</Button>
-            <Slider size="small" aria-label="Inspection universal time" min={start} max={end}
-              value={available ? Math.min(end, Math.max(start, parameter)) : start} step={1}
-              disabled={!available} onChange={(_, value) => { if (typeof value === 'number') navigate(value) }}
-              getAriaValueText={formatTime} />
-            <Button sx={{ ...signalAction, minWidth: 34 }} aria-label="Next inspection step" disabled={!available || parameter >= end}
-              onClick={() => navigate(parameter + step)}>+</Button>
-          </Stack>
-          <Stack direction="row" sx={{ justifyContent: 'space-between', gap: 1, mb: .5 }}>
+    <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 1, rowGap: .25, mb: 1.25 }}>
+      <Tabs value={tab} onChange={(_, value: typeof tab) => { setTab(value); setPlayingSession(undefined) }}
+        aria-label="In-game date controls" sx={{ minHeight: 40, '& .MuiTabs-indicator': { display: 'none' },
+          '& .MuiTab-root': { ...signalAction, minHeight: { xs: 44, sm: 40 }, minWidth: 0, borderRadius: 1 },
+          '& .Mui-selected': { bgcolor: 'action.selected' } }}>
+        <Tab value="timeline" label="Timeline" id={id + '-timeline'} aria-controls={id + '-timeline-panel'} />
+        <Tab value="date" label="Enter date" id={id + '-date'} aria-controls={id + '-date-panel'} />
+      </Tabs>
+      <Typography data-testid="signal-current-date" sx={{ ...readout, fontSize: { xs: 16, sm: 18 }, fontWeight: 700, color: 'text.primary' }}>
+        {Number.isFinite(parameter) ? formatTime(parameter) : 'Date unavailable'}
+      </Typography>
+    </Stack>
+    <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)' }}>
+      <Box role="tabpanel" aria-hidden={tab !== 'timeline'} inert={tab !== 'timeline'} id={id + '-timeline-panel'} aria-labelledby={id + '-timeline'}
+        sx={{ ...panel, display: 'grid', alignItems: 'start', rowGap: 1.75 }}>
+        <Box sx={{ display: 'grid', alignItems: 'center', gridTemplateColumns: 'auto auto minmax(0, 1fr) auto', columnGap: .75 }}>
+          <Button sx={{ ...signalAction, minWidth: 60 }} size="small" disabled={!canPlay}
+            onClick={() => setPlayingSession(playing ? undefined : session)}>{playing ? 'Pause' : 'Play'}</Button>
+          <Button sx={stepButton} aria-label="Previous inspection step" disabled={!available || parameter <= start}
+            onClick={() => navigate(parameter - step)}>−</Button>
+          <Slider size="small" aria-label="Inspection universal time" min={start} max={end}
+            value={available ? Math.min(end, Math.max(start, parameter)) : start} step={1}
+            disabled={!available} onChange={(_, value) => { if (typeof value === 'number') navigate(value) }}
+            getAriaValueText={formatTime} />
+          <Button sx={stepButton} aria-label="Next inspection step" disabled={!available || parameter >= end}
+            onClick={() => navigate(parameter + step)}>+</Button>
+          <Stack direction="row" data-testid="signal-window-bounds" sx={{ justifyContent: 'space-between', gap: 1, gridColumn: '1 / -1',
+            '@container signals-time (min-width: 440px)': { gridColumn: '3' },
+          }}>
             <Typography sx={readout}>Start · {formatTime(start)}</Typography>
             <Typography sx={{ ...readout, textAlign: 'right' }}>End · {formatTime(end)}</Typography>
           </Stack>
-          <Stack direction="row" sx={{ alignItems: 'center', flexWrap: 'wrap', gap: .75 }}>
-            <TextField select size="small" label="Time window" value={size} onChange={event => {
-              setPlayingSession(undefined)
-              changeSize(event.target.value as SignalWindowSize)
-            }} sx={{ ...signalField, minWidth: 205 }}>
-              {signalWindowOptions.filter(({ value }) => value === 'local-orbit' ? hasLocalPeriod
-                : value === 'orbit' || value === 'two-orbits' ? hasOuterPeriod : true)
-                .map(option => <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>)}
-            </TextField>
-            {interval.overview && <Typography sx={readout}>Coarse samples may miss brief interruptions.</Typography>}
-          </Stack>
-        </Stack>
+        </Box>
+        <TextField select id={id + '-window'} size="small" label="Time window" value={size} onChange={event => {
+          setPlayingSession(undefined)
+          changeSize(event.target.value as SignalWindowPreset)
+        }} sx={{ ...signalField, justifySelf: 'start', width: 'min(100%, 215px)',
+          '@container signals-time (min-width: 610px)': {
+            position: 'absolute', top: signalResultSurface.p, left: '50%', transform: 'translateX(-50%)',
+            width: 'clamp(150px, 22cqi, 215px)',
+          },
+        }}>
+          <MenuItem value="month">30 days</MenuItem>
+          <MenuItem value="year">1 year</MenuItem>
+          {orbitLabel && <MenuItem value="orbit" sx={{ whiteSpace: 'normal' }}>{orbitLabel}</MenuItem>}
+        </TextField>
       </Box>
-      <Box role="tabpanel" hidden={tab !== 'date'} id={id + '-date-panel'} aria-labelledby={id + '-date'}>
+      <Box role="tabpanel" aria-hidden={tab !== 'date'} inert={tab !== 'date'} id={id + '-date-panel'} aria-labelledby={id + '-date'} sx={panel}>
         <DateEntry parameter={parameter} calendar={calendar} calendarDraft={calendarDraft} savedUT={savedUT} saveDate={saveDate} />
       </Box>
-    </Stack>
+    </Box>
   </Box>
 }
