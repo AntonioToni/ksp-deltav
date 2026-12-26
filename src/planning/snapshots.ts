@@ -7,13 +7,15 @@ import {
 } from '../utils/planetaryCompatibility'
 import { validatePlanningConsumers, type ConsumerIssue } from './snapshotConsumers'
 import { captureRequirements, planningDependencies, verifyCoverage, type CoverageIssue } from './snapshotDependencies'
-import { decodePlanningInputs, encodePlanningInputs, isRecord, type SnapshotInputs } from './snapshotInputs'
+import { decodePlanningInputs, encodePlanningInputs, isRecord, planningInputVersion, type SnapshotInputs } from './snapshotInputs'
 import { defaultMission, type PlanningState } from './state'
 
 export const PLANNING_SNAPSHOT_VERSION = 1
+export type SnapshotVersion = 1 | 2 | 3
+export const isSnapshotVersion = (value: unknown): value is SnapshotVersion => value === 1 || value === 2 || value === 3
 
 interface Snapshot {
-  version: typeof PLANNING_SNAPSHOT_VERSION
+  version: SnapshotVersion
   inputs: SnapshotInputs
   requirements: PlanetaryRequirements
 }
@@ -43,7 +45,7 @@ export interface PortablePlanningPlan extends Omit<Snapshot, 'inputs'> {
 
 export interface NamedPlanningSnapshot {
   kind: 'ksp-deltav-named'
-  version: typeof PLANNING_SNAPSHOT_VERSION
+  version: SnapshotVersion
   id: string
   name: string
   draft: WorkingPlanningDraft
@@ -113,7 +115,8 @@ function validateInputs(state: PlanningState, { pack, context }: PreparedPack, p
 
 async function capture(state: PlanningState, custom: PlanetPack | undefined, portable: boolean, includeMission = true) {
   const inputs = encodePlanningInputs(state)
-  const copy = decodePlanningInputs(inputs)
+  const version = planningInputVersion(state)
+  const copy = decodePlanningInputs(inputs, version)
   if (!copy) return invalid('inputs')
   const prepared = await preparePack(copy.mission.packId, custom)
   if (prepared.status === 'invalid') return prepared
@@ -126,7 +129,7 @@ async function capture(state: PlanningState, custom: PlanetPack | undefined, por
     return { status: 'invalid', issues: compatibility.issues.map(issue => ({ code: 'planetary-compatibility', issue } as const)) } as const
   }
   return {
-    status: 'valid', snapshot: { version: PLANNING_SNAPSHOT_VERSION, inputs, requirements: evidence.requirements },
+    status: 'valid', snapshot: { version, inputs, requirements: evidence.requirements },
     customPack: context.identity.kind === 'custom' ? pack : undefined,
   } as const
 }
@@ -137,7 +140,7 @@ export async function captureWorkingDraft(state: PlanningState, custom?: PlanetP
 }
 
 export function createNamedSnapshot(id: string, name: string, draft: WorkingPlanningDraft): NamedPlanningSnapshot {
-  return { kind: 'ksp-deltav-named', version: PLANNING_SNAPSHOT_VERSION, id, name, draft: structuredClone(draft) }
+  return { kind: 'ksp-deltav-named', version: draft.version, id, name, draft: structuredClone(draft) }
 }
 
 export async function capturePortablePlan(state: PlanningState, custom?: PlanetPack,
@@ -176,7 +179,7 @@ export async function validatePlanningSnapshot(input: unknown, installedCustom?:
   catch { return invalid('snapshot') }
   if (!isRecord(snapshot) || (snapshot.kind !== 'ksp-deltav-working' && snapshot.kind !== 'ksp-deltav-plan')
     || typeof snapshot.version !== 'number' || !Number.isInteger(snapshot.version)) return invalid('snapshot')
-  if (snapshot.version !== PLANNING_SNAPSHOT_VERSION) return { status: 'invalid', issues: [{ code: 'unsupported-version', path: 'version' }] }
+  if (!isSnapshotVersion(snapshot.version)) return { status: 'invalid', issues: [{ code: 'unsupported-version', path: 'version' }] }
   const portable = snapshot.kind === 'ksp-deltav-plan'
   const inputs = snapshot.inputs
   if (!isRecord(inputs)) return invalid('inputs')
@@ -206,7 +209,7 @@ export async function validatePlanningSnapshot(input: unknown, installedCustom?:
   const { pack, context } = result.value
 
   const state = decodePlanningInputs(includeMission ? inputs
-    : { ...inputs, mission: defaultMission(pack, context.identity.kind === 'built-in') })
+    : { ...inputs, mission: defaultMission(pack, context.identity.kind === 'built-in') }, snapshot.version)
   if (!state) return invalid('inputs')
 
   // Check the sender's evidence against both contexts when an attachment and an

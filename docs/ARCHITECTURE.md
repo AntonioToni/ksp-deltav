@@ -421,6 +421,14 @@ positions in a common frame. It can reuse the same renderer when node
 positions come from different validated sources. Explicitly review the
 snapshot version before storing placed relay definitions.
 
+The dedicated planner adapts direct and network date samples to a shared
+chart. Both use bounded obstruction refinement, with unknown graph values
+left as gaps and exact cursor evaluation independent of sampled extrema.
+Automatic networks can group verified samples by projected alignment in
+a common parent frame. The range view derives only from the existing window
+and its cursor selects an evaluated UT. Equal-radius spacing previews remain
+transient until one confirmed edit updates the eligible relay definitions.
+
 PR 14 retains transport and session ownership and validates coherent reads
 for a bounded selected vessel set. PR 15 adapts compatible observations to
 the same position model with source, frame and freshness. Copying any
@@ -515,6 +523,12 @@ conflicts and partial imports. Verify old clients can still use their data
 and later clients recover newer records. Rolling back static assets cannot
 roll back a user's database. Follow the [operational rollback](DEPLOYMENT.md#pause-rollback-and-resume)
 without deleting site data.
+
+PR 13 uses version 2 snapshots for historical orbital routes and version 3
+for automatic networks. Both use the isolated working-plan slot. The released
+v1 reader retains its existing schema and key. Bounded routing resolves each
+candidate edge once per inspected date and shares the radio evaluator with the
+refined time graph. See the [placement, routing and rollback contract](design/PR13_ORBITAL_RELAY_PLANNING.md).
 
 ### Timeline model (#91)
 

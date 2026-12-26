@@ -2,6 +2,7 @@ import { radioProfileOptions } from '../data/radioProfiles'
 import { isPlanetPackIdentifier, planetPackCollectionLimits } from '../utils/planetPackImport'
 import { isConnectionAllowanceCost } from '../utils/connectionAllowances'
 import { orbitalElementFields } from '../utils/orbitalOverrides'
+import { relayPlane } from '../utils/orbitalRelay'
 import { MAX_SIGNAL_RELAYS } from '../utils/signalPath'
 import { automaticRelayAltitude, numericDraft, type BodyDraft, type EndpointDraft, type PlanningState } from './state'
 
@@ -65,17 +66,33 @@ const relay = record({
 })
 const instanceId = number(1, Number.MAX_SAFE_INTEGER - 1, true)
 const orbitalDraft = record({}, Object.fromEntries(orbitalElementFields.map(({ key }) => [key, text])))
-const signals = record({
+const bodyRelayV1 = record({ id: instanceId, bodyId: id })
+const bodyRelayV2 = record({ kind: of('body'), id: instanceId, bodyId: id })
+const orbitalRelay = record({ kind: of('orbit'), id: instanceId, orbit: record({
+  systemId: id, parentId: id, plane: of(relayPlane), radiusM: number(Number.MIN_VALUE, 1e16),
+  phaseRad: number(-Math.PI, Math.PI), epochS: number(-Number.MAX_VALUE, Number.MAX_VALUE),
+}) })
+const signalFields = {
   geometry: of('actual', 'reference', 'manual', 'manual-distance'), aId: idOrEmpty, bId: idOrEmpty,
   manual: record({ a: text, b: text, center: text, initialized: bool }), manualDistance: text, alignment: number(0, 360, true),
-  relays: array(record({ id: instanceId, bodyId: id }), MAX_SIGNAL_RELAYS),
-  relayLoadouts: entries(instanceId, endpoint, MAX_SIGNAL_RELAYS), pathMode: of('best', 'forced'), phase: number(0, 360),
+  relayLoadouts: entries(instanceId, endpoint, MAX_SIGNAL_RELAYS), phase: number(0, 360),
   pathPhaseAnchor: of('a', 'b'), positionMode: of('phase', 'date'), ut: text, windowUT: text, referenceUT: text,
   referenceAngle: text, positionBDraft: nullable(text), sweepBodyId: idOrEmpty, fixedAngles: entries(id, text, bodies),
   orbitalDrafts: entries(id, orbitalDraft, bodies), occlusionFactor: text, savedADraft: endpoint, savedBDraft: endpoint,
   receivingEndpoint: of('a', 'b'),
-}, { calendarDraft: record({ year: text, day: text, time: text }) })
-const inputs = record({ mission }, { radio, relay, signals })
+}
+const optionalSignalFields = { calendarDraft: record({ year: text, day: text, time: text }) }
+const signals = (relays: Check, network = false) => record({ ...signalFields, pathMode: network ? of('network') : of('best', 'forced'), relays: array(relays, MAX_SIGNAL_RELAYS) }, optionalSignalFields)
+const inputsV1 = record({ mission }, { radio, relay, signals: signals(bodyRelayV1) })
+const positionedRelay = (value: unknown) => bodyRelayV2(value) || orbitalRelay(value)
+const inputsV2 = record({ mission, signals: signals(positionedRelay) }, { radio, relay })
+const inputsV3 = record({ mission, signals: signals(positionedRelay, true) }, { radio, relay })
+
+export function planningInputVersion(state: PlanningState) {
+  const signals = state.signals
+  if (signals?.pathMode === 'network' && signals.relays.length) return 3
+  return signals?.relays.some(row => row.kind === 'orbit') ? 2 : 1
+}
 
 type DraftFields = NonNullable<PlanningState['signals']>['orbitalDrafts'] extends ReadonlyMap<string, infer T> ? T : never
 type EncodedProfile = Omit<BodyDraft, 'altitude' | 'altitudeAutomatic'>
@@ -94,27 +111,32 @@ export interface SnapshotInputs {
 
 export function encodePlanningInputs(state: PlanningState): SnapshotInputs {
   const { mission, radio, relay, signals } = state
+  const version = planningInputVersion(state)
   return structuredClone({
     mission, ...(radio && { radio }),
     ...(relay && { relay: { ...relay, profiles: [...relay.profiles].map(([id, { altitude, altitudeAutomatic, ...draft }]) => [
       id, altitudeAutomatic ? { ...draft, altitudeAutomatic } : { ...draft, altitudeAutomatic, altitude },
     ]) } }),
     ...(signals && { signals: {
-      ...signals, relayLoadouts: [...signals.relayLoadouts], fixedAngles: [...signals.fixedAngles], orbitalDrafts: [...signals.orbitalDrafts],
+      ...signals, pathMode: signals.pathMode === 'network' && version !== 3 ? 'best' : signals.pathMode, relays: signals.relays.map(row => row.kind === 'orbit' ? row
+        : version > 1 ? { id: row.id, kind: 'body' as const, bodyId: row.bodyId } : { id: row.id, bodyId: row.bodyId }),
+      relayLoadouts: [...signals.relayLoadouts], fixedAngles: [...signals.fixedAngles], orbitalDrafts: [...signals.orbitalDrafts],
     } }),
   })
 }
 
-export function decodePlanningInputs(value: unknown): PlanningState | undefined {
-  if (!inputs(value)) return
+export function decodePlanningInputs(value: unknown, version: 1 | 2 | 3 = 1): PlanningState | undefined {
+  if (!(version === 3 ? inputsV3 : version === 2 ? inputsV2 : inputsV1)(value)) return
   const { mission, radio, relay, signals } = structuredClone(value as SnapshotInputs)
+  if (version === 2 && !signals?.relays.some(row => row.kind === 'orbit') || version === 3 && !signals?.relays.length) return
   return {
     mission, ...(radio && { radio }),
     ...(relay && { relay: { ...relay, profiles: new Map(relay.profiles.map(([id, draft]) => [id, draft.altitudeAutomatic
       ? { ...draft, altitude: automaticRelayAltitude(draft, numericDraft(relay.safetyMargin)) }
       : draft])) } }),
     ...(signals && { signals: {
-      ...signals, relayLoadouts: new Map(signals.relayLoadouts), fixedAngles: new Map(signals.fixedAngles), orbitalDrafts: new Map(signals.orbitalDrafts),
+      ...signals, relays: signals.relays.map(row => row.kind === 'orbit' ? row : { id: row.id, bodyId: row.bodyId }),
+      relayLoadouts: new Map(signals.relayLoadouts), fixedAngles: new Map(signals.fixedAngles), orbitalDrafts: new Map(signals.orbitalDrafts),
     } }),
   }
 }

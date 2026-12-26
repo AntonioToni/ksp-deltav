@@ -3,7 +3,7 @@ import { createPlanetaryReferenceResolver } from '../data/planetaryReferences'
 import { getSignalOrbitalCatalog } from '../data/signalOrbitalCatalog'
 import type { PlanetPack } from '../types/planner'
 import { encodePlanningInputs, isRecord } from './snapshotInputs'
-import { captureWorkingDraft, createNamedSnapshot, PLANNING_SNAPSHOT_VERSION, validatePlanningSnapshot, type NamedPlanningSnapshot, type WorkingPlanningDraft } from './snapshots'
+import { captureWorkingDraft, createNamedSnapshot, isSnapshotVersion, validatePlanningSnapshot, type NamedPlanningSnapshot, type WorkingPlanningDraft } from './snapshots'
 import { defaultMission, defaultRadio, defaultRelay, initialRelayBody, defaultSignals, type PlanningState } from './state'
 import type { PlanSource } from './workingPlanDatabase'
 
@@ -29,13 +29,13 @@ export function planNameError(name: string) {
 }
 
 export function readNamedRecord(value: unknown): NamedRecord | undefined {
-  if (!isRecord(value) || value.kind !== 'ksp-deltav-named' || value.version !== PLANNING_SNAPSHOT_VERSION
+  if (!isRecord(value) || value.kind !== 'ksp-deltav-named' || !isSnapshotVersion(value.version)
     || typeof value.id !== 'string' || !value.id || typeof value.name !== 'string' || planNameError(value.name)
     || typeof value.revision !== 'string' || !value.revision
     || typeof value.createdAt !== 'number' || !Number.isSafeInteger(value.createdAt) || value.createdAt < 0
     || typeof value.updatedAt !== 'number' || !Number.isSafeInteger(value.updatedAt)
     || value.updatedAt < value.createdAt || value.updatedAt > 8.64e15
-    || !isRecord(value.draft) || value.draft.kind !== 'ksp-deltav-working') return
+    || !isRecord(value.draft) || value.draft.kind !== 'ksp-deltav-working' || (isSnapshotVersion(value.draft.version) && value.draft.version !== value.version)) return
   return value as unknown as NamedRecord
 }
 

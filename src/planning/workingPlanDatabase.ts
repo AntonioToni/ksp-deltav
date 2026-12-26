@@ -7,6 +7,9 @@ export const WORKING_PLAN_DATABASE_VERSION = 1
 export const WORKING_RECORD_VERSION = 1
 const workingStore = 'working'
 const workingKey = 'current'
+// v1.3.0 only reads and writes 'current'. Its autosaves and tombstones cannot
+// reach this key, and the database version remains openable during rollback.
+const orbitalWorkingKey = 'current:orbits-v2'
 
 export interface PlanSource {
   id: string
@@ -102,19 +105,23 @@ export function openPlanDatabase(factory: IDBFactory, name = WORKING_PLAN_DATABA
   })
 }
 
+function currentWorking(store: IDBObjectStore, result: (value: WorkingRead, isolated: boolean) => void) {
+  const orbital = store.openCursor(orbitalWorkingKey)
+  orbital.onsuccess = () => {
+    if (orbital.result) { result(entry(orbital.result), true); return }
+    const compatible = store.openCursor(workingKey)
+    compatible.onsuccess = () => result(entry(compatible.result), false)
+  }
+}
+
 export async function openWorkingPlanDatabase(factory: IDBFactory, name?: string): Promise<WorkingRepository> {
   const db = await openPlanDatabase(factory, name)
   return {
-    read: () => planTransaction(db, workingStore, 'readonly', (store, result) => {
-      const cursor = store.openCursor(workingKey)
-      cursor.onsuccess = () => result(entry(cursor.result))
-    }),
+    read: () => planTransaction(db, workingStore, 'readonly', currentWorking),
     write: (expected, draft, source) => {
       const revision = crypto.randomUUID()
       return planTransaction(db, workingStore, 'readwrite', (store, result) => {
-        const cursor = store.openCursor(workingKey)
-        cursor.onsuccess = () => {
-          const current = entry(cursor.result)
+        currentWorking(store, (current, isolated) => {
           if (!sameWorkingRevision(expected, current)) {
             result({ status: 'conflict', entry: current })
             return
@@ -125,9 +132,11 @@ export async function openWorkingPlanDatabase(factory: IDBFactory, name?: string
             version: WORKING_RECORD_VERSION, revision, createdAt, ...(source && { source }),
             updatedAt: Math.max(previous?.updatedAt ?? createdAt, Date.now()), draft,
           }
-          store.put(value, workingKey)
+          // Once a working slot is isolated, subsequent body-only edits and
+          // resets stay there so they cannot clobber work done during rollback.
+          store.put(value, isolated || (draft !== null && draft.version > 1) ? orbitalWorkingKey : workingKey)
           result({ status: 'saved', entry: { present: true, revision, value } })
-        }
+        })
       })
     },
     close: () => db.close(),

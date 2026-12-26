@@ -18,9 +18,11 @@ export interface SignalMapLink {
   scope: number
   status: LinkStatus | 'unknown'
   strength: number
+  science?: number | null
   distanceM: number
   blockers: readonly string[]
   alternative?: boolean
+  candidateOnly?: boolean
 }
 
 export interface SignalOrbitScene {
@@ -39,7 +41,7 @@ export interface SignalOrbitScene {
 
 export function bodyNodePositions(chain: readonly SignalChainNode[], positions: Readonly<Record<string, Vector3>>) {
   return Object.fromEntries(chain.flatMap(node => {
-    const position = node.reference.kind === 'body' ? positions[node.reference.bodyId] : undefined
+    const position = node.reference.kind === 'body' ? positions[node.reference.bodyId] : node.reference.kind === 'orbital-relay' ? positions[node.reference.orbitId] : undefined
     return position ? [[node.id, position]] : []
   }))
 }
@@ -65,7 +67,17 @@ export function selectedPathLinks(
   chain: readonly SignalChainNode[],
   inspection: import('./useSignalPathInspection').ValidSignalPathInspection,
 ): SignalMapLink[] {
-  const { selected, choice, mode, links, direct } = inspection
+  const { selected, choice, mode, links, direct, network, activeEdges } = inspection
+  if (network) return network.edges.map(({ from, to }, index) => {
+    const source = chain[from]!
+    const target = chain[to]!
+    const performance = links[index]!
+    const segment = selected.links[index]!
+    const active = activeEdges.includes(index)
+    return { id: index === 0 ? 'direct' : source.id + '/' + target.id, from: source.id, to: target.id, scope: index === 0 ? -1 : index,
+      status: segment.unavailable ? 'unknown' : segment.blockers.length ? 'blocked' : !performance.inRange ? 'out-of-range' : segment.localVisibilityUnknown ? 'unknown' : 'available',
+      strength: performance.signal, science: inspection.radio.kerbalism ? performance.science : undefined, distanceM: segment.distanceM, blockers: segment.blockers, alternative: !active, candidateOnly: index !== 0 && !active }
+  })
   function link(index: number, comparison: boolean): SignalMapLink {
     const baseline = index < 0
     const from = baseline ? chain[0]! : chain[index]!
@@ -73,7 +85,7 @@ export function selectedPathLinks(
     const segment = baseline ? selected.direct : selected.links[index]!
     const radio = baseline ? direct : links[index]!
     return { id: baseline ? 'direct' : from.id + '/' + to.id, from: from.id, to: to.id, scope: index,
-      status: segment.blockers.length ? 'blocked' : !radio.inRange ? 'out-of-range' : segment.localVisibilityUnknown ? 'unknown' : 'available',
+      status: segment.unavailable ? 'unknown' : segment.blockers.length ? 'blocked' : !radio.inRange ? 'out-of-range' : segment.localVisibilityUnknown ? 'unknown' : 'available',
       strength: radio.signal, distanceM: segment.distanceM, blockers: segment.blockers, alternative: comparison }
   }
   return [...links.map((_, index) => link(index, choice !== 'relay')), link(-1, mode === 'forced' || choice !== 'direct')]

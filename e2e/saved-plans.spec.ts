@@ -247,6 +247,8 @@ test('keeps long lists scrollable and isolates malformed and unsupported records
   ])
   await click(page, 'Plans')
   await expect(button(page, 'Open Future')).toBeDisabled()
+  await expect(plans(page).getByText('Unsupported plan version.', { exact: true })).toBeVisible()
+  await expect(button(page, 'Open Plan 15')).toBeEnabled()
   await expect(plans(page).getByText('Unreadable plan')).toBeAttached()
   await expect(plans(page).getByText('19 plans', { exact: true })).toBeVisible()
   for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }]) {

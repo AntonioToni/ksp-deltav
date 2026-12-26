@@ -252,7 +252,7 @@ describe('planning snapshot contract', () => {
 
   it('rejects unsupported versions, duplicate map keys and invalid consumer references', async () => {
     const source = valid(await captureWorkingDraft(complete()))
-    expect(await validatePlanningSnapshot({ ...source, version: 2 })).toMatchObject({ status: 'invalid', issues: [{ code: 'unsupported-version' }] })
+    expect(await validatePlanningSnapshot({ ...source, version: 42 })).toMatchObject({ status: 'invalid', issues: [{ code: 'unsupported-version' }] })
     const duplicate = roundTrip(source)
     duplicate.inputs.relay!.profiles.push(duplicate.inputs.relay!.profiles[0]!)
     expect(await validatePlanningSnapshot(duplicate)).toMatchObject({ status: 'invalid', issues: [{ path: 'inputs' }] })

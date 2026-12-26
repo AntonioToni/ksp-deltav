@@ -85,7 +85,7 @@ describe('plan transport', () => {
     await expect(inspectPortable(data, true, empty, empty)).rejects.toThrow('JSON file')
     const inspect = (data: unknown) => inspectPortable(data, false, empty, empty)
     await expect(inspect(pack)).rejects.toThrow('Planet packs')
-    await expect(inspect({ ...plan, version: 2 })).rejects.toThrow('Unsupported')
+    await expect(inspect({ ...plan, version: 42 })).rejects.toThrow('Unsupported')
     await expect(inspect({ ...plan, customPack: undefined })).rejects.toThrow()
     await expect(inspect({ ...plan, customPack: { ...pack, padding: 'x'.repeat(1024 * 1024) } })).rejects.toThrow('1 MiB')
     for (const kind of ['ksp-deltav-named', 'ksp-deltav-working']) await expect(inspect({ kind })).rejects.toThrow('local record')

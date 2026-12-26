@@ -47,15 +47,20 @@ export async function readPlanFile(file: Blob) {
 
 export async function decodeFragment(fragment: string) {
   if (fragment.length > maxUrlLength) throw new Error('Plan link too long. Ask for a JSON file.')
-  const match = /^#plan=1\.(gz|raw)\.([A-Za-z0-9_-]+)$/.exec(fragment)
+  const match = /^#plan=(1|2|3)\.(gz|raw)\.([A-Za-z0-9_-]+)$/.exec(fragment)
   if (!match) throw new Error('Invalid or unsupported plan link. Check that the entire link was copied.')
-  const payload = match[2]!
+  const payload = match[3]!
   let bytes
   try {
     bytes = Uint8Array.from(atob(payload.replaceAll('-', '+').replaceAll('_', '/')), char => char.charCodeAt(0))
     if (base64url(bytes) !== payload) throw new Error()
   } catch { throw new Error('Invalid plan link encoding.') }
-  return parse(match[1] === 'gz' ? await inflate(bytes) : bytes)
+  const plan = parse(match[2] === 'gz' ? await inflate(bytes) : bytes)
+  const version = typeof plan === 'object' && plan !== null && 'version' in plan ? plan.version : undefined
+  if (match[1] !== '1' ? version !== Number(match[1]) : version === 2 || version === 3) {
+    throw new Error('Plan link and payload versions do not match.')
+  }
+  return plan
 }
 
 export interface PlanExport {
@@ -81,7 +86,7 @@ export async function encodePlan(plan: PortablePlanningPlan, deployment: Deploym
     } catch { /* The raw codec remains available within the same URL budget. */ }
   }
   const base = deployment.isPreview ? new URL(deployment.basePath, origin).href : deployment.canonicalUrl
-  const prefix = base + planPrefix + '1.' + codec + '.'
+  const prefix = base + planPrefix + plan.version + '.' + codec + '.'
   if (prefix.length + Math.ceil(payload.length * 4 / 3) > maxUrlLength) return tooLarge
   const url = prefix + base64url(payload)
   return { json, url, note: url.length > preferredUrlLength ? 'Some apps shorten long links. Use JSON if needed.' : undefined }

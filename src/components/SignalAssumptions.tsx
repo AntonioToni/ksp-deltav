@@ -3,8 +3,8 @@ import type { DataSource } from '../types/planner'
 import { CommNetHelp, CommNetTopic } from './CommNetSections'
 import { signalGap, signalType } from './signalsStyles'
 
-export default function SignalAssumptions({ hasRelays, kerbalism, alignment, notes, radioDescription, orbitalSources, radioSources }: {
-  hasRelays: boolean; kerbalism: boolean; alignment: string; notes: readonly string[]; radioDescription: string
+export default function SignalAssumptions({ hasRelays, hasOrbitalRelays, automatic, kerbalism, alignment, notes, radioDescription, orbitalSources, radioSources }: {
+  hasRelays: boolean; hasOrbitalRelays?: boolean; automatic?: boolean; kerbalism: boolean; alignment: string; notes: readonly string[]; radioDescription: string
   orbitalSources: readonly DataSource[]; radioSources: readonly DataSource[]
 }) {
   const orbitalIds = new Set(orbitalSources.map(source => source.id))
@@ -22,6 +22,7 @@ export default function SignalAssumptions({ hasRelays, kerbalism, alignment, not
       <Typography>Alignment is {alignment}. It wraps the signed angle in the source XY plane to 0–360°. The projected directions align at 0° and oppose each other at 180°. Reversing a direct link preserves the alignment between A and B.</Typography>
       <Typography>Distances and blockage use 3D positions. Sampled and refined extrema describe possible alignments. Timing, duration, and probability are outside the envelope model.</Typography>
       <Typography>The orbital diagram projects 3D positions onto a common 2D scale and enlarges small body and vessel markers. Circular reference orbits use a top-down view. Visual overlap alone cannot establish blockage.</Typography>
+      {hasOrbitalRelays && <Typography>Orbital relays follow circular prograde orbits in the reference XY plane at the inspected UT. Placement checks planetary spheres of influence at the edit epoch. Future clearance, orbital stability and deployment feasibility are unverified. Time samples can miss brief interruptions.</Typography>}
       <Typography>Orbital overrides apply only to Signals and use the source reference plane. Mean anomaly is in degrees. Epochs and periods are in seconds. A blank source value means the element is unknown.</Typography>
     </CommNetTopic>
     <CommNetTopic title="CommNet signal calculations">
@@ -37,9 +38,10 @@ export default function SignalAssumptions({ hasRelays, kerbalism, alignment, not
       </>}
     </CommNetTopic>
     {hasRelays && <CommNetTopic title="Path selection">
+      {automatic ? <Typography><strong>Automatic routing</strong> compares the direct link and all simple paths through the configured relays. CommNet ranks usable paths by signal. Kerbalism ranks by directional bottleneck throughput when every usable candidate has a comparable rate. Otherwise it compares signal strength. Ties favor stronger signal, fewer hops and stable relay identities.</Typography> : <>
       <Typography><strong>Best available path</strong> compares the direct link and the complete configured chain at each sample. Potential results use the stronger range-only signal. Effective results check blockage and range first, then choose the strongest usable path. Direct wins ties.</Typography>
       <Typography><strong>Forced relay path</strong> evaluates the complete configured chain in order. The planner compares two alternatives and leaves other subsets and permutations to KSP’s automatic network routing.</Typography>
-      {kerbalism && <Typography>Kerbalism science rates follow the signal-selected path. A weaker signal path can carry science faster.</Typography>}
+      {kerbalism && <Typography>Kerbalism science rates follow the signal-selected path. A weaker signal path can carry science faster.</Typography>}</>}
     </CommNetTopic>}
     <CommNetTopic title="In-game date and orbital simulation">
       <Typography>In-game date uses universal time (UT) in seconds to propagate bodies from their pinned epochs. The date fields and UT update together. Enter time as HH:MM:SS. No save-file positions are imported.</Typography>

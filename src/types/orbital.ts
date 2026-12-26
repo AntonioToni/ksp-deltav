@@ -110,6 +110,7 @@ export interface OrbitalSignalSweep {
   farthest: OrbitalSignalSample
   interval: OrbitalSweepInterval
   /** Samples represent a selected sweep/window, not all possible alignments. */
+  samplingUnresolved?: boolean
   scopeLabel: string
 }
 
