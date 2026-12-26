@@ -268,6 +268,16 @@ describe('orbital sweeps and extrema', () => {
     expect(calculateOrbitalSignal(input).status).toBe('success')
     expect(sampleOrbitalSignals(input)).toMatchObject({ status: 'invalid', errors: [expect.stringContaining('too many short-period')] })
   })
+  it('keeps an explicit long window bounded without changing the exact selected result', () => {
+    const input = { ...base, positionMode: 'date' as const, utS: 45.125 }
+    const dateInterval = { kind: 'fixed-time' as const, start: 0, end: 100_000, overview: true as const, label: 'Coarse overview' }
+    const sampled = sampleOrbitalSignals({ ...input, dateInterval })
+    if (sampled.status !== 'success') throw new Error(sampled.errors[0])
+    expect(sampled.interval).toEqual(dateInterval)
+    expect(sampled.samples).toHaveLength(241)
+    expect(sampled.samples.at(-1)?.parameter).toBe(dateInterval.end)
+    expect(sampled.current).toEqual(calculateOrbitalSignal(input))
+  })
 })
 
 describe('Dres PBC/Kerbalism reference link', () => {

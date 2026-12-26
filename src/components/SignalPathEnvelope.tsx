@@ -1,13 +1,14 @@
 import { useId, useMemo, useState } from 'react'
 import { Alert, Box, Button, Slider, Stack, ToggleButton, ToggleButtonGroup, Typography, useMediaQuery } from '@mui/material'
 import type { MetricRange, PathBounds, PathEnvelope, PathMetric } from '../utils/orbitalPathEnvelope'
-import { pathPercent, pathRate } from '../utils/formatPathMetrics'
+import { describePathBound, pathPercent, pathRate } from '../utils/formatPathMetrics'
 import type { PathRadio, PathSelectionMode } from '../utils/signalPath'
 import { SignalEnvelopeFrame, SignalSection } from './SignalEnvelope'
 import { signalAction, signalGap, signalResultSurface, signalToggle, signalType } from './signalsStyles'
 import SignalAlignmentMetrics, { AlignmentText } from './SignalAlignmentMetrics'
 import { phone } from '../responsive'
 import SignalPathComparison from './SignalPathComparison'
+import { useSignalPlotWidth } from './signals/useSignalPlotWidth'
 
 const decimal = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
 
@@ -27,16 +28,17 @@ function hopWarning(hop: PathBounds) {
   return [range, hop.blocked > 0 ? possibleBlockage : ''].filter(Boolean).join(' · ')
 }
 
-export function PathHopRanges({ bounds, totals, hopNames, alignment, scope, onScope, expanded, onExpand }: {
+export function PathHopRanges({ bounds, totals, hopNames, alignment, scope, onScope, expanded, onExpand, workspace }: {
   bounds?: PathBounds[]; totals?: PathBounds[]; hopNames: readonly string[]; alignment: number; scope: number; onScope: (scope: number) => void
   expanded: boolean | null; onExpand: (expanded: boolean) => void
+  workspace?: boolean
 }) {
   const desktop = useMediaQuery('(min-width: 850px)')
   const open = expanded ?? desktop
   return <Box component="details" open={open} sx={{ borderTop: '1px solid', borderColor: 'divider', pt: .75 }}>
     <Box component="summary" onClick={event => { event.preventDefault(); onExpand(!open) }}
       sx={{ cursor: 'pointer', fontSize: 13, fontWeight: 700, color: 'text.primary', py: .5 }}>
-      Individual links · {alignment}° alignment
+      {workspace ? 'Sampled links' : 'Individual links'} · {alignment}° alignment
     </Box>
     <Stack sx={{ mt: .25, gap: .25 }}>
       {bounds ? bounds.map((hop, index) => <Button key={index} size="small" fullWidth aria-pressed={scope === index}
@@ -87,7 +89,9 @@ export default function SignalPathEnvelope({ envelope, radio, mode, alignment, o
   const [selectedMetric, setMetric] = useState<PathMetric>('signal')
   const gradient = useId()
   const narrow = useMediaQuery(phone)
-  const grid = narrow ? phoneGrid : standardGrid
+  const { ref, width } = useSignalPlotWidth(!!renderSummary)
+  const grid = renderSummary && width ? { left: width < 400 ? 45 : 55, right: width - 14, top: 12,
+    bottom: width < 400 ? 144 : 194, width, height: width < 400 ? 185 : 235 } : narrow ? phoneGrid : standardGrid
   const x = (angle: number) => grid.left + angle / 360 * (grid.right - grid.left)
   const best = mode === 'best'
   const field = best ? 'best' : 'route'
@@ -117,9 +121,7 @@ export default function SignalPathEnvelope({ envelope, radio, mode, alignment, o
   const insufficient = route.inRange === 0
   const poorSignal = route.signal.min.value < .05
   const poorRate = route.science !== null && route.science.min.value < 8
-  const hopName = (hop: number | null) => hop === null ? 'Unknown' : radio.hops[hop]?.name ?? 'Unknown'
-  const describeBound = (bound: MetricRange['min'], limit = 'limiting hop') => bound.path === 'direct' ? 'Direct' : bound.path === 'none' ? 'Neither within range'
-    : bound.path === 'relay' ? `Via relays${bound.hop === null ? '' : ` · ${limit} ${hopName(bound.hop)}`}` : hopName(bound.hop)
+  const describeBound = (bound: MetricRange['min']) => describePathBound(radio.hops, bound)
   const statusMessages = isComparison ? interruptionMessages : blockageMessages
   const statusIndex = isComparison
     ? slice.usable === slice.checks ? 0 : slice.usable === 0 ? 1 : 2
@@ -150,14 +152,13 @@ export default function SignalPathEnvelope({ envelope, radio, mode, alignment, o
         </Stack>}
       </Box>)}
     </Box>
-    <SignalPathComparison total={envelope.total} chosen={chosen} alignment={alignment} best={best}
-      kerbalism={!!radio.kerbalism} centerKnown={envelope.centerKnown} describeBound={describeBound} />
+    {!renderSummary && <SignalPathComparison sampled={{ envelope, alignment, best, radio }} />}
   </>
   const content = <Stack spacing={1.5} sx={{ minWidth: 0 }}>
     {renderSummary ? renderSummary(summary) : summary}
     <Box sx={signalResultSurface} data-testid="alignment-graph-panel">
       <Stack direction="row" sx={{ flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: .75 }}>
-        <SignalSection>Orbital signal range</SignalSection>
+        {!renderSummary && <SignalSection>Orbital signal range</SignalSection>}
         {radio.kerbalism && <ToggleButtonGroup value={metric} size="small" exclusive aria-label="Route envelope metric" onChange={(_, value: PathMetric | null) => { if (value) setMetric(value) }}
           sx={{ ...signalToggle, ml: 'auto', maxWidth: '100%' }}>
           <ToggleButton value="signal">Signal</ToggleButton>
@@ -174,30 +175,32 @@ export default function SignalPathEnvelope({ envelope, radio, mode, alignment, o
       {scope >= 0 && <Typography sx={{ ...signalType.caption, color: 'text.secondary', mt: .5 }}>
         This hop uses the overall connection’s alignment.
       </Typography>}
-      <Box component="svg" viewBox={`0 0 ${grid.width} ${grid.height}`} role="img" aria-label={`${label[metric]} envelope · ${scope >= 0 ? radio.hops[scope]!.name : best ? 'Best available path' : 'Forced relay path'}`} aria-describedby={`${gradient}-description`}
-        data-testid="signal-path-envelope-chart" data-metric={metric} data-scope={scope} data-path-mode={mode}
-        onClick={event => {
-          const bounds = event.currentTarget.getBoundingClientRect()
-          onAlignment(Math.round(Math.max(0, Math.min(360, ((event.clientX - bounds.left) / bounds.width * grid.width - grid.left) * 360 / (grid.right - grid.left)))))
-        }} sx={{ display: 'block', width: '100%', fontSize: narrow ? 13.5 : 13, cursor: 'crosshair', touchAction: 'pan-y' }}>
-        <desc id={`${gradient}-description`}>Sampled performance at the shared connection alignment. Use Explore orbital alignment to choose an angle with the keyboard.</desc>
-        <defs><linearGradient id={gradient} x2="0" y2="1"><stop stopColor={colors.band} stopOpacity=".34" /><stop offset="100%" stopColor={colors.band} stopOpacity=".1" /></linearGradient></defs>
-        {[0, .25, .5, .75, 1].map(t => <g key={t}>
-          <line x1={grid.left} x2={grid.right} y1={y(t * maximum)} y2={y(t * maximum)} stroke="#304259" />
-          <text x={grid.left - 5} y={y(t * maximum) + 4} textAnchor="end" fill="#a8bad0">{metric === 'science' ? `${t * 100}%` : pathPercent(t)}</text>
-        </g>)}
-        {[0, 90, 180, 270, 360].map(angle => <g key={angle}>
-          <line x1={x(angle)} x2={x(angle)} y1={grid.top} y2={grid.bottom} stroke="#304259" strokeDasharray="3 5" />
-          <text data-alignment-tick={angle} x={x(angle)} y={grid.bottom + 15} textAnchor={angle === 360 ? 'end' : angle === 0 ? 'start' : 'middle'} fill="#a8bad0">{angle}°</text>
-          {angle % 180 === 0 && <text x={x(angle)} y={grid.bottom + 34} textAnchor={angle === 360 ? 'end' : angle === 0 ? 'start' : 'middle'} fill="#a8bad0">{angle === 180 ? 'Opposite sides' : 'Same side'}</text>}
-        </g>)}
-        {blocks.map(({ start, end }) => <rect key={start} x={x(Math.max(0, start - .5))} y={grid.top}
-          width={x(Math.min(360, end + .5)) - x(Math.max(0, start - .5))} height={grid.bottom - grid.top} fill={colors.block} fillOpacity=".23" />)}
-        <path d={`M ${upper} L ${boundary('min', true)} Z`} fill={`url(#${gradient})`} />
-        <path d={`M ${upper} M ${lower}`} fill="none" stroke={colors.band} strokeWidth={1.5} />
-        {showDirect && <path d={`M ${direct}`} fill="none" stroke={colors.direct} strokeDasharray="5 4" strokeWidth={1.5} />}
-        <line x1={x(alignment)} x2={x(alignment)} y1={grid.top} y2={grid.bottom} stroke="#a8bad0" strokeDasharray="4 4" />
-        {[slice[metric]?.min.value ?? 0, slice[metric]?.max.value ?? 0].map((value, index) => <circle key={index} cx={x(alignment)} cy={y(value)} r={3} fill={colors.band} />)}
+      <Box ref={ref}>
+        <Box component="svg" viewBox={`0 0 ${grid.width} ${grid.height}`} role="img" aria-label={`${label[metric]} envelope · ${scope >= 0 ? radio.hops[scope]!.name : best ? 'Best available path' : 'Forced relay path'}`} aria-describedby={`${gradient}-description`}
+          data-testid="signal-path-envelope-chart" data-metric={metric} data-scope={scope} data-path-mode={mode}
+          onClick={event => {
+            const bounds = event.currentTarget.getBoundingClientRect()
+            onAlignment(Math.round(Math.max(0, Math.min(360, ((event.clientX - bounds.left) / bounds.width * grid.width - grid.left) * 360 / (grid.right - grid.left)))))
+          }} sx={{ display: 'block', width: '100%', fontSize: narrow ? 13.5 : 13, cursor: 'crosshair', touchAction: 'pan-y' }}>
+          <desc id={`${gradient}-description`}>Sampled performance at the shared connection alignment. Use Explore orbital alignment to choose an angle with the keyboard.</desc>
+          <defs><linearGradient id={gradient} x2="0" y2="1"><stop stopColor={colors.band} stopOpacity=".34" /><stop offset="100%" stopColor={colors.band} stopOpacity=".1" /></linearGradient></defs>
+          {[0, .25, .5, .75, 1].map(t => <g key={t}>
+            <line x1={grid.left} x2={grid.right} y1={y(t * maximum)} y2={y(t * maximum)} stroke="#304259" />
+            <text x={grid.left - 5} y={y(t * maximum) + 4} textAnchor="end" fill="#a8bad0">{metric === 'science' ? `${t * 100}%` : pathPercent(t)}</text>
+          </g>)}
+          {[0, 90, 180, 270, 360].map(angle => <g key={angle}>
+            <line x1={x(angle)} x2={x(angle)} y1={grid.top} y2={grid.bottom} stroke="#304259" strokeDasharray="3 5" />
+            <text data-alignment-tick={angle} x={x(angle)} y={grid.bottom + 15} textAnchor={angle === 360 ? 'end' : angle === 0 ? 'start' : 'middle'} fill="#a8bad0">{angle}°</text>
+            {angle % 180 === 0 && <text x={x(angle)} y={grid.bottom + 34} textAnchor={angle === 360 ? 'end' : angle === 0 ? 'start' : 'middle'} fill="#a8bad0">{angle === 180 ? 'Opposite sides' : 'Same side'}</text>}
+          </g>)}
+          {blocks.map(({ start, end }) => <rect key={start} x={x(Math.max(0, start - .5))} y={grid.top}
+            width={x(Math.min(360, end + .5)) - x(Math.max(0, start - .5))} height={grid.bottom - grid.top} fill={colors.block} fillOpacity=".23" />)}
+          <path d={`M ${upper} L ${boundary('min', true)} Z`} fill={`url(#${gradient})`} />
+          <path d={`M ${upper} M ${lower}`} fill="none" stroke={colors.band} strokeWidth={1.5} />
+          {showDirect && <path d={`M ${direct}`} fill="none" stroke={colors.direct} strokeDasharray="5 4" strokeWidth={1.5} />}
+          <line x1={x(alignment)} x2={x(alignment)} y1={grid.top} y2={grid.bottom} stroke="#a8bad0" strokeDasharray="4 4" />
+          {[slice[metric]?.min.value ?? 0, slice[metric]?.max.value ?? 0].map((value, index) => <circle key={index} cx={x(alignment)} cy={y(value)} r={3} fill={colors.band} />)}
+        </Box>
       </Box>
       <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1, fontSize: 12, color: 'text.secondary' }}>
         <span><Box component="span" sx={{ color: colors.band }}>▰</Box> {metric === 'science' ? `Science · 100% = ${pathRate(maximum)}` : metric === 'efficiency' && scope < 0 ? best ? 'Selected path efficiency' : 'Lowest hop efficiency' : `Potential ${label[metric].toLowerCase()}`}</span>

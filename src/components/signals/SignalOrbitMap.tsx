@@ -60,12 +60,32 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
   const available = !!scene
 
   useLayoutEffect(() => {
-    if (!available || !svg.current) return
+    const element = svg.current
+    if (!available || !element) return
     const observer = new ResizeObserver(([entry]) => {
       if (entry?.contentRect.width && entry.contentRect.height) resize({ width: entry.contentRect.width, height: entry.contentRect.height })
     })
-    observer.observe(svg.current)
-    return () => observer.disconnect()
+    observer.observe(element)
+    function wheel(event: WheelEvent) {
+      if (event.ctrlKey || event.metaKey || event.deltaY === 0 || !element) return
+      const matrix = element.getScreenCTM()
+      if (!matrix) return
+      event.preventDefault()
+      if (pointers.current.size) return
+      const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse())
+      const { width, height } = element.viewBox.baseVal
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? height : 1
+      const delta = Math.max(-160, Math.min(160, event.deltaY * unit))
+      setCamera(previous => {
+        const zoom = capZoom(previous.zoom * Math.exp(-delta * .004))
+        if (zoom === previous.zoom) return previous
+        const factor = zoom / previous.zoom
+        const x = point.x - width / 2, y = point.y - height / 2
+        return { zoom, x: x + (previous.x - x) * factor, y: y + (previous.y - y) * factor }
+      })
+    }
+    element.addEventListener('wheel', wheel, { passive: false })
+    return () => { observer.disconnect(); element.removeEventListener('wheel', wheel) }
   }, [available])
 
   const contextualTracks = useMemo(() => scene && scope === 'system' ? systemTracks(scene) : [], [scene, scope])
@@ -164,7 +184,9 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
     if (pointers.current.size < 2) pinch.current = null
   }
   const name = (id: string) => chain.find(node => node.id === id)?.label ?? bodyById.get(id)?.name ?? id
-  const states = [...new Set(scene?.links.filter(link => !link.alternative).map(link => link.status))]
+  const activeLinks = scene?.links.filter(link => !link.alternative) ?? []
+  const activeNodes = new Set(activeLinks.flatMap(link => [link.from, link.to]))
+  const states = [...new Set((activeLinks.length ? activeLinks : scene?.links ?? []).map(link => link.status))]
   const chainMarkers = chain.flatMap(node => {
     const point = scene?.nodePositions[node.id]
     const id = node.reference.kind === 'body' ? node.reference.bodyId : node.id
@@ -174,22 +196,28 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
     const point = scene?.positions[id]
     return point && !chainIds.has(id) ? [{ id, node: undefined, key: id, point }] : []
   })]
-  // Give selected and path nodes priority when two labels want the same space.
+  const priority = ({ id, key, node }: typeof markers[number]) => key === selection || !node && inspectedBody === id ? 0
+    : activeNodes.has(key) && node?.role !== 'relay' ? 1 : node ? 2 : blockers.has(id) ? 3 : 4
+  const importantMarkers = markers.filter(marker => priority(marker) < 4).map(marker => ({ key: marker.key, ...project(marker.point) }))
+  const contextThreshold = scope === 'system' ? 1.6 : 1.15
   const drawnLabels: { x: number; y: number; length: number }[] = []
-  const labelOrder = markers.toSorted((a, b) => Number(b.key === selection) - Number(a.key === selection))
+  const labelOrder = markers.toSorted((a, b) => priority(a) - priority(b))
   const labelPositions = new Map(labelOrder.flatMap(marker => {
     const { id, node, key, point } = marker
-    if (!node && !focusIds.has(id) && inspectedBody !== id && camera.zoom < 1.6) return []
+    if (priority(marker) === 4 && id !== scene?.centerId && camera.zoom < contextThreshold) return []
     const at = project(point)
     if (at.x < 3 || at.x > width - 3 || at.y < 3 || at.y > height - 3) return []
     const label = node?.role === 'relay' ? `${node.label} · R${chain.indexOf(node)}` : name(id)
     const length = Math.min(width - 16, label.length * 7.3)
-    const x = Math.max(6, Math.min(width - length - 6, at.x + (at.x > width * .7 ? -length - 13 : 13)))
-    const y = [at.y - 12, at.y + 19, at.y - 29, at.y + 36].find(y => y >= 12 && y <= height - 6 &&
-      drawnLabels.every(previous => Math.abs(previous.y - y) > 15 || x + length < previous.x - 3 || x > previous.x + previous.length + 3))
-    if (y === undefined) return []
-    drawnLabels.push({ x, y, length })
-    return [[key, { x, y, length, label }] as const]
+    const offsets = at.x > width / 2 ? [-length - 13, 13] : [13, -length - 13]
+    const anchors = [at.y - 10, at.y + 18, at.y - 28, at.y + 36].flatMap(y =>
+      offsets.map(offset => ({ x: Math.max(6, Math.min(width - length - 6, at.x + offset)), y })))
+    const anchor = anchors.find(({ x, y }) => y >= 12 && y <= height - 6 &&
+      drawnLabels.every(previous => Math.abs(previous.y - y) > 16 || x + length < previous.x - 3 || x > previous.x + previous.length + 3) &&
+      importantMarkers.every(mark => mark.key === key || mark.x + 9 < x || mark.x - 9 > x + length || mark.y + 9 < y - 12 || mark.y - 9 > y + 3))
+    if (!anchor) return []
+    drawnLabels.push({ ...anchor, length })
+    return [[key, { ...anchor, length, label }] as const]
   }))
   return <Box sx={{ ...signalResultSurface, p: 0, overflow: 'hidden' }} data-testid="signal-orbit-card">
     <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: .5, px: 1.25, py: .5 }}>
@@ -217,7 +245,7 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
           sx={{ display: 'block', width: '100%', height: short ? 150 : narrow ? 'clamp(230px, 42dvh, 355px)' : 'clamp(270px, 46dvh, 570px)',
             touchAction: 'none', cursor: 'grab', '&:focus-visible': { outline: '2px solid #7dcaf5', outlineOffset: -2 },
             '& [role="button"]:focus-visible': { outline: 'none', filter: 'brightness(1.7)' } }}>
-          <desc>Top-down projection of calculated three-dimensional positions. Markers are enlarged. Arrow keys pan. Use the zoom and fit buttons for scale.</desc>
+          <desc>Top-down projection of calculated three-dimensional positions. Markers are enlarged. Arrow keys pan. Use the wheel or zoom and fit buttons for scale.</desc>
           <defs>{Object.entries(style).map(([key, look]) => <marker key={key} id={prefix + '-' + key} markerWidth="7" markerHeight="7"
             refX="10" refY="3" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L6 3L0 6Z" fill={look.color} /></marker>)}</defs>
           {tracks.map(track => <path key={track.bodyId} d={track.points.map((point, index) => {
@@ -236,7 +264,7 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
             const label = `${name(link.from)} → ${name(link.to)} · ${look.text} · ${amount}${link.alternative ? ' · comparison' : ''}${link.blockers.length ? ' · ' + link.blockers.map(name).join(', ') : ''}`
             const line = { x1: from.x, y1: from.y, x2: to.x, y2: to.y }
             return <g key={link.id} role="button" tabIndex={0} aria-label={label} aria-pressed={selected}
-              data-signal-map-hop={link.scope} data-link-status={link.status} data-distance-m={link.distanceM}
+              data-signal-map-hop={link.scope} data-link-status={link.status} data-distance-m={link.distanceM} data-alternative={!!link.alternative}
               onClick={() => onHop(link.scope)} onKeyDown={event => {
                 if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onHop(link.scope) }
               }}>

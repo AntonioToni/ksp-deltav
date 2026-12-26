@@ -20,6 +20,7 @@ const MAX_ORBIT_AXIS_M = 1e16
 // enough headroom to certify them while bounding pathological custom orbits.
 const MAX_OCCULTATION_REFINEMENTS = 100_000
 class OrbitalSamplingError extends Error {}
+class OrbitalSamplingBudgetError extends OrbitalSamplingError {}
 
 /** Signal tables are indexed by pack-defined body IDs. */
 function bodyIdTable<Value>(): Record<string, Value> {
@@ -42,6 +43,22 @@ function spatialMissing(body: OrbitalBody) {
 export function supportsIndependentOrbitalPositions(first?: OrbitalBody, second?: OrbitalBody) {
   return !!first?.parentBodyId && !!second && first.id !== second.id && first.parentBodyId === second.parentBodyId
     && !usesLinkedTiming(first) && spatialMissing(first).length === 0 && spatialMissing(second).length === 0
+}
+
+function periodFor(body: OrbitalBody, byId: ReadonlyMap<string, OrbitalBody>) {
+  return finitePositive(body.orbit?.periodS) ? body.orbit.periodS
+    : deriveOrbitalPeriod(body.orbit?.semiMajorAxisM ?? NaN, byId.get(body.parentBodyId ?? '')?.gravitationalParameter ?? NaN)
+}
+
+export function signalPathPeriods(bodies: readonly OrbitalBody[], ids: readonly string[]) {
+  const byId = new Map(bodies.map(body => [body.id, body]))
+  try {
+    const frame = sharedOrbitalFrame(ids.map(id => orbitalLineage(byId, id)))
+    const periods = [...new Set(frame?.edges.flat())].map(id => periodFor(byId.get(id)!, byId)).filter(finitePositive)
+    return periods.length ? { shortest: Math.min(...periods), longest: Math.max(...periods) } : null
+  } catch {
+    return null // The evaluator reports the invalid hierarchy to the user.
+  }
 }
 
 interface Evaluator {
@@ -135,12 +152,11 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[]): E
   }
   if (Object.values(fixed).some(value => !Number.isFinite(value))) return { status: 'invalid', errors: ['Enter finite fixed orbital angles or leave them blank to use the reference UT.'] }
   const layered = (path ?? [input.bodyAId, input.bodyBId]).some(id => byId.get(id)?.parentBodyId !== centerId)
-  const periodFor = (body: OrbitalBody) => finitePositive(body.orbit?.periodS) ? body.orbit.periodS
-    : deriveOrbitalPeriod(body.orbit?.semiMajorAxisM ?? NaN, byId.get(body.parentBodyId ?? '')?.gravitationalParameter ?? NaN)
+  const periodOf = (body: OrbitalBody) => periodFor(body, byId)
   const timingMissing = (body: OrbitalBody) => [
     ...(!Number.isFinite(body.orbit?.meanAnomalyAtEpochRad) ? ['mean anomaly at epoch'] : []),
     ...(!Number.isFinite(body.orbit?.epochS) ? ['reference epoch'] : []),
-    ...(!finitePositive(periodFor(body)) ? ['orbital period or parent gravity'] : []),
+    ...(!finitePositive(periodOf(body)) ? ['orbital period or parent gravity'] : []),
   ]
   const fallbackReasons: string[] = []
   for (const id of required) {
@@ -180,7 +196,7 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[]): E
       argumentOfPeriapsisDeg: actual ? orbit.argumentOfPeriapsisDeg! : 0,
       meanAnomalyAtEpochRad: orbit.meanAnomalyAtEpochRad ?? 0,
       epochS: orbit.epochS ?? 0,
-      periodS: periodFor(body),
+      periodS: periodOf(body),
     }
     resolved.set(body.id, value)
     return value
@@ -200,7 +216,7 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[]): E
     if (!finitePositive(orbit.periodS)) return orbitalPositionAtTrueAnomaly(orbit, orbit.meanAnomalyAtEpochRad * degreesPerRadian)
     return orbitalPositionAtUT(orbit, input.positionMode === 'date' ? parameter : utS)
   }
-  const interval = displayInterval(input, centerId, byId, required, periodFor, !!path, layered)
+  const interval = displayInterval(input, centerId, byId, required, periodOf, !!path, layered)
   const relativeSpeedBound = (bodyId: string, referenceId: string): number => {
     let first: string[]
     let second: string[]
@@ -337,6 +353,7 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[]): E
 function displayInterval(input: OrbitalSignalInput, centerId: string, bodies: Map<string, OrbitalBody>, required: Set<string>, periodFor: (body: OrbitalBody) => number, path = false, layered = false): OrbitalSweepInterval {
   if (input.positionMode === 'phase') return { start: 0, end: 360, kind: 'phase', label: input.sweepBodyId ? 'One revolution of the selected orbit; other local orbital angles are held fixed.'
     : 'Selected orbital sweep: 0°–360° relative phase.' }
+  if (input.dateInterval) return input.dateInterval
   const a = bodies.get(input.bodyAId)!
   const b = bodies.get(input.bodyBId)!
   const periods = [...required].map(id => periodFor(bodies.get(id)!)).filter(finitePositive)
@@ -495,7 +512,7 @@ function calculateSweep(input: OrbitalSignalInput): OrbitalSignalSweepResult {
         retained.add(left.parameter); retained.add(right.parameter)
         return
       }
-      if (++refinements > MAX_OCCULTATION_REFINEMENTS) throw new OrbitalSamplingError('This interval contains too many short-period or grazing occultations for a reliable compact graph. The selected-position link still works. Use an orbital sweep to explore other positions.')
+      if (++refinements > MAX_OCCULTATION_REFINEMENTS) throw new OrbitalSamplingBudgetError('This interval contains too many short-period or grazing occultations for a reliable compact graph. The selected-position link still works. Use an orbital sweep to explore other positions.')
       if (width <= parameterPrecision || depth >= 48 || parameter === left.parameter || parameter === right.parameter) {
         retained.add(left.parameter); retained.add(middle.parameter); retained.add(right.parameter)
         return
@@ -535,6 +552,10 @@ function calculateSweep(input: OrbitalSignalInput): OrbitalSignalSweepResult {
 export function sampleOrbitalSignals(input: OrbitalSignalInput): OrbitalSignalSweepResult {
   try { return calculateSweep(input) }
   catch (error) {
+    if (error instanceof OrbitalSamplingBudgetError && input.dateInterval && !input.dateInterval.overview) {
+      return sampleOrbitalSignals({ ...input, dateInterval: { ...input.dateInterval, overview: true,
+        label: 'Coarse overview · Brief interruptions may be missed' } })
+    }
     if (error instanceof OrbitalSamplingError || error instanceof RangeError) return { status: 'invalid', errors: [error.message] }
     throw error
   }

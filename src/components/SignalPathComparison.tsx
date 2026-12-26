@@ -1,8 +1,9 @@
 import { Box, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material'
 import CheckCircleOutlineRounded from '@mui/icons-material/CheckCircleOutlineRounded'
 import InfoOutlined from '@mui/icons-material/InfoOutlined'
-import type { MetricRange, PathBounds, PathEnvelopeSlice } from '../utils/orbitalPathEnvelope'
-import { pathPercent, pathRate } from '../utils/formatPathMetrics'
+import type { MetricRange, PathBounds, PathEnvelope, PathEnvelopeSlice } from '../utils/orbitalPathEnvelope'
+import type { PathRadio } from '../utils/signalPath'
+import { describePathBound, pathPercent, pathRate } from '../utils/formatPathMetrics'
 import { signalComparisonPanel, signalComparisonTable } from './signalPanel'
 import { AlignmentText } from './SignalAlignmentMetrics'
 
@@ -65,20 +66,24 @@ function ComparisonTable({ direct, selected, best, kerbalism, actual = false }: 
   </Table>
 }
 
-export default function SignalPathComparison({ total, chosen, alignment, best, kerbalism, centerKnown, describeBound }: {
-  total: PathEnvelopeSlice; chosen: PathEnvelopeSlice; alignment: number; best: boolean; kerbalism: boolean; centerKnown: boolean
-  describeBound: (bound: MetricRange['min'], limit?: string) => string
-}) {
+interface SampledComparison {
+  envelope: Extract<PathEnvelope, { status: 'success' }>
+  alignment: number
+  best: boolean
+  radio: PathRadio
+}
+
+function SampledPathComparison({ envelope, alignment, best, radio }: SampledComparison) {
+  const { total, centerKnown } = envelope
+  const chosen = envelope.slices[alignment]!
+  const kerbalism = !!radio.kerbalism
+  const describeBound = (bound: MetricRange['min'], limit?: string) => describePathBound(radio.hops, bound, limit)
   const selected = best ? total.best : total.route
   const props = { direct: total.direct, selected, best, kerbalism }
   const blockage = (bounds: PathBounds) => bounds.blocked ? 'sampled' : centerKnown ? 'not detected' : 'unknown'
   const blockageSummary = (angle: number, direct: string, relay: string) => `At ${angle}° · Direct blockage ${direct} · Relay blockage ${relay}`
   const interruptionSummary = (angle: number, status: string) => `Neither alternative usable at ${angle}° · ${status}`
-  return <Box component="details" data-testid="signal-direct-comparison" sx={signalComparisonPanel}>
-    <Box component="summary">
-      Compare connection paths <Box component="span" sx={{ color: 'text.secondary', ml: .75 }}>· Direct {rangeText(total.direct.signal, pathPercent)}</Box>
-    </Box>
-    <Stack spacing={.75} sx={{ mt: .75, fontSize: 12, color: 'text.secondary' }}>
+  return <>
       <Typography component="h5" sx={{ fontSize: 13, fontWeight: 600, color: 'text.primary' }}>Potential performance · Before blockage</Typography>
       <ComparisonTable {...props} />
       {best && <span>Configured relay signal · {rangeText(total.route.signal, pathPercent)}</span>}
@@ -102,6 +107,19 @@ export default function SignalPathComparison({ total, chosen, alignment, best, k
             alternatives={[interruptionSummary(360, 'not detected')]} /></li>
         </Stack>}
       </Box>
+  </>
+}
+
+export default function SignalPathComparison({ sampled, current }: { sampled?: SampledComparison; current?: React.ReactNode }) {
+  return <Box component="details" data-testid="signal-direct-comparison" sx={signalComparisonPanel}>
+    <Box component="summary">
+      Compare connection paths {!current && sampled && <Box component="span" sx={{ color: 'text.secondary', ml: .75 }}>
+        · Direct {rangeText(sampled.envelope.total.direct.signal, pathPercent)}
+      </Box>}
+    </Box>
+    <Stack spacing={.75} sx={{ mt: .75, fontSize: 12, color: 'text.secondary' }}>
+      {current}
+      {sampled && <SampledPathComparison {...sampled} />}
     </Stack>
   </Box>
 }

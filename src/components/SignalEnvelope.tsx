@@ -7,6 +7,7 @@ import { phone } from '../responsive'
 import { signalResultSurface, signalToggle, signalType } from './signalsStyles'
 import { CommNetSection as SignalSection } from './CommNetSections'
 import { formatScienceRateBitsPerSecond } from '../utils/formatScienceRate'
+import { useSignalPlotWidth } from './signals/useSignalPlotWidth'
 
 const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 })
 const percent = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
@@ -99,7 +100,10 @@ export default function SignalEnvelope({ envelope, maximumRangeM, exponent, scie
   const gradient = useId()
   const compactDesktop = useMediaQuery(compactDesktopQuery)
   const narrow = useMediaQuery(phone)
-  const grid = narrow ? phoneGrid : compactDesktop ? shortGrid : standardGrid
+  const workspace = !!renderSummary
+  const { ref, width } = useSignalPlotWidth(workspace)
+  const grid = useMemo(() => workspace && width ? { left: width < 400 ? 48 : 55, right: width - 14, top: 12,
+    bottom: width < 400 ? 144 : 194, width } : narrow ? phoneGrid : compactDesktop ? shortGrid : standardGrid, [workspace, width, narrow, compactDesktop])
   const evaluated = useMemo(() => {
     const evaluate = (distanceM: number) => envelopePerformance(distanceM, maximumRangeM, exponent, science)
     return {
@@ -165,7 +169,7 @@ export default function SignalEnvelope({ envelope, maximumRangeM, exponent, scie
     {renderSummary ? renderSummary(summary) : summary}
     <Box sx={signalResultSurface} data-testid="alignment-graph-panel">
       <Stack direction="row" sx={{ flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: .75 }}>
-        <SignalSection>Orbital signal range</SignalSection>
+        {!workspace && <SignalSection>Orbital signal range</SignalSection>}
         {exponent !== undefined && <ToggleButtonGroup value={activeMetric} exclusive size="small" aria-label="Envelope metric" onChange={(_, value: Metric | null) => { if (value) setMetric(value) }}
           sx={{ ...signalToggle, ml: 'auto', maxWidth: '100%' }}>
           <ToggleButton value="signal">Signal</ToggleButton>
@@ -174,32 +178,34 @@ export default function SignalEnvelope({ envelope, maximumRangeM, exponent, scie
         </ToggleButtonGroup>}
       </Stack>
       {envelope.geometry === 'circular' && <Typography sx={{ ...signalType.caption, color: 'text.secondary', mt: .5 }}>Circular reference orbits</Typography>}
-      <Box component="svg" role="img" aria-label={`${metricLabel[activeMetric]} envelope before obstruction, from 0 to 360 degrees`} aria-describedby={`${gradient}-description`}
-        viewBox={`0 0 ${grid.width} ${chartHeight(grid)}`} data-testid="orbital-envelope-chart" data-metric={activeMetric}
-        onClick={event => {
-          const bounds = event.currentTarget.getBoundingClientRect()
-          const position = (event.clientX - bounds.left) * grid.width / bounds.width
-          onAlignmentChange(Math.round(Math.max(0, Math.min(360, (position - grid.left) * 360 / (grid.right - grid.left)))))
-        }}
-        sx={{ width: '100%', display: 'block', mt: .75, cursor: 'crosshair', fontSize: narrow ? 13.5 : 13, touchAction: 'pan-y' }}>
-        <desc id={`${gradient}-description`}>{`Distance-based potential. Orbital alignment is ${alignmentLabel}, wrapped to 0–360°. Use the alignment slider to choose an angle with the keyboard.`}</desc>
-        <defs><linearGradient id={gradient} x2="0" y2="1"><stop stopColor="#92d5c6" stopOpacity=".32" /><stop offset="100%" stopColor="#92d5c6" stopOpacity=".1" /></linearGradient></defs>
-        {[0, .25, .5, .75, 1].map(fraction => {
-          const at = plot.y(fraction * plot.maximum)
-          return <g key={fraction}><line x1={grid.left} x2={grid.right} y1={at} y2={at} stroke="#304259" />
-            <text x={grid.left - 5} y={at + 4} textAnchor="end" fill="#a8bad0">{activeMetric === 'science' ? compactAxisNumber(fraction * (plot.maximum / axis.divisor)) : `${fraction * 100}%`}</text></g>
-        })}
-        {[0, 90, 180, 270, 360].map(angle => <g key={angle}>
-          <line x1={x(angle, grid)} x2={x(angle, grid)} y1={grid.top} y2={grid.bottom} stroke="#304259" strokeDasharray="3 5" />
-          <text data-alignment-tick={angle} x={x(angle, grid)} y={grid.bottom + 15} textAnchor={angle === 360 ? 'end' : angle === 0 ? 'start' : 'middle'} fill="#a8bad0">{angle}°</text>
-          {angle % 180 === 0 && <text x={x(angle, grid)} y={grid.bottom + 34} textAnchor={angle === 360 ? 'end' : angle === 0 ? 'start' : 'middle'} fill="#a8bad0">{angle === 180 ? 'Opposite sides' : 'Same side'}</text>}
-        </g>)}
-        {bands.map(band => <rect key={band.start} x={x(Math.max(0, band.start - .5), grid)} y={grid.top}
-          width={x(Math.min(360, band.end + .5), grid) - x(Math.max(0, band.start - .5), grid)} height={grid.bottom - grid.top} fill="#e7bd7b" fillOpacity=".23" data-envelope-occlusion="possible" />)}
-        <path d={`M ${plot.upper} L ${plot.returnPath} Z`} fill={`url(#${gradient})`} />
-        <path d={`M ${plot.upper} M ${plot.lower}`} fill="none" stroke="#92d5c6" strokeWidth={1.5} />
-        <line x1={x(alignment, grid)} x2={x(alignment, grid)} y1={grid.top} y2={grid.bottom} stroke="#a8bad0" strokeDasharray="4 4" />
-        {[sample.min, sample.max].map((value, index) => <circle key={index} cx={x(alignment, grid)} cy={plot.y(value[activeMetric] ?? 0)} r={3} fill="#a0dfd1" />)}
+      <Box ref={ref}>
+        <Box component="svg" role="img" aria-label={`${metricLabel[activeMetric]} envelope before obstruction, from 0 to 360 degrees`} aria-describedby={`${gradient}-description`}
+          viewBox={`0 0 ${grid.width} ${chartHeight(grid)}`} data-testid="orbital-envelope-chart" data-metric={activeMetric}
+          onClick={event => {
+            const bounds = event.currentTarget.getBoundingClientRect()
+            const position = (event.clientX - bounds.left) * grid.width / bounds.width
+            onAlignmentChange(Math.round(Math.max(0, Math.min(360, (position - grid.left) * 360 / (grid.right - grid.left)))))
+          }}
+          sx={{ width: '100%', display: 'block', mt: .75, cursor: 'crosshair', fontSize: narrow ? 13.5 : 13, touchAction: 'pan-y' }}>
+          <desc id={`${gradient}-description`}>{`Distance-based potential. Orbital alignment is ${alignmentLabel}, wrapped to 0–360°. Use the alignment slider to choose an angle with the keyboard.`}</desc>
+          <defs><linearGradient id={gradient} x2="0" y2="1"><stop stopColor="#92d5c6" stopOpacity=".32" /><stop offset="100%" stopColor="#92d5c6" stopOpacity=".1" /></linearGradient></defs>
+          {[0, .25, .5, .75, 1].map(fraction => {
+            const at = plot.y(fraction * plot.maximum)
+            return <g key={fraction}><line x1={grid.left} x2={grid.right} y1={at} y2={at} stroke="#304259" />
+              <text x={grid.left - 5} y={at + 4} textAnchor="end" fill="#a8bad0">{activeMetric === 'science' ? compactAxisNumber(fraction * (plot.maximum / axis.divisor)) : `${fraction * 100}%`}</text></g>
+          })}
+          {[0, 90, 180, 270, 360].map(angle => <g key={angle}>
+            <line x1={x(angle, grid)} x2={x(angle, grid)} y1={grid.top} y2={grid.bottom} stroke="#304259" strokeDasharray="3 5" />
+            <text data-alignment-tick={angle} x={x(angle, grid)} y={grid.bottom + 15} textAnchor={angle === 360 ? 'end' : angle === 0 ? 'start' : 'middle'} fill="#a8bad0">{angle}°</text>
+            {angle % 180 === 0 && <text x={x(angle, grid)} y={grid.bottom + 34} textAnchor={angle === 360 ? 'end' : angle === 0 ? 'start' : 'middle'} fill="#a8bad0">{angle === 180 ? 'Opposite sides' : 'Same side'}</text>}
+          </g>)}
+          {bands.map(band => <rect key={band.start} x={x(Math.max(0, band.start - .5), grid)} y={grid.top}
+            width={x(Math.min(360, band.end + .5), grid) - x(Math.max(0, band.start - .5), grid)} height={grid.bottom - grid.top} fill="#e7bd7b" fillOpacity=".23" data-envelope-occlusion="possible" />)}
+          <path d={`M ${plot.upper} L ${plot.returnPath} Z`} fill={`url(#${gradient})`} />
+          <path d={`M ${plot.upper} M ${plot.lower}`} fill="none" stroke="#92d5c6" strokeWidth={1.5} />
+          <line x1={x(alignment, grid)} x2={x(alignment, grid)} y1={grid.top} y2={grid.bottom} stroke="#a8bad0" strokeDasharray="4 4" />
+          {[sample.min, sample.max].map((value, index) => <circle key={index} cx={x(alignment, grid)} cy={plot.y(value[activeMetric] ?? 0)} r={3} fill="#a0dfd1" />)}
+        </Box>
       </Box>
       <Stack direction="row" sx={{ flexWrap: 'wrap', gap: 1, fontSize: 12, color: 'text.secondary' }}>
         {activeMetric === 'science' && <span>Science rate ({axis.unit})</span>}

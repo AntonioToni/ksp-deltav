@@ -4,7 +4,24 @@ The gallery includes the implemented PR 12B workspace and the earlier PR 12A des
 
 [Design and capability inventory](../../design/PR12_SIGNALS_WORKSPACE.md) · [Reproduction](../../design/pr12-prototype/README.md) · [Observed values](observations.json)
 
-## PR 12B implemented workspace
+## Final PR 12B refinement
+
+Local production captures from Chromium. The dated Stock comparison starts at UT 0. The earlier capture below used the saved hypothetical alignment, which remains available for compatibility.
+
+| Scenario | Final workspace |
+| --- | --- |
+| Stock Kerbin–Duna at 1440 × 900 | [Timeline](final-timeline-1440.webp) · [Enter date](final-enter-date-1440.webp) |
+| Plot sizing at 1440 × 900 | [Signal over time](final-time-plot-1440.webp) · [Possible signal range](final-possible-plot-1440.webp) |
+| Jool → Duna → Kerbin | [Outer-planet window choices](final-outer-window-1440.webp) · [Relay chain selected when Laythe blocks the direct link](final-relay-selected-1440.webp) |
+| Three configured relays | [Collapsed Setup with the direct connection selected](final-collapsed-relays-1440.webp) · [Expanded relay editor](final-expanded-relay-1440.webp) |
+| Unavailable signals | [Kerbol blocks Kerbin–Duna](final-blocked-1440.webp) · [OPM Sarnus is out of range](final-opm-1024.webp) |
+| RSS at 2560 × 1440 | [Wide Earth–Mars map and dated plot](final-wide-rss-2560.webp) |
+| Compact 390 × 844 | [Analysis](final-mobile-analysis-390.webp) · [Enter date](final-mobile-enter-date-390.webp) · [Setup](final-mobile-setup-390.webp) · [Results](final-mobile-results-390.webp) |
+| Short landscape | [667 × 375](final-landscape-667.webp) |
+
+[Recorded measurements](final-refinement-observations.json) · [Production capture script](../../design/pr12-production-review.mjs)
+
+## Initial PR 12B implementation
 
 These are Chromium captures from a local production build of PR 12B. The PR 12A images below document the isolated design review. The shipped workspace shows validated body-based links and existing manual geometry.
 
@@ -22,7 +39,7 @@ These are Chromium captures from a local production build of PR 12B. The PR 12A 
 | Compact views | [Analysis](production-mobile-analysis-390.webp), [Setup](production-mobile-setup-390.webp) and [Results](production-mobile-results-390.webp) at 390 × 844. |
 | Short landscape | [667 × 375](production-landscape-667.webp). The map and both navigation levels fit, with the time and graph controls available by scrolling Analysis. |
 
-[Recorded values and viewport observations](production-observations.json) · [Capture script](../../design/pr12-production-review.mjs)
+[Recorded values and viewport observations](production-observations.json) · [Initial capture script](https://github.com/AntonioToni/ksp-deltav/blob/499b3e4f3fe07e9f2c47d52cb49c434c79705252/docs/design/pr12-production-review.mjs)
 
 ## Final PR 12A interactive orbital relay review
 

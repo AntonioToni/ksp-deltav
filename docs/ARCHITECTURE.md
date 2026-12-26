@@ -399,9 +399,21 @@ PR 12B uses the existing InterplanetaryPlanner controller and calculations
 for both /signals and legacy /commnet. The dedicated workspace presents one
 ordered chain in Setup, a map and inspection in Analysis, and current and
 sampled performance in Results. Stable chain slot IDs are separate from the
-positions resolved for display. Camera, selection and the compatible
-inspection cursor are transient. Explicit precision and alignment edits
-retain the existing planning actions and version 1 formats.
+positions resolved for display. New dedicated Signals drafts use the same
+inspected UT for Timeline, the map and exact results. The Enter date form
+commits through the existing planning action. Camera, tab, window, cursor,
+relay disclosure and hypothetical envelope inspection are transient.
+Version 1 phase and forced-path inputs retain their calculation semantics.
+The dedicated workspace identifies those settings and offers explicit
+transitions. Legacy CommNet keeps its existing editor and sampling defaults.
+
+Selectable date windows use the active calendar and the longest and shortest
+periods in the shared path frame. The date window can span multiple outer
+revolutions. Sampling retains a separate work budget. Direct analysis uses
+refined sampling for short windows and 241 overview samples for long or
+highly complex ones. Dated chains schedule 241 samples with cancellation.
+Both evaluate the selected UT independently. Moving the cursor does not
+resample the window, and the alignment envelope remains independent.
 
 PR 13 extends the resolver for circular prograde relay orbits and validates
 generalized 3D link geometry and bounded route sampling. The map receives

@@ -1,11 +1,12 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { Box, Button, Slider, Stack, Typography, useMediaQuery } from '@mui/material'
 import { signalAction, signalResultSurface, signalType } from './signalsStyles'
-import type { CalendarKind } from '../utils/gameTime'
+import { EARTH_DAY_SECONDS, KERBIN_DAY_SECONDS, type CalendarKind } from '../utils/gameTime'
 import { pathPercent, pathRate } from '../utils/formatPathMetrics'
 import { chooseBestPath } from '../utils/signalPath'
 import { phone } from '../responsive'
 import type { ValidSignalPathInspection } from './signals/useSignalPathInspection'
+import { useSignalPlotWidth } from './signals/useSignalPlotWidth'
 
 interface Props {
   inspection: ValidSignalPathInspection
@@ -15,10 +16,13 @@ interface Props {
   sweepBodyId?: string
   workspace?: boolean
   scope?: number
+  directSelected?: boolean
 }
 
-export function SignalPathCurrent({ inspection, scope, onHop, relatedHops }: {
+export function SignalPathCurrent({ inspection, scope, onHop, relatedHops, formatDistance, afterCurrent }: {
   inspection: ValidSignalPathInspection; scope?: number; onHop?: (scope: number) => void; relatedHops?: readonly number[]
+  formatDistance?: (metres: number) => string
+  afterCurrent?: ReactNode
 }) {
   const { radio, selected, statusText, selectedUnknown, mode, choice, performance, route, direct, links, blockerNames } = inspection
   const best = mode === 'best'
@@ -34,12 +38,13 @@ export function SignalPathCurrent({ inspection, scope, onHop, relatedHops }: {
             <Typography component="output" data-testid="signal-simulated-route" sx={{ ...signalType.result,
               color: performance.signal > 0 && !selectedUnknown ? 'primary.light' : 'text.primary' }}>{pathPercent(performance.signal)}</Typography>
           </Box>
-          <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>Direct {pathPercent(direct.signal)}</Typography>
+          {choice === 'direct' && formatDistance && <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>
+            Separation · {formatDistance(selected.direct.distanceM)}
+          </Typography>}
         </Stack>
         {radio.kerbalism && <Stack spacing={.25}>
           <Typography sx={signalType.body}>{currentLabel} · {performance.efficiency === null ? 'Unknown' : pathPercent(performance.efficiency)}</Typography>
           <Typography sx={signalType.body}>Science · {pathRate(performance.science)}</Typography>
-          <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>Direct science · {pathRate(direct.science)}</Typography>
         </Stack>}
       </Stack> : <>
         <Typography sx={{ ...signalType.body, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }} data-testid="signal-simulated-route">
@@ -50,10 +55,12 @@ export function SignalPathCurrent({ inspection, scope, onHop, relatedHops }: {
         </Typography>}
       </>}
       {choice === 'relay' && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Lowest signal · {radio.hops[route.lowestHop]!.name}{route.scienceHop !== null && ` · Rate bottleneck · ${radio.hops[route.scienceHop]!.name}`}</Typography>}
-      {selected.direct.localVisibilityUnknown && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Direct local visibility unknown</Typography>}
-      {selected.direct.blockers.length > 0 && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Direct blocked by {blockerNames(selected.direct.blockers)}</Typography>}
+      {!onHop && selected.direct.localVisibilityUnknown && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Direct local visibility unknown</Typography>}
+      {!onHop && selected.direct.blockers.length > 0 && <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>Direct blocked by {blockerNames(selected.direct.blockers)}</Typography>}
     </Box>
+    {afterCurrent}
     <Stack spacing={.5} aria-label="Hops at simulated positions">
+      {onHop && <Typography component="h4" sx={signalType.heading}>{choice === 'relay' ? 'Link details' : 'Configured relay hops'}</Typography>}
       {selected.links.map((segment, index) => {
         const hop = links[index]!
         const name = radio.hops[index]!.name
@@ -85,23 +92,17 @@ export function SignalPathCurrent({ inspection, scope, onHop, relatedHops }: {
   </Stack>
 }
 
-export function SignalPathChart({ inspection, formatTime, onPosition, calendar, sweepBodyId, workspace = false, scope = -1 }: Props) {
+export function SignalPathChart({ inspection, formatTime, onPosition, calendar, sweepBodyId, workspace = false, scope = -1, directSelected = false }: Props) {
   const { radio, interval, mode, chart, intervals, isDate, parameter, performance, links } = inspection
   const narrow = useMediaQuery(phone)
-  const ref = useRef<HTMLDivElement>(null)
-  const [width, setWidth] = useState(0)
-  useLayoutEffect(() => {
-    if (!workspace || !ref.current) return
-    const resize = new ResizeObserver(([entry]) => { if (entry?.contentRect.width) setWidth(entry.contentRect.width) })
-    resize.observe(ref.current)
-    return () => resize.disconnect()
-  }, [workspace])
+  const { ref, width } = useSignalPlotWidth(workspace)
   const best = mode === 'best'
   const chartLabel = best ? 'Best available signal' : 'Route signal'
   const { start, end } = interval
   const chartWidth = workspace && width ? Math.max(260, Math.round(width)) : narrow ? 336 : 580
+  const chartHeight = workspace ? chartWidth < 400 ? 176 : 222 : 155
   const x = (index: number) => 45 + index / intervals * (chartWidth - 59)
-  const y = (value: number) => 124 - value * 112
+  const y = (value: number) => chartHeight - 31 - value * (chartHeight - 43)
   const path = (kind: 'direct' | 'route' | 'hop') => chart.map((sample, index) => {
     if (!sample) return ''
     const radio = kind === 'hop' ? sample.links[scope]! : kind === 'direct' || best && chooseBestPath(sample.direct, sample.route) !== 'relay'
@@ -116,16 +117,16 @@ export function SignalPathChart({ inspection, formatTime, onPosition, calendar, 
 
   return <Stack spacing={.5} sx={{ minWidth: 0 }}>
     <Box sx={signalResultSurface}>
-      <Typography sx={signalType.heading}>{chartLabel} {isDate ? 'over time' : 'over orbit'}</Typography>
-      {(isDate || sweepBodyId) && <Typography sx={{ ...signalType.body, color: 'text.secondary' }}>{isDate
-        ? `${((end - start) / (calendar === 'kerbin' ? 21600 : 86400)).toPrecision(4)} ${calendar === 'kerbin' ? 'Kerbin' : 'Earth'} days · ${interval.label}`
+      {!workspace && <Typography sx={signalType.heading}>{chartLabel} {isDate ? 'over time' : 'over orbit'}</Typography>}
+      {(!workspace && (isDate || sweepBodyId) || workspace && !isDate && sweepBodyId) && <Typography sx={{ ...signalType.body, color: 'text.secondary' }}>{isDate
+        ? `${((end - start) / (calendar === 'kerbin' ? KERBIN_DAY_SECONDS : EARTH_DAY_SECONDS)).toPrecision(4)} ${calendar === 'kerbin' ? 'Kerbin' : 'Earth'} days · ${interval.label}`
         : interval.label}</Typography>}
       <Box ref={ref}>
-        <Box component="svg" viewBox={`0 0 ${chartWidth} 155`} role="img"
+        <Box component="svg" viewBox={`0 0 ${chartWidth} ${chartHeight}`} role="img"
           aria-label={`${isDate ? 'Dated' : 'Relative-phase'} ${best ? 'best available' : 'route'} and direct signal chart`}
           aria-description="The curves account for modeled body blockage. The dashed curve shows the direct connection."
           tabIndex={workspace ? 0 : undefined}
-          data-testid="signal-path-simulation-chart" sx={{ display: 'block', width: '100%', fontSize: 14, touchAction: 'pan-y' }}
+          data-testid="signal-path-simulation-chart" sx={{ display: 'block', width: '100%', fontSize: workspace ? 12 : 14, touchAction: 'pan-y' }}
           onClick={workspace ? event => {
             const transform = event.currentTarget.getScreenCTM()
             if (!transform) return
@@ -142,15 +143,16 @@ export function SignalPathChart({ inspection, formatTime, onPosition, calendar, 
             <text x={38} y={y(fraction) + 4} textAnchor="end" fill="#a8bad0">{pathPercent(fraction)}</text>
           </g>)}
           <path d={path('route')} fill="none" stroke="#92d5c6" strokeWidth={2} />
-          <path d={path('direct')} fill="none" stroke="#82b9ea" strokeWidth={1.5} strokeDasharray="5 4" />
+          <path d={path('direct')} fill="none" stroke={directSelected ? '#e9c381' : '#82b9ea'} strokeWidth={directSelected ? 2 : 1.5} strokeDasharray="5 4" />
           {scoped && <path d={path('hop')} fill="none" stroke="#e9c381" strokeWidth={2} data-testid="signal-focused-hop-trace" />}
           {inWindow && <circle cx={x((parameter - start) / (end - start) * intervals)} cy={y(performance.signal)} r={4} fill="#92d5c6" />}
-          <text x={45} y={146} fill="#a8bad0">{isDate ? formatTime(start) : '0°'}</text>
-          <text x={x(intervals)} y={146} fill="#a8bad0" textAnchor="end">{isDate ? formatTime(end) : '360°'}</text>
+          <text x={45} y={chartHeight - 9} fill="#a8bad0">{isDate ? formatTime(start) : '0°'}</text>
+          <text x={x(intervals)} y={chartHeight - 9} fill="#a8bad0" textAnchor="end">{isDate ? formatTime(end) : '360°'}</text>
         </Box>
       </Box>
       <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>{best ? 'Best available' : 'Route'} · dashed direct link
         {scoped && ` · Focused hop: ${radio.hops[scope]!.name}`}</Typography>
+      {workspace && !chart.length && <Typography role="status" sx={{ ...signalType.caption, color: 'text.secondary' }}>Sampling the selected window…</Typography>}
       {isDate && !workspace && <Slider aria-label="Simulated game time" min={start} max={end} value={Math.min(end, Math.max(start, parameter))}
         step={1} onChange={(_, value) => { if (typeof value === 'number') onPosition(value) }}
         getAriaValueText={formatTime} sx={{ width: 'calc(100% - 16px)', mx: '8px' }} />}

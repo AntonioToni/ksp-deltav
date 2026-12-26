@@ -175,7 +175,8 @@ export function defaultRelay(body: CelestialBody | undefined, preset: RelayBodyP
 
 export const defaultSignalLoadout: EndpointDraft = { selection: 'ra-100', customPower: '', customRate: '', array: null }
 
-export function defaultSignals(candidates: readonly OrbitalBody[], homeId: string | undefined, initialBodyId: string | null): SignalPlanning {
+export function defaultSignals(candidates: readonly OrbitalBody[], homeId: string | undefined, initialBodyId: string | null,
+  positionMode: OrbitalPositionMode = 'phase'): SignalPlanning {
   const firstA = candidates.find(body => body.id === homeId) ?? candidates[0]
   const firstB = candidates.find(body => body.id === initialBodyId && body.id !== firstA?.id)
     ?? candidates.find(body => ['stock:duna', 'rss:mars'].includes(body.id))
@@ -184,7 +185,7 @@ export function defaultSignals(candidates: readonly OrbitalBody[], homeId: strin
     geometry: candidates.some(body => body.orbit?.semiMajorAxisM) ? 'actual' : 'manual',
     aId: firstA?.id ?? '', bId: firstB?.id ?? '',
     manual: { a: '', b: '', center: '', initialized: false }, manualDistance: '', alignment: 0, relays: [], relayLoadouts: new Map(),
-    pathMode: 'best', phase: 90, pathPhaseAnchor: 'a', positionMode: 'phase', ut: '0', windowUT: '0', referenceUT: '0',
+    pathMode: 'best', phase: 90, pathPhaseAnchor: 'a', positionMode, ut: '0', windowUT: '0', referenceUT: '0',
     referenceAngle: '0', positionBDraft: null, sweepBodyId: '', fixedAngles: new Map(), orbitalDrafts: new Map(), occlusionFactor: '1',
     savedADraft: { ...defaultSignalLoadout }, savedBDraft: { ...defaultSignalLoadout }, receivingEndpoint: 'b',
   }

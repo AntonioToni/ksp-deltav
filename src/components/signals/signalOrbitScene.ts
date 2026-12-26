@@ -76,5 +76,5 @@ export function selectedPathLinks(
       status: segment.blockers.length ? 'blocked' : !radio.inRange ? 'out-of-range' : segment.localVisibilityUnknown ? 'unknown' : 'available',
       strength: radio.signal, distanceM: segment.distanceM, blockers: segment.blockers, alternative: comparison }
   }
-  return [...links.map((_, index) => link(index, choice === 'direct')), link(-1, mode === 'forced' || choice === 'relay')]
+  return [...links.map((_, index) => link(index, choice !== 'relay')), link(-1, mode === 'forced' || choice !== 'direct')]
 }

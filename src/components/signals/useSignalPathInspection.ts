@@ -1,5 +1,6 @@
-import { useMemo } from 'react'
-import type { OrbitalSignalInput } from '../../types/orbital'
+import { useEffect, useMemo, useState } from 'react'
+import type { OrbitalSignalInput, OrbitalSweepInterval } from '../../types/orbital'
+import { scheduleOrbitalSampling } from '../../utils/orbitalEnvelope'
 import { prepareOrbitalPath, type DatedPathSample } from '../../utils/orbitalSignals'
 import { chooseBestPath, combineSignalPath, evaluatePathHop, type PathRadio, type PathSelectionMode } from '../../utils/signalPath'
 
@@ -12,26 +13,44 @@ function evaluate(sample: Extract<DatedPathSample, { status: 'success' }>, radio
   return { links, route, direct }
 }
 
-export function useSignalPathInspection({ input, pathIds, phaseReferenceBodyId, radio, mode, dateWindowUT }: {
+type ReadyGeometry = Extract<ReturnType<typeof prepareOrbitalPath>, { status: 'success' }>
+
+function* pathSamples(geometry: ReadyGeometry) {
+  const { start, end } = geometry.interval
+  const samples: DatedPathSample[] = []
+  for (let index = 0; index <= intervals; index++) {
+    samples.push(geometry.sample(start + index / intervals * (end - start)))
+    yield
+  }
+  return samples
+}
+
+export function useSignalPathInspection({ input, pathIds, phaseReferenceBodyId, radio, mode, dateWindowUT, dateInterval }: {
   input: OrbitalSignalInput; pathIds: readonly string[]; phaseReferenceBodyId: string; radio: PathRadio | null
-  mode: PathSelectionMode; dateWindowUT: number
+  mode: PathSelectionMode; dateWindowUT: number; dateInterval?: OrbitalSweepInterval
 }) {
   const { positionMode, utS, phaseDeg, bodies, geometry, referenceTrueAnomalyDeg, sweepBodyId, fixedTrueAnomaliesDeg, occlusionFactor } = input
   const isDate = positionMode === 'date'
-  const anchorUT = isDate ? dateWindowUT : utS
+  const anchorUT = isDate ? dateInterval?.start ?? dateWindowUT : utS
   const enabled = !!radio
   const geometryAt = useMemo(() => enabled ? prepareOrbitalPath({
     bodies, geometry, referenceTrueAnomalyDeg, sweepBodyId, fixedTrueAnomaliesDeg, occlusionFactor, utS: anchorUT,
-    positionMode, bodyAId: pathIds[0]!, bodyBId: pathIds.at(-1)!, phaseDeg: 0, powerA: 1, powerB: 1, rangeMultiplier: 1,
+    positionMode, dateInterval, bodyAId: pathIds[0]!, bodyBId: pathIds.at(-1)!, phaseDeg: 0, powerA: 1, powerB: 1, rangeMultiplier: 1,
   }, pathIds, phaseReferenceBodyId) : null,
-  [enabled, bodies, geometry, referenceTrueAnomalyDeg, sweepBodyId, fixedTrueAnomaliesDeg, occlusionFactor, anchorUT, positionMode, pathIds, phaseReferenceBodyId])
+  [enabled, bodies, geometry, referenceTrueAnomalyDeg, sweepBodyId, fixedTrueAnomaliesDeg, occlusionFactor, anchorUT, positionMode, pathIds, phaseReferenceBodyId, dateInterval])
   const parameter = isDate ? utS ?? 0 : phaseDeg
   const selected = useMemo(() => geometryAt?.status === 'success' && Number.isFinite(parameter) ? geometryAt.sample(parameter) : null, [geometryAt, parameter])
-  const samples = useMemo(() => {
-    if (geometryAt?.status !== 'success') return []
+  const legacySamples = useMemo(() => {
+    if (dateInterval || geometryAt?.status !== 'success') return []
     const { start, end } = geometryAt.interval
     return Array.from({ length: intervals + 1 }, (_, index) => geometryAt.sample(start + index / intervals * (end - start)))
-  }, [geometryAt])
+  }, [dateInterval, geometryAt])
+  const [sampled, setSampled] = useState<{ geometry: ReadyGeometry; samples: DatedPathSample[] }>()
+  useEffect(() => {
+    if (!dateInterval || geometryAt?.status !== 'success') return
+    return scheduleOrbitalSampling(pathSamples(geometryAt), samples => setSampled({ geometry: geometryAt, samples }))
+  }, [dateInterval, geometryAt])
+  const samples = dateInterval ? sampled?.geometry === geometryAt ? sampled.samples : legacySamples : legacySamples
   const chart = useMemo(() => radio ? samples.map(sample => sample.status === 'success' ? evaluate(sample, radio) : null) : [], [samples, radio])
   if (!radio) return null
   const best = mode === 'best'

@@ -105,8 +105,11 @@ exploration with no implementation commitment or v2.0.0 release gate.
 
 The [PR 12A Signals review](design/PR12_SIGNALS_WORKSPACE.md) coordinates the
 map-first design across PRs 12 and 13. PR 12B implements Setup, Analysis and
-Results with existing body-based calculations and a shared controller. PR 13
-adds validated orbital relay placement, circular propagation and sharing.
+Results with existing body-based calculations and a shared controller. New
+Signals plans use date-first inspection and selectable windows with bounded
+sampling. Existing phase and forced-path plans retain their version 1
+semantics. PR 13 adds validated orbital relay placement, circular
+propagation and sharing.
 PRs 14 and 15 retain
 the separate provider and observation integration gates.
 

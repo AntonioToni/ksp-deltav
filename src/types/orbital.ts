@@ -39,6 +39,8 @@ export interface OrbitalSignalInput {
   sweepBodyId?: string
   fixedTrueAnomaliesDeg?: Readonly<Record<string, number>>
   utS?: number
+  /** Optional finite display window for a dated sweep. Exact UT evaluation is independent. */
+  dateInterval?: OrbitalSweepInterval
   distanceM?: number
   powerA: number
   powerB: number
