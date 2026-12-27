@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { stockPhysicalReferences } from '../../../src/data/stockPhysics.ts'
 import { orbitalSummary } from './orbit.ts'
 import { benchmarkRows, createMetrics } from './metrics.ts'
 
@@ -19,6 +20,19 @@ test('parent-frame radius, speed, inclination and signed direction at both nodes
   for (const y of [0, 1e-14]) {
     const o = orbitalSummary({ positionM: { x: 700000, y: 0, z: 0 }, velocityMps: { x: 5, y, z: 0 } }, 600000)
     assert.equal(o.inclination, undefined)
+  }
+})
+
+// Published rounded scalars only. Compare the parent-frame summaries with
+// the circular two-body prediction independently of the fixture and solver.
+test('reported Stock speed and radius pairs agree with the circular reference', () => {
+  for (const [body, radius, speed] of [
+    ['kerbin', 700000, 2246.139], ['minmus', 100000, 132.883],
+    ['minmus', 100000.283, 132.883], ['kerbin', 799999.761, 2101.071], ['mun', 300000, 465.970],
+  ]) {
+    const parent = stockPhysicalReferences.find(row => row.bodyId === 'stock:' + body)
+    const circular = Math.sqrt(parent.gravitationalParameter / radius)
+    assert.ok(Math.abs(circular - speed) < 0.001, body)
   }
 })
 

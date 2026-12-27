@@ -2,6 +2,23 @@
 
 **PR 02 · 13 December 2026 · [#93](https://github.com/AntonioToni/ksp-deltav/issues/93) · [#112](https://github.com/AntonioToni/ksp-deltav/issues/112)**
 
+> **PR 14 update · 27 December 2026.** The PR 02 probe and browser
+> matrix below are historical 0.8.0 evidence. For current instructions use
+> the [Windows checklist and protocol review](../design/PR14_DIRECT_KRPC_PROVIDER.md)
+> and [matched released-core results](../design/PR14_KRPC_BENCHMARKS.md).
+> Local diagnostics now explicitly select 0.8.0 / protocol 2 or 0.9.0 /
+> protocol 3 in separate workers. Start with `npm run diagnostics -- --game`
+> after setup. The older `npm start` probe remains separate.
+>
+> Stock flight tests reported by the maintainer cover 0.8.0. Both refined
+> paths passed local HTTP Chromium tests with released cores and synthetic
+> data. Actual 0.9.0 gameplay and exact origins in KSP remain unverified.
+> In both versions `localhost` permits multiple loopback hosts on any port.
+> Replace it with the single exact page origin and test refusal and approval.
+> The default 0.9.0 server list adds HTTP 50002. Stop every extra listener.
+> Manual consent, application-enforced telemetry requests, production CSP
+> and public-origin release gates remain in force.
+
 **Maintainer decision — conditional approval to pursue direct integration.**
 The maintainer reviewed this research and approved Option D from the
 follow-up review. Direct browser-to-kRPC WebSockets are the primary v2.0.0

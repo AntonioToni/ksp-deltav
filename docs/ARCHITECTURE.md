@@ -173,6 +173,13 @@ vessels and bodies checked together. Never join separate samples for
 signal calculations. Each channel retains one result. A cancelled or
 over-budget group publishes no vectors. An intact session may retry with
 fewer objects, but identity, frame and protocol failures end both channels.
+The local game caps are 1,000 discovered, 50 tracked, 10 detailed and 10
+coherent. The [matched measurements](design/PR14_KRPC_BENCHMARKS.md)
+support a provisional two-second background wait after completion.
+Five and ten seconds deliberately leave gaps under the three-second
+request-age cutoff. A high-warp skew rejection with a verified session
+withholds that batch. A future map must hide unavailable observations
+and distinguish a gap from loss requiring explicit rediscovery.
 
 Age is monotonic local milliseconds since request start. At the configured
 threshold `read()` reports stale and hides the entire payload. New samples
@@ -198,10 +205,16 @@ elapsed clock. Connect, start `observe()`, call `mock.pending.deliver(utS)`
 or `fail()`, then await the read. All mock observations are synthetic.
 
 The [direct provider](design/PR14_DIRECT_KRPC_PROVIDER.md) uses the
-existing owner with a dedicated worker and a pinned kRPC client in the
-isolated local package. It checks Stock hierarchy, physical evidence,
-flight load count, selected handles and common-frame UT brackets. Its
-coordinate mapping remains diagnostic pending real-game validation.
+existing owner and one dedicated worker per explicit connection. Local
+diagnostics select a pinned 0.8.0 / protocol 2 or 0.9.0 / protocol 3 client.
+Only the matching worker opens. No fallback or automatic reconnection
+occurs. Each wire format has its own discovery and handle checks. The
+worker checks actual named calls against the same procedure list before
+sending. The owner sees normalized session identities, never SDK objects.
+Both paths verify Stock hierarchy, physical evidence, flight load count,
+selected handles and common-frame UT brackets. The maintainer's initial
+0.8.0 orbital checks support the mapping. Signed orientation and phase
+remain diagnostic pending independent confirmation.
 PR 15 may integrate validated data into Signals. PRs 17–19 own
 campaign storage, standalone editing and
 explicit cross-workspace inspection. PR 20 owns live countdowns and
