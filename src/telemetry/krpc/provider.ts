@@ -19,6 +19,7 @@ export function createDirectProvider(fixture = false, overrides: Partial<Observa
     if (!Number.isSafeInteger(n) || n < 1 || n > maximum[mode]) throw new RangeError('Invalid observation limit')
   }
   let closing = Promise.resolve()
+  let terminatePrevious: (() => void) | undefined
   let worker: Worker | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let loss: ((reason: ConnectionLoss) => void) | undefined
@@ -38,8 +39,11 @@ export function createDirectProvider(fixture = false, overrides: Partial<Observa
     if (!old) return
     let closed: () => void
     closing = new Promise<void>(resolve => { closed = resolve })
+    terminatePrevious = finish
     const limit = setTimeout(finish, 1250)
     function finish() {
+      if (terminatePrevious !== finish) return
+      terminatePrevious = undefined
       clearTimeout(limit)
       old!.onmessage = old!.onerror = null
       old!.terminate()
@@ -85,6 +89,9 @@ export function createDirectProvider(fixture = false, overrides: Partial<Observa
     async connect(onLoss, progress) {
       if (worker) throw new Error('Already connected')
       checkTarget(location.origin, fixture ? fixtureSocket : gameSocket, fixture)
+      // The page waits for a clean close. Direct callers may request a new
+      // connection immediately after disconnect, before the close reply.
+      terminatePrevious?.()
       const current = new Worker(protocol === 2 ? '/direct-worker.js' : '/direct-worker-v3.js', { type: 'module' })
       worker = current
       loss = onLoss

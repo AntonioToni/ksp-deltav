@@ -43,15 +43,21 @@ export async function exerciseWire(page, protocol) {
     const bad = toBinary(ServicesSchema, model)
     assert.throws(() => validateServices(protocol === 2 ? bad : new BinaryWriter().bytes(bad).finish(), protocol))
   }
+  reject(sc => { sc.id = 0 })
   reject((sc, vessel) => sc.classes.push(vessel))
   reject((sc, vessel) => { vessel.id++ })
   reject(sc => { sc.enumerations[0].values[1].value = 0 })
   if (protocol === 2) {
+    reject(sc => { sc.procedures[0].id = sc.procedures[1].id })
+    reject(sc => { sc.procedures.find(p => p.name === 'get_UT').internal = true })
     reject(sc => { sc.procedures.find(p => p.name === 'Vessel_Position').parameters[1].type.name = 'Vessel' })
     reject(sc => { sc.procedures.find(p => p.name === 'get_UT').returnType.nullable = true })
   } else {
     const position = v => v.methods.find(m => m.name === 'Position')
     const name = v => v.properties.find(p => p.name === 'Name')
+    reject((_, v) => { name(v).getter.id = 0 })
+    reject((_, v) => { position(v).id = name(v).getter.id })
+    reject((_, v) => { position(v).internal = true })
     reject((_, v) => { name(v).getter.procedure = 'Vessel_set_Name' })
     reject((_, v) => { name(v).setter = name(v).getter })
     reject((_, v) => { position(v).procedure = 'Vessel_Velocity' })

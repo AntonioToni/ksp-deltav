@@ -23,7 +23,8 @@ function sample(selected: string[]): Observation {
 
 const workers: FakeWorker[] = []
 class FakeWorker {
-  constructor() { workers.push(this) }
+  readonly url: string
+  constructor(url: string) { this.url = url; workers.push(this) }
   onmessage?: (message: { data: Reply }) => void
   terminate = vi.fn()
   postMessage = vi.fn<(request: Request) => void>()
@@ -181,13 +182,20 @@ describe('direct kRPC owner', () => {
     owner.disconnect()
   })
 
-  it('isolates replaced discovery callbacks and requires explicit reconnection after loss', async () => {
-    const owner = createTelemetry(createDirectProvider(), 'stock', 3000)
+  it.each([2, 3] as const)('closes the old worker before protocol %i reconnect and never retries on loss', async protocol => {
+    const provider = createDirectProvider(false, {}, protocol)
+    const owner = createTelemetry(provider, 'stock', 3000)
     const first = owner.connect()
+    expect(workers[0]!.url).toBe(protocol === 2 ? '/direct-worker.js' : '/direct-worker-v3.js')
+    expect(workers[0]!.postMessage).toHaveBeenCalledWith({ kind: 'open', fixture: false, protocol })
     const old = workers[0]!.onmessage!
     owner.disconnect()
     await first
+    const closed = provider.whenClosed()
     const next = owner.connect()
+    expect(workers[0]!.terminate).toHaveBeenCalledOnce()
+    expect(workers[0]!.terminate).toHaveBeenCalledBefore(workers[1]!.postMessage)
+    await closed
     old({ data: { kind: 'inventory', inventory } })
     expect(owner.read().status).toBe('connecting')
     workers[1]!.send({ kind: 'failure', reason: 'lost' })

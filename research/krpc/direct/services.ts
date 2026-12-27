@@ -10,6 +10,8 @@ const Code = v2.Type_TypeCode
 type Type = v2.Type | v3.Type
 type Service = v2.Service | v3.Service
 type Member = {
+  id: number
+  internal?: boolean
   wire: string
   expected: string
   owner?: string
@@ -27,23 +29,22 @@ function check(ok: unknown): asserts ok {
 // independent procedure string. Bind BOTH to their owner and member kind.
 function members(service: Service): Member[] {
   if (!('properties' in service)) {
-    return service.procedures.map(p => ({ wire: p.name, expected: p.name, parameters: p.parameters, result: p.returnType }))
+    return service.procedures.map(p => ({ id: p.id, internal: p.internal, wire: p.name, expected: p.name, parameters: p.parameters, result: p.returnType }))
   }
   // The v3 bootstrap call is internal and hard-coded by connect(). The
   // public Services property (get_Services) is a different, forbidden RPC.
-  if (service.name === 'KRPC') check(service.procedures.find(p => p.name === 'GetServices')?.internal)
   const all: Member[] = []
   function collect(methods: v3.Procedure[], properties: v3.Property[], owner?: string, statics = false) {
     const prefix = owner ? owner + (statics ? '_static_' : '_') : ''
     const receiver = statics ? undefined : owner
     for (const p of methods) {
-      all.push({ wire: p.procedure, expected: prefix + p.name, owner, kind: statics ? 'static' : 'method', receiver, parameters: p.parameters, result: p.returnType })
+      all.push({ id: p.id, internal: p.internal, wire: p.procedure, expected: prefix + p.name, owner, kind: statics ? 'static' : 'method', receiver, parameters: p.parameters, result: p.returnType })
     }
     for (const p of properties) {
-      if (p.getter) all.push({ wire: p.getter.procedure, owner, kind: 'getter', expected: prefix + 'get_' + p.name, receiver,
+      if (p.getter) all.push({ id: p.getter.id, wire: p.getter.procedure, owner, kind: 'getter', expected: prefix + 'get_' + p.name, receiver,
         parameters: [], result: p.type })
       // A setter must never be an alias of a reviewed read.
-      if (p.setter) all.push({ wire: p.setter.procedure, owner, kind: 'setter', expected: prefix + 'set_' + p.name, receiver, parameters: [] })
+      if (p.setter) all.push({ id: p.setter.id, wire: p.setter.procedure, owner, kind: 'setter', expected: prefix + 'set_' + p.name, receiver, parameters: [] })
     }
   }
   collect(service.procedures, service.properties)
@@ -94,7 +95,7 @@ function expectedResult(name: string, protocol: 2 | 3) {
 }
 
 function unique(rows: readonly { name: string; id: number }[]) {
-  check(new Set(rows.map(r => r.name.toLowerCase())).size === rows.length
+  check(rows.every(r => r.id > 0) && new Set(rows.map(r => r.name.toLowerCase())).size === rows.length
     && new Set(rows.map(r => r.id)).size === rows.length)
 }
 
@@ -133,6 +134,9 @@ export function validateServices(bytes: Uint8Array, protocol: 2 | 3 = 2) {
     total += methods.length
     check(total <= 8192)
     if (service.name !== 'KRPC' && service.name !== 'SpaceCenter') continue
+    // Both server scanners assign nonzero, distinct IDs within a service.
+    // The guard still disallows every numeric dispatch.
+    check(methods.every(m => m.id > 0) && new Set(methods.map(m => m.id)).size === methods.length)
     unique([...service.classes, ...service.structs, ...service.enumerations])
     const core = service.name === 'KRPC'
     const enumeration = service.enumerations.find(e => e.name === (core ? 'GameScene' : 'VesselSituation'))
@@ -153,6 +157,7 @@ export function validateServices(bytes: Uint8Array, protocol: 2 | 3 = 2) {
       const matches = methods.filter(m => m.wire === name || key(m.expected) === key(name))
       const m = matches[0]
       check(matches.length === 1 && m?.wire === name && m.expected === name)
+      check(!!m.internal === (protocol === 3 && name === 'GetServices'))
       if (protocol === 3) {
         const owner = arity ? name.split('_')[0] : undefined
         const kind = name.includes('get_') ? 'getter' : name.includes('_static_') ? 'static' : 'method'
