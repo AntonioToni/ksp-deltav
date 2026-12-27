@@ -8,11 +8,12 @@ import { createSchedule } from '../../../src/telemetry/schedule'
 import { createMetrics, describeMetrics } from './metrics'
 
 declare const FIXTURE: boolean
-const owner = createTelemetry(createDirectProvider(FIXTURE), 'stock', 3000)
+let owner = createTelemetry(createDirectProvider(FIXTURE), 'stock', 3000)
 const element = (id: string) => document.getElementById(id)!
 const connect = element('connect') as HTMLButtonElement
 const disconnect = element('disconnect') as HTMLButtonElement
 const select = (id: string) => element(id) as HTMLSelectElement
+const version = select('version')
 const mode = select('mode')
 const delay = select('delay')
 const duration = select('duration')
@@ -39,8 +40,8 @@ if (FIXTURE) {
 const failures: Record<Exclude<ConnectionLoss, 'disconnected'>, string> = {
   timeout: 'Timed out. Check the server and approval prompt.',
   refused: 'Connection denied or blocked by policy.',
-  protocol: 'Unsupported kRPC protocol, service or response.',
-  'provider-error': 'Read failed. Check vessel availability and kRPC 0.8.0.',
+  protocol: 'Protocol, version or service mismatch. Check the installed release and connect again.',
+  'provider-error': 'Read failed. Check vessel availability and kRPC version.',
   'session-changed': 'Flight, save or vessel changed. Rediscover before continuing.',
   incompatible: 'Could not verify the Stock system.',
   invalid: 'Incomplete or invalid observation.',
@@ -51,7 +52,7 @@ const failures: Record<Exclude<ConnectionLoss, 'disconnected'>, string> = {
   frame: 'Inconsistent frame or motion. Positions withheld.',
 }
 const endpoint = FIXTURE ? 'Synthetic fixture · ' + fixtureSocket : 'Disposable game · ' + gameSocket
-element('target').textContent = 'kRPC 0.8.0 · ' + endpoint
+element('target').textContent = endpoint
 element('origin').textContent = location.origin
 
 const primaryMode = () => ['mixed', 'detailed', 'analysis'].includes(mode.value)
@@ -102,7 +103,7 @@ function first(field: HTMLInputElement, key: 'selected' | 'tracked') {
 
 function inventory(session: Inventory) {
   const stats = session.discovery!
-  element('stats').textContent = 'Stock verified · ' + session.bodies.length + ' bodies · ' + session.vessels.length
+  element('stats').textContent = 'Verified kRPC ' + stats.serverVersion + ' · Protocol ' + stats.protocol + ' · Stock verified · ' + session.bodies.length + ' bodies · ' + session.vessels.length
     + ' vessels · Connect ' + stats.durationMs.toFixed(1) + ' ms including inventory ' + stats.inventoryMs.toFixed(1)
     + ' ms · ' + stats.calls + ' calls'
   const parent = (id?: string | null) => session.bodies.find(b => b.id === id)?.name ?? 'root'
@@ -188,7 +189,7 @@ function render() {
   const reading = owner.read()
   const map = owner.readBackground()
   const stopped = reading.status === 'disconnected' || reading.status === 'unavailable'
-  connect.disabled = !stopped
+  version.disabled = connect.disabled = !stopped
   disconnect.disabled = stopped
   const status = reading.status === 'unavailable' ? failures[reading.reason]
     : 'session' in reading && !running ? 'Connected · idle'
@@ -240,7 +241,7 @@ function complete() {
   render()
 }
 
-const schedule = createSchedule(owner, map => {
+function newSchedule() { return createSchedule(owner, map => {
   const reading = map ? owner.readBackground() : owner.read()
   if (!('session' in reading)) return render()
   const short = FIXTURE && ['burst', 'cadence'].includes(duration.value)
@@ -257,8 +258,13 @@ const schedule = createSchedule(owner, map => {
     && (!backgroundMode() || (background?.n ?? 0) >= target)) complete()
 })
 
+}
+let schedule = newSchedule()
 connect.onclick = async event => {
   if (!event.isTrusted || document.hidden) return
+  if (connect.disabled || !['2', '3'].includes(version.value)) return
+  owner = createTelemetry(createDirectProvider(FIXTURE, {}, version.value === '2' ? 2 : 3), 'stock', 3000)
+  schedule = newSchedule()
   refresh = window.setInterval(render, 150)
   const ready = owner.connect()
   render()

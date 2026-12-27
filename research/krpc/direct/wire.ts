@@ -1,66 +1,59 @@
 import { fromBinary } from '@bufbuild/protobuf'
-// The pinned client's own generated schema. Its public schema export is type-only.
-import { MessageSchema, ServicesSchema, Type_TypeCode as Code, type Type } from '../node_modules/@krpc-org/krpc/src/schema/krpc_pb.js'
-import { discoveryBudget, InvalidTelemetry, checkRead, checkTarget, clientName, procedures, requireTelemetry } from '../../../src/telemetry/krpc/policy.ts'
+import { BinaryReader, BinaryWriter } from '@bufbuild/protobuf/wire'
+// Envelopes and collections have identical field numbers on both protocols.
+import { MessageSchema, DictionarySchema, ListSchema } from '../node_modules/@krpc-org/krpc/src/schema/krpc_pb.js'
+import { argumentClass, objectResult, validateServices } from './services.ts'
+import { discoveryBudget, inventoryLimits, InvalidTelemetry, checkRead, checkTarget, clientName, requireTelemetry } from '../../../src/telemetry/krpc/policy.ts'
 import type { ConnectionLoss, ConnectionPhase } from '../../../src/telemetry/provider'
 
-function isHandle(type: Type | undefined, name: string) {
-  return type?.code === Code.CLASS && type.service === 'SpaceCenter' && type.name === name
-}
-
-function resultType(name: string, type: Type) {
-  switch (name) {
-    case 'GetServices': return type.code === Code.SERVICES
-    case 'GetStatus': return type.code === Code.STRUCT && type.service === 'KRPC' && type.name === 'ServerStatus'
-    case 'get_GameStateLoads': return type.code === Code.UINT32
-    case 'get_GameScene': return type.code === Code.ENUMERATION && type.service === 'KRPC' && type.name === 'GameScene'
-    case 'Vessel_get_Situation': return type.code === Code.ENUMERATION && type.service === 'SpaceCenter' && type.name === 'VesselSituation'
-    case 'get_Paused': case 'Vessel_get_Packed': case 'Vessel_get_Loaded': return type.code === Code.BOOL
-    case 'CelestialBody_get_Name': case 'Vessel_get_Name': return type.code === Code.STRING
-    case 'get_Bodies': return type.code === Code.DICTIONARY && type.types.length === 2
-      && type.types[0]?.code === Code.STRING && isHandle(type.types[1], 'CelestialBody')
-    case 'get_Vessels': return type.code === Code.LIST && type.types.length === 1 && isHandle(type.types[0], 'Vessel')
-    case 'Orbit_get_Body': return isHandle(type, 'CelestialBody')
-    case 'Vessel_get_Orbit': case 'CelestialBody_get_Orbit': return isHandle(type, 'Orbit')
-    case 'CelestialBody_get_NonRotatingReferenceFrame': return isHandle(type, 'ReferenceFrame')
-    case 'Orbit_static_ReferencePlaneDirection': case 'Orbit_static_ReferencePlaneNormal':
-    case 'CelestialBody_Position': case 'CelestialBody_Velocity': case 'Vessel_Position': case 'Vessel_Velocity':
-      return type.code === Code.TUPLE && type.types.length === 3 && type.types.every(member => member.code === Code.DOUBLE)
-    default: return type.code === Code.DOUBLE
-  }
-}
-
-export function validateServices(bytes: Uint8Array) {
-  const { services } = fromBinary(ServicesSchema, bytes)
-  requireTelemetry(services.length <= 64 && new Set(services.map(s => s.name)).size === services.length
-    && services.reduce((n, s) => n + s.procedures.length, 0) <= 8192, 'protocol')
-  for (const [service, reads] of Object.entries(procedures)) {
-    const found = services.find(item => item.name === service)
-    requireTelemetry(found, 'protocol')
-    for (const [name, arity] of Object.entries(reads)) {
-      const matches = found.procedures.filter(p => p.name === name)
-      const method = matches[0]
-      requireTelemetry(matches.length === 1 && method?.returnType && resultType(name, method.returnType)
-        && method.parameters.length === arity && method.parameters.every((p, index) =>
-          isHandle(p.type, index === 1 || name.includes('_static_') ? 'ReferenceFrame' : name.split('_')[0]!)), 'protocol')
-    }
-  }
+// Protocol 2 carries a bare uint64. Protocol 3 sends Object { id }
+// for exact declared classes. None of our reads accepts derived objects.
+// Require canonical bytes, excluding class overrides, extra fields and aliases.
+export function handleId(value: Uint8Array, protocol: 2 | 3) {
+  const reader = new BinaryReader(value)
+  if (protocol === 3) requireTelemetry(reader.uint32() === 8, 'protocol')
+  const id = BigInt(reader.uint64())
+  const canonical = new BinaryWriter().uint64(id).finish()
+  const offset = protocol === 3 ? 1 : 0
+  requireTelemetry(id > 0n && value.length === canonical.length + offset
+    && canonical.every((b, i) => value[i + offset] === b), 'protocol')
+  return id
 }
 
 /** Additional validation around the SDK's own protocol checks. The SDK
  * emits named, single-call requests. No numeric service/procedure overrides. */
-export function guardProtocol(progress: (phase: ConnectionPhase) => void) {
+export function guardProtocol(progress: (phase: ConnectionPhase) => void, protocol: 2 | 3 = 2) {
   let phase: 'new' | 'approval' | 'discovery' | 'reads' = 'new'
   let calls = 0
   let ceiling = discoveryBudget
   let peak = 0
-  const outstanding = new Set<bigint>()
+  const outstanding = new Map<bigint, string>()
+  const inventory = new Map<bigint, string>()
+  let handles = inventory
+  function register(value: Uint8Array, name: string) {
+    const id = handleId(value, protocol)
+    const previous = handles.get(id) ?? inventory.get(id)
+    requireTelemetry(!previous || previous === name, 'protocol')
+    handles.set(id, name)
+    return id
+  }
+  function checkResult(name: string, value: Uint8Array, isNull: boolean) {
+    if (isNull) return requireTelemetry(name === 'CelestialBody_get_Orbit' && !value.length, 'protocol')
+    const type = objectResult(name)
+    if (type) register(value, type)
+    if (name === 'get_Vessels' || name === 'get_Bodies') {
+      const vessel = name === 'get_Vessels'
+      const items = vessel ? fromBinary(ListSchema, value).items : fromBinary(DictionarySchema, value).entries.map(e => e.value)
+      requireTelemetry(items.length <= (vessel ? inventoryLimits.vesselLimit : inventoryLimits.bodyLimit), 'inventory')
+      requireTelemetry(new Set(items.map(item => register(item, vessel ? 'Vessel' : 'CelestialBody'))).size === items.length, 'inventory')
+    }
+  }
   function send(bytes: Uint8Array) {
     requireTelemetry(bytes instanceof Uint8Array && bytes.length <= 1024, 'protocol')
     const { content } = fromBinary(MessageSchema, bytes)
     if (content.case === 'disconnect') return
     if (content.case === 'connectionRequest') {
-      requireTelemetry(phase === 'new' && content.value.protocolVersion === 2
+      requireTelemetry(phase === 'new' && content.value.protocolVersion === protocol
         && content.value.clientName === clientName, 'protocol')
       phase = 'approval'
       progress('awaiting-approval')
@@ -74,7 +67,11 @@ export function guardProtocol(progress: (phase: ConnectionPhase) => void) {
     checkRead(call.service, call.procedure, call.arguments.length)
     const discovery = call.service === 'KRPC' && call.procedure === 'GetServices'
     requireTelemetry(discovery ? phase === 'discovery' && calls === 0 : phase === 'reads', 'protocol')
-    outstanding.add(id)
+    call.arguments.forEach((arg, i) => {
+      const object = handleId(arg.value, protocol)
+      requireTelemetry((handles.get(object) ?? inventory.get(object)) === argumentClass(call.procedure, i), 'protocol')
+    })
+    outstanding.set(id, call.procedure)
     peak = Math.max(peak, outstanding.size)
     calls++
   }
@@ -85,22 +82,26 @@ export function guardProtocol(progress: (phase: ConnectionPhase) => void) {
     if (content.case === 'connectionResponse') {
       requireTelemetry(phase === 'approval', 'protocol')
       if (content.value.status === 5) requireTelemetry(false, 'refused')
-      requireTelemetry(content.value.status === 0 && content.value.protocolVersion === 2
+      requireTelemetry(content.value.status === 0 && content.value.protocolVersion === protocol
         && content.value.clientIdentifier.length === 16, 'protocol')
       phase = 'discovery'
       progress('verifying')
       return
     }
-    requireTelemetry(content.case === 'response' && outstanding.delete(content.value.id), 'protocol')
+    requireTelemetry(content.case === 'response', 'protocol')
+    const name = outstanding.get(content.value.id)
+    const result = content.value.results[0]
+    requireTelemetry(name && outstanding.delete(content.value.id) && result && !result.error
+      && !content.value.error && content.value.results.length === 1, 'protocol')
     if (phase === 'discovery') {
-      const result = content.value.results[0]
-      requireTelemetry(result && !result.error && !content.value.error && content.value.results.length === 1, 'protocol')
-      validateServices(result.value)
+      requireTelemetry(!result.isNull, 'protocol')
+      validateServices(result.value, protocol)
       phase = 'reads'
-    }
+    } else checkResult(name, result.value, result.isNull)
   }
   function beginBatch(limit: number) {
     requireTelemetry(phase === 'reads' && !outstanding.size && Number.isSafeInteger(limit) && limit > 0, 'protocol')
+    handles = new Map() // retain discovery identities, discard transient orbits and frames
     ceiling = calls + limit
     peak = 0
   }
@@ -109,10 +110,10 @@ export function guardProtocol(progress: (phase: ConnectionPhase) => void) {
 
 // Dedicated worker only. The official SDK creates its own native WebSocket
 // and has no socket factory. Never patch the application's global WebSocket.
-export function guardWorkerSocket(fixture: boolean, progress: (phase: ConnectionPhase) => void,
+export function guardWorkerSocket(fixture: boolean, protocol: 2 | 3, progress: (phase: ConnectionPhase) => void,
   fail: (reason: ConnectionLoss) => void) {
   let closeSocket: (() => void) | undefined
-  const guard = guardProtocol(progress)
+  const guard = guardProtocol(progress, protocol)
   self.WebSocket = class extends WebSocket {
     constructor(url: string | URL) {
       requireTelemetry(!closeSocket && typeof url === 'string', 'protocol')

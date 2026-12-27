@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { create, toBinary } from '@bufbuild/protobuf'
 import { MessageSchema, ServicesSchema } from '../node_modules/@krpc-org/krpc/src/schema/krpc_pb.js'
-import { guardProtocol, validateServices } from './wire.ts'
+import { guardProtocol, handleId } from './wire.ts'
+import { validateServices } from './services.ts'
 import { checkRead, clientName } from '../../../src/telemetry/krpc/policy.ts'
 
 const encode = (name, value) => toBinary(MessageSchema, create(MessageSchema, { content: { case: name, value } }))
@@ -70,3 +71,14 @@ test('never increases the allowlist or dispatches work beyond a batch before neg
   assert.throws(() => guard.send(request({ service: 'SpaceCenter', procedure: 'Vessel_get_Parts' }, 2n)), /protocol/)
   assert.equal(guard.count(), 1)
 })
+
+for (const protocol of [2, 3]) {
+  test('protocol ' + protocol + ' requires canonical, positive, exact-class handles', () => {
+    const id = protocol === 2 ? [129, 1] : [8, 129, 1]
+    assert.equal(handleId(Uint8Array.from(id), protocol), 129n)
+    for (const bad of [[], [0], [8, 0], [128], [8, 128], [...id, 16, 1], [...id, 24, 1], [...id, ...id],
+      [8, 129, 128, 0], [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 1]]) {
+      assert.throws(() => handleId(Uint8Array.from(bad), protocol))
+    }
+  })
+}

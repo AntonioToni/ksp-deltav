@@ -1,4 +1,4 @@
-// Released 0.8.0 core, synthetic service only. No Unity or game assemblies.
+// Released 0.8.0 or 0.9.0 core, synthetic service only. No Unity or game assemblies.
 using System.Net;
 using System.Text.Json;
 using KRPC;
@@ -12,22 +12,37 @@ var size = Array.IndexOf(args, "--vessels");
 var count = size < 0 ? 200 : int.Parse(args[size + 1]);
 if (count is < 1 or > 1001) throw new ArgumentOutOfRangeException(nameof(count));
 SpaceCenter.Populate(count);
+#if PROTOCOL3
+Configuration.RegisterProtocol(new KRPC.Server.WebSockets.Protocol());
+using var core = new Core(new KRPC.Settings.SettingsStore(new Configuration()));
+const string version = "0.9.0";
+#else
 var core = Core.Instance;
-core.Version = args.Contains("--wrong-version") ? "0.7.0" : "0.8.0";
+const string version = "0.8.0";
+#endif
+core.Version = args.Contains("--wrong-version") ? "0.7.0" : version;
 CallContext.GameScene = GameScene.Flight;
 CallContext.IsPaused = () => true;
 var origin = args.Contains("--https") ? "https://127.0.0.1:4180" : "http://127.0.0.1:4179";
+#if PROTOCOL3
+var config = new Configuration.Server(new KRPC.Server.WebSockets.Protocol());
+config.Settings["ws_address"] = "127.0.0.1";
+config.Settings["ws_port"] = "50011";
+config.Settings["ws_allowed_origins"] = origin;
+var server = config.Create();
+#else
 var transport = new KRPC.Server.WebSockets.Server(new TCPServer(IPAddress.Loopback, 50011), new AllowedOrigins(origin));
 var server = new Server(Guid.NewGuid(), Protocol.ProtocolBuffersOverWebsockets, "Synthetic", transport);
+#endif
 core.Add(server);
 core.OnClientRequestingConnection += (_, e) => {
     if (args.Contains("--deny")) e.Request.Deny();
     else e.Request.Allow();
 };
-core.OnClientConnected += (_, _) => Console.WriteLine("Connected");
+
 core.OnClientDisconnected += (_, _) => Console.WriteLine("Disconnected");
 core.StartAll();
-Console.WriteLine($"Synthetic {SpaceCenter.Bodies.Count} bodies / {SpaceCenter.Vessels.Count} vessels, {origin}");
+Console.WriteLine($"Synthetic {SpaceCenter.Bodies.Count} bodies / {SpaceCenter.Vessels.Count} vessels, {origin}, kRPC {version}");
 while (server.Running) {
     core.Update();
     Thread.Sleep(16);
@@ -86,7 +101,7 @@ public class Orbit(string parent, JsonElement values) {
 }
 
 [KRPCEnum(Service = "SpaceCenter")]
-public enum VesselSituation { Orbiting }
+public enum VesselSituation { PreLaunch, Orbiting, SubOrbital, Escaping, Flying, Landed, Splashed, Docked }
 
 [KRPCClass(Service = "SpaceCenter")]
 public class Vessel(int index) {

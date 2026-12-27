@@ -134,3 +134,11 @@ test('an unavailable handle invalidates the batch without publishing partial mar
   vessel.position = async () => { throw new Error('destroyed') }
   await assert.rejects(observe(c, catalog, ['new/1'], -.25, 'background'), /destroyed/)
 })
+
+test('protocol 3 requires the exact 0.9.0 status, without fallback', async () => {
+  const { c } = fixture()
+  for (const [version, protocolVersion] of [['0.8.0', 2], ['0.9.0', 2], ['0.9.1', 3]]) {
+    c.krpc.getStatus = () => ({ version, protocolVersion })
+    await assert.rejects(discover(c, 0, () => 0, undefined, 3), /protocol/)
+  }
+})

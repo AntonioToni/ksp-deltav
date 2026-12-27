@@ -1,7 +1,7 @@
 import { GroupUnavailable, type Rejection, type MapObservation, type GroupMode, type ObservationLimits, type ConnectionLoss, type ConnectionPhase, type Inventory, type Observation, type TelemetryProvider } from '../provider'
 import { fixtureLimits, gameLimits, checkTarget, fixtureSocket, gameSocket } from './policy'
 
-export type Request = { kind: 'open'; fixture: boolean } | { kind: 'close' | 'cancel' } | { kind: 'observe'; mode?: GroupMode; ids: readonly string[] | null }
+export type Request = { kind: 'open'; fixture: boolean; protocol: 2 | 3 } | { kind: 'close' | 'cancel' } | { kind: 'observe'; mode?: GroupMode; ids: readonly string[] | null }
 export type Reply = { kind: 'progress'; phase: ConnectionPhase } | { kind: 'inventory'; inventory: Inventory }
   | { kind: 'sample'; sample: Observation | MapObservation } | { kind: 'rejected'; report: Rejection } | { kind: 'failure'; reason: ConnectionLoss } | { kind: 'closed' }
 
@@ -10,7 +10,8 @@ type Pending<T> = { resolve: (value: T) => void; reject: (error: Error) => void 
 /** Isolate SDK discovery and protocol processing in a fresh dedicated worker.
  * The local build fixes its target independently. Neither plans nor messages
  * carry URLs, procedure names, server errors or client credentials. */
-export function createDirectProvider(fixture = false, overrides: Partial<ObservationLimits> = {}): TelemetryProvider {
+export function createDirectProvider(fixture = false, overrides: Partial<ObservationLimits> = {}, protocol: 2 | 3 = 2): TelemetryProvider {
+  if (protocol !== 2 && protocol !== 3) throw new RangeError('Unsupported protocol')
   const maximum = fixture ? fixtureLimits : gameLimits
   const limits = Object.freeze({ ...maximum, ...overrides })
   for (const mode of ['detailed', 'background', 'analysis'] as const) {
@@ -74,12 +75,12 @@ export function createDirectProvider(fixture = false, overrides: Partial<Observa
   return {
     observeBatch: (mode, ids) => request(ids, mode),
     cancelBatch: () => { if (reading) worker?.postMessage({ kind: 'cancel' } satisfies Request) },
-    id: 'krpc-0.8.0', source: fixture ? 'synthetic' : 'game', disconnect, observeGroup,
+    id: protocol === 2 ? 'krpc-0.8.0' : 'krpc-0.9.0', source: fixture ? 'synthetic' : 'game', disconnect, observeGroup,
     observe: id => observeGroup(id === null ? null : [id]),
     async connect(onLoss, progress) {
       if (worker) throw new Error('Already connected')
       checkTarget(location.origin, fixture ? fixtureSocket : gameSocket, fixture)
-      const current = new Worker('/direct-worker.js', { type: 'module' })
+      const current = new Worker(protocol === 2 ? '/direct-worker.js' : '/direct-worker-v3.js', { type: 'module' })
       worker = current
       loss = onLoss
       const pending = new Promise<Inventory>((resolve, reject) => { opening = { resolve, reject } })
@@ -111,7 +112,7 @@ export function createDirectProvider(fixture = false, overrides: Partial<Observa
           reading = undefined
         } else fail('protocol')
       }
-      current.postMessage({ kind: 'open', fixture } satisfies Request)
+      current.postMessage({ kind: 'open', fixture, protocol } satisfies Request)
       return pending
     },
   }

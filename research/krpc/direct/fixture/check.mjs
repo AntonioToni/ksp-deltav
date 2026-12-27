@@ -12,7 +12,7 @@ try {
   page.on('worker', worker => workers.push(worker.url()))
   await page.goto('http://127.0.0.1:4179/')
   const at = id => page.locator('#' + id)
-  await expect(at('target')).toHaveText('kRPC 0.8.0 · Synthetic fixture · ws://127.0.0.1:50011/')
+  await expect(at('target')).toHaveText('Synthetic fixture · ws://127.0.0.1:50011/')
   await expect(at('state')).toHaveText('Disconnected')
   expect(workers).toHaveLength(0)
   await at('connect').click()

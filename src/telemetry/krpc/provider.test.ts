@@ -35,7 +35,7 @@ async function opened(detailed = 5) {
   expect(workers).toHaveLength(0)
   const pending = owner.connect()
   const worker = workers[0]!
-  expect(worker.postMessage).toHaveBeenCalledWith({ kind: 'open', fixture: false })
+  expect(worker.postMessage).toHaveBeenCalledWith({ kind: 'open', fixture: false, protocol: 2 })
   for (const phase of ['awaiting-approval', 'verifying'] as const) {
     worker.send({ kind: 'progress', phase })
     expect(owner.read().status).toBe(phase)

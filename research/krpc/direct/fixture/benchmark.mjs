@@ -41,13 +41,13 @@ function resources(child) {
 }
 
 async function measure(n) {
-  const core = server('dotnet', ['bin/run/Stock.dll', '--vessels', String(n)], 'direct/fixture', 'Synthetic 17')
+  const core = server('dotnet', ['bin/p2/Stock.dll', '--vessels', String(n)], 'direct/fixture', 'Synthetic 17')
   const page = await browser.newPage()
   const at = id => page.locator('#' + id)
   try {
     await core.ready
     await page.goto('http://127.0.0.1:4179/')
-    await expect(at('target')).toHaveText('kRPC 0.8.0 · Synthetic fixture · ws://127.0.0.1:50011/')
+    await expect(at('target')).toHaveText('Synthetic fixture · ws://127.0.0.1:50011/')
     const cdp = await page.context().newCDPSession(page)
     async function memory(stage) {
       await cdp.send('HeapProfiler.collectGarbage')

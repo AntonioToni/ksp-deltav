@@ -41,7 +41,7 @@ main {max-width:48rem; margin:auto; padding:1rem}
 button,select {font:inherit; padding:.55rem; margin:.25rem}
 h2 {color:#81dace} pre {white-space:pre-wrap; overflow-wrap:anywhere; background:#182836; padding:1rem}`
 const result = await build({
-  entryPoints: values.provider ? ['direct/diagnostics.ts', 'direct/direct-worker.ts'] : ['page.ts', 'worker.ts'], bundle: true, write: false, format: 'esm',
+  entryPoints: values.provider ? ['direct/diagnostics.ts', 'direct/direct-worker.ts', 'direct/direct-worker-v3.ts'] : ['page.ts', 'worker.ts'], bundle: true, write: false, format: 'esm',
   outdir: 'memory', define: { FIXTURE: String(!values.game), ADDRESS: JSON.stringify(address), PORT: String(port) },
 })
 const assets = new Map([['/', ['text/html', html]], ['/style.css', ['text/css', css]]])

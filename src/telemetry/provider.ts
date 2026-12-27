@@ -54,7 +54,7 @@ export interface Inventory {
     readonly maxVessels?: number
     readonly limits?: ObservationLimits
   }
-  readonly discovery?: BatchStats & { readonly inventoryMs: number }
+  readonly discovery?: BatchStats & { readonly inventoryMs: number; readonly serverVersion?: string; readonly protocol?: 2 | 3 }
 }
 
 export interface ReferenceFrame {

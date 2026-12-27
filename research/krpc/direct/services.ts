@@ -1,0 +1,169 @@
+import { fromBinary } from '@bufbuild/protobuf'
+import { BinaryReader } from '@bufbuild/protobuf/wire'
+// The SDK exports these generated schemas as types only. Common Type codes
+// are unchanged. SERVICES (204) exists only in protocol 2.
+import * as v2 from '../node_modules/@krpc-org/krpc/src/schema/krpc_pb.js'
+import * as v3 from '../node_modules/krpc-v3/src/schema/krpc_pb.js'
+import { procedures, requireTelemetry } from '../../../src/telemetry/krpc/policy.ts'
+
+const Code = v2.Type_TypeCode
+type Type = v2.Type | v3.Type
+type Service = v2.Service | v3.Service
+type Member = {
+  wire: string
+  expected: string
+  owner?: string
+  kind?: 'getter' | 'setter' | 'method' | 'static'
+  receiver?: string
+  parameters: (v2.Parameter | v3.Parameter)[]
+  result?: Type
+}
+
+function check(ok: unknown): asserts ok {
+  requireTelemetry(ok, 'protocol')
+}
+
+// In v3 the SDK derives JS member keys from name, but dispatches the
+// independent procedure string. Bind BOTH to their owner and member kind.
+function members(service: Service): Member[] {
+  if (!('properties' in service)) {
+    return service.procedures.map(p => ({ wire: p.name, expected: p.name, parameters: p.parameters, result: p.returnType }))
+  }
+  // The v3 bootstrap call is internal and hard-coded by connect(). The
+  // public Services property (get_Services) is a different, forbidden RPC.
+  if (service.name === 'KRPC') check(service.procedures.find(p => p.name === 'GetServices')?.internal)
+  const all: Member[] = []
+  function collect(methods: v3.Procedure[], properties: v3.Property[], owner?: string, statics = false) {
+    const prefix = owner ? owner + (statics ? '_static_' : '_') : ''
+    const receiver = statics ? undefined : owner
+    for (const p of methods) {
+      all.push({ wire: p.procedure, expected: prefix + p.name, owner, kind: statics ? 'static' : 'method', receiver, parameters: p.parameters, result: p.returnType })
+    }
+    for (const p of properties) {
+      if (p.getter) all.push({ wire: p.getter.procedure, owner, kind: 'getter', expected: prefix + 'get_' + p.name, receiver,
+        parameters: [], result: p.type })
+      // A setter must never be an alias of a reviewed read.
+      if (p.setter) all.push({ wire: p.setter.procedure, owner, kind: 'setter', expected: prefix + 'set_' + p.name, receiver, parameters: [] })
+    }
+  }
+  collect(service.procedures, service.properties)
+  for (const cls of service.classes) {
+    if (service.name === 'SpaceCenter' && ['CelestialBody', 'Vessel', 'Orbit', 'ReferenceFrame'].includes(cls.name)) {
+      check(!cls.base)
+    }
+    collect(cls.methods, cls.properties, cls.name)
+    collect(cls.staticMethods, [], cls.name, true)
+  }
+  return all
+}
+
+export function argumentClass(name: string, index: number) {
+  return index === 1 || name.includes('_static_') ? 'ReferenceFrame' : name.split('_')[0]!
+}
+
+export function objectResult(name: string) {
+  switch (name) {
+    case 'Orbit_get_Body': return 'CelestialBody'
+    case 'Vessel_get_Orbit': case 'CelestialBody_get_Orbit': return 'Orbit'
+    case 'CelestialBody_get_NonRotatingReferenceFrame': return 'ReferenceFrame'
+  }
+}
+
+function expectedResult(name: string, protocol: 2 | 3) {
+  switch (name) {
+    case 'GetServices': return protocol === 2 ? 'SERVICES' : 'BYTES'
+    case 'GetStatus': return 'KRPC.ServerStatus'
+    case 'get_GameStateLoads': return 'UINT32'
+    case 'get_GameScene': return 'KRPC.GameScene'
+    case 'Vessel_get_Situation': return 'SpaceCenter.VesselSituation'
+    case 'get_Paused': case 'Vessel_get_Packed': case 'Vessel_get_Loaded': return 'BOOL'
+    case 'CelestialBody_get_Name': case 'Vessel_get_Name': return 'STRING'
+    case 'get_Bodies': return 'DICTIONARY<STRING,SpaceCenter.CelestialBody>'
+    case 'get_Vessels': return 'LIST<SpaceCenter.Vessel>'
+    case 'Orbit_static_ReferencePlaneDirection': case 'Orbit_static_ReferencePlaneNormal':
+    case 'CelestialBody_Position': case 'CelestialBody_Velocity': case 'Vessel_Position': case 'Vessel_Velocity':
+      return 'TUPLE<DOUBLE,DOUBLE,DOUBLE>'
+    case 'get_UT': case 'CelestialBody_get_EquatorialRadius': case 'CelestialBody_get_GravitationalParameter':
+    case 'Orbit_get_SemiMajorAxis': case 'Orbit_get_Eccentricity': case 'Orbit_get_Inclination':
+    case 'Orbit_get_LongitudeOfAscendingNode': case 'Orbit_get_ArgumentOfPeriapsis':
+    case 'Orbit_get_MeanAnomalyAtEpoch': case 'Orbit_get_Epoch': return 'DOUBLE'
+    default:
+      check(objectResult(name))
+      return 'SpaceCenter.' + objectResult(name) + (name === 'CelestialBody_get_Orbit' ? '?' : '')
+  }
+}
+
+function unique(rows: readonly { name: string; id: number }[]) {
+  check(new Set(rows.map(r => r.name.toLowerCase())).size === rows.length
+    && new Set(rows.map(r => r.id)).size === rows.length)
+}
+
+export function validateServices(bytes: Uint8Array, protocol: 2 | 3 = 2) {
+  let services: Service[]
+  if (protocol === 2) services = fromBinary(v2.ServicesSchema, bytes).services
+  else {
+    const reader = new BinaryReader(bytes)
+    const value = reader.bytes()
+    check(reader.pos === bytes.length)
+    services = fromBinary(v3.ServicesSchema, value).services
+  }
+  check(services.length <= 64)
+  unique(services)
+  function signature(t?: Type, depth = 0): string {
+    check(t && depth <= 1)
+    const suffix = t.nullable ? '?' : ''
+    if (t.code === Code.CLASS || t.code === Code.STRUCT || t.code === Code.ENUMERATION) {
+      const service = services.find(s => s.name === t.service)
+      check(service && service.id === t.serviceId && !t.types.length)
+      const expectedCode = ['GameScene', 'VesselSituation'].includes(t.name) ? Code.ENUMERATION
+        : t.name.startsWith('Server') ? Code.STRUCT : Code.CLASS
+      check(t.code === expectedCode)
+      const definitions = t.code === Code.CLASS ? service.classes
+        : t.code === Code.STRUCT ? service.structs : service.enumerations
+      check(definitions.some(d => d.name === t.name && d.id === t.id))
+      return t.service + '.' + t.name + suffix
+    }
+    check(!t.service && !t.name && !t.id && !t.serviceId)
+    return Code[t.code] + (t.types.length ? '<' + t.types.map(x => signature(x, depth + 1)).join(',') + '>' : '') + suffix
+  }
+
+  let total = 0
+  for (const service of services) {
+    const methods = members(service)
+    total += methods.length
+    check(total <= 8192)
+    if (service.name !== 'KRPC' && service.name !== 'SpaceCenter') continue
+    unique([...service.classes, ...service.structs, ...service.enumerations])
+    const core = service.name === 'KRPC'
+    const enumeration = service.enumerations.find(e => e.name === (core ? 'GameScene' : 'VesselSituation'))
+    const labels = core ? ['SpaceCenter', 'Flight', 'TrackingStation', 'EditorVAB', 'EditorSPH', 'MissionBuilder',
+      'AstronautComplex', 'MissionControl', 'ResearchAndDevelopment', 'Administration']
+      : ['PreLaunch', 'Orbiting', 'SubOrbital', 'Escaping', 'Flying', 'Landed', 'Splashed', 'Docked']
+    check(enumeration?.values.length === labels.length
+      && labels.every((name, value) => enumeration.values.some(e => e.name === name && e.value === value)))
+    if (core) {
+      const fields = service.structs.find(s => s.name === 'ServerStatus')?.fields
+      check(fields?.length === 4 && fields[0]?.name === 'Version' && signature(fields[0].type) === 'STRING'
+        && fields[1]?.name === 'ProtocolVersion' && signature(fields[1].type) === 'UINT32'
+        && fields[2]?.name === 'Settings' && signature(fields[2].type) === 'KRPC.ServerSettings'
+        && fields[3]?.name === 'Statistics' && signature(fields[3].type) === 'KRPC.ServerStatistics')
+    }
+    for (const [name, arity] of Object.entries(procedures[service.name])) {
+      const key = (n: string) => (name === 'GetServices' ? n : n.replaceAll('_', '')).toLowerCase()
+      const matches = methods.filter(m => m.wire === name || key(m.expected) === key(name))
+      const m = matches[0]
+      check(matches.length === 1 && m?.wire === name && m.expected === name)
+      if (protocol === 3) {
+        const owner = arity ? name.split('_')[0] : undefined
+        const kind = name.includes('get_') ? 'getter' : name.includes('_static_') ? 'static' : 'method'
+        check(m.owner === owner && m.kind === kind)
+      }
+      const offset = m.receiver ? 1 : 0
+      check((!m.receiver || m.receiver === argumentClass(name, 0)) && offset + m.parameters.length === arity
+        && m.parameters.every((p, i) => !p.hasDefaultValue && !p.defaultValueIsNull && !p.defaultValue.length
+          && signature(p.type) === 'SpaceCenter.' + argumentClass(name, i + offset))
+        && signature(m.result) === expectedResult(name, protocol))
+    }
+  }
+  check(Object.keys(procedures).every(name => services.some(s => s.name === name)))
+}
