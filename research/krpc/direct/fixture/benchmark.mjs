@@ -1,36 +1,22 @@
 // Synthetic only. Start from research/krpc after building the fixture.
 // All output is aggregate. Neither endpoint nor RPC names come from input.
 import assert from 'node:assert/strict'
-import { spawn, execFileSync } from 'node:child_process'
-import { once } from 'node:events'
-import { existsSync, readFileSync } from 'node:fs'
-import { chromium, expect } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { expect } from '@playwright/test'
+import { diagnostics, fixture, launch, stop } from './runtime.mjs'
 
-const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
-  ?? (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined)
 const ticks = process.platform === 'linux' ? Number(execFileSync('getconf', ['CLK_TCK'])) : undefined
 const report = data => console.log(JSON.stringify(data))
 const sizes = process.argv.includes('--mixed-only') ? [200] : process.argv.slice(2).map(Number)
-assert(sizes.every(n => [1, 50, 200, 500].includes(n)))
-const browser = await chromium.launch({ executablePath })
+assert(sizes.every(n => [1, 50, 200, 500, 1000, 1001].includes(n)))
+const browser = await launch()
 report({ browser: browser.version(), platform: process.platform, node: process.version })
 
-function server(command, args, cwd, ready) {
-  const child = spawn(command, args, { cwd, stdio: ['ignore', 'pipe', 'inherit'] })
-  child.ready = new Promise((resolve, reject) => {
-    child.stdout.on('data', data => { if (data.toString().includes(ready)) resolve() })
-    child.on('error', reject)
-    child.on('exit', () => reject(new Error('Local fixture unavailable')))
-  })
-  return child
-}
-
-async function stop(child) {
-  if (child.pid && child.exitCode === null && child.signalCode === null) {
-    const done = once(child, 'exit')
-    child.kill()
-    await done
-  }
+const system = await browser.newBrowserCDPSession()
+async function browserTimes() {
+  const { processInfo } = await system.send('SystemInfo.getProcessInfo')
+  return new Map(processInfo.map(p => [p.id, p.cpuTime]))
 }
 
 function resources(child) {
@@ -40,37 +26,51 @@ function resources(child) {
   return { cpuMs: (Number(fields[13]) + Number(fields[14])) * 1000 / ticks, rssKiB: Number(rss[1]) }
 }
 
-async function measure(n) {
-  const core = server('dotnet', ['bin/p2/Stock.dll', '--vessels', String(n)], 'direct/fixture', 'Synthetic 17')
+async function measure(n, protocol) {
+  const core = fixture(protocol, n)
   const page = await browser.newPage()
   const at = id => page.locator('#' + id)
   try {
     await core.ready
     await page.goto('http://127.0.0.1:4179/')
-    await expect(at('target')).toHaveText('Synthetic fixture · ws://127.0.0.1:50011/')
+    await expect(at('target')).toHaveText('ws://127.0.0.1:50011/')
+    await expect(at('source')).toHaveText('Synthetic fixture')
+    await at('version').selectOption(String(protocol))
+    if (n === 1001) {
+      await at('connect').click()
+      await expect(at('state')).toContainText('oversized inventory', { timeout: 35000 })
+      await expect(at('vessels')).toBeEmpty()
+      await expect.poll(() => page.workers().length).toBe(0)
+      report({ protocol, n, refused: true })
+      return
+    }
     const cdp = await page.context().newCDPSession(page)
     async function memory(stage) {
       await cdp.send('HeapProfiler.collectGarbage')
       const heap = await cdp.send('Runtime.getHeapUsage')
-      report({ n, stage, pageHeap: heap.usedSize, ...resources(core) })
+      report({ protocol, n, stage, pageHeap: heap.usedSize, ...resources(core) })
     }
     for (let i = 0; i <= 3; i++) {
       await at('connect').click()
-      await expect(at('stats')).toContainText(n + ' vessels · Connect', { timeout: 35000 })
+      await expect(at('state')).toHaveText('Connected · idle', { timeout: 35000 })
       await expect(at('mode')).toHaveValue('inventory')
-      await expect(at('vessels').locator('span')).toHaveCount(n)
-      report({ n, discovery: i, stats: await at('stats').textContent() })
+      await expect(at('vessels').locator('article')).toHaveCount(Math.min(25, n))
+      const stats = JSON.parse(await at('stats').getAttribute('data-discovery'))
+      assert.equal(stats.protocol, protocol)
+      assert.equal(stats.calls, 207 + 6 * n)
+      report({ protocol, n, discovery: i, ...stats })
       if (i !== 3) await at('disconnect').click()
     }
 
-    async function run(mode, count = 0, cadence = 0) {
+    async function run(mode, count = 0, cadence = 0, tracked = 0) {
       await at('mode').selectOption(mode)
       if (['mixed', 'detailed', 'analysis'].includes(mode)) await at('size').fill(String(count))
       if (['mixed', 'background'].includes(mode)) {
-        await at('tracks').fill(String(mode === 'mixed' ? 50 : count))
+        await at('tracks').fill(String(mode === 'mixed' ? tracked : count))
         if (cadence) await at('delay').selectOption(String(cadence))
       }
       await at('duration').selectOption(cadence ? 'cadence' : 'burst')
+      const cpu = await browserTimes()
       const start = performance.now()
       const before = resources(core)
       await at('run').click()
@@ -80,33 +80,34 @@ async function measure(n) {
       const result = await at('metrics').getAttribute('data-summary')
       if (!result) throw new Error(await at('state').textContent())
       const summary = JSON.parse(result)
-      report({ n, mode, count, cadence, elapsedMs, serverMs: ticks && end.cpuMs - before.cpuMs, ...summary })
+      const browserMs = [...await browserTimes()].reduce((ms, [pid, seconds]) =>
+        ms + (seconds - (cpu.get(pid) ?? seconds)) * 1000, 0)
+      report({ protocol, n, mode, count, tracked, cadence, browserMs, elapsedMs, serverMs: ticks && end.cpuMs - before.cpuMs, ...summary })
       assert.equal((summary.background ?? summary.primary).n, cadence ? 4 : 10)
       for (const [channel, row] of Object.entries(summary)) {
-        assert(row.peak <= 16)
+        assert(row.peak <= 16 && row.n === row.accepted + row.rejected && row.timeout === 0)
+        if (!row.rejected) {
+          const expected = channel === 'background' ? 14 + 4 * (tracked || count) : mode === 'clock' ? 7 : 46 + 19 * count
+          assert.equal(row.calls, expected)
+        }
         const delay = !cadence ? 100 : channel === 'background' ? cadence * 1000 : 1000
         assert(row.cadence >= delay, 'No reads before the configured delay')
       }
     }
     await memory('before')
-    if (process.argv.includes('--mixed-only')) {
-      await run('mixed', 5, 5)
-      return
-    }
-    await run('clock')
-    await run('bodies')
-    const counts = [1, 5, 10, 25, 50, 100, 200].filter(count => count <= n)
-    // The full group sweep is on the reference inventory. Other sizes
-    // isolate inventory overhead, then test representative loads.
-    for (const count of counts) {
-      if (n !== 200 && ![1, 5, 10, 50, 100].includes(count)) continue
-      await run('background', count)
-      if (count <= 10 || n === 200 && count <= 50) await run('detailed', count)
-      if (count <= 10 || n === 200 && count <= 25) await run('analysis', count)
+    if (!process.argv.includes('--mixed-only') && n <= 500) {
+      await run('clock')
+      await run('bodies')
+      const groups = n === 200
+        ? { detailed: [1, 3, 5, 10, 25, 50], analysis: [1, 3, 5, 10, 25], background: [1, 10, 25, 50, 100, 200] }
+        : { detailed: [1, 10], analysis: [1, 10], background: [1, 10, 50] }
+      for (const [mode, counts] of Object.entries(groups)) {
+        for (const count of counts) if (count <= n) await run(mode, count)
+      }
+      if (n === 200) for (const seconds of [2, 5, 10]) await run('background', 50, seconds)
     }
     if (n === 200) {
-      for (const seconds of [2, 5, 10]) await run('background', 50, seconds)
-      await run('mixed', 5, 5)
+      for (const [count, tracked] of [[1, 10], [3, 3], [5, 50]]) await run('mixed', count, 2, tracked)
     }
     await memory('after')
     await at('disconnect').click()
@@ -119,10 +120,12 @@ async function measure(n) {
   }
 }
 
-const app = server(process.execPath, ['serve.mjs', '--provider'], '.', '127.0.0.1:4179')
+const app = diagnostics()
 try {
   await app.ready
-  for (const n of sizes.length ? sizes : [1, 50, 200, 500]) await measure(n)
+  for (const n of sizes.length ? sizes : [1, 50, 200, 500, 1000, 1001]) {
+    for (const protocol of [2, 3]) await measure(n, protocol)
+  }
 } finally {
   await stop(app)
   await browser.close()
