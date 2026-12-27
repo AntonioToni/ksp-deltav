@@ -1,0 +1,43 @@
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { existsSync } from 'node:fs'
+import { chromium } from '@playwright/test'
+
+export const launch = () => chromium.launch({
+  executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH
+    ?? (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
+})
+
+function server(command, args, cwd, ready) {
+  const child = spawn(command, args, { cwd, stdio: ['ignore', 'pipe', 'inherit'] })
+  child.prompts = 0
+  child.ready = new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error('Local fixture startup timed out')), 20000)
+    child.stdout.on('data', data => {
+      const line = data.toString()
+      if (line.includes('Approval requested')) child.prompts++
+      if (line.includes(ready)) {
+        clearTimeout(timeout)
+        resolve()
+      }
+    })
+    child.on('error', reject)
+    child.on('exit', () => {
+      clearTimeout(timeout)
+      reject(new Error('Local fixture unavailable'))
+    })
+  })
+  return child
+}
+
+export const diagnostics = () => server(process.execPath, ['serve.mjs', '--provider'], '.', '127.0.0.1:4179')
+export const fixture = (protocol, count, ...flags) => server('dotnet',
+  ['bin/p' + protocol + '/Stock.dll', '--vessels', String(count), ...flags], 'direct/fixture', 'Synthetic 17')
+
+export async function stop(child) {
+  if (child.pid && child.exitCode === null && child.signalCode === null) {
+    const done = once(child, 'exit')
+    child.kill()
+    await done
+  }
+}

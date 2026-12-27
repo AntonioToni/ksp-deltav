@@ -10,7 +10,7 @@ type Pending<T> = { resolve: (value: T) => void; reject: (error: Error) => void 
 /** Isolate SDK discovery and protocol processing in a fresh dedicated worker.
  * The local build fixes its target independently. Neither plans nor messages
  * carry URLs, procedure names, server errors or client credentials. */
-export function createDirectProvider(fixture = false, overrides: Partial<ObservationLimits> = {}, protocol: 2 | 3 = 2): TelemetryProvider {
+export function createDirectProvider(fixture = false, overrides: Partial<ObservationLimits> = {}, protocol: 2 | 3 = 2): TelemetryProvider & { whenClosed(): Promise<void> } {
   if (protocol !== 2 && protocol !== 3) throw new RangeError('Unsupported protocol')
   const maximum = fixture ? fixtureLimits : gameLimits
   const limits = Object.freeze({ ...maximum, ...overrides })
@@ -18,6 +18,7 @@ export function createDirectProvider(fixture = false, overrides: Partial<Observa
     const n = limits[mode]
     if (!Number.isSafeInteger(n) || n < 1 || n > maximum[mode]) throw new RangeError('Invalid observation limit')
   }
+  let closing = Promise.resolve()
   let worker: Worker | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let loss: ((reason: ConnectionLoss) => void) | undefined
@@ -35,11 +36,14 @@ export function createDirectProvider(fixture = false, overrides: Partial<Observa
     reading?.reject(new Error('Stopped'))
     reading = opening = undefined
     if (!old) return
+    let closed: () => void
+    closing = new Promise<void>(resolve => { closed = resolve })
     const limit = setTimeout(finish, 1250)
     function finish() {
       clearTimeout(limit)
       old!.onmessage = old!.onerror = null
       old!.terminate()
+      closed()
     }
     old.onerror = finish
     old.onmessage = ({ data }: MessageEvent<Reply>) => { if (data.kind === 'closed') finish() }
@@ -73,6 +77,7 @@ export function createDirectProvider(fixture = false, overrides: Partial<Observa
   }
 
   return {
+    whenClosed: () => closing,
     observeBatch: (mode, ids) => request(ids, mode),
     cancelBatch: () => { if (reading) worker?.postMessage({ kind: 'cancel' } satisfies Request) },
     id: protocol === 2 ? 'krpc-0.8.0' : 'krpc-0.9.0', source: fixture ? 'synthetic' : 'game', disconnect, observeGroup,

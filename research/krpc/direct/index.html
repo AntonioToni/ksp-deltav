@@ -7,24 +7,34 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body><main>
-  <header><span>KSP Mission Planner &nbsp; / &nbsp; Local diagnostics</span><h1>kRPC verification</h1></header>
+  <header>
+    <div><div class="brand"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+      <circle cx="16" cy="16" r="7" fill="currentColor"/>
+      <ellipse cx="16" cy="16" rx="16" ry="6" transform="rotate(-35 16 16)" stroke="currentColor" fill="none" stroke-width="1.5"/>
+      <circle cx="24" cy="5" r="2.5" fill="currentColor"/>
+    </svg>KSP Mission Planner <span>/</span> Local diagnostics</div>
+    <h1>kRPC verification</h1></div>
+    <strong id="state" role="status">Disconnected</strong>
+  </header>
   <section aria-label="Connection">
-    <label>Server <select id="version"><option value="2">0.8.0 · Protocol 2</option><option value="3">0.9.0 · Protocol 3</option></select></label>
-    <strong id="target"></strong>
-    <p>The planner only requests telemetry. kRPC does not limit approved clients to read-only access.</p>
-    <details open><summary>Before connecting</summary>
+    <div class="row">
+      <label>Server version <select id="version"><option value="2">0.8.0 · Protocol 2</option><option value="3">0.9.0 · Protocol 3</option></select></label>
+      <div class="grow"><small id="source"></small><strong id="target"></strong></div>
+      <div class="actions"><button id="connect">Connect</button><button id="disconnect" disabled>Disconnect</button></div>
+    </div>
+    <p class="notice">The planner only requests telemetry. kRPC does not limit approved clients to read-only access.</p>
+    <details><summary>Setup and permissions</summary>
       <ol>
-        <li>Use a disposable Stock save in flight. Bind only the WebSocket listener to 127.0.0.1 and turn off automatic acceptance.</li>
-        <li>Allow only <code id="origin"></code>. Verify the local listener and close untrusted tabs. Another process can impersonate the server.</li>
-        <li>Approve <b>KSP Mission Planner</b> once in KSP. Reject unsolicited requests. Disconnect and stop the listener when finished.</li>
+        <li>Use a disposable Stock save in flight. Bind only the WebSocket listener to 127.0.0.1. Disable automatic startup and acceptance.</li>
+        <li>Replace localhost in Origins with <code id="origin"></code>. Verify the local listener and close untrusted tabs. Another process can impersonate the server.</li>
+        <li>Choose the installed release. Approve <b>KSP Mission Planner</b> once in KSP. Reject unsolicited requests. Disconnect and stop the listener when finished.</li>
       </ol>
     </details>
-    <div class="row"><button id="connect">Connect</button><button id="disconnect" disabled>Disconnect</button>
-      <strong id="state" role="status">Disconnected</strong></div>
-    <div id="stats"></div>
+    <dl id="stats" class="grid"></dl>
+    <details id="hierarchy" hidden><summary>Body hierarchy at discovery</summary><pre id="bodies"></pre></details>
   </section>
   <section id="controls" hidden>
-    <h2>Observation</h2>
+    <div class="heading"><h2>Observation</h2><span id="progress" role="status"></span></div>
     <div class="row">
       <label>Mode <select id="mode">
         <option value="inventory">Inventory only</option>
@@ -35,42 +45,53 @@
         <option value="analysis">Coherent analysis check</option>
         <option value="mixed">Detailed + background</option>
       </select></label>
-      <label id="interval" hidden>Background delay <select id="delay">
-        <option value="2">2 seconds</option><option value="5" selected>5 seconds</option><option value="10">10 seconds</option>
-      </select></label>
-    </div>
-    <div class="row">
       <label id="detailGroup" hidden>Select first <input type="number" id="size" min="0" value="0"></label>
       <label id="mapGroup" hidden>Track first <input type="number" id="tracks" min="0" value="0"></label>
-    </div>
-    <details id="selection"><summary id="count">Vessel inventory</summary>
-      <p>State at discovery. Reconnect to refresh. Choose rows or enter group sizes above.</p>
-      <div id="vessels"></div>
-    </details>
-    <p id="limits"></p>
-    <div class="row">
+      <label id="interval" hidden>Background delay <select id="delay">
+        <option value="2" selected>2 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option>
+      </select></label>
       <label>Run length <select id="duration">
         <option value="0">Until stopped</option><option value="30">30 seconds</option>
         <option value="60" selected>60 seconds</option>
       </select></label>
-      <button id="run">Start benchmark</button><button id="stop" disabled>Stop</button>
+      <div class="actions"><button id="run">Start benchmark</button><button id="stop" disabled>Stop</button></div>
     </div>
-    <div id="progress" role="status"></div>
-    <pre id="metrics" hidden></pre>
-    <div id="map" hidden>
-      <h2>Background positions · display only</h2>
-      <div id="mapAge"></div>
-      <pre id="markers"></pre>
-    </div>
-    <p id="clock"></p><div id="age"></div>
-    <div id="positions" hidden>
-      <h2>Non-rotating frame</h2>
-      <p id="frame"></p>
-      <p>Diagnostic conversion only. Real-game accuracy is pending. Residuals compare bodies with modeled motion and vessels with their parent-frame measurements.</p>
-      <pre id="vectors"></pre>
-    </div>
-    <details><summary>Body hierarchy at discovery</summary><pre id="bodies"></pre></details>
+    <p id="limits"></p>
+    <details id="selection"><summary id="count">Vessel inventory</summary>
+      <p>State at discovery. Reconnect to refresh. Choose rows or enter group sizes above.</p>
+      <div id="pager" class="actions" hidden><button id="prev">Previous</button><span id="range" role="status"></span><button id="next">Next</button></div>
+      <div id="vessels"></div>
+    </details>
   </section>
-  <footer>Local memory only. Measurements clear on disconnect. Keep names and coordinates private.</footer>
+  <div class="results">
+    <div>
+      <section id="primary" hidden>
+        <div class="heading"><h2 id="purpose">Primary</h2><strong id="quality"></strong></div>
+        <div id="clock"></div><div id="age"></div>
+        <div id="positions" hidden>
+          <div id="orbits"></div>
+          <details id="advanced"><summary>Frame, vectors and residuals</summary>
+            <p id="frame"></p>
+            <p>Diagnostic conversion. Residuals compare bodies with modeled motion and vessels with their parent-frame measurements.</p>
+            <pre id="vectors"></pre>
+          </details>
+        </div>
+      </section>
+      <section id="map" hidden>
+        <div class="heading"><h2>Background positions</h2><strong>Display only</strong></div>
+        <div id="mapAge"></div>
+        <details><summary>Tracked vessels and raw positions</summary><pre id="markers"></pre></details>
+      </section>
+    </div>
+    <section id="report" hidden>
+      <div class="heading"><h2>Benchmark</h2><span id="elapsed"></span></div>
+      <p id="context"></p>
+      <div id="metrics"></div>
+      <p>Intervals include processing. Ages start at request. Percentiles use up to 120 recent reads per channel.</p>
+      <button id="copy">Copy benchmark summary</button>
+      <span id="copied" role="status"></span>
+    </section>
+  </div>
+  <footer>Local memory only. Disconnect clears readings. Keep names and coordinates private.</footer>
 </main><script type="module" src="/diagnostics.js"></script></body>
 </html>

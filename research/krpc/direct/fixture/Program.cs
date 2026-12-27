@@ -15,14 +15,19 @@ SpaceCenter.Populate(count);
 #if PROTOCOL3
 Configuration.RegisterProtocol(new KRPC.Server.WebSockets.Protocol());
 using var core = new Core(new KRPC.Settings.SettingsStore(new Configuration()));
+var settings = core.Configuration;
 const string version = "0.9.0";
 #else
 var core = Core.Instance;
+var settings = Configuration.Instance;
 const string version = "0.8.0";
 #endif
+settings.AutoAcceptConnections = false;
+settings.AutoStartServers = false;
 core.Version = args.Contains("--wrong-version") ? "0.7.0" : version;
 CallContext.GameScene = GameScene.Flight;
-CallContext.IsPaused = () => true;
+SpaceCenter.Skew = args.Contains("--skew");
+CallContext.IsPaused = () => !SpaceCenter.Skew;
 var origin = args.Contains("--https") ? "https://127.0.0.1:4180" : "http://127.0.0.1:4179";
 #if PROTOCOL3
 var config = new Configuration.Server(new KRPC.Server.WebSockets.Protocol());
@@ -36,6 +41,7 @@ var server = new Server(Guid.NewGuid(), Protocol.ProtocolBuffersOverWebsockets, 
 #endif
 core.Add(server);
 core.OnClientRequestingConnection += (_, e) => {
+    Console.WriteLine("Approval requested");
     if (args.Contains("--deny")) e.Request.Deny();
     else e.Request.Allow();
 };
@@ -55,7 +61,9 @@ public record Vec(double x, double y, double z) {
 
 [KRPCService]
 public static class SpaceCenter {
-    [KRPCProperty] public static double UT => -0.25;
+    internal static bool Skew;
+    static int clock;
+    [KRPCProperty] public static double UT => -0.25 + (Skew ? 4 * clock++ : 0);
     [KRPCProperty] public static IDictionary<string, CelestialBody> Bodies { get; } =
         JsonDocument.Parse(File.ReadAllText("stock.json")).RootElement.EnumerateArray()
             .Select(row => new CelestialBody(row)).ToDictionary(b => b.Name);
@@ -105,13 +113,23 @@ public enum VesselSituation { PreLaunch, Orbiting, SubOrbital, Escaping, Flying,
 
 [KRPCClass(Service = "SpaceCenter")]
 public class Vessel(int index) {
-    [KRPCProperty] public string Name => index <= 2 ? "Twin" : index == 3 ? "" : $"Test {index}";
+    [KRPCProperty] public string Name => index <= 3 ? "Twin" : index == 4 ? "" : $"Test {index}";
     [KRPCProperty] public bool Loaded => index == 1;
     [KRPCProperty] public bool Packed => !Loaded;
     [KRPCProperty] public VesselSituation Situation => VesselSituation.Orbiting;
-    [KRPCProperty] public Orbit Orbit { get; } = new("Mun", default);
+    [KRPCProperty] public Orbit Orbit { get; } = new(index switch {
+        2 => "Kerbin", 3 => "Minmus", _ => "Mun"
+    }, default);
+    Vec Offset => index switch {
+        1 => new(300000, 0, 0), 2 => new(700000, 0, 0), 3 => new(100000, 0, 0),
+        _ => new(250000, index*1000, 0)
+    };
+    Vec Speed => index switch {
+        1 => new(0, 465.970, 0), 2 => new(0, 2246.139, 0),
+        3 => new(0, 132.883 * Math.Sqrt(3) / 2, 132.883 / 2), _ => new(0, 510, 0)
+    };
     [KRPCMethod] public Vector Position(ReferenceFrame frame) =>
-        (Orbit.Body.P + new Vec(250000, index*1000, 0)).Relative(frame.Origin.P);
+        (Orbit.Body.P + Offset).Relative(frame.Origin.P);
     [KRPCMethod] public Vector Velocity(ReferenceFrame frame) =>
-        (Orbit.Body.V + new Vec(0,510,0)).Relative(frame.Origin.V);
+        (Orbit.Body.V + Speed).Relative(frame.Origin.V);
 }
