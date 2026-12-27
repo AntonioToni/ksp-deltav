@@ -145,11 +145,13 @@ Display precision never sets the authoritative UT.
 
 A [TelemetryProvider](../src/telemetry/provider.ts) discovers an inventory
 on explicit connection, reports loss, reads UT and optional positions for
-bodies and one selected vessel, and releases resources on disconnect.
+bodies and up to five explicitly selected vessels, and releases resources
+on disconnect. Single-vessel providers retain their original contract.
 The [in-memory owner](../src/telemetry/session.ts) accepts one outstanding
-read. It starts disconnected, passes through connecting and waits for the
-first sample. Call `read()` at use time. There is no polling, automatic
-reconnection, global subscription or application startup work.
+read. It starts disconnected, accepts approval and verification progress,
+then waits for the first sample. Call `read()` at use time. Only the local
+diagnostic page schedules reads. The owner has no automatic reconnection,
+global subscription or application startup work.
 
 Each reading carries the provider and source, a unique connection token,
 the provider's game session and confirmed system key. Handles belong to
@@ -184,9 +186,13 @@ pass `createMockProvider().provider` to `createTelemetry` with an injected
 elapsed clock. Connect, start `observe()`, call `mock.pending.deliver(utS)`
 or `fail()`, then await the read. All mock observations are synthetic.
 
-PR 14 owns the direct provider, authorization, read allowlist and real-game
-identity, timing and frame validation. PR 15 integrates validated data
-into Signals. PRs 17–19 own campaign storage, standalone editing and
+The [direct provider](design/PR14_DIRECT_KRPC_PROVIDER.md) uses the
+existing owner with a dedicated worker and a pinned kRPC client in the
+isolated local package. It checks Stock hierarchy, physical evidence,
+flight load count, selected handles and common-frame UT brackets. Its
+coordinate mapping remains diagnostic pending real-game validation.
+PR 15 may integrate validated data into Signals. PRs 17–19 own
+campaign storage, standalone editing and
 explicit cross-workspace inspection. PR 20 owns live countdowns and
 user-directed recovery. None of these integrations ships here.
 
@@ -553,11 +559,10 @@ with versioned campaign JSON only, in-app countdowns and no background alarms.
 
 The maintainer approved direct local browser-to-kRPC WebSockets as the
 primary v2.0.0 transport and accepted that kRPC cannot enforce read-only
-client permissions. PR 14 implements the direct provider. See the
-[feasibility report](research/KRPC_DIRECT_FEASIBILITY.md) for the evidence
-and remaining activation requirements. The prototype stays isolated from
-the production and preview CSPs. PRs 03–09, 12–13 and other independent work
-can proceed while real-game testing is pending.
+client permissions. The [feasibility report](research/KRPC_DIRECT_FEASIBILITY.md)
+and [PR 14 validation record](design/PR14_DIRECT_KRPC_PROVIDER.md) separate
+released-core and browser evidence from pending game checks. The local
+diagnostic entry remains outside production and preview bundles and CSPs.
 
 1. Establish supported server/client versions, protocol, prerequisites and
    licensing. Test HTTPS to loopback in Chrome, Edge and Firefox, documenting

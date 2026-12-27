@@ -1,0 +1,17 @@
+:root { color-scheme:dark; background:#0b131b; color:#e4edf4; font:16px/1.5 system-ui; font-variant-numeric:tabular-nums }
+main { max-width:58rem; margin:auto; padding:1rem }
+section { margin-bottom:1rem; background:#142230; padding:1.2rem; border-radius:.6rem; overflow-wrap:anywhere }
+header span,footer,#stats,#age { color:#b5c7d7; font-size:.9rem }
+h1,h2 { margin:.25rem 0 1rem; font-size:1.6rem }
+h2 { font-size:1.2rem }
+#target,code,#state,#clock { color:#86dbec }
+#clock { font-size:1.2rem; margin-bottom:0 }
+.row { display:flex; flex-wrap:wrap; align-items:center; gap:.75rem; margin:.75rem 0 }
+button,summary,label { cursor:pointer; padding:.55rem 0 }
+button { font:inherit; border:1px solid #6c8499; padding:.55rem 1rem; border-radius:.4rem; background:#1b3245 }
+#connect:enabled { color:#081827; background:#86ceff }
+button:disabled { cursor:default; opacity:.65 }
+input { accent-color:#86ceff; width:1.1rem; height:1.1rem; vertical-align:middle }
+label { display:block }
+#vessels { max-height:16rem; overflow:auto }
+pre { white-space:pre-wrap; padding:1rem; background:#0e1924; font-size:.9rem }

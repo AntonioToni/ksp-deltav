@@ -1,0 +1,62 @@
+import { connect, type Connection } from '@krpc-org/krpc'
+import { clientName, InvalidTelemetry, requireTelemetry } from '../../../src/telemetry/krpc/policy'
+import type { ConnectionLoss } from '../../../src/telemetry/provider'
+import type { Reply, Request } from '../../../src/telemetry/krpc/provider'
+import { discover, observe } from './flight'
+import { guardWorkerSocket } from './wire'
+
+declare const FIXTURE: boolean
+const reply = (data: Reply) => self.postMessage(data)
+let connection: Connection | undefined
+let catalog: Awaited<ReturnType<typeof discover>> | undefined
+let previous: number | undefined
+let closing = false
+let busy = false
+
+async function close() {
+  if (closing) return
+  closing = true
+  try {
+    await connection?.close()
+  } finally {
+    socket.close()
+    reply({ kind: 'closed' })
+  }
+}
+
+function fail(reason: ConnectionLoss) {
+  if (closing) return
+  reply({ kind: 'failure', reason })
+  void close()
+}
+
+const socket = guardWorkerSocket(FIXTURE, phase => reply({ kind: 'progress', phase }), fail)
+self.addEventListener('securitypolicyviolation', () => fail('refused'))
+self.onmessage = async ({ data }: MessageEvent<Request>) => {
+  if (closing) return
+  if (data.kind === 'close') return close()
+  if (busy) return fail('invalid')
+  busy = true
+  try {
+    if (data.kind === 'open' && !connection) {
+      // A server restart between page load and Connect must never switch targets.
+      requireTelemetry(data.fixture === FIXTURE, 'refused')
+      const start = performance.now()
+      connection = await connect({ address: '127.0.0.1', port: FIXTURE ? 50011 : 50001,
+        name: clientName, handshakeTimeout: 25000 })
+      if (closing) return connection.close()
+      catalog = await discover(connection, start, socket.count)
+      if (!closing) reply({ kind: 'inventory', inventory: catalog.inventory })
+    } else {
+      requireTelemetry(connection && catalog && data.kind === 'observe'
+        && (data.ids === null || Array.isArray(data.ids)))
+      const sample = await observe(connection, catalog, data.ids, previous)
+      previous = sample.utS
+      if (!closing) reply({ kind: 'sample', sample })
+    }
+  } catch (error) {
+    fail(error instanceof InvalidTelemetry ? error.reason : 'provider-error')
+  } finally {
+    busy = false
+  }
+}

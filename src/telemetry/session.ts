@@ -1,9 +1,9 @@
 import type { Vector3 } from '../types/orbital'
 import { isUniversalTime } from '../utils/gameTime'
-import type { ConnectionLoss, Inventory, Observation, Position, TelemetryProvider } from './provider'
+import { maxSelectedVessels, type ConnectionLoss, type ConnectionPhase, type Inventory, type Observation, type Position, type TelemetryProvider } from './provider'
 
-type Failure = Exclude<ConnectionLoss, 'disconnected'> | 'invalid' | 'incompatible' | 'ut-reversed'
-type Inactive = { status: 'disconnected' | 'connecting' } | { status: 'unavailable'; reason: Failure }
+type Failure = Exclude<ConnectionLoss, 'disconnected'>
+type Inactive = { status: 'disconnected' | 'connecting' | ConnectionPhase } | { status: 'unavailable'; reason: Failure }
 
 interface Session extends Inventory {
   readonly providerId: string
@@ -24,16 +24,24 @@ function finite(vector: Readonly<Vector3>) {
   return [vector.x, vector.y, vector.z].every(Number.isFinite)
 }
 
-function validPositions({ positions }: Observation, session: Session, selected: string | null) {
-  if (!positions) return true
-  const { frame, bodies, vessel } = positions
+function validPositions({ positions }: Observation, session: Session, selected: readonly string[] | null) {
+  if (!positions) return selected === null
+  const { frame, bodies, vessel, vessels } = positions
   const known = (id: string) => session.bodies.some(body => body.id === id)
-  const valid = ({ positionM, velocityMps }: Position) => finite(positionM)
+  if (session.source === 'game' && (frame.rotating || frame.handedness !== 'right' || !frame.basis
+    || !session.bodies.some(b => b.id === frame.originBodyId && b.parentId === null))) return false
+  const valid = ({ positionM, velocityMps, state, parentFrame }: Position) => finite(positionM)
+    && (!state || known(state.parentId))
+    && (!parentFrame || finite(parentFrame.positionM) && finite(parentFrame.velocityMps))
     && (velocityMps === undefined || session.capabilities.velocity && finite(velocityMps))
   return known(frame.originBodyId) && frame.orientation.trim() !== '' && typeof frame.rotating === 'boolean'
     && (frame.handedness === 'left' || frame.handedness === 'right')
     && uniqueIds(bodies) && bodies.every(body => known(body.id) && valid(body))
-    && (!vessel || vessel.id === selected && valid(vessel))
+    && (!vessel || selected?.length === 1 && vessel.id === selected[0] && valid(vessel))
+    && (vessels ? selected !== null && vessels.length === selected.length
+      && vessels.every((entry, i) => entry.id === selected[i] && valid(entry))
+      : selected === null || selected.length === 1 && !!vessel)
+    && (selected === null || !session.capabilities.bodyPosition || bodies.length === session.bodies.length)
 }
 
 /** Pull one bounded sample at a time. Only read() exposes the current payload. */
@@ -41,13 +49,13 @@ export function createTelemetry(provider: TelemetryProvider, systemId: string, s
   if (!Number.isFinite(staleAfterMs) || staleAfterMs <= 0) throw new RangeError('Expected a positive freshness interval.')
   let state: Inactive | { status: 'connected'; session: Session } = { status: 'disconnected' }
   let connection: symbol | undefined
-  let selected: string | null = null
+  let selected: readonly string[] | null = null
   let sequence = 0
   let pending = false
   let previousUT: number | undefined
   let latest: { observation: Observation; startedMs: number; sequence: number } | undefined
 
-  function stop(reason: ConnectionLoss | Failure) {
+  function stop(reason: ConnectionLoss) {
     const active = connection !== undefined
     connection = undefined
     selected = null
@@ -66,6 +74,8 @@ export function createTelemetry(provider: TelemetryProvider, systemId: string, s
     try {
       const inventory = await provider.connect(reason => {
         if (connection === connectionId) stop(reason)
+      }, status => {
+        if (connection === connectionId && state.status !== 'connected') state = { status }
       })
       if (connection !== connectionId) return
       if (!systemId.trim() || inventory.systemId !== systemId) return stop('incompatible')
@@ -77,12 +87,18 @@ export function createTelemetry(provider: TelemetryProvider, systemId: string, s
     }
   }
 
-  function selectVessel(id: string | null) {
+  function selectVessels(ids: readonly string[] | null) {
     if (state.status !== 'connected') return false
     const { capabilities, vessels } = state.session
-    if (id !== null && (!capabilities.vesselPosition || !vessels.some(vessel => vessel.id === id))) return false
-    if (selected !== id) {
-      selected = id
+    if (ids !== null && (
+      ids.length > Math.min(maxSelectedVessels, capabilities.maxVessels ?? 1)
+      || (ids.length !== 1 && !provider.observeGroup)
+      || (ids.length === 0 ? !capabilities.bodyPosition : !capabilities.vesselPosition)
+      || new Set(ids).size !== ids.length
+      || ids.some(id => !vessels.some(vessel => vessel.id === id))
+    )) return false
+    if (selected?.length !== ids?.length || ids?.some((id, i) => id !== selected?.[i])) {
+      selected = ids && [...ids]
       sequence++ // Even A → B → A invalidates an in-flight reply for A.
       latest = undefined
     }
@@ -96,7 +112,9 @@ export function createTelemetry(provider: TelemetryProvider, systemId: string, s
     const startedMs = now()
     pending = true
     try {
-      const observation = await provider.observe(selected)
+      const observation = selected && provider.observeGroup
+        ? await provider.observeGroup(selected)
+        : await provider.observe(selected?.[0] ?? null)
       if (connection !== session.connectionId || request !== sequence) return
       if (observation.sessionId !== session.sessionId) return stop('session-changed')
       if (observation.systemId !== systemId) return stop('incompatible')
@@ -124,7 +142,8 @@ export function createTelemetry(provider: TelemetryProvider, systemId: string, s
   }
 
   return {
-    connect, selectVessel, observe, read,
+    connect, selectVessels, observe, read,
+    selectVessel: (id: string | null) => selectVessels(id === null ? null : [id]),
     disconnect: () => stop('disconnected'),
     changeSystem(next: string) {
       if (systemId !== next && connection) stop('incompatible')

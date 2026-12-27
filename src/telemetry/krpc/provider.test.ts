@@ -1,0 +1,156 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createTelemetry } from '../session'
+import type { Inventory, Observation } from '../provider'
+import { checkTarget, gameSocket } from './policy'
+import { createDirectProvider, type Reply, type Request } from './provider'
+
+const origin = 'http://127.0.0.1:4179'
+const inventory: Inventory = {
+  systemId: 'stock', sessionId: 'test',
+  bodies: [{ id: 'sun', name: 'Sun', parentId: null }],
+  vessels: Array.from({ length: 6 }, (_, index) => ({ id: 'test/' + index, name: 'Twin' })),
+  capabilities: { bodyPosition: true, velocity: true, vesselPosition: true, maxVessels: 5 },
+}
+const ids = inventory.vessels.slice(0, 5).map(v => v.id)
+const point = (id: string) => ({ id, positionM: { x: 1, y: 2, z: 3 } })
+function sample(selected: string[]): Observation {
+  return { systemId: 'stock', sessionId: 'test', fromUT: -.125, utS: -.125, positions: {
+    bodies: [point('sun')], vessels: selected.map(point),
+    frame: { originBodyId: 'sun', handedness: 'right', rotating: false, orientation: 'D, D × N, N',
+      basis: { direction: [1, 0, 0], north: [0, 1, 0] } },
+  } }
+}
+
+const workers: FakeWorker[] = []
+class FakeWorker {
+  constructor() { workers.push(this) }
+  onmessage?: (message: { data: Reply }) => void
+  terminate = vi.fn()
+  postMessage = vi.fn<(request: Request) => void>()
+  send(data: Reply) { this.onmessage?.({ data }) }
+}
+
+async function opened() {
+  const owner = createTelemetry(createDirectProvider(), 'stock', 3000)
+  expect(workers).toHaveLength(0)
+  const pending = owner.connect()
+  const worker = workers[0]!
+  expect(worker.postMessage).toHaveBeenCalledWith({ kind: 'open', fixture: false })
+  for (const phase of ['awaiting-approval', 'verifying'] as const) {
+    worker.send({ kind: 'progress', phase })
+    expect(owner.read().status).toBe(phase)
+  }
+  worker.send({ kind: 'inventory', inventory })
+  await pending
+  return { owner, worker }
+}
+
+describe('direct kRPC owner', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.stubGlobal('Worker', FakeWorker)
+    vi.stubGlobal('location', { origin })
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+    workers.length = 0
+  })
+
+  it('accepts only the two exact local origins and the independently fixed socket', () => {
+    checkTarget(origin, gameSocket, false)
+    checkTarget('https://127.0.0.1:4180', 'ws://127.0.0.1:50011/', true)
+    for (const url of ['ws://localhost:50001/', 'ws://127.0.0.1:50011/', 'ws://user@127.0.0.1:50001/',
+      'ws://192.168.1.1:50001/', 'wss://example.org/', gameSocket + '?key=', gameSocket + 'rpc']) {
+      expect(() => checkTarget(origin, url, false)).toThrow('refused')
+    }
+    expect(() => checkTarget('https://ksp.antoniotoni.com', gameSocket, false)).toThrow('refused')
+  })
+
+  it('bounds the selected set, drops superseded batches, ages from request start and cancels in-flight work', async () => {
+    const { owner, worker } = await opened()
+    expect(owner.selectVessels([...ids, 'test/5'])).toBe(false)
+    expect(owner.selectVessels(['test/0', 'test/0'])).toBe(false)
+    expect(owner.selectVessels(['Twin'])).toBe(false)
+    const selection = [...ids]
+    expect(owner.selectVessels(selection)).toBe(true)
+    selection.reverse()
+    const old = owner.observe()
+    await owner.observe()
+    expect(worker.postMessage).toHaveBeenCalledTimes(2)
+    expect(worker.postMessage).toHaveBeenLastCalledWith({ kind: 'observe', ids })
+    owner.selectVessel(null)
+    owner.selectVessels(ids)
+    worker.send({ kind: 'sample', sample: sample(ids) })
+    await old
+    expect(owner.read().status).toBe('waiting')
+    const fresh = owner.observe()
+    vi.advanceTimersByTime(2999)
+    worker.send({ kind: 'sample', sample: sample(ids) })
+    await fresh
+    expect(owner.read()).toMatchObject({ status: 'fresh', ageMs: 2999, observation: sample(ids) })
+    vi.advanceTimersByTime(1)
+    expect(owner.read().status).toBe('stale')
+    expect(owner.read()).not.toHaveProperty('observation')
+    const late = owner.observe()
+    owner.disconnect()
+    worker.send({ kind: 'sample', sample: sample(ids) })
+    await late
+    expect(owner.read().status).toBe('disconnected')
+    worker.send({ kind: 'closed' })
+    expect(worker.terminate).toHaveBeenCalledOnce()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it.each(['rotating', 'origin', 'missing', 'wrong-order', 'left-handed'] as const)('rejects %s batches', async problem => {
+    const { owner, worker } = await opened()
+    owner.selectVessels(ids)
+    const read = owner.observe()
+    const data = sample(ids)
+    const positions = data.positions!
+    const frame = positions.frame
+    worker.send({ kind: 'sample', sample: { ...data, positions: { ...positions,
+      frame: { ...frame, rotating: problem === 'rotating', originBodyId: problem === 'origin' ? 'missing' : 'sun',
+        handedness: problem === 'left-handed' ? 'left' : 'right' },
+      vessels: problem === 'missing' ? [] : problem === 'wrong-order' ? positions.vessels!.toReversed() : positions.vessels,
+    } } })
+    await read
+    expect(owner.read()).toEqual({ status: 'unavailable', reason: 'invalid' })
+  })
+
+  it.each(['connecting', 'awaiting-approval', 'verifying', 'observation'] as const)('bounds %s and terminates an unresponsive worker', async step => {
+    const owner = createTelemetry(createDirectProvider(), 'stock', 3000)
+    const connect = owner.connect()
+    const worker = workers[0]!
+    if (step === 'awaiting-approval' || step === 'verifying') worker.send({ kind: 'progress', phase: step })
+    if (step === 'observation') {
+      worker.send({ kind: 'inventory', inventory })
+      await connect
+    }
+    const pending = step === 'observation' ? owner.observe() : connect
+    vi.advanceTimersByTime(31000)
+    await pending
+    expect(owner.read()).toEqual({ status: 'unavailable', reason: 'timeout' })
+    expect(worker.postMessage).toHaveBeenLastCalledWith({ kind: 'close' })
+    vi.advanceTimersByTime(1250)
+    expect(worker.terminate).toHaveBeenCalledOnce()
+    expect(workers).toHaveLength(1)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('isolates replaced discovery callbacks and requires explicit reconnection after loss', async () => {
+    const owner = createTelemetry(createDirectProvider(), 'stock', 3000)
+    const first = owner.connect()
+    const old = workers[0]!.onmessage!
+    owner.disconnect()
+    await first
+    const next = owner.connect()
+    old({ data: { kind: 'inventory', inventory } })
+    expect(owner.read().status).toBe('connecting')
+    workers[1]!.send({ kind: 'failure', reason: 'lost' })
+    await next
+    vi.advanceTimersByTime(60000)
+    expect(owner.read()).toEqual({ status: 'unavailable', reason: 'lost' })
+    expect(workers).toHaveLength(2)
+  })
+})

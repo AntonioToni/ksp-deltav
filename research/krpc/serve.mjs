@@ -6,11 +6,11 @@ import { parseArgs } from 'node:util'
 import { build } from 'esbuild'
 
 const { values } = parseArgs({ options: {
-  game: { type: 'boolean' }, ipv6: { type: 'boolean' },
+  provider: { type: 'boolean' }, game: { type: 'boolean' }, ipv6: { type: 'boolean' },
   cert: { type: 'string' }, key: { type: 'string' }, policy: { type: 'string' },
 } })
 if (!!values.cert !== !!values.key) throw Error('Provide both --cert and --key')
-if (values.ipv6 && values.game) throw Error('IPv6 is a fixture-only experiment')
+if (values.ipv6 && (values.game || values.provider)) throw Error('IPv6 is a fixture-only experiment')
 const host = '127.0.0.1'
 const pagePort = values.cert ? 4180 : 4179
 const address = values.ipv6 ? '::1' : host
@@ -41,10 +41,14 @@ main {max-width:48rem; margin:auto; padding:1rem}
 button,select {font:inherit; padding:.55rem; margin:.25rem}
 h2 {color:#81dace} pre {white-space:pre-wrap; overflow-wrap:anywhere; background:#182836; padding:1rem}`
 const result = await build({
-  entryPoints: ['page.ts', 'worker.ts'], bundle: true, write: false, format: 'esm',
-  outdir: 'memory', define: { ADDRESS: JSON.stringify(address), PORT: String(port) },
+  entryPoints: values.provider ? ['direct/diagnostics.ts', 'direct/direct-worker.ts'] : ['page.ts', 'worker.ts'], bundle: true, write: false, format: 'esm',
+  outdir: 'memory', define: { FIXTURE: String(!values.game), ADDRESS: JSON.stringify(address), PORT: String(port) },
 })
 const assets = new Map([['/', ['text/html', html]], ['/style.css', ['text/css', css]]])
+if (values.provider) {
+  assets.set('/', ['text/html', readFileSync('direct/index.html')])
+  assets.set('/style.css', ['text/css', readFileSync('direct/style.css')])
+}
 for (const file of result.outputFiles) {
   assets.set('/' + file.path.split(/[\\/]/).pop(), ['text/javascript', file.contents])
 }

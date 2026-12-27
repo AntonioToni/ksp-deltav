@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>kRPC verification · KSP Mission Planner</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body><main>
+  <header><span>KSP Mission Planner &nbsp; / &nbsp; Local diagnostics</span><h1>kRPC verification</h1></header>
+  <section aria-label="Connection">
+    <strong id="target"></strong>
+    <p>The planner only requests telemetry. kRPC does not limit approved clients to read-only access.</p>
+    <details open><summary>Before connecting</summary>
+      <ol>
+        <li>Use a disposable Stock save in flight. Bind only the WebSocket listener to 127.0.0.1 and turn off automatic acceptance.</li>
+        <li>Allow only <code id="origin"></code>. Verify the local listener and close untrusted tabs. Another process can impersonate the server.</li>
+        <li>Approve <b>KSP Mission Planner</b> once in KSP. Reject unsolicited requests. Disconnect and stop the listener when finished.</li>
+      </ol>
+    </details>
+    <div class="row"><button id="connect">Connect</button><button id="disconnect" disabled>Disconnect</button>
+      <strong id="state" role="status">Disconnected</strong></div>
+    <div id="stats"></div>
+  </section>
+  <section id="controls" hidden>
+    <h2>Observation</h2>
+    <label><input id="spatial" type="checkbox"> Include Stock bodies and selected vessels</label>
+    <details id="selection" hidden><summary id="count">Select vessels</summary>
+      <div id="vessels"></div>
+    </details>
+    <p id="clock"></p><div id="age"></div>
+    <div id="positions" hidden>
+      <h2>Non-rotating frame</h2>
+      <p id="frame"></p>
+      <p>Diagnostic conversion only. Real-game accuracy is pending. Residuals compare bodies with modeled motion and vessels with their parent-frame measurements.</p>
+      <pre id="vectors"></pre>
+    </div>
+    <details><summary>Body hierarchy at discovery</summary><pre id="bodies"></pre></details>
+  </section>
+  <footer>Local memory only. Measurements clear on disconnect. Keep names and coordinates private.</footer>
+</main><script type="module" src="/diagnostics.js"></script></body>
+</html>

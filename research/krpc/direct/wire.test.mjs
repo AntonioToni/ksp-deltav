@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { create, toBinary } from '@bufbuild/protobuf'
+import { MessageSchema, ServicesSchema } from '../node_modules/@krpc-org/krpc/src/schema/krpc_pb.js'
+import { guardProtocol, validateServices } from './wire.ts'
+import { checkRead, clientName } from '../../../src/telemetry/krpc/policy.ts'
+
+const encode = (name, value) => toBinary(MessageSchema, create(MessageSchema, { content: { case: name, value } }))
+const request = (call, id = 1n) => encode('request', { id, calls: [call] })
+const hello = encode('connectionRequest', { protocolVersion: 2, clientName })
+const response = fields => encode('connectionResponse',
+  { clientIdentifier: new Uint8Array(16), protocolVersion: 2, ...fields }).buffer
+const discovery = { service: 'KRPC', procedure: 'GetServices' }
+
+test('rejects negotiation failures and unrequested traffic before SDK dispatch', () => {
+  for (const [input, error] of [[response({ status: 5 }), /refused/], [response({ protocolVersion: 1 }), /protocol/],
+    [response({ clientIdentifier: new Uint8Array() }), /protocol/], [encode('streamUpdate', {}).buffer, /protocol/],
+    [new ArrayBuffer(65537), /protocol/], ['text', /protocol/]]) {
+    const guard = guardProtocol(() => {})
+    guard.send(hello)
+    assert.throws(() => guard.receive(input), error)
+    assert.equal(guard.count(), 0)
+  }
+})
+
+test('permits one service negotiation and denies setters, streams, unreviewed calls and numeric dispatch', () => {
+  const phases = []
+  const guard = guardProtocol(phase => phases.push(phase))
+  assert.throws(() => guard.send(request(discovery)))
+  guard.send(hello)
+  guard.receive(response({}))
+  assert.deepEqual(phases, ['awaiting-approval', 'verifying'])
+  for (const [service, procedure] of [
+    ['KRPC', 'set_Paused'], ['KRPC', 'AddStream'], ['KRPC', 'Run'], ['KRPC', 'HoldTick'],
+    ['SpaceCenter', 'WarpTo'], ['SpaceCenter', 'Load'], ['SpaceCenter', 'Vessel_set_Name'],
+    ['SpaceCenter', 'Antenna_set_Deployed'], ['SpaceCenter', 'Control_ActivateNextStage'],
+    ['Fixture', 'get_UT'], ['SpaceCenter', 'constructor'], ['__proto__', 'get_UT'],
+  ]) {
+    assert.throws(() => checkRead(service, procedure, 0), /protocol/)
+    assert.throws(() => guard.send(request({ service, procedure })), /protocol/)
+  }
+  for (const invalid of [{ procedureId: 42 }, { serviceId: 42 }, { arguments: [{ position: 0 }] }]) {
+    assert.throws(() => guard.send(request({ ...discovery, ...invalid })), /protocol/)
+  }
+  assert.throws(() => guard.send(encode('request', { id: 1n, calls: [discovery, discovery] })))
+  guard.send(request(discovery))
+  assert.throws(() => guard.send(request(discovery, 2n)))
+  assert.throws(() => guard.receive(encode('response', { id: 9n }).buffer))
+  assert.throws(() => guard.receive(encode('response', { id: 1n, results: [{ value: new Uint8Array() }] }).buffer))
+  assert.equal(guard.count(), 1)
+  guard.send(encode('disconnect', {}))
+})
+
+test('requires a bounded, complete service catalog with unambiguous declarations', () => {
+  const krpc = { name: 'KRPC', procedures: [{ name: 'GetServices' }] }
+  for (const services of [[], [krpc], [krpc, krpc], Array.from({ length: 65 }, (_, i) => ({ name: String(i) }))]) {
+    assert.throws(() => validateServices(toBinary(ServicesSchema, create(ServicesSchema, { services }))), /protocol/)
+  }
+  assert.throws(() => validateServices(new Uint8Array([255])))
+})

@@ -3,3 +3,6 @@ fixture/obj/
 fixture/lib/
 *.pem
 *.key
+direct/fixture/bin/
+direct/fixture/obj/
+direct/fixture/stock.json

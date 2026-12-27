@@ -4,11 +4,13 @@
   "type": "module",
   "engines": { "node": ">=24" },
   "scripts": {
+    "diagnostics": "node serve.mjs --provider",
     "start": "node serve.mjs",
-    "test": "tsc --noEmit && node --test research.test.mjs",
+    "test": "tsc --noEmit && node --test research.test.mjs direct/*.test.mjs",
     "test:fixture": "node fixture/check.mjs"
   },
   "dependencies": {
+    "@bufbuild/protobuf": "2.17.0",
     "@krpc-org/krpc": "0.8.0",
     "esbuild": "0.28.2"
   },
