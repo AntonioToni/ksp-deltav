@@ -42,12 +42,13 @@ var server = new Server(Guid.NewGuid(), Protocol.ProtocolBuffersOverWebsockets, 
 core.Add(server);
 core.OnClientRequestingConnection += (_, e) => {
     Console.WriteLine("Approval requested");
-    if (args.Contains("--deny")) e.Request.Deny();
+    if (args.Contains("--deny") || (args.Contains("--manual") && Console.ReadLine() != "allow")) e.Request.Deny();
     else e.Request.Allow();
 };
 
 core.OnClientDisconnected += (_, _) => Console.WriteLine("Disconnected");
 core.StartAll();
+if (!server.Running) throw new InvalidOperationException("Synthetic listener unavailable");
 Console.WriteLine($"Synthetic {SpaceCenter.Bodies.Count} bodies / {SpaceCenter.Vessels.Count} vessels, {origin}, kRPC {version}");
 while (server.Running) {
     core.Update();

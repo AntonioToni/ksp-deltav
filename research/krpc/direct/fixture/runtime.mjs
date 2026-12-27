@@ -9,7 +9,7 @@ export const launch = () => chromium.launch({
 })
 
 function server(command, args, cwd, ready) {
-  const child = spawn(command, args, { cwd, stdio: ['ignore', 'pipe', 'inherit'] })
+  const child = spawn(command, args, { cwd, stdio: ['pipe', 'pipe', 'inherit'] })
   child.prompts = 0
   child.ready = new Promise((resolve, reject) => {
     const timeout = setTimeout(() => reject(new Error('Local fixture startup timed out')), 20000)
