@@ -15,3 +15,10 @@ input { accent-color:#86ceff; width:1.1rem; height:1.1rem; vertical-align:middle
 label { display:block }
 #vessels { max-height:16rem; overflow:auto }
 pre { white-space:pre-wrap; padding:1rem; background:#0e1924; font-size:.9rem }
+[hidden] { display:none !important }
+select,input[type=number] { width:auto; min-height:2.5rem; max-width:100%; padding:0 .4rem; font:inherit }
+input[type=number] { width:5rem }
+#vessels .row { gap:.6rem; margin:.2rem 0 }
+#vessels span { flex:1; min-width:10rem }
+#markers,#vectors { max-height:30rem; overflow:auto }
+#run:enabled { color:#081827; background:#86ceff }

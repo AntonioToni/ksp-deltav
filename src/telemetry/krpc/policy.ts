@@ -1,4 +1,4 @@
-import type { ConnectionLoss } from '../provider'
+import type { ConnectionLoss, ObservationLimits } from '../provider'
 
 /** Never forward a remote exception, payload or diagnostic string to the owner. */
 export class InvalidTelemetry extends Error {
@@ -47,3 +47,11 @@ export function checkRead(service: string, procedure: string, arity: number) {
   const allowed: Readonly<Record<string, number>> = procedures[service]
   requireTelemetry(Object.hasOwn(allowed, procedure) && allowed[procedure] === arity, 'protocol')
 }
+
+// Only the synthetic build can exercise the larger stress limits.
+export const gameLimits: ObservationLimits = Object.freeze({ detailed: 10, analysis: 10, background: 50 })
+export const fixtureLimits: ObservationLimits = Object.freeze({ detailed: 50, analysis: 25, background: 200 })
+export const inventoryLimits = { complete: true, vesselLimit: 1000, bodyLimit: 256 } as const
+export const discoveryBudget = 207 + inventoryLimits.vesselLimit * 6
+export const batchBudget = (background: boolean, count: number) => background ? 14 + 4 * count : 46 + 19 * count
+export const batchSoftLimitMs = 2500

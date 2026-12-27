@@ -1,6 +1,6 @@
 import type { Vector3 } from '../types/orbital'
 import { isUniversalTime } from '../utils/gameTime'
-import { maxSelectedVessels, type ConnectionLoss, type ConnectionPhase, type Inventory, type Observation, type Position, type TelemetryProvider } from './provider'
+import { GroupUnavailable, type GroupMode, type MapObservation, type Rejection, type ConnectionLoss, type ConnectionPhase, type Inventory, type Observation, type Position, type TelemetryProvider } from './provider'
 
 type Failure = Exclude<ConnectionLoss, 'disconnected'>
 type Inactive = { status: 'disconnected' | 'connecting' | ConnectionPhase } | { status: 'unavailable'; reason: Failure }
@@ -11,10 +11,12 @@ interface Session extends Inventory {
   readonly connectionId: symbol
 }
 
-export type TelemetryReading = Inactive
+export type TelemetryReading = Reading<Observation>
+type Reading<T> = Inactive
+  | { status: 'rejected'; session: Session; sequence: number; report: Rejection }
   | { status: 'waiting'; session: Session }
   | { status: 'stale'; session: Session; sequence: number; ageMs: number }
-  | { status: 'fresh'; session: Session; sequence: number; ageMs: number; observation: Observation }
+  | { status: 'fresh'; session: Session; sequence: number; ageMs: number; observation: T }
 
 function uniqueIds(entries: readonly { id: string }[]) {
   return entries.every(entry => entry.id.trim()) && new Set(entries.map(entry => entry.id)).size === entries.length
@@ -44,6 +46,35 @@ function validPositions({ positions }: Observation, session: Session, selected: 
     && (selected === null || !session.capabilities.bodyPosition || bodies.length === session.bodies.length)
 }
 
+type Slot<T> = {
+  latest?: { observation: T; startedMs: number; sequence: number }
+  rejected?: { report: Rejection; sequence: number }
+}
+
+function validMarkers(sample: MapObservation, session: Session, ids: readonly string[]) {
+  const { frame, markers } = sample
+  return frame.rotating === false && frame.handedness === 'right' && frame.basis
+    && frame.orientation.trim() && frame.validation === 'diagnostic'
+    && session.bodies.some(b => b.id === frame.originBodyId && b.parentId === null)
+    && sample.utS - sample.fromUT <= 1 && markers.length === ids.length
+    && markers.every((point, i) => point.id === ids[i] && finite(point.positionM))
+}
+
+// A single, fresh, independently checked group. This never assembles positions
+// from display markers, different requests or different observation times.
+function validAnalysis(sample: Observation, session: Session) {
+  const p = sample.positions
+  if (sample.kind !== 'analysis' || !p?.vessels?.length || sample.utS - sample.fromUT > 1
+    || p.bodies.length !== session.bodies.length || p.frame.rotating || p.frame.handedness !== 'right'
+    || !p.frame.basis || p.frame.validation !== 'diagnostic'
+    || !session.bodies.some(b => b.id === p.frame.originBodyId && b.parentId === null)) return false
+  return p.vessels.every(v => v.parentFrame && v.state && session.vessels.some(item =>
+    item.id === v.id && item.parentId === v.state!.parentId))
+    && [...p.bodies, ...p.vessels].every(v => v.velocityMps && (v.id === p.frame.originBodyId
+      || sample.diagnostics?.residuals.some(r => r.id === v.id && r.positionM >= 0 && r.positionM <= r.limitM
+        && r.limitM < 50000 && r.velocityMps >= 0 && r.velocityMps <= r.limitMps && r.limitMps < 100)))
+}
+
 /** Pull one bounded sample at a time. Only read() exposes the current payload. */
 export function createTelemetry(provider: TelemetryProvider, systemId: string, staleAfterMs: number, now = () => performance.now()) {
   if (!Number.isFinite(staleAfterMs) || staleAfterMs <= 0) throw new RangeError('Expected a positive freshness interval.')
@@ -51,17 +82,23 @@ export function createTelemetry(provider: TelemetryProvider, systemId: string, s
   let connection: symbol | undefined
   let selected: readonly string[] | null = null
   let sequence = 0
-  let pending = false
+  let purpose: 'detailed' | 'analysis' = 'detailed'
+  let tracked: readonly string[] = []
+  let pending: { background: boolean; cancelled: boolean } | undefined
   let previousUT: number | undefined
-  let latest: { observation: Observation; startedMs: number; sequence: number } | undefined
+  let primary: Slot<Observation> = {}
+  let background: Slot<MapObservation> = {}
 
   function stop(reason: ConnectionLoss) {
     const active = connection !== undefined
     connection = undefined
     selected = null
     previousUT = undefined
-    latest = undefined
-    pending = false
+    primary = {}
+    background = {}
+    tracked = []
+    purpose = 'detailed'
+    pending = undefined
     state = reason === 'disconnected' ? { status: reason } : { status: 'unavailable', reason }
     if (active) provider.disconnect()
   }
@@ -80,59 +117,101 @@ export function createTelemetry(provider: TelemetryProvider, systemId: string, s
       if (connection !== connectionId) return
       if (!systemId.trim() || inventory.systemId !== systemId) return stop('incompatible')
       if (!inventory.sessionId.trim() || !inventory.bodies.length || !uniqueIds(inventory.bodies)
-        || !uniqueIds(inventory.vessels)) return stop('invalid')
+        || !uniqueIds(inventory.vessels) || inventory.coverage && (!inventory.coverage.complete
+          || inventory.vessels.length > inventory.coverage.vesselLimit || inventory.bodies.length > inventory.coverage.bodyLimit
+          || inventory.vessels.some(v => !inventory.bodies.some(b => b.id === v.parentId)))) return stop('invalid')
       state = { status: 'connected', session: { ...inventory, connectionId, providerId: provider.id, source: provider.source } }
     } catch {
       if (connection === connectionId) stop('provider-error')
     }
   }
 
-  function selectVessels(ids: readonly string[] | null) {
+  function cancelPending() {
+    if (!pending || pending.cancelled) return
+    pending.cancelled = true
+    provider.cancelBatch?.()
+  }
+
+  function allowed(ids: readonly string[], mode: GroupMode) {
     if (state.status !== 'connected') return false
     const { capabilities, vessels } = state.session
-    if (ids !== null && (
-      ids.length > Math.min(maxSelectedVessels, capabilities.maxVessels ?? 1)
-      || (ids.length !== 1 && !provider.observeGroup)
-      || (ids.length === 0 ? !capabilities.bodyPosition : !capabilities.vesselPosition)
-      || new Set(ids).size !== ids.length
-      || ids.some(id => !vessels.some(vessel => vessel.id === id))
-    )) return false
-    if (selected?.length !== ids?.length || ids?.some((id, i) => id !== selected?.[i])) {
+    const limit = capabilities.limits?.[mode] ?? (mode === 'detailed' ? capabilities.maxVessels ?? 1 : 0)
+    return Number.isSafeInteger(limit) && ids.length <= limit && capabilities.vesselPosition
+      && new Set(ids).size === ids.length && ids.every(id => vessels.some(v => v.id === id))
+  }
+
+  function selectVessels(ids: readonly string[] | null, mode: 'detailed' | 'analysis' = 'detailed') {
+    if (state.status !== 'connected') return false
+    if (mode === 'analysis' && (!ids?.length || !provider.observeBatch)) return false
+    if (ids && (ids.length ? !allowed(ids, mode) : !state.session.capabilities.bodyPosition)
+      || ids && mode === 'detailed' && ids.length !== 1 && !provider.observeGroup) return false
+    if (purpose !== mode || selected?.length !== ids?.length || ids?.some((id, i) => id !== selected?.[i])) {
+      cancelPending()
       selected = ids && [...ids]
-      sequence++ // Even A → B → A invalidates an in-flight reply for A.
-      latest = undefined
+      purpose = mode
+      primary = {}
     }
     return true
   }
 
-  async function observe() {
-    if (state.status !== 'connected' || pending) return
+  function trackVessels(ids: readonly string[]) {
+    if (state.status !== 'connected' || !provider.observeBatch || !allowed(ids, 'background')) return false
+    if (ids.length !== tracked.length || ids.some((id, i) => id !== tracked[i])) {
+      if (pending?.background) cancelPending()
+      tracked = [...ids]
+      background = {}
+    }
+    return true
+  }
+
+  function acceptTime(from: number, to: number) {
+    if (!isUniversalTime(from) || !isUniversalTime(to)) return stop('invalid')
+    if (to < from || previousUT !== undefined && from < previousUT) return stop('ut-reversed')
+    previousUT = to
+    return true
+  }
+
+  async function observe(map = false) {
+    if (state.status !== 'connected' || pending || map && !tracked.length) return
     const { session } = state
     const request = ++sequence
     const startedMs = now()
-    pending = true
+    const active = { background: map, cancelled: false }
+    pending = active
     try {
-      const observation = selected && provider.observeGroup
-        ? await provider.observeGroup(selected)
+      const observation = map ? await provider.observeBatch!('background', tracked)
+        : purpose === 'analysis' ? await provider.observeBatch!('analysis', selected!)
+        : selected && provider.observeGroup ? await provider.observeGroup(selected)
         : await provider.observe(selected?.[0] ?? null)
-      if (connection !== session.connectionId || request !== sequence) return
+      if (connection !== session.connectionId) return
       if (observation.sessionId !== session.sessionId) return stop('session-changed')
       if (observation.systemId !== systemId) return stop('incompatible')
-      const { fromUT, utS } = observation
-      if (!isUniversalTime(fromUT) || !isUniversalTime(utS) || !validPositions(observation, session, selected)) return stop('invalid')
-      if (utS < fromUT || previousUT !== undefined && fromUT < previousUT) return stop('ut-reversed')
-      previousUT = utS
-      latest = { observation, startedMs, sequence: request }
-    } catch {
-      if (connection === session.connectionId && request === sequence) stop('provider-error')
+      if (!acceptTime(observation.fromUT, observation.utS) || active.cancelled) return
+      if (observation.kind === 'background') {
+        if (!map || !validMarkers(observation, session, tracked)) return stop('invalid')
+        background = { latest: { observation, startedMs, sequence: request } }
+      } else {
+        if (map || !validPositions(observation, session, selected)
+          || purpose === 'analysis' && !validAnalysis(observation, session)) return stop('invalid')
+        primary = { latest: { observation, startedMs, sequence: request } }
+      }
+    } catch (error) {
+      if (connection !== session.connectionId) return
+      if (!(error instanceof GroupUnavailable)) return stop('provider-error')
+      const { report } = error
+      if (!acceptTime(report.fromUT, report.utS) || active.cancelled) return
+      const rejected = { report, sequence: request }
+      if (map) background = { rejected }
+      else primary = { rejected }
     } finally {
-      if (connection === session.connectionId) pending = false
+      if (active === pending) pending = undefined
     }
   }
 
-  function read(): TelemetryReading {
+  function current<T>({ latest, rejected }: Slot<T>): Reading<T> {
     if (state.status !== 'connected') return state
     const { session } = state
+    if (rejected) return { status: 'rejected', session, ...rejected }
     if (!latest) return { status: 'waiting', session }
     const ageMs = now() - latest.startedMs
     if (!Number.isFinite(ageMs) || ageMs < 0) return { status: 'unavailable', reason: 'invalid' }
@@ -142,7 +221,19 @@ export function createTelemetry(provider: TelemetryProvider, systemId: string, s
   }
 
   return {
-    connect, selectVessels, observe, read,
+    connect, selectVessels, trackVessels, cancelPending,
+    clearSamples() {
+      cancelPending()
+      primary = {}
+      background = {}
+    },
+    observe: () => observe(), observeBackground: () => observe(true),
+    read: () => current(primary),
+    readBackground: () => current(background),
+    readAnalysis() {
+      const reading = current(primary)
+      return purpose === 'analysis' && reading.status === 'fresh' ? reading : undefined
+    },
     selectVessel: (id: string | null) => selectVessels(id === null ? null : [id]),
     disconnect: () => stop('disconnected'),
     changeSystem(next: string) {

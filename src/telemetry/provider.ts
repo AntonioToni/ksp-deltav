@@ -1,6 +1,29 @@
 import type { OrbitalElements, Vector3 } from '../types/orbital'
 
-export const maxSelectedVessels = 5
+export type GroupMode = 'detailed' | 'analysis' | 'background'
+export type ObservationLimits = Readonly<Record<GroupMode, number>>
+export type BatchStats = { readonly durationMs: number; readonly calls: number; readonly peak?: number }
+export interface Rejection extends BatchStats {
+  readonly reason: 'cancelled' | 'duration' | 'skew'
+  readonly fromUT: number
+  readonly utS: number
+}
+
+/** A checked bracket can be unusable without losing the connection. */
+export class GroupUnavailable extends Error {
+  readonly report: Rejection
+  constructor(report: Rejection) {
+    super(report.reason)
+    this.report = report
+  }
+}
+
+export interface VesselState {
+  readonly parentId: string
+  readonly loaded: boolean
+  readonly packed: boolean
+  readonly situation: string
+}
 
 /** Handles are meaningful only within one inventory. Names are display labels only. */
 export interface Inventory {
@@ -16,14 +39,22 @@ export interface Inventory {
     readonly gravitationalParameter?: number
     readonly orbit?: Readonly<OrbitalElements>
   }[]
-  readonly vessels: readonly { readonly id: string; readonly name?: string; readonly parentId?: string }[]
+  readonly vessels: readonly {
+    readonly id: string
+    readonly name?: string
+    readonly parentId?: string
+    readonly atDiscovery?: VesselState
+  }[]
+  /** Only a fully enumerated inventory may be published. */
+  readonly coverage?: { complete: true; vesselLimit: number; bodyLimit: number }
   readonly capabilities: {
     readonly vesselPosition: boolean
     readonly velocity: boolean
     readonly bodyPosition?: boolean
     readonly maxVessels?: number
+    readonly limits?: ObservationLimits
   }
-  readonly discovery?: { readonly durationMs: number; readonly inventoryMs: number; readonly calls: number }
+  readonly discovery?: BatchStats & { readonly inventoryMs: number }
 }
 
 export interface ReferenceFrame {
@@ -41,7 +72,7 @@ export interface Position {
   readonly velocityMps?: Readonly<Vector3>
   /** Independently measured in the non-rotating parent frame, converted to the same basis. */
   readonly parentFrame?: { readonly positionM: Readonly<Vector3>; readonly velocityMps: Readonly<Vector3> }
-  readonly state?: { readonly parentId: string; readonly loaded: boolean; readonly packed: boolean; readonly situation: string }
+  readonly state?: VesselState
 }
 
 export interface Residual {
@@ -53,13 +84,25 @@ export interface Residual {
 }
 
 /** One UT bracket and one provider frame for the whole batch. No implied planner axes. */
-export interface Observation {
+interface Bracket {
   readonly sessionId: string
   readonly systemId: string
   readonly fromUT: number
   readonly utS: number
   readonly paused?: boolean
-  readonly diagnostics?: { readonly durationMs: number; readonly calls: number; readonly residuals: readonly Residual[] }
+}
+
+/** Display only. Markers have a bracket, never a shared instant or a trajectory. */
+export interface MapObservation extends Bracket {
+  readonly kind: 'background'
+  readonly frame: ReferenceFrame
+  readonly markers: readonly Pick<Position, 'id' | 'positionM'>[]
+  readonly diagnostics: BatchStats
+}
+
+export interface Observation extends Bracket {
+  readonly kind?: 'detailed' | 'analysis' | 'clock' | 'bodies'
+  readonly diagnostics?: BatchStats & { readonly residuals: readonly Residual[] }
   readonly positions?: {
     readonly frame: ReferenceFrame
     readonly bodies: readonly Position[]
@@ -81,5 +124,7 @@ export interface TelemetryProvider {
   observe(vesselId: string | null): Promise<Observation>
   /** Empty list requests body positions alone. observe(null) reads the clock. */
   observeGroup?(vesselIds: readonly string[]): Promise<Observation>
+  observeBatch?(mode: 'analysis' | 'background', vesselIds: readonly string[]): Promise<Observation | MapObservation>
+  cancelBatch?(): void
   disconnect(): void
 }

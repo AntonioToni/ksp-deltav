@@ -145,7 +145,7 @@ Display precision never sets the authoritative UT.
 
 A [TelemetryProvider](../src/telemetry/provider.ts) discovers an inventory
 on explicit connection, reports loss, reads UT and optional positions for
-bodies and up to five explicitly selected vessels, and releases resources
+bodies and bounded groups of selected vessels, and releases resources
 on disconnect. Single-vessel providers retain their original contract.
 The [in-memory owner](../src/telemetry/session.ts) accepts one outstanding
 read. It starts disconnected, accepts approval and verification progress,
@@ -162,6 +162,17 @@ changes even when UT advances. The future application owner calls
 `changeSystem` on configuration changes. The key must reflect verified
 compatibility including hierarchy and physical evidence. The synthetic
 Stock fixture uses a fixed key.
+
+Discovery establishes a complete bounded inventory, independent of the
+authored three-relay limit. The [observation policy](design/PR14_DIRECT_KRPC_PROVIDER.md#observation-policy)
+bounds detailed selection, background tracking and analysis separately.
+A future map can filter visible markers independently. `readBackground()`
+returns bracketed display positions without motion checks. Only
+`readAnalysis()` exposes a fresh analysis group with all participating
+vessels and bodies checked together. Never join separate samples for
+signal calculations. Each channel retains one result. A cancelled or
+over-budget group publishes no vectors. An intact session may retry with
+fewer objects, but identity, frame and protocol failures end both channels.
 
 Age is monotonic local milliseconds since request start. At the configured
 threshold `read()` reports stale and hides the entire payload. New samples

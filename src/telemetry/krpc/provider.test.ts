@@ -30,8 +30,8 @@ class FakeWorker {
   send(data: Reply) { this.onmessage?.({ data }) }
 }
 
-async function opened() {
-  const owner = createTelemetry(createDirectProvider(), 'stock', 3000)
+async function opened(detailed = 5) {
+  const owner = createTelemetry(createDirectProvider(false, { detailed }), 'stock', 3000)
   expect(workers).toHaveLength(0)
   const pending = owner.connect()
   const worker = workers[0]!
@@ -78,7 +78,7 @@ describe('direct kRPC owner', () => {
     const old = owner.observe()
     await owner.observe()
     expect(worker.postMessage).toHaveBeenCalledTimes(2)
-    expect(worker.postMessage).toHaveBeenLastCalledWith({ kind: 'observe', ids })
+    expect(worker.postMessage).toHaveBeenLastCalledWith({ kind: 'observe', ids, mode: 'detailed' })
     owner.selectVessel(null)
     owner.selectVessels(ids)
     worker.send({ kind: 'sample', sample: sample(ids) })
@@ -136,6 +136,49 @@ describe('direct kRPC owner', () => {
     expect(worker.terminate).toHaveBeenCalledOnce()
     expect(workers).toHaveLength(1)
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('supports more than five, allows lower operational caps and bounds a stalled background batch', async () => {
+    expect(() => createDirectProvider(false, { background: 51 })).toThrow(RangeError)
+    expect(() => createDirectProvider(false, { analysis: 11 })).toThrow(RangeError)
+    for (const n of [0, -1, 1.5, 11, 1001, NaN, Infinity]) {
+      expect(() => createDirectProvider(false, { detailed: n })).toThrow(RangeError)
+    }
+    const { owner, worker } = await opened(6)
+    const six = inventory.vessels.map(v => v.id)
+    expect(owner.selectVessels(six)).toBe(true)
+    const read = owner.observe()
+    worker.send({ kind: 'sample', sample: sample(six) })
+    await read
+    expect(owner.read().status).toBe('fresh')
+    expect(owner.readAnalysis()).toBeUndefined()
+    expect(owner.trackVessels(six)).toBe(true)
+    const pending = owner.observeBackground()
+    await owner.observe()
+    expect(worker.postMessage).toHaveBeenLastCalledWith({ kind: 'observe', ids: six, mode: 'background' })
+    vi.advanceTimersByTime(6000)
+    await pending
+    expect(owner.readBackground()).toEqual({ status: 'unavailable', reason: 'timeout' })
+    expect(owner.read()).not.toHaveProperty('observation')
+    vi.advanceTimersByTime(1250)
+    expect(worker.terminate).toHaveBeenCalledOnce()
+  })
+
+  it('rejects just the group after a verified but excessively wide bracket, then accepts a smaller read', async () => {
+    const { owner, worker } = await opened()
+    owner.selectVessels(ids)
+    const bad = owner.observe()
+    worker.send({ kind: 'rejected', report: { fromUT: -2, utS: -1, calls: 141, durationMs: 2600, reason: 'duration' } })
+    await bad
+    expect(owner.read()).toMatchObject({ status: 'rejected', report: { reason: 'duration' } })
+    expect(owner.read()).not.toHaveProperty('observation')
+    expect(owner.selectVessel(ids[0]!)).toBe(true)
+    const good = owner.observe()
+    worker.send({ kind: 'sample', sample: sample([ids[0]!]) })
+    await good
+    expect(owner.read().status).toBe('fresh')
+    expect(workers).toHaveLength(1)
+    owner.disconnect()
   })
 
   it('isolates replaced discovery callbacks and requires explicit reconnection after loss', async () => {

@@ -54,15 +54,18 @@ npm test
    **KSP Mission Planner** request, once, within 20 seconds. Reject
    unsolicited prompts. Persistent Allow can enable global auto-accept.
    Record any browser permission prompts or denials. Keep normal protections.
-4. Verify the flight UT bracket against KSP, including pause, and open
-   **Body hierarchy at discovery**. Expect 17 Stock bodies and Sun/Kerbol
-   at the root. A mismatch stops the connection. Keep the error for review.
-5. Check the vessel count against eligible craft. Enable **Include Stock
-   bodies and selected vessels** for body vectors alone. Expand **Select
-   vessels**, choose one by its numbered inventory row, then up to five.
-6. Verify all selected objects share one fresh bracket and root frame.
-   Check the sixth choice is unavailable and that changing selection hides
-   the previous measurements until a new observation arrives.
+4. **Inventory only** should show 17 Stock bodies and all eligible craft.
+   Open **Body hierarchy at discovery** and check Sun/Kerbol at the root.
+   Expand the numbered vessel list. Check duplicate names, parents and
+   state against the save. Verify there are no continuous reads yet.
+5. Choose **UT only**, then **Start benchmark**. Verify the flight UT
+   bracket against KSP, including pause. **Stop** clears readings. Changing
+   a group or mode also stops the run. Repeat with **Stock bodies**.
+6. In **Detailed selection**, tick one vessel or use **Select first**.
+   Start a run and inspect the shared and parent measurements. Repeat
+   with two, then five where available. Confirm that selection changes
+   hide old samples. Repeat with **Coherent analysis check** and verify
+   one fresh bracket for all participants. No route is computed.
 7. Compare Kerbin, Mun and inclined Minmus in the shared frame. Check
    component signs, orbital phase, and position and velocity residuals
    over multiple orbital phases. Repeat paused to minimize timing error.
@@ -76,8 +79,8 @@ npm test
 10. Pause and resume using **KSP's UI**. Leave the kRPC server running
     through pause. Fresh repeated UT is valid. A stalled server must go stale.
 11. Try normal and high warp in KSP. Expect coherent reads or explicit
-    rejection when the spatial time budget is exceeded. Reduce warp before
-    reconnecting.
+    rejection when the spatial time budget is exceeded. Reduce warp or
+    group size after a rejection. Reconnect only on session loss.
 12. Quickload an earlier save. Confirm loss of the old session and its
     selections. Reconnect and verify fresh discovery.
 13. Switch active craft and change scene. A selected handle must never
@@ -97,14 +100,93 @@ origin can act as that origin. The name, handshake ID, metadata and loopback
 address provide no cryptographic authentication. Close untrusted tabs and
 verify the two local processes before approving.
 
+### Disposable-game performance progression
+
+Start with the small save used above. Repeat with roughly 50 and 200
+eligible vessels **if available**. Do not construct a large save just to
+begin. Use the same scene, active craft, camera, graphics settings, warp
+(1×), browser and foreground arrangement throughout a comparison. Record
+game, browser and hardware versions. Keep a paused control for spatial
+checks. Note the approval delay separately from inventory time.
+
+1. Measure disconnected KSP, then a connected inventory at rest. Choose
+   **60 seconds** for each mode. Allow one short warm-up, then take three
+   timed runs per condition and repeat the disconnected control at the end.
+2. Measure UT only, bodies, then one detailed vessel. Increase to five
+   and only then ten if timing, residuals and gameplay remain acceptable.
+   Check the same small group in analysis mode.
+3. Start with **Background positions**, ten or fewer tracked, five seconds.
+   Compare ten and two seconds with the same group. Only increase towards
+   50 if stable. **Detailed + background** uses independent checkboxes.
+   Start with one selected and ten tracked, then try five and 50. Reduce
+   demand on repeated rejection, noticeable slowdown or stale measurements.
+   Stop immediately on unexpected approval, identity or frame changes.
+4. Record FPS or frame times where available, KSP and browser process CPU
+   and working set (include workers), responsiveness, calls/read, effective
+   interval, median/p95 duration, age, UT span, counts and rejection reasons.
+   Count timeouts and incomplete runs separately. Note load changes and
+   interactions. Check teardown between saves. Keep notes local and strip
+   names, identifiers and positions before sharing any aggregate results.
+
+## Observation policy
+
+The [limits](../../src/telemetry/krpc/policy.ts) are experimental maxima
+per batch. The direct adapter accepts smaller per-mode caps. The worker
+also enforces the ceiling for its compiled target. No public defaults
+are approved. Discovery runs once per explicit connection. Rediscover
+by reconnecting independently of the observation cadence.
+
+| Request | Disposable game | Fixture | RPC budget per complete read |
+| --- | ---: | ---: | --- |
+| Complete inventory | 1,000 vessels | 1,000 | 207 + 6 per vessel, max 6,207 |
+| UT | 0 vessels | 0 | 7 |
+| Bodies | 17 Stock bodies | 17 | 46 |
+| Background positions | 50 vessels | 200 | 14 + 4 per tracked vessel |
+| Detailed | 10 vessels | 50 | 46 + 19 per selected vessel |
+| Coherent analysis check | 10 vessels | 25 | Same as detailed, one group |
+
+- Discovery includes everyone eligible or fails. Discovery state is a
+  snapshot. Display filtering belongs to a future consumer. Inventory,
+  visibility, tracking and selection imply nothing about authored plans,
+  radio participation or the existing three hypothetical relay slots.
+- `trackVessels`, `observeBackground` and `readBackground` use a separate
+  slot. Each marker inherits source, session, system, measured UT interval,
+  monotonic age and checked diagnostic frame from its reading. Check name,
+  parent and root-frame position per craft, plus root motion and axes per
+  batch. Omit per-vessel velocity, local vectors and orbital residuals.
+  These display positions carry no guarantee of simultaneity.
+- `selectVessels(ids)` requests full measurements. For future analysis,
+  request all participants via `selectVessels(ids, 'analysis')`, then
+  `observe()`. Only consume a fresh `readAnalysis()`. It requires all
+  bodies, ordered identities, parent checks, velocities and bounded
+  residuals in **one** compatible frame and bracket. No stitching across
+  reads or treating ordinary details or markers as a coherent group.
+  Frame validation remains diagnostic pending flight evidence.
+- The [scheduler](../../src/telemetry/schedule.ts) waits from completion,
+  one second for primary work and 2, 5 (default) or 10 seconds for tracking.
+  One timer, one batch, at most 16 RPCs outstanding and no catch-up queue.
+  Primary wins when both are due. An already running background batch can
+  delay a scheduled primary read by its remaining duration. New foreground
+  intent cancels superseded work at chunk boundaries. Drain pending calls
+  and check closing axes, time and flight before dispatching again.
+- At 2.5 seconds, drop the batch at the next checkpoint. Reject excessive
+  spatial uncertainty even below this duration. Keep the connection only
+  if the session and closing checks still pass. Six seconds without a
+  response ends the connection. Each slot expires independently at 3 s
+  from request start. Longer intervals deliberately leave gaps. No
+  extrapolation or reuse after rejection. A lost session clears both.
+- The diagnostics page holds the latest samples and at most 120 timing
+  records per channel. **Stop** retains the local summary until a change,
+  new run or disconnect. No automatic export. Fixed runs last 30 or 60
+  seconds. **Until stopped** uses the same bounds and rolling statistics.
+
 ## Implementation and isolation
 
 - The [shared owner](../../src/telemetry/session.ts) accepts the original
   [provider contract](../../src/telemetry/provider.ts) and single-vessel mock.
   `selectVessels(null)` requests UT only, `[]` all verified bodies and
-  one to five distinct current handles additionally request those craft.
-  Five covers two endpoints and three relays. Inventory order and names
-  confer no identity or radio capability.
+  distinct selected handles additionally request those craft. Inventory
+  order and names confer no identity or radio capability.
 - The [direct adapter](../../src/telemetry/krpc/provider.ts) creates one
   [dedicated worker](../../research/krpc/direct/direct-worker.ts) per explicit
   connection. The [local page](../../research/krpc/direct/diagnostics.ts)
@@ -123,9 +205,7 @@ verify the two local processes before approving.
   storage, working revisions, named plans or portable snapshots. The UI
   uses text nodes and a fixed set of errors. Keep diagnostics private.
 - Discovery goes through connecting (5 s), awaiting approval (20 s) and
-  verifying (30 s). The first reading starts from waiting. The harness
-  waits one second **after completion** before another read. The owner
-  permits one batch and no backlog. Each batch has six seconds. Age uses
+  verifying (30 s). The first reading requires a separate start action. Age uses
   monotonic milliseconds from request start. At three seconds `read()`
   returns stale with no payload. The UI checks every 150 ms while active.
   It never extrapolates UT. Selection changes invalidate pending results,
@@ -201,8 +281,9 @@ cannot identify a save. Rediscover after any ambiguous transition.
 
 - Reject empty or oversized body inventories (>256) and vessel inventories
   over 1,000. Only the exact 17-body Stock graph passes. At discovery,
-  read each vessel's name, orbit and parent in groups of eight. Each
-  subsequent spatial batch reads bodies and **only the selection**.
+  read each vessel's name, orbit, parent, loaded/packed flags and
+  situation in groups of five. Subsequent reads target only the required
+  bodies and requested craft.
   The [upstream list](https://github.com/krpc/krpc/blob/v0.8.0/service/SpaceCenter/src/Services/SpaceCenter.cs#L155-L172)
   excludes EVA, flags, space objects and Unknown. No antenna or relay
   availability is inferred.
@@ -332,7 +413,7 @@ local certificate for 127.0.0.1. Open <https://127.0.0.1:4180/>. A
 mismatched HTTP-only fixture must refuse that origin. Add `--policy none`
 to the page command to test CSP denial. Do not ignore certificate errors.
 
-### Evidence by source
+### Initial evidence by source (6076740)
 
 | Evidence | Local outcome |
 | --- | --- |
@@ -362,9 +443,10 @@ the session. Reload did not reconnect. Local-to-local success cannot
 establish public-to-local permissions or mixed-content behavior. No
 Windows, Safari, public-origin or real approval dialog result is claimed.
 
-### Resource observations
+### Initial resource observations (6076740)
 
-One Chrome HTTP run on Linux, Node 24.22.3 and .NET 10.0.405. Discovery
+At `6076740`, one Chrome HTTP run used Linux, Node 24.22.3 and .NET 10.0.405.
+Discovery
 took 1,279.9 ms including 1,065.6 ms for inventory and 807 calls total.
 No re-enumeration per tick. The following are individual samples except
 the last row. RPC count excludes socket setup.
@@ -386,6 +468,163 @@ Production JS asset names and reported sizes matched the PR 13 build,
 including the existing main chunk warning. The built app contained no
 provider entry or kRPC endpoint. No startup speed change is claimed.
 
+## Observation benchmarks
+
+**Start with one selected vessel** at a one-second
+delay and at most ten display positions at five seconds. At 1× warp a
+one-second UT budget makes multi-second scans poor candidates for a
+coherent group. Ten detailed or analysis vessels and 50 background vessels
+each stayed below 0.66 s p95 in the reference run. At 25 detailed vessels
+the median exceeded one second. Even the faster 100-marker scan left little
+margin in the 500-craft save. Reserve those sizes for the fixture.
+Flight load, warp, browser scheduling and residual checks can invalidate
+even a **single** measurement. No real-game capacity or FPS claim follows.
+
+### Reproduce the matrix
+
+Keep the game closed. Use the released-core preparation above, install
+the repository's existing Playwright dependency at the root and install
+Chromium or set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`. Stop both local
+servers first. From `research/krpc`, the [runner](../../research/krpc/direct/fixture/benchmark.mjs)
+starts and stops only the fixture page and synthetic service.
+
+```powershell
+node direct/fixture/catalog.mjs
+Push-Location direct/fixture
+dotnet build Stock.csproj -o bin/run
+Pop-Location
+node direct/fixture/benchmark.mjs 200 1 50 500
+```
+
+Use a single size for a shorter run or `--mixed-only` for priority timing.
+Output is aggregate synthetic data on stdout. Linux also reports server
+CPU time and resident memory. The manual fixture still defaults to 200
+vessels. Pass `-- --vessels 50` to `dotnet run` for a smaller inventory.
+
+### Measured results
+
+Headless Chrome 159.0.8154.112 on Linux (Debian 13, AMD EPYC 9V74, CPU
+quota of two cores), Node 24.22.3, .NET 10.0.405, local HTTP and released
+kRPC 0.8.0 core with a synthetic service. The simulator sleeps 16 ms
+between updates. All successful brackets were **−0.25 to −0.25 s**.
+This exercises real transport, serialization and browser work with
+frozen synthetic inputs. It cannot measure Unity, moving craft, the cost
+of real SpaceCenter getters, approval latency or physics load.
+
+Discard the first connection per inventory and take the median of three
+explicit reconnects. Connect includes negotiation, service discovery and
+inventory in the worker. Inventory includes Stock verification. Neither
+includes rendering the list. Other columns show median/p95 batch ms
+for the same group size across inventories.
+
+| Eligible | Calls | Connect ms | Inventory ms | UT | Bodies | Background 10 | Detailed 10 | Analysis 10 |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 213 | 501 | 359 | 61/74 | 118/176 | 127/219¹ | 245/326¹ | 251/313¹ |
+| 50 | 507 | 996 | 855 | 33/63 | 158/221 | 199/391 | 553/731 | 563/624 |
+| 200 | 1,407 | 2,377 | 2,256 | 41/72 | 141/174 | 198/268 | 547/631 | 543/652 |
+| 500 | 3,207 | 5,669 | 5,524 | 21/53 | 158/200 | 128/258 | 504/646 | 534/655 |
+
+¹ All available (one). Tracking all 50 took 478/563 ms. Tracking 50
+and 100 of 500 took 483/507 and 824/949 ms respectively. The 500-craft
+inventory exceeds the fixture marker cap. No unbounded sweep was attempted.
+
+The **200-vessel reference** used one warm-up, then ten reads per row with a
+fixture-only 100 ms delay after completion. Times below are ms. Median and
+p95 use nearest rank (fifth and tenth). Duration covers worker reads and
+checks. Age is measured from monotonic request start through delivery.
+Interval is mean completion spacing. Peak counts outstanding RPCs.
+CPU is synthetic server process time divided by wall time over the run
+including warm-up and waits, as a percentage of one core.
+
+| Mode | Craft | Calls | Median | p95 | Age p95 | Interval | Peak | CPU |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| UT | 0 | 7 | 40.5 | 72.0 | 72.7 | 147.1 | 2 | 3.1% |
+| Bodies | 0 | 46 | 141.2 | 174.4 | 176.5 | 251.1 | 16 | 17.5% |
+| Background | 1 | 18 | 107.6 | 207.6 | 209.4 | 227.1 | 2 | 6.1% |
+| Detailed | 1 | 65 | 239.7 | 363.9 | 366.3 | 360.2 | 16 | 8.2% |
+| Analysis | 1 | 65 | 212.5 | 326.4 | 327.5 | 336.6 | 16 | 6.7% |
+| Background | 5 | 34 | 140.6 | 187.0 | 187.8 | 238.8 | 10 | 7.1% |
+| Detailed | 5 | 141 | 397.0 | 441.1 | 445.1 | 498.9 | 16 | 7.8% |
+| Analysis | 5 | 141 | 341.9 | 426.6 | 428.8 | 442.5 | 16 | 7.6% |
+| Background | 10 | 54 | 198.3 | 268.4 | 269.6 | 308.0 | 16 | 9.5% |
+| Detailed | 10 | 236 | 547.4 | 630.6 | 632.4 | 644.5 | 16 | 8.4% |
+| Analysis | 10 | 236 | 543.0 | 652.1 | 654.3 | 673.4 | 16 | 7.7% |
+| Background | 25 | 114 | 280.1 | 401.7 | 403.3 | 400.3 | 16 | 8.0% |
+| Detailed | 25 | 521 | 1062.4 | 1268.4 | 1269.0 | 1176.3 | 16 | 8.5% |
+| Analysis | 25 | 521 | 1069.2 | 1133.8 | 1137.1 | 1138.1 | 16 | 8.2% |
+| Background | 50 | 214 | 468.9 | 560.1 | 560.8 | 562.1 | 16 | 8.7% |
+| Detailed | 50 | 996 | 1994.0 | 2179.0 | 2183.7 | 2145.9 | 16 | 9.1% |
+| Background | 100 | 414 | 792.1 | 855.4 | 856.5 | 892.7 | 16 | 8.8% |
+| Background | 200 | 814 | 1399.2 | 1465.0 | 1467.8 | 1500.2 | 16 | 8.9% |
+
+**Completion delays.** One warm-up per channel and four tracking reads
+per run. Mixed mode also completed 16 measured detailed reads. A timer
+could initially fire just before its deadline and run background work
+early. The scheduler now rechecks deadlines. The mixed row uses the
+corrected remeasurement. Delays are minimum waits, not target frequencies.
+
+| Mode | Delay s | Median / p95 ms | Age p95 ms | Mean interval s | Server CPU |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Background 50 | 2 | 473 / 531 | 538 | 2.48 | 3.2% |
+| Background 50 | 5 | 482 / 534 | 535 | 5.47 | 2.0% |
+| Background 50 | 10 | 498 / 557 | 560 | 10.50 | 1.8% |
+| Mixed, detailed 5 | 1 | 375 / 490 | 492 | 1.35 | 5.5% combined |
+| Mixed, background 50 | 5 | 475 / 524 | 526 | 5.52 | same run |
+
+Across the four inventories and corrected mixed run, 512 measured reads
+were accepted, zero rejected, incomplete or timed out. The 48 ten-read
+series include clock and bodies for each inventory, plus one, five and ten
+craft in all three modes where available, and larger groups as above.
+The scheduler held at most one batch and the wire guard bounded outstanding
+calls at 16. Stopping, changing groups and disconnecting discard pending
+results. No missed work is queued.
+
+### Costs and limitations
+
+- The [initial reference](#initial-resource-observations-6076740) recorded
+  1,280 ms discovery and a 317 ms five-vessel median. A local rerun of
+  that adapter gave 1,718 ms on first connection and about 392 ms for
+  five. The refined five still costs 141 RPCs (397 ms median). Run order,
+  delays, rounding method and host load differ. No speedup is inferred.
+- Discovery now requests loaded, packed and situation once per eligible
+  craft in addition to name, orbit and parent. That raises 200-craft
+  discovery from 807 to 1,407 calls. This deliberate cost buys a complete
+  snapshot while avoiding repeated inventory reads during tracking.
+- Clock/flight checks take seven calls. Spatial reads add five common
+  frame checks. Background adds two origin reads and four per marker
+  (name, orbit, parent, position). Detailed and analysis add 34 body
+  reads plus 19 per craft (12 identity/state calls across both ends,
+  three local frame calls and four position/velocity reads). This
+  isolates the added RPC work. Wire totals include service dispatch,
+  serialization and waiting for responses. The harness cannot assign
+  individual server costs to those stages.
+- Main-page post-GC heap for the 200-craft matrix went from 2.42 to
+  3.16 MB and 3.02 MB after disconnect. Synthetic server RSS went from
+  84,212 to 84,836 KiB. At 500, page heap went from 2.67 to 3.40 MB
+  then 3.05 MB and server RSS from 85,124 to 86,628 KiB. Snapshots bracket
+  the original matrix including its first mixed attempt. They cannot
+  establish long-term memory stability. Workers terminated on disconnect.
+- In a separate Chrome DevTools worker profile (500 µs requested sampling
+  interval, 200 vessels), post-GC heap was 4.11 MB after discovery,
+  4.26 MB after 11 detailed reads of ten vessels and 4.27 MB after
+  11 background reads of 50. Of 7,639 and 7,955 samples, 7,200 and
+  7,517 respectively were idle, including scheduled waits. Named
+  protobuf encode/decode stacks accounted for 102 and 98 samples,
+  named projection setup, axes, origin and residual checks for five
+  and zero. Anonymous and inlined work cannot be reliably attributed.
+  This supports limiting RPC fan-out before optimizing vector arithmetic.
+
+### Refinement validation
+
+| Source | Result |
+| --- | --- |
+| Deterministic | Strict root production build, repository ESLint, 187 targeted Vitest cases across 15 files, isolated package TypeScript and three Node test files passed. Includes lower caps, A → B → A supersession, early timers, delayed wake, warp, time reversal, invalid identity and frames, interrupted reads, stale samples, allowlist, synthetic provider, v1/v2/v3 and autosave isolation. |
+| Released core and browsers | Chromium exercised inventory-only, clock, bodies, individual and grouped selection, coherent and mixed data, stop, disconnect and empty local/session storage and IndexedDB. Chrome withheld a 1,001-craft inventory. Suspending the synthetic process produced a 2.96 s rejected background read after 14 calls. The same session recovered, then withheld stale markers. Server loss during a 200-marker read cleared inventory. An explicit reconnect followed by a hard stall removed the worker at timeout. |
+| Hosted isolation tested locally | Four deployment policy tests passed. No provider, game endpoint or telemetry string in the production assets. JavaScript filenames and reported sizes matched the starting build, including the existing large-chunk warning. The separate local page and worker measure 33,977 and 877,156 bytes (9,559 and 188,009 gzip). Only Connect starts that worker. |
+| Offline planner | Four desktop Chromium cases and one emulated mobile case passed. The phase/Kerbalism and relay save/share cases hit their original 30 s limit while lint and two browsers ran together. They passed serially in 7.8 and 14.4 s with unchanged assertions and timeouts. Both form factors stayed offline. |
+| Numerical | The historical Stock, Kerbol, Kerbalism and 17/45 Gm checks above passed. The Jool check again selected relay 2 at 32.89% and 6.06 kB/s in both windows at UT 1,650,000. |
+| Real game | **Pending.** No KSP process, live provider, FPS, physics, Windows or game approval measurements. No PR 15 integration. |
+
 ## Maintainer gates
 
 Keep a private local table per test run. Record browser and version,
@@ -401,7 +640,7 @@ automatic history.
 | Identity | Load another save with later UT, revert and restart. Try rename, destruction, duplicate names, docking, undocking, packed/unpacked, unloaded craft, changing active vessel and SOI crossings. Confirm rejection or fresh verified selection. |
 | Compatibility | Test Stock across epochs and compare Kerbin, Mun, Minmus and a Mun craft independently. Include rescaled, OPM, RSS, Kcalbeloh, combined and custom systems as negative controls. Investigate discrepancies before changing any tolerance. |
 | Lifecycle | Repeat disconnect during approval/discovery/reads, listener loss, slow server, reload, minimize, sleep and resume. Verify disappearance on stale data, no silent reconnect, no accumulating clients, workers, timers or selection history. |
-| Performance | With matched camera and warp, compare disconnected, UT-only, bodies, one and five craft on 1-, 50- and ~200-vessel saves where feasible. Record several minutes per condition and a sustained run with repeated reconnects. Compare frame times, CPU, memory including worker, network, errors and age distributions. |
+| Performance | Follow the [staged game comparison](#disposable-game-performance-progression) including mixed groups. Extend to a sustained run with repeated reconnects. Check worker resources, error and age distributions. |
 | Browser and release | Verify Windows browsers and trusted local HTTPS, permission denial and revocation, then Safari where available. Any public HTTPS experiment needs separate approval, a dedicated isolated test origin, fixed worker and exact loopback connect policy and synthetic data first. Existing hosted policies remain in force. |
 
 **Before PR 15** the maintainer must verify real one-time permission,

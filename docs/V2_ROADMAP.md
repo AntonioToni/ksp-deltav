@@ -112,8 +112,10 @@ semantics. [PR 13](design/PR13_ORBITAL_RELAY_PLANNING.md) adds validated orbital
 propagation and sharing.
 
 [PR 14 provider and Windows checklist](design/PR14_DIRECT_KRPC_PROVIDER.md)
-records the isolated local adapter, released-core fixture and browser
-results. Real-game authorization, frame accuracy, lifecycle and resource
+records the isolated local adapter, released-core fixture and
+[observation benchmarks](design/PR14_DIRECT_KRPC_PROVIDER.md#observation-benchmarks).
+Separate tracking, detail and coherent group limits remain provisional.
+Real-game authorization, frame accuracy, lifecycle and resource
 checks remain pending. PR 15 and the live portion of PR 20 require provider
 validation. Public connectivity still requires separate release review.
 

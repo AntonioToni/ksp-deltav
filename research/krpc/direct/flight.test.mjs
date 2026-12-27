@@ -80,3 +80,57 @@ test('invalidates an entire read on a scene, load, frame, name, SOI or vessel st
     await assert.rejects(observe(data.c, data.catalog, ['new/1']), /session-changed|frame|skew|inventory/)
   }
 })
+
+test('background reads recheck identity, bracket and root frame without requesting detailed craft data', async () => {
+  const { c, catalog, vessel } = fixture()
+  for (const key of ['getLoaded', 'getSituation', 'getPacked', 'velocity']) vessel[key] = () => assert.fail(key)
+  const map = await observe(c, catalog, ['new/1'], -.25, 'background')
+  assert.equal(map.kind, 'background')
+  assert.equal(map.frame.validation, 'diagnostic')
+  assert.equal(map.positions, undefined)
+  assert.deepEqual(map.markers, [{ id: 'new/1', positionM: { x: 1e10, y: 0, z: 0 } }])
+  vessel.getName = () => 'Renamed'
+  await assert.rejects(observe(c, catalog, ['new/1'], -.25, 'background'), /session-changed/)
+})
+
+test('drops partial groups without skipping closing frame, UT and session checks', async () => {
+  const { c, catalog } = fixture()
+  await assert.rejects(observe(c, catalog, ['new/1'], -.25, 'background', () => true),
+    e => e.report.reason === 'cancelled' && e.report.utS === -.25)
+  let calls = 0
+  c.krpc.getGameStateLoads = () => calls++ === 0 ? 2 : 3
+  await assert.rejects(observe(c, catalog, ['new/1'], -.25, 'detailed', () => true), /session-changed/)
+})
+
+test('rejects fast warp for marker and analysis data, and invalidates reversed time', async () => {
+  for (const mode of ['analysis', 'background']) {
+    const { c, catalog } = fixture()
+    let tick = 0
+    c.spaceCenter.getUT = () => tick++ * 1000
+    await assert.rejects(observe(c, catalog, ['new/1'], 0, mode), e => e.report.reason === 'skew')
+    c.spaceCenter.getUT = () => 1
+    await assert.rejects(observe(c, catalog, ['new/1'], 1000, mode), /ut-reversed/)
+  }
+})
+
+test('a slow prefix exceeds the soft budget without starting the rest of the sweep', async t => {
+  const { c, catalog, vessel } = fixture()
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  let calls = 0
+  vessel.position = () => { calls++; now = 2600; return [1e10, 0, 0] }
+  const ids = Array.from({ length: 10 }, (_, i) => String(i))
+  catalog.handles = ids.map(() => vessel)
+  catalog.inventory.vessels = ids.map(id => ({ id, parentId: 'sun', name: 'Twin' }))
+  await assert.rejects(observe(c, catalog, ids, -.25, 'background'),
+    e => e.report.reason === 'duration' && e.report.durationMs === 2600)
+  assert.equal(calls, 8)
+  const next = await observe(c, catalog, null, -.25)
+  assert.equal(next.kind, 'clock')
+})
+
+test('an unavailable handle invalidates the batch without publishing partial markers', async () => {
+  const { c, catalog, vessel } = fixture()
+  vessel.position = async () => { throw new Error('destroyed') }
+  await assert.rejects(observe(c, catalog, ['new/1'], -.25, 'background'), /destroyed/)
+})

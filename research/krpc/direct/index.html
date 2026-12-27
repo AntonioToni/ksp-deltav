@@ -24,10 +24,43 @@
   </section>
   <section id="controls" hidden>
     <h2>Observation</h2>
-    <label><input id="spatial" type="checkbox"> Include Stock bodies and selected vessels</label>
-    <details id="selection" hidden><summary id="count">Select vessels</summary>
+    <div class="row">
+      <label>Mode <select id="mode">
+        <option value="inventory">Inventory only</option>
+        <option value="clock">UT only</option>
+        <option value="bodies">Stock bodies</option>
+        <option value="background">Background positions</option>
+        <option value="detailed">Detailed selection</option>
+        <option value="analysis">Coherent analysis check</option>
+        <option value="mixed">Detailed + background</option>
+      </select></label>
+      <label id="interval" hidden>Background delay <select id="delay">
+        <option value="2">2 seconds</option><option value="5" selected>5 seconds</option><option value="10">10 seconds</option>
+      </select></label>
+    </div>
+    <div class="row">
+      <label id="detailGroup" hidden>Select first <input type="number" id="size" min="0" value="0"></label>
+      <label id="mapGroup" hidden>Track first <input type="number" id="tracks" min="0" value="0"></label>
+    </div>
+    <details id="selection"><summary id="count">Vessel inventory</summary>
+      <p>State at discovery. Reconnect to refresh. Choose rows or enter group sizes above.</p>
       <div id="vessels"></div>
     </details>
+    <p id="limits"></p>
+    <div class="row">
+      <label>Run length <select id="duration">
+        <option value="0">Until stopped</option><option value="30">30 seconds</option>
+        <option value="60" selected>60 seconds</option>
+      </select></label>
+      <button id="run">Start benchmark</button><button id="stop" disabled>Stop</button>
+    </div>
+    <div id="progress" role="status"></div>
+    <pre id="metrics" hidden></pre>
+    <div id="map" hidden>
+      <h2>Background positions · display only</h2>
+      <div id="mapAge"></div>
+      <pre id="markers"></pre>
+    </div>
     <p id="clock"></p><div id="age"></div>
     <div id="positions" hidden>
       <h2>Non-rotating frame</h2>

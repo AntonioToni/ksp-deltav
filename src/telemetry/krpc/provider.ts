@@ -1,21 +1,27 @@
-import { maxSelectedVessels, type ConnectionLoss, type ConnectionPhase, type Inventory, type Observation, type TelemetryProvider } from '../provider'
-import { checkTarget, fixtureSocket, gameSocket } from './policy'
+import { GroupUnavailable, type Rejection, type MapObservation, type GroupMode, type ObservationLimits, type ConnectionLoss, type ConnectionPhase, type Inventory, type Observation, type TelemetryProvider } from '../provider'
+import { fixtureLimits, gameLimits, checkTarget, fixtureSocket, gameSocket } from './policy'
 
-export type Request = { kind: 'open'; fixture: boolean } | { kind: 'close' } | { kind: 'observe'; ids: readonly string[] | null }
+export type Request = { kind: 'open'; fixture: boolean } | { kind: 'close' | 'cancel' } | { kind: 'observe'; mode?: GroupMode; ids: readonly string[] | null }
 export type Reply = { kind: 'progress'; phase: ConnectionPhase } | { kind: 'inventory'; inventory: Inventory }
-  | { kind: 'sample'; sample: Observation } | { kind: 'failure'; reason: ConnectionLoss } | { kind: 'closed' }
+  | { kind: 'sample'; sample: Observation | MapObservation } | { kind: 'rejected'; report: Rejection } | { kind: 'failure'; reason: ConnectionLoss } | { kind: 'closed' }
 
 type Pending<T> = { resolve: (value: T) => void; reject: (error: Error) => void }
 
 /** Isolate SDK discovery and protocol processing in a fresh dedicated worker.
  * The local build fixes its target independently. Neither plans nor messages
  * carry URLs, procedure names, server errors or client credentials. */
-export function createDirectProvider(fixture = false): TelemetryProvider {
+export function createDirectProvider(fixture = false, overrides: Partial<ObservationLimits> = {}): TelemetryProvider {
+  const maximum = fixture ? fixtureLimits : gameLimits
+  const limits = Object.freeze({ ...maximum, ...overrides })
+  for (const mode of ['detailed', 'background', 'analysis'] as const) {
+    const n = limits[mode]
+    if (!Number.isSafeInteger(n) || n < 1 || n > maximum[mode]) throw new RangeError('Invalid observation limit')
+  }
   let worker: Worker | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let loss: ((reason: ConnectionLoss) => void) | undefined
   let opening: Pending<Inventory> | undefined
-  let reading: Pending<Observation> | undefined
+  let reading: Pending<Observation | MapObservation> | undefined
   let known: Set<string> | undefined
 
   function disconnect() {
@@ -50,16 +56,24 @@ export function createDirectProvider(fixture = false): TelemetryProvider {
     timer = setTimeout(() => fail('timeout'), ms)
   }
 
-  async function observeGroup(ids: readonly string[] | null) {
-    if (!worker || !known || reading || ids !== null && (ids.length > maxSelectedVessels
+  async function request(ids: readonly string[] | null, mode: GroupMode) {
+    if (!worker || !known || reading || !Object.hasOwn(limits, mode) || ids !== null && (ids.length > limits[mode]
       || new Set(ids).size !== ids.length || ids.some(id => !known!.has(id)))) throw new Error('Unavailable selection')
-    const pending = new Promise<Observation>((resolve, reject) => { reading = { resolve, reject } })
+    const pending = new Promise<Observation | MapObservation>((resolve, reject) => { reading = { resolve, reject } })
     deadline(6000)
-    worker.postMessage({ kind: 'observe', ids } satisfies Request)
+    worker.postMessage({ kind: 'observe', ids, mode } satisfies Request)
     return pending
   }
 
+  async function observeGroup(ids: readonly string[] | null) {
+    const sample = await request(ids, 'detailed')
+    if (sample.kind === 'background') throw new Error('Invalid response')
+    return sample
+  }
+
   return {
+    observeBatch: (mode, ids) => request(ids, mode),
+    cancelBatch: () => { if (reading) worker?.postMessage({ kind: 'cancel' } satisfies Request) },
     id: 'krpc-0.8.0', source: fixture ? 'synthetic' : 'game', disconnect, observeGroup,
     observe: id => observeGroup(id === null ? null : [id]),
     async connect(onLoss, progress) {
@@ -83,8 +97,14 @@ export function createDirectProvider(fixture = false): TelemetryProvider {
         } else if (data.kind === 'inventory' && opening) {
           clearTimeout(timer)
           known = new Set(data.inventory.vessels.map(v => v.id))
-          opening.resolve(data.inventory)
+          opening.resolve({ ...data.inventory, capabilities: {
+            ...data.inventory.capabilities, limits, maxVessels: limits.detailed,
+          } })
           opening = undefined
+        } else if (data.kind === 'rejected' && reading) {
+          clearTimeout(timer)
+          reading.reject(new GroupUnavailable(data.report))
+          reading = undefined
         } else if (data.kind === 'sample' && reading) {
           clearTimeout(timer)
           reading.resolve(data.sample)

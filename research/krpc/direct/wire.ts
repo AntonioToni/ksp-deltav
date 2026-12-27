@@ -1,7 +1,7 @@
 import { fromBinary } from '@bufbuild/protobuf'
 // The pinned client's own generated schema. Its public schema export is type-only.
 import { MessageSchema, ServicesSchema, Type_TypeCode as Code, type Type } from '../node_modules/@krpc-org/krpc/src/schema/krpc_pb.js'
-import { InvalidTelemetry, checkRead, checkTarget, clientName, procedures, requireTelemetry } from '../../../src/telemetry/krpc/policy.ts'
+import { discoveryBudget, InvalidTelemetry, checkRead, checkTarget, clientName, procedures, requireTelemetry } from '../../../src/telemetry/krpc/policy.ts'
 import type { ConnectionLoss, ConnectionPhase } from '../../../src/telemetry/provider'
 
 function isHandle(type: Type | undefined, name: string) {
@@ -52,6 +52,8 @@ export function validateServices(bytes: Uint8Array) {
 export function guardProtocol(progress: (phase: ConnectionPhase) => void) {
   let phase: 'new' | 'approval' | 'discovery' | 'reads' = 'new'
   let calls = 0
+  let ceiling = discoveryBudget
+  let peak = 0
   const outstanding = new Set<bigint>()
   function send(bytes: Uint8Array) {
     requireTelemetry(bytes instanceof Uint8Array && bytes.length <= 1024, 'protocol')
@@ -68,11 +70,12 @@ export function guardProtocol(progress: (phase: ConnectionPhase) => void) {
     const call = content.value.calls[0]!
     const id = content.value.id
     requireTelemetry(!call.serviceId && !call.procedureId && id > 0n && !outstanding.has(id)
-      && outstanding.size < 16 && call.arguments.every((a, i) => !a.isNull && a.position === i), 'protocol')
+      && calls < ceiling && outstanding.size < 16 && call.arguments.every((a, i) => !a.isNull && a.position === i), 'protocol')
     checkRead(call.service, call.procedure, call.arguments.length)
     const discovery = call.service === 'KRPC' && call.procedure === 'GetServices'
     requireTelemetry(discovery ? phase === 'discovery' && calls === 0 : phase === 'reads', 'protocol')
     outstanding.add(id)
+    peak = Math.max(peak, outstanding.size)
     calls++
   }
   function receive(data: unknown) {
@@ -96,7 +99,12 @@ export function guardProtocol(progress: (phase: ConnectionPhase) => void) {
       phase = 'reads'
     }
   }
-  return { send, receive, count: () => calls }
+  function beginBatch(limit: number) {
+    requireTelemetry(phase === 'reads' && !outstanding.size && Number.isSafeInteger(limit) && limit > 0, 'protocol')
+    ceiling = calls + limit
+    peak = 0
+  }
+  return { send, receive, count: () => calls, beginBatch, peak: () => peak }
 }
 
 // Dedicated worker only. The official SDK creates its own native WebSocket
@@ -127,5 +135,5 @@ export function guardWorkerSocket(fixture: boolean, progress: (phase: Connection
       super.send(data)
     }
   }
-  return { count: guard.count, close: () => closeSocket?.() }
+  return { count: guard.count, beginBatch: guard.beginBatch, peak: guard.peak, close: () => closeSocket?.() }
 }

@@ -58,3 +58,15 @@ test('requires a bounded, complete service catalog with unambiguous declarations
   }
   assert.throws(() => validateServices(new Uint8Array([255])))
 })
+
+test('never increases the allowlist or dispatches work beyond a batch before negotiation', () => {
+  const guard = guardProtocol(() => {})
+  assert.throws(() => guard.beginBatch(100), /protocol/)
+  guard.send(hello)
+  guard.receive(response({}))
+  guard.send(request(discovery))
+  assert.equal(guard.peak(), 1)
+  assert.throws(() => guard.beginBatch(7), /protocol/)
+  assert.throws(() => guard.send(request({ service: 'SpaceCenter', procedure: 'Vessel_get_Parts' }, 2n)), /protocol/)
+  assert.equal(guard.count(), 1)
+})

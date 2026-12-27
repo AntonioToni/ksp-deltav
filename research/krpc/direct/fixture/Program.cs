@@ -8,6 +8,10 @@ using KRPC.Service;
 using KRPC.Service.Attributes;
 using Vector = System.Tuple<double, double, double>;
 
+var size = Array.IndexOf(args, "--vessels");
+var count = size < 0 ? 200 : int.Parse(args[size + 1]);
+if (count is < 1 or > 1001) throw new ArgumentOutOfRangeException(nameof(count));
+SpaceCenter.Populate(count);
 var core = Core.Instance;
 core.Version = args.Contains("--wrong-version") ? "0.7.0" : "0.8.0";
 CallContext.GameScene = GameScene.Flight;
@@ -40,8 +44,10 @@ public static class SpaceCenter {
     [KRPCProperty] public static IDictionary<string, CelestialBody> Bodies { get; } =
         JsonDocument.Parse(File.ReadAllText("stock.json")).RootElement.EnumerateArray()
             .Select(row => new CelestialBody(row)).ToDictionary(b => b.Name);
-    [KRPCProperty] public static IList<Vessel> Vessels { get; } =
-        Enumerable.Range(1, 200).Select(i => new Vessel(i)).ToList();
+    [KRPCProperty] public static IList<Vessel> Vessels { get; } = new List<Vessel>();
+    internal static void Populate(int count) {
+        foreach (var i in Enumerable.Range(1, count)) Vessels.Add(new Vessel(i));
+    }
 }
 
 [KRPCClass(Service = "SpaceCenter")]
