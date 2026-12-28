@@ -46,15 +46,21 @@ if (!(Test-Path -LiteralPath "$source\KSP_x64.exe") -or !(Test-Path -LiteralPath
 }
 $ksp = Join-Path $env:LOCALAPPDATA ("KSP-PR14-" + [guid]::NewGuid().ToString())
 if ($ksp.StartsWith($source + '\', [StringComparison]::OrdinalIgnoreCase) -or
+    ((Get-Item -LiteralPath $source).Attributes -band [IO.FileAttributes]::ReparsePoint) -or
     (Get-ChildItem -LiteralPath $source -Force -Recurse -Attributes ReparsePoint | Select-Object -First 1)) {
   throw 'Use an independent full backup'
 }
 robocopy $source $ksp /E /COPY:DAT /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP
 if ($LASTEXITCODE -ge 8) { throw 'Copy failed' }
-git clone --branch feature/v2-direct-krpc-provider --single-branch https://github.com/AntonioToni/ksp-deltav.git krpc-review
+$review = Join-Path $env:LOCALAPPDATA ("ksp-deltav-PR14-" + [guid]::NewGuid().ToString())
+$expectedTip = (Read-Host 'Reviewed full feature SHA from the PR handoff').Trim()
+git clone --branch feature/v2-direct-krpc-provider --single-branch https://github.com/AntonioToni/ksp-deltav.git $review
 if ($LASTEXITCODE) { throw 'Clone failed' }
-Set-Location krpc-review\research\krpc
-git rev-parse HEAD
+Set-Location -LiteralPath "$review\research\krpc"
+$tip = git rev-parse HEAD
+if ($LASTEXITCODE -or $expectedTip -notmatch '^[0-9a-f]{40}$' -or $tip -ne $expectedTip) {
+  throw 'Review the changed feature tip before running anything'
+}
 npm ci --ignore-scripts
 if ($LASTEXITCODE) { throw 'Dependency installation failed' }
 npm test
@@ -77,6 +83,10 @@ if ($LASTEXITCODE) { throw 'Stop and investigate' }
    }
    foreach ($dll in 'KRPC.dll','KRPC.Core.dll','KRPC.SpaceCenter.dll','Google.Protobuf.dll') {
      if (!(Test-Path -LiteralPath "$plugin\$dll")) { throw "Missing $dll" }
+     if ($dll -ne 'Google.Protobuf.dll' -and
+         @(Get-ChildItem -LiteralPath "$ksp\GameData" -File -Filter $dll -Recurse).Count -ne 1) {
+       throw "Check for mixed installations of $dll in the disposable copy"
+     }
    }
    Get-ChildItem -LiteralPath $plugin -Filter *.dll -Recurse | ForEach-Object {
      $expected = Join-Path "$release\kRPC" $_.Name
@@ -104,7 +114,9 @@ if ($LASTEXITCODE) { throw 'Stop and investigate' }
    permissions bypass the prompt. Start **only Protobuf over WebSockets**
    on **127.0.0.1:50001**. Replace the entire Origins field with
    `http://127.0.0.1:4179` (no trailing slash). Save, reopen, check and
-   restart that listener. Leave TCP and HTTP off. Enter windowed flight
+   restart that listener. Use the editor for the origin. The 0.9.0
+   settings file encodes double slashes to avoid a comment. Leave TCP
+   and HTTP off. Enter windowed flight
    using only the copy. Start the page in the same terminal.
 
    ```powershell
@@ -132,8 +144,8 @@ if ($LASTEXITCODE) { throw 'Stop and investigate' }
    vessel total. Check the hierarchy including Eeloo and WH3141A at Sarnus,
    WH3141B at Sera, and both binary members at SimeSystem. Record discovery
    calls and times. The expected calls are 1,028 at 30 and 1,148 at 50.
-   Check duplicate names, loaded/packed states, pages and independent
-   selection and tracking. Leave **Inventory only** selected during this step.
+   Check duplicate names, loaded/packed states and pages. Leave
+   **Inventory only** selected. Do not start a benchmark yet.
 5. On rejection, **stop and share only Copy compatibility report**. Compare
    the named public fields locally. Keep ModuleManager caches, logs,
    screenshots, save details and paths private. Never adjust a save or
@@ -174,6 +186,9 @@ HTTP response code and exact configuration of that trial were not recorded.
    Record the builds, installed variants and hardware locally. Warm up after
    scene loads. Compare **disconnected** and **connected idle** controls.
    Run one browser at a time, Edge first, then Firefox, with the same view.
+   After the inventory matches, choose **Detailed + background** to confirm
+   independent selection and tracking across pages before starting a run.
+   Changing the mode or group does not request an observation.
 2. Screen with **60 seconds** per condition. Start with UT and bodies,
    then 1, 3, 5 and 10 detailed craft. Try one and three coherent, then
    ten if stable. Try 10, 25 and all eligible tracked craft up to 50 at the
@@ -963,7 +978,7 @@ automatic history.
 | Compatibility | Test Stock across epochs and compare Kerbin, Mun, Minmus and a Mun craft independently. Verify the target in the disposable copy. Rescaled, RSS, altered or custom systems remain negative controls. Investigate discrepancies before changing any tolerance. |
 | Lifecycle | Repeat disconnect during approval/discovery/reads, listener loss, slow server, reload, minimize, sleep and resume. Verify disappearance on stale data, no silent reconnect, no accumulating clients, workers, timers or selection history. |
 | Performance | Follow the [staged game comparison](#disposable-game-performance-progression) including mixed groups. Extend to a sustained run with repeated reconnects. Check worker resources, error and age distributions. |
-| Browser and release | Verify Windows browsers and trusted local HTTPS, permission denial and revocation, then Safari where available. Any public HTTPS experiment needs separate approval, a dedicated isolated test origin, fixed worker and exact loopback connect policy and synthetic data first. Existing hosted policies remain in force. |
+| Browser and release | Verify Windows browsers, fixture-only trusted local HTTPS, permission denial and revocation, then Safari where available. Any public HTTPS experiment needs separate approval, a dedicated isolated test origin, fixed worker and exact loopback connect policy and synthetic data first. Existing hosted policies remain in force. |
 
 **Before PR 15** the maintainer must verify real one-time permission,
 refusal and revocation, game inventory and timing, signed axes and
