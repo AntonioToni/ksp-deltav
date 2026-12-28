@@ -66,6 +66,71 @@ Each comparison used its own limit and bracket. No spatial cap was
 raised. A passed bracket does not establish a safe live radio link,
 in-game frame orientation or a sustainable Windows workload.
 
+### Mixed tracking at 1×
+
+Two runs per row (one per protocol), 50 eligible. Use a two-second
+delay after marker completion unless specified. The first three rows
+compare the older marker-only mode with a **new additional** seven-call
+clock and local geometry. The older build has no combined clock and
+marker mode. Both strategies perform the same marker work per complete
+read, 54 / 114 / 214 calls for 10 / 25 / 50 craft.
+
+| Primary + markers | Seconds each | Accepted primary, old → new | Accepted markers, old → new | Executed RPC/s, old → new | Time without fresh primary, old → new |
+| --- | ---: | --- | --- | ---: | ---: |
+| Clock + 10 | 7 | — → 14/14 | 8/8 → 8/8 | 30.3 → 37.2 | — → 1.0% |
+| Clock + 25 | 7 | — → 14/14 | 8/8 → 8/8 | 64.2 → 71.0 | — → 0.5% |
+| Clock + 50 | 7 | — → 14/14 | 6/6 → 7/7 | 105.5 → 127.0 | — → 0.3% |
+| Detailed 1 + 50 | 9 | 8/15 → 18/18 | 8/8 → 8/8 | 226.5 → 129.7 | 51.4% → 1.5% |
+| Detailed 5 + 50 | 9 | 0/14 → 16/16 | 8/8 → 8/8 | 276.2 → 193.2 | 100% → 1.1% |
+| Detailed 10 + 50 | 9 | 0/12 → 14/14 | 8/8 → 8/8 | 312.8 → 257.5 | 100% → 2.4% |
+
+Time without fresh data includes startup, rejections and expiry. A
+scheduled primary wins a tie. Work already in flight drains first.
+Mean intervals for the scoped ten plus fifty were 1,382 and 1,278 ms
+for primary, 2,323 and 2,539 ms for markers. Rejections in this table
+were all skew. For timed Stop, `requested` is the nominal budget of
+completed brackets. The independent wire counter also saw interrupted
+work. Clock + 50 used 1,807 of 1,596 nominal calls across both runs
+and the marker-only control used 1,504 of 1,284. Detailed 10 + 50 used
+4,696 of 4,624 on the scoped side. These excesses do not represent
+larger individual brackets.
+
+At **5 and 10 s** delay, both 50-marker controls accepted 4/4 each but
+left intentional gaps. In 8 and 13 s runs respectively, markers were
+unavailable for 32.4% and 61.5% of the old elapsed time, 37.4% and 62.3%
+of the new. A lower call rate at these delays cannot preserve continuous
+coverage with the three-second expiry.
+
+### Sustained tracking and validation
+
+One 65 s run per protocol and strategy at 1×. Five detailed Duna craft
+and 50 tracked, delays of 1 and 2 s. The hybrid runs added an independent
+Sun, Kerbin and Duna bracket after the first primary and every 30 s
+from check completion. Baseline had no equivalent separate check.
+
+| Core and strategy | Primary | Markers | Checks | Budget / executed | RPC/s · RPC/min | Primary median / p95 / max (ms) | No fresh primary |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| P2 full | 3/48 | 26/26 | — | 16,940 / 17,012 | 261.2 · 15,672 | 335 / 383 / 468 | 93.8% |
+| P2 scoped | 55/55 | 28/28 | 3/3 | 12,261 / 12,261 | 188.2 · 11,294 | 180 / 269 / 276 | 0.4% |
+| P3 full | 5/48 | 27/27 | — | 17,154 / 17,154 | 263.5 · 15,808 | 332 / 434 / 567 | 89.7% |
+| P3 scoped | 56/56 | 28/28 | 3/3 | 12,374 / 12,374 | 190.0 · 11,400 | 166 / 295 / 323 | 0.4% |
+
+The 88 full rejections were skew. Maximum primary spans were 0.52 s
+full and 0.26 s scoped. Each check used 18 calls and took at most 102 ms,
+with at most 0.08 s of UT span. The initial check brings the observed
+cost to about 0.83 RPC/s over these short runs, under 0.45% of total
+executions. At the observed mean intervals of 30.07 and 30.10 s, continuing
+the series costs about 0.60 RPC/s. This supports 30 s as a starting
+**drift check** for a relevant region. It does not keep measured geometry
+fresh. Verification was unavailable for 86.6% of elapsed time across both
+scoped runs. Get a new complete primary bracket when simultaneous support
+is required. Stop and reconnect on a frame failure.
+
+Peak concurrency was 16. The owner and scheduler tests also hold a
+cancelled read open, change intent and verify that the next batch waits
+for drain. Timed runs count interrupted work separately from complete
+brackets. No permanent workload limit follows from two 65 s samples.
+
 ### Matched method
 
 The [runner](../../research/krpc/direct/fixture/paired.mjs) verifies every
@@ -116,6 +181,44 @@ or mod interactions. See the [five-date numerical control](PR14_KRPC_SYSTEMS.md#
   every completion and the requested delay after background work. Delay
   is irrelevant without tracking. No accepted sample extends a clock or
   vector beyond three seconds from request start.
+
+### Repeat the hybrid comparison
+
+Use Linux with Node 24, Python 3, Chromium, Firefox, the repository test
+dependencies and the [released-core setup](PR14_DIRECT_KRPC_PROVIDER.md#released-core-fixture).
+Build both fixtures and generate their catalog first. Keep other local
+servers and KSP closed. From the repository root, use a temporary archive
+so the checkout stays on the feature branch. This example installs from
+the same pinned files. The measurement archive reused the matching local
+dependency installations. Scripts with browser controls start their own
+synthetic servers. Run sequentially.
+
+```bash
+set -euo pipefail
+d=$(mktemp -d)
+mkdir "$d/baseline"
+git archive 22d236dedee981239f9fc9de2182bcc7f4b45266 src research/krpc | tar -xf - -C "$d/baseline"
+(cd "$d/baseline/research/krpc" && npm ci --ignore-scripts)
+cd research/krpc
+node direct/fixture/hybrid.mjs
+node direct/fixture/accuracy.mjs > "$d/geometry.jsonl"
+for group in body fleet mixed sustained discovery warp; do
+  node direct/fixture/paired.mjs "$d/baseline" "$group" > "$d/$group.jsonl"
+done
+node direct/fixture/hybrid-input.mjs > "$d/chromium.jsonl"
+node direct/fixture/hybrid-input.mjs --baseline="$d/baseline" > "$d/chromium-base.jsonl"
+node direct/fixture/hybrid-input.mjs --firefox --baseline="$d/baseline" > "$d/firefox.jsonl"
+node direct/fixture/hybrid-input.mjs --firefox >> "$d/firefox.jsonl"
+python3 direct/fixture/report.py "$d" "$d/output"
+node direct/fixture/model-cost.mjs > "$d/output/hybrid-model.csv"
+```
+
+[Summary checks](../../research/krpc/direct/fixture/report.py) expect
+complete groups, separate controls and the two protocols. Use
+`--paired-only` after the output directory to omit the browser input series.
+The model cost test uses a separate Node process with the current V8
+GC trace format for allocation estimates. Keep traces local. Only the
+synthetic aggregate fields belong in the repository.
 
 ## Earlier combined-system series
 

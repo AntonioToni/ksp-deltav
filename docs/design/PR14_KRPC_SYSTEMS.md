@@ -144,7 +144,9 @@ after changing support, and on suspected drift. Run once behind due
 primary work, then wait 30 s from completion. For Kerbin and Duna this
 adds one 18-call bracket per check, about 0.6 RPC/s in steady state
 before contention. The remaining 27 s or more typically lack fresh
-independent evidence. See [measurements](PR14_KRPC_BENCHMARKS.md).
+independent evidence. In the [sustained runs](PR14_KRPC_BENCHMARKS.md#sustained-tracking-and-validation)
+all six checks passed. They cost 108 RPCs combined, with fresh independent
+evidence for only 13.4% of the two runs. Keep the primary gate independent.
 Checks include at most six named targets and twelve measured bodies after
 closure. Narrow an oversized group explicitly. There is no background
 walk of the entire catalog. Use Full controls deliberately for comparisons.

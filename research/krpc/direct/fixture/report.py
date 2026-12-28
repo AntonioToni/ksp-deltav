@@ -73,10 +73,12 @@ def local(row):
 def paired():
     discovery = []
     runs = []
-    for group, count in [('body', 48), ('fleet', 56), ('mixed', 32), ('sustained', 4),
-                         ('discovery', 0), ('warp', 60)]:
+    # Each protocol/strategy pair has 4, 3, 1, 1, 12 and 12 setups respectively.
+    for group, count, setups in [('body', 48, 16), ('fleet', 56, 12), ('mixed', 32, 4),
+                                 ('sustained', 4, 4), ('discovery', 0, 48), ('warp', 60, 48)]:
         if '--partial' in sys.argv and group not in sys.argv[3:]:
             continue
+        before = len(discovery)
         keys = set()
         for r in read(group):
             common = {'group': group, **fields(r, 'protocol strategy B n region warp stall')}
@@ -92,7 +94,9 @@ def paired():
                 discovery.append({**common, **fields(r, 'trial mode wire peak durationMs inventoryMs modelMs')})
                 continue
             key = 'R' + str(1 + len(runs))
-            keys.add(tuple(r[k] for k in 'protocol strategy B n region warp stall task s t delay'.split()))
+            cell = tuple(r[k] for k in 'protocol strategy B n region warp stall task s t delay'.split())
+            assert cell not in keys, (group, cell)
+            keys.add(cell)
             runs.append({'run': key, **common, **fields(r, 'task mode s t delay seconds checks measured wire requested '
                          'bodyCalls wall perSecond perMinute browserMs coreMs rssKiB heapBefore heapAfter '
                          'frames p95Frame maxFrame stallAccepted stallSpan recovered'), **local(r)})
@@ -105,8 +109,9 @@ def paired():
             for name in ('primary', 'background', 'validation'):
                 channel(key, name, r.get(name))
         assert len(keys) == count, (group, len(keys))
+        assert len(discovery) - before == setups, (group, len(discovery) - before)
     if '--partial' not in sys.argv:
-        assert len(discovery) == 144 and len(runs) == 200
+        assert len(discovery) == 132 and len(runs) == 200
     save('discovery', discovery)
     save('runs', runs)
 

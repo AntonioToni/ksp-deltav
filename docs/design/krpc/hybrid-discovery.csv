@@ -27,3 +27,11 @@ fleet,3,hybrid,65,30,moon,1,False,1,discovery,1028,16,3494.3,1241.6,5.4
 fleet,3,baseline,65,50,duna,1,False,1,discovery,1148,16,3558.5,1336.7,
 fleet,3,baseline,65,50,legacy,1,False,1,discovery,1148,16,3476.7,1268.2,
 fleet,3,baseline,65,30,moon,1,False,1,discovery,1028,16,3184,1131.5,
+mixed,2,baseline,65,50,duna,1,False,1,discovery,1148,16,2424.6,1937.2,
+mixed,2,hybrid,65,50,duna,1,False,1,discovery,1148,16,1603.7,1272.2,5.1
+mixed,3,hybrid,65,50,duna,1,False,1,discovery,1148,16,3116.1,1154,12.1
+mixed,3,baseline,65,50,duna,1,False,1,discovery,1148,16,3751.8,1327.4,
+sustained,2,baseline,65,50,duna,1,False,1,discovery,1148,16,1817.2,1390.8,
+sustained,2,hybrid,65,50,duna,1,False,1,discovery,1148,16,1424.5,1157,5.6
+sustained,3,hybrid,65,50,duna,1,False,1,discovery,1148,16,3503.2,1255.4,10.5
+sustained,3,baseline,65,50,duna,1,False,1,discovery,1148,16,4057.7,1368,
