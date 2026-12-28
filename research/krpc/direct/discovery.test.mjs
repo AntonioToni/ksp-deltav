@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { build } from 'esbuild'
+import { compatibilityReport } from './compatibility.ts'
 import { profiles, releaseBodies, target } from './fixture/release.mjs'
 import { batchBudget, discoveryBudget, discoveryCeiling } from '../../../src/telemetry/krpc/policy.ts'
 
@@ -73,6 +74,35 @@ for (const protocol of [2, 3]) {
     const huge = fixture(protocol, releaseBodies(target), 1001)
     await assert.rejects(huge.open(), /inventory/)
     assert.equal(huge.stats().calls, 846)
+  })
+
+  test('P' + protocol + ' names missing and invalid numerical facts without filling in phase or period', async () => {
+    for (const [body, key, bad, label] of [
+      ['Kcalbeloh', 'epochS', undefined, 'Orbit epoch (s)'],
+      ['Efil', 'meanAnomalyAtEpochRad', NaN, 'Mean anomaly at epoch (rad)'],
+      ['Simetra', 'periodS', undefined, 'Orbital period (s)'],
+      ['Efil', 'longitudeAscendingNodeDeg', Infinity, 'Longitude of ascending node (°)'],
+      ['Efil', 'argumentOfPeriapsisDeg', 720, 'Argument of periapsis (°)'],
+      ['Sera', 'gravitationalParameter', 0, 'GM (m³/s²)'],
+      ['WH3141A', 'radiusM', NaN, 'Equatorial radius (m)'],
+    ]) {
+      const rows = releaseBodies(target)
+      const row = rows.find(r => r.name === body)
+      const fields = key in row ? row : row.orbit
+      fields[key] = bad
+      const f = fixture(protocol, rows)
+      await assert.rejects(f.open(), e => {
+        assert.equal(e.reason, 'incompatible')
+        assert.equal(e.issue.field, key)
+        assert.equal(e.issue.body, 'kcalbeloh:' + body.toLowerCase())
+        const text = compatibilityReport(true, protocol, e.reason, e.issue)
+        assert(text.includes(label) && text.includes('expected 65 · observed 65'))
+        assert.doesNotMatch(text, /NaN|undefined|Infinity|test-|Twin|UT /)
+        assert.equal(e.issue.kind, Number.isFinite(bad) ? 'mismatch' : 'unavailable')
+        return true
+      })
+      assert.equal(f.stats().inventory, 0)
+    }
   })
 
   test('P' + protocol + ' rejects unverified bodies and incompatible expectations before any inventory read', async () => {

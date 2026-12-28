@@ -76,6 +76,8 @@ test('rejects scale, phase, period and handedness errors while recognizing equiv
     ['WH3141A', { meanAnomalyAtEpochRad: 0 }, 'position'],
     ['Suluco', { eccentricity: .02 }, 'eccentricity'],
     ['Mun', { longitudeAscendingNodeDeg: 30 }, 'position'],
+    ['Mun', { longitudeAscendingNodeDeg: 720 }, 'longitudeAscendingNodeDeg'],
+    ['Mun', { argumentOfPeriapsisDeg: NaN }, 'argumentOfPeriapsisDeg'],
   ]) assert.throws(() => verifySystem(change(name, patch), spin), refused(field), name)
   for (const rows of [
     change('Mun', { longitudeAscendingNodeDeg: 90, argumentOfPeriapsisDeg: -90 }),

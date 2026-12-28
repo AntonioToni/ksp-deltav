@@ -30,7 +30,7 @@ try {
         expect(data.peak).toBeLessThanOrEqual(16)
         await expect(at('stats')).toContainText(b + ' bodies')
         if (id.includes('+')) {
-          await expect(at('stats')).toContainText('DistanceFactor ' + id.split(':')[1])
+          await expect(at('profile')).toContainText('DistanceFactor ' + id.split(':')[1])
           await expect(at('bodies')).toContainText('Simetra · SimeSystem')
         }
         await at('mode').selectOption('analysis')

@@ -102,6 +102,9 @@ export function verifySystem(rows: readonly Body[], rotationS?: number, expected
       if (!(Math.abs(o.inclinationDeg) <= 360 && Math.abs(angle(o.inclinationDeg) - angle(expected.inclinationDeg)) < .0001)) {
         orbit('inclinationDeg', expected.inclinationDeg, o.inclinationDeg)
       }
+      for (const key of ['longitudeAscendingNodeDeg', 'argumentOfPeriapsisDeg'] as const) {
+        if (!(Math.abs(o[key]) <= 360)) orbit(key, expected[key], o[key])
+      }
       if (!(Math.abs(o.epochS - expected.epochS) < 1e-5)) orbit('epochS', expected.epochS, o.epochS, id === interstellar)
       if (!near(o.periodS, expected.periodS, 1e-5)) orbit('periodS', expected.periodS, o.periodS)
       const phase = o.meanAnomalyAtEpochRad - expected.meanAnomalyAtEpochRad

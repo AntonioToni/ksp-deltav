@@ -1,5 +1,5 @@
 import { matchIdentities, verifySystem } from '../../../src/telemetry/krpc/systems'
-import { IncompatibleSystem } from '../../../src/telemetry/krpc/profiles'
+import { IncompatibleSystem, type CompatibilityIssue } from '../../../src/telemetry/krpc/profiles'
 import type { Body, Connection, Frame, Vessel } from './client'
 import { BatchCancelled, GroupUnavailable, type Timings, type TimingPhase, type GroupMode, type Inventory, type Observation, type MapObservation } from '../../../src/telemetry/provider'
 import { bodyOrbit, checkBracket, compareBody, compareVessel, projection, sameAxes, type Motion } from '../../../src/telemetry/krpc/geometry'
@@ -36,9 +36,13 @@ async function inspectBodies(c: Connection, sessionId: string, expectedId?: stri
   requireTelemetry(bodies instanceof Map && bodies.size > 0 && bodies.size <= inventoryLimits.bodyLimit, 'inventory')
   const family = matchIdentities([...bodies.keys()])
   const modded = family.profile.id !== 'stock'
-  const issue = (name: string, stage: 'identities' | 'graph' | 'orbit', field: 'identity' | 'parent' | 'periodS') =>
-    new IncompatibleSystem({ stage, field, kind: 'mismatch', count: bodies.size,
-      candidate: family.profile.id, body: family.names.get(name)?.id })
+  function issue(name: string, stage: CompatibilityIssue['stage'], field: CompatibilityIssue['field'],
+    expected?: number, observed?: number) {
+    const ref = family.names.get(name)!
+    return new IncompatibleSystem({ stage, field, count: bodies.size, candidate: family.profile.id, body: ref.id,
+      kind: (stage === 'orbit' || stage === 'physics') && !Number.isFinite(observed) ? 'unavailable' : 'mismatch',
+      expectedParent: stage === 'graph' ? ref.parentId ?? 'root' : undefined, expected, observed })
+  }
   const distinct = new Set(bodies.values())
   requireTelemetry(distinct.size === bodies.size && bodies.values().every(handle => !!handle), 'inventory')
   const rows = await groups([...bodies], 4, async ([key, handle], index) => {
@@ -46,7 +50,11 @@ async function inspectBodies(c: Connection, sessionId: string, expectedId?: stri
       handle.getName(), handle.getEquatorialRadius(), handle.getGravitationalParameter(), handle.getOrbit(),
     ])
     if (key !== name) throw issue(key, 'identities', 'identity')
-    if ((orbit === null) !== (family.names.get(key)!.parentId === null)) throw issue(key, 'graph', 'parent')
+    const ref = family.names.get(key)!
+    if ((orbit === null) !== (ref.parentId === null)) throw issue(key, 'graph', 'parent')
+    for (const [field, value] of [['radiusM', radiusM], ['gravitationalParameter', gravitationalParameter]] as const) {
+      if (!Number.isFinite(value) || value <= 0) throw issue(key, 'physics', field, ref[field], value)
+    }
     return { handle, orbit, name, radiusM, gravitationalParameter, id: sessionId + '/b' + index }
   })
   const byHandle = new Map(rows.map(row => [row.handle, row]))
@@ -64,9 +72,13 @@ async function inspectBodies(c: Connection, sessionId: string, expectedId?: stri
     ])
     const match = byHandle.get(parent)
     if (!match) throw issue(name, 'graph', 'parent')
-    const period = times[index]
-    if (modded && (!period || !Number.isFinite(period) || period < 0)) throw issue(name, 'orbit', 'periodS')
-    return { ...body, parentId: match.id, orbit: bodyOrbit(values, match.gravitationalParameter, period) }
+    // Never use the Stock derivation to fill a missing extension period.
+    const period = modded ? times[index] ?? NaN : undefined
+    const elements = bodyOrbit(values, match.gravitationalParameter, period, (field, observed) => {
+      const expected = field === 'periodS' && name === 'Kcalbeloh' ? undefined : family.names.get(name)!.orbit![field]
+      throw issue(name, 'orbit', field, expected, observed)
+    })
+    return { ...body, parentId: match.id, orbit: elements }
   })
   const { profile, bodies: checked } = verifySystem(observed, rotation, expectedId)
   return { profile, entries: checked.map(body => ({ body, handle: bodies.get(body.name)! })) }

@@ -24,6 +24,7 @@ function action(field: CompatibilityIssue['field']) {
   switch (field) {
     case 'epochS': return 'Compare the effective Orbit epoch and Kopernicus global Epoch locally. Do not infer a missing epoch.'
     case 'meanAnomalyAtEpochRad': return 'Compare the meanAnomalyAtEpoch and meanAnomalyAtEpochD keys and their units locally.'
+    case 'longitudeAscendingNodeDeg': case 'argumentOfPeriapsisDeg':
     case 'velocity': case 'position': case 'inclinationDeg':
       return 'Compare signed inclination, node, periapsis and anomaly in the effective Orbit locally.'
     case 'periodS': return 'Compare the effective period override, parent GM and semimajor axis locally.'

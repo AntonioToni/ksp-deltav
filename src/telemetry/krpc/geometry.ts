@@ -34,17 +34,29 @@ export function sameAxes(a: Axes, b: Axes) {
     && vectorDistance(vec(a.north), vec(b.north)) < 1e-7, 'frame')
 }
 
-export function bodyOrbit(values: readonly number[], parentMu: number, periodS?: number): OrbitalElements {
+export function bodyOrbit(values: readonly number[], parentMu: number, periodS?: number,
+  invalid?: (key: keyof OrbitalElements, value: number) => never): OrbitalElements {
+  requireTelemetry(values.length === 7 && Number.isFinite(parentMu) && parentMu > 0, 'incompatible')
   const [a, e, i, node, arg, mean, epoch] = values as [number, number, number, number, number, number, number]
+  const checked = (field: keyof OrbitalElements, value: number, valid = true) => {
+    if (!Number.isFinite(value) || !valid) {
+      invalid?.(field, value)
+      requireTelemetry(false, 'incompatible')
+    }
+    return value
+  }
+  const degrees = (field: keyof OrbitalElements, value: number) =>
+    checked(field, Number.isFinite(value) ? value * 180 / Math.PI : NaN, Math.abs(value) <= Math.PI * 2)
   const period = periodS === undefined ? deriveOrbitalPeriod(a, parentMu) : periodS
-  requireTelemetry(values.length === 7 && values.every(Number.isFinite) && a > 0 && e >= 0 && e < 1
-    && Math.abs(i) <= Math.PI * 2 && Math.abs(node) <= Math.PI * 2 && Math.abs(arg) <= Math.PI * 2
-    && Math.abs(mean) <= 16 * Math.PI && Number.isFinite(period) && period > 0
-    && Number.isFinite(parentMu) && parentMu > 0, 'incompatible')
   return {
-    semiMajorAxisM: a, eccentricity: e, inclinationDeg: i * 180 / Math.PI,
-    longitudeAscendingNodeDeg: node * 180 / Math.PI, argumentOfPeriapsisDeg: arg * 180 / Math.PI,
-    meanAnomalyAtEpochRad: mean, epochS: epoch, periodS: period,
+    semiMajorAxisM: checked('semiMajorAxisM', a, a > 0),
+    eccentricity: checked('eccentricity', e, e >= 0 && e < 1),
+    inclinationDeg: degrees('inclinationDeg', i),
+    longitudeAscendingNodeDeg: degrees('longitudeAscendingNodeDeg', node),
+    argumentOfPeriapsisDeg: degrees('argumentOfPeriapsisDeg', arg),
+    meanAnomalyAtEpochRad: checked('meanAnomalyAtEpochRad', mean, Math.abs(mean) <= 16 * Math.PI),
+    epochS: checked('epochS', epoch),
+    periodS: checked('periodS', period, period > 0),
   }
 }
 

@@ -55,6 +55,8 @@ export const compatibilityFields = {
   semiMajorAxisM: ['Semimajor axis', 'm'],
   eccentricity: ['Eccentricity', ''],
   inclinationDeg: ['Inclination', '°'],
+  longitudeAscendingNodeDeg: ['Longitude of ascending node', '°'],
+  argumentOfPeriapsisDeg: ['Argument of periapsis', '°'],
   epochS: ['Orbit epoch', 's'],
   periodS: ['Orbital period', 's'],
   meanAnomalyAtEpochRad: ['Mean anomaly at epoch', 'rad'],
