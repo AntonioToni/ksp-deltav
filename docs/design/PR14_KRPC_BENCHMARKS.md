@@ -4,14 +4,212 @@
 for the maintainer's earlier Stock observations. Codex used no KSP
 installation, real save or remote listener.
 
-## Combined fixture at 1×
+**Start the disposable test with inventory only.** Both released cores
+reached the target's 65-body inventory with 30 and 50 simulated craft
+(1,028 and 1,148 RPCs). When the clock was frozen, the combined runs
+accepted all 458 measured channel reads. With a [clock advancing at
+1×](#what-changes-when-the-clock-advances) and the same 16 ms server
+sleep, the revised schedule accepted 48/62 one-craft primary reads and
+**0/57 ten-craft primary reads**. The spatial uncertainty limit can
+withhold a frame even below a one-second span. Inventory success alone
+cannot establish a usable group size.
 
-Using Debian 13, Chromium 156.0.8078.79, Node 24.22.3 and .NET 10.0.405,
-run `node direct/fixture/benchmark.mjs --screen --target --advancing`
-from `research/krpc` after [setup](PR14_DIRECT_KRPC_PROVIDER.md#released-core-fixture).
-P2 is 0.8.0 and P3 is 0.9.0. Each group uses a 1 s primary and 2 s
-background delay from completion. Exclude one warm-up per active
-channel and record four measured reads of the slower channel.
+After a match, follow the [staged 1× comparison](PR14_DIRECT_KRPC_PROVIDER.md#disposable-game-performance-progression).
+Use the [quantized clock and stall tests](#advancing-time-and-independent-frame-controls)
+to interpret warp results separately. The [historical Stock screen](#historical-stock-baseline)
+uses different workloads and cadence.
+
+## Current synthetic comparison
+
+The client ran in headless Chromium 156.0.8078.79 on Debian 13 with Node
+24.22.3 and .NET 10.0.405. The CPU was an Intel Xeon Platinum 8573C with
+a two-core quota on a shared host. **P2** uses the released 0.8.0 core and
+official client. **P3** uses 0.9.0. Both use a synthetic SpaceCenter service
+and fixed loopback endpoints. No KSP, Unity, real save, human authorization
+delay or FPS measurement was involved. These are screening samples,
+unsuitable for setting real-game limits.
+
+- **Starting Stock** uses the isolated provider and page from
+  [`4db8be8`](https://github.com/AntonioToni/ksp-deltav/commit/4db8be8f4767f927a196788b446afc7cbb86f2dd)
+  in a separate archive with the same dependencies, generated Stock bodies,
+  simulator and [screening script](../../research/krpc/direct/fixture/benchmark.mjs).
+  The earlier provider deliberately cannot discover the combined profile.
+  That comparison cell is unavailable.
+- Both revised screens use
+  [`830ff9b`](https://github.com/AntonioToni/ksp-deltav/commit/830ff9ba1e24469e244334328bb30ca29253c109).
+  **Revised Stock** still verifies 17 bodies. **Combined 0.1×** is the
+  [65-body reference](PR14_KRPC_SYSTEMS.md) with OPM, Kcalbeloh,
+  RealisticStarSize and both wormholes. Only Kcalbeloh's semimajor axis
+  about Sun changes with DistanceFactor.
+- For each system the fixed order is 3, 30, 50, 200, 1,000 and 1,001
+  discovered craft, P2 before P3. Start a fresh core per pair of size
+  and protocol. Discard one connection and record three more. Reuse
+  the final inventory for the workload screen. UT is frozen at −0.25 s
+  and the server sleeps 16 ms between updates. Advancing clocks are
+  tested separately below.
+- At 3, 30 and 50 exercise UT, bodies, detailed 1/3/5/10, coherent 1/3/10,
+  background 10/25/all eligible up to 50 and mixed 1/5/10 plus all tracked.
+  Omit groups larger than the inventory. With 200 use UT, bodies, 10 detailed,
+  10 coherent, 50 tracked and mixed 10+50. The 1,000 and 1,001 cases are
+  inventory boundaries only. No craft were added to meet a group size.
+- Wait **1 s after primary completion and 2 s after background completion**.
+  One scheduler serves both. Discard one warm-up per active channel, then
+  measure four completions on the slower channel. A mixed run can complete
+  more than four primary reads. Mixed rows are two views of one run, so
+  wall and CPU time appear only on the primary row. The displayed interval
+  is the mean between measured completions. No latency or span threshold
+  is relaxed. There is no retry of rejected samples.
+- **Latency** is worker elapsed time. **Age** starts at page request and
+  includes dispatch and return. Latency and age triples below are median /
+  nearest-rank p95 / max in ms. With only four samples, p95 equals max.
+  Age is unavailable if no reading was fresh. **Gap** is the accumulated
+  time without fresh data in a channel, including expiration between
+  completions. A gap does not necessarily mean a rejected read. A blank
+  CSV cell indicates an unavailable measurement or an inapplicable field.
+
+Reproduce with the [local commands](PR14_DIRECT_KRPC_PROVIDER.md#released-core-fixture).
+The [discovery data](krpc/discovery.csv) include min, median and max total
+and inventory time, RPCs, peak and memory snapshots. The
+[throughput data](krpc/throughput.csv) include every measured workload,
+channel, read count, acceptance, rejection by cause, median/p95/max
+latency and age, maximum measured UT span, interval, calls, concurrency,
+wall and CPU time, and gaps. [Phase timings](krpc/throughput-phases.csv)
+are available for the instrumented provider. The starting revision did
+not expose maximum age, discovery peak or per-phase breakdowns.
+
+### Frozen-clock results
+
+| Case | Accepted / measured | Peak | Largest gap total in one cell (s) | Cells with a gap |
+| --- | ---: | ---: | ---: | ---: |
+| Starting Stock P2 | 232/232 | 16 | 0.30 | 3 |
+| Starting Stock P3 | 234/234 | 16 | 0.69 | 4 |
+| Revised Stock P2 | 236/236 | 16 | 0.15 | 2 |
+| Revised Stock P3 | 234/234 | 16 | 0.00 | 0 |
+| Combined 0.1× P2 | 229/229 | 16 | 0.02 | 1 |
+| Combined 0.1× P3 | 229/229 | 16 | 0.00 | 0 |
+
+All **1,394** completions had zero measured UT span. No channel lost
+a read to skew, budget, timeout or expiry. The different totals reflect
+the number of primary completions during mixed runs. All ten cells with
+freshness gaps were mixed background channels. For example, the revised
+combined P2 run at 50 craft had 21.2 ms without fresh markers, even
+though it accepted every batch.
+
+### Discovery
+
+Median inventory / total milliseconds after the warm-up. V is the
+number of eligible vessels. Both releases reached 1,000 in each of
+the three cases and refused 1,001 without publishing a partial inventory.
+At 1,000 the combined profile deferred situation and used 5,848 calls.
+See the [budget and cutoff](PR14_DIRECT_KRPC_PROVIDER.md#observation-policy).
+
+| System | V | RPCs | P2 inventory / total | P3 inventory / total |
+| --- | ---: | ---: | ---: | ---: |
+| Starting Stock | 3 | 225 | 271.6 / 414.0 | 353.4 / 464.5 |
+| Starting Stock | 30 | 387 | 607.6 / 818.6 | 612.1 / 728.5 |
+| Starting Stock | 50 | 507 | 755.2 / 896.2 | 800.0 / 905.1 |
+| Starting Stock | 200 | 1,407 | 2,323.0 / 2,451.9 | 2,374.7 / 2,485.6 |
+| Starting Stock | 1,000 | 6,207 | 10,619.1 / 10,763.7 | 10,422.8 / 10,550.0 |
+| Revised Stock | 3 | 225 | 299.9 / 499.3 | 330.4 / 469.9 |
+| Revised Stock | 30 | 387 | 486.5 / 638.1 | 498.8 / 620.8 |
+| Revised Stock | 50 | 507 | 655.3 / 786.2 | 708.1 / 831.7 |
+| Revised Stock | 200 | 1,407 | 1,640.1 / 1,782.1 | 1,660.1 / 1,781.5 |
+| Revised Stock | 1,000 | 6,207 | 6,966.1 / 7,110.0 | 6,820.3 / 6,952.1 |
+| Combined 0.1× | 3 | 866 | 914.7 / 1,169.9 | 982.1 / 1,095.6 |
+| Combined 0.1× | 30 | 1,028 | 1,227.7 / 1,363.8 | 1,160.0 / 1,287.8 |
+| Combined 0.1× | 50 | 1,148 | 1,235.5 / 1,397.9 | 1,356.9 / 1,477.3 |
+| Combined 0.1× | 200 | 2,048 | 2,293.9 / 2,431.4 | 2,246.8 / 2,364.7 |
+| Combined 0.1× | 1,000 | 5,848 | 5,997.9 / 6,137.2 | 5,887.5 / 6,007.0 |
+
+### First target at 30 and 50 craft
+
+Selected rows from the 65-body fixture. Durations, age and mean interval
+are in milliseconds. Primary and background results in each pair come
+from the same mixed session. The linked CSV includes the smaller groups,
+all P2 ages and both sets of intervals.
+
+#### 30 eligible craft
+
+| Workload | Calls | P2 latency | P3 latency | P3 age | P3 interval |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| UT | 7 | 18.7 / 32.7 / 32.7 | 25.3 / 52.6 / 52.6 | 26.2 / 53.2 / 53.2 | 1023 |
+| Bodies | 142 | 174.9 / 220.1 / 220.1 | 158.1 / 253.4 / 253.4 | 159.1 / 256.2 / 256.2 | 1189 |
+| Detailed 10 | 332 | 421.4 / 440.8 / 440.8 | 376.7 / 405.1 / 405.1 | 378.0 / 406.5 / 406.5 | 1374 |
+| Coherent 1 | 161 | 128.9 / 195.5 / 195.5 | 240.1 / 243.2 / 243.2 | 242.1 / 244.6 / 244.6 | 1244 |
+| Coherent 10 | 332 | 405.0 / 467.6 / 467.6 | 403.7 / 489.7 / 489.7 | 404.9 / 490.9 / 490.9 | 1435 |
+| Background 30 | 134 | 185.0 / 232.0 / 232.0 | 93.1 / 136.6 / 136.6 | 93.8 / 137.5 / 137.5 | 2094 |
+| Mixed 10+30 primary | 332 | 427.1 / 441.7 / 441.7 | 376.7 / 415.4 / 415.4 | 378.1 / 416.3 / 416.3 | 1399 |
+| Mixed 10+30 background | 134 | 180.5 / 261.1 / 261.1 | 147.1 / 173.9 / 173.9 | 147.7 / 174.5 / 174.5 | 2156 |
+
+#### 50 eligible craft
+
+| Workload | Calls | P2 latency | P3 latency | P3 age | P3 interval |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| UT | 7 | 20.0 / 36.7 / 36.7 | 7.7 / 61.6 / 61.6 | 8.5 / 62.2 / 62.2 | 1012 |
+| Bodies | 142 | 221.7 / 244.4 / 244.4 | 193.3 / 216.0 / 216.0 | 194.3 / 217.1 / 217.1 | 1204 |
+| Detailed 10 | 332 | 395.2 / 484.0 / 484.0 | 417.7 / 481.2 / 481.2 | 419.2 / 482.2 / 482.2 | 1410 |
+| Coherent 1 | 161 | 216.4 / 226.2 / 226.2 | 202.3 / 268.6 / 268.6 | 203.6 / 269.8 / 269.8 | 1223 |
+| Coherent 10 | 332 | 286.3 / 444.9 / 444.9 | 369.2 / 439.3 / 439.3 | 370.1 / 440.9 / 440.9 | 1382 |
+| Background 50 | 214 | 278.2 / 352.6 / 352.6 | 272.8 / 358.6 / 358.6 | 273.7 / 359.6 / 359.6 | 2297 |
+| Mixed 10+50 primary | 332 | 430.0 / 509.6 / 509.6 | 420.3 / 465.6 / 465.6 | 421.1 / 466.9 / 466.9 | 1520 |
+| Mixed 10+50 background | 214 | 284.6 / 328.3 / 328.3 | 281.7 / 385.3 / 385.3 | 282.6 / 385.9 / 385.9 | 2280 |
+
+### Changes at matched loads
+
+Median worker milliseconds for the same workload with the starting
+Stock provider, revised Stock provider and revised combined provider,
+in that order. The combined profile adds 96 body calls to each spatial
+primary read. UT and background budgets are unchanged.
+
+| V · workload | P2 starting / revised / combined | P3 starting / revised / combined |
+| --- | ---: | ---: |
+| 3 · Coherent 1 | 90.9 / 53.7 / 278.4 | 101.0 / 41.7 / 271.4 |
+| 30 · Detailed 10 | 456.9 / 288.5 / 421.4 | 559.2 / 317.0 / 376.7 |
+| 30 · Background 30 | 244.9 / 104.3 / 185.0 | 185.9 / 120.3 / 93.1 |
+| 50 · Coherent 10 | 414.3 / 327.7 / 286.3 | 463.3 / 320.1 / 369.2 |
+| 50 · Background 50 | 337.0 / 273.7 / 278.2 | 344.9 / 290.1 / 272.8 |
+| 50 · Mixed 10+50 primary | 484.3 / 327.7 / 430.0 | 402.3 / 327.3 / 420.3 |
+| 50 · Mixed 10+50 background | 359.9 / 346.5 / 284.6 | 426.9 / 312.6 / 281.7 |
+| 200 · Detailed 10 | 420.3 / 292.8 / 402.4 | 439.7 / 376.1 / 379.5 |
+| 200 · Coherent 10 | 474.6 / 352.4 / 449.1 | 445.1 / 301.8 / 393.4 |
+| 200 · Background 50 | 350.9 / 306.6 / 265.5 | 377.2 / 331.1 / 265.3 |
+
+Revised Stock had a lower median in 54 of 56 matched primary workloads
+with selected vessels and in all 18 with ten selected. Across those 18
+the median of workload medians was about 451 ms for starting Stock,
+303 ms for revised Stock and 403 ms for the combined system. Background
+(including mixed) improved in 25 of 32 comparisons. UT alone improved
+in four of eight. Each pair uses the same protocol, inventory size,
+mode, channel and selection.
+
+At 50 craft, a coherent group of ten used 236 calls in Stock and 332 in
+the combined system. In that combined P3 run the median time spent on
+identity checks was 149.5 ms and on body motion 149.4 ms. Median wire
+guard decoding, page delivery and DOM work were 2.1, 0.6 and 0.5 ms.
+The phase clocks include overlapping or nested work and cannot be summed.
+These observations favor overlapping independent RPCs. The short runs,
+fixed order and shared host do not establish an absolute gain or a
+consistently faster protocol.
+
+### Resource samples
+
+At 50 discovered craft the CPU and wall columns cover one mixed run
+with ten selected and 50 tracked, including warm-up. Chromium CPU
+sums deltas across browser processes present at both boundaries via CDP.
+Core CPU is Linux user plus system time from the simulator process.
+Heap and resident memory are snapshots before the observation screen,
+after all workloads and after disconnect. Page heap follows a forced
+collection and excludes the worker. Core RSS includes the .NET runtime.
+These samples cannot establish a leak, Unity memory use or game FPS.
+
+| 50 craft | Wall s | Browser CPU ms | Core CPU ms | Page heap MiB | Core RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Starting Stock P2 | 10.89 | 2950 | 590 | 1.99 / 2.72 / 2.68 | 198.3 / 198.4 / 198.4 |
+| Starting Stock P3 | 11.41 | 2210 | 530 | 1.99 / 2.72 / 2.68 | 162.5 / 200.0 / 200.3 |
+| Revised Stock P2 | 11.48 | 2550 | 460 | 2.02 / 2.78 / 2.74 | 198.6 / 198.6 / 198.6 |
+| Revised Stock P3 | 10.21 | 2210 | 400 | 2.02 / 2.80 / 2.75 | 162.5 / 200.9 / 200.9 |
+| Combined 0.1× P2 | 10.44 | 2600 | 390 | 2.04 / 2.80 / 2.73 | 200.5 / 201.5 / 201.5 |
+| Combined 0.1× P3 | 10.12 | 2280 | 420 | 2.03 / 2.80 / 2.73 | 178.4 / 200.9 / 200.9 |
 
 ### What changes when the clock advances
 
@@ -25,7 +223,7 @@ Unity frame times.
 
 Two schedules use the same calls, group sizes, clock, identity and frame
 checks. In [`separate`](https://github.com/AntonioToni/ksp-deltav/commit/3ae87dbd72714170f1f7689aa901c672dc9b0cc0), body motion and vessel calls run in consecutive
-groups. In `shared`, independent position/velocity pairs take available
+groups. In [`shared`](https://github.com/AntonioToni/ksp-deltav/commit/830ff9ba1e24469e244334328bb30ca29253c109), independent position/velocity pairs take available
 slots during the initial identity and vessel reads. A wave must complete
 before the next one starts. Check the root before reading any vessel
 motion and repeat selection checks after the motions. For one selected
