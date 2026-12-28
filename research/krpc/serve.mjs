@@ -10,6 +10,7 @@ const { values } = parseArgs({ options: {
   cert: { type: 'string' }, key: { type: 'string' }, policy: { type: 'string' },
 } })
 if (!!values.cert !== !!values.key) throw Error('Provide both --cert and --key')
+if (values.provider && values.game && values.cert) throw Error('Game diagnostics require http://127.0.0.1:4179')
 if (values.ipv6 && (values.game || values.provider)) throw Error('IPv6 is a fixture-only experiment')
 const host = '127.0.0.1'
 const pagePort = values.cert ? 4180 : 4179

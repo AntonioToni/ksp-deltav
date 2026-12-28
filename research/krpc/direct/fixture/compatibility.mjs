@@ -32,6 +32,7 @@ async function check(protocol, fault) {
       await expect(at('compatibility')).toBeVisible({ timeout: 35000 })
       await expect.poll(() => page.workers().length).toBe(0)
       await expect(at('controls')).toBeHidden()
+      await expect(at('run')).toBeDisabled()
       await expect(at('clock')).toBeEmpty()
       await expect(at('vessels')).toBeEmpty()
       await expect(at('stats')).toBeEmpty()

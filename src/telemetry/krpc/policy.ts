@@ -19,7 +19,7 @@ export const gameSocket = 'ws://127.0.0.1:50001/'
 export const fixtureSocket = 'ws://127.0.0.1:50011/'
 
 export function checkTarget(origin: string, url: string, fixture: boolean) {
-  requireTelemetry((origin === 'http://127.0.0.1:4179' || origin === 'https://127.0.0.1:4180')
+  requireTelemetry((origin === 'http://127.0.0.1:4179' || fixture && origin === 'https://127.0.0.1:4180')
     && url === (fixture ? fixtureSocket : gameSocket), 'refused')
 }
 

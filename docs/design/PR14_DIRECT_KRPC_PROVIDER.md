@@ -546,8 +546,9 @@ Do not sum overlapping phases. No input event data is collected.
   incoming plans nor worker requests can supply a socket address.
 - The [local server](../../research/krpc/serve.mjs) binds literal IPv4
   loopback, checks Host, serves five fixed in-memory resources and sets
-  a single allowed socket in the page and worker CSP. HTTP uses port
-  4179, trusted HTTPS 4180. Game uses 50001, fixture 50011. Each accepts
+  a single allowed socket in the page and worker CSP. Direct game diagnostics
+  require HTTP 4179 and WS 50001. Only the synthetic provider on WS 50011
+  also permits the trusted HTTPS 4180 experiment. Each accepts
   only the root WebSocket path. The page server never receives telemetry.
 - No application entry imports this adapter. Hosted production retains
   `connect-src 'self'`, preview retains `connect-src 'none'` and both keep

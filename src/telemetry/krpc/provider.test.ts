@@ -82,7 +82,7 @@ describe('direct kRPC owner', () => {
     }
     const worker = await open()
     expect(owner.read()).toMatchObject({ status: 'waiting', session: { systemId: target } })
-    const clock = { sessionId: 'test', systemId: target, utS: 1, fromUT: 1 }
+    const clock = { sessionId: 'test', systemId: target, utS: 1, fromUT: 1, kind: 'clock' as const }
     const observation = owner.observe()
     worker.send({ kind: 'sample', sample: clock })
     await observation
@@ -92,11 +92,20 @@ describe('direct kRPC owner', () => {
     await second
     expect(owner.read()).toEqual({ status: 'unavailable', reason: 'incompatible' })
     const next = await open()
+    expect(owner.selectVessels([])).toBe(true)
     const third = owner.observe()
     const { frame } = sample([]).positions!
-    next.send({ kind: 'sample', sample: { ...clock, positions: { frame: { ...frame, systemId: changed }, bodies: [] } } })
+    next.send({ kind: 'sample', sample: { ...clock, kind: 'bodies',
+      positions: { frame: { ...frame, systemId: changed }, bodies: verified.bodies.map(({ id }) => point(id)) } } })
     await third
     expect(owner.read()).toEqual({ status: 'unavailable', reason: 'invalid' })
+    for (const bad of [{ utS: 2.001 }, { kind: 'analysis' as const }, { positions: sample([]).positions }]) {
+      const current = await open()
+      const read = owner.observe()
+      current.send({ kind: 'sample', sample: { ...clock, ...bad } })
+      await read
+      expect(owner.read()).toEqual({ status: 'unavailable', reason: 'invalid' })
+    }
     await open()
     owner.changeSystem(changed)
     expect(owner.read()).toEqual({ status: 'unavailable', reason: 'incompatible' })
@@ -125,9 +134,10 @@ describe('direct kRPC owner', () => {
     owner.disconnect()
   })
 
-  it('accepts only the two exact local origins and the independently fixed socket', () => {
+  it('limits the game to its exact HTTP origin and reserves the HTTPS probe for fixtures', () => {
     checkTarget(origin, gameSocket, false)
     checkTarget('https://127.0.0.1:4180', 'ws://127.0.0.1:50011/', true)
+    expect(() => checkTarget('https://127.0.0.1:4180', gameSocket, false)).toThrow('refused')
     for (const url of ['ws://localhost:50001/', 'ws://127.0.0.1:50011/', 'ws://user@127.0.0.1:50001/',
       'ws://192.168.1.1:50001/', 'wss://example.org/', gameSocket + '?key=', gameSocket + 'rpc']) {
       expect(() => checkTarget(origin, url, false)).toThrow('refused')

@@ -190,6 +190,13 @@ export function createTelemetry(provider: TelemetryProvider, systemId: string | 
       if (observation.sessionId !== session.sessionId) return stop('session-changed')
       if (observation.systemId !== session.systemId) return stop('incompatible')
       if (!acceptTime(observation.fromUT, observation.utS) || active.cancelled) return
+      // Recheck the worker boundary. A verified clock or detailed reading
+      // must use the requested mode and the same narrow bracket as analysis.
+      if (session.calendar) {
+        const kind = map ? 'background' : selected === null ? 'clock' : selected.length ? purpose : 'bodies'
+        if (observation.kind !== kind || observation.utS - observation.fromUT > 1
+          || observation.kind === 'clock' && observation.positions) return stop('invalid')
+      }
       if (observation.kind === 'background') {
         if (!map || !validMarkers(observation, session, tracked)) return stop('invalid')
         background = { latest: { observation, startedMs, sequence: request } }

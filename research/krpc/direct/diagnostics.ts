@@ -209,6 +209,7 @@ function finish() {
 
 function clear(keepReport: boolean) {
   finish()
+  run.disabled = true
   clearInterval(refresh)
   choices?.clear()
   choices = undefined
