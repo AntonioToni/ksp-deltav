@@ -362,8 +362,8 @@ and interaction totals.
 ### Interaction and rendering
 
 The [input comparison](../../research/krpc/direct/fixture/interaction.mjs)
-uses a foreground tab in a headless browser at 1,280 × 900. With three synthetic Stock
-craft it selects one coherent Mun orbiter, 65 calls/read. Each new
+uses a foreground tab in a headless browser at 1,280 × 900. With three
+synthetic Stock craft it selects one coherent Mun orbiter, 65 calls/read. Each new
 protocol, engine and warp combination starts a fresh local core,
 connects once, then discards a short warm-up run. The P3 sequence is
 normal still, normal moving, reduced moving, reduced still. Each measured
@@ -382,6 +382,8 @@ The Firefox driver invoked the same exported test function, including
 the check that the tab was visible. Chromium ran first. Differences in
 automation, browser lifetime and machine load limit comparisons between
 engines. The test did not simulate Edge, Windows or a KSP window.
+The [startup controls](PR14_DIRECT_KRPC_PROVIDER.md#failures-retries-and-limits)
+record the Firefox automation errors and blocked icon request separately.
 
 The driver targets one generated move per 25 ms over the page, waiting
 for each command to finish. It records only the total number of generated

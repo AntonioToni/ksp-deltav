@@ -1029,9 +1029,25 @@ Each worker bundles only its matching implementation.
   launching just the extracted Debian Firefox ESR outside the sandbox
   with a temporary profile, a workspace-only Puppeteer Core driver
   ran the repository's synthetic scenario over loopback WebDriver BiDi.
-  No package was added to the checkout. The driver reported a page
-  error at each navigation. The Firefox terminal recorded six errors
-  in WebDriver's `Realm.sys.mjs` at line 184. All conditions completed.
+  No package was added to the checkout. All conditions completed.
+- The Firefox terminal logged six WebDriver `Realm.sys.mjs` errors
+  at line 184 during the timed trials. The driver also reported a
+  page error on navigation. Separate controls with an empty page,
+  disconnected diagnostics and short runs on both protocols isolated
+  a CSP event on the diagnostics page even before connection. In
+  seven instrumented navigations (idle plus three cases per version),
+  the only policy event was **`img-src` for the automatic
+  `/favicon.ico` request**, blocked by `default-src 'none'`. No page
+  script error or unhandled promise rejection was observed in the
+  controls. Keep the policy intact. Investigate any worker, script
+  or connection violation independently.
+- Those Firefox controls also verified both 50-craft target inventories
+  at 1,148 calls, 25-row paging, disconnect and 320 px layouts. A
+  shifted epoch and an unknown alias on each protocol produced bounded
+  reports, no clock and zero vessel requests. Clearing each report
+  removed its text. These additional controls are excluded from the
+  timed results. The temporary browsers, cores and local page servers
+  exited and their loopback ports were closed.
 - A workspace interruption broke the command session during the
   security run. Repeated the security, profile and UI scripts on the
   verified checkout and confirmed successful exits. The separate older
