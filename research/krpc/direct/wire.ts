@@ -5,7 +5,7 @@ import { MessageSchema } from '../node_modules/@krpc-org/krpc/src/schema/krpc_pb
 import { argumentClass, expectedResult, objectResult, preflightEnvelope, validateServices } from './services.ts'
 import { profiles } from '../../../src/telemetry/krpc/profiles.ts'
 import {
-  batchBudget, discoveryBudget, discoveryCeiling, discoveryPrefix, fixtureLimits, gameLimits, inventoryLimits,
+  batchBudget, discoveryBudget, discoveryCeiling, discoveryPrefix, fixtureLimits, gameLimits, inventoryLimits, maxInFlight,
   InvalidTelemetry, checkRead, checkTarget, clientName, requireTelemetry, stockBodyCount,
 } from '../../../src/telemetry/krpc/policy.ts'
 import type { ConnectionLoss, ConnectionPhase, GroupMode } from '../../../src/telemetry/provider'
@@ -154,7 +154,7 @@ export function guardProtocol(progress: (phase: ConnectionPhase) => void, protoc
     const call = content.value.calls[0]!
     const id = content.value.id
     requireTelemetry(!call.serviceId && !call.procedureId && id > 0n && !outstanding.has(id)
-      && calls < ceiling && outstanding.size < 16 && call.arguments.every((a, i) => !a.isNull && a.position === i), 'protocol')
+      && calls < ceiling && outstanding.size < maxInFlight && call.arguments.every((a, i) => !a.isNull && a.position === i), 'protocol')
     checkRead(call.service, call.procedure, call.arguments.length)
     const discovery = call.service === 'KRPC' && call.procedure === 'GetServices'
     requireTelemetry(discovery ? phase === 'discovery' && calls === 0 : phase === 'reads', 'protocol')

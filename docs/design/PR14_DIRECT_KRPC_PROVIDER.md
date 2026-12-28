@@ -547,7 +547,10 @@ use the translated monotonic origin (`performance.timeOrigin + performance.now()
 The other intervals stay in their own clock context. Clock RPCs are timed
 directly. The opening call overlaps the pause read. Status, frame, vessel
 identity and state, body, vessel, marker and residual phases include the
-applicable transport or validation work. Envelope decode time is nested
+applicable transport or validation work. Independent body vector pairs
+fill spare slots in initial identity and vessel reads. These timings
+overlap. The root must pass before vessel motion, and the final identity
+check follows all motion. Envelope decode time is nested
 and covers the guard's protobuf decode only. SDK parsing remains in RPC
 time. Reading DOM work excludes paint and the benchmark panel. Scheduling
 lateness is relative to each due time and can include priority waits.

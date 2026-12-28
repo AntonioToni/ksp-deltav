@@ -93,6 +93,58 @@ test('background reads recheck identity, bracket and root frame without requesti
   await assert.rejects(observe(c, catalog, ['new/1'], -.25, 'background'), /session-changed/)
 })
 
+test('shares only independent slots in a single bracket and stops at every wave boundary', async () => {
+  // All calls issued together complete together, without wall-clock timing.
+  const waves = []
+  const pending = []
+  function defer(obj) {
+    for (const [key, fn] of Object.entries(obj)) {
+      if (typeof fn !== 'function') continue
+      obj[key] = (...args) => new Promise(resolve => {
+        if (!pending.length) queueMicrotask(() => {
+          waves.push(pending.length)
+          for (const done of pending.splice(0)) done()
+        })
+        pending.push(() => resolve(fn(...args)))
+      })
+    }
+  }
+  const { c, catalog, vessel, star } = fixture()
+  c.spaceCenter.getUT = () => 0
+  const parent = vessel.getOrbit()
+  vessel.getOrbit = () => parent
+  // A 65-row timing fixture. Each circular test body has a = 10¹⁰ m,
+  // v = 10⁴ m/s, epoch zero, with the same signed X and Y directions.
+  const satellite = { position: vessel.position, velocity: vessel.velocity }
+  const orbit = { semiMajorAxisM: 1e10, eccentricity: 0, inclinationDeg: 0, longitudeAscendingNodeDeg: 0,
+    argumentOfPeriapsisDeg: 0, epochS: 0, meanAnomalyAtEpochRad: 0, periodS: 2 * Math.PI * 1e6 }
+  for (const obj of [c.krpc, c.spaceCenter, c.spaceCenter.Orbit, star, parent, satellite, vessel]) defer(obj)
+  for (let i = 1; i < 65; i++) catalog.bodies.push({
+    handle: satellite, body: { id: 'b' + i, parentId: 'sun', orbit },
+  })
+  const single = [2, 2, 2, 15, 15, 15, 16, 16, 16, 16, 16, 16, 2, 5, 1, 3, 1, 2]
+  for (const count of [0, 1, 3, 5, 10]) {
+    const ids = Array.from({ length: count }, (_, i) => String(i))
+    catalog.handles = ids.map(() => vessel)
+    catalog.inventory.vessels = ids.map(id => ({ id, parentId: 'sun', name: 'Twin' }))
+    const mode = count ? 'analysis' : 'detailed'
+    waves.length = 0
+    const sample = await observe(c, catalog, ids, 0, mode)
+    assert.equal(sample.diagnostics.residuals.length, 64 + count)
+    assert.deepEqual(sample.positions.bodies.map(b => b.id), catalog.bodies.map(r => r.body.id))
+    assert.equal(Math.max(...waves), 16)
+    assert.equal(waves.reduce((a, b) => a + b), 142 + 19 * count)
+    if (count !== 1) continue
+    assert.deepEqual(waves, single)
+    for (let stop = 1; stop <= single.length; stop++) {
+      waves.length = 0
+      await assert.rejects(observe(c, catalog, ids, 0, mode, () => waves.length >= stop), /cancelled/)
+      assert.deepEqual(waves, single.slice(0, stop))
+      assert.equal(pending.length, 0)
+    }
+  }
+})
+
 test('cancellation drains the dispatched wave without sending any subsequent call or clock', async () => {
   for (const mode of ['analysis', 'detailed', 'background']) {
     const { c, catalog, vessel } = fixture()

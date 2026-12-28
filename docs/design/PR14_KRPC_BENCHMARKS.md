@@ -1,12 +1,162 @@
 # PR 14 · Matched released-core measurements
 
+**Synthetic measurements only.** Use the [game record](PR14_DIRECT_KRPC_PROVIDER.md#maintainer-reported-stock-flight-results)
+for the maintainer's earlier Stock observations. Codex used no KSP
+installation, real save or remote listener.
+
+## Combined fixture at 1×
+
+Using Debian 13, Chromium 156.0.8078.79, Node 24.22.3 and .NET 10.0.405,
+run `node direct/fixture/benchmark.mjs --screen --target --advancing`
+from `research/krpc` after [setup](PR14_DIRECT_KRPC_PROVIDER.md#released-core-fixture).
+P2 is 0.8.0 and P3 is 0.9.0. Each group uses a 1 s primary and 2 s
+background delay from completion. Exclude one warm-up per active
+channel and record four measured reads of the slower channel.
+
+### What changes when the clock advances
+
+For the maintainer's 30–50 craft scenario, the
+[advancing comparison](krpc/advancing.csv) repeats the combined screen
+at 1× with the **same 16 ms server sleep** as the frozen screen. The
+clock steps in 0.02 s increments, all bodies advance, and the first
+selected vessel circles Efil. The 1 ms fixture used for the warp
+experiment below is a separate workload. Neither update loop models
+Unity frame times.
+
+Two schedules use the same calls, group sizes, clock, identity and frame
+checks. In [`separate`](https://github.com/AntonioToni/ksp-deltav/commit/3ae87dbd72714170f1f7689aa901c672dc9b0cc0), body motion and vessel calls run in consecutive
+groups. In `shared`, independent position/velocity pairs take available
+slots during the initial identity and vessel reads. A wave must complete
+before the next one starts. Check the root before reading any vessel
+motion and repeat selection checks after the motions. For one selected
+craft the instrumented [dispatch test](../../research/krpc/direct/flight.test.mjs)
+counts 18 successive waves in place of 21. Both issue exactly 161 RPCs
+and stay at or below 16 outstanding. Identity, body and vessel timings
+now overlap. No results cross a UT bracket.
+
+The [spatial rule](PR14_DIRECT_KRPC_PROVIDER.md#conversion-and-uncertainty)
+can reject a reading at 1× even with a span well below 1 s. For example,
+the speed bound near Onrefni can consume the whole 50 km allowance in
+less than 0.24 game seconds. The table uses **accepted / measured**,
+and the CSV retains per-mode brackets, gaps, timing and rejection causes.
+Read the paired numbers as two small samples on a shared host.
+
+| V · workload | P2 separate → shared | P3 separate → shared | Shared max span P2 / P3 (s) |
+| --- | ---: | ---: | ---: |
+| 30 · Bodies | 4/4 → 4/4 | 4/4 → 4/4 | 0.16 / 0.20 |
+| 30 · Coherent 1 | 2/4 → 3/4 | 1/4 → 2/4 | 0.28 / 0.24 |
+| 30 · Coherent 3 | 1/4 → 2/4 | 2/4 → 3/4 | 0.26 / 0.24 |
+| 30 · Coherent 10 | 0/4 → 0/4 | 0/4 → 0/4 | 0.44 / 0.42 |
+| 30 · Mixed 10+30 primary | 0/6 → 0/6 | 0/6 → 0/6 | 0.42 / 0.46 |
+| 30 · Mixed 10+30 background | 4/4 → 4/4 | 4/4 → 4/4 | 0.20 / 0.20 |
+| 50 · Bodies | 4/4 → 4/4 | 4/4 → 3/4 | 0.20 / 0.24 |
+| 50 · Coherent 1 | 2/4 → 2/4 | 3/4 → 4/4 | 0.26 / 0.22 |
+| 50 · Coherent 3 | 0/4 → 1/4 | 0/4 → 3/4 | 0.30 / 0.26 |
+| 50 · Coherent 10 | 0/4 → 0/4 | 0/4 → 0/4 | 0.48 / 0.44 |
+| 50 · Mixed 10+50 primary | 0/6 → 0/7 | 0/6 → 0/6 | 0.50 / 0.42 |
+| 50 · Mixed 10+50 background | 4/4 → 4/4 | 4/4 → 4/4 | 0.32 / 0.34 |
+
+**Outcome.** The one-craft groups accepted 34/61 with separate calls
+and 48/62 with shared slots. Across the 12 one-craft cells per schedule
+(two inventory sizes, two protocols and detailed, coherent or mixed
+primary), the median of cell medians moved from 232.9 to 217.6 ms.
+Three-craft groups accepted 5/32 then 17/32, five-craft groups 2/41
+then 3/44. Ten-craft groups accepted **0/56 then 0/57**. The first
+30-craft detailed P2 cell dropped from 4/4 to 2/4 at group size one.
+The body-only control fell from 16/16 to 15/16. UT accepted 16/16
+and background 96/96 for each schedule. Background lacks the body
+and local-frame residual checks and cannot replace a coherent group.
+
+| Schedule | P2 accepted / measured | P3 accepted / measured | Skew | Budget / timeout / expired |
+| --- | ---: | ---: | ---: | ---: |
+| Separate | 85/160 | 84/158 | 149 | 0 / 0 / 0 |
+| Shared | 95/163 | 100/160 | 128 | 0 / 0 / 0 |
+
+All 277 rejections occurred with a measured span below one second.
+The independent spatial limits remained in force. The smaller number
+of sequential waits helps some groups, but the design still cannot
+guarantee fresh ten-craft results. Faster mixed work can finish an
+additional primary read before the fourth background completion.
+Run order and host load are confounders. The comparison justifies
+keeping the more compact schedule without increasing any limit.
+
+**For the disposable copy**, start with inventory. If it matches, compare
+idle, UT and body controls before trying one vessel at 1×. Check the
+reported span. Reduce the group, compare a paused control if available
+and stop escalation if withholding persists. Keep the 2 s background
+delay for the first trial. A measured gap can also occur between
+accepted reads if an interval outlives the previous sample.
+
+### Advancing time and independent frame controls
+
+The [moving fixture](../../research/krpc/direct/fixture/Program.cs) uses
+a monotonic stopwatch. Every elapsed 20 ms step advances UT by 0.02,
+0.10 or 2 game seconds, with a 1 ms core sleep. The individual kRPC
+clock values bracket each group. Latency is never multiplied by warp
+to decide if a sample passes. The limit stays at one game second, with
+the separate spatial checks still active. At 100× even one tick can
+invalidate a bracket. A short read can straddle a tick and a longer
+one can fall inside it.
+
+The [script](../../research/krpc/direct/fixture/time.mjs) selects one
+of three simulated craft. In Stock the moving craft is in a 300 km
+radius orbit around Mun. In the combined graph it follows a 30° circle
+at 550 km from Efil's centre, 100 km above the reference radius and
+above its 72 km atmosphere. From the release GM of 1.4264336307375 ×
+10¹² m³/s² its speed is 1,610.440 m/s. The fixture returns local vectors
+directly and translates the root-frame motion separately. Both distance
+factors must retain the local altitude, speed, inclination and changing
+position. Reversing the sign of the root-relative contribution from the
+local normal velocity must invalidate the session, even though its local
+speed magnitude is unchanged. The check is independent of the planner's
+position and velocity functions. It cannot establish the real kRPC axes.
+
+The [quantized results](krpc/quantized.csv) separate short screens from
+forced faults. On the fourth UT request of a separate 100× run the server
+holds the closing read for 60 ms and returns to 1×. The page must show
+withholding and clear all previous vectors while connected. The next
+fresh read clears the warning without erasing rejection counts. A
+separate UT reversal must end the session with no remaining clock,
+orbits or inventory.
+
+Each screen below discards a warm-up and uses four measured completions.
+Latency is median / nearest-rank p95 / max in ms. Both Stock versions
+accepted all 1× and 5× readings and withheld all four at 100×. Both
+combined profiles accepted all four at 1× on this faster update loop.
+These short controls illustrate the effect of update cadence. They
+cannot set a safe warp factor.
+
+| System | Warp | Accepted / measured | Latency | Max span (s) | Gap (s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Stock P3 | 1× | 4/4 | 43.9 / 53.1 / 53.1 | 0.04 | 0.00 |
+| Stock P3 | 5× | 4/4 | 38.9 / 47.5 / 47.5 | 0.2 | 0.00 |
+| Stock P3 | 100× | 0/4 | 36.3 / 61.1 / 61.1 | 4 | 4.19 |
+| Combined 0.1× P3 | 1× | 4/4 | 66.3 / 98.4 / 98.4 | 0.08 | 0.00 |
+| Combined 1× P3 | 1× | 4/4 | 68.4 / 81.1 / 81.1 | 0.06 | 0.00 |
+| Stock P2 | 1× | 4/4 | 31.1 / 38.8 / 38.8 | 0.04 | 0.00 |
+| Stock P2 | 5× | 4/4 | 46.1 / 76.3 / 76.3 | 0.3 | 0.00 |
+| Stock P2 | 100× | 0/4 | 35.7 / 48.4 / 48.4 | 4 | 4.17 |
+| Combined 0.1× P2 | 1× | 4/4 | 64.5 / 97.6 / 97.6 | 0.1 | 0.00 |
+| Combined 1× P2 | 1× | 4/4 | 64.3 / 93.4 / 93.4 | 0.08 | 0.00 |
+
+On each core the injected stall run recorded two skew rejections,
+one accepted recovery and a maximum bracket of 10 s. Both reversal
+and velocity reflection ended the session. A separate deterministic
+control advances the combined clock by 12 ticks on closing UT.
+Both versions withheld the resulting 0.24 s reading after 161 calls,
+cleared the clock and orbit panels, and showed the spatial warning
+without disconnecting. These fault cases are excluded from throughput
+and interaction totals.
+
+## Historical Stock baseline
+
 **Synthetic Stock service only.** Both clients completed the matrix. Protocol 2 accepted 466 measured reads and protocol 3 accepted 465. Neither had rejections, timeouts or incomplete groups. One extra primary read finished in the last protocol 2 mixed run. Peak concurrency was 16. All UT spans were zero. There is no consistent speedup across modes. In particular, ten detailed reads per version at group size ten gave similar medians, with a higher p95 on 0.9.0. The differences cannot isolate a compiler effect or predict FPS.
 
-The [runner](../../research/krpc/direct/fixture/benchmark.mjs) used the same worker logic at `23df543`, generated synthetic model, .NET 10.0.405, Node 24.22.3 and headless Chromium 156.0.8078.79 on Debian 13, Intel Xeon Platinum 8573C with a two-core quota. The only server libraries came from the corresponding verified releases. Subsequent metadata and worker teardown checks were exercised on both cores separately. The table retains the original measured run. The simulator sleeps 16 ms between updates. The fixed UT is −0.25 s. Protocol 3 wraps object IDs in messages and uses length-prefixed service bytes with explicit class members. The synthetic service response value was 32,953 bytes versus 28,164 in protocol 2. Procedure counts are identical for the same read. Processing times include transport and serialization.
+The [historical runner](https://github.com/AntonioToni/ksp-deltav/blob/4db8be8f4767f927a196788b446afc7cbb86f2dd/research/krpc/direct/fixture/benchmark.mjs) used the same worker logic at `23df543`, generated synthetic model, .NET 10.0.405, Node 24.22.3 and headless Chromium 156.0.8078.79 on Debian 13, Intel Xeon Platinum 8573C with a two-core quota. The only server libraries came from the corresponding verified releases. Subsequent metadata and worker teardown checks were exercised on both cores separately. The table retains the original measured run. The simulator sleeps 16 ms between updates. The fixed UT is −0.25 s. Protocol 3 wraps object IDs in messages and uses length-prefixed service bytes with explicit class members. The synthetic service response value was 32,953 bytes versus 28,164 in protocol 2. Procedure counts are identical for the same read. Processing times include transport and serialization.
 
-[Reproduction instructions](PR14_DIRECT_KRPC_PROVIDER.md#released-core-fixture) use the measured order of inventories, 200, 1, 50, 500, 1,000 then 1,001, with 0.8.0 first within each pair. The host was shared and the order fixed. These short sequential runs give descriptive comparisons only.
+For the historical order after [setup](PR14_DIRECT_KRPC_PROVIDER.md#released-core-fixture), use `node direct/fixture/benchmark.mjs 200 1 50 500 1000 1001` from `research/krpc` without `--screen`. The 0.8.0 core ran first within each pair. The host was shared and the order fixed. These short sequential runs give descriptive comparisons only.
 
-## Discovery
+### Discovery
 
 Median milliseconds from three explicit connections after one discarded warm-up per inventory and release. Total spans the worker's connect through discovery, including the simulator's approval and status verification. Inventory covers the Stock graph and eligible craft inside that operation. Calls count the entire discovery. Both versions rejected 1,001 craft without publishing any rows.
 
@@ -18,14 +168,14 @@ Median milliseconds from three explicit connections after one discarded warm-up 
 | 500 | 3207 | 5507.2 | 5352.7 | 5454.6 | 5358.3 |
 | 1,000 | 6207 | 10509.4 | 10325.6 | 10444.7 | 10323.2 |
 
-## Observation groups
+### Observation groups
 
 Each cell pairs **0.8.0 / 0.9.0**. Times are milliseconds. Latency spans the worker read and checks. Age includes the trip from request start through delivery. Interval is mean completion spacing. RPC/s is mean calls per read divided by mean completion spacing in seconds, including waits. Percentiles use nearest rank. Per-channel gap time measures milliseconds without a fresh observation after warm-up through stop, including expiry during an in-flight batch. Every batch has a 2.5 s soft limit, a 6 s hard timeout and a 3 s request-age expiry.
 
 The burst rows discard one warm-up then take ten reads with 100 ms after completion. Larger groups are fixture-only stress cases. With 50 detailed vessels, both versions spent over six seconds without fresh results despite accepting every read. The previous observation can expire during the next request.
 
 
-### 200 discovered
+#### 200 discovered
 
 | Group | Reads | RPCs | Median | p95 | Age median | Age p95 | Interval | RPC/s | Gap ms |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -49,7 +199,7 @@ The burst rows discard one warm-up then take ten reads with 100 ms after complet
 | background 100 | 10 / 10 | 414 | 681.8 / 648.1 | 784.7 / 747.8 | 682.5 / 648.8 | 785.6 / 750.7 | 802.3 / 761.8 | 516.0 / 543.4 | 0.0 / 0.0 |
 | background 200 | 10 / 10 | 814 | 1309.3 / 1290.2 | 1471.3 / 1341.9 | 1310.5 / 1291.2 | 1472.7 / 1342.7 | 1438.5 / 1391.5 | 565.9 / 585.0 | 0.0 / 0.0 |
 
-### 1 discovered
+#### 1 discovered
 
 | Group | Reads | RPCs | Median | p95 | Age median | Age p95 | Interval | RPC/s | Gap ms |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -59,7 +209,7 @@ The burst rows discard one warm-up then take ten reads with 100 ms after complet
 | analysis 1 | 10 / 10 | 65 | 156.1 / 157.5 | 248.9 / 195.3 | 156.8 / 158.0 | 249.7 / 196.0 | 267.1 / 258.9 | 243.3 / 251.0 | 0.0 / 0.0 |
 | background 1 | 10 / 10 | 18 | 38.6 / 39.5 | 51.3 / 54.6 | 39.0 / 39.7 | 52.0 / 55.1 | 137.1 / 138.1 | 131.3 / 130.4 | 0.0 / 0.0 |
 
-### 50 discovered
+#### 50 discovered
 
 | Group | Reads | RPCs | Median | p95 | Age median | Age p95 | Interval | RPC/s | Gap ms |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -73,7 +223,7 @@ The burst rows discard one warm-up then take ten reads with 100 ms after complet
 | background 10 | 10 / 10 | 54 | 86.6 / 82.3 | 155.1 / 157.9 | 87.1 / 82.8 | 155.5 / 158.4 | 200.6 / 199.3 | 269.2 / 271.0 | 0.0 / 0.0 |
 | background 50 | 10 / 10 | 214 | 320.0 / 328.2 | 426.4 / 425.2 | 320.6 / 329.6 | 427.0 / 426.1 | 419.3 / 445.9 | 510.4 / 480.0 | 0.0 / 0.0 |
 
-### 500 discovered
+#### 500 discovered
 
 | Group | Reads | RPCs | Median | p95 | Age median | Age p95 | Interval | RPC/s | Gap ms |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -87,7 +237,7 @@ The burst rows discard one warm-up then take ten reads with 100 ms after complet
 | background 10 | 10 / 10 | 54 | 82.9 / 58.6 | 176.3 / 79.2 | 83.4 / 60.1 | 177.0 / 79.7 | 205.1 / 157.8 | 263.3 / 342.2 | 0.0 / 0.0 |
 | background 50 | 10 / 10 | 214 | 310.3 / 323.2 | 440.6 / 386.8 | 310.9 / 323.6 | 441.4 / 388.2 | 448.3 / 425.5 | 477.4 / 502.9 | 0.0 / 0.0 |
 
-## Tracking delays and mixed runs
+### Tracking delays and mixed runs
 
 For 200 discovered craft the scheduler waited the indicated seconds after each background completion and one second after each primary completion. One warm-up per channel precedes four measured background reads. The primary wins simultaneous deadlines. Both channels progressed on both versions. None of the tested combinations starved, though a running group can delay the other channel. Stopping cancels pending work, so counts refer to completed reads.
 
@@ -105,7 +255,7 @@ With 50 markers and a two-second delay, the previous reading stayed fresh until 
 | mixed 5 + 50 primary · 2 s | 8 / 7 | 141 | 258.5 / 270.0 | 300.0 / 320.6 | 259.4 / 272.2 | 300.9 / 321.5 | 1265.7 / 1288.1 | 111.4 / 109.5 | 0.0 / 0.0 |
 | mixed 5 + 50 background · 2 s | 4 / 4 | 214 | 415.0 / 281.4 | 476.8 / 337.0 | 417.6 / 283.5 | 477.6 / 337.6 | 2514.1 / 2315.4 | 85.1 / 92.4 | 0.0 / 0.0 |
 
-## Resource samples
+### Resource samples
 
 Chromium process CPU time from CDP SystemInfo includes browser, renderers and workers for processes present at both boundaries. Server CPU time is from Linux process counters. Percentages are fractions of one core over wall time including click, warm-up, rendering and waits. Short intervals amplify noise. Mixed rows measure both channels together. No Unity cost or sustained memory trend can be inferred.
 

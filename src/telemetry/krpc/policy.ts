@@ -56,6 +56,7 @@ export const inventoryLimits = { complete: true, vesselLimit: 1000, bodyLimit: 2
 // longer fit, defer situation to detailed/coherent reads for the entire
 // inventory. Names, parents, loaded and packed are always checked.
 export const discoveryCeiling = 6207
+export const maxInFlight = 16
 export const discoveryPrefix = 5 // Services, status, loads, scene, bodies
 export const stockBodyCount = 17
 const fixedCalls = (b: number) => 3 + (b === stockBodyCount ? 12 : 13) * b
