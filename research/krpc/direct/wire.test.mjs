@@ -3,8 +3,8 @@ import test from 'node:test'
 import { create, toBinary } from '@bufbuild/protobuf'
 import { MessageSchema, ServicesSchema } from '../node_modules/@krpc-org/krpc/src/schema/krpc_pb.js'
 import { BinaryWriter } from '@bufbuild/protobuf/wire'
-import { checkInventory, guardProtocol, handleId } from './wire.ts'
-import { validateServices } from './services.ts'
+import { checkInventory, checkValue, guardProtocol, handleId } from './wire.ts'
+import { preflightEnvelope, validateServices } from './services.ts'
 import { checkRead, clientName } from '../../../src/telemetry/krpc/policy.ts'
 
 const encode = (name, value) => toBinary(MessageSchema, create(MessageSchema, { content: { case: name, value } }))
@@ -101,3 +101,33 @@ test('collection decoding stops at the limit and rejects duplicate or malformed 
     assert.throws(() => checkInventory(Uint8Array.from(bytes), false, () => assert.fail()))
   }
 })
+
+test('large bootstrap frames have one result and opaque service bytes', () => {
+  const part = { value: new Uint8Array(4096) }
+  preflightEnvelope(encode('response', { id: 1n, results: [part] }))
+  assert.throws(() => preflightEnvelope(encode('response', { id: 1n, results: [part, part] })), /protocol/)
+})
+
+for (const protocol of [2, 3]) {
+  test('P' + protocol + ' bounds and checks the vector, period, spin, clock and state payloads before SDK decode', () => {
+    const number = n => new BinaryWriter().double(n).finish()
+    const tuple = values => values.reduce((w, n) => w.uint32(10).bytes(number(n)), new BinaryWriter()).finish()
+    const valid = tuple([1, 0, -3])
+    for (const name of ['Orbit_static_ReferencePlaneNormal', 'Vessel_Velocity', 'CelestialBody_Position']) {
+      checkValue(name, valid, protocol)
+      for (const bad of [tuple([1, 2, NaN]), tuple([1, 2, Infinity]), tuple([1, 2]), tuple([1, 2, 3, 4]),
+        valid.with(0, 18), valid.with(1, 7)]) {
+        assert.throws(() => checkValue(name, bad, protocol), /protocol/)
+      }
+    }
+    for (const name of ['get_UT', 'Orbit_get_Period', 'CelestialBody_get_RotationalPeriod', 'Orbit_get_Epoch']) {
+      checkValue(name, number(0), protocol)
+      for (const bad of [number(NaN), number(Infinity), valid, valid.slice(0, 7)]) {
+        assert.throws(() => checkValue(name, bad, protocol), /protocol/)
+      }
+    }
+    checkValue('get_Paused', Uint8Array.of(1), protocol)
+    assert.throws(() => checkValue('Vessel_get_Loaded', Uint8Array.of(2), protocol), /protocol/)
+    assert.throws(() => checkValue('Vessel_get_Packed', Uint8Array.of(1, 0), protocol), /protocol/)
+  })
+}

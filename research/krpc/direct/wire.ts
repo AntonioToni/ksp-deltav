@@ -2,7 +2,7 @@ import { fromBinary } from '@bufbuild/protobuf'
 import { BinaryReader, BinaryWriter } from '@bufbuild/protobuf/wire'
 // Envelopes and collections have identical field numbers on both protocols.
 import { MessageSchema } from '../node_modules/@krpc-org/krpc/src/schema/krpc_pb.js'
-import { argumentClass, objectResult, validateServices } from './services.ts'
+import { argumentClass, expectedResult, objectResult, preflightEnvelope, validateServices } from './services.ts'
 import { profiles } from '../../../src/telemetry/krpc/profiles.ts'
 import {
   batchBudget, discoveryBudget, discoveryCeiling, discoveryPrefix, fixtureLimits, gameLimits, inventoryLimits,
@@ -56,6 +56,32 @@ export function checkInventory(value: Uint8Array, vessels: boolean, register: (i
   return objects.size
 }
 
+// The SDK intentionally ignores trailing tuple components from later
+// servers. On these pinned releases only exactly three finite doubles are
+// approved for vectors. Check this before its generic items array exists.
+export function checkValue(name: string, value: Uint8Array, protocol: 2 | 3) {
+  switch (expectedResult(name, protocol)) {
+    case 'TUPLE<DOUBLE,DOUBLE,DOUBLE>': {
+      requireTelemetry(value.length === 30, 'protocol')
+      const reader = new BinaryReader(value)
+      for (let i = 0; i < 3; i++) {
+        requireTelemetry(reader.uint32() === 10 && reader.uint32() === 8 && Number.isFinite(reader.double()), 'protocol')
+      }
+      requireTelemetry(reader.pos === value.length, 'protocol')
+      break
+    }
+    case 'DOUBLE':
+      requireTelemetry(value.length === 8 && Number.isFinite(new BinaryReader(value).double()), 'protocol')
+      break
+    case 'BOOL':
+      requireTelemetry(value.length === 1 && (value[0] === 0 || value[0] === 1), 'protocol')
+      break
+    case 'STRING':
+      requireTelemetry(value.length <= (name === 'Vessel_get_Name' ? 1026 : 257), 'inventory')
+      break
+  }
+}
+
 /** Additional validation around the SDK's own protocol checks. The SDK
  * emits named, single-call requests. No numeric service/procedure overrides. */
 export function guardProtocol(progress: (phase: ConnectionPhase) => void, protocol: 2 | 3 = 2, limits = gameLimits) {
@@ -86,12 +112,7 @@ export function guardProtocol(progress: (phase: ConnectionPhase) => void, protoc
       if (type === 'CelestialBody') requireTelemetry(inventory.get(handleId(value, protocol)) === type, 'inventory')
       register(value, type)
     }
-    if (name === 'CelestialBody_get_Name' || name === 'Vessel_get_Name') {
-      requireTelemetry(value.length <= (name === 'Vessel_get_Name' ? 1026 : 257), 'inventory')
-    }
-    if (name === 'Orbit_get_Period' || name === 'CelestialBody_get_RotationalPeriod') {
-      requireTelemetry(value.length === 8 && Number.isFinite(new BinaryReader(value).double()), 'protocol')
-    }
+    if (!type) checkValue(name, value, protocol)
     if (name === 'get_Vessels' || name === 'get_Bodies') {
       const vessel = name === 'get_Vessels'
       const n = checkInventory(value, vessel, item => register(item, vessel ? 'Vessel' : 'CelestialBody'))
@@ -150,7 +171,9 @@ export function guardProtocol(progress: (phase: ConnectionPhase) => void, protoc
     // Time only the guard's protobuf envelope decode. This is nested
     // inside RPC wall time. It excludes the separate official SDK decode.
     const before = performance.now()
-    const { content } = fromBinary(MessageSchema, new Uint8Array(data))
+    const bytes = new Uint8Array(data)
+    preflightEnvelope(bytes)
+    const { content } = fromBinary(MessageSchema, bytes)
     decodeMs += performance.now() - before
     if (content.case === 'disconnect') return
     if (content.case === 'connectionResponse') {

@@ -44,6 +44,15 @@ export async function exerciseWire(page, protocol) {
     assert.throws(() => validateServices(protocol === 2 ? bad : new BinaryWriter().bytes(bad).finish(), protocol))
   }
   reject(sc => { sc.id = 0 })
+  const vectorMethod = (sc, vessel) => protocol === 2 ? sc.procedures.find(p => p.name === 'Vessel_Position')
+    : vessel.methods.find(p => p.name === 'Position')
+  reject((sc, vessel) => { sc.procedures = Array(8193).fill(vectorMethod(sc, vessel)) })
+  reject((sc, vessel) => {
+    const method = vectorMethod(sc, vessel)
+    let type = method.returnType
+    for (let i = 0; i < 24; ++i) type = { ...type, types: [type] }
+    method.returnType = type
+  })
   reject((sc, vessel) => sc.classes.push(vessel))
   reject((sc, vessel) => { vessel.id++ })
   reject(sc => { sc.enumerations[0].values[1].value = 0 })

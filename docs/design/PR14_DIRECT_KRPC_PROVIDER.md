@@ -582,7 +582,14 @@ matching response with a 16-byte identifier, discovery once, correlated response
 and disconnect. Unsupported versions, legacy sockets, unexpected traffic
 and invalid signatures fail closed. Maximums are 1,024 outbound bytes,
 8 MiB for service discovery, 64 KiB for other inbound messages, 64 services,
-8,192 procedures and 16 concurrent single-call requests. Dispatch requires
+8,192 procedures and 16 concurrent single-call requests. Before generated
+protobuf decoding, the guard walks large envelopes and the selected
+service schema with at most 16 nested levels and a budget of 262,144
+field tags and packed enum bytes. Only one result is permitted. It rejects
+non-finite doubles, non-boolean flag bytes and both truncated and extended
+vector tuples before the SDK constructs its arrays. Malformed wire data is a
+protocol failure. A well-formed but physically incompatible number instead
+identifies the affected public field, units and body. Dispatch requires
 exact named methods, arity and argument positions, including instance
 handles. Unrelated services have no dispatch authority. Numeric dispatch,
 streams, server functions, mod calls, setters, flight controls, staging,

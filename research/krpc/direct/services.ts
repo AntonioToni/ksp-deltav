@@ -1,4 +1,4 @@
-import { fromBinary } from '@bufbuild/protobuf'
+import { fromBinary, type DescMessage } from '@bufbuild/protobuf'
 import { BinaryReader } from '@bufbuild/protobuf/wire'
 // The SDK exports these generated schemas as types only. Common Type codes
 // are unchanged. SERVICES (204) exists only in protocol 2.
@@ -70,7 +70,7 @@ export function objectResult(name: string) {
   }
 }
 
-function expectedResult(name: string, protocol: 2 | 3) {
+export function expectedResult(name: string, protocol: 2 | 3) {
   switch (name) {
     case 'GetServices': return protocol === 2 ? 'SERVICES' : 'BYTES'
     case 'GetStatus': return 'KRPC.ServerStatus'
@@ -100,15 +100,54 @@ function unique(rows: readonly { name: string; id: number }[]) {
     && new Set(rows.map(r => r.id)).size === rows.length)
 }
 
-export function validateServices(bytes: Uint8Array, protocol: 2 | 3 = 2) {
-  let services: Service[]
-  if (protocol === 2) services = fromBinary(v2.ServicesSchema, bytes).services
-  else {
-    const reader = new BinaryReader(bytes)
-    const value = reader.bytes()
-    check(reader.pos === bytes.length)
-    services = fromBinary(v3.ServicesSchema, value).services
+// Walk length-delimited slices before constructing the generated message
+// graph. A byte ceiling alone would allow millions of empty nested entries.
+// The only repeated scalar in the two catalogs is a packed scene enum.
+function preflight(bytes: Uint8Array, root: DescMessage) {
+  let fields = 262144
+  let services = 64
+  let methods = 8192
+  let results = 1
+  function visit(data: Uint8Array, schema: DescMessage, depth: number) {
+    check(depth <= 16)
+    const reader = new BinaryReader(data)
+    while (reader.pos < data.length) {
+      check(--fields >= 0)
+      const [tag, wire] = reader.tag()
+      const field = schema.fields.find(f => f.number === tag)
+      check(field && (wire === 0 || wire === 2))
+      if (field.message) {
+        check(wire === 2)
+        if (field.message.name === 'Service') check(--services >= 0)
+        if (field.message.name === 'ProcedureResult') check(--results >= 0)
+        if (field.message.name === 'Procedure' || field.message.name === 'Accessor') check(--methods >= 0)
+        visit(reader.bytes(), field.message, depth + 1)
+      } else if (wire === 2 && field.fieldKind === 'list') {
+        check(field.listKind === 'enum')
+        fields -= reader.bytes().length
+        check(fields >= 0)
+      } else reader.skip(wire)
+    }
   }
+  visit(bytes, root, 0)
+}
+
+// Ordinary small replies already have a tight byte bound. Only the
+// bootstrap can use an 8 MiB envelope. Its single result contains bytes.
+export function preflightEnvelope(bytes: Uint8Array) {
+  if (bytes.length > 1024) preflight(bytes, v2.MessageSchema)
+}
+
+export function validateServices(bytes: Uint8Array, protocol: 2 | 3 = 2) {
+  let data = bytes
+  if (protocol === 3) {
+    const reader = new BinaryReader(bytes)
+    data = reader.bytes()
+    check(reader.pos === bytes.length)
+  }
+  preflight(data, protocol === 2 ? v2.ServicesSchema : v3.ServicesSchema)
+  const services: Service[] = protocol === 2
+    ? fromBinary(v2.ServicesSchema, data).services : fromBinary(v3.ServicesSchema, data).services
   check(services.length <= 64)
   unique(services)
   function signature(t?: Type, depth = 0): string {
