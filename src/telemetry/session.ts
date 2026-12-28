@@ -30,6 +30,7 @@ function validPositions({ positions }: Observation, session: Session, selected: 
   if (!positions) return selected === null
   const { frame, bodies, vessel, vessels } = positions
   const known = (id: string) => session.bodies.some(body => body.id === id)
+  if ((session.calendar || frame.systemId !== undefined) && frame.systemId !== session.systemId) return false
   if (session.source === 'game' && (frame.rotating || frame.handedness !== 'right' || !frame.basis
     || !session.bodies.some(b => b.id === frame.originBodyId && b.parentId === null))) return false
   const valid = ({ positionM, velocityMps, state, parentFrame }: Position) => finite(positionM)
@@ -53,6 +54,7 @@ type Slot<T> = {
 
 function validMarkers(sample: MapObservation, session: Session, ids: readonly string[]) {
   const { frame, markers } = sample
+  if ((session.calendar || frame.systemId !== undefined) && frame.systemId !== session.systemId) return false
   return frame.rotating === false && frame.handedness === 'right' && frame.basis
     && frame.orientation.trim() && frame.validation === 'diagnostic'
     && session.bodies.some(b => b.id === frame.originBodyId && b.parentId === null)
@@ -76,7 +78,7 @@ function validAnalysis(sample: Observation, session: Session) {
 }
 
 /** Pull one bounded sample at a time. Only read() exposes the current payload. */
-export function createTelemetry(provider: TelemetryProvider, systemId: string, staleAfterMs: number, now = () => performance.now()) {
+export function createTelemetry(provider: TelemetryProvider, systemId: string | { accepts(inventory: Inventory): boolean }, staleAfterMs: number, now = () => performance.now()) {
   if (!Number.isFinite(staleAfterMs) || staleAfterMs <= 0) throw new RangeError('Expected a positive freshness interval.')
   let state: Inactive | { status: 'connected'; session: Session } = { status: 'disconnected' }
   let connection: symbol | undefined
@@ -113,9 +115,10 @@ export function createTelemetry(provider: TelemetryProvider, systemId: string, s
         if (connection === connectionId) stop(reason)
       }, status => {
         if (connection === connectionId && state.status !== 'connected') state = { status }
-      })
+      }, typeof systemId === 'string' ? systemId : undefined)
       if (connection !== connectionId) return
-      if (!systemId.trim() || inventory.systemId !== systemId) return stop('incompatible')
+      if (typeof systemId === 'string' ? !systemId.trim() || inventory.systemId !== systemId
+        : !systemId.accepts(inventory)) return stop('incompatible')
       if (!inventory.sessionId.trim() || !inventory.bodies.length || !uniqueIds(inventory.bodies)
         || !uniqueIds(inventory.vessels) || inventory.coverage && (!inventory.coverage.complete
           || inventory.vessels.length > inventory.coverage.vesselLimit || inventory.bodies.length > inventory.coverage.bodyLimit
@@ -185,7 +188,7 @@ export function createTelemetry(provider: TelemetryProvider, systemId: string, s
         : await provider.observe(selected?.[0] ?? null)
       if (connection !== session.connectionId) return
       if (observation.sessionId !== session.sessionId) return stop('session-changed')
-      if (observation.systemId !== systemId) return stop('incompatible')
+      if (observation.systemId !== session.systemId) return stop('incompatible')
       if (!acceptTime(observation.fromUT, observation.utS) || active.cancelled) return
       if (observation.kind === 'background') {
         if (!map || !validMarkers(observation, session, tracked)) return stop('invalid')
@@ -199,6 +202,8 @@ export function createTelemetry(provider: TelemetryProvider, systemId: string, s
       if (connection !== session.connectionId) return
       if (!(error instanceof GroupUnavailable)) return stop('provider-error')
       const { report } = error
+      if (session.calendar && report.systemId !== session.systemId) return stop('incompatible')
+      if (session.calendar && report.sessionId !== session.sessionId) return stop('session-changed')
       if (!acceptTime(report.fromUT, report.utS) || active.cancelled) return
       const rejected = { report, sequence: request }
       if (map) background = { rejected }

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createTelemetry } from '../session'
 import type { Inventory, Observation } from '../provider'
+import { recognizeProfile } from './profiles'
 import { checkTarget, gameSocket } from './policy'
 import { createDirectProvider, type Reply, type Request } from './provider'
 
@@ -36,7 +37,7 @@ async function opened(detailed = 5) {
   expect(workers).toHaveLength(0)
   const pending = owner.connect()
   const worker = workers[0]!
-  expect(worker.postMessage).toHaveBeenCalledWith({ kind: 'open', fixture: false, protocol: 2 })
+  expect(worker.postMessage).toHaveBeenCalledWith({ kind: 'open', fixture: false, protocol: 2, expectedSystemId: 'stock' })
   for (const phase of ['awaiting-approval', 'verifying'] as const) {
     worker.send({ kind: 'progress', phase })
     expect(owner.read().status).toBe(phase)
@@ -56,6 +57,49 @@ describe('direct kRPC owner', () => {
     vi.unstubAllGlobals()
     vi.useRealTimers()
     workers.length = 0
+  })
+
+  it('binds auto-recognition to one reviewed system, calendar and frame until invalidated', async () => {
+    const target = 'opm+kcalbeloh:0.1:wh'
+    const changed = 'opm+kcalbeloh:1:wh'
+    const verified: Inventory = {
+      ...inventory, systemId: target, calendar: 'kerbin', vessels: [],
+      coverage: { complete: true, vesselLimit: 1000, bodyLimit: 256 },
+      bodies: [...inventory.bodies, ...Array.from({ length: 64 }, (_, i) =>
+        ({ id: 'b' + i, parentId: 'sun', name: 'b' + i }))],
+    }
+    const owner = createTelemetry(createDirectProvider(false, {}, 3), recognizeProfile, 3000)
+    async function open(data = verified) {
+      const connected = owner.connect()
+      const worker = workers.at(-1)!
+      worker.send({ kind: 'inventory', inventory: data })
+      await connected
+      return worker
+    }
+    for (const bad of [{ systemId: 'unknown' }, { calendar: 'earth' as const }, { bodies: inventory.bodies }]) {
+      await open({ ...verified, ...bad })
+      expect(owner.read()).toEqual({ status: 'unavailable', reason: 'incompatible' })
+    }
+    const worker = await open()
+    expect(owner.read()).toMatchObject({ status: 'waiting', session: { systemId: target } })
+    const clock = { sessionId: 'test', systemId: target, utS: 1, fromUT: 1 }
+    const observation = owner.observe()
+    worker.send({ kind: 'sample', sample: clock })
+    await observation
+    expect(owner.read().status).toBe('fresh')
+    const second = owner.observe()
+    worker.send({ kind: 'sample', sample: { ...clock, systemId: changed } })
+    await second
+    expect(owner.read()).toEqual({ status: 'unavailable', reason: 'incompatible' })
+    const next = await open()
+    const third = owner.observe()
+    const { frame } = sample([]).positions!
+    next.send({ kind: 'sample', sample: { ...clock, positions: { frame: { ...frame, systemId: changed }, bodies: [] } } })
+    await third
+    expect(owner.read()).toEqual({ status: 'unavailable', reason: 'invalid' })
+    await open()
+    owner.changeSystem(changed)
+    expect(owner.read()).toEqual({ status: 'unavailable', reason: 'incompatible' })
   })
 
   it('accepts only the two exact local origins and the independently fixed socket', () => {
@@ -187,7 +231,7 @@ describe('direct kRPC owner', () => {
     const owner = createTelemetry(provider, 'stock', 3000)
     const first = owner.connect()
     expect(workers[0]!.url).toBe(protocol === 2 ? '/direct-worker.js' : '/direct-worker-v3.js')
-    expect(workers[0]!.postMessage).toHaveBeenCalledWith({ kind: 'open', fixture: false, protocol })
+    expect(workers[0]!.postMessage).toHaveBeenCalledWith({ kind: 'open', fixture: false, protocol, expectedSystemId: 'stock' })
     const old = workers[0]!.onmessage!
     owner.disconnect()
     await first

@@ -15,9 +15,11 @@ interface Orbit {
   getLongitudeOfAscendingNode(): Promise<number>
   getArgumentOfPeriapsis(): Promise<number>
   getMeanAnomalyAtEpoch(): Promise<number>
+  getPeriod(): Promise<number>
   getEpoch(): Promise<number>
 }
 export interface Body extends Located {
+  getRotationalPeriod(): Promise<number>
   getEquatorialRadius(): Promise<number>
   getGravitationalParameter(): Promise<number>
   getOrbit(): Promise<Orbit | null>

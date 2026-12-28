@@ -84,6 +84,7 @@ function expectedResult(name: string, protocol: 2 | 3) {
     case 'Orbit_static_ReferencePlaneDirection': case 'Orbit_static_ReferencePlaneNormal':
     case 'CelestialBody_Position': case 'CelestialBody_Velocity': case 'Vessel_Position': case 'Vessel_Velocity':
       return 'TUPLE<DOUBLE,DOUBLE,DOUBLE>'
+    case 'Orbit_get_Period': case 'CelestialBody_get_RotationalPeriod':
     case 'get_UT': case 'CelestialBody_get_EquatorialRadius': case 'CelestialBody_get_GravitationalParameter':
     case 'Orbit_get_SemiMajorAxis': case 'Orbit_get_Eccentricity': case 'Orbit_get_Inclination':
     case 'Orbit_get_LongitudeOfAscendingNode': case 'Orbit_get_ArgumentOfPeriapsis':

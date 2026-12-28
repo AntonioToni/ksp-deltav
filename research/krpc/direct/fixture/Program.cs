@@ -1,4 +1,5 @@
 // Released 0.8.0 or 0.9.0 core, synthetic service only. No Unity or game assemblies.
+using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
 using KRPC;
@@ -11,7 +12,13 @@ using Vector = System.Tuple<double, double, double>;
 var size = Array.IndexOf(args, "--vessels");
 var count = size < 0 ? 200 : int.Parse(args[size + 1]);
 if (count is < 1 or > 1001) throw new ArgumentOutOfRangeException(nameof(count));
-SpaceCenter.Populate(count);
+string Option(string key, string fallback) {
+    var i = Array.IndexOf(args, key);
+    return i < 0 ? fallback : args[i + 1];
+}
+var profile = Option("--profile", "stock");
+SpaceCenter.Populate(count, profile, Option("--fault", ""));
+Clock.Configure(int.Parse(Option("--warp", "0")), args);
 #if PROTOCOL3
 Configuration.RegisterProtocol(new KRPC.Server.WebSockets.Protocol());
 using var core = new Core(new KRPC.Settings.SettingsStore(new Configuration()));
@@ -26,8 +33,7 @@ settings.AutoAcceptConnections = false;
 settings.AutoStartServers = false;
 core.Version = args.Contains("--wrong-version") ? "0.7.0" : version;
 CallContext.GameScene = GameScene.Flight;
-SpaceCenter.Skew = args.Contains("--skew");
-CallContext.IsPaused = () => !SpaceCenter.Skew;
+CallContext.IsPaused = () => Clock.Paused;
 var origin = args.Contains("--https") ? "https://127.0.0.1:4180" : "http://127.0.0.1:4179";
 #if PROTOCOL3
 var config = new Configuration.Server(new KRPC.Server.WebSockets.Protocol());
@@ -49,10 +55,47 @@ core.OnClientRequestingConnection += (_, e) => {
 core.OnClientDisconnected += (_, _) => Console.WriteLine("Disconnected");
 core.StartAll();
 if (!server.Running) throw new InvalidOperationException("Synthetic listener unavailable");
-Console.WriteLine($"Synthetic {SpaceCenter.Bodies.Count} bodies / {SpaceCenter.Vessels.Count} vessels, {origin}, kRPC {version}");
+Console.WriteLine($"Synthetic {SpaceCenter.Bodies.Count} bodies / {count} vessels, {origin}, kRPC {version}");
+var delay = args.Contains("--fast") ? 1 : 16;
 while (server.Running) {
+    Clock.Advance();
     core.Update();
-    Thread.Sleep(16);
+    Thread.Sleep(delay);
+}
+
+// The moving fixture steps every 20 ms of wall time. Every response inside
+// one core update sees the same game time, including body and vessel vectors.
+static class Clock {
+    static readonly Stopwatch Watch = Stopwatch.StartNew();
+    static int warp, reads;
+    static long tick;
+    static bool skew, stall, reverse, recover;
+    public static bool Paused => warp == 0 && !skew;
+    public static double Time { get; private set; } = -.25;
+    public static void Configure(int factor, string[] flags) {
+        if (factor is not (0 or 1 or 5 or 100)) throw new ArgumentOutOfRangeException(nameof(factor));
+        warp = factor;
+        skew = flags.Contains("--skew");
+        stall = flags.Contains("--stall");
+        recover = flags.Contains("--recover");
+        reverse = flags.Contains("--reverse");
+    }
+    public static void Advance() {
+        var next = Watch.ElapsedMilliseconds / 20;
+        Time += (next - tick) * .02 * warp;
+        tick = next;
+    }
+    public static double Read() {
+        ++reads;
+        if (skew) return -.25 + 4 * (reads - 1);
+        if (stall && reads == 4) {
+            Thread.Sleep(60);
+            Advance();
+            if (recover) warp = 1;
+        }
+        if (reverse && reads == 4) Time -= 10000;
+        return Time;
+    }
 }
 
 public record Vec(double x, double y, double z) {
@@ -62,15 +105,21 @@ public record Vec(double x, double y, double z) {
 
 [KRPCService]
 public static class SpaceCenter {
-    internal static bool Skew;
-    static int clock;
-    [KRPCProperty] public static double UT => -0.25 + (Skew ? 4 * clock++ : 0);
-    [KRPCProperty] public static IDictionary<string, CelestialBody> Bodies { get; } =
-        JsonDocument.Parse(File.ReadAllText("stock.json")).RootElement.EnumerateArray()
-            .Select(row => new CelestialBody(row)).ToDictionary(b => b.Name);
-    [KRPCProperty] public static IList<Vessel> Vessels { get; } = new List<Vessel>();
-    internal static void Populate(int count) {
-        foreach (var i in Enumerable.Range(1, count)) Vessels.Add(new Vessel(i));
+    [KRPCProperty] public static double UT => Clock.Read();
+    [KRPCProperty] public static IDictionary<string, CelestialBody> Bodies { get; } = new Dictionary<string, CelestialBody>();
+    static readonly List<Vessel> inventory = new();
+    [KRPCProperty] public static IList<Vessel> Vessels {
+        get { Console.WriteLine("Inventory requested"); return inventory; }
+    }
+    internal static string Fault { get; private set; }
+    internal static void Populate(int count, string profile, string fault) {
+        Fault = fault;
+        var rows = JsonDocument.Parse(File.ReadAllText("stock.json")).RootElement.GetProperty(profile);
+        foreach (var row in rows.EnumerateArray()) {
+            var body = new CelestialBody(row);
+            Bodies.Add(body.Name, body);
+        }
+        foreach (var i in Enumerable.Range(1, count)) inventory.Add(new Vessel(i));
     }
 }
 
@@ -81,31 +130,67 @@ public class ReferenceFrame(CelestialBody origin) {
 
 [KRPCClass(Service = "SpaceCenter")]
 public class CelestialBody(JsonElement row) {
-    [KRPCProperty] public string Name => row.GetProperty("name").GetString();
+    [KRPCProperty] public string Name => row.GetProperty("name").GetString() switch {
+        "Noi" when SpaceCenter.Fault == "alias" => "<unknown private device>",
+        var other => other
+    };
+    [KRPCProperty] public double RotationalPeriod => Name == "Kerbin" ? 21549.425183090 : throw new InvalidOperationException();
     [KRPCProperty] public double EquatorialRadius => row.GetProperty("radius").GetDouble();
     [KRPCProperty] public double GravitationalParameter => row.GetProperty("mu").GetDouble();
     [KRPCProperty(Nullable = true)] public Orbit Orbit { get; } =
-        row.TryGetProperty("parent", out var parent) ? new Orbit(parent.GetString(), row.GetProperty("orbit")) : null;
+        row.TryGetProperty("parent", out var parent) ? new Orbit(parent.GetString(), row.GetProperty("orbit"), row.GetProperty("name").GetString()) : null;
     [KRPCProperty] public ReferenceFrame NonRotatingReferenceFrame => frame ??= new(this);
     ReferenceFrame frame;
-    public Vec P => row.GetProperty("p").Deserialize<Vec>() + (Orbit?.Body.P ?? new Vec(0,0,0));
-    public Vec V => row.GetProperty("v").Deserialize<Vec>() + (Orbit?.Body.V ?? new Vec(0,0,0));
+    double last = double.NaN;
+    Vec position = new(0,0,0), velocity = new(0,0,0);
+    void Update() {
+        if (Orbit == null || last == Clock.Time) return;
+        var (p, v) = Orbit.State(Clock.Time);
+        position = Orbit.Body.P + p;
+        velocity = Orbit.Body.V + v;
+        last = Clock.Time;
+    }
+    public Vec P { get { Update(); return position; } }
+    public Vec V { get { Update(); return velocity; } }
     [KRPCMethod] public Vector Position(ReferenceFrame frame) => P.Relative(frame.Origin.P);
     [KRPCMethod] public Vector Velocity(ReferenceFrame frame) => V.Relative(frame.Origin.V);
 }
 
 [KRPCClass(Service = "SpaceCenter")]
-public class Orbit(string parent, JsonElement values) {
+public class Orbit(string parent, JsonElement values, string name = "") {
     [KRPCMethod] public static Vector ReferencePlaneDirection(ReferenceFrame frame) => new(1,0,0);
     [KRPCMethod] public static Vector ReferencePlaneNormal(ReferenceFrame frame) => new(0,1,0);
     [KRPCProperty] public CelestialBody Body => SpaceCenter.Bodies[parent];
-    [KRPCProperty] public double SemiMajorAxis => values.GetProperty("semiMajorAxisM").GetDouble();
+    [KRPCProperty] public double SemiMajorAxis => values.GetProperty("semiMajorAxisM").GetDouble()
+        * (name == "Kcalbeloh" && SpaceCenter.Fault == "distance" ? 10 : 1);
+    [KRPCProperty] public double Period => values.GetProperty("periodS").GetDouble();
     [KRPCProperty] public double Eccentricity => values.GetProperty("eccentricity").GetDouble();
     [KRPCProperty] public double Inclination => Rad("inclinationDeg");
     [KRPCProperty] public double LongitudeOfAscendingNode => Rad("longitudeAscendingNodeDeg");
     [KRPCProperty] public double ArgumentOfPeriapsis => Rad("argumentOfPeriapsisDeg");
     [KRPCProperty] public double MeanAnomalyAtEpoch => values.GetProperty("meanAnomalyAtEpochRad").GetDouble();
-    [KRPCProperty] public double Epoch => values.GetProperty("epochS").GetDouble();
+    [KRPCProperty] public double Epoch => name == "Kcalbeloh" && SpaceCenter.Fault == "epoch" ? 180 : values.GetProperty("epochS").GetDouble();
+    // Separate implementation from the JS verifier. Bisect Kepler's equation
+    // and use the radial/transverse velocity at the resulting true anomaly.
+    public (Vec, Vec) State(double time) {
+        double n = Math.Tau / Period, e = Eccentricity, a = SemiMajorAxis;
+        var mean = Math.IEEERemainder(MeanAnomalyAtEpoch + n * (time - Epoch), Math.Tau);
+        double lo = -Math.PI, hi = Math.PI;
+        for (int i = 0; i < 60; ++i) {
+            double mid = (lo + hi) / 2;
+            if (mid - e * Math.Sin(mid) < mean) lo = mid;
+            else hi = mid;
+        }
+        double E = (lo + hi) / 2, b = Math.Sqrt(1 - e*e);
+        double f = Math.Atan2(b * Math.Sin(E), Math.Cos(E) - e);
+        double r = a * (1 - e * Math.Cos(E)), u = f + ArgumentOfPeriapsis;
+        var (sl, cl) = Math.SinCos(LongitudeOfAscendingNode);
+        var (si, ci) = Math.SinCos(Inclination);
+        var (su, cu) = Math.SinCos(u);
+        Vec Plane(double x, double y) => new(x*cl - y*sl*ci, x*sl + y*cl*ci, y*si);
+        double vr = n*a/b * e*Math.Sin(f), vt = n*a/b * (1 + e*Math.Cos(f));
+        return (Plane(r*cu, r*su), Plane(vr*cu-vt*su, vr*su+vt*cu));
+    }
     double Rad(string key) => values.GetProperty(key).GetDouble() * Math.PI / 180;
 }
 

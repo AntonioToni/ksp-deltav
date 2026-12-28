@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { create, toBinary } from '@bufbuild/protobuf'
 import { MessageSchema, ServicesSchema } from '../node_modules/@krpc-org/krpc/src/schema/krpc_pb.js'
-import { guardProtocol, handleId } from './wire.ts'
+import { BinaryWriter } from '@bufbuild/protobuf/wire'
+import { checkInventory, guardProtocol, handleId } from './wire.ts'
 import { validateServices } from './services.ts'
 import { checkRead, clientName } from '../../../src/telemetry/krpc/policy.ts'
 
@@ -82,3 +83,21 @@ for (const protocol of [2, 3]) {
     }
   })
 }
+
+test('collection decoding stops at the limit and rejects duplicate or malformed dictionary keys', () => {
+  for (const vessels of [true, false]) {
+    const size = vessels ? 1000 : 256
+    const writer = new BinaryWriter()
+    for (let i = 0; i <= size; ++i) {
+      const key = new BinaryWriter().string('K' + i).finish()
+      const item = new BinaryWriter().uint32(i + 1).finish()
+      writer.uint32(10).bytes(vessels ? item : new BinaryWriter().uint32(10).bytes(key).uint32(18).bytes(item).finish())
+    }
+    let count = 0
+    assert.throws(() => checkInventory(writer.finish(), vessels, () => BigInt(++count)), /inventory/)
+    assert.equal(count, size)
+  }
+  for (const bytes of [[18, 0], [10, 1, 0], [10, 2, 10, 0]]) {
+    assert.throws(() => checkInventory(Uint8Array.from(bytes), false, () => assert.fail()))
+  }
+})

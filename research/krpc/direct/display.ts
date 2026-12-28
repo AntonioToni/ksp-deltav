@@ -1,3 +1,4 @@
+import { profileFor, profileLabel } from '../../../src/telemetry/krpc/profiles'
 import type { Inventory, Observation } from '../../../src/telemetry/provider'
 import { utToGameDate } from '../../../src/utils/gameTime'
 import type { Vector3 } from '../../../src/types/orbital'
@@ -46,7 +47,7 @@ export function inventoryStats(session: Inventory) {
   const parent = (id?: string | null) => session.bodies.find(b => b.id === id)?.name ?? 'root'
   fields(element('stats'), [
     ['Verified server', stats.serverVersion + ' · P' + stats.protocol],
-    ['Verified system', 'Stock · ' + session.bodies.length + ' bodies'],
+    ['Verified system', profileLabel(profileFor(session.systemId)!) + ' · ' + session.bodies.length + ' bodies'],
     ['Vessels', session.vessels.length + ' of ' + session.coverage!.vesselLimit + ' max'],
     ['Connect incl. approval', stats.durationMs.toFixed(1) + ' ms'],
     ['Inventory time', stats.inventoryMs.toFixed(1) + ' ms'],
@@ -59,7 +60,7 @@ export function inventoryStats(session: Inventory) {
 export const vector = (v: Readonly<Vector3>) => [v.x, v.y, v.z].map(x => x.toFixed(3)).join(', ')
 
 export function show(session: Inventory, sample: Observation) {
-  const date = utToGameDate(sample.utS, 'kerbin')
+  const date = utToGameDate(sample.utS, session.calendar!)
   write('clock', 'UT ' + sample.fromUT + ' → ' + sample.utS + ' s'
     + (date ? ' · Kerbin Y' + date.year + ' D' + date.day : '') + (sample.paused ? ' · Paused' : ''))
   if (!sample.positions) return

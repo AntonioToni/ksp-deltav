@@ -1,8 +1,9 @@
-import { stockBodyCount, verifyStock } from '../../../src/telemetry/krpc/systems'
+import { matchIdentities, verifySystem } from '../../../src/telemetry/krpc/systems'
+import { IncompatibleSystem } from '../../../src/telemetry/krpc/profiles'
 import type { Body, Connection, Frame, Vessel } from './client'
 import { GroupUnavailable, type GroupMode, type Inventory, type Observation, type MapObservation } from '../../../src/telemetry/provider'
 import { bodyOrbit, checkBracket, compareBody, compareVessel, projection, sameAxes, type Motion } from '../../../src/telemetry/krpc/geometry'
-import { batchSoftLimitMs, gameLimits, inventoryLimits, InvalidTelemetry, requireTelemetry } from '../../../src/telemetry/krpc/policy'
+import { batchSoftLimitMs, gameLimits, inventoryLimits, InvalidTelemetry, readSituation, requireTelemetry } from '../../../src/telemetry/krpc/policy'
 
 type Catalog = Awaited<ReturnType<typeof discover>>
 
@@ -30,33 +31,48 @@ async function axes(c: Connection, frame: Frame) {
   return { direction, north }
 }
 
-async function inspectBodies(c: Connection, sessionId: string) {
+async function inspectBodies(c: Connection, sessionId: string, expectedId?: string) {
   const bodies = await c.spaceCenter.getBodies()
   requireTelemetry(bodies instanceof Map && bodies.size > 0 && bodies.size <= inventoryLimits.bodyLimit, 'inventory')
-  requireTelemetry(bodies.size === stockBodyCount, 'incompatible')
+  const family = matchIdentities([...bodies.keys()])
+  const modded = family.profile.id !== 'stock'
+  const issue = (name: string, stage: 'identities' | 'graph' | 'orbit', field: 'identity' | 'parent' | 'periodS') =>
+    new IncompatibleSystem({ stage, field, kind: 'mismatch', count: bodies.size,
+      candidate: family.profile.id, body: family.names.get(name)?.id })
+  const distinct = new Set(bodies.values())
+  requireTelemetry(distinct.size === bodies.size && bodies.values().every(handle => !!handle), 'inventory')
   const rows = await groups([...bodies], 4, async ([key, handle], index) => {
     const [name, radiusM, gravitationalParameter, orbit] = await Promise.all([
       handle.getName(), handle.getEquatorialRadius(), handle.getGravitationalParameter(), handle.getOrbit(),
     ])
-    requireTelemetry(key === name, 'inventory')
+    if (key !== name) throw issue(key, 'identities', 'identity')
+    if ((orbit === null) !== (family.names.get(key)!.parentId === null)) throw issue(key, 'graph', 'parent')
     return { handle, orbit, name, radiusM, gravitationalParameter, id: sessionId + '/b' + index }
   })
-  requireTelemetry(new Set(rows.map(row => row.handle)).size === bodies.size, 'inventory')
-  const checked = verifyStock(await groups(rows, 2, async ({ id, name, radiusM, gravitationalParameter, orbit }) => {
+  const byHandle = new Map(rows.map(row => [row.handle, row]))
+  // One extra getter per row on reviewed extensions only. Check orbital
+  // periods independently (including the binary), plus Kerbin's day once.
+  const times = modded ? await groups(rows, 16, row => row.orbit
+    ? row.orbit.getPeriod() : bodies.get('Kerbin')!.getRotationalPeriod()) : []
+  const rotation = times[rows.findIndex(row => row.orbit === null)]
+  const observed = await groups(rows, 2, async ({ id, name, radiusM, gravitationalParameter, orbit }, index) => {
     const body = { id, name, radiusM, gravitationalParameter }
     if (orbit === null) return { ...body, parentId: null }
     const [parent, ...values] = await Promise.all([
       orbit.getBody(), orbit.getSemiMajorAxis(), orbit.getEccentricity(), orbit.getInclination(),
       orbit.getLongitudeOfAscendingNode(), orbit.getArgumentOfPeriapsis(), orbit.getMeanAnomalyAtEpoch(), orbit.getEpoch(),
     ])
-    const match = rows.find(row => row.handle === parent)
-    requireTelemetry(match, 'incompatible')
-    return { ...body, parentId: match.id, orbit: bodyOrbit(values, match.gravitationalParameter) }
-  }))
-  return checked.map(body => ({ body, handle: rows.find(row => row.id === body.id)!.handle }))
+    const match = byHandle.get(parent)
+    if (!match) throw issue(name, 'graph', 'parent')
+    const period = times[index]
+    if (modded && (!period || !Number.isFinite(period) || period < 0)) throw issue(name, 'orbit', 'periodS')
+    return { ...body, parentId: match.id, orbit: bodyOrbit(values, match.gravitationalParameter, period) }
+  })
+  const { profile, bodies: checked } = verifySystem(observed, rotation, expectedId)
+  return { profile, entries: checked.map(body => ({ body, handle: bodies.get(body.name)! })) }
 }
 
-async function identity(handle: Vessel, bodies: Awaited<ReturnType<typeof inspectBodies>>) {
+async function identity(handle: Vessel, bodies: Awaited<ReturnType<typeof inspectBodies>>['entries']) {
   const [name, orbit] = await Promise.all([handle.getName(), handle.getOrbit()])
   const parent = await orbit.getBody()
   const match = bodies.find(row => row.handle === parent)
@@ -64,30 +80,34 @@ async function identity(handle: Vessel, bodies: Awaited<ReturnType<typeof inspec
   return { name: name.trim() || undefined, parentId: match.body.id }
 }
 
-export async function discover(c: Connection, start: number, calls: () => number, limits = gameLimits, protocol: 2 | 3 = 2) {
+export async function discover(c: Connection, start: number, calls: () => number, limits = gameLimits, protocol: 2 | 3 = 2,
+  expectedId?: string, permitInventory?: (b: number) => void, peak?: () => number) {
   const status = await c.krpc.getStatus()
   requireTelemetry(status.version === (protocol === 2 ? '0.8.0' : '0.9.0') && status.protocolVersion === protocol, 'protocol')
   const loads = await checkFlight(c)
   const sessionId = crypto.randomUUID()
   const before = performance.now()
-  const bodies = await inspectBodies(c, sessionId)
+  const { profile, entries: bodies } = await inspectBodies(c, sessionId, expectedId)
   const root = bodies.find(b => b.body.parentId === null)!
   const frame = await root.handle.getNonRotatingReferenceFrame()
   const basis = await axes(c, frame)
   projection(basis)
+  permitInventory?.(bodies.length)
   const handles = await c.spaceCenter.getVessels()
   requireTelemetry(Array.isArray(handles) && handles.length <= inventoryLimits.vesselLimit && new Set(handles).size === handles.length, 'inventory')
+  const full = readSituation(bodies.length, handles.length)
   const vessels = await groups(handles, 5, async (handle, index) => {
     const { name, parentId } = await identity(handle, bodies)
-    return { id: sessionId + '/v' + index, name, parentId, atDiscovery: await stateOf(handle, parentId) }
+    const atDiscovery = full ? await stateOf(handle, parentId) : await loadState(handle, parentId)
+    return { id: sessionId + '/v' + index, name, parentId, atDiscovery }
   })
   const inventoryMs = performance.now() - before
   await checkFlight(c, loads)
   const inventory: Inventory = {
-    sessionId, systemId: 'stock', bodies: bodies.map(row => row.body), vessels,
+    sessionId, systemId: profile.id, calendar: profile.calendar, bodies: bodies.map(row => row.body), vessels,
     coverage: inventoryLimits,
     capabilities: { vesselPosition: true, velocity: true, bodyPosition: true, maxVessels: limits.detailed, limits },
-    discovery: { serverVersion: status.version, protocol, inventoryMs, durationMs: performance.now() - start, calls: calls() },
+    discovery: { peak: peak?.(), serverVersion: status.version, protocol, inventoryMs, durationMs: performance.now() - start, calls: calls() },
   }
   return { loads, root, bodies, handles, inventory, frame, basis, calls }
 }
@@ -108,11 +128,16 @@ async function verifiedHandle(catalog: Catalog, id: string) {
   return { handle, parentId }
 }
 
+async function loadState(handle: Vessel, parentId: string) {
+  const [loaded, packed] = await Promise.all([handle.getLoaded(), handle.getPacked()])
+  requireTelemetry(typeof loaded === 'boolean' && typeof packed === 'boolean')
+  return { parentId, loaded, packed }
+}
+
 async function stateOf(handle: Vessel, parentId: string) {
-  const [loaded, packed, situation] = await Promise.all([handle.getLoaded(), handle.getPacked(), handle.getSituation()])
-  requireTelemetry(typeof loaded === 'boolean' && typeof packed === 'boolean'
-    && ['preLaunch', 'orbiting', 'subOrbital', 'escaping', 'flying', 'landed', 'splashed', 'docked'].includes(situation.name))
-  return { parentId, loaded, packed, situation: situation.name }
+  const [state, situation] = await Promise.all([loadState(handle, parentId), handle.getSituation()])
+  requireTelemetry(['preLaunch', 'orbiting', 'subOrbital', 'escaping', 'flying', 'landed', 'splashed', 'docked'].includes(situation.name))
+  return { ...state, situation: situation.name }
 }
 
 async function vesselState(catalog: Catalog, id: string) {
@@ -120,8 +145,8 @@ async function vesselState(catalog: Catalog, id: string) {
   return { handle, state: await stateOf(handle, parentId) }
 }
 
-function metadata({ root, basis }: Catalog) {
-  return { originBodyId: root.body.id, basis, orientation: 'D, D × N, N', handedness: 'right' as const,
+function metadata({ root, basis, inventory }: Catalog) {
+  return { systemId: inventory.systemId, originBodyId: root.body.id, basis, orientation: 'D, D × N, N', handedness: 'right' as const,
     rotating: false, validation: 'diagnostic' as const }
 }
 
@@ -224,9 +249,9 @@ export async function observe(c: Connection, catalog: Catalog, ids: readonly str
   const clock = { sessionId: inventory.sessionId, systemId: inventory.systemId, paused, fromUT, utS }
   const stats = () => ({ peak: peak?.(), calls: catalog.calls() - sent, durationMs: performance.now() - started })
   const reject = (reason: 'skew' | 'cancelled' | 'duration'): never => {
-    throw new GroupUnavailable({ reason, fromUT, utS, ...stats() })
+    throw new GroupUnavailable({ reason, ...clock, ...stats() })
   }
-  if (ids && span > 1) reject('skew')
+  if (span > 1) reject('skew')
   let residuals
   try {
     residuals = batch?.check(fromUT, span) ?? []

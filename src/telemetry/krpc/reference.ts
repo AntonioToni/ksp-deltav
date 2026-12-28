@@ -89,4 +89,3 @@ export const references = profiles.map(profile => {
   const bodies = reference(profile)
   return { profile, bodies, names: new Map([...bodies.values()].map(b => [b.name, b])) }
 })
-export const stockBodyCount = references[0]!.bodies.size

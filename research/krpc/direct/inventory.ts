@@ -46,7 +46,7 @@ export function vesselList(session: Inventory, changed: (key: 'selected' | 'trac
       const title = document.createElement('div')
       const detail = document.createElement('small')
       title.textContent = name
-      detail.textContent = bodies.find(b => b.id === state.parentId)?.name + ' · ' + state.situation
+      detail.textContent = bodies.find(b => b.id === state.parentId)?.name + (state.situation ? ' · ' + state.situation : '')
         + (state.loaded ? ' · loaded' : ' · unloaded') + (state.packed ? ' · packed' : ' · unpacked')
       title.append(detail)
       row.append(title)

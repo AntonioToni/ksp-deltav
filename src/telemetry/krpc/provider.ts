@@ -1,16 +1,18 @@
+import type { CompatibilityIssue } from './profiles'
 import { GroupUnavailable, type Rejection, type MapObservation, type GroupMode, type ObservationLimits, type ConnectionLoss, type ConnectionPhase, type Inventory, type Observation, type TelemetryProvider } from '../provider'
 import { fixtureLimits, gameLimits, checkTarget, fixtureSocket, gameSocket } from './policy'
 
-export type Request = { kind: 'open'; fixture: boolean; protocol: 2 | 3 } | { kind: 'close' | 'cancel' } | { kind: 'observe'; mode?: GroupMode; ids: readonly string[] | null }
+export type Request = { kind: 'open'; fixture: boolean; protocol: 2 | 3; expectedSystemId?: string } | { kind: 'close' | 'cancel' } | { kind: 'observe'; mode?: GroupMode; ids: readonly string[] | null }
 export type Reply = { kind: 'progress'; phase: ConnectionPhase } | { kind: 'inventory'; inventory: Inventory }
-  | { kind: 'sample'; sample: Observation | MapObservation } | { kind: 'rejected'; report: Rejection } | { kind: 'failure'; reason: ConnectionLoss } | { kind: 'closed' }
+  | { kind: 'sample'; sample: Observation | MapObservation } | { kind: 'rejected'; report: Rejection } | { kind: 'failure'; reason: ConnectionLoss; issue?: CompatibilityIssue } | { kind: 'closed' }
 
 type Pending<T> = { resolve: (value: T) => void; reject: (error: Error) => void }
 
 /** Isolate SDK discovery and protocol processing in a fresh dedicated worker.
  * The local build fixes its target independently. Neither plans nor messages
  * carry URLs, procedure names, server errors or client credentials. */
-export function createDirectProvider(fixture = false, overrides: Partial<ObservationLimits> = {}, protocol: 2 | 3 = 2): TelemetryProvider & { whenClosed(): Promise<void> } {
+export function createDirectProvider(fixture = false, overrides: Partial<ObservationLimits> = {}, protocol: 2 | 3 = 2,
+  onIssue?: (issue: CompatibilityIssue) => void): TelemetryProvider & { whenClosed(): Promise<void> } {
   if (protocol !== 2 && protocol !== 3) throw new RangeError('Unsupported protocol')
   const maximum = fixture ? fixtureLimits : gameLimits
   const limits = Object.freeze({ ...maximum, ...overrides })
@@ -86,7 +88,7 @@ export function createDirectProvider(fixture = false, overrides: Partial<Observa
     cancelBatch: () => { if (reading) worker?.postMessage({ kind: 'cancel' } satisfies Request) },
     id: protocol === 2 ? 'krpc-0.8.0' : 'krpc-0.9.0', source: fixture ? 'synthetic' : 'game', disconnect, observeGroup,
     observe: id => observeGroup(id === null ? null : [id]),
-    async connect(onLoss, progress) {
+    async connect(onLoss, progress, expectedSystemId) {
       if (worker) throw new Error('Already connected')
       checkTarget(location.origin, fixture ? fixtureSocket : gameSocket, fixture)
       // The page waits for a clean close. Direct callers may request a new
@@ -103,7 +105,10 @@ export function createDirectProvider(fixture = false, overrides: Partial<Observa
       }
       current.onmessage = ({ data }: MessageEvent<Reply>) => {
         if (worker !== current) return
-        if (data.kind === 'failure') return fail(data.reason)
+        if (data.kind === 'failure') {
+          if (opening && data.issue) onIssue?.(data.issue)
+          return fail(data.reason)
+        }
         if (data.kind === 'progress' && opening) {
           deadline(data.phase === 'awaiting-approval' ? 20000 : 30000)
           progress?.(data.phase)
@@ -124,7 +129,7 @@ export function createDirectProvider(fixture = false, overrides: Partial<Observa
           reading = undefined
         } else fail('protocol')
       }
-      current.postMessage({ kind: 'open', fixture, protocol } satisfies Request)
+      current.postMessage({ kind: 'open', fixture, protocol, expectedSystemId } satisfies Request)
       return pending
     },
   }

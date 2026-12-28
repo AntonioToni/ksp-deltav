@@ -1,4 +1,5 @@
-import { InvalidTelemetry } from './policy'
+import type { Inventory } from '../provider'
+import { InvalidTelemetry, stockBodyCount } from './policy.ts'
 
 type Base = 'stock' | 'opm'
 type Factor = 1 | 0.1
@@ -15,7 +16,7 @@ export interface Profile {
 // Runtime bodies, including the barycenter and any wormholes. A planner
 // context, selected planet pack or server-provided display label is not an ID.
 export const profiles: readonly Profile[] = (['stock', 'opm'] as const).flatMap(base => {
-  const count = base === 'stock' ? 17 : 32
+  const count = base === 'stock' ? stockBodyCount : stockBodyCount + 15
   const plain: Profile = { id: base, base, count, calendar: 'kerbin', wormholes: false }
   return [plain, ...([1, 0.1] as const).flatMap(distanceFactor =>
     [false, true].map((wormholes): Profile => ({
@@ -26,6 +27,16 @@ export const profiles: readonly Profile[] = (['stock', 'opm'] as const).flatMap(
 
 export function profileFor(id: string) {
   return profiles.find(p => p.id === id)
+}
+
+// Explicit opt-in for the local diagnostic owner. Other callers continue
+// to pin a specific expected ID through discovery and every read.
+export const recognizeProfile = {
+  accepts(inventory: Inventory) {
+    const p = profileFor(inventory.systemId)
+    return !!p && p.count === inventory.bodies.length && p.calendar === inventory.calendar
+      && inventory.coverage?.complete === true
+  },
 }
 
 export function profileLabel(p: Profile, includeDistance = true) {

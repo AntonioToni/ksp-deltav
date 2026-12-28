@@ -1,10 +1,14 @@
 import { fromBinary } from '@bufbuild/protobuf'
 import { BinaryReader, BinaryWriter } from '@bufbuild/protobuf/wire'
 // Envelopes and collections have identical field numbers on both protocols.
-import { MessageSchema, DictionarySchema, ListSchema } from '../node_modules/@krpc-org/krpc/src/schema/krpc_pb.js'
+import { MessageSchema } from '../node_modules/@krpc-org/krpc/src/schema/krpc_pb.js'
 import { argumentClass, objectResult, validateServices } from './services.ts'
-import { discoveryBudget, inventoryLimits, InvalidTelemetry, checkRead, checkTarget, clientName, requireTelemetry } from '../../../src/telemetry/krpc/policy.ts'
-import type { ConnectionLoss, ConnectionPhase } from '../../../src/telemetry/provider'
+import { profiles } from '../../../src/telemetry/krpc/profiles.ts'
+import {
+  batchBudget, discoveryBudget, discoveryCeiling, discoveryPrefix, fixtureLimits, gameLimits, inventoryLimits,
+  InvalidTelemetry, checkRead, checkTarget, clientName, requireTelemetry, stockBodyCount,
+} from '../../../src/telemetry/krpc/policy.ts'
+import type { ConnectionLoss, ConnectionPhase, GroupMode } from '../../../src/telemetry/provider'
 
 // Protocol 2 carries a bare uint64. Protocol 3 sends Object { id }
 // for exact declared classes. None of our reads accepts derived objects.
@@ -20,12 +24,49 @@ export function handleId(value: Uint8Array, protocol: 2 | 3) {
   return id
 }
 
+// The SDK's generic collection decoder allocates an array before returning
+// its length and a Map would erase duplicate keys. Walk bounded slices first.
+export function checkInventory(value: Uint8Array, vessels: boolean, register: (item: Uint8Array) => bigint) {
+  const max = vessels ? inventoryLimits.vesselLimit : inventoryLimits.bodyLimit
+  const keys = new Set<string>()
+  const objects = new Set<bigint>()
+  const reader = new BinaryReader(value)
+  while (reader.pos < value.length) {
+    requireTelemetry(objects.size < max, 'inventory')
+    requireTelemetry(reader.uint32() === 10, 'protocol')
+    let item = reader.bytes()
+    if (!vessels) {
+      const entry = new BinaryReader(item)
+      requireTelemetry(entry.uint32() === 10, 'protocol')
+      const key = entry.bytes()
+      requireTelemetry(key.length > 0 && key.length <= 257, 'inventory')
+      const text = new BinaryReader(key)
+      const name = text.string()
+      requireTelemetry(text.pos === key.length && !!name && !keys.has(name), 'inventory')
+      keys.add(name)
+      requireTelemetry(entry.uint32() === 18, 'protocol')
+      const handle = entry.bytes()
+      requireTelemetry(entry.pos === item.length, 'protocol')
+      item = handle
+    }
+    const id = register(item)
+    requireTelemetry(!objects.has(id), 'inventory')
+    objects.add(id)
+  }
+  return objects.size
+}
+
 /** Additional validation around the SDK's own protocol checks. The SDK
  * emits named, single-call requests. No numeric service/procedure overrides. */
-export function guardProtocol(progress: (phase: ConnectionPhase) => void, protocol: 2 | 3 = 2) {
+export function guardProtocol(progress: (phase: ConnectionPhase) => void, protocol: 2 | 3 = 2, limits = gameLimits) {
   let phase: 'new' | 'approval' | 'discovery' | 'reads' = 'new'
   let calls = 0
-  let ceiling = discoveryBudget
+  let ceiling = discoveryPrefix
+  let bodyCount = 0
+  let vesselCount: number | undefined
+  let verified = false
+  let batching = false
+  let stopped = false
   let peak = 0
   const outstanding = new Map<bigint, string>()
   const inventory = new Map<bigint, string>()
@@ -40,18 +81,36 @@ export function guardProtocol(progress: (phase: ConnectionPhase) => void, protoc
   function checkResult(name: string, value: Uint8Array, isNull: boolean) {
     if (isNull) return requireTelemetry(name === 'CelestialBody_get_Orbit' && !value.length, 'protocol')
     const type = objectResult(name)
-    if (type) register(value, type)
+    if (type) {
+      if (type === 'CelestialBody') requireTelemetry(inventory.get(handleId(value, protocol)) === type, 'inventory')
+      register(value, type)
+    }
+    if (name === 'CelestialBody_get_Name' || name === 'Vessel_get_Name') {
+      requireTelemetry(value.length <= (name === 'Vessel_get_Name' ? 1026 : 257), 'inventory')
+    }
+    if (name === 'Orbit_get_Period' || name === 'CelestialBody_get_RotationalPeriod') {
+      requireTelemetry(value.length === 8 && Number.isFinite(new BinaryReader(value).double()), 'protocol')
+    }
     if (name === 'get_Vessels' || name === 'get_Bodies') {
       const vessel = name === 'get_Vessels'
-      const items = vessel ? fromBinary(ListSchema, value).items : fromBinary(DictionarySchema, value).entries.map(e => e.value)
-      requireTelemetry(items.length <= (vessel ? inventoryLimits.vesselLimit : inventoryLimits.bodyLimit), 'inventory')
-      requireTelemetry(new Set(items.map(item => register(item, vessel ? 'Vessel' : 'CelestialBody'))).size === items.length, 'inventory')
+      const n = checkInventory(value, vessel, item => register(item, vessel ? 'Vessel' : 'CelestialBody'))
+      if (!vessel) {
+        bodyCount = n
+        // Unknown graphs receive no follow-up allowance. Flight reports
+        // a sanitized mismatch before requesting any more information.
+        if (profiles.some(p => p.count === n)) ceiling = discoveryBudget(n, 0) - 3
+      } else {
+        vesselCount = n
+        ceiling = discoveryBudget(bodyCount, n)
+        requireTelemetry(ceiling <= discoveryCeiling, 'inventory')
+      }
     }
   }
   function send(bytes: Uint8Array) {
     requireTelemetry(bytes instanceof Uint8Array && bytes.length <= 1024, 'protocol')
     const { content } = fromBinary(MessageSchema, bytes)
     if (content.case === 'disconnect') return
+    requireTelemetry(!stopped, 'protocol')
     if (content.case === 'connectionRequest') {
       requireTelemetry(phase === 'new' && content.value.protocolVersion === protocol
         && content.value.clientName === clientName, 'protocol')
@@ -67,6 +126,16 @@ export function guardProtocol(progress: (phase: ConnectionPhase) => void, protoc
     checkRead(call.service, call.procedure, call.arguments.length)
     const discovery = call.service === 'KRPC' && call.procedure === 'GetServices'
     requireTelemetry(discovery ? phase === 'discovery' && calls === 0 : phase === 'reads', 'protocol')
+    if (calls < discoveryPrefix) {
+      requireTelemetry(call.procedure === ['GetServices', 'GetStatus', 'get_GameStateLoads', 'get_GameScene', 'get_Bodies'][calls], 'protocol')
+    } else {
+      requireTelemetry(!['GetStatus', 'get_Bodies'].includes(call.procedure), 'protocol')
+    }
+    if (call.procedure === 'get_Vessels') requireTelemetry(verified && vesselCount === undefined && !batching, 'protocol')
+    if (['Orbit_get_Period', 'CelestialBody_get_RotationalPeriod'].includes(call.procedure)) {
+      requireTelemetry(!verified && bodyCount > stockBodyCount, 'protocol')
+    }
+    if (call.procedure === 'get_UT') requireTelemetry(batching, 'protocol')
     call.arguments.forEach((arg, i) => {
       const object = handleId(arg.value, protocol)
       requireTelemetry((handles.get(object) ?? inventory.get(object)) === argumentClass(call.procedure, i), 'protocol')
@@ -99,13 +168,23 @@ export function guardProtocol(progress: (phase: ConnectionPhase) => void, protoc
       phase = 'reads'
     } else checkResult(name, result.value, result.isNull)
   }
-  function beginBatch(limit: number) {
-    requireTelemetry(phase === 'reads' && !outstanding.size && Number.isSafeInteger(limit) && limit > 0, 'protocol')
+  function permitInventory(b: number) {
+    requireTelemetry(!stopped && !verified && phase === 'reads' && !outstanding.size && b === bodyCount
+      && profiles.some(p => p.count === b) && calls === discoveryBudget(b, 0) - 3, 'protocol')
+    verified = true
+    ceiling = calls + 1
+  }
+  function beginBatch(mode: GroupMode, count: number | null) {
+    requireTelemetry(!stopped && verified && vesselCount !== undefined && (batching || calls === ceiling)
+      && !outstanding.size && Object.hasOwn(limits, mode)
+      && (count === null ? mode === 'detailed' : Number.isSafeInteger(count) && count >= (mode === 'detailed' ? 0 : 1)
+        && count <= Math.min(vesselCount, limits[mode])), 'protocol')
+    batching = true
     handles = new Map() // retain discovery identities, discard transient orbits and frames
-    ceiling = calls + limit
+    ceiling = calls + batchBudget(bodyCount, mode === 'background', count)
     peak = 0
   }
-  return { send, receive, count: () => calls, beginBatch, peak: () => peak }
+  return { send, receive, count: () => calls, permitInventory, beginBatch, peak: () => peak, stop: () => { stopped = true } }
 }
 
 // Dedicated worker only. The official SDK creates its own native WebSocket
@@ -113,7 +192,7 @@ export function guardProtocol(progress: (phase: ConnectionPhase) => void, protoc
 export function guardWorkerSocket(fixture: boolean, protocol: 2 | 3, progress: (phase: ConnectionPhase) => void,
   fail: (reason: ConnectionLoss) => void) {
   let closeSocket: (() => void) | undefined
-  const guard = guardProtocol(progress, protocol)
+  const guard = guardProtocol(progress, protocol, fixture ? fixtureLimits : gameLimits)
   self.WebSocket = class extends WebSocket {
     constructor(url: string | URL) {
       requireTelemetry(!closeSocket && typeof url === 'string', 'protocol')
@@ -136,5 +215,5 @@ export function guardWorkerSocket(fixture: boolean, protocol: 2 | 3, progress: (
       super.send(data)
     }
   }
-  return { count: guard.count, beginBatch: guard.beginBatch, peak: guard.peak, close: () => closeSocket?.() }
+  return { count: guard.count, permitInventory: guard.permitInventory, stop: guard.stop, beginBatch: guard.beginBatch, peak: guard.peak, close: () => closeSocket?.() }
 }

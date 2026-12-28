@@ -25,7 +25,7 @@
     <p class="notice">The planner only requests telemetry. kRPC does not limit approved clients to read-only access.</p>
     <details><summary>Setup and permissions</summary>
       <ol>
-        <li>Use a disposable Stock save in flight. Bind only the WebSocket listener to 127.0.0.1. Disable automatic startup and acceptance.</li>
+        <li>Use a disposable copy of the installation and save in flight. Bind only the WebSocket listener to 127.0.0.1. Disable automatic startup and acceptance.</li>
         <li>Replace localhost in Origins with <code id="origin"></code>. Verify the local listener and close untrusted tabs. Another process can impersonate the server.</li>
         <li>Choose the installed release. Approve <b>KSP Mission Planner</b> once in KSP. Reject unsolicited requests. Disconnect and stop the listener when finished.</li>
       </ol>
@@ -39,7 +39,7 @@
       <label>Mode <select id="mode">
         <option value="inventory">Inventory only</option>
         <option value="clock">UT only</option>
-        <option value="bodies">Stock bodies</option>
+        <option value="bodies">Verified bodies</option>
         <option value="background">Background positions</option>
         <option value="detailed">Detailed selection</option>
         <option value="analysis">Coherent analysis check</option>

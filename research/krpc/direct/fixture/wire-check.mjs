@@ -10,7 +10,7 @@ import { validateServices } from '../services.ts'
 // Read the actual catalog from the matched simulator. Replay corruptions
 // entirely in memory. Only the handshake and GetServices reach the server.
 export async function exerciseWire(page, protocol) {
-  const { MessageSchema, ServicesSchema, ListSchema } = protocol === 2 ? p2 : p3
+  const { MessageSchema, ServicesSchema, ListSchema, DictionarySchema } = protocol === 2 ? p2 : p3
   const encode = (name, value) => toBinary(MessageSchema, create(MessageSchema, { content: { case: name, value } }))
   const hello = encode('connectionRequest', { clientName, protocolVersion: protocol })
   const discovery = encode('request', { id: 1n, calls: [{ service: 'KRPC', procedure: 'GetServices' }] })
@@ -69,6 +69,19 @@ export async function exerciseWire(page, protocol) {
     reject(sc => { sc.properties.find(p => p.name === 'Vessels').type.types[0].service = 'KRPC' })
     assert.throws(() => validateServices(Uint8Array.from([...value, 1]), protocol))
   }
+  for (const [owner, label] of [['Orbit', 'Period'], ['CelestialBody', 'RotationalPeriod']]) {
+    const member = sc => protocol === 2 ? sc.procedures.find(p => p.name === owner + '_get_' + label)
+      : sc.classes.find(c => c.name === owner).properties.find(p => p.name === label)
+    reject(sc => { (protocol === 2 ? member(sc).returnType : member(sc).type).nullable = true })
+    reject(sc => {
+      if (protocol === 2) member(sc).parameters[0].type.name = 'Vessel'
+      else member(sc).getter.procedure = owner + '_set_' + label
+    })
+    reject(sc => {
+      if (protocol === 2) member(sc).parameters.pop()
+      else member(sc).type.code = p3.Type_TypeCode.FLOAT
+    })
+  }
   function negotiated() {
     const guard = guardProtocol(() => {}, protocol)
     guard.send(hello)
@@ -92,21 +105,68 @@ export async function exerciseWire(page, protocol) {
   assert.throws(() => guard.send(discovery))
   const arg = value => ({ arguments: [{ value }] })
   const handle = protocol === 2 ? Uint8Array.of(1) : Uint8Array.of(8, 1)
-  const vessels = items => encode('response', { id: 2n, results: [{ value: toBinary(ListSchema, create(ListSchema, { items })) }] }).buffer
-  for (const items of [[handle, handle], [new Uint8Array()], [Uint8Array.of(8, 1, 16, 1, 24, 1)]]) {
-    const bad = negotiated()
-    bad.send(call('get_Vessels'))
-    assert.throws(() => bad.receive(vessels(items)))
+  assert.throws(() => guard.send(call('get_Vessels')))
+  assert.throws(() => guard.send(call('get_UT')))
+  assert.throws(() => guard.permitInventory(17))
+  assert.throws(() => guard.beginBatch('detailed', null))
+
+  const handleOf = n => protocol === 2 ? Uint8Array.of(n) : Uint8Array.of(8, n)
+  const entries = Array.from({ length: 17 }, (_, i) =>
+    ({ key: new BinaryWriter().string('name' + i).finish(), value: handleOf(i + 2) }))
+  const reply = (id, value) => encode('response', { id, results: [{ value }] }).buffer
+  // In-memory wire replay. Simulate the exact discovery counter without
+  // asking a server for any additional calls. Only the flight verifier can
+  // open the inventory gate in the real worker.
+  function prefix(rows = entries) {
+    const g = negotiated()
+    for (const [i, name] of ['GetStatus', 'get_GameStateLoads', 'get_GameScene'].entries()) {
+      g.send(call(name, BigInt(i + 2), { service: 'KRPC' }))
+      g.receive(reply(BigInt(i + 2), new Uint8Array()))
+    }
+    g.send(call('get_Bodies', 5n))
+    g.receive(reply(5n, toBinary(DictionarySchema, create(DictionarySchema, { entries: rows }))))
+    return g
   }
-  guard.send(call('get_Vessels'))
-  guard.receive(vessels([handle]))
-  assert.throws(() => guard.send(call('Orbit_get_Body', 3n, arg(handle))))
-  guard.send(call('Vessel_get_Name', 3n, arg(handle)))
-  for (let id = 4n; id <= 18n; id++) guard.send(call('get_UT', id))
-  assert.equal(guard.peak(), 16)
-  assert.throws(() => guard.send(call('get_UT', 19n)))
-  const batch = negotiated()
-  batch.beginBatch(1)
-  batch.send(call('get_UT'))
-  assert.throws(() => batch.send(call('get_UT', 3n)))
+  assert.throws(() => prefix([entries[0], { ...entries[1], key: entries[0].key }]))
+  assert.throws(() => prefix([entries[0], { ...entries[1], value: entries[0].value }]))
+  const unknown = prefix(entries.slice(1))
+  assert.throws(() => unknown.send(call('CelestialBody_get_Name', 6n, arg(entries[0].value))))
+  assert.throws(() => unknown.permitInventory(16))
+  const stock = prefix()
+  assert.throws(() => stock.send(call('CelestialBody_get_RotationalPeriod', 6n, arg(entries[0].value))))
+  assert.throws(() => stock.send(call('get_Vessels', 6n)))
+  assert.throws(() => stock.permitInventory(17))
+  function inventory(items) {
+    const g = prefix()
+    for (let id = 6n; id <= 204n; ++id) {
+      g.send(call('CelestialBody_get_Name', id, arg(entries[0].value)))
+      g.receive(reply(id, Uint8Array.of(1, 65)))
+    }
+    assert.throws(() => g.send(call('get_Vessels', 205n)))
+    g.permitInventory(17)
+    assert.throws(() => g.permitInventory(17))
+    g.send(call('get_Vessels', 205n))
+    g.receive(reply(205n, toBinary(ListSchema, create(ListSchema, { items }))))
+    return g
+  }
+  for (const items of [[handle, handle], [new Uint8Array()], [Uint8Array.of(8, 1, 16, 1, 24, 1)]]) {
+    assert.throws(() => inventory(items))
+  }
+  const busy = inventory(Array.from({ length: 3 }, (_, i) => handleOf(i + 50)))
+  assert.throws(() => busy.send(call('Orbit_get_Body', 206n, arg(handleOf(50)))))
+  for (let id = 206n; id < 222n; id++) busy.send(call('Vessel_get_Name', id, arg(handleOf(50))))
+  assert.equal(busy.peak(), 16)
+  assert.throws(() => busy.send(call('Vessel_get_Name', 222n, arg(handleOf(50)))))
+  const batch = inventory([])
+  for (const [index, name] of ['get_GameStateLoads', 'get_GameScene'].entries()) {
+    const id = BigInt(index + 206)
+    batch.send(call(name, id, { service: 'KRPC' }))
+    batch.receive(reply(id, Uint8Array.of(1)))
+  }
+  assert.throws(() => batch.beginBatch('analysis', 1))
+  batch.beginBatch('detailed', null)
+  for (let id = 208n; id <= 214n; id++) batch.send(call('get_UT', id))
+  assert.throws(() => batch.send(call('get_UT', 215n)))
+  stock.stop()
+  assert.throws(() => stock.send(call('CelestialBody_get_Name', 6n, arg(entries[0].value))))
 }

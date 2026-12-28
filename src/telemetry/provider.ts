@@ -4,6 +4,8 @@ export type GroupMode = 'detailed' | 'analysis' | 'background'
 export type ObservationLimits = Readonly<Record<GroupMode, number>>
 export type BatchStats = { readonly durationMs: number; readonly calls: number; readonly peak?: number }
 export interface Rejection extends BatchStats {
+  readonly sessionId?: string
+  readonly systemId?: string
   readonly reason: 'cancelled' | 'duration' | 'skew'
   readonly fromUT: number
   readonly utS: number
@@ -30,6 +32,7 @@ export interface Inventory {
   readonly sessionId: string
   /** Compatibility key confirmed by the provider for the active system. */
   readonly systemId: string
+  readonly calendar?: 'kerbin' | 'earth'
   readonly bodies: readonly {
     readonly id: string
     readonly name: string
@@ -43,7 +46,7 @@ export interface Inventory {
     readonly id: string
     readonly name?: string
     readonly parentId?: string
-    readonly atDiscovery?: VesselState
+    readonly atDiscovery?: Omit<VesselState, 'situation'> & { readonly situation?: string }
   }[]
   /** Only a fully enumerated inventory may be published. */
   readonly coverage?: { complete: true; vesselLimit: number; bodyLimit: number }
@@ -58,6 +61,7 @@ export interface Inventory {
 }
 
 export interface ReferenceFrame {
+  readonly systemId?: string
   readonly originBodyId: string
   readonly orientation: string
   readonly handedness: 'left' | 'right'
@@ -120,7 +124,7 @@ export type ConnectionPhase = 'awaiting-approval' | 'verifying'
 export interface TelemetryProvider {
   readonly id: string
   readonly source: 'synthetic' | 'game'
-  connect(onLoss: (reason: ConnectionLoss) => void, progress?: (phase: ConnectionPhase) => void): Promise<Inventory>
+  connect(onLoss: (reason: ConnectionLoss) => void, progress?: (phase: ConnectionPhase) => void, expectedSystemId?: string): Promise<Inventory>
   observe(vesselId: string | null): Promise<Observation>
   /** Empty list requests body positions alone. observe(null) reads the clock. */
   observeGroup?(vesselIds: readonly string[]): Promise<Observation>

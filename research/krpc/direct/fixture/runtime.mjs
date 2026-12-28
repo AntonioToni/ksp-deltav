@@ -11,11 +11,13 @@ export const launch = () => chromium.launch({
 function server(command, args, cwd, ready) {
   const child = spawn(command, args, { cwd, stdio: ['pipe', 'pipe', 'inherit'] })
   child.prompts = 0
+  child.inventories = 0
   child.ready = new Promise((resolve, reject) => {
     const timeout = setTimeout(() => reject(new Error('Local fixture startup timed out')), 20000)
     child.stdout.on('data', data => {
       const line = data.toString()
       if (line.includes('Approval requested')) child.prompts++
+      if (line.includes('Inventory requested')) child.inventories++
       if (line.includes(ready)) {
         clearTimeout(timeout)
         resolve()
@@ -32,7 +34,7 @@ function server(command, args, cwd, ready) {
 
 export const diagnostics = () => server(process.execPath, ['serve.mjs', '--provider'], '.', '127.0.0.1:4179')
 export const fixture = (protocol, count, ...flags) => server('dotnet',
-  ['bin/p' + protocol + '/Stock.dll', '--vessels', String(count), ...flags], 'direct/fixture', 'Synthetic 17')
+  ['bin/p' + protocol + '/Stock.dll', '--vessels', String(count), ...flags], 'direct/fixture', 'Synthetic ')
 
 export async function stop(child) {
   if (child.pid && child.exitCode === null && child.signalCode === null) {

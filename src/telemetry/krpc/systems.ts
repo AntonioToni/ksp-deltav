@@ -5,7 +5,6 @@ import { IncompatibleSystem, type CompatibilityIssue } from './profiles'
 import { inventoryLimits, requireTelemetry } from './policy'
 import { efil, interstellar, kerbinRotationS, references } from './reference'
 
-export { stockBodyCount } from './reference'
 type Body = Inventory['bodies'][number]
 type Candidate = (typeof references)[number]
 type Details = Omit<CompatibilityIssue, 'count' | 'candidate' | 'distanceKnown' | 'kind'> & { kind?: CompatibilityIssue['kind'] }

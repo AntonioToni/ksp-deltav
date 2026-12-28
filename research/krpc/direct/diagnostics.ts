@@ -1,3 +1,4 @@
+import { recognizeProfile } from '../../../src/telemetry/krpc/profiles'
 import { createTelemetry } from '../../../src/telemetry/session'
 import type { ConnectionLoss, Inventory } from '../../../src/telemetry/provider'
 import { createDirectProvider } from '../../../src/telemetry/krpc/provider'
@@ -9,7 +10,7 @@ import { vesselList } from './inventory'
 
 declare const FIXTURE: boolean
 let provider = createDirectProvider(FIXTURE)
-let owner = createTelemetry(provider, 'stock', expiryMs)
+let owner = createTelemetry(provider, recognizeProfile, expiryMs)
 const connect = element('connect') as HTMLButtonElement
 const disconnect = element('disconnect') as HTMLButtonElement
 const select = (id: string) => element(id) as HTMLSelectElement
@@ -45,7 +46,7 @@ const failures: Record<Exclude<ConnectionLoss, 'disconnected'>, string> = {
   protocol: 'Protocol, version or service mismatch. Check the installed release and connect again.',
   'provider-error': 'Read failed. Check vessel availability and kRPC version.',
   'session-changed': 'Flight, save or vessel changed. Rediscover before continuing.',
-  incompatible: 'Could not verify the Stock system.',
+  incompatible: 'Could not verify the planetary system.',
   invalid: 'Incomplete or invalid observation.',
   inventory: 'Invalid, incomplete or oversized inventory.',
   'ut-reversed': 'UT reversed. Rediscover the session.',
@@ -278,7 +279,7 @@ connect.onclick = async event => {
   if (!event.isTrusted || document.hidden || connect.disabled || !['2', '3'].includes(version.value)) return
   resetReport()
   provider = createDirectProvider(FIXTURE, {}, version.value === '2' ? 2 : 3)
-  const current = createTelemetry(provider, 'stock', expiryMs)
+  const current = createTelemetry(provider, recognizeProfile, expiryMs)
   owner = current
   refresh = window.setInterval(render, 150)
   const ready = current.connect()

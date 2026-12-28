@@ -1,5 +1,6 @@
 import type { Connect, Connection } from './client'
-import { batchBudget, fixtureLimits, gameLimits, clientName, InvalidTelemetry, requireTelemetry } from '../../../src/telemetry/krpc/policy'
+import { IncompatibleSystem, type CompatibilityIssue } from '../../../src/telemetry/krpc/profiles'
+import { fixtureLimits, gameLimits, clientName, InvalidTelemetry, requireTelemetry } from '../../../src/telemetry/krpc/policy'
 import { GroupUnavailable, type ConnectionLoss } from '../../../src/telemetry/provider'
 import type { Reply, Request } from '../../../src/telemetry/krpc/provider'
 import { discover, observe } from './flight'
@@ -19,6 +20,7 @@ export function startWorker(protocol: 2 | 3, connect: Connect) {
   async function close() {
     if (closing) return
     closing = true
+    socket.stop()
     try {
       await connection?.close()
     } finally {
@@ -27,9 +29,9 @@ export function startWorker(protocol: 2 | 3, connect: Connect) {
     }
   }
 
-  function fail(reason: ConnectionLoss) {
+  function fail(reason: ConnectionLoss, issue?: CompatibilityIssue) {
     if (closing) return
-    reply({ kind: 'failure', reason })
+    reply({ kind: 'failure', reason, issue })
     void close()
   }
 
@@ -53,14 +55,14 @@ export function startWorker(protocol: 2 | 3, connect: Connect) {
         connection = await connect({ address: '127.0.0.1', port: FIXTURE ? 50011 : 50001,
           name: clientName, handshakeTimeout: 25000 })
         if (closing) return connection.close()
-        catalog = await discover(connection, start, socket.count, limits, protocol)
+        catalog = await discover(connection, start, socket.count, limits, protocol, data.expectedSystemId, socket.permitInventory, socket.peak)
         if (!closing) reply({ kind: 'inventory', inventory: catalog.inventory })
       } else {
         requireTelemetry(connection && catalog && data.kind === 'observe'
           && (data.ids === null || Array.isArray(data.ids)))
         const mode = data.mode ?? 'detailed'
         requireTelemetry(Object.hasOwn(limits, mode) && (!data.ids || data.ids.length <= limits[mode]), 'inventory')
-        socket.beginBatch(data.ids ? batchBudget(mode === 'background', data.ids.length) : 7)
+        socket.beginBatch(mode, data.ids?.length ?? null)
         const sample = await observe(connection, catalog, data.ids, previous, mode, () => cancelled, socket.peak)
         previous = sample.utS
         if (!closing) reply({ kind: 'sample', sample })
@@ -71,7 +73,8 @@ export function startWorker(protocol: 2 | 3, connect: Connect) {
         if (!closing) reply({ kind: 'rejected', report: { ...error.report, peak: socket.peak() } })
         return
       }
-      fail(error instanceof InvalidTelemetry ? error.reason : 'provider-error')
+      fail(error instanceof InvalidTelemetry ? error.reason : 'provider-error',
+        error instanceof IncompatibleSystem ? error.issue : undefined)
     } finally {
       busy = false
     }

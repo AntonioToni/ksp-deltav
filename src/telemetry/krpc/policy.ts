@@ -30,12 +30,12 @@ export const procedures = {
   SpaceCenter: {
     get_UT: 0, get_Bodies: 0, get_Vessels: 0,
     CelestialBody_get_Name: 1, CelestialBody_get_EquatorialRadius: 1,
-    CelestialBody_get_GravitationalParameter: 1, CelestialBody_get_Orbit: 1,
+    CelestialBody_get_GravitationalParameter: 1, CelestialBody_get_RotationalPeriod: 1, CelestialBody_get_Orbit: 1,
     CelestialBody_get_NonRotatingReferenceFrame: 1,
     CelestialBody_Position: 2, CelestialBody_Velocity: 2,
     Orbit_get_Body: 1, Orbit_get_SemiMajorAxis: 1, Orbit_get_Eccentricity: 1,
     Orbit_get_Inclination: 1, Orbit_get_LongitudeOfAscendingNode: 1,
-    Orbit_get_ArgumentOfPeriapsis: 1, Orbit_get_MeanAnomalyAtEpoch: 1, Orbit_get_Epoch: 1,
+    Orbit_get_ArgumentOfPeriapsis: 1, Orbit_get_MeanAnomalyAtEpoch: 1, Orbit_get_Epoch: 1, Orbit_get_Period: 1,
     Orbit_static_ReferencePlaneDirection: 1, Orbit_static_ReferencePlaneNormal: 1,
     Vessel_get_Name: 1, Vessel_get_Loaded: 1, Vessel_get_Packed: 1,
     Vessel_get_Situation: 1, Vessel_get_Orbit: 1, Vessel_Position: 2, Vessel_Velocity: 2,
@@ -52,6 +52,15 @@ export function checkRead(service: string, procedure: string, arity: number) {
 export const gameLimits: ObservationLimits = Object.freeze({ detailed: 10, analysis: 10, background: 50 })
 export const fixtureLimits: ObservationLimits = Object.freeze({ detailed: 50, analysis: 25, background: 200 })
 export const inventoryLimits = { complete: true, vesselLimit: 1000, bodyLimit: 256 } as const
-export const discoveryBudget = 207 + inventoryLimits.vesselLimit * 6
-export const batchBudget = (background: boolean, count: number) => background ? 14 + 4 * count : 46 + 19 * count
+// Keep the original absolute ceiling. When six fields per vessel no
+// longer fit, defer situation to detailed/coherent reads for the entire
+// inventory. Names, parents, loaded and packed are always checked.
+export const discoveryCeiling = 6207
+export const discoveryPrefix = 5 // Services, status, loads, scene, bodies
+export const stockBodyCount = 17
+const fixedCalls = (b: number) => 3 + (b === stockBodyCount ? 12 : 13) * b
+export const readSituation = (b: number, v: number) => fixedCalls(b) + 6 * v <= discoveryCeiling
+export const discoveryBudget = (b: number, v: number) => fixedCalls(b) + (readSituation(b, v) ? 6 : 5) * v
+export const batchBudget = (b: number, background: boolean, count: number | null) =>
+  count === null ? 7 : background ? 14 + 4 * count : 12 + 2 * b + 19 * count
 export const batchSoftLimitMs = 2500
