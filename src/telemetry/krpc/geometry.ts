@@ -1,11 +1,8 @@
-import { getSignalOrbitalCatalog } from '../../data/signalOrbitalCatalog'
-import { stockPack } from '../../data/stock'
 import type { OrbitalElements, Vector3 } from '../../types/orbital'
-import { addVectors, deriveOrbitalPeriod, orbitalPositionAtUT, subtractVectors, vectorDistance } from '../../utils/orbitalGeometry'
-import type { Inventory, Position, Residual } from '../provider'
+import { addVectors, deriveOrbitalPeriod, orbitalPositionAtTrueAnomaly, orbitalPositionAtUT, solveKeplerEquation, vectorDistance } from '../../utils/orbitalGeometry'
+import type { Position, Residual } from '../provider'
 import { requireTelemetry } from './policy'
 
-type Body = Inventory['bodies'][number]
 export type Axes = { direction: readonly number[]; north: readonly number[] }
 export type Motion = Position & { velocityMps: Vector3 }
 const zero = { x: 0, y: 0, z: 0 }
@@ -37,50 +34,34 @@ export function sameAxes(a: Axes, b: Axes) {
     && vectorDistance(vec(a.north), vec(b.north)) < 1e-7, 'frame')
 }
 
-export function bodyOrbit(values: readonly number[], parentMu: number): OrbitalElements {
+export function bodyOrbit(values: readonly number[], parentMu: number, periodS?: number): OrbitalElements {
   const [a, e, i, node, arg, mean, epoch] = values as [number, number, number, number, number, number, number]
+  const period = periodS === undefined ? deriveOrbitalPeriod(a, parentMu) : periodS
   requireTelemetry(values.length === 7 && values.every(Number.isFinite) && a > 0 && e >= 0 && e < 1
-    && i >= 0 && i <= Math.PI && Number.isFinite(parentMu) && parentMu > 0, 'incompatible')
+    && Math.abs(i) <= Math.PI * 2 && Math.abs(node) <= Math.PI * 2 && Math.abs(arg) <= Math.PI * 2
+    && Math.abs(mean) <= 16 * Math.PI && Number.isFinite(period) && period > 0
+    && Number.isFinite(parentMu) && parentMu > 0, 'incompatible')
   return {
     semiMajorAxisM: a, eccentricity: e, inclinationDeg: i * 180 / Math.PI,
     longitudeAscendingNodeDeg: node * 180 / Math.PI, argumentOfPeriapsisDeg: arg * 180 / Math.PI,
-    meanAnomalyAtEpochRad: mean, epochS: epoch, periodS: deriveOrbitalPeriod(a, parentMu),
+    meanAnomalyAtEpochRad: mean, epochS: epoch, periodS: period,
   }
 }
 
-const stock = getSignalOrbitalCatalog(stockPack).bodies
-export const stockBodyCount = stock.length
-
-/** Exact reviewed set and parent graph. Compare orbital shape and vectors at
- * the reference epoch, avoiding singular node/apsis angles for circular orbits. */
-export function verifyStock(bodies: readonly Body[]) {
-  requireTelemetry(bodies.length === stock.length, 'incompatible')
-  const matches = new Map<string, Body>()
-  for (const body of bodies) {
-    const expected = stock.find(ref => ref.name === (body.name === 'Sun' ? 'Kerbol' : body.name))
-    requireTelemetry(expected && !matches.has(expected.id) && body.radiusM && body.gravitationalParameter
-      && Math.abs(body.radiusM / expected.radiusM - 1) < 1e-6
-      && Math.abs(body.gravitationalParameter / expected.gravitationalParameter! - 1) < 1e-5, 'incompatible')
-    matches.set(expected.id, body)
-  }
-  return stock.map(ref => {
-    const body = matches.get(ref.id)!
-    const orbit = body.orbit
-    if (ref.parentBodyId === null) {
-      requireTelemetry(body.parentId === null && !orbit, 'incompatible')
-    } else {
-      const expected = ref.orbit as OrbitalElements
-      requireTelemetry(matches.get(ref.parentBodyId)?.id === body.parentId && orbit
-        && Math.abs(orbit.semiMajorAxisM / expected.semiMajorAxisM - 1) < 1e-6
-        && Math.abs(orbit.eccentricity - expected.eccentricity) < 1e-6
-        && Math.abs(orbit.inclinationDeg - expected.inclinationDeg) < 0.0001, 'incompatible')
-      for (const ut of [0, expected.periodS / 4]) {
-        requireTelemetry(vectorDistance(orbitalPositionAtUT(expected, ut), orbitalPositionAtUT(orbit, ut))
-          < expected.semiMajorAxisM * 1e-4, 'incompatible')
-      }
-    }
-    return { ...body, referenceId: ref.id }
-  })
+// Analytic derivative in the same signed perifocal basis as position.
+// A one-second difference of interstellar coordinates loses local precision.
+// Use the measured period, including the two explicit Sime binary overrides.
+export function orbitalVelocity(orbit: OrbitalElements, ut: number): Vector3 {
+  const { periodS, epochS, eccentricity: e, semiMajorAxisM: a, meanAnomalyAtEpochRad: mean } = orbit
+  const n = 2 * Math.PI / periodS
+  const eccentric = solveKeplerEquation(mean + n * ((ut - epochS) % periodS), e)
+  const rate = a * n / (1 - e * Math.cos(eccentric))
+  const dx = -Math.sin(eccentric) * rate
+  const dy = Math.sqrt((1 - e) * (1 + e)) * Math.cos(eccentric) * rate
+  const unit = { ...orbit, semiMajorAxisM: 1, eccentricity: 0 }
+  const p = orbitalPositionAtTrueAnomaly(unit, 0)
+  const q = orbitalPositionAtTrueAnomaly(unit, 90)
+  return { x: dx * p.x + dy * q.x, y: dx * p.y + dy * q.y, z: dx * p.z + dy * q.z }
 }
 
 export function checkBracket(start: number, end: number, previous?: number) {
@@ -106,11 +87,13 @@ export function compareBody(actual: Motion, parent: Motion, orbit: OrbitalElemen
   parentMu: number, start: number, span: number) {
   const mid = start + span / 2
   const local = orbitalPositionAtUT(orbit, mid)
-  const delta = subtractVectors(orbitalPositionAtUT(orbit, mid + .5), orbitalPositionAtUT(orbit, mid - .5))
+  const delta = orbitalVelocity(orbit, mid)
   const peri = orbit.semiMajorAxisM * (1 - orbit.eccentricity)
-  const speed = Math.sqrt(parentMu * (1 + orbit.eccentricity) / peri)
+  requireTelemetry(Number.isFinite(parentMu) && parentMu > 0, 'frame')
+  const effectiveMu = (2 * Math.PI / orbit.periodS) ** 2 * orbit.semiMajorAxisM ** 3
+  const speed = Math.sqrt(effectiveMu * (1 + orbit.eccentricity) / peri)
   return compare(actual, addVectors(parent.positionM, local), addVectors(parent.velocityMps, delta),
-    span, speed + length(parent.velocityMps), parentMu / (peri * peri) + 1, 100)
+    span, speed + length(parent.velocityMps), effectiveMu / (peri * peri) + 1, 100)
 }
 
 // Two independently observed views. Never run the elliptic solver on a vessel.

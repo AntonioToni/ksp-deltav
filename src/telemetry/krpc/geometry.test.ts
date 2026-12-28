@@ -1,9 +1,10 @@
+import { verifyStock } from './systems'
 import { describe, expect, it } from 'vitest'
 import { stockOrbitalElements } from '../../data/stockOrbitalElements'
 import { stockPhysicalReferences } from '../../data/stockPhysics'
 import { stockPack } from '../../data/stock'
 import { addVectors, orbitalPositionAtUT, vectorDistance } from '../../utils/orbitalGeometry'
-import { bodyOrbit, checkBracket, compareBody, compareVessel, projection, sameAxes, verifyStock } from './geometry'
+import { bodyOrbit, checkBracket, compareBody, compareVessel, orbitalVelocity, projection, sameAxes } from './geometry'
 
 const axes = { direction: [1, 0, 0], north: [0, 1, 0] }
 const zero = { x: 0, y: 0, z: 0 }
@@ -26,6 +27,38 @@ describe('kRPC conversion boundary', () => {
     expect(polar).toMatchObject({ inclinationDeg: 90, longitudeAscendingNodeDeg: 180, meanAnomalyAtEpochRad: Math.PI / 2 })
     expect(orbitalPositionAtUT(polar, -.125).z).toBeCloseTo(convert([0, radius, 0]).z)
     expect(projection({ direction: [0, 0, 1], north: [0, 1, 0] })([-2, 3, 1])).toEqual({ x: 1, y: 2, z: 3 })
+  })
+
+  it('matches signed node crossings independently calculated from release a/e, true anomaly and p = a(1−e²)', () => {
+    const d = Math.PI / 180
+    const sun = 1.1723327948324872e18
+    const kcal = bodyOrbit([2.718e13, .001, 30 * d, 135 * d, 90 * d, 0, 0], sun)
+    const efil = bodyOrbit([36466000, .035, -3 * d, 75 * d, 36 * d, 184 * d, 0], 685207771360000)
+    const simetra = bodyOrbit([10360079.11088615, .003, -4 * d, 0, 2 * Math.PI, 0, 0], 382378065440000, 46140.9776743941)
+    // Goldens use the radial and transverse speeds at f = -ω, π-ω.
+    for (const [o, time, x, y, vx, vy, vz] of [
+      [kcal, 616984330539.019, -19219143093488.047, 19219143093488.05, -127.03249, -127.326198, 103.8415],
+      [kcal, 205312449978.35092, 19219143093488.047, -19219143093488.05, 127.326198, 127.03249, -103.8415],
+      [efil, 20894.31465725, 9166965.55, 34211581.183, -4325.465842, 1066.625454, -233.431699],
+      [efil, 46630.23141815, -9701229.722, -36205482.218, 4042.336723, -1175.520486, 220.576195],
+      [simetra, 0, 10328998.874, 0, 0, 1411.561566, -98.706],
+      [simetra, 23070.48883719705, -10391159.348, 0, 0, -1403.117529, 98.115536],
+    ] as const) {
+      expect(vectorDistance(orbitalPositionAtUT(o, time), { x, y, z: 0 })).toBeLessThan(.2)
+      expect(vectorDistance(orbitalVelocity(o, time), { x: vx, y: vy, z: vz })).toBeLessThan(1e-5)
+    }
+  })
+
+  it('detects cancellation and velocity reflections at a distant parent without loosening the metre caps', () => {
+    const distant = { ...parent, positionM: { x: 2.718e14, y: -2.718e14, z: 2.718e14 } }
+    const local = { id: 'craft', positionM: { x: 10000.125, y: -4.25, z: .01 }, velocityMps: { x: 10, y: -16, z: 125 } }
+    const common = { id: 'craft', positionM: addVectors(distant.positionM, local.positionM),
+      velocityMps: addVectors(distant.velocityMps, local.velocityMps) }
+    expect(compareVessel(common, distant, local, 7.8e9, 0).limitM).toBe(10)
+    const reflected = { ...common, velocityMps: { ...common.velocityMps, z: -125 } }
+    expect(() => compareVessel(reflected, distant, local, 7.8e9, 0)).toThrow('frame')
+    const shifted = { ...common, positionM: { ...common.positionM, x: common.positionM.x + 11 } }
+    expect(() => compareVessel(shifted, distant, local, 7.8e9, 0)).toThrow('frame')
   })
 
   it('checks both position and velocity through a moving parent and rejects high uncertainty', () => {

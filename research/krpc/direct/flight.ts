@@ -1,6 +1,7 @@
+import { stockBodyCount, verifyStock } from '../../../src/telemetry/krpc/systems'
 import type { Body, Connection, Frame, Vessel } from './client'
 import { GroupUnavailable, type GroupMode, type Inventory, type Observation, type MapObservation } from '../../../src/telemetry/provider'
-import { bodyOrbit, checkBracket, compareBody, compareVessel, projection, sameAxes, stockBodyCount, verifyStock, type Motion } from '../../../src/telemetry/krpc/geometry'
+import { bodyOrbit, checkBracket, compareBody, compareVessel, projection, sameAxes, type Motion } from '../../../src/telemetry/krpc/geometry'
 import { batchSoftLimitMs, gameLimits, inventoryLimits, InvalidTelemetry, requireTelemetry } from '../../../src/telemetry/krpc/policy'
 
 type Catalog = Awaited<ReturnType<typeof discover>>
