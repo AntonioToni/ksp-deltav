@@ -67,6 +67,10 @@ describe('telemetry group separation', () => {
     expect(owner.readAnalysis()?.observation).toBe(group)
     advance(1000)
     expect(owner.readAnalysis()).toBeUndefined()
+    advance(-1500)
+    expect(owner.readBackground().status).toBe('stale')
+    expect(owner.read().status).toBe('stale')
+    expect(owner.readAnalysis()).toBeUndefined()
   })
 
   it('clears superseded A → B → A background reads and cancels for a new foreground request', async () => {

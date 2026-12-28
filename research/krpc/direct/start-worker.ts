@@ -82,7 +82,7 @@ export function startWorker(protocol: 2 | 3, connect: Connect) {
       }
       if (error instanceof GroupUnavailable) {
         if (data.kind !== 'observe' || !data.intent || !catalog) return fail('invalid')
-        try { checkMeasurement(catalog.inventory, data.intent, error.report) } catch { return fail('invalid') }
+        try { checkMeasurement(catalog.inventory, data.intent, error.report, 'rejected') } catch { return fail('invalid') }
         previous = error.report.utS
         if (!closing) reply({ kind: 'rejected', sentAt: sharedNow(), report: { ...error.report, peak: socket.peak() } })
         return

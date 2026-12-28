@@ -63,6 +63,7 @@ function validPositions({ positions }: Observation, session: Session, selected: 
 
 type Slot<T> = {
   latest?: { observation: T; startedMs: number; sequence: number }
+  expired?: { startedMs: number; sequence: number }
   rejected?: { report: Rejection; sequence: number }
 }
 
@@ -282,7 +283,7 @@ export function createTelemetry(provider: TelemetryProvider, systemId: string | 
       if (session.calendar && report.sessionId !== session.sessionId) return stop('session-changed')
       if (!acceptTime(report.fromUT, report.utS) || active.cancelled) return
       if (read) {
-        try { checkMeasurement(session, read, report) } catch { return stop('invalid') }
+        try { checkMeasurement(session, read, report, 'rejected') } catch { return stop('invalid') }
       }
       const rejected = { report, sequence: request }
       if (checking) validation = { rejected }
@@ -293,16 +294,24 @@ export function createTelemetry(provider: TelemetryProvider, systemId: string | 
     }
   }
 
-  function current<T>({ latest, rejected }: Slot<T>): Reading<T> {
+  function current<T>(slot: Slot<T>): Reading<T> {
     if (state.status !== 'connected') return state
     const { session } = state
+    const { latest, rejected } = slot
     if (rejected) return { status: 'rejected', session, ...rejected }
-    if (!latest) return { status: 'waiting', session }
-    const ageMs = now() - latest.startedMs
-    if (!Number.isFinite(ageMs) || ageMs < 0) return { status: 'unavailable', reason: 'invalid' }
-    const context = { session, sequence: latest.sequence, ageMs }
-    return ageMs >= staleAfterMs ? { status: 'stale', ...context }
-      : { status: 'fresh', ...context, observation: latest.observation }
+    const header = latest ?? slot.expired
+    if (!header) return { status: 'waiting', session }
+    const ageMs = now() - header.startedMs
+    const valid = Number.isFinite(ageMs) && ageMs >= 0
+    const context = { session, sequence: header.sequence, ageMs }
+    if (latest && valid && ageMs < staleAfterMs) return { status: 'fresh', ...context, observation: latest.observation }
+    // Preserve age and sequence only. A later timer or clock adjustment
+    // must never expose an expired vector again.
+    if (latest) {
+      slot.expired = { startedMs: latest.startedMs, sequence: latest.sequence }
+      delete slot.latest
+    }
+    return valid ? { status: 'stale', ...context } : { status: 'unavailable', reason: 'invalid' }
   }
 
   return {

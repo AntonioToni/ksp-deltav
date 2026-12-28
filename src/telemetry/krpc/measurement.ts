@@ -26,7 +26,9 @@ function motion(row: Position): asserts row is Motion {
 
 /** Called before worker dispatch to the page and again after structured
  * clone. Recompute every residual from the actual two frames and bracket. */
-export function checkMeasurement(inventory: Inventory, request: Intent, result: Observation | MapObservation | Rejection) {
+export function checkMeasurement(inventory: Inventory, request: Intent, result: Observation | MapObservation | Rejection,
+  envelope: 'sample' | 'rejected' = 'sample') {
+  requireTelemetry(('reason' in result) === (envelope === 'rejected') && !('source' in result))
   const scope = resolveScope(inventory, request, inventory.capabilities.limits)
   const { fromUT, utS, measurement: m } = result
   const stats = 'reason' in result ? result : result.diagnostics
@@ -39,7 +41,10 @@ export function checkMeasurement(inventory: Inventory, request: Intent, result: 
     && Number.isInteger(stats.calls) && stats.calls > 0 && stats.calls <= scope.calls
     && Number.isFinite(stats.durationMs) && stats.durationMs >= 0)
   if ('reason' in result) {
-    requireTelemetry(result.reason === 'duration' || result.reason === 'skew')
+    requireTelemetry(!('kind' in result) && !('positions' in result) && !('markers' in result)
+      && !('diagnostics' in result) && !('residuals' in result)
+      && (result.reason === 'duration' && stats.durationMs >= batchSoftLimitMs
+        || result.reason === 'skew' && (stats.calls === scope.calls || stats.durationMs >= batchSoftLimitMs)))
     return
   }
   const span = utS - fromUT
@@ -61,7 +66,7 @@ export function checkMeasurement(inventory: Inventory, request: Intent, result: 
   const residuals = result.diagnostics!.residuals
   const p = result.positions
   if (result.kind === 'clock') return requireTelemetry(!p && !residuals.length && !('markers' in result))
-  requireTelemetry(p && !('markers' in result) && p.bodies.length === scope.measured.length && p.vessels?.length === ids.length
+  requireTelemetry(p && !('source' in p) && !('markers' in result) && p.bodies.length === scope.measured.length && p.vessels?.length === ids.length
     && residuals.length === p.bodies.length - 1 + ids.length && p.vessel === (ids.length === 1 ? p.vessels[0] : undefined))
   checkFrame(p.frame)
   const measured = new Map<string, Motion>()

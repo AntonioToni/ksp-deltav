@@ -127,6 +127,14 @@ test('worker and owner reject forged coherence and refuse stale or joined valida
   const request = intent(i, 1, 'analysis', ids, { kind: 'scoped', targets: ['stock:kerbin'] })
   const valid = packet(i, request)
   checkMeasurement(i, request, valid)
+  const rejected = { fromUT: 100, utS: 100, sessionId: i.sessionId, systemId: i.systemId,
+    measurement: valid.measurement, calls: valid.diagnostics.calls, peak: 12, durationMs: 42, reason: 'skew' }
+  checkMeasurement(i, request, rejected, 'rejected')
+  assert.throws(() => checkMeasurement(i, request, rejected))
+  assert.throws(() => checkMeasurement(i, request, valid, 'rejected'))
+  for (const extra of [{ positions: valid.positions }, { markers: [] }, { reason: 'duration' }, { calls: 1 }]) {
+    assert.throws(() => checkMeasurement(i, request, { ...rejected, ...extra }, 'rejected'))
+  }
   let ms = 0
   const owner = mutate => createTelemetry({ id: 'test', source: 'game', connect: async () => i,
     observeBatch: assert.fail, observeIntent: async read => {
@@ -135,6 +143,7 @@ test('worker and owner reject forged coherence and refuse stale or joined valida
       return row
     }, disconnect() {} }, target, 3000, () => ms)
   for (const mutate of [
+    r => Object.assign(r, rejected), r => { r.positions.source = 'calculated' }, r => { r.source = 'calculated' },
     r => { r.utS++ }, r => { r.systemId = 'stock' }, r => { r.sessionId = 'old' },
     r => { r.measurement.revision = 'old' }, r => { r.measurement.generation++ },
     r => { r.kind = 'detailed' }, r => { r.measurement.source = 'calculated' }, r => { r.diagnostics.calls++ },
@@ -174,6 +183,10 @@ test('worker and owner reject forged coherence and refuse stale or joined valida
   assert.equal(inspect(model, { kind: 'follow' }, session.read()), undefined)
   assert.equal(inspect(model, { kind: 'manual', utS: 500 }, session.read()).frame.utS, 500)
   assert.equal(session.readValidation().status, 'fresh')
+  ms += 2000
+  assert.equal(session.readValidation().status, 'stale')
+  ms -= 500
+  assert.equal(session.readValidation().status, 'stale')
   session.disconnect()
   assert.equal(model.active, false)
   assert.equal(session.readValidation().status, 'disconnected')
