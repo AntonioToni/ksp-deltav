@@ -35,7 +35,7 @@ test('checks kRPC version and refuses incomplete or oversized body inventories b
   const { c } = fixture()
   for (const count of [0, 3, 257]) {
     c.spaceCenter.getBodies = () => new Map(Array.from({ length: count }, (_, i) => [i, null]))
-    await assert.rejects(discover(c, 0, () => 0), count === 3 ? /incompatible/ : /inventory/)
+    await assert.rejects(discover(c, 0, () => 0), count === 257 ? /inventory/ : /incompatible/)
   }
   for (const [version, protocolVersion] of [['0.7.0', 2], ['0.8.0', 1], ['0.9.0', 2]]) {
     c.krpc.getStatus = () => ({ version, protocolVersion })

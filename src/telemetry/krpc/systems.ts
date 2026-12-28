@@ -1,7 +1,7 @@
 import type { Inventory } from '../provider'
 import { orbitalPositionAtUT, validateOrbitalElements, vectorDistance } from '../../utils/orbitalGeometry'
 import { orbitalVelocity } from './geometry'
-import { IncompatibleSystem, type CompatibilityIssue } from './profiles'
+import { IncompatibleSystem, profileFor, type CompatibilityIssue } from './profiles'
 import { inventoryLimits, requireTelemetry } from './policy'
 import { efil, interstellar, kerbinRotationS, references } from './reference'
 
@@ -17,7 +17,8 @@ function problem(count: number, ref: Candidate | undefined, details: Details, di
  * to explain a missing or anonymous object after an unsuccessful match. */
 export function matchIdentities(names: readonly string[]) {
   const count = names.length
-  requireTelemetry(count > 0 && count <= inventoryLimits.bodyLimit, 'inventory')
+  requireTelemetry(count <= inventoryLimits.bodyLimit, 'inventory')
+  if (!count) problem(count, undefined, { kind: 'unavailable', stage: 'identities', field: 'count' })
   const seen = new Set(names)
   const families = references.filter(r => r.profile.distanceFactor !== 0.1)
   const exact = families.filter(r => count === r.names.size && seen.size === count && names.every(k => r.names.has(k)))
@@ -27,11 +28,18 @@ export function matchIdentities(names: readonly string[]) {
     return { ref, known, difference: count + ref.names.size - 2 * known }
   }).sort((a, b) => a.difference - b.difference)
   const best = ranked[0]!
-  const ref = best.known && best.difference < ranked[1]!.difference ? best.ref : undefined
-  const unknown = names.findIndex((key, index) => !ref?.names.has(key) || names.indexOf(key) !== index)
+  // A single wormhole is equally close to the two reviewed counts.
+  // Describe that specific omission. Never call the first known body
+  // anonymous simply because the closest family is ambiguous.
+  const partialPair = seen.has('WH3141A') !== seen.has('WH3141B') && ranked.find(({ ref, known, difference }) =>
+    ref.profile.wormholes && known === ref.names.size - 1 && difference === best.difference)
+  const ref = partialPair ? partialPair.ref
+    : best.known && best.difference < ranked[1]!.difference ? best.ref : undefined
+  const known = (key: string) => ref ? ref.names.has(key) : families.some(r => r.names.has(key))
+  const unknown = names.findIndex((key, index) => !known(key) || names.indexOf(key) !== index)
   const missing = ref && [...ref.names.values()].find(r => !seen.has(r.name))
   return problem(count, ref, {
-    stage: 'identities', field: unknown >= 0 ? 'identity' : 'count',
+    stage: 'identities', field: partialPair ? 'wormholes' : unknown >= 0 ? 'identity' : 'count',
     kind: ref ? 'mismatch' : 'unavailable', body: missing?.id,
     ordinal: unknown >= 0 ? unknown + 1 : undefined, expected: ref?.names.size, observed: count,
   })
@@ -67,7 +75,7 @@ export function verifySystem(rows: readonly Body[], rotationS?: number, expected
   const fail = (details: Details): never => problem(count, ref, details, true)
   const { profile } = ref
   if (profile.count !== count || expectedId !== undefined && profile.id !== expectedId) {
-    fail({ stage: 'profile', field: 'system' })
+    fail({ stage: 'profile', field: 'system', expectedProfile: expectedId ? profileFor(expectedId)?.id : undefined })
   }
   // Stock retains its original read surface. For extensions, also require
   // measured Kerbin spin and orbital period. Dates use the Kerbin convention.

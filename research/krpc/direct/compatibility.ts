@@ -22,6 +22,8 @@ const numeric = (v?: number) => Number.isFinite(v) ? String(Number(v!.toPrecisio
 
 function action(field: CompatibilityIssue['field']) {
   switch (field) {
+    case 'wormholes': return 'Check Wormholes and both public IDs locally. A reviewed system has both WH3141A and WH3141B or neither.'
+    case 'system': return 'Disconnect and compare the expected system with the effective profile. No automatic switch.'
     case 'epochS': return 'Compare the effective Orbit epoch and Kopernicus global Epoch locally. Do not infer a missing epoch.'
     case 'meanAnomalyAtEpochRad': return 'Compare the meanAnomalyAtEpoch and meanAnomalyAtEpochD keys and their units locally.'
     case 'longitudeAscendingNodeDeg': case 'argumentOfPeriapsisDeg':
@@ -58,14 +60,22 @@ export function compatibilityReport(fixture: boolean, protocol: 2 | 3, reason: C
   const p = issue.candidate && profileFor(issue.candidate)
   const [field, unit] = compatibilityFields[issue.field]
   lines.push((issue.kind === 'mismatch' ? 'Measured mismatch' : 'Unavailable reference') + ' · ' + stages[issue.stage])
-  if (p) lines.push('Candidate · ' + profileLabel(p, issue.distanceKnown === true))
-  lines.push('Bodies · expected ' + count(p?.count) + ' · observed ' + count(issue.count))
+  const expectedProfile = issue.field === 'system' && issue.expectedProfile ? profileFor(issue.expectedProfile) : undefined
+  const partialPair = issue.field === 'wormholes' && p?.wormholes
+  if (p) lines.push('Candidate · ' + (partialPair
+    ? (p.base === 'opm' ? 'OPM' : 'Stock') + ' + Kcalbeloh · incomplete wormhole pair'
+    : profileLabel(p, issue.distanceKnown === true)))
+  const expectedCount = partialPair && p ? count(p.count - 2) + ' or ' + count(p.count)
+    : count(issue.field === 'system' ? expectedProfile?.count : p?.count)
+  lines.push('Bodies · expected ' + expectedCount + ' · observed ' + count(issue.count))
   if (issue.ordinal) lines.push('Unrecognized or duplicate object #' + count(issue.ordinal))
-  if (issue.body) lines.push((issue.ordinal ? 'Missing ID · ' : 'Reviewed ID · ') + id(issue.body))
+  if (issue.body) lines.push((issue.ordinal || partialPair ? 'Missing ID · ' : 'Reviewed ID · ') + id(issue.body))
   lines.push('Field · ' + field + (unit ? ' (' + unit + ')' : ''))
-  if (issue.field === 'parent') {
+  if (issue.field === 'system') {
+    lines.push('Expected · ' + (expectedProfile ? profileLabel(expectedProfile) : 'unreviewed configuration'))
+  } else if (issue.field === 'parent') {
     lines.push('Expected ' + id(issue.expectedParent) + ' · observed ' + id(issue.observedParent))
-  } else if (!['identity', 'system', 'count'].includes(issue.field)) {
+  } else if (!['identity', 'wormholes', 'count'].includes(issue.field)) {
     const { expected, observed } = issue
     const limit = issue.field === 'position' || issue.field === 'velocity'
     const both = issue.field === 'semiMajorAxisM' && issue.body === 'kcalbeloh:kcalbeloh' && !issue.distanceKnown

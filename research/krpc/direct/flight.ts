@@ -33,15 +33,15 @@ async function axes(c: Connection, frame: Frame) {
 
 async function inspectBodies(c: Connection, sessionId: string, expectedId?: string) {
   const bodies = await c.spaceCenter.getBodies()
-  requireTelemetry(bodies instanceof Map && bodies.size > 0 && bodies.size <= inventoryLimits.bodyLimit, 'inventory')
+  requireTelemetry(bodies instanceof Map && bodies.size <= inventoryLimits.bodyLimit, 'inventory')
   const family = matchIdentities([...bodies.keys()])
   const modded = family.profile.id !== 'stock'
   function issue(name: string, stage: CompatibilityIssue['stage'], field: CompatibilityIssue['field'],
-    expected?: number, observed?: number) {
+    details: Pick<CompatibilityIssue, 'expected' | 'observed' | 'observedParent'> = {}) {
     const ref = family.names.get(name)!
     return new IncompatibleSystem({ stage, field, count: bodies.size, candidate: family.profile.id, body: ref.id,
-      kind: (stage === 'orbit' || stage === 'physics') && !Number.isFinite(observed) ? 'unavailable' : 'mismatch',
-      expectedParent: stage === 'graph' ? ref.parentId ?? 'root' : undefined, expected, observed })
+      kind: (stage === 'orbit' || stage === 'physics') && !Number.isFinite(details.observed) ? 'unavailable' : 'mismatch',
+      expectedParent: stage === 'graph' ? ref.parentId ?? 'root' : undefined, ...details })
   }
   const distinct = new Set(bodies.values())
   requireTelemetry(distinct.size === bodies.size && bodies.values().every(handle => !!handle), 'inventory')
@@ -51,9 +51,11 @@ async function inspectBodies(c: Connection, sessionId: string, expectedId?: stri
     ])
     if (key !== name) throw issue(key, 'identities', 'identity')
     const ref = family.names.get(key)!
-    if ((orbit === null) !== (ref.parentId === null)) throw issue(key, 'graph', 'parent')
+    if ((orbit === null) !== (ref.parentId === null)) {
+      throw issue(key, 'graph', 'parent', { observedParent: orbit === null ? 'root' : undefined })
+    }
     for (const [field, value] of [['radiusM', radiusM], ['gravitationalParameter', gravitationalParameter]] as const) {
-      if (!Number.isFinite(value) || value <= 0) throw issue(key, 'physics', field, ref[field], value)
+      if (!Number.isFinite(value) || value <= 0) throw issue(key, 'physics', field, { expected: ref[field], observed: value })
     }
     return { handle, orbit, name, radiusM, gravitationalParameter, id: sessionId + '/b' + index }
   })
@@ -76,7 +78,7 @@ async function inspectBodies(c: Connection, sessionId: string, expectedId?: stri
     const period = modded ? times[index] ?? NaN : undefined
     const elements = bodyOrbit(values, match.gravitationalParameter, period, (field, observed) => {
       const expected = field === 'periodS' && name === 'Kcalbeloh' ? undefined : family.names.get(name)!.orbit![field]
-      throw issue(name, 'orbit', field, expected, observed)
+      throw issue(name, 'orbit', field, { expected, observed })
     })
     return { ...body, parentId: match.id, orbit: elements }
   })

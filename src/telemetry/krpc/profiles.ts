@@ -48,6 +48,7 @@ export function profileLabel(p: Profile, includeDistance = true) {
 export const compatibilityFields = {
   identity: ['Runtime identity', ''],
   count: ['Body count', 'bodies'],
+  wormholes: ['Wormhole pair', ''],
   parent: ['Reference body', ''],
   radiusM: ['Equatorial radius', 'm'],
   gravitationalParameter: ['GM', 'm³/s²'],
@@ -73,6 +74,7 @@ export interface CompatibilityIssue {
   field: keyof typeof compatibilityFields
   count: number
   candidate?: ProfileId
+  expectedProfile?: ProfileId
   distanceKnown?: boolean
   body?: string
   ordinal?: number

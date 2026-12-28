@@ -29,6 +29,7 @@ test('copy is a closed vocabulary even if a reply contains injected private fiel
   const secret = '<b>private-label</b> C:\\Users\\Alice\\saves'
   for (const patch of [
     { field: 'parent', expectedParent: secret, observedParent: secret },
+    { stage: 'profile', field: 'system', expectedProfile: secret },
     { stage: secret }, { field: '__proto__' }, { kind: secret }, { body: secret, observed: secret },
     { ordinal: secret, count: secret, candidate: secret, expected: secret },
     { field: 'position', observed: { x: 12345 } },

@@ -105,6 +105,45 @@ for (const protocol of [2, 3]) {
     }
   })
 
+  test('P' + protocol + ' explains a missing wormhole, a second root and a pinned expectation without querying craft', async () => {
+    const empty = fixture(protocol, [])
+    await assert.rejects(empty.open(), e =>
+      compatibilityReport(true, protocol, e.reason, e.issue).includes('expected unknown · observed 0'))
+    assert.equal(empty.stats().calls, 5)
+    assert.equal(empty.stats().inventory, 0)
+    for (const profile of [target, 'stock+kcalbeloh:1:wh']) {
+      for (const missing of ['WH3141A', 'WH3141B']) {
+        const f = fixture(protocol, releaseBodies(profile).filter(b => b.name !== missing))
+        await assert.rejects(f.open(), e => {
+          const s = compatibilityReport(true, protocol, e.reason, e.issue)
+          assert(s.includes('incomplete wormhole pair') && s.includes('Missing ID · kcalbeloh:' + missing.toLowerCase()))
+          assert(s.includes(profile === target ? 'expected 63 or 65 · observed 64' : 'expected 48 or 50 · observed 49'))
+          assert.doesNotMatch(s, /object #|DistanceFactor|unrecognized/)
+          return true
+        })
+        assert.equal(f.stats().calls, 5)
+        assert.equal(f.stats().inventory, 0)
+      }
+    }
+    const root = fixture(protocol, releaseBodies(target))
+    root.handles.get('Kerbin').getOrbit = () => null
+    await assert.rejects(root.open(), e =>
+      compatibilityReport(true, protocol, e.reason, e.issue).includes('Expected stock:kerbol · observed root'))
+    assert.equal(root.stats().inventory, 0)
+    for (const expected of ['opm+kcalbeloh:1:wh', 'stock', 'private-alias']) {
+      const f = fixture(protocol, releaseBodies(target))
+      await assert.rejects(f.open(expected), e => {
+        const s = compatibilityReport(true, protocol, e.reason, e.issue)
+        assert(s.includes('Candidate · OPM + Kcalbeloh · wormholes on · DistanceFactor 0.1'))
+        assert(s.includes(expected === 'stock' ? 'expected 17 · observed 65' : expected === 'private-alias'
+          ? 'unreviewed configuration' : 'Expected · OPM + Kcalbeloh · wormholes on · DistanceFactor 1'))
+        assert.doesNotMatch(JSON.stringify(e.issue) + s, /private-alias/)
+        return true
+      })
+      assert.equal(f.stats().inventory, 0)
+    }
+  })
+
   test('P' + protocol + ' rejects unverified bodies and incompatible expectations before any inventory read', async () => {
     for (const change of [
       rows => rows.splice(1, 1),
