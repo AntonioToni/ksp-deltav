@@ -17,8 +17,8 @@ string Option(string key, string fallback) {
     return i < 0 ? fallback : args[i + 1];
 }
 var profile = Option("--profile", "stock");
-SpaceCenter.Populate(count, profile, Option("--fault", ""));
 Clock.Configure(int.Parse(Option("--warp", "0")), args);
+SpaceCenter.Populate(count, profile, Option("--fault", ""));
 #if PROTOCOL3
 Configuration.RegisterProtocol(new KRPC.Server.WebSockets.Protocol());
 using var core = new Core(new KRPC.Settings.SettingsStore(new Configuration()));
@@ -68,32 +68,40 @@ while (server.Running) {
 static class Clock {
     static readonly Stopwatch Watch = Stopwatch.StartNew();
     static int warp, reads;
-    static long tick;
-    static bool skew, stall, reverse, recover;
-    public static bool Paused => warp == 0 && !skew;
-    public static double Time { get; private set; } = -.25;
+    static long tick, centiseconds = -25;
+    static bool skew, uncertain, stall, reverse, recover;
+    public static bool Moving => warp != 0;
+    public static bool Paused => !Moving && !skew;
+    // Accumulate whole ticks, with one conversion at read time. Otherwise
+    // repeated floating additions can move a bracket across a boundary.
+    public static double Time => centiseconds / 100.0;
     public static void Configure(int factor, string[] flags) {
         if (factor is not (0 or 1 or 5 or 100)) throw new ArgumentOutOfRangeException(nameof(factor));
         warp = factor;
         skew = flags.Contains("--skew");
+        uncertain = flags.Contains("--uncertain");
         stall = flags.Contains("--stall");
         recover = flags.Contains("--recover");
         reverse = flags.Contains("--reverse");
     }
     public static void Advance() {
+        if (uncertain) return;
         var next = Watch.ElapsedMilliseconds / 20;
-        Time += (next - tick) * .02 * warp;
+        centiseconds += (next - tick) * 2 * warp;
         tick = next;
     }
     public static double Read() {
         ++reads;
         if (skew) return -.25 + 4 * (reads - 1);
+        // A 12-tick step at closing UT. Exercise the independent 50 km
+        // spatial cap with a valid frame and less than one second of UT.
+        if (uncertain && reads % 2 == 0) centiseconds += 24;
         if (stall && reads == 4) {
             Thread.Sleep(60);
             Advance();
             if (recover) warp = 1;
         }
-        if (reverse && reads == 4) Time -= 10000;
+        if (reverse && reads == 4) centiseconds -= 1000000;
         return Time;
     }
 }
@@ -117,6 +125,7 @@ public static class SpaceCenter {
         var rows = JsonDocument.Parse(File.ReadAllText("stock.json")).RootElement.GetProperty(profile);
         foreach (var row in rows.EnumerateArray()) {
             var body = new CelestialBody(row);
+            if (fault == "partial" && body.Name == "WH3141B") continue;
             Bodies.Add(body.Name, body);
         }
         foreach (var i in Enumerable.Range(1, count)) inventory.Add(new Vessel(i));
@@ -199,11 +208,13 @@ public enum VesselSituation { PreLaunch, Orbiting, SubOrbital, Escaping, Flying,
 
 [KRPCClass(Service = "SpaceCenter")]
 public class Vessel(int index) {
-    [KRPCProperty] public string Name => index <= 3 ? "Twin" : index == 4 ? "" : $"Test {index}";
+    [KRPCProperty] public string Name => index == 1 && SpaceCenter.Fault == "label"
+        ? "<b>private-label</b>" : index <= 3 ? "Twin" : index == 4 ? "" : $"Test {index}";
     [KRPCProperty] public bool Loaded => index == 1;
     [KRPCProperty] public bool Packed => !Loaded;
     [KRPCProperty] public VesselSituation Situation => VesselSituation.Orbiting;
     [KRPCProperty] public Orbit Orbit { get; } = new(index switch {
+        1 when Clock.Moving && SpaceCenter.Bodies.ContainsKey("Efil") => "Efil",
         2 => "Kerbin", 3 => "Minmus", _ => "Mun"
     }, default);
     Vec Offset => index switch {
@@ -214,8 +225,28 @@ public class Vessel(int index) {
         1 => new(0, 465.970, 0), 2 => new(0, 2246.139, 0),
         3 => new(0, 132.883 * Math.Sqrt(3) / 2, 132.883 / 2), _ => new(0, 510, 0)
     };
-    [KRPCMethod] public Vector Position(ReferenceFrame frame) =>
-        (Orbit.Body.P + Offset).Relative(frame.Origin.P);
-    [KRPCMethod] public Vector Velocity(ReferenceFrame frame) =>
-        (Orbit.Body.V + Speed).Relative(frame.Origin.V);
+    // Keep the frozen workload fixed for the before/after comparison.
+    // In advancing tests a craft follows a local circular orbit. Return the
+    // local answer directly, without subtracting two interstellar positions.
+    Vector Read(ReferenceFrame frame, bool velocity) {
+        var parent = Orbit.Body;
+        if (!Clock.Moving) return velocity ? (parent.V + Speed).Relative(frame.Origin.V)
+            : (parent.P + Offset).Relative(frame.Origin.P);
+        var start = Offset;
+        bool outer = parent.Name == "Efil";
+        // Efil has a 450 km radius and 72 km atmosphere in the release.
+        double radius = outer ? 550000 : Math.Sqrt(start.x*start.x + start.y*start.y);
+        double speed = Math.Sqrt(parent.GravitationalParameter / radius);
+        double angle = Math.Atan2(start.y, start.x) + speed / radius * Clock.Time;
+        var (s, c) = Math.SinCos(angle);
+        var (si, ci) = Math.SinCos(outer || index == 3 ? Math.PI/6 : 0);
+        var local = velocity ? new Vec(-speed*s, speed*c*ci, speed*c*si)
+            : new Vec(radius*c, radius*s*ci, radius*s*si);
+        if (parent == frame.Origin) return new(local.x, local.z, local.y);
+        if (velocity && SpaceCenter.Fault == "reflect") local = local with { z = -local.z };
+        return velocity ? (parent.V + local).Relative(frame.Origin.V)
+            : (parent.P + local).Relative(frame.Origin.P);
+    }
+    [KRPCMethod] public Vector Position(ReferenceFrame frame) => Read(frame, false);
+    [KRPCMethod] public Vector Velocity(ReferenceFrame frame) => Read(frame, true);
 }

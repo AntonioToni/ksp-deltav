@@ -14,8 +14,11 @@ groups. The game caps stay at 10 detailed or coherent and 50 background.
 | [390 pixels](combined-compact.png) and [320 pixels](combined-narrow.png) | Group controls, paging and keyboard focus with a long profile name. |
 | [Unsupported epoch](unverified.png) and [320 pixels](unverified-epoch-compact.png) | Connection closed before vessel enumeration. The public field, difference and next action survive until reset. |
 | [Inconsistent period](unverified-distance-compact.png) | Changing only the semimajor axis by a factor of ten leaves a conflicting measured period. |
+| [Incomplete pair](unverified-partial-compact.png) | One wormhole is missing. Both reviewed counts and the missing ID are shown. |
 | [Anonymous alias](unverified-alias-compact.png) | The report omits the unknown string and identifies the missing reviewed body. |
+| [Moving Efil orbiter](combined-orbit.png) | A 100 km, 30° local orbit compared with a separately translated root-frame measurement. |
 | [Coherent timing](combined-performance.png) | Per-phase timing, peak concurrency, age and availability with one selected craft and advancing time. |
+| [Spatial uncertainty](combined-withheld.png) | A forced 0.24 s bracket exceeds the spatial cap even below the one-second limit. |
 
 ## Stock and failure controls
 

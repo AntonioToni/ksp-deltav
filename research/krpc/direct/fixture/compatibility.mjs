@@ -28,7 +28,25 @@ async function check(protocol, fault) {
     await expect(at('source')).toHaveText('Synthetic fixture')
     await at('version').selectOption(String(protocol))
     await connect()
-    if (fault) {
+    if (fault === 'label') {
+      await expect(at('state')).toHaveText('Connected · idle', { timeout: 35000 })
+      await at('count').click()
+      await expect(at('vessels')).toContainText('<b>private-label</b>')
+      await expect(at('vessels').locator('b')).toHaveCount(0)
+      await at('mode').selectOption('analysis')
+      await at('size').fill('1')
+      await at('run').click()
+      await expect(at('orbits')).toContainText('<b>private-label</b>')
+      await expect(at('orbits').locator('b')).toHaveCount(0)
+      await at('stop').click()
+      await at('copy').click()
+      await expect(at('copied')).toHaveText('Aggregate copied')
+      expect(await page.evaluate(() => navigator.clipboard.readText())).not.toMatch(/private|Twin|<b>|test-/)
+      await at('disconnect').click()
+      await expect(at('vessels')).toBeEmpty()
+      await expect(at('orbits')).toBeEmpty()
+      await expect.poll(() => page.workers().length).toBe(0)
+    } else if (fault) {
       await expect(at('compatibility')).toBeVisible({ timeout: 35000 })
       await expect.poll(() => page.workers().length).toBe(0)
       await expect(at('controls')).toBeHidden()
@@ -36,8 +54,10 @@ async function check(protocol, fault) {
       await expect(at('clock')).toBeEmpty()
       await expect(at('vessels')).toBeEmpty()
       await expect(at('stats')).toBeEmpty()
-      await expect(at('failureSummary')).toContainText('expected 65 · observed 65')
+      await expect(at('failureSummary')).toContainText(fault === 'partial'
+        ? 'expected 63 or 65 · observed 64' : 'expected 65 · observed 65')
       await expect(at('failureSummary')).toContainText({
+        partial: 'Missing ID · kcalbeloh:wh3141b',
         epoch: 'Unavailable reference', distance: 'Orbital period', alias: 'Unrecognized or duplicate object #',
       }[fault])
       await at('copyFailure').focus()
@@ -52,7 +72,7 @@ async function check(protocol, fault) {
       if (fault === 'epoch') await capture('unverified')
       await page.setViewportSize({ width: 320, height: 760 })
       await capture('unverified-' + fault + '-compact')
-      if (fault === 'alias') {
+      if (fault === 'alias' || fault === 'partial') {
         await at('clearFailure').click()
         await expect(at('connect')).toBeFocused()
       } else if (fault === 'distance') {
@@ -108,7 +128,7 @@ async function check(protocol, fault) {
 try {
   await app.ready
   for (const protocol of [3, 2]) {
-    for (const fault of ['epoch', 'distance', 'alias', '']) await check(protocol, fault)
+    for (const fault of ['epoch', 'distance', 'alias', 'partial', 'label', '']) await check(protocol, fault)
   }
 } finally {
   await stop(app)

@@ -1,7 +1,7 @@
 import { compatibilityReport } from './compatibility'
 import { profileFor, profileLabel, recognizeProfile } from '../../../src/telemetry/krpc/profiles'
 import { createTelemetry } from '../../../src/telemetry/session'
-import type { ConnectionLoss, Inventory } from '../../../src/telemetry/provider'
+import type { ConnectionLoss, Inventory, Rejection } from '../../../src/telemetry/provider'
 import { createDirectProvider } from '../../../src/telemetry/krpc/provider'
 import { fixtureSocket, gameSocket } from '../../../src/telemetry/krpc/policy'
 import { createSchedule } from '../../../src/telemetry/schedule'
@@ -232,7 +232,12 @@ function clear(keepReport: boolean) {
   })
 }
 
-function unavailable(reason: string) {
+function unavailable({ status, report }: { status: string; report?: Rejection }) {
+  const reason = report?.reason ?? status
+  if (report && reason === 'skew' && report.utS - report.fromUT <= 1) {
+    return 'Rejected · temporal skew. The ' + (report.utS - report.fromUT).toFixed(4)
+      + ' s bracket exceeds the spatial uncertainty limit. Data withheld. Return to 1× or reduce the group.'
+  }
   if (reason === 'skew') return 'Rejected · temporal skew. Game time advanced too far for this read. Data withheld. Return to 1×.'
   if (reason === 'duration') return 'Rejected · processing budget exceeded. Reduce the group.'
   if (reason === 'stale') return 'Stale · expired after 3 s. Waiting for fresh data.'
@@ -262,7 +267,7 @@ function render() {
   }
   if (map.status !== 'fresh') {
     write('markers', '')
-    write('mapAge', unavailable(map.status === 'rejected' ? map.report.reason : map.status))
+    write('mapAge', unavailable(map))
     element('mapAge').dataset.warning = String(map.status !== 'waiting')
     mapped = -1
   } else {
@@ -290,7 +295,7 @@ function render() {
   write('purpose', mode.value === 'analysis' ? 'Coherent analysis' : mode.value === 'mixed' ? 'Detailed selection' : mode.selectedOptions[0]!.text)
   element('quality').dataset.warning = String(reading.status !== 'fresh')
   if (reading.status !== 'fresh') {
-    write('quality', unavailable(reading.status === 'rejected' ? reading.report.reason : reading.status))
+    write('quality', unavailable(reading))
     return
   }
   write('quality', mode.value === 'analysis' ? 'Fresh · coherent' : 'Fresh')

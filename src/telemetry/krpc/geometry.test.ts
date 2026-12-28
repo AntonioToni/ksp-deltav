@@ -49,6 +49,22 @@ describe('kRPC conversion boundary', () => {
     }
   })
 
+  it('rejects subsecond uncertainty near Onrefni even for a correct signed periapsis state', () => {
+    // Release orbit, Ω = −90°, ω = 0°, M0 = 1 rad. At periapsis r
+    // points along −Y and velocity has positive X and Z components.
+    const a = 19_560_000_000, e = .0462, i = 2.6742 * Math.PI / 180, mu = 7.8641018344e20
+    const orbit = bodyOrbit([a, e, i, -Math.PI / 2, 0, 1, 0], mu)
+    const time = -Math.sqrt(a ** 3 / mu)
+    const speed = Math.sqrt(mu * (1 + e) / (a * (1 - e)))
+    const center = { id: 'kcalbeloh', positionM: { ...zero, x: 2.718e13 }, velocityMps: { ...zero, y: 208 } }
+    const observed = { id: 'onrefni', positionM: { ...center.positionM, y: -a * (1 - e) },
+      velocityMps: { x: speed * Math.cos(i), y: 208, z: speed * Math.sin(i) } }
+    const measure = (span: number) => compareBody(observed, center, orbit, mu, time - span / 2, span)
+    expect(measure(0).velocityMps).toBeLessThan(1e-6)
+    expect(measure(.22).limitM).toBeCloseTo(100 + (speed + 208) * .22)
+    expect(() => measure(.24)).toThrow('skew')
+  })
+
   it('detects cancellation and velocity reflections at a distant parent without loosening the metre caps', () => {
     const distant = { ...parent, positionM: { x: 2.718e14, y: -2.718e14, z: 2.718e14 } }
     const local = { id: 'craft', positionM: { x: 10000.125, y: -4.25, z: .01 }, velocityMps: { x: 10, y: -16, z: 125 } }

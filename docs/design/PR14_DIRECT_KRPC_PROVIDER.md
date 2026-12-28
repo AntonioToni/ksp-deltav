@@ -652,7 +652,11 @@ a non-null double result. The [0.8.0](https://github.com/krpc/krpc/tree/v0.8.0/s
 and [0.9.0](https://github.com/krpc/krpc/tree/v0.9.0/service/SpaceCenter/src/Services)
 implementations return InternalOrbit.period and InternalBody.rotationPeriod.
 They check explicit overrides and Kerbin day length that static shapes
-alone cannot verify. No vessel-period or rotation calls during observations.
+alone cannot verify. The wire guard accepts the rotation getter only
+once on the Kerbin handle from the body dictionary. It requires one
+period from each of B−1 distinct body orbits. Duplicate receivers,
+missing measurements and either getter after verification are rejected.
+No vessel-period or rotation calls during observations.
 
 ## Identity and spatial checks
 
@@ -748,6 +752,13 @@ tolerances, including parent motion, even though the model uses the midpoint.
   ≥100 m/s. Any failed vector comparison withholds the batch. These
   limits reject uncertain comparisons and cannot establish navigation
   accuracy. Paused measurements should be compared first.
+- **Subsecond withholding is possible at 1×.** For example, Onrefni's
+  a = 19,560,000,000 m, e = 0.0462 and Kcalbeloh GM ≈ 7.8641 × 10²⁰
+  m³/s² imply about 210 km/s at periapsis. Even before including parent
+  motion, (50,000 − 100) / 209,999.78 ≈ 0.2376 game seconds. A measured
+  0.24 s bracket already exceeds the spatial cap. Return to 1×, reduce
+  the group or compare a paused control if the listener keeps servicing
+  reads. Stop escalation if withholding persists. Do not widen the limit.
 
 ## Verified release files
 
