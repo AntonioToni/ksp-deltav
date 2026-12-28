@@ -4,6 +4,7 @@ import { fixtureLimits, gameLimits, clientName, InvalidTelemetry, requireTelemet
 import { sharedNow, transit } from '../../../src/telemetry/krpc/timing'
 import { BatchCancelled, GroupUnavailable, type ConnectionLoss } from '../../../src/telemetry/provider'
 import type { Reply, Request } from '../../../src/telemetry/krpc/provider'
+import { checkMeasurement } from '../../../src/telemetry/krpc/measurement'
 import { discover, observe } from './flight'
 import { guardWorkerSocket } from './wire'
 
@@ -12,6 +13,7 @@ export function startWorker(protocol: 2 | 3, connect: Connect) {
   const reply = (data: Reply) => self.postMessage(data)
   let connection: Connection | undefined
   let catalog: Awaited<ReturnType<typeof discover>> | undefined
+  let generation = 0
   let previous: number | undefined
   let closing = false
   let busy = false
@@ -61,11 +63,14 @@ export function startWorker(protocol: 2 | 3, connect: Connect) {
       } else {
         requireTelemetry(connection && catalog && data.kind === 'observe'
           && (data.ids === null || Array.isArray(data.ids)))
-        const mode = data.mode ?? 'detailed'
-        requireTelemetry(Object.hasOwn(limits, mode) && (!data.ids || data.ids.length <= limits[mode]), 'inventory')
-        socket.beginBatch(mode, data.ids?.length ?? null)
-        const sample = await observe(connection, catalog, data.ids, previous, mode, () => cancelled || closing,
-          socket.peak, transit(data.sentAt), socket.decoded)
+        const request = data.intent
+        requireTelemetry(request && request.generation > generation && request.mode === data.mode && request.ids === data.ids)
+        generation = request.generation
+        socket.beginBatch(catalog.inventory, request)
+        const sample = await observe(connection, catalog, request.ids, previous, request.mode, () => cancelled || closing,
+          socket.peak, transit(data.sentAt), socket.decoded, request)
+        socket.complete()
+        checkMeasurement(catalog.inventory, request, sample)
         previous = sample.utS
         if (!closing) reply({ kind: 'sample', sample, sentAt: sharedNow() })
       }
@@ -76,6 +81,8 @@ export function startWorker(protocol: 2 | 3, connect: Connect) {
         return
       }
       if (error instanceof GroupUnavailable) {
+        if (data.kind !== 'observe' || !data.intent || !catalog) return fail('invalid')
+        try { checkMeasurement(catalog.inventory, data.intent, error.report) } catch { return fail('invalid') }
         previous = error.report.utS
         if (!closing) reply({ kind: 'rejected', sentAt: sharedNow(), report: { ...error.report, peak: socket.peak() } })
         return

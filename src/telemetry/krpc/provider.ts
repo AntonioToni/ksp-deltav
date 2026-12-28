@@ -1,9 +1,10 @@
+import { intent, type Intent } from './scope'
 import { sharedNow, transit } from './timing'
 import type { CompatibilityIssue } from './profiles'
 import { BatchCancelled, GroupUnavailable, type Rejection, type MapObservation, type GroupMode, type ObservationLimits, type ConnectionLoss, type ConnectionPhase, type Inventory, type Observation, type TelemetryProvider } from '../provider'
 import { fixtureLimits, gameLimits, checkTarget, fixtureSocket, gameSocket } from './policy'
 
-export type Request = { kind: 'open'; fixture: boolean; protocol: 2 | 3; expectedSystemId?: string } | { kind: 'close' | 'cancel' } | { kind: 'observe'; sentAt: number; mode?: GroupMode; ids: readonly string[] | null }
+export type Request = { kind: 'open'; fixture: boolean; protocol: 2 | 3; expectedSystemId?: string } | { kind: 'close' | 'cancel' } | { kind: 'observe'; sentAt: number; intent?: Intent; mode?: GroupMode; ids: readonly string[] | null }
 export type Reply = { kind: 'progress'; phase: ConnectionPhase } | { kind: 'inventory'; inventory: Inventory }
   | { kind: 'cancelled' } | { kind: 'sample'; sample: Observation | MapObservation; sentAt?: number }
   | { kind: 'rejected'; report: Rejection; sentAt?: number } | { kind: 'failure'; reason: ConnectionLoss; issue?: CompatibilityIssue } | { kind: 'closed' }
@@ -29,6 +30,8 @@ export function createDirectProvider(fixture = false, overrides: Partial<Observa
   let loss: ((reason: ConnectionLoss) => void) | undefined
   let opening: Pending<Inventory> | undefined
   let reading: Pending<Observation | MapObservation> | undefined
+  let connected: Inventory | undefined
+  let generation = 0
   let known: Set<string> | undefined
 
   function disconnect() {
@@ -36,6 +39,7 @@ export function createDirectProvider(fixture = false, overrides: Partial<Observa
     const old = worker
     worker = undefined
     known = undefined
+    connected = undefined
     loss = undefined
     opening?.reject(new Error('Stopped'))
     reading?.reject(new Error('Stopped'))
@@ -69,12 +73,14 @@ export function createDirectProvider(fixture = false, overrides: Partial<Observa
     timer = setTimeout(() => fail('timeout'), ms)
   }
 
-  async function request(ids: readonly string[] | null, mode: GroupMode) {
+  async function request(ids: readonly string[] | null, mode: GroupMode, explicit?: Intent) {
     if (!worker || !known || reading || !Object.hasOwn(limits, mode) || ids !== null && (ids.length > limits[mode]
       || new Set(ids).size !== ids.length || ids.some(id => !known!.has(id)))) throw new Error('Unavailable selection')
     const pending = new Promise<Observation | MapObservation>((resolve, reject) => { reading = { resolve, reject } })
     deadline(6000)
-    worker.postMessage({ kind: 'observe', ids, mode, sentAt: sharedNow() } satisfies Request)
+    const read = explicit ?? (connected?.configuration ? intent(connected, ++generation, mode, ids) : undefined)
+    if (read) generation = read.generation
+    worker.postMessage({ kind: 'observe', ids, mode, ...(read && { intent: read }), sentAt: sharedNow() } satisfies Request)
     return pending
   }
 
@@ -86,6 +92,7 @@ export function createDirectProvider(fixture = false, overrides: Partial<Observa
 
   return {
     whenClosed: () => closing,
+    observeIntent: read => request(read.ids, read.mode, read),
     observeBatch: (mode, ids) => request(ids, mode),
     cancelBatch: () => { if (reading) worker?.postMessage({ kind: 'cancel' } satisfies Request) },
     id: protocol === 2 ? 'krpc-0.8.0' : 'krpc-0.9.0', source: fixture ? 'synthetic' : 'game', disconnect, observeGroup,
@@ -116,6 +123,7 @@ export function createDirectProvider(fixture = false, overrides: Partial<Observa
           progress?.(data.phase)
         } else if (data.kind === 'inventory' && opening) {
           clearTimeout(timer)
+          connected = data.inventory
           known = new Set(data.inventory.vessels.map(v => v.id))
           opening.resolve({ ...data.inventory, capabilities: {
             ...data.inventory.capabilities, limits, maxVessels: limits.detailed,

@@ -1,5 +1,5 @@
 import type { GroupMode, Inventory, ObservationLimits } from '../provider'
-import { batchBudget, gameLimits, requireTelemetry } from './policy'
+import { batchBudget, gameLimits, requireTelemetry } from './policy.ts'
 
 export type Scope = { readonly kind: 'full' | 'scoped' | 'validation'; readonly targets: readonly string[] }
 export const full: Scope = Object.freeze({ kind: 'full', targets: Object.freeze([]) })

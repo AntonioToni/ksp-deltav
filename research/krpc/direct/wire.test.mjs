@@ -131,3 +131,30 @@ for (const protocol of [2, 3]) {
     assert.throws(() => checkValue('Vessel_get_Packed', Uint8Array.of(1, 0), protocol), /protocol/)
   })
 }
+
+test('scoped allowance binds body and vessel receivers on both protocols without counting caller hints', async () => {
+  const { permittedReads } = await import('./wire.ts')
+  const { resolveScope, intent } = await import('../../../src/telemetry/krpc/scope.ts')
+  const bodies = [{ name: 'Sun', id: 'sun', parentId: null }, { name: 'Mun', id: 'm', parentId: 'sun' },
+    { name: 'Onrefni', id: 'o', parentId: 'sun' }]
+  const i = { bodies, vessels: [{ id: 'ship', parentId: 'm' }], configuration: { revision: 'new' } }
+  for (const protocol of [2,3]) {
+    const id = n => handleId((protocol === 3 ? new BinaryWriter().uint32(8) : new BinaryWriter()).uint64(n).finish(), protocol)
+    const allowance = read => permittedReads(i, resolveScope(i, { ...read, calls: 9999, bodyCount: 123 }),
+      new Map(bodies.map((b, n) => [b.name, id(n + 1)])), [id(4)])
+    const batch = allowance(intent(i, 1, 'analysis', ['ship'], { kind: 'scoped', targets: [] }))
+    assert.throws(() => batch.consume('CelestialBody_Position', id(3)), /protocol/)
+    assert.throws(() => batch.consume('Vessel_Velocity', id(5)), /protocol/)
+    batch.consume('CelestialBody_Velocity', id(2))
+    assert.throws(() => batch.consume('CelestialBody_Velocity', id(2)), /protocol/)
+    const clock = allowance(intent(i, 2, 'detailed', null))
+    assert.throws(() => clock.consume('CelestialBody_Position', id(1)), /protocol/)
+    assert.throws(() => clock.consume('Vessel_get_Name', id(4)), /protocol/)
+    for (const name of ['get_GameScene', 'get_GameStateLoads', 'get_UT']) {
+      clock.consume(name)
+      clock.consume(name)
+    }
+    clock.consume('get_Paused')
+    assert.ok(clock.empty())
+  }
+})

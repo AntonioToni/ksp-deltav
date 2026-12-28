@@ -11,6 +11,7 @@ function fixture(now?: () => number) {
   }
   const owner = {
     observe: () => work('primary'),
+    observeValidation: () => work('check'),
     observeBackground: () => work('map'),
     cancelPending: vi.fn(),
   }
@@ -22,6 +23,28 @@ function fixture(now?: () => number) {
 describe('completion-based telemetry scheduling', () => {
   beforeEach(() => { vi.useFakeTimers() })
   afterEach(() => { vi.useRealTimers() })
+
+  it('checks one relevant region after primary, skips catch-up, drains cancelled checks', async () => {
+    const { schedule, finish, owner, calls } = fixture()
+    schedule.start({ ...config, validation: true })
+    await vi.advanceTimersByTimeAsync(1)
+    finish()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(calls).toEqual(['primary', 'check'])
+    schedule.start({ ...config, validation: true, primary: false, background: false })
+    expect(owner.cancelPending).toHaveBeenCalledOnce()
+    await vi.advanceTimersByTimeAsync(70000)
+    expect(calls).toHaveLength(2)
+    finish()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(calls).toHaveLength(3)
+    finish()
+    await vi.advanceTimersByTimeAsync(29999)
+    expect(calls).toHaveLength(3)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(calls).toHaveLength(4)
+    schedule.stop()
+  })
 
   it('reports lateness from the chosen due time without shortening the next delay', async () => {
     let ms = 100

@@ -1,3 +1,4 @@
+import { resolveScope, type Intent } from '../../../src/telemetry/krpc/scope.ts'
 import { fromBinary } from '@bufbuild/protobuf'
 import { BinaryReader, BinaryWriter } from '@bufbuild/protobuf/wire'
 // Envelopes and collections have identical field numbers on both protocols.
@@ -5,10 +6,10 @@ import { MessageSchema } from '../node_modules/@krpc-org/krpc/src/schema/krpc_pb
 import { argumentClass, expectedResult, objectResult, preflightEnvelope, validateServices } from './services.ts'
 import { profiles } from '../../../src/telemetry/krpc/profiles.ts'
 import {
-  batchBudget, discoveryBudget, discoveryCeiling, discoveryPrefix, fixtureLimits, gameLimits, inventoryLimits, maxInFlight,
+  discoveryBudget, discoveryCeiling, discoveryPrefix, fixtureLimits, gameLimits, inventoryLimits, maxInFlight,
   InvalidTelemetry, checkRead, checkTarget, clientName, requireTelemetry, stockBodyCount,
 } from '../../../src/telemetry/krpc/policy.ts'
-import type { ConnectionLoss, ConnectionPhase, GroupMode } from '../../../src/telemetry/provider'
+import type { ConnectionLoss, ConnectionPhase, Inventory } from '../../../src/telemetry/provider'
 
 // Protocol 2 carries a bare uint64. Protocol 3 sends Object { id }
 // for exact declared classes. None of our reads accepts derived objects.
@@ -97,6 +98,9 @@ export function guardProtocol(progress: (phase: ConnectionPhase) => void, protoc
   let kerbin: bigint | undefined
   let measuredDay = false
   const periods = new Set<bigint>()
+  const bodyHandles = new Map<string, bigint>()
+  const vesselHandles: bigint[] = []
+  let allowance: ReturnType<typeof permittedReads> | undefined
   let batching = false
   let stopped = false
   let peak = 0
@@ -123,6 +127,8 @@ export function guardProtocol(progress: (phase: ConnectionPhase) => void, protoc
       const vessel = name === 'get_Vessels'
       const n = checkInventory(value, vessel, (item, key) => {
         const id = register(item, vessel ? 'Vessel' : 'CelestialBody')
+        if (vessel) vesselHandles.push(id)
+        else bodyHandles.set(key!, id)
         if (key === 'Kerbin') kerbin = id
         return id
       })
@@ -177,6 +183,7 @@ export function guardProtocol(progress: (phase: ConnectionPhase) => void, protoc
         periods.add(object)
       }
     })
+    if (batching) allowance!.consume(call.procedure, call.arguments.length ? handleId(call.arguments[0]!.value, protocol) : undefined)
     outstanding.set(id, call.procedure)
     peak = Math.max(peak, outstanding.size)
     calls++
@@ -218,17 +225,20 @@ export function guardProtocol(progress: (phase: ConnectionPhase) => void, protoc
     verified = true
     ceiling = calls + 1
   }
-  function beginBatch(mode: GroupMode, count: number | null) {
+  function beginBatch(catalog: Inventory, request: Intent) {
     requireTelemetry(!stopped && verified && vesselCount !== undefined && (batching || calls === ceiling)
-      && !outstanding.size && Object.hasOwn(limits, mode)
-      && (count === null ? mode === 'detailed' : Number.isSafeInteger(count) && count >= (mode === 'detailed' ? 0 : 1)
-        && count <= Math.min(vesselCount, limits[mode])), 'protocol')
+      && !outstanding.size && catalog.vessels.length === vesselCount && catalog.bodies.length === bodyCount, 'protocol')
+    const scope = resolveScope(catalog, request, limits)
+    allowance = permittedReads(catalog, scope, bodyHandles, vesselHandles)
     batching = true
     handles = new Map() // retain discovery identities, discard transient orbits and frames
-    ceiling = calls + batchBudget(bodyCount, mode === 'background', count)
+    ceiling = calls + scope.calls
     peak = decodeMs = 0
   }
-  return { send, receive, decoded: () => decodeMs, count: () => calls, permitInventory, beginBatch, peak: () => peak, stop: () => { stopped = true } }
+  function complete() {
+    requireTelemetry(!outstanding.size && calls === ceiling && allowance?.empty(), 'protocol')
+  }
+  return { complete, send, receive, decoded: () => decodeMs, count: () => calls, permitInventory, beginBatch, peak: () => peak, stop: () => { stopped = true } }
 }
 
 // Dedicated worker only. The official SDK creates its own native WebSocket
@@ -259,5 +269,61 @@ export function guardWorkerSocket(fixture: boolean, protocol: 2 | 3, progress: (
       super.send(data)
     }
   }
-  return { decoded: guard.decoded, count: guard.count, permitInventory: guard.permitInventory, stop: guard.stop, beginBatch: guard.beginBatch, peak: guard.peak, close: () => closeSocket?.() }
+  return { complete: guard.complete, decoded: guard.decoded, count: guard.count, permitInventory: guard.permitInventory, stop: guard.stop, beginBatch: guard.beginBatch, peak: guard.peak, close: () => closeSocket?.() }
+}
+
+// A multiset, since independent calls may share a wave. Check each body
+// and craft receiver against the original wire inventory before sending.
+// Orbit/frame handles are transient and remain subject to class checks.
+export function permittedReads(inventory: Inventory, scope: ReturnType<typeof resolveScope>,
+  bodies: ReadonlyMap<string, bigint>, vessels: readonly bigint[]) {
+  const remaining = new Map<string, number>()
+  const add = (name: string, n: number, receiver?: bigint) => {
+    if (!n) return
+    const key = name + (receiver ?? '')
+    remaining.set(key, (remaining.get(key) ?? 0) + n)
+  }
+  add('get_GameScene', 2)
+  add('get_GameStateLoads', 2)
+  add('get_Paused', 1)
+  add('get_UT', 2)
+  const frame = 'CelestialBody_get_NonRotatingReferenceFrame'
+  const background = scope.purpose === 'background'
+  if (scope.measured.length) {
+    for (const body of scope.measured) {
+      const id = bodies.get(body.name)
+      requireTelemetry(id, 'protocol')
+      add('CelestialBody_Position', 1, id)
+      add('CelestialBody_Velocity', 1, id)
+      if (!body.parentId) add(frame, 1, id)
+    }
+    const n = scope.indices.length
+    add('Orbit_static_ReferencePlaneDirection', 2 + (background ? 0 : n))
+    add('Orbit_static_ReferencePlaneNormal', 2 + (background ? 0 : n))
+    add('Orbit_get_Body', n * (background ? 1 : 2))
+    for (const index of scope.indices) {
+      const id = vessels[index]
+      requireTelemetry(id, 'protocol')
+      add('Vessel_get_Name', background ? 1 : 2, id)
+      add('Vessel_get_Orbit', background ? 1 : 2, id)
+      add('Vessel_Position', background ? 1 : 2, id)
+      if (background) continue
+      add('Vessel_Velocity', 2, id)
+      for (const field of ['Loaded', 'Packed', 'Situation']) add('Vessel_get_' + field, 2, id)
+      const parent = scope.measured.find(b => b.id === inventory.vessels[index]!.parentId)
+      requireTelemetry(parent && bodies.has(parent.name), 'protocol')
+      add(frame, 1, bodies.get(parent.name))
+    }
+  }
+  requireTelemetry([...remaining.values()].reduce((a,b) => a + b, 0) === scope.calls, 'protocol')
+  return {
+    empty: () => !remaining.size,
+    consume(name: string, receiver?: bigint) {
+      const key = /^(Vessel|CelestialBody)_/.test(name) ? name + receiver : name
+      const n = remaining.get(key)
+      requireTelemetry(n, 'protocol')
+      if (n === 1) remaining.delete(key)
+      else remaining.set(key, n - 1)
+    },
+  }
 }

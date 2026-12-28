@@ -1,3 +1,5 @@
+import { evidence } from '../../../src/telemetry/krpc/measurement'
+import { resolveScope, type Intent } from '../../../src/telemetry/krpc/scope'
 import { matchIdentities, verifySystem } from '../../../src/telemetry/krpc/systems'
 import { IncompatibleSystem, type CompatibilityIssue } from '../../../src/telemetry/krpc/profiles'
 import type { Body, Connection, Frame, Vessel } from './client'
@@ -199,7 +201,7 @@ async function background(catalog: Catalog, ids: readonly string[], checkpoint: 
   }), checkpoint))
 }
 
-async function spatial(c: Connection, catalog: Catalog, ids: readonly string[], checkpoint: () => void, measure: Measure) {
+async function spatial(c: Connection, catalog: Catalog, measured: BodyRows, ids: readonly string[], checkpoint: () => void, measure: Measure) {
   const { frame, basis } = catalog
   const transform = projection(basis)
   // The graph is fixed, so its independent position/velocity pairs can
@@ -207,7 +209,7 @@ async function spatial(c: Connection, catalog: Catalog, ids: readonly string[], 
   // separately. Checkpoints apply to the whole wave, including the pairs.
   const bodies: Motion[] = []
   async function readBodies(free: number) {
-    const rows = catalog.bodies.slice(bodies.length, bodies.length + Math.floor(free / 2))
+    const rows = measured.slice(bodies.length, bodies.length + Math.floor(free / 2))
     if (rows.length) bodies.push(...await measure('bodies', () => Promise.all(
       rows.map(row => motion(row.body.id, row.handle, frame, transform)))))
   }
@@ -242,7 +244,7 @@ async function spatial(c: Connection, catalog: Catalog, ids: readonly string[], 
     const state = { parentId: parent.body.id, loaded: row.loaded!, packed: row.packed!, situation: row.situation! }
     return { common: { ...common, state }, local, parent: parent.body }
   }, checkpoint, withBodies('vessels'))
-  while (bodies.length < catalog.bodies.length) {
+  while (bodies.length < measured.length) {
     checkpoint()
     await readBodies(maxInFlight)
   }
@@ -263,11 +265,11 @@ async function spatial(c: Connection, catalog: Catalog, ids: readonly string[], 
     },
     check(start: number, span: number) {
       requireTelemetry(span <= 1, 'skew')
-      const residuals = catalog.bodies.flatMap(({ body }, i) => {
+      const residuals = measured.flatMap(({ body }, i) => {
         if (!body.orbit) return []
         const index = bodies.findIndex(b => b.id === body.parentId)
         return [compareBody(bodies[i]!, bodies[index]!, body.orbit,
-          catalog.bodies[index]!.body.gravitationalParameter!, start, span)]
+          measured[index]!.body.gravitationalParameter!, start, span)]
       })
       for (const { common, parent, local } of pairs) {
         residuals.push(compareVessel(common, bodies.find(b => b.id === parent.id)!, local, parent.gravitationalParameter!, span))
@@ -279,13 +281,15 @@ async function spatial(c: Connection, catalog: Catalog, ids: readonly string[], 
 
 export async function observe(c: Connection, catalog: Catalog, ids: readonly string[] | null, previous?: number,
   mode: GroupMode = 'detailed', cancelled = () => false, peak?: () => number,
-  dispatch?: number, decoded?: () => number): Promise<Observation | MapObservation> {
+  dispatch?: number, decoded?: () => number, request?: Intent): Promise<Observation | MapObservation> {
   const started = performance.now()
   const sent = catalog.calls()
   const { inventory, loads, frame, basis, root } = catalog
   const limits = inventory.capabilities?.limits ?? gameLimits
   requireTelemetry(Object.hasOwn(limits, mode) && (mode === 'detailed' || ids?.length) && (!ids || ids.length <= limits[mode]
     && new Set(ids).size === ids.length), 'inventory')
+  const scope = request && resolveScope(inventory, request, limits)
+  const measured = scope ? scope.measured.map(body => catalog.bodies.find(r => r.body.id === body.id)!) : catalog.bodies
   const timings: Timings = { dispatch }
   let latest = previous
   function active() {
@@ -322,7 +326,7 @@ export async function observe(c: Connection, catalog: Catalog, ids: readonly str
     sameAxes(basis, await measure('axes', () => axes(c, frame)))
     try {
       if (mode === 'background') markers = await background(catalog, ids, checkpoint, measure)
-      else batch = await spatial(c, catalog, ids, checkpoint, measure)
+      else batch = await spatial(c, catalog, measured, ids, checkpoint, measure)
     } catch (error) {
       if (error !== interrupted) throw error
     }
@@ -336,7 +340,8 @@ export async function observe(c: Connection, catalog: Catalog, ids: readonly str
   latest = utS
   await measure('flight', () => checkFlight(c, loads))
   active()
-  const clock = { sessionId: inventory.sessionId, systemId: inventory.systemId, paused, fromUT, utS }
+  const clock = { sessionId: inventory.sessionId, systemId: inventory.systemId, paused, fromUT, utS,
+    measurement: request && scope ? evidence(request, scope, fromUT, utS) : undefined }
   const validating = performance.now()
   const stats = () => ({
     peak: peak?.(), calls: catalog.calls() - sent, durationMs: performance.now() - started,

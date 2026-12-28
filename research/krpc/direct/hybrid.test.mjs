@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 import { profiles, releaseBodies, target } from './fixture/release.mjs'
 
-const { outputFiles } = await build({ stdin: { contents: ['model', 'systems', 'scope']
+const { outputFiles } = await build({ stdin: { contents: ['model', 'systems', 'scope', 'measurement', 'geometry', '../session']
   .map(name => 'export * from "../../src/telemetry/krpc/' + name + '"').join('\n'), resolveDir: process.cwd() },
   format: 'esm', bundle: true, write: false })
-const { createModel, verifySystem, intent, resolveScope } =
+const { createModel, verifySystem, intent, resolveScope, createTelemetry, evidence, checkMeasurement, compareBody, compareVessel } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 function catalog(systemId = target) {
@@ -89,4 +89,85 @@ test('scope is closed over actual parents, sorted by verified inventory, indepen
   for (const change of [{ revision: 'old' }, { sessionId: 'old' }, { generation: 0 }, { systemId: 'stock' }]) {
     assert.throws(() => resolveScope(i, { ...intent(i, 1, 'analysis', ['v0']), ...change }))
   }
+})
+
+// Structural boundary tests only. Independent vectors are supplied by Stock.dll.
+function packet(i, read) {
+  const scope = resolveScope(i, read)
+  const model = createModel(i)
+  const frame = model.at(100)
+  const bodies = scope.measured.map(b => {
+    const { velocityMps, positionM } = frame.relative(b.referenceId)
+    return { id: b.id, velocityMps, positionM }
+  })
+  const residuals = scope.measured.slice(1).map((b, n) => compareBody(bodies[n + 1], bodies.find(v => v.id === b.parentId),
+    b.orbit, i.bodies.find(p => p.id === b.parentId).gravitationalParameter, 100, 0))
+  const vessels = scope.indices.map(index => {
+    const { id, parentId } = i.vessels[index]
+    const parent = bodies.find(b => b.id === parentId)
+    const local = { positionM: { x: 600000, y: 0, z: 0 }, velocityMps: { x: 0, y: 800, z: 0 } }
+    const row = { id, state: { parentId, loaded: true, packed: false, situation: 'orbiting' }, parentFrame: local,
+      positionM: { ...parent.positionM, x: parent.positionM.x + 600000 },
+      velocityMps: { ...parent.velocityMps, y: parent.velocityMps.y + 800 } }
+    residuals.push(compareVessel(row, parent, local, i.bodies.find(b => b.id === parentId).gravitationalParameter, 0))
+    return row
+  })
+  return structuredClone({ fromUT: 100, utS: 100, paused: true, sessionId: i.sessionId, systemId: i.systemId,
+    kind: scope.purpose, measurement: evidence(read, scope, 100, 100),
+    positions: { bodies, vessels, vessel: vessels.length === 1 ? vessels[0] : undefined, frame: {
+      originBodyId: 'test-Sun', systemId: i.systemId, validation: 'diagnostic', basis: i.configuration.basis,
+      handedness: 'right', rotating: false, orientation: 'D, D × N, N' } },
+    diagnostics: { calls: scope.calls, durationMs: 42, peak: 12, residuals } })
+}
+
+test('worker and owner reject forged coherence and refuse stale or joined validation', async () => {
+  const i = { ...catalog(), capabilities: { bodyPosition: true, vesselPosition: true, velocity: true,
+    limits: { analysis: 10, background: 50, detailed: 10 } } }
+  const ids = ['v0','v2']
+  const request = intent(i, 1, 'analysis', ids, { kind: 'scoped', targets: ['stock:kerbin'] })
+  const valid = packet(i, request)
+  checkMeasurement(i, request, valid)
+  let ms = 0
+  const owner = mutate => createTelemetry({ id: 'test', source: 'game', connect: async () => i,
+    observeBatch: assert.fail, observeIntent: async read => {
+      const row = packet(i, read)
+      mutate?.(row)
+      return row
+    }, disconnect() {} }, target, 3000, () => ms)
+  for (const mutate of [
+    r => { r.utS++ }, r => { r.systemId = 'stock' }, r => { r.sessionId = 'old' },
+    r => { r.measurement.revision = 'old' }, r => { r.measurement.generation++ },
+    r => { r.kind = 'detailed' }, r => { r.measurement.source = 'calculated' }, r => { r.diagnostics.calls++ },
+    r => { r.positions.frame.basis.north[1] = -1 }, r => { r.positions.frame.originBodyId = 'test-Duna' },
+    r => r.positions.vessels.reverse(), r => r.positions.vessels.pop(), r => { r.positions.vessels[0].state.parentId = 'test-Kerbin' },
+    r => { r.positions.vessels[1].id = 'v0' }, r => { r.positions.bodies[1].source = 'calculated' },
+    r => { r.positions.bodies[1].velocityMps.y *= -1 }, r => r.positions.bodies.pop(),
+    r => r.positions.bodies.push(r.positions.bodies[0]), r => r.positions.bodies.reverse(),
+    r => { r.diagnostics.residuals[0].positionM += 1 }, r => { r.diagnostics.residuals[0].limitM += 1 },
+    r => { r.diagnostics.residuals.reverse() }, r => { r.positions.vessels[0].parentFrame.positionM.x += 1 },
+  ]) {
+    const row = structuredClone(valid)
+    mutate(row)
+    assert.throws(() => checkMeasurement(i, request, row))
+    const session = owner(mutate)
+    await session.connect()
+    assert.ok(session.selectVessels(ids, 'analysis', request.scope.targets))
+    await session.observe()
+    assert.equal(session.read().status, 'unavailable')
+  }
+  const session = owner()
+  await session.connect()
+  assert.ok(session.selectVessels(ids, 'analysis', request.scope.targets))
+  await session.observe()
+  const model = session.readAnalysis().session.model
+  assert.ok(session.setValidation(['stock:kerbin', 'stock:duna']))
+  ms += 2000
+  await session.observeValidation()
+  assert.equal(session.readValidation().observation.positions.bodies.length, 3)
+  ms += 1000
+  assert.equal(session.readAnalysis(), undefined)
+  assert.equal(session.readValidation().status, 'fresh')
+  session.disconnect()
+  assert.equal(model.active, false)
+  assert.equal(session.readValidation().status, 'disconnected')
 })

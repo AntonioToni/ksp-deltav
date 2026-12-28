@@ -1,3 +1,5 @@
+import type { Measurement } from './krpc/measurement'
+import type { Intent } from './krpc/scope'
 import type { OrbitalElements, Vector3 } from '../types/orbital'
 
 export type GroupMode = 'detailed' | 'analysis' | 'background'
@@ -22,6 +24,7 @@ export class BatchCancelled extends Error {
   }
 }
 export interface Rejection extends BatchStats {
+  readonly measurement?: Measurement
   readonly sessionId?: string
   readonly systemId?: string
   readonly reason: 'cancelled' | 'duration' | 'skew'
@@ -113,6 +116,7 @@ export interface Residual {
 
 /** One UT bracket and one provider frame for the whole batch. No implied planner axes. */
 interface Bracket {
+  readonly measurement?: Measurement
   readonly sessionId: string
   readonly systemId: string
   readonly fromUT: number
@@ -153,6 +157,7 @@ export interface TelemetryProvider {
   /** Empty list requests body positions alone. observe(null) reads the clock. */
   observeGroup?(vesselIds: readonly string[]): Promise<Observation>
   observeBatch?(mode: 'analysis' | 'background', vesselIds: readonly string[]): Promise<Observation | MapObservation>
+  observeIntent?(request: Intent): Promise<Observation | MapObservation>
   cancelBatch?(): void
   disconnect(): void
 }
