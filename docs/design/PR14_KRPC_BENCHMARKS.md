@@ -32,6 +32,40 @@ measurements are sensitive to event-loop and simulator scheduling.
 The measured timing improvement is specific to this workload. Changes
 in call count do not imply proportional changes in latency or game FPS.
 
+### Scoped groups at 1×
+
+The same selected craft ran on both sides, with 50 eligible in the
+Duna and historical groups and 30 at the Mun. Each cell below pools
+P2 and P3, four measured reads per protocol. Slashes within a cell
+separate the group sizes in the first column. The full side measured
+65 bodies every time. Each scoped bracket measured the verified
+ancestry of the selected craft and the requested targets, including Sun.
+
+| Group and selected craft | Scoped bodies | Full → scoped RPCs/read | Accepted out of 8 each, full → scoped | Largest scoped span (s) |
+| --- | ---: | --- | --- | ---: |
+| Duna coherent 1 / 3 / 5 / 10 | 3 | 161 / 199 / 237 / 332 → 37 / 75 / 113 / 208 | 2 / 3 / 3 / 0 → 8 / 8 / 8 / 8 | 0.34 |
+| Duna detailed 1 / 3 / 5 / 10 | 3 | 161 / 199 / 237 / 332 → 37 / 75 / 113 / 208 | 6 / 4 / 1 / 0 → 8 / 8 / 8 / 8 | 0.34 |
+| Efil then cross-region coherent 1 / 3 / 5 / 10 | 5 / 8 / 9 / 9 | 161 / 199 / 237 / 332 → 41 / 85 / 125 / 220 | 3 / 1 / 0 / 0 → 8 / 8 / 8 / 8 | 0.32 |
+| Mun coherent 3 / detailed 5 | 3 | 199 / 237 → 75 / 113 | 2 / 1 → 8 / 8 | 0.18 |
+
+Over these 56 runs the full strategy accepted 26/112 and scoped
+112/112. All 86 rejections were skew. Including warmups the fixture
+executed 32,230 calls in 167.16 s versus 15,250 in 145.21 s
+(192.8 vs 105.0 RPC/s). Peaks stayed at or below 16 in flight.
+The ten-craft comparison was **0/24 → 24/24**, including 0/8 → 8/8
+for the original advancing parent sequence (Efil, Kerbin, Minmus,
+then Mun, with Duna and Efil as cross-region targets). Keep this
+separate from the older 0/57 across different workload cells.
+
+Onrefni still participates in local system geometry and possible
+occlusion. Its fast motion no longer gates an unrelated measurement.
+Across accepted scoped fleet runs, maximum observed position and
+velocity residuals were 1,915.46 m and 0.289 m/s. Maximum dynamic
+limits were 7,764.87 m and 2.727 m/s. These are separate extrema.
+Each comparison used its own limit and bracket. No spatial cap was
+raised. A passed bracket does not establish a safe live radio link,
+in-game frame orientation or a sustainable Windows workload.
+
 ### Matched method
 
 The [runner](../../research/krpc/direct/fixture/paired.mjs) verifies every
