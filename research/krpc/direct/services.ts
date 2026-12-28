@@ -4,7 +4,8 @@ import { BinaryReader } from '@bufbuild/protobuf/wire'
 // are unchanged. SERVICES (204) exists only in protocol 2.
 import * as v2 from '../node_modules/@krpc-org/krpc/src/schema/krpc_pb.js'
 import * as v3 from '../node_modules/krpc-v3/src/schema/krpc_pb.js'
-import { procedures, requireTelemetry } from '../../../src/telemetry/krpc/policy.ts'
+import type { MetadataIssue } from '../../../src/telemetry/krpc/provider'
+import { InvalidTelemetry, procedures, requireTelemetry } from '../../../src/telemetry/krpc/policy.ts'
 
 const Code = v2.Type_TypeCode
 type Type = v2.Type | v3.Type
@@ -102,6 +103,15 @@ function unique(rows: readonly { name: string; id: number }[]) {
 
 export const maxDiscoveryBytes = 8 * 1024 * 1024
 
+export class MetadataError extends InvalidTelemetry {
+  readonly issue: MetadataIssue
+
+  constructor(reason: 'metadata' | 'metadata-limit' | 'signature', issue: MetadataIssue) {
+    super(reason)
+    this.issue = issue
+  }
+}
+
 // Reject a length or enum varint that would wrap to a smaller uint32.
 function unsigned(reader: BinaryReader, data: Uint8Array) {
   const start = reader.pos
@@ -123,21 +133,27 @@ function slice(reader: BinaryReader, data: Uint8Array) {
 // element, even for an empty string. Preserve the additional byte charge
 // for packed scene lists, including non-minimal varints.
 function preflight(bytes: Uint8Array, root: DescMessage) {
-  check(bytes.length <= maxDiscoveryBytes)
   let fields = 0, services = 0, methods = 0, results = 0
+  const issue = (): MetadataIssue => root === v2.MessageSchema
+    ? { stage: 'envelope', bytes: bytes.length }
+    : { stage: 'catalog', bytes: bytes.length, fields, services, methods }
+  function limit(ok: boolean) {
+    if (!ok) throw new MetadataError('metadata-limit', issue())
+  }
+  limit(bytes.length <= maxDiscoveryBytes)
   function visit(data: Uint8Array, schema: DescMessage, depth: number) {
-    check(depth <= 16)
+    limit(depth <= 16)
     const reader = new BinaryReader(data)
     while (reader.pos < data.length) {
-      check(++fields <= 262144)
+      limit(++fields <= 262144)
       const [tag, wire] = reader.tag()
       const field = schema.fields.find(f => f.number === tag)
       check(field && (wire === 0 || wire === 2))
       if (field.message) {
         check(wire === 2)
-        if (field.message.name === 'Service') check(++services <= 64)
-        if (field.message.name === 'ProcedureResult') check(++results <= 1)
-        if (field.message.name === 'Procedure' || field.message.name === 'Accessor') check(++methods <= 8192)
+        if (field.message.name === 'Service') limit(++services <= 64)
+        if (field.message.name === 'ProcedureResult') limit(++results <= 1)
+        if (field.message.name === 'Procedure' || field.message.name === 'Accessor') limit(++methods <= 8192)
         visit(slice(reader, data), field.message, depth + 1)
       } else if (field.enum) {
         if (wire === 0) check(Object.hasOwn(field.enum.value, unsigned(reader, data)))
@@ -146,7 +162,7 @@ function preflight(bytes: Uint8Array, root: DescMessage) {
           const payload = slice(reader, data)
           const packed = new BinaryReader(payload)
           fields += packed.len
-          check(fields <= 262144)
+          limit(fields <= 262144)
           while (packed.pos < packed.len) check(Object.hasOwn(field.enum.value, unsigned(packed, payload)))
         }
       } else if (field.scalar === ScalarType.STRING || field.scalar === ScalarType.BYTES) {
@@ -162,13 +178,18 @@ function preflight(bytes: Uint8Array, root: DescMessage) {
       }
     }
   }
-  visit(bytes, root, 0)
+  try {
+    visit(bytes, root, 0)
+  } catch (error) {
+    if (error instanceof MetadataError) throw error
+    throw new MetadataError('metadata', issue())
+  }
   return { fields, services, methods }
 }
 const utf8 = new TextDecoder('utf-8', { fatal: true })
 
-export function preflightEnvelope(bytes: Uint8Array) {
-  if (bytes.length > 1024) preflight(bytes, v2.MessageSchema)
+export function preflightEnvelope(bytes: Uint8Array, discovery = false) {
+  if (discovery || bytes.length > 1024) preflight(bytes, v2.MessageSchema)
 }
 
 export function preflightCatalog(data: Uint8Array, protocol: 2 | 3) {
@@ -176,15 +197,30 @@ export function preflightCatalog(data: Uint8Array, protocol: 2 | 3) {
 }
 
 export function validateServices(bytes: Uint8Array, protocol: 2 | 3 = 2) {
-  let data = bytes
-  if (protocol === 3) {
-    const reader = new BinaryReader(bytes)
-    data = slice(reader, bytes)
-    check(reader.pos === bytes.length)
+  let issue: MetadataIssue = { stage: 'catalog', bytes: bytes.length }
+  let services: Service[]
+  try {
+    let data = bytes
+    if (protocol === 3) {
+      const reader = new BinaryReader(bytes)
+      data = slice(reader, bytes)
+      check(reader.pos === bytes.length)
+    }
+    issue = { stage: 'catalog', bytes: data.length, ...preflightCatalog(data, protocol) }
+    services = protocol === 2
+      ? fromBinary(v2.ServicesSchema, data).services : fromBinary(v3.ServicesSchema, data).services
+  } catch (error) {
+    if (error instanceof MetadataError) throw error
+    throw new MetadataError('metadata', issue)
   }
-  preflightCatalog(data, protocol)
-  const services: Service[] = protocol === 2
-    ? fromBinary(v2.ServicesSchema, data).services : fromBinary(v3.ServicesSchema, data).services
+  try {
+    validateSignatures(services, protocol)
+  } catch {
+    throw new MetadataError('signature', { ...issue, stage: 'declarations' })
+  }
+}
+
+function validateSignatures(services: Service[], protocol: 2 | 3) {
   check(services.length <= 64)
   unique(services)
   function signature(t?: Type, depth = 0): string {

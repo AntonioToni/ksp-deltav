@@ -56,9 +56,10 @@ test('permits one service negotiation and denies setters, streams, unreviewed ca
 test('requires a bounded, complete service catalog with unambiguous declarations', () => {
   const krpc = { name: 'KRPC', procedures: [{ name: 'GetServices' }] }
   for (const services of [[], [krpc], [krpc, krpc], Array.from({ length: 65 }, (_, i) => ({ name: String(i) }))]) {
-    assert.throws(() => validateServices(toBinary(ServicesSchema, create(ServicesSchema, { services }))), /protocol/)
+    assert.throws(() => validateServices(toBinary(ServicesSchema, create(ServicesSchema, { services }))),
+      { reason: services.length > 64 ? 'metadata-limit' : 'signature' })
   }
-  assert.throws(() => validateServices(new Uint8Array([255])))
+  assert.throws(() => validateServices(new Uint8Array([255])), { reason: 'metadata' })
 })
 
 test('never increases the allowlist or dispatches work beyond a batch before negotiation', () => {
@@ -105,7 +106,7 @@ test('collection decoding stops at the limit and rejects duplicate or malformed 
 test('large bootstrap frames have one result and opaque service bytes', () => {
   const part = { value: new Uint8Array(4096) }
   preflightEnvelope(encode('response', { id: 1n, results: [part] }))
-  assert.throws(() => preflightEnvelope(encode('response', { id: 1n, results: [part, part] })), /protocol/)
+  assert.throws(() => preflightEnvelope(encode('response', { id: 1n, results: [part, part] })), { reason: 'metadata-limit' })
 })
 
 for (const protocol of [2, 3]) {
@@ -156,5 +157,23 @@ test('scoped allowance binds body and vessel receivers on both protocols without
     }
     clock.consume('get_Paused')
     assert.ok(clock.empty())
+  }
+})
+
+test('bad discovery never enables reads and exposes only stage, reason and bounded counts', () => {
+  for (const [payload, stage, reason] of [
+    [Uint8Array.of(10, 4), 'envelope', 'metadata'],
+    [new Uint8Array(8388609), 'envelope', 'metadata-limit'],
+    ...[Uint8Array.of(10, 4), new Uint8Array()].map((value, i) => [
+      encode('response', { id: 1n, results: [{ value }] }), i ? 'declarations' : 'catalog', i ? 'signature' : 'metadata',
+    ]),
+  ]) {
+    const guard = guardProtocol(() => {})
+    guard.send(hello)
+    guard.receive(response({}))
+    guard.send(request(discovery))
+    assert.throws(() => guard.receive(payload.buffer), error => error.reason === reason && error.issue.stage === stage)
+    assert.throws(() => guard.send(request({ service: 'KRPC', procedure: 'GetStatus' }, 2n)))
+    assert.equal(guard.count(), 1)
   }
 })

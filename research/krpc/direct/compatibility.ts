@@ -1,3 +1,4 @@
+import type { MetadataIssue } from '../../../src/telemetry/krpc/provider'
 import type { ConnectionLoss } from '../../../src/telemetry/provider'
 import {
   compatibilityFields, profileFor, profileLabel, type CompatibilityIssue,
@@ -40,6 +41,9 @@ function action(field: CompatibilityIssue['field']) {
 
 function failure(reason: ConnectionLoss) {
   switch (reason) {
+    case 'metadata': return 'Malformed service metadata · Share this report for schema review.'
+    case 'metadata-limit': return 'Service metadata limit exceeded · Share the bounded counts for review.'
+    case 'signature': return 'Required service signature mismatch · Check the selected kRPC release and service definitions.'
     case 'protocol': return 'Protocol incompatibility · Match the installed server release and protocol explicitly.'
     case 'refused': return 'Approval or policy refusal · Check the allowed origin and one-time approval.'
     case 'session-changed': return 'Flight changed · Return to a stable flight scene before reconnecting.'
@@ -52,8 +56,29 @@ function failure(reason: ConnectionLoss) {
   }
 }
 
-export function compatibilityReport(fixture: boolean, protocol: 2 | 3, reason: ConnectionLoss, issue?: CompatibilityIssue) {
+export function compatibilityReport(fixture: boolean, protocol: 2 | 3, reason: ConnectionLoss,
+  issue?: CompatibilityIssue, metadata?: MetadataIssue) {
   const lines = [(fixture ? 'Synthetic fixture' : 'Disposable game') + ' · ' + (protocol === 3 ? '0.9.0 / P3' : '0.8.0 / P2')]
+  if (reason === 'metadata' || reason === 'metadata-limit' || reason === 'signature') {
+    lines.push(failure(reason))
+    if (metadata) {
+      const stage = metadata.stage === 'envelope' ? 'Discovery envelope'
+        : metadata.stage === 'declarations' ? 'Reviewed declarations' : 'Service catalog'
+      lines.push('Stage · ' + stage)
+      const counts: string[] = []
+      const add = (label: string, value: number | undefined, max: number) => {
+        if (value !== undefined && Number.isSafeInteger(value) && value >= 0 && value <= max) {
+          counts.push(label + ' ' + value)
+        }
+      }
+      add('Bytes', metadata.bytes, 8388608)
+      add('Services seen', metadata.services, 65)
+      add('Members seen', metadata.methods, 8193)
+      add('Field cost', metadata.fields, 262145)
+      if (counts.length) lines.push(counts.join(' · '))
+    }
+    return lines.join('\n')
+  }
   if (reason !== 'incompatible' || !issue || !Object.hasOwn(stages, issue.stage)
     || !Object.hasOwn(compatibilityFields, issue.field)) return [...lines, failure(reason)].join('\n')
 

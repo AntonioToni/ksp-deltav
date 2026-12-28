@@ -144,6 +144,7 @@ export interface Observation extends Bracket {
 }
 
 export type ConnectionLoss = 'disconnected' | 'session-changed' | 'provider-error' | 'incompatible'
+  | 'metadata' | 'metadata-limit' | 'signature'
   | 'timeout' | 'refused' | 'protocol' | 'invalid' | 'ut-reversed' | 'skew' | 'frame' | 'inventory' | 'lost'
 export type ConnectionPhase = 'awaiting-approval' | 'verifying'
 

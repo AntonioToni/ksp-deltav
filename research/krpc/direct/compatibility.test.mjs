@@ -46,3 +46,15 @@ test('copy is a closed vocabulary even if a reply contains injected private fiel
     assert.doesNotMatch(format({ body: base + ':' + (key === 'sun' ? 'kerbol' : key) }), /unrecognized/)
   }
 })
+
+test('metadata rejection reports only fixed stages and bounded integer counts', () => {
+  const format = (reason, metadata) => compatibilityReport(false, 3, reason, undefined, metadata)
+  assert.match(format('signature', { stage: 'declarations', bytes: 296, services: 2, methods: 40, fields: 76 }),
+    /signature mismatch.*\nStage · Reviewed declarations\nBytes 296 · Services seen 2 · Members seen 40 · Field cost 76/)
+  assert.match(format('metadata-limit', { stage: 'catalog', services: 65 }), /limit exceeded.*\nStage · Service catalog\nServices seen 65/)
+  assert.match(format('metadata', { stage: 'envelope' }), /Malformed service metadata.*\nStage · Discovery envelope/)
+  for (const value of ['private remote text', '__proto__', Infinity, -1, 0.1, 8388609, { private: true }]) {
+    const out = format('metadata', { stage: value, bytes: value, fields: value, methods: value, services: value, path: value })
+    assert.equal(out, format('metadata', { stage: 'catalog' }))
+  }
+})

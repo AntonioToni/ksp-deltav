@@ -105,7 +105,10 @@ if (FIXTURE) {
 const failures: Record<Exclude<ConnectionLoss, 'disconnected'>, string> = {
   timeout: 'Timed out. Check the server and approval prompt.',
   refused: 'Connection denied or blocked by policy.',
-  protocol: 'Protocol, version or service mismatch. Check the installed release and connect again.',
+  protocol: 'Protocol or version mismatch. Check the installed release and connect again.',
+  metadata: 'Malformed service metadata.',
+  'metadata-limit': 'Service metadata limit exceeded.',
+  signature: 'Required service signature mismatch.',
   'provider-error': 'Read failed. Check vessel availability and kRPC version.',
   'session-changed': 'Flight, save or vessel changed. Rediscover before continuing.',
   incompatible: 'Could not verify the planetary system.',
@@ -417,6 +420,8 @@ connect.onclick = async event => {
   const key = attempt
   provider = createDirectProvider(FIXTURE, {}, protocol, issue => {
     if (key === attempt) failureSummary = compatibilityReport(FIXTURE, protocol, 'incompatible', issue)
+  }, (reason, metadata) => {
+    if (key === attempt) failureSummary = compatibilityReport(FIXTURE, protocol, reason, undefined, metadata)
   })
   const current = createTelemetry(provider, recognizeProfile, expiryMs)
   owner = current

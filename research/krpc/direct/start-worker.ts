@@ -3,7 +3,7 @@ import { IncompatibleSystem, type CompatibilityIssue } from '../../../src/teleme
 import { fixtureLimits, gameLimits, clientName, InvalidTelemetry, requireTelemetry } from '../../../src/telemetry/krpc/policy'
 import { sharedNow, transit } from '../../../src/telemetry/krpc/timing'
 import { BatchCancelled, GroupUnavailable, type ConnectionLoss } from '../../../src/telemetry/provider'
-import type { Reply, Request } from '../../../src/telemetry/krpc/provider'
+import type { MetadataIssue, Reply, Request } from '../../../src/telemetry/krpc/provider'
 import { checkMeasurement } from '../../../src/telemetry/krpc/measurement'
 import { discover, observe } from './flight'
 import { guardWorkerSocket } from './wire'
@@ -32,13 +32,14 @@ export function startWorker(protocol: 2 | 3, connect: Connect) {
     }
   }
 
-  function fail(reason: ConnectionLoss, issue?: CompatibilityIssue) {
+  function fail(reason: ConnectionLoss, issue?: CompatibilityIssue, metadata?: MetadataIssue) {
     if (closing) return
-    reply({ kind: 'failure', reason, issue })
+    reply({ kind: 'failure', reason, issue, metadata })
     void close()
   }
 
-  const socket = guardWorkerSocket(FIXTURE, protocol, phase => reply({ kind: 'progress', phase }), fail)
+  const socket = guardWorkerSocket(FIXTURE, protocol, phase => reply({ kind: 'progress', phase }),
+    (reason, metadata) => fail(reason, undefined, metadata))
   self.addEventListener('securitypolicyviolation', () => fail('refused'))
   self.onmessage = async ({ data }: MessageEvent<Request>) => {
     if (closing) return

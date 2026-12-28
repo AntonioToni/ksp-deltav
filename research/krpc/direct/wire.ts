@@ -3,7 +3,8 @@ import { fromBinary } from '@bufbuild/protobuf'
 import { BinaryReader, BinaryWriter } from '@bufbuild/protobuf/wire'
 // Envelopes and collections have identical field numbers on both protocols.
 import { MessageSchema } from '../node_modules/@krpc-org/krpc/src/schema/krpc_pb.js'
-import { argumentClass, expectedResult, objectResult, preflightEnvelope, validateServices } from './services.ts'
+import type { MetadataIssue } from '../../../src/telemetry/krpc/provider'
+import { MetadataError, argumentClass, expectedResult, objectResult, preflightEnvelope, validateServices } from './services.ts'
 import { profiles } from '../../../src/telemetry/krpc/profiles.ts'
 import {
   discoveryBudget, discoveryCeiling, discoveryPrefix, fixtureLimits, gameLimits, inventoryLimits, maxInFlight,
@@ -81,6 +82,17 @@ export function checkValue(name: string, value: Uint8Array, protocol: 2 | 3) {
     case 'STRING':
       requireTelemetry(value.length <= (name === 'Vessel_get_Name' ? 1026 : 257), 'inventory')
       break
+  }
+}
+
+function decodeEnvelope(bytes: Uint8Array, discovery: boolean) {
+  try {
+    preflightEnvelope(bytes, discovery)
+    return fromBinary(MessageSchema, bytes)
+  } catch (error) {
+    if (!discovery) throw new InvalidTelemetry('protocol')
+    if (error instanceof MetadataError) throw error
+    throw new MetadataError('metadata', { stage: 'envelope', bytes: bytes.length })
   }
 }
 
@@ -189,13 +201,12 @@ export function guardProtocol(progress: (phase: ConnectionPhase) => void, protoc
     calls++
   }
   function receive(data: unknown) {
-    requireTelemetry(data instanceof ArrayBuffer && data.byteLength <= (phase === 'discovery' ? 8 * 1024 * 1024 : 65536), 'protocol')
+    requireTelemetry(data instanceof ArrayBuffer && (phase === 'discovery' || data.byteLength <= 65536), 'protocol')
     // Time only the guard's protobuf envelope decode. This is nested
     // inside RPC wall time. It excludes the separate official SDK decode.
     const before = performance.now()
     const bytes = new Uint8Array(data)
-    preflightEnvelope(bytes)
-    const { content } = fromBinary(MessageSchema, bytes)
+    const { content } = decodeEnvelope(bytes, phase === 'discovery')
     decodeMs += performance.now() - before
     if (content.case === 'disconnect') return
     if (content.case === 'connectionResponse') {
@@ -213,7 +224,7 @@ export function guardProtocol(progress: (phase: ConnectionPhase) => void, protoc
     requireTelemetry(name && outstanding.delete(content.value.id) && result && !result.error
       && !content.value.error && content.value.results.length === 1, 'protocol')
     if (phase === 'discovery') {
-      requireTelemetry(!result.isNull, 'protocol')
+      if (result.isNull) throw new MetadataError('metadata', { stage: 'envelope', bytes: bytes.length })
       validateServices(result.value, protocol)
       phase = 'reads'
     } else checkResult(name, result.value, result.isNull)
@@ -244,7 +255,7 @@ export function guardProtocol(progress: (phase: ConnectionPhase) => void, protoc
 // Dedicated worker only. The official SDK creates its own native WebSocket
 // and has no socket factory. Never patch the application's global WebSocket.
 export function guardWorkerSocket(fixture: boolean, protocol: 2 | 3, progress: (phase: ConnectionPhase) => void,
-  fail: (reason: ConnectionLoss) => void) {
+  fail: (reason: ConnectionLoss, metadata?: MetadataIssue) => void) {
   let closeSocket: (() => void) | undefined
   const guard = guardProtocol(progress, protocol, fixture ? fixtureLimits : gameLimits)
   self.WebSocket = class extends WebSocket {
@@ -258,7 +269,8 @@ export function guardWorkerSocket(fixture: boolean, protocol: 2 | 3, progress: (
           guard.receive(event.data)
         } catch (error) {
           event.stopImmediatePropagation()
-          fail(error instanceof InvalidTelemetry ? error.reason : 'protocol')
+          fail(error instanceof InvalidTelemetry ? error.reason : 'protocol',
+            error instanceof MetadataError ? error.issue : undefined)
         }
       })
       this.addEventListener('close', () => fail('lost'))

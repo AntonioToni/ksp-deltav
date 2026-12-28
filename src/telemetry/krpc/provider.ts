@@ -5,9 +5,17 @@ import { BatchCancelled, GroupUnavailable, type Rejection, type MapObservation, 
 import { fixtureLimits, gameLimits, checkTarget, fixtureSocket, gameSocket } from './policy'
 
 export type Request = { kind: 'open'; fixture: boolean; protocol: 2 | 3; expectedSystemId?: string } | { kind: 'close' | 'cancel' } | { kind: 'observe'; sentAt: number; intent?: Intent; mode?: GroupMode; ids: readonly string[] | null }
+export interface MetadataIssue {
+  stage: 'envelope' | 'catalog' | 'declarations'
+  bytes: number
+  fields?: number
+  services?: number
+  methods?: number
+}
+
 export type Reply = { kind: 'progress'; phase: ConnectionPhase } | { kind: 'inventory'; inventory: Inventory }
   | { kind: 'cancelled' } | { kind: 'sample'; sample: Observation | MapObservation; sentAt?: number }
-  | { kind: 'rejected'; report: Rejection; sentAt?: number } | { kind: 'failure'; reason: ConnectionLoss; issue?: CompatibilityIssue } | { kind: 'closed' }
+  | { kind: 'rejected'; report: Rejection; sentAt?: number } | { kind: 'failure'; reason: ConnectionLoss; issue?: CompatibilityIssue; metadata?: MetadataIssue } | { kind: 'closed' }
 
 type Pending<T> = { resolve: (value: T) => void; reject: (error: Error) => void }
 
@@ -15,7 +23,8 @@ type Pending<T> = { resolve: (value: T) => void; reject: (error: Error) => void 
  * The local build fixes its target independently. Neither plans nor messages
  * carry URLs, procedure names, server errors or client credentials. */
 export function createDirectProvider(fixture = false, overrides: Partial<ObservationLimits> = {}, protocol: 2 | 3 = 2,
-  onIssue?: (issue: CompatibilityIssue) => void): TelemetryProvider & { whenClosed(): Promise<void> } {
+  onIssue?: (issue: CompatibilityIssue) => void,
+  onMetadata?: (reason: ConnectionLoss, metadata: MetadataIssue) => void): TelemetryProvider & { whenClosed(): Promise<void> } {
   if (protocol !== 2 && protocol !== 3) throw new RangeError('Unsupported protocol')
   const maximum = fixture ? fixtureLimits : gameLimits
   const limits = Object.freeze({ ...maximum, ...overrides })
@@ -116,6 +125,7 @@ export function createDirectProvider(fixture = false, overrides: Partial<Observa
         if (worker !== current) return
         if (data.kind === 'failure') {
           if (opening && data.issue) onIssue?.(data.issue)
+          if (opening && data.metadata) onMetadata?.(data.reason, data.metadata)
           return fail(data.reason)
         }
         if (data.kind === 'progress' && opening) {
