@@ -21,6 +21,7 @@ export function createMetrics(start = performance.now()) {
   let warm = false
   let n = 0, accepted = 0, skew = 0, duration = 0, timeout = 0, expired = 0
   let first = 0, last = 0, max = 0, span = 0, peak = 0, calls = 0, maxAge = 0
+  let requested = 0, scoped = 0, verified = 0, position = 0, velocity = 0, limit = 0, speedLimit = 0
   let freshMs = 0, validUntil = 0
   function advance(now: number) {
     freshMs += Math.max(0, Math.min(now, validUntil) - last)
@@ -46,7 +47,18 @@ export function createMetrics(start = performance.now()) {
     advance(now)
     const bracket = fresh ? reading.observation : reading.report
     const stats = fresh ? reading.observation.diagnostics! : reading.report
+    requested += bracket.measurement?.requested ?? stats.calls
+    scoped = Math.max(scoped, bracket.measurement?.bodyIds.length ?? 0)
     if (fresh) {
+      verified = Math.max(verified, bracket.measurement?.bodyIds.length ?? 0)
+      if (reading.observation.kind !== 'background') {
+        for (const r of reading.observation.diagnostics?.residuals ?? []) {
+          position = Math.max(position, r.positionM)
+          velocity = Math.max(velocity, r.velocityMps)
+          limit = Math.max(limit, r.limitM)
+          speedLimit = Math.max(speedLimit, r.limitMps)
+        }
+      }
       accepted++
       maxAge = Math.max(maxAge, reading.ageMs)
       validUntil = now + expiryMs - reading.ageMs
@@ -91,6 +103,7 @@ export function createMetrics(start = performance.now()) {
       medianAge: percentile(ages, .5), age: percentile(ages, .95), maxAge: accepted ? maxAge : undefined, span, timings,
       calls: n > timeout + expired ? calls / (n - timeout - expired) : undefined, peak,
       cadence: n > 1 ? (last - first) / (n - 1) : undefined,
+      requested, actual: calls, scoped, verified, position, velocity, limit, speedLimit,
       elapsed, unavailableMs: Math.max(0, elapsed - available),
     }
   }
@@ -111,6 +124,10 @@ export function benchmarkRows(s: Summary) {
     ['Maximum UT span', s.span.toFixed(4) + ' s'],
     ['Mean interval', ms(s.cadence)],
     ['RPCs per read / peak in flight', (s.calls?.toFixed(1) ?? '—') + ' / ' + s.peak],
+    ['RPCs requested / sent¹', s.requested + ' / ' + s.actual],
+    ['Measured scope / accepted bodies', s.scoped + ' / ' + s.verified],
+    ['Peak residual / peak limit · m', s.limit ? s.position.toFixed(3) + ' / ' + s.limit.toFixed(3) : '—'],
+    ['Peak residual / peak limit · m/s', s.speedLimit ? s.velocity.toFixed(4) + ' / ' + s.speedLimit.toFixed(4) : '—'],
     ['Without fresh data', (s.unavailableMs / 1000).toFixed(2) + ' s'],
   ] as const
 }

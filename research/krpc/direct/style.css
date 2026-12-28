@@ -103,3 +103,11 @@ pre { white-space: pre-wrap; padding: .85rem; background: #0a1520; font: .9rem/1
     display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;
   }
 }
+#sky, #graph { display: block; width: 100%; background: #081522; border: 1px solid var(--line); border-radius: .55rem }
+#sky { height: clamp(16rem,32vw,26rem); cursor: grab; touch-action: none }
+#graph { height: 7rem; margin-bottom: .75rem }
+#sky[hidden], #graph[hidden] { display: none }
+#geometry, #coverage, #closure, #localTiming { color: var(--accent) }
+#manual { width: 11rem }
+#center { max-width: 13rem }
+@media (max-width: 34rem) { #center { max-width: none } }

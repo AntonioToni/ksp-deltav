@@ -1,3 +1,4 @@
+import { createInterface } from 'node:readline'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { existsSync } from 'node:fs'
@@ -10,6 +11,14 @@ export const launch = () => chromium.launch({
 
 function server(command, args, cwd, ready) {
   const child = spawn(command, args, { cwd, stdio: ['pipe', 'pipe', 'inherit'] })
+  child.calls = child.motions = 0
+  createInterface({ input: child.stdout }).on('line', line => {
+    const row = /^Counts (\d+) (\d+)$/.exec(line)
+    if (row) {
+      child.calls = Number(row[1])
+      child.motions = Number(row[2])
+    }
+  })
   child.prompts = 0
   child.inventories = 0
   child.ready = new Promise((resolve, reject) => {
@@ -32,7 +41,7 @@ function server(command, args, cwd, ready) {
   return child
 }
 
-export const diagnostics = () => server(process.execPath, ['serve.mjs', '--provider'], '.', '127.0.0.1:4179')
+export const diagnostics = (cwd = '.') => server(process.execPath, ['serve.mjs', '--provider'], cwd, '127.0.0.1:4179')
 export const fixture = (protocol, count, ...flags) => server('dotnet',
   ['bin/p' + protocol + '/Stock.dll', '--vessels', String(count), ...flags], 'direct/fixture', 'Synthetic ')
 

@@ -18,7 +18,18 @@ string Option(string key, string fallback) {
 }
 var profile = Option("--profile", "stock");
 Clock.Configure(int.Parse(Option("--warp", "0")), args);
-SpaceCenter.Populate(count, profile, Option("--fault", ""));
+SpaceCenter.Populate(count, profile, Option("--fault", ""), Option("--region", "legacy"));
+// Independent synthetic full-vector controls. This path never opens a listener.
+if (args.Contains("--vectors")) {
+    foreach (var time in new[] { -.25, 0, 1650000, 12345678, 987654321 }) {
+        Clock.SetFrozen(time);
+        var frame = SpaceCenter.Bodies["Sun"].NonRotatingReferenceFrame;
+        Console.WriteLine(JsonSerializer.Serialize(new {
+            time, rows = SpaceCenter.Bodies.Values.Select(b => new { b.Name, p = b.Position(frame), v = b.Velocity(frame) })
+        }));
+    }
+    return;
+}
 #if PROTOCOL3
 Configuration.RegisterProtocol(new KRPC.Server.WebSockets.Protocol());
 using var core = new Core(new KRPC.Settings.SettingsStore(new Configuration()));
@@ -57,9 +68,15 @@ core.StartAll();
 if (!server.Running) throw new InvalidOperationException("Synthetic listener unavailable");
 Console.WriteLine($"Synthetic {SpaceCenter.Bodies.Count} bodies / {count} vessels, {origin}, kRPC {version}");
 var delay = args.Contains("--fast") ? 1 : 16;
+var trace = args.Contains("--trace");
+ulong lastCount = 0;
 while (server.Running) {
     Clock.Advance();
     core.Update();
+    if (trace && lastCount != core.RPCsExecuted) {
+        lastCount = core.RPCsExecuted;
+        Console.WriteLine($"Counts {lastCount} {SpaceCenter.MotionCalls}");
+    }
     Thread.Sleep(delay);
 }
 
@@ -83,6 +100,10 @@ static class Clock {
         stall = flags.Contains("--stall");
         recover = flags.Contains("--recover");
         reverse = flags.Contains("--reverse");
+    }
+    internal static void SetFrozen(double ut) {
+        if (Moving) throw new InvalidOperationException();
+        centiseconds = (long)(ut * 100);
     }
     public static void Advance() {
         if (uncertain) return;
@@ -120,7 +141,10 @@ public static class SpaceCenter {
         get { Console.WriteLine("Inventory requested"); return inventory; }
     }
     internal static string Fault { get; private set; }
-    internal static void Populate(int count, string profile, string fault) {
+    internal static int MotionCalls;
+    internal static string Region { get; private set; }
+    internal static void Populate(int count, string profile, string fault, string region) {
+        Region = region;
         Fault = fault;
         var rows = JsonDocument.Parse(File.ReadAllText("stock.json")).RootElement.GetProperty(profile);
         foreach (var row in rows.EnumerateArray()) {
@@ -161,8 +185,16 @@ public class CelestialBody(JsonElement row) {
     }
     public Vec P { get { Update(); return position; } }
     public Vec V { get { Update(); return velocity; } }
-    [KRPCMethod] public Vector Position(ReferenceFrame frame) => P.Relative(frame.Origin.P);
-    [KRPCMethod] public Vector Velocity(ReferenceFrame frame) => V.Relative(frame.Origin.V);
+    [KRPCMethod] public Vector Position(ReferenceFrame frame) {
+        SpaceCenter.MotionCalls++;
+        var p = P;
+        if (SpaceCenter.Fault == "mirror" && Name == "Duna") p = p with { x = -p.x };
+        return p.Relative(frame.Origin.P);
+    }
+    [KRPCMethod] public Vector Velocity(ReferenceFrame frame) {
+        SpaceCenter.MotionCalls++;
+        return V.Relative(frame.Origin.V);
+    }
 }
 
 [KRPCClass(Service = "SpaceCenter")]
@@ -213,9 +245,14 @@ public class Vessel(int index) {
     [KRPCProperty] public bool Loaded => index == 1;
     [KRPCProperty] public bool Packed => !Loaded;
     [KRPCProperty] public VesselSituation Situation => VesselSituation.Orbiting;
-    [KRPCProperty] public Orbit Orbit { get; } = new(index switch {
-        1 when Clock.Moving && SpaceCenter.Bodies.ContainsKey("Efil") => "Efil",
-        2 => "Kerbin", 3 => "Minmus", _ => "Mun"
+    [KRPCProperty] public Orbit Orbit { get; } = new(SpaceCenter.Region switch {
+        "duna" => "Duna", "moon" => "Mun", "outer" => "Efil", "fast" => "Onrefni",
+        "cross" => index % 2 == 0 ? "Efil" : "Duna",
+        "legacy" => index switch {
+            1 when Clock.Moving && SpaceCenter.Bodies.ContainsKey("Efil") => "Efil",
+            2 => "Kerbin", 3 => "Minmus", _ => "Mun"
+        },
+        _ => throw new ArgumentOutOfRangeException()
     }, default);
     Vec Offset => index switch {
         1 => new(300000, 0, 0), 2 => new(700000, 0, 0), 3 => new(100000, 0, 0),
@@ -230,12 +267,12 @@ public class Vessel(int index) {
     // local answer directly, without subtracting two interstellar positions.
     Vector Read(ReferenceFrame frame, bool velocity) {
         var parent = Orbit.Body;
-        if (!Clock.Moving) return velocity ? (parent.V + Speed).Relative(frame.Origin.V)
+        if (!Clock.Moving && SpaceCenter.Region == "legacy") return velocity ? (parent.V + Speed).Relative(frame.Origin.V)
             : (parent.P + Offset).Relative(frame.Origin.P);
         var start = Offset;
         bool outer = parent.Name == "Efil";
         // Efil has a 450 km radius and 72 km atmosphere in the release.
-        double radius = outer ? 550000 : Math.Sqrt(start.x*start.x + start.y*start.y);
+        double radius = SpaceCenter.Region != "legacy" ? parent.EquatorialRadius + 100000 + index * 1000 : outer ? 550000 : Math.Sqrt(start.x*start.x + start.y*start.y);
         double speed = Math.Sqrt(parent.GravitationalParameter / radius);
         double angle = Math.Atan2(start.y, start.x) + speed / radius * Clock.Time;
         var (s, c) = Math.SinCos(angle);

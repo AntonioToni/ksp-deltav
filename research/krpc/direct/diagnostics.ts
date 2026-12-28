@@ -1,3 +1,5 @@
+import { localView, preset } from './local'
+import { intent, resolveScope } from '../../../src/telemetry/krpc/scope'
 import { compatibilityReport } from './compatibility'
 import { profileFor, profileLabel, recognizeProfile } from '../../../src/telemetry/krpc/profiles'
 import { createTelemetry } from '../../../src/telemetry/session'
@@ -17,6 +19,13 @@ const disconnect = element('disconnect') as HTMLButtonElement
 const select = (id: string) => element(id) as HTMLSelectElement
 const version = select('version')
 const mode = select('mode')
+const checks = select('checks')
+const region = select('region')
+let local: ReturnType<typeof localView> | undefined
+let discovery = ''
+const hybrid = () => ['model','model-map','scoped','coherent','scoped-map'].includes(mode.value)
+const validating = () => hybrid() && checks.value === 'on'
+const coherent = () => mode.value === 'analysis' || mode.value === 'coherent'
 const rendering = select('rendering')
 const reduced = () => rendering.value === 'reduced'
 const delay = select('delay')
@@ -31,7 +40,7 @@ let refresh: number | undefined
 let end: number | undefined
 let rendered = -1
 let mapped = -1
-let metrics = [createMetrics(), createMetrics()]
+let metrics = [createMetrics(), createMetrics(), createMetrics()]
 let limits: NonNullable<Inventory['capabilities']['limits']>
 let running = false
 let started = 0
@@ -55,6 +64,19 @@ function showFailure(reason: ConnectionLoss) {
   failureSummary ||= compatibilityReport(FIXTURE, version.value === '3' ? 3 : 2, reason)
   write('failureSummary', failureSummary)
   element('compatibility').hidden = false
+}
+
+element('copyProfile').onclick = async event => {
+  if (!event.isTrusted || !system || !discovered || document.hidden) return
+  const key = attempt
+  const label = version.value === '3' ? '0.9.0 / P3' : '0.8.0 / P2'
+  try {
+    await navigator.clipboard.writeText((FIXTURE ? 'Synthetic' : 'Game') + ' · ' + label
+      + ' · Verified configuration · ' + system + ' · signed frame pending')
+    if (key === attempt && system) write('profileCopied', 'Report copied')
+  } catch {
+    if (key === attempt && system) write('profileCopied', 'Clipboard blocked. Share only the profile heading.')
+  }
 }
 
 element('copyFailure').onclick = async event => {
@@ -97,14 +119,20 @@ write('source', FIXTURE ? 'Synthetic fixture' : 'Disposable game')
 write('target', FIXTURE ? fixtureSocket : gameSocket)
 write('origin', location.origin)
 
-const primaryMode = () => ['mixed', 'detailed', 'analysis'].includes(mode.value)
-const backgroundMode = () => mode.value === 'mixed' || mode.value === 'background'
-const detailLimit = () => mode.value === 'analysis' ? limits.analysis : limits.detailed
+const primaryMode = () => ['mixed', 'detailed', 'analysis', 'scoped', 'coherent', 'scoped-map'].includes(mode.value)
+const backgroundMode = () => ['mixed','background','model-map','scoped-map'].includes(mode.value)
+const detailLimit = () => coherent() ? limits.analysis : limits.detailed
 
 function configure() {
   if (!choices) return
   finish()
   resetReport()
+  local?.clear()
+  const reading = owner.read()
+  if (!('session' in reading) || !reading.session.model) return
+  const { session } = reading
+  element('viewGroup').hidden = element('regionGroup').hidden = element('checkGroup').hidden = !hybrid()
+  element('supportGroup').hidden = !hybrid() || !primaryMode() && !validating()
   element('reducedNote').hidden = !reduced()
   element('trackedDetails').hidden = reduced()
   const primary = primaryMode()
@@ -121,17 +149,28 @@ function configure() {
     + ' selected · ' + tracked.length + ' tracked')
   write('limits', (primary ? 'Selected limit ' + max + '. ' : '')
     + (map ? 'Tracking limit ' + limits.background + '. Positions expire after 3 s. ' : '')
-    + (mode.value === 'analysis' ? 'One checked bracket. No signal calculation.' : ''))
+    + (coherent() ? 'One checked bracket. Live radio unavailable.' : ''))
   const valid = (!primary || selected.length > 0 && size.validity.valid)
     && (!map || tracked.length > 0 && tracks.validity.valid)
-  run.disabled = !valid || mode.value === 'inventory'
-  const purpose = mode.value === 'analysis' ? 'analysis' : 'detailed'
-  if (valid && (!owner.trackVessels(tracked)
-      || !owner.selectVessels(primary ? selected : mode.value === 'bodies' ? [] : null, purpose))) {
-    run.disabled = true
+  const purpose = coherent() ? 'analysis' : 'detailed'
+  const chosen = preset(session, reading.session.model, selected)
+  const ids = primary ? selected : mode.value === 'bodies' ? [] : null
+  const support = hybrid() && primary ? chosen.keys : undefined
+  const eligible = valid && (!hybrid() || chosen.valid) && owner.trackVessels(tracked)
+    && owner.selectVessels(ids, purpose, support) && owner.setValidation(validating() ? chosen.checks : [])
+  run.disabled = !eligible || mode.value === 'inventory'
+  let closure = ''
+  if (hybrid() && eligible) {
+    const scope = resolveScope(session, intent(session, 1, purpose, ids, support ? { kind: 'scoped', targets: support } : undefined), limits)
+    closure = scope.calls + ' primary RPCs · ' + (support ? 'Measured closure · ' + scope.measured.map(b => b.name).join(', ')
+      : 'Clock only. Positions calculated locally.')
+    if (validating()) closure += ' · separate checks after primary, then 30 s after completion. Samples expire in 3 s.'
   }
+  write('closure', closure)
   run.textContent = duration.value === '0' ? 'Start observations' : 'Start benchmark'
-  write('progress', valid ? '' : 'Select a group within each active limit.')
+  write('progress', eligible ? '' : !valid ? 'Select a group within each active limit.'
+    : !chosen.valid ? 'Preset unavailable for those parents. Choose eligible vessels explicitly.'
+    : 'Too many validation targets. Narrow the group or disable extra checks.')
   context = (FIXTURE ? 'Synthetic' : 'Game') + ' · ' + version.selectedOptions[0]!.text
     + ' · ' + system + ' · ' + mode.selectedOptions[0]!.text + ' · ' + selected.length + ' selected · ' + tracked.length + ' tracked'
     + (map ? ' · ' + delay.value + ' s delay' : '') + (reduced() ? ' · reduced rendering' : ' · normal rendering')
@@ -144,10 +183,16 @@ function first(field: HTMLInputElement, key: 'selected' | 'tracked') {
 }
 
 function inventory(session: Inventory) {
+  const reading = owner.read()
+  if (reading.status !== 'waiting' || !reading.session.model) return
+  local = localView(reading.session.model, render)
+  checks.value = 'off'
+  discovery = session.vessels.length + ' discovered · ' + session.discovery!.calls + ' discovery calls · '
+    + session.discovery!.inventoryMs.toFixed(1) + ' ms inventory · ' + reading.session.modelMs!.toFixed(2) + ' ms model'
   discovered = true
   inventoryStats(session, FIXTURE)
   system = profileLabel(profileFor(session.systemId)!) + ' · ' + session.bodies.length + ' bodies'
-  if (FIXTURE) element('stats').dataset.discovery = JSON.stringify(session.discovery)
+  if (FIXTURE) element('stats').dataset.discovery = JSON.stringify({ ...session.discovery, modelMs: reading.session.modelMs })
   limits = session.capabilities.limits!
   choices = vesselList(session, key => {
     const field = key === 'selected' ? size : tracks
@@ -164,6 +209,7 @@ function resetReport() {
   element('metrics').replaceChildren()
   delete element('metrics').dataset.summary
   write('copied', '')
+  write('localTiming', '')
   write('timingRows', '')
   write('context', '')
 }
@@ -171,19 +217,27 @@ function resetReport() {
 function report() {
   const now = performance.now()
   const summaries = metrics.map(m => m.summary(now))
-  const [primary, background] = summaries
+  const [primary, background, validation] = summaries
+  const model = local?.stats()
   const holder = element('metrics')
-  if (FIXTURE) holder.dataset.summary = JSON.stringify({ primary, background })
+  if (FIXTURE) holder.dataset.summary = JSON.stringify({ primary, background, validation, model })
   if ((!primary && !background) || running && reduced()) return summaries
   const elapsed = ((now - started) / 1000).toFixed(1) + ' s'
   write('elapsed', (running ? 'Running · ' : 'Stopped · ') + elapsed)
   write('context', context)
-  const lines = [context, 'Elapsed ' + elapsed]
+  const total = summaries.reduce((n, r) => n + (r?.actual ?? 0), 0)
+  const rate = total * 1000 / Math.max(1, now - started)
+  const localStats = model?.runs ? ' · ' + model.view + ' · model mean / max '
+    + (model.cpu / model.runs).toFixed(2) + ' / ' + model.max.toFixed(2) + ' ms · graph '
+    + model.points + ' samples in ' + model.graphMs.toFixed(1) + ' ms' : ''
+  const extra = discovery + ' · ' + rate.toFixed(2) + ' completed RPC/s' + localStats
+  write('localTiming', extra)
+  const lines = [context, 'Elapsed ' + elapsed, extra, 'Completed brackets only. Warp unknown. Orientation provisional.']
   const timing = ['Timing in ms · median / p95 / max (samples)']
   let index = 0
   for (const [i, summary] of summaries.entries()) {
     if (!summary) continue
-    const title = i ? 'Background' : 'Primary'
+    const title = ['Primary', 'Background', 'Independent validation'][i]!
     const rows = benchmarkRows(summary)
     timing.push(title, ...timingLines(summary))
     fields(group(holder, index++, title), rows)
@@ -203,6 +257,7 @@ function finish() {
     running = false
     report()
   }
+  local?.clear()
   stop.disabled = true
   run.disabled = false
 }
@@ -212,6 +267,11 @@ function clear(keepReport: boolean) {
   run.disabled = true
   clearInterval(refresh)
   choices?.clear()
+  local?.dispose()
+  local = undefined
+  write('profileCopied', '')
+  write('closure', '')
+  discovery = ''
   choices = undefined
   element('controls').hidden = element('hierarchy').hidden = true
   element('verified').hidden = element('deferred').hidden = true
@@ -224,7 +284,7 @@ function clear(keepReport: boolean) {
   if (!keepReport) resetReport()
   mode.value = 'inventory'
   size.value = tracks.value = '0'
-  metrics = [createMetrics(), createMetrics()]
+  metrics = [createMetrics(), createMetrics(), createMetrics()]
   const old = provider
   // No second worker during the previous socket's close or forced teardown.
   void old.whenClosed().then(() => {
@@ -291,14 +351,15 @@ function render() {
     return clear(reading.status === 'unavailable')
   }
   if (!running) return
+  if (hybrid()) local?.render(reading, owner.readValidation(), reduced())
   write('progress', 'Running · ' + Math.floor((performance.now() - started) / 1000) + ' s')
-  write('purpose', mode.value === 'analysis' ? 'Coherent analysis' : mode.value === 'mixed' ? 'Detailed selection' : mode.selectedOptions[0]!.text)
+  write('purpose', coherent() ? 'Coherent analysis' : mode.value === 'mixed' ? 'Detailed selection' : mode.selectedOptions[0]!.text)
   element('quality').dataset.warning = String(reading.status !== 'fresh')
   if (reading.status !== 'fresh') {
     write('quality', unavailable(reading))
     return
   }
-  write('quality', mode.value === 'analysis' ? 'Fresh · coherent' : 'Fresh')
+  write('quality', coherent() ? 'Fresh · coherent' : 'Fresh')
   const { diagnostics: stats, fromUT, utS } = reading.observation
   write('age', 'Age ' + Math.round(reading.ageMs) + ' ms · UT span ' + (utS - fromUT).toFixed(4)
     + ' s · ' + stats!.calls + ' calls in ' + stats!.durationMs.toFixed(1) + ' ms · Sample ' + reading.sequence)
@@ -318,18 +379,20 @@ function newSchedule() {
   return createSchedule({
     observe: () => owner.observe(),
     observeBackground: () => owner.observeBackground(),
+    observeValidation: () => owner.observeValidation(),
     cancelPending: () => owner.cancelPending(),
-  }, (map, delayMs) => {
+  }, (map, delayMs, check) => {
     const now = performance.now()
-    const reading = map ? owner.readBackground() : owner.read()
+    const index = check ? 2 : Number(map)
+    const reading = check ? owner.readValidation() : map ? owner.readBackground() : owner.read()
     if (!('session' in reading)) {
-      if (reading.status === 'unavailable' && reading.reason === 'timeout') metrics[Number(map)]!.timedOut()
+      if (reading.status === 'unavailable' && reading.reason === 'timeout') metrics[index]!.timedOut()
       return render()
     }
     const short = FIXTURE && ['burst', 'cadence'].includes(duration.value)
     const before = performance.now()
     render()
-    metrics[Number(map)]!.record(reading, short, now, delayMs, performance.now() - before)
+    metrics[index]!.record(reading, short && !check, now, delayMs, performance.now() - before)
     const [primary, background] = report()
     const target = duration.value === 'burst' ? 10 : 4
     if (short && (mode.value === 'background' || (primary?.n ?? 0) >= target)
@@ -368,9 +431,10 @@ run.onclick = event => {
   started = performance.now()
   run.disabled = true
   stop.disabled = false
-  metrics = [createMetrics(started), createMetrics(started)]
+  metrics = [createMetrics(started), createMetrics(started), createMetrics(started)]
   resetReport()
   schedule.start({
+    validation: validating(),
     primary: mode.value !== 'background', background: backgroundMode(),
     backgroundMs: burst ? 100 : Number(delay.value) * 1000, primaryMs: burst ? 100 : 1000,
   })
@@ -397,7 +461,7 @@ stop.onclick = complete
 disconnect.onclick = shutdown
 size.oninput = () => first(size, 'selected')
 tracks.oninput = () => first(tracks, 'tracked')
-mode.onchange = rendering.onchange = delay.onchange = duration.onchange = configure
+select('support').onchange = checks.onchange = region.onchange = mode.onchange = rendering.onchange = delay.onchange = duration.onchange = configure
 window.addEventListener('pagehide', shutdown)
 document.addEventListener('freeze', shutdown)
 document.addEventListener('visibilitychange', () => { if (document.hidden) shutdown() })

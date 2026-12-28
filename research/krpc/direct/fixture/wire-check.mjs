@@ -1,3 +1,4 @@
+import { intent } from '../../../../src/telemetry/krpc/scope.ts'
 import assert from 'node:assert/strict'
 import { create, fromBinary, toBinary } from '@bufbuild/protobuf'
 import { BinaryReader, BinaryWriter } from '@bufbuild/protobuf/wire'
@@ -192,9 +193,17 @@ export async function exerciseWire(page, protocol) {
     batch.send(call(name, id, { service: 'KRPC' }))
     batch.receive(reply(id, Uint8Array.of(1)))
   }
-  assert.throws(() => batch.beginBatch('analysis', 1))
-  batch.beginBatch('detailed', null)
-  for (let id = 208n; id <= 214n; id++) batch.send(call('get_UT', id))
+  const inventoryProof = { configuration: { revision: 'checked' }, sessionId: 'current', systemId: 'stock',
+    bodies: entries, vessels: [] }
+  assert.throws(() => batch.beginBatch(inventoryProof, intent(inventoryProof, 1, 'analysis', ['missing'])))
+  batch.beginBatch(inventoryProof, intent(inventoryProof, 1, 'detailed', null))
+  batch.send(call('get_UT', 208n))
+  batch.send(call('get_UT', 209n))
+  assert.throws(() => batch.send(call('get_UT', 210n)))
+  assert.throws(() => batch.send(call('CelestialBody_get_Name', 210n, arg(entries[0].value))))
+  for (const [index, name] of ['get_GameStateLoads', 'get_GameScene', 'get_Paused', 'get_GameStateLoads', 'get_GameScene'].entries()) {
+    batch.send(call(name, BigInt(210 + index), { service: 'KRPC' }))
+  }
   assert.throws(() => batch.send(call('get_UT', 215n)))
   stock.stop()
   assert.throws(() => stock.send(call('CelestialBody_get_Name', 6n, arg(entries[0].value))))

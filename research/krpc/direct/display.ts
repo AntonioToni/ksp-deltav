@@ -66,7 +66,7 @@ export function inventoryStats(session: Inventory, fixture: boolean) {
     + 'Kerbin dates are a convention. Mod versions, display settings and in-game axes are unconfirmed.')
   write('available', 'Available · Inventory, UT and body positions'
     + (session.vessels.length ? ', detailed, coherent, background and mixed reads' : '')
-    + '. Diagnostic use only. No link or routing analysis.')
+    + '. Verified session model · signed orientation provisional. No live radio analysis.')
   element('verified').hidden = false
   element('deferred').hidden = !session.vessels.length || !!session.vessels[0]!.atDiscovery?.situation
   const stats = session.discovery!

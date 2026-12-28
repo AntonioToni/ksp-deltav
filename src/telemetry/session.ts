@@ -11,6 +11,7 @@ type Failure = Exclude<ConnectionLoss, 'disconnected'>
 type Inactive = { status: 'disconnected' | 'connecting' | ConnectionPhase } | { status: 'unavailable'; reason: Failure }
 
 interface Session extends Inventory {
+  readonly modelMs?: number
   readonly model?: SessionModel
   readonly providerId: string
   readonly source: TelemetryProvider['source']
@@ -144,7 +145,9 @@ export function createTelemetry(provider: TelemetryProvider, systemId: string | 
           || inventory.vessels.length > inventory.coverage.vesselLimit || inventory.bodies.length > inventory.coverage.bodyLimit
           || inventory.vessels.some(v => !inventory.bodies.some(b => b.id === v.parentId)))) return stop('invalid')
       if (inventory.discovery?.protocol && !inventory.configuration) return stop('invalid')
+      const begin = performance.now()
       const model = inventory.configuration && createModel(inventory)
+      const modelMs = model ? performance.now() - begin : undefined
       if (model) {
         const maximum = provider.source === 'game' ? gameLimits : fixtureLimits
         const limits = inventory.capabilities.limits
@@ -154,7 +157,7 @@ export function createTelemetry(provider: TelemetryProvider, systemId: string | 
         })) return stop('invalid')
         freeze(inventory)
       }
-      state = { status: 'connected', session: Object.freeze({ ...inventory, model, connectionId, providerId: provider.id, source: provider.source }) }
+      state = { status: 'connected', session: Object.freeze({ ...inventory, model, modelMs, connectionId, providerId: provider.id, source: provider.source }) }
     } catch (error) {
       if (connection === connectionId && error instanceof InvalidTelemetry) return stop(error.reason)
       if (connection === connectionId) stop('provider-error')

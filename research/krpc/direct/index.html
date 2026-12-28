@@ -36,6 +36,7 @@
       <dl id="settings" class="grid"></dl>
       <p id="scope"></p>
       <p id="available"></p>
+      <button id="copyProfile">Copy compatibility report</button> <span id="profileCopied" role="status"></span>
     </div>
     <details id="hierarchy" hidden><summary>Body hierarchy at discovery</summary><pre id="bodies"></pre></details>
   </section>
@@ -56,11 +57,26 @@
       <label>Mode <select id="mode">
         <option value="inventory">Inventory only</option>
         <option value="clock">UT only</option>
-        <option value="bodies">Verified bodies</option>
+        <option value="model">Clock + local model</option>
+        <option value="model-map">Clock + model + tracked</option>
+        <option value="scoped">Scoped detailed</option>
+        <option value="coherent">Scoped coherent</option>
+        <option value="scoped-map">Scoped detailed + tracked</option>
+        <option value="bodies">Full · verified bodies</option>
         <option value="background">Background positions</option>
-        <option value="detailed">Detailed selection</option>
-        <option value="analysis">Coherent analysis check</option>
-        <option value="mixed">Detailed + background</option>
+        <option value="detailed">Full · detailed selection</option>
+        <option value="analysis">Full · coherent analysis check</option>
+        <option value="mixed">Full · detailed + background</option>
+      </select></label>
+      <label id="viewGroup" hidden>View <select id="view"><option value="path">Path</option><option value="system">System</option></select></label>
+      <label id="regionGroup" hidden>Region preset <select id="region">
+        <option value="path">Kerbin–Duna</option><option value="local">Kerbol craft</option>
+        <option value="moon">Moon parent</option><option value="outer">Kcalbeloh region</option>
+        <option value="cross">Cross-region pair</option><option value="fast">Onrefni</option>
+      </select></label>
+      <label id="supportGroup" hidden>Extra support body <select id="support"></select></label>
+      <label id="checkGroup" hidden>Independent checks <select id="checks">
+        <option value="off">Off</option><option value="on">First + every 30 s</option>
       </select></label>
       <label id="detailGroup" hidden>Select first <input type="number" id="size" placeholder="Rows" min="0" value="0"></label>
       <label id="mapGroup" hidden>Track first <input type="number" id="tracks" placeholder="Rows" min="0" value="0"></label>
@@ -77,6 +93,7 @@
       <div class="actions"><button id="run" disabled>Start benchmark</button><button id="stop" disabled>Stop</button></div>
     </div>
     <p id="limits"></p>
+    <p id="closure"></p>
     <p id="reducedNote" hidden>Reduced rendering hides vectors and orbit cards. All requests and validation still run. The benchmark appears when stopped.</p>
     <details id="selection"><summary id="count">Vessel inventory</summary>
       <p>State at discovery. Reconnect to refresh. Choose rows or enter group sizes above.</p>
@@ -84,6 +101,22 @@
       <div id="pager" class="actions" hidden><button id="prev">Previous</button><span id="range" role="status"></span><button id="next">Next</button></div>
       <div id="vessels"></div>
     </details>
+  </section>
+  <section id="local" hidden>
+    <div class="heading"><h2>Calculated geometry</h2><strong>Provisional signed frame</strong></div>
+    <div class="row">
+      <label>Centre <select id="center"></select></label>
+      <label>Inspection <select id="date"><option value="follow">Follow primary</option><option value="manual">Manual UT</option></select></label>
+      <label id="scrub" hidden>UT in seconds <input id="manual" type="number" step="any" value="0"></label>
+      <div class="actions"><button id="minus" aria-label="Zoom out">−</button><button id="plus" aria-label="Zoom in">+</button>
+        <button id="fit">Fit</button><button id="history">Sample history</button></div>
+    </div>
+    <p id="geometry"></p>
+    <canvas id="sky" width="1200" height="360" tabindex="0" aria-label="Projected orbital model. Drag or use arrow keys to pan."></canvas>
+    <details><summary>Visible and measured bodies</summary><p id="visible"></p></details>
+    <p id="coverage"></p><p id="comparison"></p>
+    <p id="graphText"></p><canvas id="graph" width="1200" height="120" hidden aria-label="Modeled signal history"></canvas>
+    <small>Local inspection only. Camera and date controls send no requests. Body paths freeze the parent at the chosen date. Live radio unavailable.</small>
   </section>
   <div class="results">
     <div>
@@ -108,7 +141,8 @@
     <section id="report" hidden>
       <div class="heading"><h2>Benchmark</h2><span id="elapsed"></span></div>
       <p id="context"></p>
-      <div id="metrics"></div>
+      <p id="localTiming"></p><div id="metrics"></div>
+      <small>¹ Completed brackets only. Aborted, expired or timed-out work may add calls. Warp is unavailable.</small>
       <details id="phases">
         <summary>Timing breakdown</summary>
         <p>Milliseconds · median / p95 / max (samples). Some phases overlap. Decode covers the guard’s protobuf envelope. DOM time excludes paint and this report.</p>
