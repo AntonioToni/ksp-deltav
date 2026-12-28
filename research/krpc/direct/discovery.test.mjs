@@ -56,7 +56,7 @@ for (const protocol of [2, 3]) {
     for (const id of profiles) {
       const rows = releaseBodies(id)
       const b = rows.length
-      for (const n of [0, 3, 50, 1000]) {
+      for (const n of [0, 3, 50, ...id === target ? [893, 894] : [], 1000]) {
         const f = fixture(protocol, rows, n)
         const { inventory } = await f.open(id)
         assert.equal(inventory.systemId, id)

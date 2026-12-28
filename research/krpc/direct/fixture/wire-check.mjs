@@ -141,6 +141,26 @@ export async function exerciseWire(page, protocol) {
   const unknown = prefix(entries.slice(1))
   assert.throws(() => unknown.send(call('CelestialBody_get_Name', 6n, arg(entries[0].value))))
   assert.throws(() => unknown.permitInventory(16))
+  const extension = prefix(Array.from({ length: 65 }, (_, i) =>
+    ({ key: new BinaryWriter().string(i === 0 ? 'Kerbin' : 'b' + i).finish(), value: handleOf(i + 2) })))
+  const day = 'CelestialBody_get_RotationalPeriod'
+  assert.throws(() => extension.send(call(day, 6n, arg(handleOf(3)))))
+  extension.send(call(day, 6n, arg(handleOf(2))))
+  extension.receive(reply(6n, new BinaryWriter().double(21549.425183090).finish()))
+  assert.throws(() => extension.send(call(day, 7n, arg(handleOf(2)))))
+  extension.send(call('CelestialBody_get_Orbit', 7n, arg(handleOf(2))))
+  extension.receive(reply(7n, handleOf(100)))
+  const period = id => call('Orbit_get_Period', id, arg(handleOf(100)))
+  extension.send(period(8n))
+  assert.throws(() => extension.send(period(9n)))
+  extension.receive(reply(8n, new BinaryWriter().double(9203545).finish()))
+  assert.throws(() => extension.send(period(9n)))
+  // Filling the counter with legal getters cannot replace missing periods.
+  for (let id = 9n; id <= 845n; ++id) {
+    extension.send(call('CelestialBody_get_Name', id, arg(handleOf(2))))
+    extension.receive(reply(id, new BinaryWriter().string('Kerbin').finish()))
+  }
+  assert.throws(() => extension.permitInventory(65))
   const stock = prefix()
   assert.throws(() => stock.send(call('CelestialBody_get_RotationalPeriod', 6n, arg(entries[0].value))))
   assert.throws(() => stock.send(call('get_Vessels', 6n)))

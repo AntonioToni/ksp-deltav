@@ -26,7 +26,7 @@ export function handleId(value: Uint8Array, protocol: 2 | 3) {
 
 // The SDK's generic collection decoder allocates an array before returning
 // its length and a Map would erase duplicate keys. Walk bounded slices first.
-export function checkInventory(value: Uint8Array, vessels: boolean, register: (item: Uint8Array) => bigint) {
+export function checkInventory(value: Uint8Array, vessels: boolean, register: (item: Uint8Array, key?: string) => bigint) {
   const max = vessels ? inventoryLimits.vesselLimit : inventoryLimits.bodyLimit
   const keys = new Set<string>()
   const objects = new Set<bigint>()
@@ -35,13 +35,14 @@ export function checkInventory(value: Uint8Array, vessels: boolean, register: (i
     requireTelemetry(objects.size < max, 'inventory')
     requireTelemetry(reader.uint32() === 10, 'protocol')
     let item = reader.bytes()
+    let name: string | undefined
     if (!vessels) {
       const entry = new BinaryReader(item)
       requireTelemetry(entry.uint32() === 10, 'protocol')
       const key = entry.bytes()
       requireTelemetry(key.length > 0 && key.length <= 257, 'inventory')
       const text = new BinaryReader(key)
-      const name = text.string()
+      name = text.string()
       requireTelemetry(text.pos === key.length && !!name && !keys.has(name), 'inventory')
       keys.add(name)
       requireTelemetry(entry.uint32() === 18, 'protocol')
@@ -49,7 +50,7 @@ export function checkInventory(value: Uint8Array, vessels: boolean, register: (i
       requireTelemetry(entry.pos === item.length, 'protocol')
       item = handle
     }
-    const id = register(item)
+    const id = register(item, name)
     requireTelemetry(!objects.has(id), 'inventory')
     objects.add(id)
   }
@@ -91,6 +92,11 @@ export function guardProtocol(progress: (phase: ConnectionPhase) => void, protoc
   let bodyCount = 0
   let vesselCount: number | undefined
   let verified = false
+  // Only the Kerbin handle may supply the day. Each extension orbit
+  // supplies one period during body verification, never during sampling.
+  let kerbin: bigint | undefined
+  let measuredDay = false
+  const periods = new Set<bigint>()
   let batching = false
   let stopped = false
   let peak = 0
@@ -115,7 +121,11 @@ export function guardProtocol(progress: (phase: ConnectionPhase) => void, protoc
     if (!type) checkValue(name, value, protocol)
     if (name === 'get_Vessels' || name === 'get_Bodies') {
       const vessel = name === 'get_Vessels'
-      const n = checkInventory(value, vessel, item => register(item, vessel ? 'Vessel' : 'CelestialBody'))
+      const n = checkInventory(value, vessel, (item, key) => {
+        const id = register(item, vessel ? 'Vessel' : 'CelestialBody')
+        if (key === 'Kerbin') kerbin = id
+        return id
+      })
       if (!vessel) {
         bodyCount = n
         // Unknown graphs receive no follow-up allowance. Flight reports
@@ -154,13 +164,18 @@ export function guardProtocol(progress: (phase: ConnectionPhase) => void, protoc
       requireTelemetry(!['GetStatus', 'get_Bodies'].includes(call.procedure), 'protocol')
     }
     if (call.procedure === 'get_Vessels') requireTelemetry(verified && vesselCount === undefined && !batching, 'protocol')
-    if (['Orbit_get_Period', 'CelestialBody_get_RotationalPeriod'].includes(call.procedure)) {
-      requireTelemetry(!verified && bodyCount > stockBodyCount, 'protocol')
-    }
     if (call.procedure === 'get_UT') requireTelemetry(batching, 'protocol')
     call.arguments.forEach((arg, i) => {
       const object = handleId(arg.value, protocol)
       requireTelemetry((handles.get(object) ?? inventory.get(object)) === argumentClass(call.procedure, i), 'protocol')
+      if (call.procedure === 'CelestialBody_get_RotationalPeriod') {
+        requireTelemetry(!verified && bodyCount > stockBodyCount && !measuredDay && object === kerbin, 'protocol')
+        measuredDay = true
+      } else if (call.procedure === 'Orbit_get_Period') {
+        requireTelemetry(!verified && bodyCount > stockBodyCount && periods.size < bodyCount - 1
+          && !periods.has(object), 'protocol')
+        periods.add(object)
+      }
     })
     outstanding.set(id, call.procedure)
     peak = Math.max(peak, outstanding.size)
@@ -199,6 +214,7 @@ export function guardProtocol(progress: (phase: ConnectionPhase) => void, protoc
   function permitInventory(b: number) {
     requireTelemetry(!stopped && !verified && phase === 'reads' && !outstanding.size && b === bodyCount
       && profiles.some(p => p.count === b) && calls === discoveryBudget(b, 0) - 3, 'protocol')
+    requireTelemetry(b === stockBodyCount || measuredDay && periods.size === b - 1, 'protocol')
     verified = true
     ceiling = calls + 1
   }
