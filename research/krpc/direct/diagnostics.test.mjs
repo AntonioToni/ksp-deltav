@@ -30,6 +30,7 @@ test('reported Stock speed and radius pairs agree with the circular reference', 
   for (const [body, radius, speed] of [
     ['kerbin', 700000, 2246.139], ['minmus', 100000, 132.883],
     ['minmus', 100000.283, 132.883], ['kerbin', 799999.761, 2101.071], ['mun', 300000, 465.970],
+    ['minmus', 100001.656, 132.883], ['kerbin', 800000.503, 2101.070], ['mun', 300000.154, 465.970],
   ]) {
     const parent = stockPhysicalReferences.find(row => row.bodyId === 'stock:' + body)
     const circular = Math.sqrt(parent.gravitationalParameter / radius)

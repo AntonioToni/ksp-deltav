@@ -211,10 +211,19 @@ Only the matching worker opens. No fallback or automatic reconnection
 occurs. Each wire format has its own discovery and handle checks. The
 worker checks actual named calls against the same procedure list before
 sending. The owner sees normalized session identities, never SDK objects.
-Both paths verify Stock hierarchy, physical evidence, flight load count,
-selected handles and common-frame UT brackets. The maintainer's initial
-0.8.0 orbital checks support the mapping. Signed orientation and phase
-remain diagnostic pending independent confirmation.
+Both paths verify an exact [planetary graph](design/PR14_KRPC_SYSTEMS.md)
+before requesting vessels. The local diagnostic owner can recognize Stock,
+OPM or their reviewed Kcalbeloh extensions. Explicit expectations remain
+strict. Factor, wormhole presence, root, scale, orbital phase, signed state
+and period checks belong to discovery, outside planner pack resolution.
+The verified ID travels with the session, frames and observations. Failed
+matches withhold even UT and leave only an explicitly copyable, bounded
+compatibility explanation. Neither measurement nor diagnostic timing
+changes a plan or the offline catalog. One UT bracket covers a group.
+An invalid bracket withholds its channel until a fresh read. Stop, hidden
+page and loss clear samples. Cancelled work drains with no new dispatch.
+Both releases have maintainer-reported Stock results. Modded support is
+synthetic, with signed in-game orientation and phase still pending.
 PR 15 may integrate validated data into Signals. PRs 17–19 own
 campaign storage, standalone editing and
 explicit cross-workspace inspection. PR 20 owns live countdowns and

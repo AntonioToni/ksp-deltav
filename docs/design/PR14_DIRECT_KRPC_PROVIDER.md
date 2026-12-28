@@ -4,12 +4,14 @@ Related to [#93](https://github.com/AntonioToni/ksp-deltav/issues/93),
 [#112](https://github.com/AntonioToni/ksp-deltav/issues/112) and
 [#90](https://github.com/AntonioToni/ksp-deltav/issues/90).
 
-**Local diagnostics only.** PR 15 remains deferred. The maintainer verified a
-small Stock save using 0.8.0 on the earlier branch. Both refined paths ran
-against released server cores with simulated vessels. Real KSP on 0.9.0,
-exact origins in game on both versions, independent signed spatial checks
-and sustained workload tests remain open.
+**Local diagnostics only.** PR 15 remains deferred. The maintainer reported
+Stock flights on 0.8.0 and Windows Stock tests on 0.9.0. The isolated provider
+now recognizes ten reviewed effective graphs on both protocols in synthetic
+tests. The 65-body OPM + Kcalbeloh target at DistanceFactor 0.1 reaches
+inventory with wormholes. No modded flight, independent in-game signed axes,
+sustained load or general browser support has been established.
 
+[Reviewed profiles and release evidence](PR14_KRPC_SYSTEMS.md) ·
 [Windows checklist](#first-disposable-game-check-on-windows) ·
 [Game evidence](#maintainer-reported-stock-flight-results) ·
 [Matched synthetic measurements](PR14_KRPC_BENCHMARKS.md) ·
@@ -24,40 +26,92 @@ role enforces the planner's procedure restrictions.
 
 ## First disposable-game check on Windows
 
-Use PowerShell with Node 24 LTS and Git. The game path requires no .NET SDK.
-Use one fresh checkout for both versions.
+**First, close KSP and make a full disposable copy of the modded installation,
+including the existing save.** Keep CKAN, Steam, cloud sync and the original
+save out of this trial. Preserve the reported mod versions and settings.
+There is no need to change a planetary setting, strip mods, create craft or
+edit a save. Use the same 30–50 craft if eligible. Paths and files stay local.
+
+Use PowerShell with Git and Node 24 LTS. The game path requires no .NET SDK.
+The following example makes a new copy outside the source and refuses linked
+trees. For a linked installation, use an independent full backup with real
+files in place of shared targets.
 
 ```powershell
+$ErrorActionPreference = 'Stop'
+if (Get-Process KSP_x64 -ErrorAction SilentlyContinue) { throw 'Close KSP first' }
+$source = (Get-Item -LiteralPath (Read-Host 'Full modded KSP folder')).FullName
+if (!(Test-Path -LiteralPath "$source\KSP_x64.exe") -or !(Test-Path -LiteralPath "$source\saves")) {
+  throw 'Select the full installation'
+}
+$ksp = Join-Path $env:LOCALAPPDATA ("KSP-PR14-" + [guid]::NewGuid().ToString())
+if ($ksp.StartsWith($source + '\', [StringComparison]::OrdinalIgnoreCase) -or
+    (Get-ChildItem -LiteralPath $source -Force -Recurse -Attributes ReparsePoint | Select-Object -First 1)) {
+  throw 'Use an independent full backup'
+}
+robocopy $source $ksp /E /COPY:DAT /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP
+if ($LASTEXITCODE -ge 8) { throw 'Copy failed' }
 git clone --branch feature/v2-direct-krpc-provider --single-branch https://github.com/AntonioToni/ksp-deltav.git krpc-review
+if ($LASTEXITCODE) { throw 'Clone failed' }
 Set-Location krpc-review\research\krpc
 git rev-parse HEAD
 npm ci --ignore-scripts
+if ($LASTEXITCODE) { throw 'Dependency installation failed' }
 npm test
+if ($LASTEXITCODE) { throw 'Stop and investigate' }
 ```
 
-1. **Prepare the game.** Start with a separate clean Stock KSP 1.12.5
-   copy and disposable save per release. Follow [archive verification and
-   installation](#verified-release-files) for a fresh install. Keep any
-   existing 0.8.0 setup separate. To upgrade, disconnect, stop all listeners,
-   close KSP and repeat with a clean copy for 0.9.0. Use only its own
-   GameData files. No client archive goes in KSP. Both clients are pinned
-   locally. Switch using the selector without downgrading the game.
-2. **Check the settings before connecting.** In 0.8.0 use the advanced
-   settings. In 0.9.0 use the revised Settings window and server editor.
-   Disable auto-start and auto-accept. Verify no clients or listeners are
-   active. Check all entries, including TCP 50000 and HTTP (50002 by
-   default on 0.9.0). Stop immediately if defaults have started services.
-   In windowed flight use only **Protobuf over WebSockets** on
-   **127.0.0.1:50001**. For normal testing replace the entire Origins field
-   with `http://127.0.0.1:4179` (no trailing slash). Save, reopen and
-   verify. Restart that listener after each change.
-3. **Launch the diagnostics** from `research\krpc`.
+1. **Verify the copy before launch.** Check the checkout SHA against the
+   reviewed feature tip. Use only **kRPC 0.9.0 / protocol 3** in this copy.
+   Keep the existing Module Manager 4.2.3. Define the [verified ZIP helper](#verified-release-files)
+   in this terminal. The commands below install only kRPC when absent or
+   compare the existing files against the release. They stop on mixed or
+   unexpected binaries. The separate clean Stock installation example
+   later in this document does not apply to this modded installation.
+
+   ```powershell
+   $release = Get-VerifiedKrpcGameData '0.9.0'
+   $plugin = Join-Path $ksp 'GameData\kRPC'
+   if (!(Test-Path -LiteralPath $plugin)) {
+     Copy-Item -LiteralPath "$release\kRPC" -Destination $plugin -Recurse -ErrorAction Stop
+   }
+   foreach ($dll in 'KRPC.dll','KRPC.Core.dll','KRPC.SpaceCenter.dll','Google.Protobuf.dll') {
+     if (!(Test-Path -LiteralPath "$plugin\$dll")) { throw "Missing $dll" }
+   }
+   Get-ChildItem -LiteralPath $plugin -Filter *.dll -Recurse | ForEach-Object {
+     $expected = Join-Path "$release\kRPC" $_.Name
+     if ((Get-FileHash -LiteralPath $expected).Hash -ne (Get-FileHash -LiteralPath $_.FullName).Hash) {
+       throw 'Check the isolated kRPC release'
+     }
+   }
+   $cfg = Join-Path $plugin 'PluginData\settings.cfg'
+   if (!(Test-Path -LiteralPath $cfg)) {
+     New-Item -ItemType Directory -Force (Split-Path $cfg) | Out-Null
+     @('KRPCConfiguration','{','    autoStartServers = False','    autoAcceptConnections = False','}') |
+       Set-Content -LiteralPath $cfg -Encoding ascii
+   }
+   foreach ($key in 'autoStartServers','autoAcceptConnections') {
+     $setting = @(Select-String -LiteralPath $cfg -Pattern "^\s*$key\s*=")
+     if ($setting.Count -ne 1 -or $setting[0].Line -notmatch "^\s*$key\s*=\s*False\s*$") {
+       throw "Verify $key is False in the disposable kRPC settings before launch"
+     }
+   }
+   Start-Process -FilePath "$ksp\KSP_x64.exe" -WorkingDirectory $ksp
+   ```
+
+2. In the 0.9.0 Settings window and server editor, confirm auto-start
+   and auto-accept are off. Stop if default services start or saved
+   permissions bypass the prompt. Start **only Protobuf over WebSockets**
+   on **127.0.0.1:50001**. Replace the entire Origins field with
+   `http://127.0.0.1:4179` (no trailing slash). Save, reopen, check and
+   restart that listener. Leave TCP and HTTP off. Enter windowed flight
+   using only the copy. Start the page in the same terminal.
 
    ```powershell
    npm run diagnostics -- --game
    ```
 
-   In another terminal check socket owners and all listening ports for KSP.
+3. Check all KSP listeners from a second PowerShell terminal.
 
    ```powershell
    $game = Get-Process KSP_x64 -ErrorAction Stop
@@ -66,87 +120,86 @@ npm test
    } | Select-Object LocalAddress,LocalPort,OwningProcess,@{n='ProcessName';e={(Get-Process -Id $_.OwningProcess).ProcessName}}
    ```
 
-   Expect only your Node process on 127.0.0.1:4179 and KSP on
-   127.0.0.1:50001 for this test. Investigate extra listeners before
-   proceeding. Close untrusted tabs. Open <http://127.0.0.1:4179/> and
-   keep the page visible. Verify **Disposable game**, `ws://127.0.0.1:50001/`
-   and select **0.9.0 · Protocol 3** or **0.8.0 · Protocol 2** to match KSP.
-   No prompt or client should appear yet.
-4. **Test refusal and consent on each release.** With no connected client
-   or service on 4180, temporarily allow only `https://127.0.0.1:4180`.
-   Restart the listener and click **Connect** from the HTTP page. Expect
-   refusal before any game prompt, no inventory and no retry. A generic
-   socket error alone is inconclusive. Confirm a denied upgrade (403
-   where visible), then restore the single exact HTTP origin and restart.
-   Deny the next expected approval in KSP. Check that the page clears and
-   remains disconnected. Click **Connect** again and allow the immediately
-   expected **KSP Mission Planner** request once within 20 s. Reject any
-   other request. Never select persistent Allow. Record browser permission
-   prompts separately.
-5. **Verify discovery.** Check verified server/protocol, 17 Stock bodies,
-   Sun/Kerbol root, eligible vessels, calls and inventory time. Time to
-   connect includes manual approval. Verify idle inventory before starting
-   a run. A mismatch ends the session. Check the installed files and choose
-   the matching version before an explicit new attempt.
-6. **Repeat the [game baseline](#maintainer-reported-stock-flight-results)**
-   on 0.9.0 and spot-check the refined 0.8.0 path. Use 60 s runs in UT,
-   Stock bodies, detailed, coherent and background modes, then mixed.
-   Check the Kerbin and inclined Minmus references and all three identical
-   names across loaded and unloaded craft. Verify independent selection and
-   tracking. Open the advanced vectors for [signed checks](#independent-spatial-checks).
-   Copy the aggregate summary after each run and before changing mode.
-7. **Exercise transitions using KSP controls.** Try 1×, 5× and 100×, return
-   to 1× and pause/resume. Watch for rejected reads versus loss. Switch
-   vessels without retargeting the selection. Quickload an earlier save,
-   leave flight and interrupt the listener in separate trials. Check that
-   stale positions disappear, invalidated sessions clear and no reconnect
-   occurs. Return to flight and reconnect manually after each loss.
-8. **Revoke and clean up.** Revoke an active client in KSP, check loss,
-   then test **Disconnect** on a fresh session. Verify no clients remain.
-   Stop the listener, remove the test origin, revoke any browser permission
-   and stop Node with Ctrl+C. Recheck ports. Changing an origin alone can
-   leave an established socket open.
+   Expect Node on 127.0.0.1:4179 and KSP on 127.0.0.1:50001. Investigate
+   extra listeners before proceeding. Close untrusted tabs. Open
+   <http://127.0.0.1:4179/> in **Edge** and keep the page visible. Verify
+   **Disposable game**, `ws://127.0.0.1:50001/` and **0.9.0 · Protocol 3**.
+   No client or approval should appear until **Connect**. Approve only the
+   expected **KSP Mission Planner** request once within 20 s.
+4. **Inventory only.** Check the detected profile before starting any read.
+   Expect OPM + Kcalbeloh, wormholes on, DistanceFactor 0.1, 65 bodies,
+   Sun root, Kerbin geometry, 27.18 Tm semimajor axis and the correct eligible
+   vessel total. Check the hierarchy including Eeloo and WH3141A at Sarnus,
+   WH3141B at Sera, and both binary members at SimeSystem. Record discovery
+   calls and times. The expected calls are 1,028 at 30 and 1,148 at 50.
+   Check duplicate names, loaded/packed states, pages and independent
+   selection and tracking. Leave **Inventory only** selected during this step.
+5. On rejection, **stop and share only Copy compatibility report**. Compare
+   the named public fields locally. Keep ModuleManager caches, logs,
+   screenshots, save details and paths private. Never adjust a save or
+   substitute a different profile to pass. If a *different* verified profile
+   appears, disconnect and compare its public settings before further testing.
+   A failed connection has no live clock. A temporary skew warning during a
+   later run is different and can clear on the next fresh read.
+6. Only after a match, follow the [staged test](#disposable-game-performance-progression)
+   and [signed checks](#independent-spatial-checks). Do approval denial,
+   revocation and forbidden-origin trials separately on disposable Stock.
+   For an origin trial stop the listener, temporarily allow only
+   `https://127.0.0.1:4180` with no service there and restart. Try the
+   HTTP page. Expect no approval or retry. Restore the exact HTTP origin,
+   restart, deny the next prompt, then explicitly reconnect and approve once.
+   Check pause/resume, a separate quickload, flight exit, active-vessel
+   changes, interruption, rediscovery and no hidden reconnects.
+7. **Clean up.** Disconnect. Confirm there is no client, stop the listener,
+   remove the test origin and revoke browser permission. Stop Node with
+   Ctrl+C and check ports again. Changing an origin alone can leave an
+   established socket open.
 
 ### Why the exact origin matters
 
 In [0.8.0](https://github.com/krpc/krpc/blob/v0.8.0/core/src/Server/AllowedOrigins.cs)
 and [0.9.0](https://github.com/krpc/krpc/blob/v0.9.0/core/src/Server/AllowedOrigins.cs)
-the setting `localhost` admits HTTP and HTTPS pages on **any port** at
-`localhost`, `127.0.0.1` or `[::1]`. “Local clients only” does not pin the
-page origin. A specific origin matches the canonical scheme, host and port.
-The server rejects forbidden browser origins before approval. A native
-client can omit Origin. Neither the handshake nor the client name authenticates
-a local process. Code running at the trusted origin inherits its access.
-
-The maintainer screenshots showed **Origins: localhost** and **Local clients
-only**. Exact-origin enforcement in KSP is **unverified**. The positive
-and negative tests passed on both released cores in Chromium. No wildcard,
-LAN, port forwarding, tunnel, certificate override or disabled browser
-protection is an acceptable test configuration.
+`localhost` admits HTTP and HTTPS on **any port** at `localhost`,
+`127.0.0.1` or `[::1]`. “Local clients only” does not pin the page origin.
+An explicit origin matches scheme, host and port. A native client can omit
+Origin. Neither the handshake nor the client name authenticates a local process.
+No wildcard, LAN, forwarding, tunnel, certificate override or disabled
+browser protection. Earlier 0.8.0 captures showed `localhost`. The maintainer
+later reported forbidden-origin rejection and restoration on 0.9.0. The
+HTTP response code and exact configuration of that trial were not recorded.
 
 ### Disposable-game performance progression
 
-After the functional checks, use an existing disposable mature save if
-available. There is no need to launch hundreds of satellites. Keep scene,
-active vessel, camera, graphics, warp, browser and foreground arrangement
-fixed. Match save and KSP version where possible. Record hardware, exact
-builds and enabled mods. Warm up each condition, repeat three 60 s runs,
-then extend promising groups to sustained gameplay. Bracket each comparison
-group with **disconnected** controls.
-
-1. Compare idle connected inventory to the controls. Try 1, 3, 5 and 10
-   detailed vessels in order and small coherent groups within the same cap.
-2. Try 10, 25 and 50 background vessels, comparing 2, 5 and 10 s delays.
-   Mix 1 + 10, 3 + 3 and then 5 + 50 only while stable. Repeat with larger
-   inventories when available. Stop on unexpected approvals, identity or
-   frame discrepancies. Reduce demand on stutter, rejection or freshness gaps.
-3. Record average FPS and frame-time percentiles or 1% lows, KSP, browser
-   and worker CPU and memory where measurable, responsiveness, calls,
-   interval, latency, age, UT span, rejections by cause, incomplete runs and
-   time without fresh observations. Compare local controls before proposing
-   provisional limits. There is no universal FPS threshold.
+1. Fix the scene, vessel, camera, graphics, foreground arrangement and 1×.
+   Record the builds, installed variants and hardware locally. Warm up after
+   scene loads. Compare **disconnected** and **connected idle** controls.
+   Run one browser at a time, Edge first, then Firefox, with the same view.
+2. Screen with **60 seconds** per condition. Start with UT and bodies,
+   then 1, 3, 5 and 10 detailed craft. Try one and three coherent, then
+   ten if stable. Try 10, 25 and all eligible tracked craft up to 50 at the
+   default 2 s completion delay. Mix 1, 5 and 10 detailed with that full
+   tracked group. Skip groups larger than the inventory. Return to controls
+   between groups. Later 5 or 10 s tracking delays deliberately allow gaps.
+3. Stop escalation on stutter, repeated withholding, loss, incorrect
+   identity/frame, unexpected approvals or worsening controls. Repeat each
+   stable comparison three times under matched conditions. Extend a stable
+   group to a sustained run with **Until stopped**. Use **Stop** and copy
+   each sanitized benchmark before changing controls. Record FPS and
+   frame-time percentiles or 1% lows, stutter, CPU and memory where measurable,
+   discovery, read counts, latency, age, interval, skew, budget, expiry,
+   timeout and time without fresh results. Mark interruptions and omissions.
+4. Separately repeat the [signed-axis check](#independent-spatial-checks).
+   For a short interaction retest use one coherent Stock craft. At 1×,
+   5× and briefly 100×, compare stationary versus moving over the browser
+   with the same focus and camera. Repeat with **Reduced** rendering and
+   reverse the order. Try both engines. Compare timing breakdowns and the
+   directly measured spans. Record configured rates separately from any
+   measured rate. Return to 1× on withholding. Confirm automatic recovery
+   with a fresh bracket and no reconnection. Stop if unstable.
 
 ## Maintainer-reported Stock flight results
+
+### Earlier 0.8.0 / P2 series
 
 **Source and scope.** The maintainer ran the earlier local diagnostics on
 Stock KSP 1.12.5 with kRPC 0.8.0, direct Protobuf over WebSockets at
@@ -200,7 +253,7 @@ Space Center invalidation, quickload, vessel switching, server interruption
 and explicit reconnection with rediscovery. Permission denial, exact-origin
 refusal, revocation and broader browser behavior still need game tests.
 
-### Orbital regression references
+### Earlier 0.8.0 orbital regression references
 
 The maintainer derived these results from displayed **parent-relative**
 vectors and compared them with the configured orbits and KSP speed display.
@@ -226,9 +279,81 @@ rounding limits the conclusion. Agreement with configured radii and KSP
 speed is a separate check. Neither establishes absolute signed orientation
 or phase.
 
+### Windows Stock · 0.9.0 / P3
+
+This is a **separate maintainer report**, before the current changes. The
+game build, browser for this first series and unrecorded conditions are
+unknown. Codex used no save or live game. Discovery verified 17 bodies
+and three craft in 225 RPCs. Inventory took 99 ms, total 3,360 ms including
+approval. Initial approval denial, rejection of a disallowed origin,
+restoration and reconnect, return to 1×, pause/resume, quickload reversal,
+vessel-change invalidation, socket loss on server stop and restart were
+reported successful. No particular HTTP status is implied.
+
+Each run lasted 60 s. The two mixed channels belong to one run. Latency is
+median/p95 in milliseconds. Gap means cumulative seconds without fresh data.
+
+| Workload | Accepted/rejected | Latency | Max ms | Max span s | Gap s | RPCs/read |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| UT | 59/0 | 20/41 | 42 | 0 | 0.01 | 7 |
+| Stock bodies | 59/0 | 20/42 | 177 | 0.14 | 0.03 | 46 |
+| Detailed 3 | 59/0 | 22/44 | 50 | 0.04 | 0.02 | 103 |
+| Coherent 3 | 59/0 | 21/69 | 211 | 0.14 | 0.02 | 103 |
+| Background 3, 2 s | 30/0 | 20/42 | 43 | 0.02 | 0.03 | 26 |
+| Mixed 3+3 primary | 59/0 | 21/38 | 48 | 0.02 | 0.04 | 103 |
+| Mixed 3+3 background, 2 s | 30/0 | 20/45 | 45 | 0 | 0.05 | 26 |
+| Coherent 1 at 5× | 59/0 | 20/69 | 101 | 0.30 | 0.05 | 65 |
+| Coherent 1 at 100× | 49/10 | 21/59 | 71 | 4 | 10.35 | 65 |
+
+Six normal-speed runs gave **355/355** accepted. Including these two warp
+runs gives **463/473**, all ten rejections skew. Partial captures add no
+reads. Simultaneous parent-relative values were as follows.
+
+| Parent | Altitude m | Speed m/s | Inclination | State |
+| --- | ---: | ---: | ---: | --- |
+| Minmus | 40,001.656 | 132.883 | 29.9998° | Unloaded, packed |
+| Kerbin | 200,000.503 | 2,101.070 | 0° | Loaded, unpacked |
+| Mun | 100,000.154 | 465.970 | 0° | Unloaded, packed |
+
+Using the same pinned Stock GM, the circular speed check gives 132.88231,
+2,101.07049 and 465.96983 m/s, respectively, all within 0.001 m/s of
+the displayed speeds. Residuals displayed zero at the shown precision.
+These short Stock results
+leave modded geometry, signed orientation and sustained performance open.
+
+### Windows interaction series A–J
+
+Separate maintainer trials with the same protocol and one coherent vessel,
+60 s each, 65 RPCs per read, peak 16. All rejections were skew. There were
+no budget, timeout or expiry rejections. G502 HERO desktop profile, 1200 DPI,
+nominal 1000 Hz except J at 125 Hz. The profile indicates configuration.
+Actual input report rates were not independently measured. Focus and other
+conditions are unknown unless recorded in the table.
+
+| Test | Browser and condition | Warp | Accepted/rejected | Median/p95 ms | Max ms | Max span s | Gap s |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | Firefox focused, stationary | 100× | 56/3 | 20/43 | 53 | 2 | 3.11 |
+| B | Firefox focused, moving over KSP | 100× | 50/9 | 21/52 | 132 | 8 | 9.33 |
+| C | Firefox focused, moving over browser | 100× | 1/57 | 41/74 | 97 | 6 | 58.94 |
+| D | Firefox, KSP focused, stationary | 100× | 55/4 | 20/43 | 61 | 4 | 4.14 |
+| E | Firefox, moving over browser, KSP focused | 100× | 0/58 | 48/74 | 112 | 8 | 60 |
+| F | Firefox, moving over browser | 100× | 0/58 | 40/65 | 124 | 10 | 60 |
+| G | Firefox, moving over browser | 1× | 58/0 | 42/71 | 81 | 0.06 | 0.06 |
+| H | Edge, stationary | 100× | 59/0 | 13.7/26.2 | 28.9 | 0 | 0.02 |
+| I | Edge, moving over browser | 100× | 57/2 | 19.2/25 | 38.4 | 2 | 2.08 |
+| J | Firefox, moving over browser at 125 Hz | 100× | 1/56 | 43/97 | 186 | 14 | 58.90 |
+
+A/C and D/E suggest checking the effect of movement over the page under
+both focus arrangements. G shows that a comparable wall-time delay can
+remain usable at 1×. J did not isolate polling frequency. Discrete game
+steps can cross the one-second threshold even when a read completes
+quickly. These observations cannot assign a cause to Firefox, the mouse,
+KSP or kRPC. See the [synthetic comparison](PR14_KRPC_BENCHMARKS.md)
+and repeat the short matched test above before drawing platform conclusions.
+
 ### Independent spatial checks
 
-Codex [recomputed circular speeds](../../research/krpc/direct/diagnostics.test.mjs)
+For the earlier 0.8.0 series, Codex [recomputed circular speeds](../../research/krpc/direct/diagnostics.test.mjs)
 from the reported radii and [pinned Stock GM](../../src/data/stockPhysics.ts)
 using √(GM/r), independently of the fixture and orbit solver. Kerbin and
 Minmus in the first two cases give 2,246.13955 and 132.88341 m/s.
@@ -243,12 +368,12 @@ inclination `atan2(hypot(h.x, h.y), h.z)` for h = r × v with +Z north.
 It withholds inclination when ‖h‖ ≤ 10⁻¹⁰ ‖r‖ ‖v‖. The local tests cover
 known signed velocities at opposite nodes, 0°, 30° and 150° inclinations,
 degenerate motion, basis projection and moving-parent translation. The
-fixture shares the planner's body catalog and solver. It cannot certify
-the handedness of KSP's actual frames.
+current fixture uses independent numeric rows and a separate C# solver.
+It cannot certify the handedness of KSP's actual frames.
 
 In KSP, pause at two or more independently known phases. Compare
 coordinates with configured elements, epoch and prograde direction.
-For a circular prograde 30° orbit with ascending node on +X, expect
+For a circular prograde 30° orbit with known ascending node on +X, expect
 velocity toward +Y and north there, then opposite signs at the descending node. Check both
 sides of Minmus's plane and the direction of phase advance. Compare
 Kerbin, Mun and Minmus distances and component signs. Add Mun's measured
@@ -256,6 +381,14 @@ root position and velocity separately to its craft's local vectors and
 compare with the independent root reads. A reflection can preserve norms
 and distances. Investigate sign or epoch discrepancies before using any
 frame in Signals.
+
+Use an existing orbit with independently known elements in the disposable
+copy. If the LAN differs, rotate the expected in-plane signs by that LAN.
+For Efil, −3° at Ω = 75° is equivalent to +3° with **both** Ω and ω
+advanced by 180°. At the configured node the vertical velocity is negative,
+at the opposite node positive. Check motion on both sides. A matching speed
+alone does not suffice. Keep raw vectors and absolute times local. If an
+independent reference is unavailable, leave the check open.
 
 ## Protocol compatibility
 
@@ -309,12 +442,35 @@ by reconnecting independently of the observation cadence.
 
 | Request | Disposable game | Fixture | RPC budget per complete read |
 | --- | ---: | ---: | --- |
-| Complete inventory | 1,000 vessels | 1,000 | 207 + 6 per vessel, max 6,207 |
+| Complete inventory | 1,000 vessels | 1,000 | F + 6V or F + 5V, maximum 6,207 |
 | UT | 0 vessels | 0 | 7 |
-| Bodies | 17 Stock bodies | 17 | 46 |
-| Background positions | 50 vessels | 200 | 14 + 4 per tracked vessel |
-| Detailed | 10 vessels | 50 | 46 + 19 per selected vessel |
+| Bodies | Reviewed graph | Same | 12 + 2B |
+| Background positions | 50 vessels | 200 | 14 + 4T |
+| Detailed | 10 vessels | 50 | 12 + 2B + 19S |
 | Coherent analysis check | 10 vessels | 25 | Same as detailed, one group |
+
+B counts verified runtime bodies, V eligible vessels, S selected vessels
+and T tracked vessels. F = 3 + 12B for Stock. For extensions F = 3 + 13B.
+The additional B calls measure B−1 orbital periods and one Kerbin rotation.
+First allow only five calls (services, status, two flight checks, body
+dictionary). Reject unsupported identities before walking handles. For a
+reviewed count allow four properties per body, eight per non-root orbit,
+the extension reads where applicable and three root-frame reads, reaching
+F−3. Open one vessel-list call only after verification. Two closing flight
+checks and the measured V determine the remaining budget. If F + 6V exceeds
+6,207, defer **only situation** until detailed/coherent reads for every
+craft. This keeps complete 1,000-vessel coverage including loaded/packed.
+For the target F = 848, so 893 craft fit six reads each, 894–1,000 use
+five each. The 1,000-craft total is 5,848. Excess inventory is refused
+before individual vessel calls. The wire guard bounds collection entries
+before SDK array or map construction and rejects duplicate keys or handles.
+
+UT reads use four scene/load guards, two clock calls and pause state.
+Spatial reads add two pairs of axes and one root-frame identity. Body
+motion costs two per body. Detailed/coherent craft add six identity/state
+reads on either side, local frame plus two axes and four motion reads.
+Markers instead use two root motion calls and four per craft. The worker
+caps each batch using the verified B and requested group before dispatch.
 
 - Discovery includes everyone eligible or fails. Discovery state is a
   snapshot. Display filtering belongs to a future consumer. Inventory,
@@ -338,8 +494,10 @@ by reconnecting independently of the observation cadence.
   One timer, one batch, at most 16 RPCs outstanding and no catch-up queue.
   Primary wins when both are due. An already running background batch can
   delay a scheduled primary read by its remaining duration. New foreground
-  intent cancels superseded work at chunk boundaries. Drain pending calls
-  and check closing axes, time and flight before dispatching again.
+  intent cancels superseded work. Drain the in-flight calls without any
+  further dispatch. Discard the partial bracket, retain only the last checked
+  time as a lower bound and require fresh flight guards on the next read.
+  Budget drops still complete closing frame, time and flight checks.
 - At 2.5 seconds, drop the batch at the next checkpoint. Reject excessive
   spatial uncertainty even below this duration. Keep the connection only
   if the session and closing checks still pass. Six seconds without a
@@ -357,6 +515,21 @@ by reconnecting independently of the observation cadence.
   evidence until the next attempt. **Copy benchmark summary** transfers
   only settings and numeric aggregates by explicit action. Never share
   personal names, identifiers, times of flight, vectors or save data.
+
+**Instrumented comparisons.** Use the same selection and delay with Normal
+and Reduced rendering. Reduced hides the raw tables and cards and defers
+visible results to Stop. RPCs, validation, skew and expiry rules stay the
+same. The timing panel reports medians, p95, maxima and sample counts
+from the latest 120 completed reads per channel. Dispatch and delivery
+use the translated monotonic origin (`performance.timeOrigin + performance.now()`).
+The other intervals stay in their own clock context. Clock RPCs are timed
+directly. The opening call overlaps the pause read. Status, frame, vessel
+identity and state, body, vessel, marker and residual phases include the
+applicable transport or validation work. Envelope decode time is nested
+and covers the guard's protobuf decode only. SDK parsing remains in RPC
+time. Reading DOM work excludes paint and the benchmark panel. Scheduling
+lateness is relative to each due time and can include priority waits.
+Do not sum overlapping phases. No input event data is collected.
 
 ## Implementation and isolation
 
@@ -431,14 +604,16 @@ identity invalidates the whole operation. Triples contain three doubles.
 | SpaceCenter | `get_Bodies` | String → CelestialBody dictionary, check keys and exact hierarchy |
 | SpaceCenter | `get_Vessels` | Distinct Vessel list, bounded inventory |
 | SpaceCenter | `CelestialBody_get_Name` | String, unique catalog identity |
-| SpaceCenter | `CelestialBody_get_EquatorialRadius` | Double m, Stock size check |
+| SpaceCenter | `CelestialBody_get_EquatorialRadius` | Double m, effective radius check |
 | SpaceCenter | `CelestialBody_get_GravitationalParameter` | Double m³/s², gravity check and parent dynamics |
+| SpaceCenter | `CelestialBody_get_RotationalPeriod` | Double s, Kerbin only in extension discovery |
+| SpaceCenter | `Orbit_get_Period` | Positive double s, extension body orbits only |
 | SpaceCenter | `CelestialBody_get_Orbit` | Orbit, null only for root |
 | SpaceCenter | `CelestialBody_get_NonRotatingReferenceFrame` | ReferenceFrame, common root or local parent only |
 | SpaceCenter | `Orbit_get_Body` | CelestialBody, resolve known parent |
 | SpaceCenter | `Orbit_get_SemiMajorAxis` | Positive double m, body ellipse |
 | SpaceCenter | `Orbit_get_Eccentricity` | Dimensionless double in [0,1) |
-| SpaceCenter | `Orbit_get_Inclination` | Double rad in [0,π], orientation |
+| SpaceCenter | `Orbit_get_Inclination` | Signed double rad within one turn, check plane and motion |
 | SpaceCenter | `Orbit_get_LongitudeOfAscendingNode`, `Orbit_get_ArgumentOfPeriapsis` | Finite double rad, orientation |
 | SpaceCenter | `Orbit_get_MeanAnomalyAtEpoch`, `Orbit_get_Epoch` | Finite double rad and signed fractional UT seconds, orbital phase |
 | SpaceCenter | `Orbit_static_ReferencePlaneDirection`, `Orbit_static_ReferencePlaneNormal` | Unit triples in supplied frame, basis and stability checks |
@@ -449,6 +624,13 @@ identity invalidates the whole operation. Triples contain three doubles.
 | SpaceCenter | `Vessel_get_Situation` | Known VesselSituation, recheck state |
 | SpaceCenter | `Vessel_Position`, `Vessel_Velocity` | Finite triples in m and m/s, compare parent and root frames |
 
+Both added getters are instance properties with exactly one receiver and
+a non-null double result. The [0.8.0](https://github.com/krpc/krpc/tree/v0.8.0/service/SpaceCenter/src/Services)
+and [0.9.0](https://github.com/krpc/krpc/tree/v0.9.0/service/SpaceCenter/src/Services)
+implementations return InternalOrbit.period and InternalBody.rotationPeriod.
+They check explicit overrides and Kerbin day length that static shapes
+alone cannot verify. No vessel-period or rotation calls during observations.
+
 ## Identity and spatial checks
 
 [Flight reads](../../research/krpc/direct/flight.ts) bind a random inventory
@@ -458,10 +640,10 @@ Scene and load count bracket discovery and **every** observation, even UT-only. 
 cannot identify a save. Rediscover after any ambiguous transition.
 
 - Reject empty or oversized body inventories (>256) and vessel inventories
-  over 1,000. Only the exact 17-body Stock graph passes. At discovery,
-  read each vessel's name, orbit, parent, loaded/packed flags and
-  situation in groups of five. Subsequent reads target only the required
-  bodies and requested craft.
+  over 1,000. Verify one [reviewed graph](PR14_KRPC_SYSTEMS.md). Read
+  name, orbit, parent, loaded/packed flags and, where budgeted, situation.
+  Group independent reads into waves of at most 16 calls. Subsequent
+  reads target only the required bodies and requested craft.
   The lists in [0.8.0](https://github.com/krpc/krpc/blob/v0.8.0/service/SpaceCenter/src/Services/SpaceCenter.cs#L155-L172)
   and [0.9.0](https://github.com/krpc/krpc/blob/v0.9.0/service/SpaceCenter/src/Services/SpaceCenter.cs#L152-L170)
   exclude EVA, flags, space objects and Unknown. No antenna or relay
@@ -473,21 +655,31 @@ cannot identify a save. Rediscover after any ambiguous transition.
   a selection. The inventory is a snapshot. Reconnect for additions,
   destruction or docking, including when a surviving handle and unchanged
   metadata cannot reveal a merge, split or replacement.
-- [Stock verification](../../src/telemetry/krpc/geometry.ts) resolves
-  the [catalog](../../src/data/signalOrbitalCatalog.ts) independently
-  of any plan. Require unique names, Sun ↔ Kerbol, one root with no orbit
-  and exact parent associations. Relative radius and semi-major axis
-  errors must be <10⁻⁶ and GM error <10⁻⁵. Require eccentricity error
-  <10⁻⁶, inclination error <0.0001° and relative vector agreement within
-  10⁻⁴ of reference semi-major axis at UT zero and a quarter reference
-  period. The last check avoids singular node and apsis angles. These
-  initial tolerances need flight evidence.
-- OPM adds bodies, RSS changes scales and calendar, and Kcalbeloh and
-  combinations can change roots and parents. Rescaled and custom systems
-  lack independent tested identity, gravity, epoch and frame evidence.
-  Unsupported inventories end discovery, even for UT-only mode. A mod
-  indistinguishable by these checks cannot be identified by name.
-  Offline planning and its selected pack are independent.
+- [System verification](../../src/telemetry/krpc/systems.ts) requires
+  exact internal keys, distinct handles, one Sun root with no orbit, and
+  the complete parent graph. Enforce relative radius and semimajor axis
+  errors <10⁻⁶ and GM and period errors <10⁻⁵. Require eccentricity error
+  <10⁻⁶, inclination error <0.0001°, epoch difference <10⁻⁵ s and signed
+  position and velocity differences <10⁻⁴ of a and 2πa/period respectively
+  at UT zero and a quarter reference period. Test special phases explicitly.
+  Singular angles may be equivalent. For extensions require Kerbin sidereal
+  rotation 21,549.425183090 s within 10⁻⁶ relative. Kerbin calendar rendering
+  is a convention, separate from any unobservable game display preference.
+- A session binds the effective ID including factor and wormhole presence
+  to every sample and frame. Reject a changed ID, session or incompatible
+  pack expectation. No automatic protocol change, plan selection or mutation.
+  A candidate based on partial names can explain a failure only.
+- On a failed match withhold **all** modes, including UT. End the connection
+  before vessel reads on a body mismatch. The only retained discovery
+  evidence is a bounded local [compatibility summary](../../research/krpc/direct/compatibility.ts).
+  It distinguishes a measured mismatch, unavailable reference, refusal,
+  protocol and transport failure. It uses fixed labels, public IDs, anonymous
+  ordinals, counts, units, scalar facts or error magnitudes, and a local
+  comparison hint. No absolute observed epoch, UT sample, raw error,
+  vectors, vessel/save details, handles, paths or unknown names. **Copy
+  compatibility report** requires an explicit action. Clear it manually,
+  change protocol, reconnect or hide/leave the page to erase the local
+  summary. A copy already on the system clipboard is outside the page.
 
 ### Conversion and uncertainty
 
@@ -510,8 +702,9 @@ surface or hyperbolic ellipse conversion, or authored relay updates.
 
 Compare each non-root body relative to its observed parent using the
 existing [ellipse solver](../../src/utils/orbitalGeometry.ts) at the
-bracket midpoint and a centered one-second velocity difference. Use
-measured elliptic elements with parent GM. Convert only inclination,
+bracket midpoint and the analytic velocity in the same signed perifocal
+basis. Mean motion is 2π/period, including measured binary overrides.
+Differencing large positions to estimate velocity loses precision. Convert only inclination,
 ascending node and argument of periapsis from radians to degrees.
 Mean anomaly stays in radians. Epoch and UT are signed fractional seconds.
 Kerbin date display uses the shared calendar helper where representable.
@@ -524,10 +717,11 @@ tolerances, including parent motion, even though the model uses the midpoint.
 - Position tolerance in m is 100 for bodies or 10 for vessels, plus
   (relative speed + parent speed) × Δ. Use periapsis speed for bodies
   and measured local speed for craft.
-- Velocity tolerance in m/s is 0.1 + (parent GM / r² + 1 m/s²) × Δ.
-  Use body periapsis or measured craft parent distance. The extra term
+- Velocity tolerance in m/s is 0.1 + (μ / r² + 1 m/s²) × Δ.
+  For bodies use the periapsis and μ = (2π/period)² a³. For craft use
+  the measured parent distance and parent GM. The extra term
   allows for parent acceleration. This is a diagnostic heuristic.
-- Reject spatial Δ >1 s, position tolerance ≥50 km or velocity tolerance
+- Reject any Δ >1 s, position tolerance ≥50 km or velocity tolerance
   ≥100 m/s. Any failed vector comparison withholds the batch. These
   limits reject uncertain comparisons and cannot establish navigation
   accuracy. Paused measurements should be compared first.
@@ -566,7 +760,7 @@ function Get-VerifiedKrpcGameData([ValidateSet('0.8.0','0.9.0')] [string]$Versio
 }
 ```
 
-**Game installation only.** Stop on any error. Set the version and path to a fresh,
+**Fresh Stock game installation only.** Stop on any error. Set the version and path to a fresh,
 closed game. Keep just one ModuleManager (4.2.3 supplied). Seed a new
 configuration before first launch. These keys come from the
 [0.8.0 configuration](https://github.com/krpc/krpc/blob/v0.8.0/server/src/ConfigurationFile.cs)
@@ -620,7 +814,7 @@ Then, with the [PowerShell helper](#verified-release-files) defined, run
 
 ```powershell
 npm ci --ignore-scripts
-npx playwright install chromium
+npx playwright install chromium firefox
 Set-Location research\krpc
 npm ci --ignore-scripts
 npm test
@@ -637,7 +831,12 @@ dotnet build Stock.csproj -p:Protocol=3 -o bin/p3
 Pop-Location
 node direct/fixture/check.mjs
 node direct/fixture/security.mjs
-node direct/fixture/benchmark.mjs 200 1 50 500 1000 1001
+node direct/fixture/profiles.mjs
+node direct/fixture/compatibility.mjs
+node direct/fixture/time.mjs
+node direct/fixture/benchmark.mjs --screen
+node direct/fixture/benchmark.mjs --screen --target
+node direct/fixture/interaction.mjs
 ```
 
 Each script starts and stops its own servers. The
@@ -650,9 +849,13 @@ The generated body model and the named test craft are artificial. To inspect
 it manually, run `dotnet bin/p3/Stock.dll --vessels 200` from
 `research/krpc/direct/fixture` and `npm run diagnostics` from
 `research/krpc` in another terminal. Choose 0.9.0. Use `bin/p2` and
-0.8.0 together for protocol 2. Stop both processes before the next test.
+0.8.0 together for protocol 2. Add `--profile opm+kcalbeloh:0.1:wh`
+for the target. Stop both processes before the next test. The browser
+packages belong to the root checkout, so install both engines there.
 
 ## Observation benchmarks
+
+The table below is the historical Stock baseline. See the [new comparison](PR14_KRPC_BENCHMARKS.md) for the current provider.
 
 The [complete matrix](PR14_KRPC_BENCHMARKS.md) gives timings, calls,
 throughput, CPU and memory observations, warm-ups and measurement limits.
@@ -682,6 +885,8 @@ as the experimental background default, reduce groups on slowdown and
 accept deliberate gaps when selecting 5 or 10 s.
 
 ## Local verification and production impact
+
+### Prior revision at `4db8be8`
 
 Codex tested both released cores on Linux with Chromium 156.0.8078.79.
 [UI checks](../../research/krpc/direct/fixture/check.mjs) cover keyboard
@@ -747,7 +952,7 @@ automatic history.
 | Follow-up | Required evidence |
 | --- | --- |
 | Identity | Load another save with later UT, revert and restart. Try rename, destruction, duplicate names, docking, undocking, packed/unpacked, unloaded craft, changing active vessel and SOI crossings. Confirm rejection or fresh verified selection. |
-| Compatibility | Test Stock across epochs and compare Kerbin, Mun, Minmus and a Mun craft independently. Include rescaled, OPM, RSS, Kcalbeloh, combined and custom systems as negative controls. Investigate discrepancies before changing any tolerance. |
+| Compatibility | Test Stock across epochs and compare Kerbin, Mun, Minmus and a Mun craft independently. Verify the target in the disposable copy. Rescaled, RSS, altered or custom systems remain negative controls. Investigate discrepancies before changing any tolerance. |
 | Lifecycle | Repeat disconnect during approval/discovery/reads, listener loss, slow server, reload, minimize, sleep and resume. Verify disappearance on stale data, no silent reconnect, no accumulating clients, workers, timers or selection history. |
 | Performance | Follow the [staged game comparison](#disposable-game-performance-progression) including mixed groups. Extend to a sustained run with repeated reconnects. Check worker resources, error and age distributions. |
 | Browser and release | Verify Windows browsers and trusted local HTTPS, permission denial and revocation, then Safari where available. Any public HTTPS experiment needs separate approval, a dedicated isolated test origin, fixed worker and exact loopback connect policy and synthetic data first. Existing hosted policies remain in force. |
@@ -766,7 +971,7 @@ independently. No automatic import, antenna sync or relay creation.
 
 The [earlier browser matrix](../research/KRPC_DIRECT_FEASIBILITY.md)
 used local HTTP and trusted local HTTPS with the older synthetic probe.
-This dual-version run covered local HTTP in Linux Chromium only. Repeat
+The earlier dual-version run covered local HTTP in Linux Chromium. Repeat
 on Windows Chrome, Edge and Firefox, then macOS Safari where available.
 A trusted HTTPS loopback page is a distinct origin. Public HTTPS to local
 WS can face mixed-content, local network permissions and CSP restrictions.
@@ -774,8 +979,7 @@ No public origin is enabled or proven viable here.
 
 Keep Stock verification even when only non-planetary mods are installed.
 First repeat the Stock controls and check service metadata and identity.
-For Kopernicus, rescaling, OPM, RSS, Kcalbeloh and combined installations,
-fail closed on any unverifiable system or mismatch with the intended plan.
+For extensions, fail closed on any unverifiable system or mismatched expectation.
 Require separate reference catalogs, hierarchy and root, scale, gravity,
 epoch/calendar, orientation and signed motion checks for each supported
 combination before considering live data. Offline pack support provides
