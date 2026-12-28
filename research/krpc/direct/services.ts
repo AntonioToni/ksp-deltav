@@ -1,4 +1,4 @@
-import { fromBinary, type DescMessage } from '@bufbuild/protobuf'
+import { fromBinary, ScalarType, type DescMessage } from '@bufbuild/protobuf'
 import { BinaryReader } from '@bufbuild/protobuf/wire'
 // The SDK exports these generated schemas as types only. Common Type codes
 // are unchanged. SERVICES (204) exists only in protocol 2.
@@ -100,52 +100,89 @@ function unique(rows: readonly { name: string; id: number }[]) {
     && new Set(rows.map(r => r.id)).size === rows.length)
 }
 
-// Walk length-delimited slices before constructing the generated message
-// graph. A byte ceiling alone would allow millions of empty nested entries.
-// The only repeated scalar in the two catalogs is a packed scene enum.
+export const maxDiscoveryBytes = 8 * 1024 * 1024
+
+// Reject a length or enum varint that would wrap to a smaller uint32.
+function unsigned(reader: BinaryReader, data: Uint8Array) {
+  const start = reader.pos
+  const n = reader.uint32()
+  const size = reader.pos - start
+  check(size < 5 || size === 5 && data[reader.pos - 1]! <= 15)
+  return n
+}
+
+function slice(reader: BinaryReader, data: Uint8Array) {
+  const n = unsigned(reader, data)
+  check(n <= reader.len - reader.pos)
+  const start = reader.pos
+  reader.pos += n
+  return data.subarray(start, reader.pos)
+}
+
+// Count before constructing the generated graph. The tag pays for one
+// element, even for an empty string. Preserve the additional byte charge
+// for packed scene lists, including non-minimal varints.
 function preflight(bytes: Uint8Array, root: DescMessage) {
-  let fields = 262144
-  let services = 64
-  let methods = 8192
-  let results = 1
+  check(bytes.length <= maxDiscoveryBytes)
+  let fields = 0, services = 0, methods = 0, results = 0
   function visit(data: Uint8Array, schema: DescMessage, depth: number) {
     check(depth <= 16)
     const reader = new BinaryReader(data)
     while (reader.pos < data.length) {
-      check(--fields >= 0)
+      check(++fields <= 262144)
       const [tag, wire] = reader.tag()
       const field = schema.fields.find(f => f.number === tag)
       check(field && (wire === 0 || wire === 2))
       if (field.message) {
         check(wire === 2)
-        if (field.message.name === 'Service') check(--services >= 0)
-        if (field.message.name === 'ProcedureResult') check(--results >= 0)
-        if (field.message.name === 'Procedure' || field.message.name === 'Accessor') check(--methods >= 0)
-        visit(reader.bytes(), field.message, depth + 1)
-      } else if (wire === 2 && field.fieldKind === 'list') {
-        check(field.listKind === 'enum')
-        fields -= reader.bytes().length
-        check(fields >= 0)
-      } else reader.skip(wire)
+        if (field.message.name === 'Service') check(++services <= 64)
+        if (field.message.name === 'ProcedureResult') check(++results <= 1)
+        if (field.message.name === 'Procedure' || field.message.name === 'Accessor') check(++methods <= 8192)
+        visit(slice(reader, data), field.message, depth + 1)
+      } else if (field.enum) {
+        if (wire === 0) check(Object.hasOwn(field.enum.value, unsigned(reader, data)))
+        else {
+          check(field.fieldKind === 'list' && field.listKind === 'enum')
+          const payload = slice(reader, data)
+          const packed = new BinaryReader(payload)
+          fields += packed.len
+          check(fields <= 262144)
+          while (packed.pos < packed.len) check(Object.hasOwn(field.enum.value, unsigned(packed, payload)))
+        }
+      } else if (field.scalar === ScalarType.STRING || field.scalar === ScalarType.BYTES) {
+        check(wire === 2)
+        // P3 ModRequirement.mods is a repeated string. Neither catalog
+        // declares repeated bytes. Only a declared bytes field is opaque.
+        const value = slice(reader, data)
+        if (field.fieldKind === 'list' && field.scalar === ScalarType.STRING) utf8.decode(value)
+      } else {
+        check(wire === 0 && field.fieldKind === 'scalar' && (field.scalar === ScalarType.UINT32
+          || field.scalar === ScalarType.INT32 || field.scalar === ScalarType.UINT64 || field.scalar === ScalarType.BOOL))
+        reader.skip(wire)
+      }
     }
   }
   visit(bytes, root, 0)
+  return { fields, services, methods }
 }
+const utf8 = new TextDecoder('utf-8', { fatal: true })
 
-// Ordinary small replies already have a tight byte bound. Only the
-// bootstrap can use an 8 MiB envelope. Its single result contains bytes.
 export function preflightEnvelope(bytes: Uint8Array) {
   if (bytes.length > 1024) preflight(bytes, v2.MessageSchema)
+}
+
+export function preflightCatalog(data: Uint8Array, protocol: 2 | 3) {
+  return preflight(data, protocol === 2 ? v2.ServicesSchema : v3.ServicesSchema)
 }
 
 export function validateServices(bytes: Uint8Array, protocol: 2 | 3 = 2) {
   let data = bytes
   if (protocol === 3) {
     const reader = new BinaryReader(bytes)
-    data = reader.bytes()
+    data = slice(reader, bytes)
     check(reader.pos === bytes.length)
   }
-  preflight(data, protocol === 2 ? v2.ServicesSchema : v3.ServicesSchema)
+  preflightCatalog(data, protocol)
   const services: Service[] = protocol === 2
     ? fromBinary(v2.ServicesSchema, data).services : fromBinary(v3.ServicesSchema, data).services
   check(services.length <= 64)

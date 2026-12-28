@@ -37,6 +37,21 @@ export async function exerciseWire(page, protocol) {
   const value = fromBinary(MessageSchema, new Uint8Array(catalog)).content.value.results[0].value
   const bytes = protocol === 2 ? value : new BinaryReader(value).bytes()
   validateServices(value, protocol)
+  // Add only synthetic metadata to the released, known-good declarations.
+  if (protocol === 3) {
+    for (const [member, mods] of [
+      [(_, v) => v.methods.find(m => m.name === 'Position'), ['SyntheticLens']],
+      [(_, v) => v.properties.find(p => p.name === 'Name').getter, ['SyntheticLens', 'SyntheticPanel']],
+      [sc => sc.properties.find(p => p.name === 'UT').getter, ['SyntheticTimer']],
+    ]) {
+      const model = fromBinary(ServicesSchema, bytes)
+      const sc = model.services.find(s => s.name === 'SpaceCenter')
+      const target = member(sc, sc.classes.find(c => c.name === 'Vessel'))
+      target.requiredMods.push(create(p3.ModRequirementSchema, { mods }))
+      const changed = new BinaryWriter().bytes(toBinary(ServicesSchema, model)).finish()
+      validateServices(changed, protocol)
+    }
+  }
   function reject(change) {
     const model = fromBinary(ServicesSchema, bytes)
     const sc = model.services.find(s => s.name === 'SpaceCenter')
