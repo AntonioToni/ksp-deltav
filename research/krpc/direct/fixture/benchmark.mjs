@@ -9,12 +9,14 @@ import { diagnostics, fixture, launch, stop } from './runtime.mjs'
 const ticks = process.platform === 'linux' ? Number(execFileSync('getconf', ['CLK_TCK'])) : undefined
 const report = data => console.log(JSON.stringify(data))
 const screen = process.argv.includes('--screen')
+const advancing = process.argv.includes('--advancing')
+assert(!advancing || screen, 'Use --screen for advancing measurements at the normal cadence.')
 const target = 'opm+kcalbeloh:0.1:wh'
 const profiles = process.argv.includes('--target') ? [target] : ['stock']
 const sizes = process.argv.includes('--mixed-only') ? [200] : process.argv.slice(2).filter(v => !v.startsWith('--')).map(Number)
 assert(sizes.every(n => [1, 3, 30, 50, 200, 500, 1000, 1001].includes(n)))
 const browser = await launch()
-report({ browser: browser.version(), platform: process.platform, node: process.version })
+report({ browser: browser.version(), platform: process.platform, node: process.version, warp: advancing ? 1 : undefined })
 
 const system = await browser.newBrowserCDPSession()
 async function browserTimes() {
@@ -31,7 +33,7 @@ function resources(child) {
 
 async function measure(n, protocol, profile) {
   const b = profile === 'stock' ? 17 : 65
-  const core = fixture(protocol, n, '--profile', profile)
+  const core = fixture(protocol, n, '--profile', profile, '--warp', advancing ? '1' : '0')
   const fixed = 3 + (b === 17 ? 12 : 13) * b
   const discoveryCalls = fixed + (fixed + n * 6 > 6207 ? 5 : 6) * n
   const log = row => report({ profile, b, protocol, n, ...row })
@@ -147,7 +149,7 @@ async function measure(n, protocol, profile) {
 const app = diagnostics()
 try {
   await app.ready
-  const defaults = screen ? [3, 30, 50, 200, 1000, 1001] : [1, 50, 200, 500, 1000, 1001]
+  const defaults = advancing ? [30, 50] : screen ? [3, 30, 50, 200, 1000, 1001] : [1, 50, 200, 500, 1000, 1001]
   for (const n of sizes.length ? sizes : defaults) {
     for (const profile of profiles) for (const protocol of [2, 3]) await measure(n, protocol, profile)
   }

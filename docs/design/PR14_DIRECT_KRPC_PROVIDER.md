@@ -189,8 +189,15 @@ HTTP response code and exact configuration of that trial were not recorded.
    After the inventory matches, choose **Detailed + background** to confirm
    independent selection and tracking across pages before starting a run.
    Changing the mode or group does not request an observation.
-2. Screen with **60 seconds** per condition. Start with UT and bodies,
-   then 1, 3, 5 and 10 detailed craft. Try one and three coherent, then
+2. Screen with **60 seconds** per condition. Start with UT and bodies.
+   At 1×, try a single detailed craft and a single coherent craft before
+   increasing the group. Check the maximum bracket as well as latency.
+   In this system even a 0.24 s bracket can exceed the
+   [spatial limit](#conversion-and-uncertainty). If it does, reduce the
+   group or compare a paused control if possible. With repeated withholding,
+   stop the progression and retain only the sanitized summary. Do not rely
+   on the frozen-clock results to choose group sizes.
+   If stable, try 3, 5 and 10 detailed craft. Try three coherent, then
    ten if stable. Try 10, 25 and all eligible tracked craft up to 50 at the
    default 2 s completion delay. Mix 1, 5 and 10 detailed with that full
    tracked group. Skip groups larger than the inventory. Return to controls
@@ -870,7 +877,9 @@ node direct/fixture/compatibility.mjs
 node direct/fixture/time.mjs
 node direct/fixture/benchmark.mjs --screen
 node direct/fixture/benchmark.mjs --screen --target
+node direct/fixture/benchmark.mjs --screen --target --advancing
 node direct/fixture/interaction.mjs
+node direct/fixture/interaction.mjs --p2 --quick --reverse
 ```
 
 Each script starts and stops its own servers. The
@@ -886,6 +895,15 @@ it manually, run `dotnet bin/p3/Stock.dll --vessels 200` from
 0.8.0 together for protocol 2. Add `--profile opm+kcalbeloh:0.1:wh`
 for the target. Stop both processes before the next test. The browser
 packages belong to the root checkout, so install both engines there.
+
+The first two screens freeze the simulator clock for throughput tests.
+The third advances time at 1× in the combined system with 30 and 50
+craft. Optional numeric arguments select inventory sizes. The interaction
+script uses one coherent Stock craft at 1×, 5× and 100×. It runs both
+engines in sequence by default. Choose `--chromium` or `--firefox` for one.
+The default is P3 with 60 s per condition. `--p2` selects 0.8.0,
+`--quick` takes four measured reads per condition and `--reverse`
+reverses condition order. The scripts print synthetic aggregates only.
 
 ## Observation benchmarks
 
