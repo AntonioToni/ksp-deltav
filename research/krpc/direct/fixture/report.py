@@ -1,0 +1,142 @@
+"""Summarize synthetic benchmark output only, with an explicit CSV allowlist."""
+import csv
+import json
+import math
+from pathlib import Path
+import re
+import sys
+
+INPUT = Path(sys.argv[1])
+OUTPUT = Path(sys.argv[2])
+OUTPUT.mkdir(exist_ok=True, parents=True)
+PHASES = ('dispatch flight opening axes identity bodies vessels markers closing '
+          'validation decode delivery render schedule').split()
+
+
+def read(name):
+    with (INPUT / (name + '.jsonl')).open() as source:
+        for line in source:
+            yield json.loads(line)
+
+
+def fields(row, names):
+    return {key: row.get(key) for key in names.split()}
+
+
+def save(name, rows):
+    columns = list(dict.fromkeys(key for row in rows for key in row))
+    assert rows and columns
+    with (OUTPUT / ('hybrid-' + name + '.csv')).open('w', newline='') as stream:
+        writer = csv.DictWriter(stream, fieldnames=columns, lineterminator='\n')
+        writer.writeheader()
+        for row in rows:
+            for value in row.values():
+                if value is None:
+                    continue
+                if isinstance(value, str):
+                    assert re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9. /:+_-]*', value)
+                else:
+                    assert math.isfinite(value) and value >= 0
+            writer.writerow(row)
+    print(name, len(rows))
+
+
+channels = []
+timings = []
+
+
+def channel(key, name, data):
+    if not data:
+        return
+    assert data['n'] == data['accepted'] + data['rejected']
+    assert data['rejected'] == sum(data[k] for k in ('skew', 'duration', 'timeout', 'expired'))
+    assert data['peak'] <= 16 and data['unavailableMs'] <= data['elapsed'] + .01
+    index = dict(run=key, channel=name)
+    channels.append({
+        **index, **fields(data, 'n accepted rejected skew duration timeout expired median p95 max '
+                          'medianAge age maxAge span peak cadence calls requested actual elapsed '
+                          'unavailableMs scoped verified position velocity limit speedLimit'),
+    })
+    for phase in PHASES:
+        if phase in data['timings']:
+            stats = data['timings'][phase]
+            assert 0 < stats['n'] <= 120 and stats['median'] <= stats['p95'] <= stats['max']
+            timings.append({**index, 'phase': phase, **fields(stats, 'n median p95 max')})
+
+
+def local(row):
+    model = row.get('model', {})
+    return {'modelMs': model.get('cpu'), 'evaluations': model.get('runs'), 'modelMaxMs': model.get('max'),
+            'graphMs': model.get('graphMs'), 'points': model.get('points')}
+
+
+def paired():
+    discovery = []
+    runs = []
+    for group, count in [('body', 48), ('fleet', 56), ('mixed', 32), ('sustained', 4),
+                         ('discovery', 0), ('warp', 60)]:
+        if '--partial' in sys.argv and group not in sys.argv[3:]:
+            continue
+        keys = set()
+        for r in read(group):
+            common = {'group': group, **fields(r, 'protocol strategy B n region warp stall')}
+            assert r['protocol'] in (2, 3) and r['strategy'] in ('hybrid', 'baseline')
+            if 'task' not in r:
+                v = r['n']
+                fixed = 207 if r['B'] == 17 else 848
+                if v == 1001:
+                    assert r['mode'] == 'capacity-rejected' and r['wire'] == 846
+                else:
+                    assert r['calls'] == r['wire'] == fixed + (6 if fixed + v * 6 <= 6207 else 5) * v
+                    assert r['peak'] <= 16
+                discovery.append({**common, **fields(r, 'trial mode wire peak durationMs inventoryMs modelMs')})
+                continue
+            key = 'R' + str(1 + len(runs))
+            keys.add(tuple(r[k] for k in 'protocol strategy B n region warp stall task s t delay'.split()))
+            runs.append({'run': key, **common, **fields(r, 'task mode s t delay seconds checks measured wire requested '
+                         'bodyCalls wall perSecond perMinute browserMs coreMs rssKiB heapBefore heapAfter '
+                         'frames p95Frame maxFrame stallAccepted stallSpan recovered'), **local(r)})
+            if r['strategy'] == 'hybrid' and r['task'] in ('model', 'system', 'clock'):
+                assert not r['bodyCalls'] and r['primary']['calls'] == 7
+            if r['stall']:
+                assert r['primary']['n'] == 4 and r['recovered'] <= 3
+            if not r['seconds']:
+                assert r['wire'] == r['requested']
+            for name in ('primary', 'background', 'validation'):
+                channel(key, name, r.get(name))
+        assert len(keys) == count, (group, len(keys))
+    if '--partial' not in sys.argv:
+        assert len(discovery) == 144 and len(runs) == 200
+    save('discovery', discovery)
+    save('runs', runs)
+
+
+def interaction():
+    reports = []
+    for name in ('chromium-base','chromium','firefox'):
+        for r in read(name):
+            key = 'I' + str(1 + len(reports))
+            row = {'run': key, **fields(r, 'engine compact protocol strategy control rendering moving generated '
+                   'wall frames frameMedian frameP95 frameMax heap endHeap calls wire browserMs'), **local(r)}
+            if r.get('control') == 'scrub':
+                for metric in ('switch', 'scrub', 'fit'):
+                    row[metric + 'MedianMs'] = r[metric]['median']
+                    row[metric + 'MaxMs'] = r[metric]['max']
+            elif 'rendering' in r:
+                assert r['n'] == 4 and r['wire'] == 5 * r['calls']
+                channel(key, 'input', r)
+            else:
+                assert r['calls'] == 0
+            reports.append(row)
+    assert len(reports) == 104
+    save('input', reports)
+
+
+if __name__ == '__main__':
+    paired()
+    if '--paired-only' not in sys.argv and '--partial' not in sys.argv:
+        interaction()
+    save('channels', channels)
+    save('phases', timings)
+    save('geometry', [fields(row, 'protocol profile dates bodies compared blocked unknown positionM velocityMps '
+                             'distanceM signal efficiency scienceBps') for row in read('geometry')])

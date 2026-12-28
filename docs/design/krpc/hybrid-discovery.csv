@@ -1,0 +1,17 @@
+group,protocol,strategy,B,n,region,warp,stall,trial,mode,wire,peak,durationMs,inventoryMs,modelMs
+body,2,baseline,17,3,duna,0,False,1,discovery,225,16,888.9,359.3,
+body,2,baseline,17,3,duna,1,False,1,discovery,225,16,660.7,319.8,
+body,2,baseline,65,3,duna,0,False,1,discovery,866,16,1200,955.3,
+body,2,baseline,65,3,duna,1,False,1,discovery,866,16,1191.6,839.1,
+body,2,hybrid,17,3,duna,0,False,1,discovery,225,16,539.8,250.2,4.5
+body,2,hybrid,17,3,duna,1,False,1,discovery,225,16,849.1,396.1,17.2
+body,2,hybrid,65,3,duna,0,False,1,discovery,866,16,1203.8,881.3,8
+body,2,hybrid,65,3,duna,1,False,1,discovery,866,16,1339.6,1082.7,5.9
+body,3,hybrid,17,3,duna,0,False,1,discovery,225,16,3398.2,411.2,7.6
+body,3,hybrid,17,3,duna,1,False,1,discovery,225,16,2544.1,206.5,3.5
+body,3,hybrid,65,3,duna,0,False,1,discovery,866,16,3387.4,884.3,7.4
+body,3,hybrid,65,3,duna,1,False,1,discovery,866,16,2664.4,701.9,5.8
+body,3,baseline,17,3,duna,0,False,1,discovery,225,16,2448.6,322.7,
+body,3,baseline,17,3,duna,1,False,1,discovery,225,16,2408,259.4,
+body,3,baseline,65,3,duna,0,False,1,discovery,866,16,4760.4,1231.6,
+body,3,baseline,65,3,duna,1,False,1,discovery,866,16,3022.8,934.8,

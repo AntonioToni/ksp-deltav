@@ -4,7 +4,88 @@
 for the maintainer's earlier Stock observations. Codex used no KSP
 installation, real save or remote game listener.
 
-**Start the disposable test with inventory only.** Both released cores
+**Start the disposable test with inventory only.** The
+[hybrid comparison](#hybrid-comparison) uses a fresh archive of
+[`22d236d`](https://github.com/AntonioToni/ksp-deltav/commit/22d236dedee981239f9fc9de2182bcc7f4b45266)
+and the [refined adapter](https://github.com/AntonioToni/ksp-deltav/commit/7dba18180491d3b246e670c7d7775990bed5e3af).
+The previous series and CSVs remain intact.
+
+## Hybrid comparison
+
+In the two combined-system Path and System runs per protocol at 1×,
+routine demand fell from 142 to 7 calls per bracket. The fixture counted
+**2,840 versus 140 executed RPCs** over 20 brackets including warmups,
+with **zero body-motion calls** on the hybrid side. This 95.1% reduction
+applies only to routine clock-based geometry. It excludes discovery,
+independent checks and tracking. The old application lacks a local map.
+Its two controls repeat the same full body read.
+
+| Body-only case | Full → clock calls/read | Accepted / measured, full → clock | Worker median in ms, full → clock |
+| --- | ---: | ---: | ---: |
+| Stock frozen | 46 → 7 | 16/16 → 16/16 | 48.7 → 10.2 |
+| Stock 1× | 46 → 7 | 16/16 → 16/16 | 44.2 → 27.6 |
+| Combined frozen | 142 → 7 | 16/16 → 16/16 | 215.6 → 13.9 |
+| Combined 1× | 142 → 7 | 15/16 → 16/16 | 205.4 → 23.4 |
+
+Each latency here is the median of four per-run medians. These short
+measurements are sensitive to event-loop and simulator scheduling.
+The measured timing improvement is specific to this workload. Changes
+in call count do not imply proportional changes in latency or game FPS.
+
+### Matched method
+
+The [runner](../../research/krpc/direct/fixture/paired.mjs) verifies every
+tracked source under `src` and `research/krpc` in the archive against the
+reviewed tree. Both pages use the same synthetic DLL and immutable service
+data, pinned SDKs, browser, protocol, selection, inventory and clock regime.
+One active browser workload and one server at a time. P2 runs baseline
+first and P3 runs hybrid first in each group. Linux x64, Xeon Platinum
+8573C reported by the host, two CPU quota, 8 GiB cgroup, Node 24.22.3,
+.NET SDK 10.0.405, headless Chromium 156.0.8078.79 on Debian 13,
+1280 × 900. Server sleep 16 ms. Time is frozen or quantized in 20 ms
+wall steps with the specified multiplier. Each update uses one game time.
+These are released cores with a synthetic service and an independent
+bisection solver. They do not simulate Unity frame cost, KSP performance
+or mod interactions. See the [five-date numerical control](PR14_KRPC_SYSTEMS.md#independent-vector-comparison).
+
+- [Runs](krpc/hybrid-runs.csv) give the requested workload and actual mode,
+  B bodies, n eligible, s selected, t tracked and the maximum requested
+  body scope of the primary. `wire` counts RPCs executed on the released
+  server core. `bodyCalls` counts just position and velocity on bodies.
+  Rates divide the total by measured click-to-stop wall time, including
+  automation overhead. The counter is read after a 120 ms drain grace.
+  Stop can leave extra work outside completed-bracket budgets.
+- [Channels](krpc/hybrid-channels.csv) give counts, rejection causes,
+  latency, age at fresh delivery, maximum span in game seconds, inter-completion
+  interval, peak concurrency and elapsed / unavailable time in ms.
+  `age` is p95. `calls` is the mean per completed bracket. The new
+  summaries also record requested and actual totals, coverage and separate
+  maxima for accepted residuals and limits in m and m/s. Zero limits
+  indicate no residual evidence. Empty fields denote unavailable values.
+- The [phase table](krpc/hybrid-phases.csv) joins by run and channel.
+  Times are monotonic milliseconds. Several phases overlap and must never
+  be summed. Envelope decode is nested in RPC wall time. Dispatch and
+  delivery include message transfer and queueing. DOM time excludes the
+  summary panel and paint. `modelMs` is accumulated local evaluation time
+  excluding canvas drawing. Frame intervals come from requestAnimationFrame
+  and include stalls. Browser CPU is summed over surviving Chromium processes.
+  Core CPU uses Linux process ticks. RSS is in KiB. Heap snapshots are
+  point samples of the page's used JS bytes without forced garbage collection.
+  Differences include collection and are not allocation totals.
+- [Discovery](krpc/hybrid-discovery.csv) includes one-time setup for each
+  test. Connect duration includes synthetic approval. Inventory and the
+  additional owner-side model construction time are separate. A missing
+  time on rejection is intentional.
+- A zero in the seconds column means one warmup followed by four measured
+  completions with the ordinary one-second primary delay after completion.
+  Run totals include warmup. Channel summaries exclude it. Timed runs use
+  every completion and the requested delay after background work. Delay
+  is irrelevant without tracking. No accepted sample extends a clock or
+  vector beyond three seconds from request start.
+
+## Earlier combined-system series
+
+Both released cores
 reached the target's 65-body inventory with 30 and 50 simulated craft
 (1,028 and 1,148 RPCs). When the clock was frozen, the combined runs
 accepted all 458 measured channel reads. With a [clock advancing at
@@ -21,7 +102,7 @@ found high rejection rates even when stationary at 100× in both engines.
 The [historical Stock screen](#historical-stock-baseline) uses different
 workloads and cadence.
 
-## Current synthetic comparison
+### Previous synthetic comparison
 
 The throughput tests used headless Chromium 156.0.8078.79 on Debian 13, Node
 24.22.3 and .NET 10.0.405. The CPU was an Intel Xeon Platinum 8573C with
