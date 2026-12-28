@@ -977,6 +977,101 @@ accept deliberate gaps when selecting 5 or 10 s.
 
 ## Local verification and production impact
 
+### Hybrid refinement from 22d236d
+
+The [paired archive](PR14_KRPC_BENCHMARKS.md#hybrid-comparison)
+pins `22d236dedee981239f9fc9de2182bcc7f4b45266`. Compare the previous
+series below separately. All new runs used generated data and local
+browsers. The real Stock series above is unchanged.
+
+| Local step | Outcome |
+| --- | --- |
+| Root lint and production | `npm run lint` and `npm run build` passed, including strict `tsc -b`. The usual Vite chunk-size warning remains. |
+| Root tests | `npm test -- --maxWorkers=1` passed 2,045 tests in 96 files. The focused set passed 64/64 under `src/telemetry`. |
+| Deployment | `npm run test:deployment` passed 61 Node and 25 Python cases. |
+| Local package | `npm test` in `research/krpc` passed strict TypeScript and 55/55 tests. Repeated successfully on the archived source with only the local lockfile installation (`npm ci --ignore-scripts --offline`), no root app install and no .NET on PATH. |
+| Released cores | Both SDK 10.0.405 builds passed without warnings or errors. P2 and P3 passed `check`, `security`, `profiles`, `compatibility` and `time` on the released cores. All ten profiles and the 893/894/1,000 boundary checks passed per version. Tests cover pre-vessel mismatch denial, transport, permission, origin, cancellation, recovery, skew and reversal. |
+| [Hybrid diagnostics](../../research/krpc/direct/fixture/hybrid.mjs) | Both versions passed the clock-only movement trace, Path/System, manual and follow dates, 0.24 s control, reflected frame, wrong distance, preset restrictions, copy checks, selection during a read, empty storage, reconnect, pagehide and freeze. Independent numerical output reproduced byte for byte. |
+| [Fresh measurements](PR14_KRPC_BENCHMARKS.md#hybrid-comparison) | 200 benchmark runs with 132 discovery records plus 104 input and control records, 20 geometry records and six cache workloads. The 1× fleet series accepted 24/24 scoped ten-craft brackets against 0/24 full controls. Independent numerical checks agreed on all 3,300 blockage classifications. No in-game orientation or latency inference. |
+| Focused desktop and mobile planner | Production assets with generated CSP passed the 20-case comparison plus six additional Signals camera, workspace and competing Timeline edit checks. Development passed 16/20 here and on the reviewed archive. |
+| [Synthetic gallery](../assets/krpc-review/README.md#hybrid-workflow) and [handoff](#first-disposable-game-check-on-windows) | All 31 synthetic PNGs and all 19 supplied Windows measurement rows verified. Seven PowerShell examples parsed on PowerShell 7.6.9 on Linux. No Windows game commands were executed. |
+
+The isolated model and existing authored-plan checks include relay 2
+at Jool at UT 1,650,000, 32.89% and 6.06 kB/s. The planner references
+remain Kerbin–Duna 31.724 Gm / 76.19%, 0% Kerbol blockage, Kerbalism
+370.64 kB/s and the 17/45 Gm orbital relay examples.
+
+A fresh production build of each tree matched by relative path, byte
+count and SHA-256 for **166/166 files** (4,249,483 bytes) including
+**14/14 JS assets** (1,404,427 bytes). The generated headers matched
+(`worker-src 'none'`, `connect-src 'self'`). The production JS scan
+found no local endpoints, WebSocket, worker entry, kRPC or telemetry
+markers. No dependency, lockfile, public asset, route, deployment,
+CI, storage, sharing, planning or existing calculation code changed.
+The local page now includes dated orbital geometry, path sampling and
+radio calculations. Each worker still contains only its matching SDK.
+The following local-only bytes / gzip bytes use the existing esbuild
+entries, literal connection targets, no minification and Node gzip.
+
+| Isolated JS | Old fixture | Hybrid fixture | Old game | Hybrid game |
+| --- | ---: | ---: | ---: | ---: |
+| Page | 59,570 / 17,060 | 203,212 / 54,971 | 59,520 / 17,056 | 203,163 / 54,961 |
+| P2 worker | 800,639 / 171,023 | 811,489 / 173,909 | 800,643 / 171,023 | 811,493 / 173,910 |
+| P3 worker | 825,325 / 176,597 | 836,175 / 179,534 | 825,329 / 176,597 | 836,179 / 179,535 |
+
+#### Reproduction, failures and limits in this refinement
+
+- The first root run with two workers overlapped browser and fixture
+  work. The OPM and RSS direct-path cases at
+  [line 66](../../src/components/directTransferGeometry.test.ts#L66) and [line 83](../../src/components/directTransferGeometry.test.ts#L83)
+  hit 5 s timeouts. An isolated one-worker rerun passed the then-current
+  2,044 tests. The final suite includes the additional Jool control.
+  No test threshold changed.
+- During development an old wire test passed the previous budget argument.
+  Updating the test to use the verified request exposed a duplicate test
+  binding. The first hybrid page test also timed out selecting a hidden
+  View control. Fixed the test inputs and made View available before Start.
+  Reran the affected tests with their existing assertions.
+- The first Firefox ESR input run logged script termination in
+  `shutdown` when the driver closed disconnected tabs. A repeat checked
+  the disconnected state, re-enabled Connect, hidden controls and empty
+  vector/marker fields before close. All 64 measured reads passed again,
+  but three warnings remained on entering the redundant handler. Binding
+  listeners to the explicit connection and aborting them on disconnect
+  removed the diagnostic warning on the next repeat (64/64). The
+  temporary browser profile still logged an internal Firefox
+  `BackupService.sys.mjs` path error. This was separate from the page.
+  Chromium also passed 64/64 on the repeat. Reconnect after hiding or
+  freezing requires a new manual action. Neither this fix nor these
+  repeats resolve the reported Windows input effect.
+- The first development launch on the new tree found an obsolete Vite
+  command lock for an exited process. No test ran in that attempt. Saved
+  the stale record outside the checkout and retried unchanged. The
+  [installation draft](../../e2e/kcalbeloh-settings.spec.ts#L112) and
+  [disabled wormholes](../../e2e/kcalbeloh-settings.spec.ts#L156) cases
+  failed the no-console-errors assertion on desktop and mobile in both
+  development builds. Emotion warns about the existing
+  [`:first-child` selector](../../src/workspaces/Mission.tsx#L307).
+  All four passed against locally served production files with the
+  generated global headers. No console filtering, assertion change,
+  public style edit or CI change. The same one-worker 120 s local CLI
+  limit was used for every run. To reproduce the development comparison
+  on either revision, install the pinned root dependencies and run
+
+  ```bash
+  npm run test:e2e -- --workers=1 --timeout=120000 \
+    e2e/telemetry-isolation.spec.ts e2e/orbital-relays.spec.ts e2e/signals-workspace.spec.ts e2e/kcalbeloh-settings.spec.ts \
+    -g 'keeps installation changes|retains disabled wormholes|offline Signals|historical phase|positioned relay|reopens and shares|places a precise|creates and edits independent|shows actual blockage|selects a usable relay chain'
+  ```
+- No KSP installation, save, Windows, physical mouse, actual mod stack,
+  Safari, real browser origin/revocation or public HTTPS test was used.
+  The previous [interaction series](#windows-interaction-series-aj) remains
+  unresolved. Historical long runs were preserved separately. The new
+  comparison uses the [specified matrix](PR14_KRPC_BENCHMARKS.md#matched-method).
+  The full unfiltered browser suite was outside this focused selection.
+  Hosted checks, Actions results, Cloudflare builds and previews are
+  unreviewed. Production remains v1.3.0 and PR 15 stays deferred.
+
 ### Previous comparison through 22d236d
 
 Tested locally from the feature head at `4db8be8` through the reviewed

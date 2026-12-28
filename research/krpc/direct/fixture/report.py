@@ -51,6 +51,11 @@ def channel(key, name, data):
     assert data['n'] == data['accepted'] + data['rejected']
     assert data['rejected'] == sum(data[k] for k in ('skew', 'duration', 'timeout', 'expired'))
     assert data['peak'] <= 16 and data['unavailableMs'] <= data['elapsed'] + .01
+    if data['accepted']:
+        assert 0 <= data['maxAge'] < 3000
+        assert data.get('limit', 0) < 50000 and data.get('speedLimit', 0) < 100
+        if not data['rejected']:
+            assert data['span'] <= 1
     index = dict(run=key, channel=name)
     channels.append({
         **index, **fields(data, 'n accepted rejected skew duration timeout expired median p95 max '
@@ -105,7 +110,12 @@ def paired():
             if r['stall']:
                 assert r['primary']['n'] == 4 and r['recovered'] <= 3
             if not r['seconds']:
-                assert r['wire'] == r['requested']
+                # One warmup and four complete brackets. Check the two
+                # independent counters even on skew and recovery runs.
+                bodies = r['measured']
+                expected = 12 + 2 * bodies + 19 * r['s'] if bodies else 7
+                assert r['wire'] == r['requested'] == 5 * expected
+                assert r['bodyCalls'] == 5 * 2 * bodies
             for name in ('primary', 'background', 'validation'):
                 channel(key, name, r.get(name))
         assert len(keys) == count, (group, len(keys))
