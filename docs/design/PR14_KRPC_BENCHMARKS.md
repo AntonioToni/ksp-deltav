@@ -2,7 +2,7 @@
 
 **Synthetic measurements only.** Use the [game record](PR14_DIRECT_KRPC_PROVIDER.md#maintainer-reported-stock-flight-results)
 for the maintainer's earlier Stock observations. Codex used no KSP
-installation, real save or remote listener.
+installation, real save or remote game listener.
 
 **Start the disposable test with inventory only.** Both released cores
 reached the target's 65-body inventory with 30 and 50 simulated craft
@@ -16,12 +16,14 @@ cannot establish a usable group size.
 
 After a match, follow the [staged 1× comparison](PR14_DIRECT_KRPC_PROVIDER.md#disposable-game-performance-progression).
 Use the [quantized clock and stall tests](#advancing-time-and-independent-frame-controls)
-to interpret warp results separately. The [historical Stock screen](#historical-stock-baseline)
-uses different workloads and cadence.
+to interpret warp results separately. The [browser comparison](#interaction-and-rendering)
+found high rejection rates even when stationary at 100× in both engines.
+The [historical Stock screen](#historical-stock-baseline) uses different
+workloads and cadence.
 
 ## Current synthetic comparison
 
-The client ran in headless Chromium 156.0.8078.79 on Debian 13 with Node
+The throughput tests used headless Chromium 156.0.8078.79 on Debian 13, Node
 24.22.3 and .NET 10.0.405. The CPU was an Intel Xeon Platinum 8573C with
 a two-core quota on a shared host. **P2** uses the released 0.8.0 core and
 official client. **P3** uses 0.9.0. Both use a synthetic SpaceCenter service
@@ -356,6 +358,113 @@ Both versions withheld the resulting 0.24 s reading after 161 calls,
 cleared the clock and orbit panels, and showed the spatial warning
 without disconnecting. These fault cases are excluded from throughput
 and interaction totals.
+
+### Interaction and rendering
+
+The [input comparison](../../research/krpc/direct/fixture/interaction.mjs)
+uses a foreground tab in a headless browser at 1,280 × 900. With three synthetic Stock
+craft it selects one coherent Mun orbiter, 65 calls/read. Each new
+protocol, engine and warp combination starts a fresh local core,
+connects once, then discards a short warm-up run. The P3 sequence is
+normal still, normal moving, reduced moving, reduced still. Each measured
+condition lasts 60 s. The separate P2 cross-check reverses the order,
+with one warm-up and four measured completions per condition. In both
+series the scheduler waits a second after each completion. Partial
+work at Stop is cancelled. Only completed readings count.
+
+The synthetic server uses the same 1 ms sleep and quantized UT as the
+warp controls. The [repository commands](PR14_DIRECT_KRPC_PROVIDER.md#released-core-fixture)
+use Playwright for both engines where its browsers are available.
+Here Chromium 156.0.8078.79 used Playwright, with a new browser per
+warp and protocol. Firefox ESR 153.8.0 used Puppeteer Core 26.3.0
+over WebDriver BiDi in a temporary profile with a fresh tab per pair.
+The Firefox driver invoked the same exported test function, including
+the check that the tab was visible. Chromium ran first. Differences in
+automation, browser lifetime and machine load limit comparisons between
+engines. The test did not simulate Edge, Windows or a KSP window.
+
+The driver targets one generated move per 25 ms over the page, waiting
+for each command to finish. It records only the total number of generated
+moves. This says nothing about mouse report rates, physical input paths,
+keyboard use, KSP focus or the Windows compositor. The page has no
+input recorder. Reduced mode defers the benchmark display and hides
+cards and vectors while leaving the live status, RPCs and validation
+active. The [full results](krpc/interaction.csv) include call counts,
+latency, freshness, gaps, rejection causes and phase distributions.
+Timing subgroups overlap. See [timing definitions](PR14_DIRECT_KRPC_PROVIDER.md#observation-policy).
+
+Each cell gives accepted / measured reads, then median / p95 / max
+latency in milliseconds. The last two columns list stationary / moving.
+Every completed read counts, including rejections. There are no retries.
+
+| P3 workload | Still · accepted and latency | Moving · accepted and latency | Max span (s) | Gap (s) |
+| --- | ---: | ---: | ---: | ---: |
+| Chromium 1× normal | 59/59 · 25.5 / 56.5 / 78.9 | 59/59 · 25.3 / 40.0 / 47.5 | 0.06 / 0.04 | 0.04 / 0.04 |
+| Chromium 1× reduced | 58/58 · 26.7 / 72.3 / 121.9 | 59/59 · 23.8 / 49.3 / 56.8 | 0.12 / 0.06 | 0.13 / 0.04 |
+| Chromium 5× normal | 59/59 · 23.6 / 45.3 / 57.9 | 58/58 · 24.5 / 103.5 / 190.6 | 0.20 / 0.90 | 0.05 / 0.04 |
+| Chromium 5× reduced | 59/59 · 23.3 / 38.9 / 109.1 | 59/59 · 21.9 / 32.5 / 41.2 | 0.40 / 0.20 | 0.03 / 0.05 |
+| Chromium 100× normal | 9/59 · 25.0 / 54.2 / 57.5 | 9/58 · 30.4 / 74.2 / 82.8 | 6.00 / 6.00 | 51.60 / 50.76 |
+| Chromium 100× reduced | 8/59 · 24.7 / 42.2 / 85.6 | 5/59 · 25.6 / 63.4 / 92.5 | 6.00 / 6.00 | 51.76 / 54.86 |
+| Firefox 1× normal | 59/59 · 27.0 / 48.0 / 105.0 | 58/58 · 30.0 / 60.0 / 101.0 | 0.10 / 0.08 | 0.03 / 0.04 |
+| Firefox 1× reduced | 58/58 · 28.0 / 67.0 / 88.0 | 58/58 · 32.0 / 87.0 / 108.0 | 0.06 / 0.08 | 0.03 / 0.05 |
+| Firefox 5× normal | 59/59 · 29.0 / 52.0 / 72.0 | 58/58 · 28.0 / 70.0 / 120.0 | 0.30 / 0.60 | 0.04 / 0.03 |
+| Firefox 5× reduced | 58/58 · 30.0 / 58.0 / 81.0 | 59/59 · 29.0 / 46.0 / 55.0 | 0.30 / 0.20 | 0.03 / 0.04 |
+| Firefox 100× normal | 6/59 · 29.0 / 50.0 / 70.0 | 7/58 · 30.0 / 57.0 / 76.0 | 4.00 / 6.00 | 54.78 / 52.71 |
+| Firefox 100× reduced | 7/59 · 27.0 / 49.0 / 100.0 | 4/58 · 30.0 / 55.0 / 116.0 | 6.00 / 6.00 | 53.70 / 55.88 |
+
+**The Linux fixture did not reproduce the Windows interaction.** At
+1× and 5× the two engines accepted all 937 P3 readings. At 100× the
+stationary control was already poor. In normal rendering Chromium
+accepted 9/59 still and 9/58 moving. Firefox accepted 6/59 and 7/58.
+Across rendering modes at 100× the totals were 31/235 and 24/234.
+Reduced rendering did not restore acceptance. All 414 P3 rejections
+were skew. There were no budget, timeout or expiry rejections.
+Observed mean completion intervals were 1,026–1,041 ms. Moving
+conditions generated about 39.6–40.4 commands/s, counting automation
+commands per 60 s trial, with no measurement of hardware report rate.
+
+The short P2 reverse-order cross-check accepted 16/16 in each engine
+at each of 1× and 5×. At 100× it accepted 3/16 in Chromium and 0/16
+in Firefox. The 29 rejections were all skew. Every P2 and P3 workload
+here peaked at 15 RPCs outstanding with the revised schedule. The
+[maintainer's A–J series](PR14_DIRECT_KRPC_PROVIDER.md#windows-interaction-series-aj)
+recorded 16 on the earlier schedule. Keep the two data sets separate.
+
+#### Where the time went at 100×
+
+Selected P3 p95 values in ms. Late is the scheduler's delay after a read
+was due. Open and Close are the two UT RPCs. Identity checks include
+vessel state. Decode is the guard's protobuf envelope work. Render covers
+the reading's DOM update, excluding paint and the benchmark panel.
+The CSV also includes the two flight guards, axes and residual checks.
+
+| 100× P3 | Late | Dispatch | Open | Identity | Bodies | Vessels | Close | Decode | Delivery | Render |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Chromium normal still | 8.4 | 2.1 | 2.5 | 15.7 | 25.2 | 9.6 | 3.1 | 1.1 | 1.0 | 0.9 |
+| Chromium normal moving | 2.0 | 1.5 | 3.7 | 22.5 | 30.0 | 12.4 | 3.1 | 1.4 | 2.2 | 0.8 |
+| Chromium reduced still | 1.1 | 1.0 | 2.2 | 13.3 | 15.5 | 8.8 | 2.3 | 0.9 | 0.5 | 0.3 |
+| Chromium reduced moving | 1.9 | 1.2 | 6.2 | 21.8 | 20.4 | 14.5 | 2.5 | 1.9 | 1.2 | 0.3 |
+| Firefox normal still | 2.0 | 1.0 | 5.0 | 17.0 | 17.0 | 8.0 | 3.0 | 4.0 | 1.0 | 1.0 |
+| Firefox normal moving | 3.0 | 3.0 | 4.0 | 25.0 | 19.0 | 10.0 | 3.0 | 3.0 | 1.0 | 1.0 |
+| Firefox reduced still | 1.0 | 4.0 | 5.0 | 16.0 | 16.0 | 10.0 | 3.0 | 3.0 | 2.0 | 1.0 |
+| Firefox reduced moving | 10.0 | 6.0 | 6.0 | 22.0 | 21.0 | 10.0 | 4.0 | 4.0 | 1.0 | 1.0 |
+
+For example, the normal Firefox moving run had 25 ms p95 in vessel
+identity and 19 ms in body motion. Delivery and the reading DOM update
+were each 1 ms p95. The Firefox timings have coarse precision. The
+smaller DOM cost in reduced Chromium (0.3 ms p95 moving) coexisted
+with 54.86 s without fresh data. Startup, scheduling and the phase of
+the discrete clock can all affect which update a bracket straddles.
+Neither wall latency nor a shorter DOM update implies a valid bracket.
+
+A and C in the Windows series went from 56/59 to 1/58 with movement
+over Firefox. D and E also differed with KSP focused. Here, all eight
+100× P3 cells spent more than 50 of 60 seconds without fresh data.
+That leaves little room to detect a further drop. These screens cannot
+attribute the Windows result to a particular browser, input device or
+RPC implementation. Keep the rejection visible, return to 1× and use
+the [instrumented Windows retest](PR14_DIRECT_KRPC_PROVIDER.md#disposable-game-performance-progression)
+to compare the same vessel, camera, focus and load.
 
 ## Historical Stock baseline
 

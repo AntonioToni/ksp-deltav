@@ -376,7 +376,7 @@ both focus arrangements. G shows that a comparable wall-time delay can
 remain usable at 1×. J did not isolate polling frequency. Discrete game
 steps can cross the one-second threshold even when a read completes
 quickly. These observations cannot assign a cause to Firefox, the mouse,
-KSP or kRPC. See the [synthetic comparison](PR14_KRPC_BENCHMARKS.md)
+KSP or kRPC. See the [synthetic comparison](PR14_KRPC_BENCHMARKS.md#interaction-and-rendering)
 and repeat the short matched test above before drawing platform conclusions.
 
 ### Independent spatial checks
@@ -968,6 +968,7 @@ The local simulator uses generated data only.
 | [Guard checks](../../research/krpc/direct/fixture/security.mjs) | Both protocol mismatches, wrong version, denial, wrong origin, manual approval, fixed skew, stale removal, loss and recovery passed. Process suspension exercised budget rejection, recovery and hard timeout. Corrupted service, receiver, argument and wire examples run in memory only. |
 | [Diagnostic UI](../../research/krpc/direct/fixture/check.mjs) | Both protocols passed inventory, duplicate names, mixed groups, orbit display, clipboard, teardown and empty storage checks. See [desktop and phone screenshots](../assets/krpc-review/README.md). |
 | [Moving simulator](../../research/krpc/direct/fixture/time.mjs) | Both protocols passed 1×/5×/100× screens, a stalled closing clock with recovery, reversal, orbits around Efil at both distances, a reflected velocity and a forced 0.24 s rejection. |
+| [Browser interaction](PR14_KRPC_BENCHMARKS.md#interaction-and-rendering) | Chromium and Firefox ESR completed 24 P3 conditions of 60 s each plus 24 short P2 cross-checks. All 937 P3 reads at 1× and 5× were accepted. At 100× only 55/469 were accepted. Both engines had substantial skew even when stationary. |
 | Desktop and mobile Chromium | 20/20 passed against the local production files with generated CSP. In development 16/20 passed. Four settings checks also fail on the starting revision. Details below. |
 | Windows instructions | Seven examples parsed with PowerShell 7.6.9 on Linux. Checked only the pre-launch root and switch assertions against nine synthetic settings files. The Windows copy, plugin installation and game commands were not run. All 19 supplied measurement rows matched the tables above. |
 
@@ -1024,6 +1025,13 @@ Each worker bundles only its matching implementation.
   A direct Firefox ESR launch in the Linux workspace sandbox failed to
   create its child processes. A separate Chromium driver probe failed at
   sandbox startup. Chromium tests used the repository's Playwright launcher.
+  Two Firefox command sessions ended before the test began. After
+  launching just the extracted Debian Firefox ESR outside the sandbox
+  with a temporary profile, a workspace-only Puppeteer Core driver
+  ran the repository's synthetic scenario over loopback WebDriver BiDi.
+  No package was added to the checkout. The driver reported a page
+  error at each navigation. The Firefox terminal recorded six errors
+  in WebDriver's `Realm.sys.mjs` at line 184. All conditions completed.
 - A workspace interruption broke the command session during the
   security run. Repeated the security, profile and UI scripts on the
   verified checkout and confirmed successful exits. The separate older
