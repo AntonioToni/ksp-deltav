@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 import { profiles, releaseBodies, target } from './fixture/release.mjs'
 
-const { outputFiles } = await build({ stdin: { contents: ['model', 'systems', 'scope', 'measurement', 'geometry', '../session']
+const { outputFiles } = await build({ stdin: { contents: ['model', 'systems', 'scope', 'measurement', 'geometry', '../session', '../inspection', '../modelPath']
   .map(name => 'export * from "../../src/telemetry/krpc/' + name + '"').join('\n'), resolveDir: process.cwd() },
   format: 'esm', bundle: true, write: false })
-const { createModel, verifySystem, intent, resolveScope, createTelemetry, evidence, checkMeasurement, compareBody, compareVessel } =
+const { createModel, verifySystem, intent, resolveScope, createTelemetry, evidence, checkMeasurement, compareBody, compareVessel, modelPath, uncertainLink, createChart, inspect, inspectParticipants } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 function catalog(systemId = target) {
@@ -160,14 +160,65 @@ test('worker and owner reject forged coherence and refuse stale or joined valida
   assert.ok(session.selectVessels(ids, 'analysis', request.scope.targets))
   await session.observe()
   const model = session.readAnalysis().session.model
+  assert.ok(inspectParticipants(session, model, ids, ['stock:duna']))
+  assert.equal(inspectParticipants(session, model, [...ids].reverse(), []), undefined)
+  assert.equal(inspectParticipants(session, model, ids, ['stock:jool']), undefined)
+  assert.equal(inspect(model, { kind: 'manual', utS: 500 }, session.read()).countdown(200), 100)
   assert.ok(session.setValidation(['stock:kerbin', 'stock:duna']))
   ms += 2000
   await session.observeValidation()
   assert.equal(session.readValidation().observation.positions.bodies.length, 3)
   ms += 1000
   assert.equal(session.readAnalysis(), undefined)
+  assert.equal(inspectParticipants(session, model, ids, []), undefined)
+  assert.equal(inspect(model, { kind: 'follow' }, session.read()), undefined)
+  assert.equal(inspect(model, { kind: 'manual', utS: 500 }, session.read()).frame.utS, 500)
   assert.equal(session.readValidation().status, 'fresh')
   session.disconnect()
   assert.equal(model.active, false)
   assert.equal(session.readValidation().status, 'disconnected')
+})
+
+const hop = { name: 'planned', maximumRangeM: 50e9, baseRate: 1e6 }
+const direct = { ids: ['stock:kerbin','stock:duna'], start: 0, end: 9e6,
+  radio: { status: 'success', direct: hop, hops: [hop], kerbalism: { speed: 1, exponent: 6, minimumRate: 0 },
+    network: { candidates: [[0]], edges: [{ from: 0, to: 1, hop }] } } }
+
+test('bounded local model path, exact inspection, superseded and cached history, no provider', async () => {
+  const model = createModel(catalog())
+  const path = modelPath(model, direct)
+  const { distanceM, result } = path.exact(0)
+  assert.ok(distanceM > 1e9 && result.performance.signal > 0 && result.performance.science > 0)
+  assert.ok(path.possible.upper.signal >= result.performance.signal)
+  const chart = createChart(model)
+  chart.request({ ...direct, start: 1 }, assert.fail)
+  const history = await new Promise(resolve => chart.request(direct, resolve))
+  assert.ok(history.points.length >= 241 && history.points.length <= 883 && history.probes <= 120001 && history.poses <= 2800)
+  for (let t = 0; t < 10; t++) {
+    model.at(t)
+    let cached
+    chart.request(direct, result => { cached = result })
+    assert.equal(cached, history)
+  }
+  assert.deepEqual(history.points[0].reading, path.exact(0))
+  assert.equal(modelPath(model, { ...direct, ids: ['stock:duna','kcalbeloh:wh3141b'] }), undefined)
+  chart.clear()
+  model.revoke()
+  assert.equal(path.exact(0).source, 'unknown')
+})
+
+test('all candidate edges, automatic relay choice, distant blockers, limb, precision and range uncertainty', () => {
+  const model = createModel(catalog('stock'))
+  const plan = { ...direct, ids: ['stock:kerbin','stock:eve','stock:duna'], radio: { ...direct.radio,
+    network: { candidates: [[0],[1,2]], edges: [[0,2],[0,1],[1,2]].map(([from,to]) => ({from,to,hop})) } } }
+  const path = modelPath(model, plan)
+  const choices = new Set()
+  for (let t = 0; t < 2e7; t += 50000) choices.add(path.exact(t).result?.choice)
+  assert.ok(choices.has('relay') && choices.has('direct'))
+  const a = {x: 0,y: 0,z: 0}, b = { ...a, x: 27.18e12 }
+  const hidden = { point: {x: b.x / 2,y: 100,z: 0}, radius: 99 }
+  assert.ok(uncertainLink(a,b,1e14,[hidden]))
+  assert.ok(uncertainLink(a,b,b.x + 1,[]))
+  assert.ok(!uncertainLink(a,b,1e14,[{...hidden,point:{...hidden.point,x:-6000}}]))
+  assert.ok(uncertainLink(a,b,1e14,[{...hidden,point:{...hidden.point,x:-6000}}], 6000))
 })
