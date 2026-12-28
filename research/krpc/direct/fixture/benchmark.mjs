@@ -8,8 +8,11 @@ import { diagnostics, fixture, launch, stop } from './runtime.mjs'
 
 const ticks = process.platform === 'linux' ? Number(execFileSync('getconf', ['CLK_TCK'])) : undefined
 const report = data => console.log(JSON.stringify(data))
-const sizes = process.argv.includes('--mixed-only') ? [200] : process.argv.slice(2).map(Number)
-assert(sizes.every(n => [1, 50, 200, 500, 1000, 1001].includes(n)))
+const screen = process.argv.includes('--screen')
+const target = 'opm+kcalbeloh:0.1:wh'
+const profiles = process.argv.includes('--target') ? [target] : ['stock']
+const sizes = process.argv.includes('--mixed-only') ? [200] : process.argv.slice(2).filter(v => !v.startsWith('--')).map(Number)
+assert(sizes.every(n => [1, 3, 30, 50, 200, 500, 1000, 1001].includes(n)))
 const browser = await launch()
 report({ browser: browser.version(), platform: process.platform, node: process.version })
 
@@ -26,8 +29,12 @@ function resources(child) {
   return { cpuMs: (Number(fields[13]) + Number(fields[14])) * 1000 / ticks, rssKiB: Number(rss[1]) }
 }
 
-async function measure(n, protocol) {
-  const core = fixture(protocol, n)
+async function measure(n, protocol, profile) {
+  const b = profile === 'stock' ? 17 : 65
+  const core = fixture(protocol, n, '--profile', profile)
+  const fixed = 3 + (b === 17 ? 12 : 13) * b
+  const discoveryCalls = fixed + (fixed + n * 6 > 6207 ? 5 : 6) * n
+  const log = row => report({ profile, b, protocol, n, ...row })
   const page = await browser.newPage()
   const at = id => page.locator('#' + id)
   try {
@@ -41,24 +48,25 @@ async function measure(n, protocol) {
       await expect(at('state')).toContainText('oversized inventory', { timeout: 35000 })
       await expect(at('vessels')).toBeEmpty()
       await expect.poll(() => page.workers().length).toBe(0)
-      report({ protocol, n, refused: true })
+      log({ refused: true })
       return
     }
     const cdp = await page.context().newCDPSession(page)
     async function memory(stage) {
       await cdp.send('HeapProfiler.collectGarbage')
       const heap = await cdp.send('Runtime.getHeapUsage')
-      report({ protocol, n, stage, pageHeap: heap.usedSize, ...resources(core) })
+      log({ stage, pageHeap: heap.usedSize, ...resources(core) })
     }
     for (let i = 0; i <= 3; i++) {
       await at('connect').click()
       await expect(at('state')).toHaveText('Connected · idle', { timeout: 35000 })
       await expect(at('mode')).toHaveValue('inventory')
+      await expect(at('stats')).toContainText(b + ' bodies')
       await expect(at('vessels').locator('article')).toHaveCount(Math.min(25, n))
       const stats = JSON.parse(await at('stats').getAttribute('data-discovery'))
       assert.equal(stats.protocol, protocol)
-      assert.equal(stats.calls, 207 + 6 * n)
-      report({ protocol, n, discovery: i, ...stats })
+      assert.equal(stats.calls, discoveryCalls)
+      log({ discovery: i, ...stats })
       if (i !== 3) await at('disconnect').click()
     }
 
@@ -82,12 +90,12 @@ async function measure(n, protocol) {
       const summary = JSON.parse(result)
       const browserMs = [...await browserTimes()].reduce((ms, [pid, seconds]) =>
         ms + (seconds - (cpu.get(pid) ?? seconds)) * 1000, 0)
-      report({ protocol, n, mode, count, tracked, cadence, browserMs, elapsedMs, serverMs: ticks && end.cpuMs - before.cpuMs, ...summary })
+      log({ mode, count, tracked, cadence, browserMs, elapsedMs, serverMs: ticks && end.cpuMs - before.cpuMs, ...summary })
       assert.equal((summary.background ?? summary.primary).n, cadence ? 4 : 10)
       for (const [channel, row] of Object.entries(summary)) {
         assert(row.peak <= 16 && row.n === row.accepted + row.rejected && row.timeout === 0)
         if (!row.rejected) {
-          const expected = channel === 'background' ? 14 + 4 * (tracked || count) : mode === 'clock' ? 7 : 46 + 19 * count
+          const expected = channel === 'background' ? 14 + 4 * (tracked || count) : mode === 'clock' ? 7 : 12 + 2 * b + 19 * count
           assert.equal(row.calls, expected)
         }
         const delay = !cadence ? 100 : channel === 'background' ? cadence * 1000 : 1000
@@ -95,7 +103,23 @@ async function measure(n, protocol) {
       }
     }
     await memory('before')
-    if (!process.argv.includes('--mixed-only') && n <= 500) {
+    if (screen && n <= 200) {
+      // The same completion delays as the game path, one excluded warm-up
+      // per active channel, four measured reads of the slower channel.
+      const all = Math.min(n, 50)
+      await run('clock', 0, 2)
+      await run('bodies', 0, 2)
+      for (const [mode, counts] of [
+        ['detailed', n === 200 ? [10] : [1, 3, 5, 10]],
+        ['analysis', n === 200 ? [10] : [1, 3, 10]],
+        ['background', n === 200 ? [all] : [10, 25, all]],
+        ['mixed', n === 200 ? [10] : [1, 5, 10]],
+      ]) {
+        for (const count of new Set(counts)) {
+          if (count <= n) await run(mode, count, 2, mode === 'mixed' ? all : 0)
+        }
+      }
+    } else if (!process.argv.includes('--mixed-only') && n <= 500) {
       await run('clock')
       await run('bodies')
       const groups = n === 200
@@ -106,7 +130,7 @@ async function measure(n, protocol) {
       }
       if (n === 200) for (const seconds of [2, 5, 10]) await run('background', 50, seconds)
     }
-    if (n === 200) {
+    if (!screen && n === 200) {
       for (const [count, tracked] of [[1, 10], [3, 3], [5, 50]]) await run('mixed', count, 2, tracked)
     }
     await memory('after')
@@ -123,8 +147,9 @@ async function measure(n, protocol) {
 const app = diagnostics()
 try {
   await app.ready
-  for (const n of sizes.length ? sizes : [1, 50, 200, 500, 1000, 1001]) {
-    for (const protocol of [2, 3]) await measure(n, protocol)
+  const defaults = screen ? [3, 30, 50, 200, 1000, 1001] : [1, 50, 200, 500, 1000, 1001]
+  for (const n of sizes.length ? sizes : defaults) {
+    for (const profile of profiles) for (const protocol of [2, 3]) await measure(n, protocol, profile)
   }
 } finally {
   await stop(app)

@@ -62,8 +62,8 @@
         <option value="analysis">Coherent analysis check</option>
         <option value="mixed">Detailed + background</option>
       </select></label>
-      <label id="detailGroup" hidden>Select first <input type="number" id="size" min="0" value="0"></label>
-      <label id="mapGroup" hidden>Track first <input type="number" id="tracks" min="0" value="0"></label>
+      <label id="detailGroup" hidden>Select first <input type="number" id="size" placeholder="Rows" min="0" value="0"></label>
+      <label id="mapGroup" hidden>Track first <input type="number" id="tracks" placeholder="Rows" min="0" value="0"></label>
       <label id="interval" hidden>Background delay <select id="delay">
         <option value="2" selected>2 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option>
       </select></label>
@@ -74,7 +74,7 @@
         <option value="0">Until stopped</option><option value="30">30 seconds</option>
         <option value="60" selected>60 seconds</option>
       </select></label>
-      <div class="actions"><button id="run">Start benchmark</button><button id="stop" disabled>Stop</button></div>
+      <div class="actions"><button id="run" disabled>Start benchmark</button><button id="stop" disabled>Stop</button></div>
     </div>
     <p id="limits"></p>
     <p id="reducedNote" hidden>Reduced rendering hides vectors and orbit cards. All requests and validation still run. The benchmark appears when stopped.</p>

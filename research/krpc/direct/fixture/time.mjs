@@ -15,7 +15,7 @@ async function scenario(protocol, warp, action, profile = 'stock') {
   const core = fixture(protocol, 3, ...options)
   const page = await browser.newPage({ viewport: { width: 1440, height: 980 }, permissions: ['clipboard-read', 'clipboard-write'] })
   const at = id => page.locator('#' + id)
-  const summary = async () => JSON.parse(await at('metrics').getAttribute('data-summary')).primary
+  const summary = async () => JSON.parse(await at('metrics').getAttribute('data-summary'))?.primary
   async function capture(name) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     if (shots && protocol === 3) await page.screenshot({ fullPage: true, path: '../../docs/assets/krpc-review/' + name + '.png' })

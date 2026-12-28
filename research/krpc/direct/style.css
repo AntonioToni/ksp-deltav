@@ -33,7 +33,7 @@ small, label { display: block; font-weight: 500 }
 .grow, #vessels article > div { flex: 1 1 15rem }
 #target { display: block; padding: .5rem 0; font: 1.05rem/1.6 ui-monospace, monospace }
 #state { color: #a7eee1; border-left: 3px solid currentColor; padding: .35rem .8rem; max-width: 33rem }
-[data-warning=true], #state[data-warning=true] { color: var(--warning) }
+[data-warning=true], .heading [data-warning=true], #mapAge[data-warning=true], #state[data-warning=true] { color: var(--warning) }
 button, summary, label, input, select { cursor: pointer }
 button, select, input[type=number] {
   border: 1px solid #526c82; border-radius: .45rem; background: #0d1925;

@@ -1,21 +1,43 @@
-# Local diagnostics in Chromium
+# Local kRPC diagnostics in Chromium
 
-These screenshots use the **synthetic Stock service** with the released kRPC 0.9.0 core on port 50011. All names, states and orbits come from the fixture. They contain no KSP save or real-game measurements.
+Every image shows the **synthetic service** on port 50011 with the released
+0.9.0 core. Names, orbits, settings, approval and timing are generated locally.
+No save or in-game capture is included. The fixture permits larger stress
+groups. The game caps stay at 10 detailed or coherent and 50 background.
+
+## First connection to the combined fixture
 
 | View | What to check |
 | --- | --- |
-| [Version selection](version.png) | Protocol 3 selected, no connection until Connect |
-| [Inventory](inventory.png) | 17 bodies, 200 simulated vessels, 25 rows per page, independent selection and tracking |
-| [Three orbits](orbits.png) | Duplicate names, three parents, reference altitude, inclination and frame residuals |
-| [390 pixels](compact.png) and [320 pixels](narrow.png) | Stacked controls, summaries and readable units |
-| [Stopped mixed run](completed.png) | Separate primary and background results, aggregate copy |
-| [Temporal rejection](skew.png) | A forced four-second UT span simulates high warp. No orbit survives the rejection. The connection stays open. |
-| [Version mismatch](mismatch.png) | A protocol 2 client attempts a protocol 3 server once. Switching requires a new action. |
-| [Disconnect](disconnect.png) | Cleared inventory, measurements and session |
+| [Detected configuration](combined.png) | OPM and Kcalbeloh, wormholes on, DistanceFactor 0.1, 65 bodies and 50 craft. Inventory only. |
+| [Paged inventory](combined-inventory.png) | Two chosen craft across pages and 50 independently tracked. |
+| [390 pixels](combined-compact.png) and [320 pixels](combined-narrow.png) | Group controls, paging and keyboard focus with a long profile name. |
+| [Unsupported epoch](unverified.png) and [320 pixels](unverified-epoch-compact.png) | Connection closed before vessel enumeration. The public field, difference and next action survive until reset. |
+| [Inconsistent period](unverified-distance-compact.png) | Changing only the semimajor axis by a factor of ten leaves a conflicting measured period. |
+| [Anonymous alias](unverified-alias-compact.png) | The report omits the unknown string and identifies the missing reviewed body. |
+| [Coherent timing](combined-performance.png) | Per-phase timing, peak concurrency, age and availability with one selected craft and advancing time. |
 
-Follow the [released-core setup](../../design/PR14_DIRECT_KRPC_PROVIDER.md#released-core-fixture), then run these commands from `research/krpc` to refresh the images. Both scripts check each version and capture only the protocol 3 server runs.
+## Stock and failure controls
+
+| View | What to check |
+| --- | --- |
+| [Version selection](version.png) | Protocol 3 selected, no connection until Connect. |
+| [Inventory](inventory.png) | 17 bodies, 200 simulated vessels, 25 rows per page. |
+| [Three orbits](orbits.png) | Duplicate names, three parents, reference altitude, inclination and frame residuals. |
+| [390 pixels](compact.png) and [320 pixels](narrow.png) | Stacked controls, summaries and readable units. |
+| [Stopped mixed run](completed.png) | Separate primary and background results, aggregate copy. |
+| [Fixed skew](skew.png) | A forced four-second bracket. No orbit survives the rejection. |
+| [Withheld at 100×](warp-withheld.png) and [recovered at 1×](warp-recovered.png) | Quantized game time and an injected stall. The connection stays open and previous rejections remain counted. |
+| [Version mismatch](mismatch.png) | A protocol 2 client attempts a protocol 3 server once. Switching requires a new action. |
+| [Disconnect](disconnect.png) | Cleared inventory, measurements and session. |
+
+Follow the [released-core setup](../../design/PR14_DIRECT_KRPC_PROVIDER.md#released-core-fixture).
+Run the following from `research/krpc`, one script at a time. Each exercises
+both protocols and captures only the protocol 3 server runs.
 
 ```sh
+node direct/fixture/compatibility.mjs --screenshots
+node direct/fixture/time.mjs --screenshots
 node direct/fixture/check.mjs --screenshots
 node direct/fixture/security.mjs --screenshots
 ```
