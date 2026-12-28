@@ -10,8 +10,8 @@ import { validateServices } from '../services.ts'
 
 // Read the actual catalog from the matched simulator. Replay corruptions
 // entirely in memory. Only the handshake and GetServices reach the server.
-export async function exerciseWire(page, protocol) {
-  const { MessageSchema, ServicesSchema, ListSchema, DictionarySchema } = protocol === 2 ? p2 : p3
+export async function readCatalog(page, protocol) {
+  const { MessageSchema } = protocol === 2 ? p2 : p3
   const encode = (name, value) => toBinary(MessageSchema, create(MessageSchema, { content: { case: name, value } }))
   const hello = encode('connectionRequest', { clientName, protocolVersion: protocol })
   const discovery = encode('request', { id: 1n, calls: [{ service: 'KRPC', procedure: 'GetServices' }] })
@@ -28,14 +28,24 @@ export async function exerciseWire(page, protocol) {
     function send() { ws.send(Uint8Array.from(messages[received.length])) }
     ws.onopen = send
     ws.onmessage = ({ data }) => {
-      received.push([...new Uint8Array(data)])
+      // Keep Playwright's serialization bounded for the large synthetic case.
+      const bytes = new Uint8Array(data)
+      let binary = ''
+      for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
+      received.push(btoa(binary))
       if (received.length === 2) ws.close()
       else send()
     }
   }), [[...hello], [...discovery]])
-  const [approval, catalog] = replies.map(r => Uint8Array.from(r).buffer)
+  const [approval, catalog] = replies.map(r => Uint8Array.from(Buffer.from(r, 'base64')).buffer)
   const value = fromBinary(MessageSchema, new Uint8Array(catalog)).content.value.results[0].value
   const bytes = protocol === 2 ? value : new BinaryReader(value).bytes()
+  return { hello, approval, discovery, catalog, value, bytes, encode }
+}
+
+export async function exerciseWire(page, protocol) {
+  const { ServicesSchema, ListSchema, DictionarySchema } = protocol === 2 ? p2 : p3
+  const { hello, approval, discovery, catalog, value, bytes, encode } = await readCatalog(page, protocol)
   validateServices(value, protocol)
   // Add only synthetic metadata to the released, known-good declarations.
   if (protocol === 3) {

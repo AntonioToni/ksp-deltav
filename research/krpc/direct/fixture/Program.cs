@@ -134,7 +134,11 @@ public record Vec(double x, double y, double z) {
 
 [KRPCService]
 public static class SpaceCenter {
+#if BAD_SIGNATURE
+    [KRPCProperty] public static float UT => (float)Clock.Read();
+#else
     [KRPCProperty] public static double UT => Clock.Read();
+#endif
     [KRPCProperty] public static IDictionary<string, CelestialBody> Bodies { get; } = new Dictionary<string, CelestialBody>();
     static readonly List<Vessel> inventory = new();
     [KRPCProperty] public static IList<Vessel> Vessels {
