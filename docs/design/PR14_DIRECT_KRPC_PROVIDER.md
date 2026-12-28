@@ -100,8 +100,10 @@ if ($LASTEXITCODE) { throw 'Stop and investigate' }
      @('KRPCConfiguration','{','    autoStartServers = False','    autoAcceptConnections = False','}') |
        Set-Content -LiteralPath $cfg -Encoding ascii
    }
+   $root = @(Select-String -LiteralPath $cfg -CaseSensitive -Pattern '^\s*KRPCConfiguration\s*$')
+   if ($root.Count -ne 1) { throw 'Check the disposable kRPC settings file before launch' }
    foreach ($key in 'autoStartServers','autoAcceptConnections') {
-     $setting = @(Select-String -LiteralPath $cfg -Pattern "^\s*$key\s*=")
+     $setting = @(Select-String -LiteralPath $cfg -CaseSensitive -Pattern "^\s*$key\s*=")
      if ($setting.Count -ne 1 -or $setting[0].Line -notmatch "^\s*$key\s*=\s*False\s*$") {
        throw "Verify $key is False in the disposable kRPC settings before launch"
      }
@@ -109,15 +111,19 @@ if ($LASTEXITCODE) { throw 'Stop and investigate' }
    Start-Process -FilePath "$ksp\KSP_x64.exe" -WorkingDirectory $ksp
    ```
 
-2. In the 0.9.0 Settings window and server editor, confirm auto-start
-   and auto-accept are off. Stop if default services start or saved
-   permissions bypass the prompt. Start **only Protobuf over WebSockets**
-   on **127.0.0.1:50001**. Replace the entire Origins field with
-   `http://127.0.0.1:4179` (no trailing slash). Save, reopen, check and
-   restart that listener. Use the editor for the origin. The 0.9.0
-   settings file encodes double slashes to avoid a comment. Leave TCP
-   and HTTP off. Enter windowed flight
-   using only the copy. Start the page in the same terminal.
+2. Confirm auto-start and auto-accept are off in the 0.9.0 Settings
+   window. Stop if default services start or permissions bypass the
+   prompt. Keep all servers stopped during setup. A [fresh settings
+   file](https://github.com/krpc/krpc/blob/v0.9.0/core/src/Settings/SettingsStore.cs#L103-L151)
+   with just the two switches has no server entries. Choose **Add server**
+   if needed, or **Edit** the existing WebSocket row. Set **Protobuf over
+   WebSockets**, **Address** `127.0.0.1`, **Port** `50001`. Replace the
+   entire **Origins** field with `http://127.0.0.1:4179` (no trailing slash).
+   Use the editor because the settings file encodes double slashes to
+   avoid a comment. **Save**, reopen and check all three fields before
+   pressing **Start** on that row only. Leave TCP and HTTP off. Never
+   use **Start all servers**. Enter windowed flight in the copy and
+   start the page in the same terminal.
 
    ```powershell
    npm run diagnostics -- --game
@@ -797,7 +803,7 @@ function Get-VerifiedKrpcGameData([ValidateSet('0.8.0','0.9.0')] [string]$Versio
   }
   $stage = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ([guid]::NewGuid().ToString()))
   $zip = Join-Path $stage.FullName "krpc-$Version.zip"
-  Invoke-WebRequest "https://github.com/krpc/krpc/releases/download/v$Version/krpc-$Version.zip" -OutFile $zip -ErrorAction Stop
+  Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/krpc/krpc/releases/download/v$Version/krpc-$Version.zip" -OutFile $zip -ErrorAction Stop
   if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $expected[$Version]) { throw 'Unexpected release digest' }
   Expand-Archive -LiteralPath $zip -DestinationPath $stage.FullName -ErrorAction Stop
   return (Join-Path $stage.FullName 'GameData')
@@ -955,7 +961,7 @@ The local simulator uses generated data only.
 | `npm run lint` and `npm run build` | Passed. Strict `tsc -b` and Vite completed. The existing Vite chunk-size warning appeared in both builds. |
 | `npm test -- --maxWorkers=2` | 2,041 tests in 95 files passed with repository timeouts. |
 | `npm run test:deployment` | 61 Node and 25 Python tests passed. |
-| `npm test` under `research/krpc` | Strict TypeScript and 48 tests passed. The focused root telemetry run also passed all 60 tests. |
+| `npm test` under `research/krpc` | Strict TypeScript and 48 tests passed. A separate clean archive with only the research dependencies installed from the lockfile, no root packages and no .NET on PATH also passed all 48. The focused root telemetry run passed all 60 tests. |
 | P2 and P3 simulator builds | Both built with zero warnings and errors. The generated numerical catalog comes from release facts. |
 | [Profile checks](../../research/krpc/direct/fixture/profiles.mjs) | Both cores passed all ten profiles and the 893, 894 and 1,000 craft controls. Those controls used 6,206, 5,318 and 5,848 calls. Loaded, packed and full situation checks still worked in a subsequent three-craft coherent read. |
 | [Failure and recovery](../../research/krpc/direct/fixture/compatibility.mjs) | Both cores rejected a changed epoch, inconsistent scale and period, unknown alias and incomplete wormhole pair with zero vessel requests. Copy, reset, keyboard operation and the 320 px layout passed. A label with HTML stayed plain text and out of the copied benchmark. |
@@ -963,7 +969,7 @@ The local simulator uses generated data only.
 | [Diagnostic UI](../../research/krpc/direct/fixture/check.mjs) | Both protocols passed inventory, duplicate names, mixed groups, orbit display, clipboard, teardown and empty storage checks. See [desktop and phone screenshots](../assets/krpc-review/README.md). |
 | [Moving simulator](../../research/krpc/direct/fixture/time.mjs) | Both protocols passed 1×/5×/100× screens, a stalled closing clock with recovery, reversal, orbits around Efil at both distances, a reflected velocity and a forced 0.24 s rejection. |
 | Desktop and mobile Chromium | 20/20 passed against the local production files with generated CSP. In development 16/20 passed. Four settings checks also fail on the starting revision. Details below. |
-| Windows instructions | Seven PowerShell examples parsed with PowerShell 7.6.9 on Linux. The commands in those examples were not executed. All 19 supplied Windows measurement rows matched the two tables above. |
+| Windows instructions | Seven examples parsed with PowerShell 7.6.9 on Linux. Checked only the pre-launch root and switch assertions against nine synthetic settings files. The Windows copy, plugin installation and game commands were not run. All 19 supplied measurement rows matched the tables above. |
 
 Offline checks retained Kerbin–Duna 31.724 Gm / 76.19%, 0% signal when blocked,
 370.64 kB/s, 17/45 Gm propagation and Jool relay 2 at UT 1,650,000

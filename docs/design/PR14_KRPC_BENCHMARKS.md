@@ -278,6 +278,17 @@ additional primary read before the fourth background completion.
 Run order and host load are confounders. The comparison justifies
 keeping the more compact schedule without increasing any limit.
 
+**Why ten is difficult.** Of 332 calls, four flight guards are
+outside the bracket, one pause read overlaps the opening clock and
+two calls read UT. That leaves **325 RPCs between clock reads**
+(130 body motions, 190 craft calls and five frame guards). Even
+with all 16 slots filled, this work requires at least 21 groups of
+calls. At 1× the spatial limit above permits at most 11 advances of
+the 20 ms clock. More than one group must fit into some clock steps
+to pass. The server can process several calls per update, so neither
+the sleep interval nor the number of groups predicts the bracket.
+Always use the measured start and end times.
+
 **For the disposable copy**, start with inventory. If it matches, compare
 idle, UT and body controls before trying one vessel at 1×. Check the
 reported span. Reduce the group, compare a paused control if available
