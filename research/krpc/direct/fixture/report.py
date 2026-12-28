@@ -118,8 +118,23 @@ def paired():
 
 def interaction():
     reports = []
-    for name in ('chromium-base','chromium','firefox'):
+    seen = set()
+    for name in ('chromium-base', 'chromium', 'firefox'):
         for r in read(name):
+            engine = r['engine'].lower().split()[0].split('/')[0]
+            assert engine == ('firefox' if name == 'firefox' else 'chromium')
+            assert r['strategy'] in ('hybrid', 'baseline') and r['protocol'] in (2, 3)
+            assert type(r['compact']) is bool
+            if 'control' in r:
+                assert r['control'] in ('idle', 'disconnected', 'scrub')
+                assert r['control'] != 'scrub' or r['strategy'] == 'hybrid'
+                condition = r['control']
+            else:
+                assert r['rendering'] in ('normal', 'reduced') and type(r['moving']) is bool
+                condition = (r['rendering'], r['moving'])
+            cell = (engine, r['strategy'], r['protocol'], r['compact'], condition)
+            assert cell not in seen, cell
+            seen.add(cell)
             key = 'I' + str(1 + len(reports))
             row = {'run': key, **fields(r, 'engine compact protocol strategy control rendering moving generated '
                    'wall frames frameMedian frameP95 frameMax heap endHeap calls wire browserMs'), **local(r)}
@@ -129,6 +144,9 @@ def interaction():
                     row[metric + 'MaxMs'] = r[metric]['max']
             elif 'rendering' in r:
                 assert r['n'] == 4 and r['wire'] == 5 * r['calls']
+                assert r['calls'] == (37 if r['strategy'] == 'hybrid' else 161)
+                row['perSecond'] = round(1000 * r['wire'] / r['wall'], 5)
+                row['perMinute'] = round(60000 * r['wire'] / r['wall'], 5)
                 channel(key, 'input', r)
             else:
                 assert r['calls'] == 0

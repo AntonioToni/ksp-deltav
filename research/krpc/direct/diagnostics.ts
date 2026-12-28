@@ -48,6 +48,7 @@ let context = ''
 let aggregate = ''
 let failureSummary = ''
 let discovered = false
+let lifetime: AbortController | undefined
 let system = ''
 let attempt = 0
 
@@ -406,6 +407,12 @@ connect.onclick = async event => {
   resetReport()
   resetFailure()
   discovered = false
+  lifetime?.abort()
+  lifetime = new AbortController()
+  const { signal } = lifetime
+  window.addEventListener('pagehide', shutdown, { signal })
+  document.addEventListener('freeze', shutdown, { signal })
+  document.addEventListener('visibilitychange', () => { if (document.hidden) shutdown() }, { signal })
   const protocol = version.value === '2' ? 2 : 3
   const key = attempt
   provider = createDirectProvider(FIXTURE, {}, protocol, issue => {
@@ -453,8 +460,13 @@ copy.onclick = async event => {
 }
 
 function shutdown() {
-  resetFailure()
+  // A single navigation can deliver visibilitychange, pagehide and freeze
+  // after an explicit disconnect. Release the worker before touching DOM.
+  if (!lifetime) return
   owner.disconnect()
+  lifetime.abort()
+  lifetime = undefined
+  resetFailure()
   render()
 }
 stop.onclick = complete
@@ -462,6 +474,3 @@ disconnect.onclick = shutdown
 size.oninput = () => first(size, 'selected')
 tracks.oninput = () => first(tracks, 'tracked')
 select('support').onchange = checks.onchange = region.onchange = mode.onchange = rendering.onchange = delay.onchange = duration.onchange = configure
-window.addEventListener('pagehide', shutdown)
-document.addEventListener('freeze', shutdown)
-document.addEventListener('visibilitychange', () => { if (document.hidden) shutdown() })

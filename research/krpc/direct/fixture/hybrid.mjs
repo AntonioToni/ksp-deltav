@@ -126,8 +126,24 @@ async function run(protocol, fault = '') {
     await expect(at('markers')).toBeEmpty()
     await expect.poll(() => page.workers().length).toBe(0)
     expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0)
-    expect(errors).toEqual([])
     expect(core.prompts).toBe(1)
+    // Each explicit reconnect must install its own teardown handlers.
+    for (const event of ['pagehide', 'freeze']) {
+      await click('connect')
+      await expect(at('state')).toHaveText('Connected · idle', { timeout: 35000 })
+      await start('model')
+      await expect(at('age')).toContainText('7 calls')
+      await page.evaluate(type => {
+        if (type === 'pagehide') window.dispatchEvent(new PageTransitionEvent(type))
+        else document.dispatchEvent(new Event(type))
+      }, event)
+      await expect(at('state')).toHaveText('Disconnected')
+      await expect(at('connect')).toBeEnabled()
+      await expect(at('geometry')).toBeEmpty()
+      await expect.poll(() => page.workers().length).toBe(0)
+    }
+    expect(core.prompts).toBe(3)
+    expect(errors).toEqual([])
   } finally {
     await page.close()
     await stop(core)

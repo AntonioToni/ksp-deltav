@@ -225,6 +225,72 @@ boundaries, including loop overhead. The totals include transient objects. Retai
 is a separate measurement. Runtime optimization, GC and scheduling can reorder close
 results. These timings do not rank single-date and eight-date access.
 
+### Browser input and local interaction
+
+[Input records](krpc/hybrid-input.csv) use the
+[same trial](../../research/krpc/direct/fixture/hybrid-input.mjs) for
+both protocols, 1280 × 900 and 390 × 844 CSS pixel viewports, 50 eligible
+Duna orbiters, first craft explicitly selected, advancing 1×. No other
+workload ran in parallel. Each two-second disconnected and connected-idle
+window had **zero** RPCs after setup. Per viewport and protocol, the order
+was Normal stationary, Normal moving, Reduced moving, Reduced stationary.
+One warmup, then four measured coherent reads at the usual cadence.
+The old page measured the whole system (161 calls/read), the new page
+measured three bodies with the craft (37) and selected the System view.
+Reduced disables drawing. Compare movement within the same strategy
+and rendering setting. The two strategies differ in both scope and UI.
+
+Headless Chromium ran hybrid first, then the archive. Headless Firefox
+ESR 153.8.0 ran the archive first. On this host the Playwright Firefox
+download was unavailable. The measured Firefox driver used Puppeteer
+Core 26.3.0 via loopback WebDriver BiDi and a temporary profile, calling
+the same exported `inputApp` and `inputTrial` with `page.select`.
+The reproduction commands use Playwright's Firefox build by default.
+No Firefox driver dependency is added. Browser automation generates
+movement at most once per 25 ms plus driver overhead. Only aggregate
+counts are recorded. There was no monitoring of real input.
+
+| Engine and rendering | Input | Accepted / 16, old → new | Median worker ms, old → new | Median p95 frame interval ms, old → new |
+| --- | --- | --- | ---: | ---: |
+| Chromium Normal | Still | 9 → 16 | 250 → 50 | 17.9 → 18.5 |
+| Chromium Normal | Moving | 9 → 16 | 248 → 61 | 18.1 → 18.9 |
+| Chromium Reduced | Still | 10 → 16 | 197 → 58 | 17.9 → 18.3 |
+| Chromium Reduced | Moving | 12 → 16 | 188 → 46 | 17.8 → 18.2 |
+| Firefox Normal | Still | 7 → 16 | 270 → 83 | 18.0 → 18.5 |
+| Firefox Normal | Moving | 9 → 16 | 234 → 55 | 18.0 → 18.5 |
+| Firefox Reduced | Still | 10 → 16 | 188 → 41 | 18.0 → 18.0 |
+| Firefox Reduced | Moving | 10 → 16 | 220 → 54 | 18.5 → 18.0 |
+
+Worker times are medians of cell medians. Each engine passed 32/32
+hybrid reads at each viewport. Old Chromium passed 18/32 desktop and
+22/32 compact. Old Firefox passed 19/32 and 17/32. All losses were skew.
+Moving raised median Chromium process CPU per hybrid run from 710 to
+835 ms Normal and 540 to 660 ms Reduced. Firefox process CPU and heap
+were unavailable in this driver. Frame timestamps include scheduling
+and do not isolate compositor paint. No evidence here settles the
+[Windows 100× finding](PR14_DIRECT_KRPC_PROVIDER.md#windows-interaction-series-aj).
+
+In eight additional hybrid trials, each performed twelve rapid
+Path/System switches, manual date changes and fit actions, then one
+chart with 560–562 local samples. Body-motion calls stayed at zero.
+Median handler times per trial ranged from 1.4–4.2 ms for switching,
+1.7–5.6 ms for scrubbing and 1.1–5.7 ms for fit. Graph completion took
+479–607 ms in Chromium and 266–326 ms in Firefox, including yields.
+The synchronous burst could stall the page. Maximum frame intervals
+were 251.3 and 183 ms respectively. The 1× telemetry result does not
+imply smooth continuous editing.
+
+The paired records use the original hybrid implementation cited above.
+Subsequent checks tightened handling of expired payloads and rejected
+messages. Firefox also warned about interrupted shutdown scripts as
+the driver closed disconnected tabs. A repeat with explicit DOM and
+worker closure checks passed 64/64 reads in each engine and still
+showed Firefox warnings on entering shutdown. The final change releases
+the page event listeners at disconnect. See the [local verification
+record](PR14_DIRECT_KRPC_PROVIDER.md#local-verification-and-production-impact)
+for the follow-up. Neither the timed intervals nor their acceptance
+criteria changed. Repeats are excluded from the paired data.
+
 ### Matched method
 
 The [runner](../../research/krpc/direct/fixture/paired.mjs) verifies every
