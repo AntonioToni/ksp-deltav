@@ -131,6 +131,65 @@ cancelled read open, change intent and verify that the next batch waits
 for drain. Timed runs count interrupted work separately from complete
 brackets. No permanent workload limit follows from two 65 s samples.
 
+### Complete discovery
+
+Combined 0.1× system at 1×. Three connects per cell at 3, 30 and 50
+craft, using explicit disconnect and renewed synthetic approval each time.
+One connect for each larger control. Each arrow shows the old and new
+median inventory time in ms. The last column is the additional local
+profile recheck and model construction, after worker discovery.
+
+| Eligible | Calls either strategy | P2 inventory | P3 inventory | Model ms P2 / P3 |
+| ---: | ---: | ---: | ---: | ---: |
+| 3 | 866 | 916 → 957 | 1,004 → 958 | 3.3 / 2.1 |
+| 30 | 1,028 | 1,070 → 1,061 | 1,211 → 1,078 | 3.0 / 6.4 |
+| 50 | 1,148 | 1,191 → 1,314 | 1,333 → 1,339 | 3.0 / 2.1 |
+| 200 | 2,048 | 2,178 → 2,300 | 2,454 → 2,380 | 6.7 / 4.8 |
+| 1,000 | 5,848 | 5,996 → 6,220 | 6,590 → 6,115 | 6.1 / 11.1 |
+| 1,001 | 846 | rejected | rejected | — |
+
+The new model added no discovery RPCs. The slowest construction in this
+group was 21 ms. Check the per-trial connection totals separately, since
+approval and setup vary. At 1,000 the reviewed 6,207-call ceiling defers
+situation until a detailed read. Every eligible craft still has identity,
+parent, loaded and packed checks. At 1,001, all four sessions stopped
+before per-vessel reads and exposed no partial inventory. A first measured
+validation costs a separate bracket, e.g. 18 calls for Sun, Kerbin and Duna.
+
+### Warp, uncertainty and recovery
+
+Three eligible craft in the combined system. Normal advancing clock,
+four measured completions per protocol after one warmup, both versions
+pooled. Values are **accepted out of 8 · maximum game seconds spanned**
+across all attempts, including rejections. UT-only costs seven calls on
+either side. Both one-craft scoped controls cost 37 instead of 161.
+
+| Mode | 1× old → new | 5× old → new | 100× old → new |
+| --- | --- | --- | --- |
+| UT only | 8 · 0.02 → 8 · 0.02 | 8 · 0.10 → 8 · 0.20 | 6 · 2 → 4 · 2 |
+| Duna coherent | 2 · 0.28 → 8 · 0.10 | 0 · 1.30 → 8 · 0.30 | 0 · 28 → 0 · 18 |
+| Onrefni coherent | 3 · 0.26 → 8 · 0.10 | 0 · 1.40 → 3 · 0.30 | 0 · 28 → 0 · 16 |
+
+All rejections were skew. Both scoped groups reached 0.30 s at 5×,
+but the fast parent can breach the spatial limit long before 1 s.
+The largest accepted Onrefni position residual at 5× was 41,041 m,
+with maximum dynamic limit 42,142 m. The greatest accepted velocity
+residual in the warp group was 0.432 m/s rounded up. Limits apply
+per vector. At 100×, one 20 ms simulator tick advances UT by 2 s.
+Only zero-tick clock brackets qualified. There is no dependable
+high-warp clock or live spatial result here.
+
+The stall control sleeps 60 ms on the first measured closing UT, advances
+at the requested factor, then switches to 1× for three more reads on
+the same connection. For each of 1×, 5× and 100×, clock accepted
+2/2, 2/2 and 0/2 stalled reads on each strategy. Maximum stalled
+clock spans were 0.10, 0.40 and 8 s. The old Duna control withheld all
+six stalls (maxima 0.32, 1.60 and 28 s). Scoped accepted 2/2, 2/2 and
+0/2 (maxima 0.16, 0.90 and 16 s). After returning to 1× both clocks
+accepted 18/18 and scoped Duna accepted 18/18. Full Duna recovered at
+least once on every connection but only accepted 11/18. See
+`stallAccepted`, `stallSpan` and `recovered` in the run records.
+
 ### Matched method
 
 The [runner](../../research/krpc/direct/fixture/paired.mjs) verifies every
