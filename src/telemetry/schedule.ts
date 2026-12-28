@@ -11,7 +11,7 @@ type Run = Schedule & { nextPrimary: number; nextBackground: number }
 
 /** One completion-based timer. Changes replace intent rather than queueing
  * another sweep. Even a cancelled batch drains before another can start. */
-export function createSchedule(owner: Owner, completed: (background: boolean) => void, now = () => performance.now()) {
+export function createSchedule(owner: Owner, completed: (background: boolean, delayMs: number) => void, now = () => performance.now()) {
   let run: Run | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let busy = false
@@ -35,6 +35,7 @@ export function createSchedule(owner: Owner, completed: (background: boolean) =>
     const time = now()
     if (time < Math.min(current.nextPrimary, current.nextBackground)) return schedule()
     const map = time < current.nextPrimary
+    const lateMs = time - (map ? current.nextBackground : current.nextPrimary)
     busy = true
     try {
       if (map) await owner.observeBackground()
@@ -43,7 +44,7 @@ export function createSchedule(owner: Owner, completed: (background: boolean) =>
       const end = now()
       if (map) current.nextBackground = end + current.backgroundMs
       else current.nextPrimary = end + current.primaryMs
-      completed(map)
+      completed(map, lateMs)
     } finally {
       busy = false
       schedule()

@@ -1,10 +1,12 @@
+import { sharedNow, transit } from './timing'
 import type { CompatibilityIssue } from './profiles'
-import { GroupUnavailable, type Rejection, type MapObservation, type GroupMode, type ObservationLimits, type ConnectionLoss, type ConnectionPhase, type Inventory, type Observation, type TelemetryProvider } from '../provider'
+import { BatchCancelled, GroupUnavailable, type Rejection, type MapObservation, type GroupMode, type ObservationLimits, type ConnectionLoss, type ConnectionPhase, type Inventory, type Observation, type TelemetryProvider } from '../provider'
 import { fixtureLimits, gameLimits, checkTarget, fixtureSocket, gameSocket } from './policy'
 
-export type Request = { kind: 'open'; fixture: boolean; protocol: 2 | 3; expectedSystemId?: string } | { kind: 'close' | 'cancel' } | { kind: 'observe'; mode?: GroupMode; ids: readonly string[] | null }
+export type Request = { kind: 'open'; fixture: boolean; protocol: 2 | 3; expectedSystemId?: string } | { kind: 'close' | 'cancel' } | { kind: 'observe'; sentAt: number; mode?: GroupMode; ids: readonly string[] | null }
 export type Reply = { kind: 'progress'; phase: ConnectionPhase } | { kind: 'inventory'; inventory: Inventory }
-  | { kind: 'sample'; sample: Observation | MapObservation } | { kind: 'rejected'; report: Rejection } | { kind: 'failure'; reason: ConnectionLoss; issue?: CompatibilityIssue } | { kind: 'closed' }
+  | { kind: 'cancelled' } | { kind: 'sample'; sample: Observation | MapObservation; sentAt?: number }
+  | { kind: 'rejected'; report: Rejection; sentAt?: number } | { kind: 'failure'; reason: ConnectionLoss; issue?: CompatibilityIssue } | { kind: 'closed' }
 
 type Pending<T> = { resolve: (value: T) => void; reject: (error: Error) => void }
 
@@ -72,7 +74,7 @@ export function createDirectProvider(fixture = false, overrides: Partial<Observa
       || new Set(ids).size !== ids.length || ids.some(id => !known!.has(id)))) throw new Error('Unavailable selection')
     const pending = new Promise<Observation | MapObservation>((resolve, reject) => { reading = { resolve, reject } })
     deadline(6000)
-    worker.postMessage({ kind: 'observe', ids, mode } satisfies Request)
+    worker.postMessage({ kind: 'observe', ids, mode, sentAt: sharedNow() } satisfies Request)
     return pending
   }
 
@@ -119,12 +121,23 @@ export function createDirectProvider(fixture = false, overrides: Partial<Observa
             ...data.inventory.capabilities, limits, maxVessels: limits.detailed,
           } })
           opening = undefined
+        } else if (data.kind === 'cancelled' && reading) {
+          clearTimeout(timer)
+          reading.reject(new BatchCancelled())
+          reading = undefined
         } else if (data.kind === 'rejected' && reading) {
           clearTimeout(timer)
-          reading.reject(new GroupUnavailable(data.report))
+          const timings = data.report.timings
+          reading.reject(new GroupUnavailable(timings
+            ? { ...data.report, timings: { ...timings, delivery: transit(data.sentAt) } } : data.report))
           reading = undefined
         } else if (data.kind === 'sample' && reading) {
           clearTimeout(timer)
+          const { diagnostics } = data.sample
+          if (diagnostics?.timings) {
+            // The message is already a private structured clone.
+            Object.assign(diagnostics.timings, { delivery: transit(data.sentAt) })
+          }
           reading.resolve(data.sample)
           reading = undefined
         } else fail('protocol')

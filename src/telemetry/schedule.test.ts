@@ -23,6 +23,24 @@ describe('completion-based telemetry scheduling', () => {
   beforeEach(() => { vi.useFakeTimers() })
   afterEach(() => { vi.useRealTimers() })
 
+  it('reports lateness from the chosen due time without shortening the next delay', async () => {
+    let ms = 100
+    const { schedule, finish, completed, calls } = fixture(() => ms)
+    schedule.start(config)
+    ms += 75
+    await vi.advanceTimersByTimeAsync(0)
+    ms += 40
+    finish()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(completed).toHaveBeenCalledWith(false, 75)
+    expect(calls).toEqual(['primary', 'map'])
+    ms += 30
+    finish()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(completed).toHaveBeenCalledWith(true, 115)
+    schedule.stop()
+  })
+
   it('drains superseded background work before starting the newest high-priority selection', async () => {
     const { calls, completed, owner, schedule, finish } = fixture()
     schedule.start({ ...config, primary: false })

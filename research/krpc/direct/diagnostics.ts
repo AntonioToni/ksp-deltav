@@ -5,7 +5,7 @@ import type { ConnectionLoss, Inventory } from '../../../src/telemetry/provider'
 import { createDirectProvider } from '../../../src/telemetry/krpc/provider'
 import { fixtureSocket, gameSocket } from '../../../src/telemetry/krpc/policy'
 import { createSchedule } from '../../../src/telemetry/schedule'
-import { benchmarkRows, createMetrics, expiryMs } from './metrics'
+import { benchmarkRows, createMetrics, expiryMs, timingLines } from './metrics'
 import { element, fields, group, inventoryStats, show, vector, vesselName, write } from './display'
 import { vesselList } from './inventory'
 
@@ -17,6 +17,8 @@ const disconnect = element('disconnect') as HTMLButtonElement
 const select = (id: string) => element(id) as HTMLSelectElement
 const version = select('version')
 const mode = select('mode')
+const rendering = select('rendering')
+const reduced = () => rendering.value === 'reduced'
 const delay = select('delay')
 const duration = select('duration')
 const run = element('run') as HTMLButtonElement
@@ -103,6 +105,8 @@ function configure() {
   if (!choices) return
   finish()
   resetReport()
+  element('reducedNote').hidden = !reduced()
+  element('trackedDetails').hidden = reduced()
   const primary = primaryMode()
   const map = backgroundMode()
   const selected = primary ? choices.ids('selected') : []
@@ -130,7 +134,7 @@ function configure() {
   write('progress', valid ? '' : 'Select a group within each active limit.')
   context = (FIXTURE ? 'Synthetic' : 'Game') + ' · ' + version.selectedOptions[0]!.text
     + ' · ' + system + ' · ' + mode.selectedOptions[0]!.text + ' · ' + selected.length + ' selected · ' + tracked.length + ' tracked'
-    + (map ? ' · ' + delay.value + ' s delay' : '')
+    + (map ? ' · ' + delay.value + ' s delay' : '') + (reduced() ? ' · reduced rendering' : ' · normal rendering')
   render()
 }
 
@@ -160,6 +164,8 @@ function resetReport() {
   element('metrics').replaceChildren()
   delete element('metrics').dataset.summary
   write('copied', '')
+  write('timingRows', '')
+  write('context', '')
 }
 
 function report() {
@@ -168,20 +174,23 @@ function report() {
   const [primary, background] = summaries
   const holder = element('metrics')
   if (FIXTURE) holder.dataset.summary = JSON.stringify({ primary, background })
-  if (!primary && !background) return summaries
+  if ((!primary && !background) || running && reduced()) return summaries
   const elapsed = ((now - started) / 1000).toFixed(1) + ' s'
   write('elapsed', (running ? 'Running · ' : 'Stopped · ') + elapsed)
   write('context', context)
   const lines = [context, 'Elapsed ' + elapsed]
+  const timing = ['Timing in ms · median / p95 / max (samples)']
   let index = 0
   for (const [i, summary] of summaries.entries()) {
     if (!summary) continue
     const title = i ? 'Background' : 'Primary'
     const rows = benchmarkRows(summary)
+    timing.push(title, ...timingLines(summary))
     fields(group(holder, index++, title), rows)
     lines.push(title, ...rows.map(([key, value]) => key + '  ' + value))
   }
-  aggregate = lines.join('\n')
+  write('timingRows', timing.join('\n'))
+  aggregate = [...lines, ...timing].join('\n')
   element('report').hidden = false
   return summaries
 }
@@ -223,7 +232,7 @@ function clear(keepReport: boolean) {
 }
 
 function unavailable(reason: string) {
-  if (reason === 'skew') return 'Rejected · temporal skew. Reduce warp.'
+  if (reason === 'skew') return 'Rejected · temporal skew. Game time advanced too far for this read. Data withheld. Return to 1×.'
   if (reason === 'duration') return 'Rejected · processing budget exceeded. Reduce the group.'
   if (reason === 'stale') return 'Stale · expired after 3 s. Waiting for fresh data.'
   return 'Waiting for a valid observation'
@@ -245,7 +254,7 @@ function render() {
   element('state').dataset.warning = String(reading.status === 'unavailable' || ['stale', 'rejected'].includes(active.status))
   element('primary').hidden = !running || mode.value === 'background'
   element('map').hidden = !running || !backgroundMode()
-  if (reading.status !== 'fresh') {
+  if (reading.status !== 'fresh' && rendered !== -1) {
     for (const id of ['vectors', 'orbits', 'frame', 'age', 'clock']) write(id, '')
     element('positions').hidden = true
     rendered = -1
@@ -261,7 +270,7 @@ function render() {
     write('mapAge', 'Fresh · ' + markers.length + ' tracked · UT ' + fromUT + ' → ' + utS + ' s · span ' + (utS - fromUT).toFixed(4)
       + ' s · ' + diagnostics.calls + ' calls in ' + diagnostics.durationMs.toFixed(1)
       + ' ms · age ' + Math.round(map.ageMs) + ' ms')
-    if (mapped !== map.sequence) {
+    if (!reduced() && mapped !== map.sequence) {
       mapped = map.sequence
       const root = map.session.bodies.find(b => b.id === frame.originBodyId)
       write('markers', root?.name + ' · non-rotating · ' + frame.orientation
@@ -289,7 +298,7 @@ function render() {
     + ' s · ' + stats!.calls + ' calls in ' + stats!.durationMs.toFixed(1) + ' ms · Sample ' + reading.sequence)
   if (rendered !== reading.sequence) {
     rendered = reading.sequence
-    show(reading.session, reading.observation)
+    show(reading.session, reading.observation, reduced())
   }
 }
 
@@ -304,16 +313,18 @@ function newSchedule() {
     observe: () => owner.observe(),
     observeBackground: () => owner.observeBackground(),
     cancelPending: () => owner.cancelPending(),
-  }, map => {
+  }, (map, delayMs) => {
+    const now = performance.now()
     const reading = map ? owner.readBackground() : owner.read()
     if (!('session' in reading)) {
       if (reading.status === 'unavailable' && reading.reason === 'timeout') metrics[Number(map)]!.timedOut()
       return render()
     }
     const short = FIXTURE && ['burst', 'cadence'].includes(duration.value)
-    metrics[Number(map)]!.record(reading, short)
-    const [primary, background] = report()
+    const before = performance.now()
     render()
+    metrics[Number(map)]!.record(reading, short, now, delayMs, performance.now() - before)
+    const [primary, background] = report()
     const target = duration.value === 'burst' ? 10 : 4
     if (short && (mode.value === 'background' || (primary?.n ?? 0) >= target)
       && (!backgroundMode() || (background?.n ?? 0) >= target)) complete()
@@ -380,7 +391,7 @@ stop.onclick = complete
 disconnect.onclick = shutdown
 size.oninput = () => first(size, 'selected')
 tracks.oninput = () => first(tracks, 'tracked')
-mode.onchange = delay.onchange = duration.onchange = configure
+mode.onchange = rendering.onchange = delay.onchange = duration.onchange = configure
 window.addEventListener('pagehide', shutdown)
 document.addEventListener('freeze', shutdown)
 document.addEventListener('visibilitychange', () => { if (document.hidden) shutdown() })

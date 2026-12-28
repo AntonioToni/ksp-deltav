@@ -1,7 +1,7 @@
 import { matchIdentities, verifySystem } from '../../../src/telemetry/krpc/systems'
 import { IncompatibleSystem } from '../../../src/telemetry/krpc/profiles'
 import type { Body, Connection, Frame, Vessel } from './client'
-import { GroupUnavailable, type GroupMode, type Inventory, type Observation, type MapObservation } from '../../../src/telemetry/provider'
+import { BatchCancelled, GroupUnavailable, type Timings, type TimingPhase, type GroupMode, type Inventory, type Observation, type MapObservation } from '../../../src/telemetry/provider'
 import { bodyOrbit, checkBracket, compareBody, compareVessel, projection, sameAxes, type Motion } from '../../../src/telemetry/krpc/geometry'
 import { batchSoftLimitMs, gameLimits, inventoryLimits, InvalidTelemetry, readSituation, requireTelemetry } from '../../../src/telemetry/krpc/policy'
 
@@ -72,12 +72,30 @@ async function inspectBodies(c: Connection, sessionId: string, expectedId?: stri
   return { profile, entries: checked.map(body => ({ body, handle: bodies.get(body.name)! })) }
 }
 
-async function identity(handle: Vessel, bodies: Awaited<ReturnType<typeof inspectBodies>>['entries']) {
-  const [name, orbit] = await Promise.all([handle.getName(), handle.getOrbit()])
-  const parent = await orbit.getBody()
-  const match = bodies.find(row => row.handle === parent)
-  requireTelemetry(match && typeof name === 'string' && name.length <= 256, 'inventory')
-  return { name: name.trim() || undefined, parentId: match.body.id }
+type BodyRows = Awaited<ReturnType<typeof inspectBodies>>['entries']
+
+// Issue only independent calls in each wave. All calls drain before the
+// next permission / cancellation check. No chained dispatch in a slot.
+async function vesselRows(handles: readonly Vessel[], bodies: BodyRows, scope: 'marker' | 'load' | 'full',
+  checkpoint?: () => void) {
+  const width = scope === 'marker' ? 8 : scope === 'load' ? 4 : 3
+  const headers = await groups(handles, width, async handle => {
+    const [name, orbit, loaded, packed, situation] = await Promise.all([
+      handle.getName(), handle.getOrbit(), scope === 'marker' ? undefined : handle.getLoaded(),
+      scope === 'marker' ? undefined : handle.getPacked(), scope === 'full' ? handle.getSituation() : undefined,
+    ])
+    requireTelemetry(typeof name === 'string' && name.length <= 256, 'inventory')
+    if (scope !== 'marker') requireTelemetry(typeof loaded === 'boolean' && typeof packed === 'boolean')
+    if (scope === 'full') requireTelemetry(situation
+      && ['preLaunch', 'orbiting', 'subOrbital', 'escaping', 'flying', 'landed', 'splashed', 'docked'].includes(situation.name))
+    return { handle, name: name.trim() || undefined, orbit, loaded, packed, situation: situation?.name }
+  }, checkpoint)
+  return groups(headers, 16, async ({ handle, name, orbit, loaded, packed, situation }) => {
+    const parentHandle = await orbit.getBody()
+    const parent = bodies.find(row => row.handle === parentHandle)
+    requireTelemetry(parent, 'inventory')
+    return { handle, name, parent, loaded, packed, situation }
+  }, checkpoint)
 }
 
 export async function discover(c: Connection, start: number, calls: () => number, limits = gameLimits, protocol: 2 | 3 = 2,
@@ -96,10 +114,10 @@ export async function discover(c: Connection, start: number, calls: () => number
   const handles = await c.spaceCenter.getVessels()
   requireTelemetry(Array.isArray(handles) && handles.length <= inventoryLimits.vesselLimit && new Set(handles).size === handles.length, 'inventory')
   const full = readSituation(bodies.length, handles.length)
-  const vessels = await groups(handles, 5, async (handle, index) => {
-    const { name, parentId } = await identity(handle, bodies)
-    const atDiscovery = full ? await stateOf(handle, parentId) : await loadState(handle, parentId)
-    return { id: sessionId + '/v' + index, name, parentId, atDiscovery }
+  const rows = await vesselRows(handles, bodies, full ? 'full' : 'load')
+  const vessels = rows.map(({ name, parent, loaded, packed, situation }, i) => {
+    const parentId = parent.body.id
+    return { id: sessionId + '/v' + i, name, parentId, atDiscovery: { parentId, loaded: loaded!, packed: packed!, situation } }
   })
   const inventoryMs = performance.now() - before
   await checkFlight(c, loads)
@@ -118,32 +136,23 @@ async function motion(id: string, object: Vessel | Body, frame: Frame,
   return { id, positionM: transform(position), velocityMps: transform(velocity) }
 }
 
-async function verifiedHandle(catalog: Catalog, id: string) {
-  const i = catalog.inventory.vessels.findIndex(v => v.id === id)
-  const initial = catalog.inventory.vessels[i]
-  const handle = catalog.handles[i]
-  requireTelemetry(initial && handle, 'inventory')
-  const { name, parentId } = await identity(handle, catalog.bodies)
-  requireTelemetry(name === initial.name && parentId === initial.parentId, 'session-changed')
-  return { handle, parentId }
+async function verifiedRows(catalog: Catalog, ids: readonly string[], scope: 'marker' | 'full', checkpoint: () => void) {
+  const initial = ids.map(id => {
+    const index = catalog.inventory.vessels.findIndex(v => v.id === id)
+    const handle = catalog.handles[index]
+    requireTelemetry(handle && catalog.inventory.vessels[index], 'inventory')
+    return { handle, vessel: catalog.inventory.vessels[index]! }
+  })
+  const rows = await vesselRows(initial.map(r => r.handle), catalog.bodies, scope, checkpoint)
+  return rows.map(({ handle, parent, name, loaded, packed, situation }, index) => {
+    const { vessel } = initial[index]!
+    const parentId = parent.body.id
+    requireTelemetry(name === vessel.name && parentId === vessel.parentId, 'session-changed')
+    return { id: vessel.id, handle, parent, loaded, packed, situation }
+  })
 }
 
-async function loadState(handle: Vessel, parentId: string) {
-  const [loaded, packed] = await Promise.all([handle.getLoaded(), handle.getPacked()])
-  requireTelemetry(typeof loaded === 'boolean' && typeof packed === 'boolean')
-  return { parentId, loaded, packed }
-}
-
-async function stateOf(handle: Vessel, parentId: string) {
-  const [state, situation] = await Promise.all([loadState(handle, parentId), handle.getSituation()])
-  requireTelemetry(['preLaunch', 'orbiting', 'subOrbital', 'escaping', 'flying', 'landed', 'splashed', 'docked'].includes(situation.name))
-  return { ...state, situation: situation.name }
-}
-
-async function vesselState(catalog: Catalog, id: string) {
-  const { handle, parentId } = await verifiedHandle(catalog, id)
-  return { handle, state: await stateOf(handle, parentId) }
-}
+type Measure = <T>(phase: TimingPhase, run: () => Promise<T>) => Promise<T>
 
 function metadata({ root, basis, inventory }: Catalog) {
   return { systemId: inventory.systemId, originBodyId: root.body.id, basis, orientation: 'D, D × N, N', handedness: 'right' as const,
@@ -157,35 +166,48 @@ function checkOrigin(origin: Motion) {
 
 // A single position and current name/parent per marker. No stale parent offsets,
 // trajectory, local velocity or inferred common instant for these map points.
-async function background(catalog: Catalog, ids: readonly string[], checkpoint: () => void) {
+async function background(catalog: Catalog, ids: readonly string[], checkpoint: () => void, measure: Measure) {
   const { root, frame, basis } = catalog
   const transform = projection(basis)
-  checkOrigin(await motion(root.body.id, root.handle, frame, transform))
-  return groups(ids, 8, async id => {
-    const { handle } = await verifiedHandle(catalog, id)
-    return { id, positionM: transform(await handle.position(frame)) }
-  }, checkpoint)
+  checkpoint()
+  checkOrigin(await measure('markers', () => motion(root.body.id, root.handle, frame, transform)))
+  const verified = await measure('identity', () => verifiedRows(catalog, ids, 'marker', checkpoint))
+  return measure('markers', () => groups(verified, 16, async ({ handle, id }) => ({
+    id, positionM: transform(await handle.position(frame)),
+  }), checkpoint))
 }
 
-async function spatial(c: Connection, catalog: Catalog, ids: readonly string[], checkpoint: () => void) {
+async function spatial(c: Connection, catalog: Catalog, ids: readonly string[], checkpoint: () => void, measure: Measure) {
   const { frame, basis } = catalog
   const transform = projection(basis)
-  const selected = await groups(ids, 5, id => vesselState(catalog, id), checkpoint)
-  const bodies = await groups(catalog.bodies, 8, row => motion(row.body.id, row.handle, frame, transform), checkpoint)
+  const selected = await measure('identity', () => verifiedRows(catalog, ids, 'full', checkpoint))
+  const bodies = await measure('bodies', () => groups(catalog.bodies, 8,
+    row => motion(row.body.id, row.handle, frame, transform), checkpoint))
   checkOrigin(bodies.find(b => b.id === catalog.root.body.id)!)
-  const pairs = await groups(ids, 4, async id => {
-    const { handle, state } = selected[ids.indexOf(id)]!
-    const parent = catalog.bodies.find(row => row.body.id === state.parentId)!
-    const localFrame = await parent.handle.getNonRotatingReferenceFrame()
-    const localTransform = projection(await axes(c, localFrame))
-    const [common, local] = await Promise.all([
-      motion(id, handle, frame, transform), motion(id, handle, localFrame, localTransform),
+  // The common motion does not depend on the local frame. The raw local
+  // vectors and the two basis directions can also travel together.
+  const commonRows = await measure('vessels', () => groups(selected, 5, async row => {
+    const [localFrame, common] = await Promise.all([
+      row.parent.handle.getNonRotatingReferenceFrame(), motion(row.id, row.handle, frame, transform),
     ])
-    const after = (await vesselState(catalog, id)).state
-    requireTelemetry(after.parentId === state.parentId && after.loaded === state.loaded && after.packed === state.packed
-      && after.situation === state.situation, 'session-changed')
+    return { ...row, localFrame, common }
+  }, checkpoint))
+  const pairs = await measure('vessels', () => groups(commonRows, 4, async row => {
+    const { localFrame, handle, id, parent, common } = row
+    const [localBasis, position, velocity] = await Promise.all([
+      axes(c, localFrame), handle.position(localFrame), handle.velocity(localFrame),
+    ])
+    const convert = projection(localBasis)
+    const local = { id, positionM: convert(position), velocityMps: convert(velocity) }
+    const state = { parentId: parent.body.id, loaded: row.loaded!, packed: row.packed!, situation: row.situation! }
     return { common: { ...common, state }, local, parent: parent.body }
-  }, checkpoint)
+  }, checkpoint))
+  const final = await measure('identity', () => verifiedRows(catalog, ids, 'full', checkpoint))
+  final.forEach((row, i) => {
+    const before = selected[i]!
+    requireTelemetry(row.loaded === before.loaded && row.packed === before.packed
+      && row.situation === before.situation, 'session-changed')
+  })
   const vessels = pairs.map(({ common, local }) => ({
     ...common,
     parentFrame: { positionM: local.positionM, velocityMps: local.velocityMps },
@@ -212,43 +234,71 @@ async function spatial(c: Connection, catalog: Catalog, ids: readonly string[], 
 }
 
 export async function observe(c: Connection, catalog: Catalog, ids: readonly string[] | null, previous?: number,
-  mode: GroupMode = 'detailed', cancelled = () => false, peak?: () => number): Promise<Observation | MapObservation> {
+  mode: GroupMode = 'detailed', cancelled = () => false, peak?: () => number,
+  dispatch?: number, decoded?: () => number): Promise<Observation | MapObservation> {
   const started = performance.now()
   const sent = catalog.calls()
   const { inventory, loads, frame, basis, root } = catalog
   const limits = inventory.capabilities?.limits ?? gameLimits
-  requireTelemetry((mode === 'detailed' || ids?.length) && (!ids || ids.length <= limits[mode]
+  requireTelemetry(Object.hasOwn(limits, mode) && (mode === 'detailed' || ids?.length) && (!ids || ids.length <= limits[mode]
     && new Set(ids).size === ids.length), 'inventory')
-  await checkFlight(c, loads)
-  const [fromUT, paused] = await Promise.all([c.spaceCenter.getUT(), c.krpc.getPaused()])
+  const timings: Timings = { dispatch }
+  let latest = previous
+  function active() {
+    if (cancelled()) throw new BatchCancelled(latest)
+  }
+  const measure: Measure = async (phase, run) => {
+    active()
+    const before = performance.now()
+    try {
+      return await run()
+    } finally {
+      timings[phase] = (timings[phase] ?? 0) + performance.now() - before
+    }
+  }
+  await measure('flight', () => checkFlight(c, loads))
+  active()
+  const [fromUT, paused] = await Promise.all([
+    measure('opening', () => c.spaceCenter.getUT()), c.krpc.getPaused(),
+  ])
   requireTelemetry(typeof paused === 'boolean')
   checkBracket(fromUT, fromUT, previous)
+  latest = fromUT
 
-  // Yield only between complete groups. Never abandon in-flight SDK calls or
-  // short-circuit closing frame, UT and session checks on a recoverable drop.
+  // Only soft-budget drops complete closing safety checks. Explicit
+  // cancellation drains the in-flight wave and issues no further reads.
   const interrupted = Symbol()
   function checkpoint() {
-    if (cancelled() || performance.now() - started >= batchSoftLimitMs) throw interrupted
+    active()
+    if (performance.now() - started >= batchSoftLimitMs) throw interrupted
   }
   let batch: Awaited<ReturnType<typeof spatial>> | undefined
   let markers: MapObservation['markers'] | undefined
   if (ids) {
-    sameAxes(basis, await axes(c, frame))
+    sameAxes(basis, await measure('axes', () => axes(c, frame)))
     try {
-      if (mode === 'background') markers = await background(catalog, ids, checkpoint)
-      else batch = await spatial(c, catalog, ids, checkpoint)
+      if (mode === 'background') markers = await background(catalog, ids, checkpoint, measure)
+      else batch = await spatial(c, catalog, ids, checkpoint, measure)
     } catch (error) {
       if (error !== interrupted) throw error
     }
-    sameAxes(basis, await axes(c, frame))
-    requireTelemetry(await root.handle.getNonRotatingReferenceFrame() === frame, 'frame')
+    const [closingAxes, closingFrame] = await measure('axes', () =>
+      Promise.all([axes(c, frame), root.handle.getNonRotatingReferenceFrame()]))
+    sameAxes(basis, closingAxes)
+    requireTelemetry(closingFrame === frame, 'frame')
   }
-  const utS = await c.spaceCenter.getUT()
-  await checkFlight(c, loads)
+  const utS = await measure('closing', () => c.spaceCenter.getUT())
   const span = checkBracket(fromUT, utS)
+  latest = utS
+  await measure('flight', () => checkFlight(c, loads))
+  active()
   const clock = { sessionId: inventory.sessionId, systemId: inventory.systemId, paused, fromUT, utS }
-  const stats = () => ({ peak: peak?.(), calls: catalog.calls() - sent, durationMs: performance.now() - started })
-  const reject = (reason: 'skew' | 'cancelled' | 'duration'): never => {
+  const validating = performance.now()
+  const stats = () => ({
+    peak: peak?.(), calls: catalog.calls() - sent, durationMs: performance.now() - started,
+    timings: { ...timings, validation: performance.now() - validating, decode: decoded?.() },
+  })
+  const reject = (reason: 'skew' | 'duration'): never => {
     throw new GroupUnavailable({ reason, ...clock, ...stats() })
   }
   if (span > 1) reject('skew')
@@ -259,8 +309,7 @@ export async function observe(c: Connection, catalog: Catalog, ids: readonly str
     if (error instanceof InvalidTelemetry && error.reason === 'skew') reject('skew')
     throw error
   }
-  if (cancelled()) reject('cancelled')
-  if (stats().durationMs >= batchSoftLimitMs) reject('duration')
+  if (performance.now() - started >= batchSoftLimitMs) reject('duration')
   if (mode === 'background') {
     requireTelemetry(markers)
     return { ...clock, kind: mode, frame: metadata(catalog), markers, diagnostics: stats() }

@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { stockPhysicalReferences } from '../../../src/data/stockPhysics.ts'
 import { orbitalSummary } from './orbit.ts'
-import { benchmarkRows, createMetrics } from './metrics.ts'
+import { transit } from '../../../src/telemetry/krpc/timing.ts'
+import { benchmarkRows, createMetrics, timingLines } from './metrics.ts'
 
 test('parent-frame radius, speed, inclination and signed direction at both nodes', () => {
   for (const [radius, reference, speed, degrees] of [[700000, 600000, 2246.139, 0],
@@ -54,4 +55,30 @@ test('bounded quantiles preserve cumulative counts, freshness gaps and aggregate
   assert.doesNotMatch(JSON.stringify(benchmarkRows({ ...s, observation })), /private|2345678|sessionId/)
   for (let i = 1; i <= 130; i++) metrics.record(fresh, false, 11200 + i * 1000)
   assert.equal(metrics.summary().n, 134)
+})
+
+test('uses common monotonic origins and stores bounded named phase timings for accepted and skewed reads', () => {
+  assert.equal(transit(1000 + 100, 1095 + 6), 1)
+  assert.equal(transit(1000.5, 1000), 0)
+  for (const invalid of [NaN, undefined, -Infinity, 0, 9000]) assert.equal(transit(invalid, 8000), undefined)
+  const metrics = createMetrics(0)
+  for (let i = 1; i <= 130; ++i) {
+    const timings = { dispatch: 1, decode: i, closing: NaN, delivery: -1, markers: Infinity, keys: 'secret', clientX: 120 }
+    const stats = { durationMs: 180, peak: 16, calls: 65, timings }
+    const reading = i % 2 ? { status: 'fresh', ageMs: 190,
+      observation: { fromUT: 2345678, utS: 2345678, diagnostics: stats } }
+      : { status: 'rejected', report: { ...stats, fromUT: 2345678, utS: 2345680, reason: 'skew' } }
+    metrics.record(reading, false, 200 * i, 3, 5)
+  }
+  const summary = metrics.summary(26000)
+  assert.deepEqual(summary.timings.decode, { n: 120, median: 70, p95: 124, max: 130 })
+  assert.equal(summary.timings.schedule.median, 3)
+  assert.equal(summary.timings.render.median, 5)
+  assert.equal(summary.skew, 65)
+  assert.equal(summary.accepted, 65)
+  assert.equal(summary.span, 2)
+  assert.equal(summary.maxAge, 190)
+  assert.doesNotMatch(JSON.stringify(summary), /secret|2345678|clientX|closing|delivery|markers/)
+  assert.match(timingLines(summary).join(' '), /Envelope decode/)
+  assert.doesNotMatch(timingLines({ timings: { dispatch: { n: 1, max: 'private' } } }).join(' '), /private/)
 })

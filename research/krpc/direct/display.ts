@@ -85,11 +85,11 @@ export function inventoryStats(session: Inventory, fixture: boolean) {
 
 export const vector = (v: Readonly<Vector3>) => [v.x, v.y, v.z].map(x => x.toFixed(3)).join(', ')
 
-export function show(session: Inventory, sample: Observation) {
+export function show(session: Inventory, sample: Observation, reduced: boolean) {
   const date = utToGameDate(sample.utS, session.calendar!)
   write('clock', 'UT ' + sample.fromUT + ' → ' + sample.utS + ' s'
     + (date ? ' · Kerbin Y' + date.year + ' D' + date.day : '') + (sample.paused ? ' · Paused' : ''))
-  if (!sample.positions) return
+  if (reduced || !sample.positions) return
   const { frame, bodies, vessels } = sample.positions
   const body = (id: string) => session.bodies.find(b => b.id === id)
   write('frame', body(frame.originBodyId)?.name + ' · ' + frame.handedness + '-handed · ' + frame.orientation

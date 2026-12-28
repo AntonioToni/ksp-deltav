@@ -67,6 +67,9 @@
       <label id="interval" hidden>Background delay <select id="delay">
         <option value="2" selected>2 seconds</option><option value="5">5 seconds</option><option value="10">10 seconds</option>
       </select></label>
+      <label>Rendering <select id="rendering">
+        <option value="normal">Normal</option><option value="reduced">Reduced</option>
+      </select></label>
       <label>Run length <select id="duration">
         <option value="0">Until stopped</option><option value="30">30 seconds</option>
         <option value="60" selected>60 seconds</option>
@@ -74,6 +77,7 @@
       <div class="actions"><button id="run">Start benchmark</button><button id="stop" disabled>Stop</button></div>
     </div>
     <p id="limits"></p>
+    <p id="reducedNote" hidden>Reduced rendering hides vectors and orbit cards. All requests and validation still run. The benchmark appears when stopped.</p>
     <details id="selection"><summary id="count">Vessel inventory</summary>
       <p>State at discovery. Reconnect to refresh. Choose rows or enter group sizes above.</p>
       <p id="deferred" hidden>Large inventory. Vessel situation appears on detailed and coherent reads.</p>
@@ -98,13 +102,18 @@
       <section id="map" hidden>
         <div class="heading"><h2>Background positions</h2><strong>Display only</strong></div>
         <div id="mapAge"></div>
-        <details><summary>Tracked vessels and raw positions</summary><pre id="markers"></pre></details>
+        <details id="trackedDetails"><summary>Tracked vessels and raw positions</summary><pre id="markers"></pre></details>
       </section>
     </div>
     <section id="report" hidden>
       <div class="heading"><h2>Benchmark</h2><span id="elapsed"></span></div>
       <p id="context"></p>
       <div id="metrics"></div>
+      <details id="phases">
+        <summary>Timing breakdown</summary>
+        <p>Milliseconds · median / p95 / max (samples). Some phases overlap. Decode covers the guard’s protobuf envelope. DOM time excludes paint and this report.</p>
+        <pre id="timingRows"></pre>
+      </details>
       <p>Intervals include processing. Ages start at request. Percentiles use up to 120 recent reads per channel.</p>
       <button id="copy">Copy benchmark summary</button>
       <span id="copied" role="status"></span>

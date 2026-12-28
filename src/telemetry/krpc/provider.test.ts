@@ -102,6 +102,29 @@ describe('direct kRPC owner', () => {
     expect(owner.read()).toEqual({ status: 'unavailable', reason: 'incompatible' })
   })
 
+  it('drains explicit cancellation without publishing a bracket or dispatching a replacement', async () => {
+    const { owner, worker } = await opened()
+    const old = owner.observe()
+    owner.clearSamples()
+    owner.clearSamples()
+    expect(worker.postMessage).toHaveBeenLastCalledWith({ kind: 'cancel' })
+    expect(worker.postMessage).toHaveBeenCalledTimes(3)
+    worker.send({ kind: 'cancelled' })
+    await old
+    expect(owner.read().status).toBe('waiting')
+    vi.advanceTimersByTime(6000)
+    expect(worker.postMessage).toHaveBeenCalledTimes(3)
+    const next = owner.observe()
+    worker.send({ kind: 'sample', sentAt: performance.timeOrigin + performance.now() - 3,
+      sample: { sessionId: 'test', systemId: 'stock', fromUT: 0, utS: 0,
+        diagnostics: { residuals: [], durationMs: 2, calls: 7, timings: { dispatch: 2 } } } })
+    await next
+    expect(owner.read()).toMatchObject({ status: 'fresh', observation: {
+      diagnostics: { timings: { dispatch: 2, delivery: 3 } },
+    } })
+    owner.disconnect()
+  })
+
   it('accepts only the two exact local origins and the independently fixed socket', () => {
     checkTarget(origin, gameSocket, false)
     checkTarget('https://127.0.0.1:4180', 'ws://127.0.0.1:50011/', true)
@@ -123,7 +146,7 @@ describe('direct kRPC owner', () => {
     const old = owner.observe()
     await owner.observe()
     expect(worker.postMessage).toHaveBeenCalledTimes(2)
-    expect(worker.postMessage).toHaveBeenLastCalledWith({ kind: 'observe', ids, mode: 'detailed' })
+    expect(worker.postMessage).toHaveBeenLastCalledWith({ kind: 'observe', ids, mode: 'detailed', sentAt: expect.any(Number) })
     owner.selectVessel(null)
     owner.selectVessels(ids)
     worker.send({ kind: 'sample', sample: sample(ids) })
@@ -200,7 +223,7 @@ describe('direct kRPC owner', () => {
     expect(owner.trackVessels(six)).toBe(true)
     const pending = owner.observeBackground()
     await owner.observe()
-    expect(worker.postMessage).toHaveBeenLastCalledWith({ kind: 'observe', ids: six, mode: 'background' })
+    expect(worker.postMessage).toHaveBeenLastCalledWith({ kind: 'observe', ids: six, mode: 'background', sentAt: expect.any(Number) })
     vi.advanceTimersByTime(6000)
     await pending
     expect(owner.readBackground()).toEqual({ status: 'unavailable', reason: 'timeout' })

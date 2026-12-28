@@ -93,13 +93,38 @@ test('background reads recheck identity, bracket and root frame without requesti
   await assert.rejects(observe(c, catalog, ['new/1'], -.25, 'background'), /session-changed/)
 })
 
-test('drops partial groups without skipping closing frame, UT and session checks', async () => {
+test('cancellation drains the dispatched wave without sending any subsequent call or clock', async () => {
+  for (const mode of ['analysis', 'detailed', 'background']) {
+    const { c, catalog, vessel } = fixture()
+    let stop = true
+    let calls = 0
+    const clock = c.spaceCenter.getUT
+    c.spaceCenter.getUT = () => { calls++; return clock() }
+    c.krpc.getGameStateLoads = () => { calls++; return 2 }
+    await assert.rejects(observe(c, catalog, ['new/1'], undefined, mode, () => stop), /cancelled/)
+    assert.equal(calls, 0)
+    stop = false
+    const flip = () => { stop = true }
+    vessel.getOrbit = async () => {
+      await Promise.resolve()
+      flip()
+      return { getBody: () => assert.fail('parent request after cancellation') }
+    }
+    await assert.rejects(observe(c, catalog, ['new/1'], undefined, mode, () => stop),
+      e => e.message === 'cancelled' && e.lastUT === -.25)
+    assert.equal(calls, 2)
+    c.krpc.getGameStateLoads = () => 3
+    await assert.rejects(observe(c, catalog, null), /session-changed/)
+  }
+})
+
+test('in-flight budget rejection still closes the bracket and detects session changes', async t => {
   const { c, catalog } = fixture()
-  await assert.rejects(observe(c, catalog, ['new/1'], -.25, 'background', () => true),
-    e => e.report.reason === 'cancelled' && e.report.utS === -.25)
-  let calls = 0
+  let calls = 0, now = 0
+  t.mock.method(performance, 'now', () => now)
   c.krpc.getGameStateLoads = () => calls++ === 0 ? 2 : 3
-  await assert.rejects(observe(c, catalog, ['new/1'], -.25, 'detailed', () => true), /session-changed/)
+  c.spaceCenter.getUT = () => { now = 2600; return 2 }
+  await assert.rejects(observe(c, catalog, ['new/1']), /session-changed/)
 })
 
 test('rejects fast warp for marker and analysis data, and invalidates reversed time', async () => {
@@ -119,12 +144,12 @@ test('a slow prefix exceeds the soft budget without starting the rest of the swe
   t.mock.method(performance, 'now', () => now)
   let calls = 0
   vessel.position = () => { calls++; now = 2600; return [1e10, 0, 0] }
-  const ids = Array.from({ length: 10 }, (_, i) => String(i))
+  const ids = Array.from({ length: 17 }, (_, i) => String(i))
   catalog.handles = ids.map(() => vessel)
   catalog.inventory.vessels = ids.map(id => ({ id, parentId: 'sun', name: 'Twin' }))
   await assert.rejects(observe(c, catalog, ids, -.25, 'background'),
     e => e.report.reason === 'duration' && e.report.durationMs === 2600)
-  assert.equal(calls, 8)
+  assert.equal(calls, 16)
   const next = await observe(c, catalog, null, -.25)
   assert.equal(next.kind, 'clock')
 })

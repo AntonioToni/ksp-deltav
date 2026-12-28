@@ -1,6 +1,6 @@
 import type { Vector3 } from '../types/orbital'
 import { isUniversalTime } from '../utils/gameTime'
-import { GroupUnavailable, type GroupMode, type MapObservation, type Rejection, type ConnectionLoss, type ConnectionPhase, type Inventory, type Observation, type Position, type TelemetryProvider } from './provider'
+import { BatchCancelled, GroupUnavailable, type GroupMode, type MapObservation, type Rejection, type ConnectionLoss, type ConnectionPhase, type Inventory, type Observation, type Position, type TelemetryProvider } from './provider'
 
 type Failure = Exclude<ConnectionLoss, 'disconnected'>
 type Inactive = { status: 'disconnected' | 'connecting' | ConnectionPhase } | { status: 'unavailable'; reason: Failure }
@@ -200,6 +200,7 @@ export function createTelemetry(provider: TelemetryProvider, systemId: string | 
       }
     } catch (error) {
       if (connection !== session.connectionId) return
+      if (active.cancelled && error instanceof BatchCancelled) return
       if (!(error instanceof GroupUnavailable)) return stop('provider-error')
       const { report } = error
       if (session.calendar && report.systemId !== session.systemId) return stop('incompatible')

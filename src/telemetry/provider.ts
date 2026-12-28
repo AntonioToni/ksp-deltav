@@ -2,7 +2,25 @@ import type { OrbitalElements, Vector3 } from '../types/orbital'
 
 export type GroupMode = 'detailed' | 'analysis' | 'background'
 export type ObservationLimits = Readonly<Record<GroupMode, number>>
-export type BatchStats = { readonly durationMs: number; readonly calls: number; readonly peak?: number }
+export type TimingPhase = 'dispatch' | 'flight' | 'opening' | 'axes' | 'identity' | 'bodies' | 'vessels'
+  | 'markers' | 'closing' | 'validation' | 'decode' | 'delivery' | 'render' | 'schedule'
+export type Timings = Partial<Record<TimingPhase, number>>
+export type BatchStats = {
+  readonly durationMs: number
+  readonly calls: number
+  readonly peak?: number
+  readonly timings?: Readonly<Timings>
+}
+
+// Cancellation before the closing read has no completed bracket. Never
+// manufacture a timestamp or treat a partly drained batch as a rejection.
+export class BatchCancelled extends Error {
+  readonly lastUT?: number
+  constructor(lastUT?: number) {
+    super('cancelled')
+    this.lastUT = lastUT
+  }
+}
 export interface Rejection extends BatchStats {
   readonly sessionId?: string
   readonly systemId?: string

@@ -1,8 +1,17 @@
+import type { TimingPhase, Timings } from '../../../src/telemetry/provider'
 import type { createTelemetry } from '../../../src/telemetry/session'
 
 type Owner = ReturnType<typeof createTelemetry>
 type Reading = ReturnType<Owner['read']> | ReturnType<Owner['readBackground']>
-type Measurement = { ms: number; age?: number }
+type Measurement = { ms: number; age?: number; timings: Timings }
+const labels: Record<TimingPhase, string> = {
+  schedule: 'Scheduler delay', dispatch: 'Dispatch to worker', flight: 'Flight guards', opening: 'Opening UT',
+  axes: 'Frame checks', identity: 'Vessel identity / state', bodies: 'Body motion', vessels: 'Vessel frames / motion',
+  markers: 'Background positions', closing: 'Closing UT', validation: 'Residual checks',
+  decode: 'Envelope decode (nested)', delivery: 'Delivery to page', render: 'Reading DOM update',
+}
+const phases = Object.keys(labels) as TimingPhase[]
+const timing = (ms?: number) => ms !== undefined && Number.isFinite(ms) && ms >= 0 && ms <= 60000
 export const expiryMs = 3000
 
 // Exact run totals with bounded storage for quantiles. Only aggregate
@@ -11,7 +20,7 @@ export function createMetrics(start = performance.now()) {
   const samples: Measurement[] = []
   let warm = false
   let n = 0, accepted = 0, skew = 0, duration = 0, timeout = 0, expired = 0
-  let first = 0, last = 0, max = 0, span = 0, peak = 0, calls = 0
+  let first = 0, last = 0, max = 0, span = 0, peak = 0, calls = 0, maxAge = 0
   let freshMs = 0, validUntil = 0
   function advance(now: number) {
     freshMs += Math.max(0, Math.min(now, validUntil) - last)
@@ -20,7 +29,7 @@ export function createMetrics(start = performance.now()) {
     last = now
     n++
   }
-  function record(reading: Reading, warmup: boolean, now = performance.now()) {
+  function record(reading: Reading, warmup: boolean, now = performance.now(), schedule?: number, render?: number) {
     if (warmup && !warm) {
       warm = true
       last = start = now
@@ -39,6 +48,7 @@ export function createMetrics(start = performance.now()) {
     const stats = fresh ? reading.observation.diagnostics! : reading.report
     if (fresh) {
       accepted++
+      maxAge = Math.max(maxAge, reading.ageMs)
       validUntil = now + expiryMs - reading.ageMs
     } else {
       if (reading.report.reason === 'skew') skew++
@@ -49,7 +59,12 @@ export function createMetrics(start = performance.now()) {
     peak = Math.max(peak, stats.peak ?? 0)
     calls += stats.calls
     if (samples.length === 120) samples.shift()
-    samples.push({ ms: stats.durationMs, age: fresh ? reading.ageMs : undefined })
+    const timings: Timings = {}
+    for (const phase of phases) {
+      const ms = phase === 'schedule' ? schedule : phase === 'render' ? render : stats.timings?.[phase]
+      if (timing(ms)) timings[phase] = ms
+    }
+    samples.push({ ms: stats.durationMs, age: fresh ? reading.ageMs : undefined, timings })
   }
   function timedOut(now = performance.now()) {
     advance(now)
@@ -62,12 +77,18 @@ export function createMetrics(start = performance.now()) {
     }
     const durations = samples.map(r => r.ms)
     const ages = samples.flatMap(r => r.age === undefined ? [] : [r.age])
+    const timings: Partial<Record<TimingPhase, { median: number; p95: number; max: number; n: number }>> = {}
+    for (const phase of phases) {
+      const values = samples.flatMap(s => s.timings[phase] ?? [])
+      if (values.length) timings[phase] = { median: percentile(values, .5)!, p95: percentile(values, .95)!,
+        max: Math.max(...values), n: values.length }
+    }
     const elapsed = now - start
     const available = freshMs + Math.max(0, Math.min(now, validUntil) - last)
     return {
       n, accepted, rejected: n - accepted, percent: 100 * accepted / n, skew, duration, timeout, expired,
       median: percentile(durations, .5), p95: percentile(durations, .95), max: durations.length ? max : undefined,
-      medianAge: percentile(ages, .5), age: percentile(ages, .95), span,
+      medianAge: percentile(ages, .5), age: percentile(ages, .95), maxAge: accepted ? maxAge : undefined, span, timings,
       calls: n > timeout + expired ? calls / (n - timeout - expired) : undefined, peak,
       cadence: n > 1 ? (last - first) / (n - 1) : undefined,
       elapsed, unavailableMs: Math.max(0, elapsed - available),
@@ -86,10 +107,20 @@ export function benchmarkRows(s: Summary) {
     ['Skew / budget / timeout / expired', [s.skew, s.duration, s.timeout, s.expired].join(' / ')],
     ['Latency · median / p95', ms(s.median) + ' / ' + ms(s.p95)],
     ['Maximum latency', ms(s.max)],
-    ['Age · median / p95', ms(s.medianAge) + ' / ' + ms(s.age)],
+    ['Age · median / p95 / max', ms(s.medianAge) + ' / ' + ms(s.age) + ' / ' + ms(s.maxAge)],
     ['Maximum UT span', s.span.toFixed(4) + ' s'],
     ['Mean interval', ms(s.cadence)],
     ['RPCs per read / peak in flight', (s.calls?.toFixed(1) ?? '—') + ' / ' + s.peak],
     ['Without fresh data', (s.unavailableMs / 1000).toFixed(2) + ' s'],
   ] as const
+}
+
+// Fixed labels, bounded numeric values and no browser or input identifiers.
+// Phase times overlap. They must never be added to estimate the UT bracket.
+export function timingLines(s: Summary) {
+  return phases.flatMap(phase => {
+    const row = s.timings[phase]
+    if (!row || ![row.median, row.p95, row.max].every(timing) || !Number.isInteger(row.n) || row.n < 1 || row.n > 120) return []
+    return [labels[phase] + '  ' + [row.median, row.p95, row.max].map(n => n.toFixed(2)).join(' / ') + '  (' + row.n + ')']
+  })
 }

@@ -68,6 +68,7 @@ export function guardProtocol(progress: (phase: ConnectionPhase) => void, protoc
   let batching = false
   let stopped = false
   let peak = 0
+  let decodeMs = 0
   const outstanding = new Map<bigint, string>()
   const inventory = new Map<bigint, string>()
   let handles = inventory
@@ -146,7 +147,11 @@ export function guardProtocol(progress: (phase: ConnectionPhase) => void, protoc
   }
   function receive(data: unknown) {
     requireTelemetry(data instanceof ArrayBuffer && data.byteLength <= (phase === 'discovery' ? 8 * 1024 * 1024 : 65536), 'protocol')
+    // Time only the guard's protobuf envelope decode. This is nested
+    // inside RPC wall time. It excludes the separate official SDK decode.
+    const before = performance.now()
     const { content } = fromBinary(MessageSchema, new Uint8Array(data))
+    decodeMs += performance.now() - before
     if (content.case === 'disconnect') return
     if (content.case === 'connectionResponse') {
       requireTelemetry(phase === 'approval', 'protocol')
@@ -182,9 +187,9 @@ export function guardProtocol(progress: (phase: ConnectionPhase) => void, protoc
     batching = true
     handles = new Map() // retain discovery identities, discard transient orbits and frames
     ceiling = calls + batchBudget(bodyCount, mode === 'background', count)
-    peak = 0
+    peak = decodeMs = 0
   }
-  return { send, receive, count: () => calls, permitInventory, beginBatch, peak: () => peak, stop: () => { stopped = true } }
+  return { send, receive, decoded: () => decodeMs, count: () => calls, permitInventory, beginBatch, peak: () => peak, stop: () => { stopped = true } }
 }
 
 // Dedicated worker only. The official SDK creates its own native WebSocket
@@ -215,5 +220,5 @@ export function guardWorkerSocket(fixture: boolean, protocol: 2 | 3, progress: (
       super.send(data)
     }
   }
-  return { count: guard.count, permitInventory: guard.permitInventory, stop: guard.stop, beginBatch: guard.beginBatch, peak: guard.peak, close: () => closeSocket?.() }
+  return { decoded: guard.decoded, count: guard.count, permitInventory: guard.permitInventory, stop: guard.stop, beginBatch: guard.beginBatch, peak: guard.peak, close: () => closeSocket?.() }
 }

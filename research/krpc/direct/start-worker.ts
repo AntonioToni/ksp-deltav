@@ -1,7 +1,8 @@
 import type { Connect, Connection } from './client'
 import { IncompatibleSystem, type CompatibilityIssue } from '../../../src/telemetry/krpc/profiles'
 import { fixtureLimits, gameLimits, clientName, InvalidTelemetry, requireTelemetry } from '../../../src/telemetry/krpc/policy'
-import { GroupUnavailable, type ConnectionLoss } from '../../../src/telemetry/provider'
+import { sharedNow, transit } from '../../../src/telemetry/krpc/timing'
+import { BatchCancelled, GroupUnavailable, type ConnectionLoss } from '../../../src/telemetry/provider'
 import type { Reply, Request } from '../../../src/telemetry/krpc/provider'
 import { discover, observe } from './flight'
 import { guardWorkerSocket } from './wire'
@@ -63,14 +64,20 @@ export function startWorker(protocol: 2 | 3, connect: Connect) {
         const mode = data.mode ?? 'detailed'
         requireTelemetry(Object.hasOwn(limits, mode) && (!data.ids || data.ids.length <= limits[mode]), 'inventory')
         socket.beginBatch(mode, data.ids?.length ?? null)
-        const sample = await observe(connection, catalog, data.ids, previous, mode, () => cancelled, socket.peak)
+        const sample = await observe(connection, catalog, data.ids, previous, mode, () => cancelled || closing,
+          socket.peak, transit(data.sentAt), socket.decoded)
         previous = sample.utS
-        if (!closing) reply({ kind: 'sample', sample })
+        if (!closing) reply({ kind: 'sample', sample, sentAt: sharedNow() })
       }
     } catch (error) {
+      if (error instanceof BatchCancelled) {
+        previous = error.lastUT
+        if (!closing) reply({ kind: 'cancelled' })
+        return
+      }
       if (error instanceof GroupUnavailable) {
         previous = error.report.utS
-        if (!closing) reply({ kind: 'rejected', report: { ...error.report, peak: socket.peak() } })
+        if (!closing) reply({ kind: 'rejected', sentAt: sharedNow(), report: { ...error.report, peak: socket.peak() } })
         return
       }
       fail(error instanceof InvalidTelemetry ? error.reason : 'provider-error',
