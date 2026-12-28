@@ -190,6 +190,41 @@ accepted 18/18 and scoped Duna accepted 18/18. Full Duna recovered at
 least once on every connection but only accepted 11/18. See
 `stallAccepted`, `stallSpan` and `recovered` in the run records.
 
+### Local calculation and resource samples
+
+Across the four combined Path/System 1× cells per strategy, old versus
+new executed 131.8 vs 7.93 calls/s (7,907 vs 476/min, including warmup).
+Browser CPU totalled 3.64 vs 2.64 s and server CPU 1.96 vs 1.06 s.
+Largest observed server RSS was 198,756 vs 182,988 KiB. Page heap samples
+reached 3.75 vs 5.09 MB. The p95 frame interval ranged from 17.5 to
+18.6 ms on the old page and 17.2 to 18.5 ms on the new page. Across the
+20 hybrid evaluations, local geometry and the example signal used 29.8 ms
+elapsed excluding drawing. These are brief samples at different wall
+durations. Neither a memory saving nor sustained smoothness is established.
+
+The [Node calculation test](../../research/krpc/direct/fixture/model-cost.mjs)
+isolates positions and velocities for every body relative to Sun, with no
+transport, drawing or radio. [Measurements](krpc/hybrid-model.csv) cover
+20 batches of 72 dates after six warmup batches per case. Each batch cycles
+through the same one, eight or nine consecutive seconds, starting at UT
+1,650,000. Eight fit in the frame cache. Nine evicts each entry before
+reuse. Relative sums and output objects are still produced on hits.
+
+| Cache experiment | Median µs per date | p95 µs per date | Process CPU µs/date | Approx. allocated bytes/date |
+| --- | ---: | ---: | ---: | ---: |
+| Stock, 1 date | 9.1 | 19.3 | 30.5 | 22,149 |
+| Stock, 8 dates | 18.6 | 99.2 | 51.8 | 19,788 |
+| Stock, 9 dates | 32.0 | 87.2 | 98.7 | 35,475 |
+| Combined, 1 date | 66.9 | 118.4 | 78.5 | 79,459 |
+| Combined, 8 dates | 37.1 | 80.1 | 78.1 | 82,267 |
+| Combined, 9 dates | 193.7 | 354.0 | 330.6 | 172,641 |
+
+Percentiles describe batch means. Node process CPU includes runtime threads.
+A separate pass sums V8 `allocated` counters between forced collection
+boundaries, including loop overhead. The totals include transient objects. Retained heap
+is a separate measurement. Runtime optimization, GC and scheduling can reorder close
+results. These timings do not rank single-date and eight-date access.
+
 ### Matched method
 
 The [runner](../../research/krpc/direct/fixture/paired.mjs) verifies every
