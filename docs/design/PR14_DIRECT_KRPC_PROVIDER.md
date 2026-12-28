@@ -941,6 +941,95 @@ accept deliberate gaps when selecting 5 or 10 s.
 
 ## Local verification and production impact
 
+### Current refinement
+
+Tested locally from the feature head at `4db8be8` through the reviewed
+[provider revision](https://github.com/AntonioToni/ksp-deltav/commit/830ff9ba1e24469e244334328bb30ca29253c109).
+The [profile table](PR14_KRPC_SYSTEMS.md#coverage) and
+[benchmark record](PR14_KRPC_BENCHMARKS.md) separate released-core
+fixtures, quantized clocks, browser tests and earlier Stock flights.
+The local simulator uses generated data only.
+
+| Local step | Outcome |
+| --- | --- |
+| `npm run lint` and `npm run build` | Passed. Strict `tsc -b` and Vite completed. The existing Vite chunk-size warning appeared in both builds. |
+| `npm test -- --maxWorkers=2` | 2,041 tests in 95 files passed with repository timeouts. |
+| `npm run test:deployment` | 61 Node and 25 Python tests passed. |
+| `npm test` under `research/krpc` | Strict TypeScript and 48 tests passed. The focused root telemetry run also passed all 60 tests. |
+| P2 and P3 simulator builds | Both built with zero warnings and errors. The generated numerical catalog comes from release facts. |
+| [Profile checks](../../research/krpc/direct/fixture/profiles.mjs) | Both cores passed all ten profiles and the 893, 894 and 1,000 craft controls. Those controls used 6,206, 5,318 and 5,848 calls. Loaded, packed and full situation checks still worked in a subsequent three-craft coherent read. |
+| [Failure and recovery](../../research/krpc/direct/fixture/compatibility.mjs) | Both cores rejected a changed epoch, inconsistent scale and period, unknown alias and incomplete wormhole pair with zero vessel requests. Copy, reset, keyboard operation and the 320 px layout passed. A label with HTML stayed plain text and out of the copied benchmark. |
+| [Guard checks](../../research/krpc/direct/fixture/security.mjs) | Both protocol mismatches, wrong version, denial, wrong origin, manual approval, fixed skew, stale removal, loss and recovery passed. Process suspension exercised budget rejection, recovery and hard timeout. Corrupted service, receiver, argument and wire examples run in memory only. |
+| [Diagnostic UI](../../research/krpc/direct/fixture/check.mjs) | Both protocols passed inventory, duplicate names, mixed groups, orbit display, clipboard, teardown and empty storage checks. See [desktop and phone screenshots](../assets/krpc-review/README.md). |
+| [Moving simulator](../../research/krpc/direct/fixture/time.mjs) | Both protocols passed 1×/5×/100× screens, a stalled closing clock with recovery, reversal, orbits around Efil at both distances, a reflected velocity and a forced 0.24 s rejection. |
+| Desktop and mobile Chromium | 20/20 passed against the local production files with generated CSP. In development 16/20 passed. Four settings checks also fail on the starting revision. Details below. |
+| Windows instructions | Seven PowerShell examples parsed with PowerShell 7.6.9 on Linux. The commands in those examples were not executed. All 19 supplied Windows measurement rows matched the two tables above. |
+
+Offline checks retained Kerbin–Duna 31.724 Gm / 76.19%, 0% signal when blocked,
+370.64 kB/s, 17/45 Gm propagation and Jool relay 2 at UT 1,650,000
+with 32.89% and 6.06 kB/s.
+
+Compared a separate production build of
+`4db8be8` with the revised build by relative path, byte size and SHA-256.
+All 166 output files matched (4,249,483 bytes), including all 14 JavaScript
+assets (1,404,427 bytes). The header file also matched, including
+`worker-src 'none'` and `connect-src 'self'`. The production JavaScript
+scan found no telemetry, kRPC, WebSocket, worker entry or local endpoint
+markers. Package manifests, locks, hosted routes, CI, deployment config,
+public assets, offline data, planner state and calculators are unchanged.
+
+Isolated JS sizes are bytes / gzip bytes, from in-memory esbuild with
+the same entries and target constants and Node gzip defaults. The
+diagnostic page gained compatibility and timing displays. Each worker
+now imports the numerical references directly, avoiding the wider
+planner catalog. The page has neither SDK connection implementation.
+Each worker bundles only its matching implementation.
+
+| Isolated JS | Starting fixture | Revised fixture | Starting game | Revised game |
+| --- | ---: | ---: | ---: | ---: |
+| Page | 43,481 / 12,204 | 59,570 / 17,060 | 43,428 / 12,193 | 59,520 / 17,056 |
+| P2 worker | 894,442 / 194,143 | 800,639 / 171,023 | 894,446 / 194,141 | 800,643 / 171,023 |
+| P3 worker | 919,285 / 199,860 | 825,325 / 176,597 | 919,289 / 199,859 | 825,329 / 176,597 |
+
+#### Failures, retries and limits
+
+- During development an automatic-recognition mock omitted a vessel
+  parent. A browser assertion looked in the old statistics section after
+  the profile moved. One protocol 3 metadata test tried to mutate a flat
+  procedure instead of the class method. Corrected the inputs and selectors
+  and reran the affected suites. No compatibility or safety limit changed.
+- The initial .NET setup encountered a non-writable home for NuGet state.
+  Using a local build home fixed it. The Module Manager ZIP fetch returned
+  HTTP 403. The [source review](PR14_KRPC_SYSTEMS.md#release-audit)
+  records the independently available DLL.
+- Focused Chromium used one worker with a local CLI timeout of 120 s
+  per case in place of the 30 s default, including the first run. No
+  assertion timeout changed. The 16 checks for isolation, orbital editing,
+  persistence, sharing, routing, historical Signals and blockage passed
+  in development. On desktop and mobile, both
+  [settings cases](../../e2e/kcalbeloh-settings.spec.ts#L112) failed the
+  no-console-errors assertion. Emotion warned about the
+  [existing `:first-child` selector](../../src/workspaces/Mission.tsx#L307)
+  during development. All four failed identically on `4db8be8`.
+  Ran the same 20 tests unchanged against locally served `dist` with
+  the generated global headers, including the CSP. All passed. No public
+  style, test assertion or CI setting was changed.
+- Playwright's Firefox downloads returned HTTP 403, including on retry.
+  A direct Firefox ESR launch in the Linux workspace sandbox failed to
+  create its child processes. A separate Chromium driver probe failed at
+  sandbox startup. Chromium tests used the repository's Playwright launcher.
+- A workspace interruption broke the command session during the
+  security run. Repeated the security, profile and UI scripts on the
+  verified checkout and confirmed successful exits. The separate older
+  feasibility fixture passed the denial-only test. Its successful path
+  sends a counter write and sets up streams, so it was excluded from
+  this read-only exercise.
+- No real game, save, Windows hardware, modded flight, in-game axis
+  validation, sustained KSP load, Safari or hosted browser origin was
+  tested. The full planner browser matrix was outside this focused run.
+  No CI configuration was changed. GitHub checks, Actions results and
+  Cloudflare builds and previews were left unreviewed.
+
 ### Prior revision at `4db8be8`
 
 Codex tested both released cores on Linux with Chromium 156.0.8078.79.
