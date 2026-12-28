@@ -13,7 +13,8 @@ sustained load or general browser support has been established.
 
 [Reviewed profiles and release evidence](PR14_KRPC_SYSTEMS.md) ·
 [Windows checklist](#first-disposable-game-check-on-windows) ·
-[Game evidence](#maintainer-reported-stock-flight-results) ·
+[Modded discovery](#modded-windows-discovery-evidence) ·
+[Stock game evidence](#maintainer-reported-stock-flight-results) ·
 [Matched synthetic measurements](PR14_KRPC_BENCHMARKS.md) ·
 [Synthetic screenshots](../assets/krpc-review/README.md) ·
 [Earlier PR 14 record](https://github.com/AntonioToni/ksp-deltav/blob/20dfe84d111cc5e37a2559ddb97175ecfda8b173/docs/design/PR14_DIRECT_KRPC_PROVIDER.md)
@@ -26,125 +27,47 @@ role enforces the planner's procedure restrictions.
 
 ## First disposable-game check on Windows
 
-**First, close KSP and make a full disposable copy of the modded installation,
-including the existing save.** Keep CKAN, Steam, cloud sync and the original
-save out of this trial. Preserve the reported mod versions and settings.
-There is no need to change a planetary setting, strip mods, create craft or
-edit a save. Use the same 30–50 craft if eligible. Paths and files stay local.
+**Retest inventory only in the existing independent Windows copy.** Keep
+the save, all mods, vessels and planetary settings unchanged. The earlier
+[initial setup](https://github.com/AntonioToni/ksp-deltav/blob/b4ed9a65b49e1ec9c774d8d3357b25cbc1aa5939/docs/design/PR14_DIRECT_KRPC_PROVIDER.md#first-disposable-game-check-on-windows)
+is historical. Skip copying and plugin installation.
 
-Use PowerShell with Git and Node 24 LTS. The game path requires no .NET SDK.
-The following example makes a new copy outside the source and refuses linked
-trees. For a linked installation, use an independent full backup with real
-files in place of shared targets.
+Start PowerShell **in the existing planner Git checkout**, outside KSP.
+Use Git and Node 24. Paste the full reviewed commit from the handoff at the
+prompt. A separate detached **planner** worktree keeps the existing branch,
+local edits, untracked files and dependency installation intact. Stop on any
+error or unexpected revision.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-if (Get-Process KSP_x64 -ErrorAction SilentlyContinue) { throw 'Close KSP first' }
-$source = (Get-Item -LiteralPath (Read-Host 'Full modded KSP folder')).FullName
-if (!(Test-Path -LiteralPath "$source\KSP_x64.exe") -or !(Test-Path -LiteralPath "$source\saves")) {
-  throw 'Select the full installation'
-}
-$ksp = Join-Path $env:LOCALAPPDATA ("KSP-PR14-" + [guid]::NewGuid().ToString())
-if ($ksp.StartsWith($source + '\', [StringComparison]::OrdinalIgnoreCase) -or
-    ((Get-Item -LiteralPath $source).Attributes -band [IO.FileAttributes]::ReparsePoint) -or
-    (Get-ChildItem -LiteralPath $source -Force -Recurse -Attributes ReparsePoint | Select-Object -First 1)) {
-  throw 'Use an independent full backup'
-}
-robocopy $source $ksp /E /COPY:DAT /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP
-if ($LASTEXITCODE -ge 8) { throw 'Copy failed' }
-# Use the existing clean local feature checkout in a different folder.
-$review = (Get-Item -LiteralPath (Read-Host 'Full path to existing ksp-deltav checkout')).FullName
-Set-Location -LiteralPath $review
-$expectedTip = (Read-Host 'Full 40-character SHA from the final PR handoff').Trim()
-if ($expectedTip -notmatch '^[0-9a-f]{40}$') { throw 'Enter the full reviewed SHA' }
-$branch = 'feature/v2-direct-krpc-provider'
-if ((git branch --show-current) -ne $branch -or $LASTEXITCODE) { throw 'Check the feature branch' }
-$changes = git status --porcelain
-if ($changes -or $LASTEXITCODE) { throw 'Preserve local work first' }
-$remote = git remote get-url origin
-if ($LASTEXITCODE -or $remote -notin @('https://github.com/AntonioToni/ksp-deltav.git',
+$sha = (Read-Host 'Full feature SHA from the PR handoff').Trim()
+if ($sha -notmatch '^[0-9a-f]{40}$') { throw 'Check the SHA' }
+$origin = git remote get-url origin
+if ($LASTEXITCODE -or $origin -notin @('https://github.com/AntonioToni/ksp-deltav.git',
     'https://github.com/AntonioToni/ksp-deltav','git@github.com:AntonioToni/ksp-deltav.git')) {
-  throw 'Check the GitHub origin'
+  throw 'Check the planner origin'
 }
-git fetch --no-tags origin $branch
-if ($LASTEXITCODE -or (git rev-parse FETCH_HEAD) -ne $expectedTip) { throw 'Review the upstream tip' }
-git merge --ff-only FETCH_HEAD
-if ($LASTEXITCODE) { throw 'Preserve the divergent history' }
+git fetch --no-tags origin refs/heads/feature/v2-direct-krpc-provider
+if ($LASTEXITCODE -or (git rev-parse FETCH_HEAD) -ne $sha) { throw 'Review the remote tip' }
+$review = Join-Path $env:LOCALAPPDATA ("planner-pr14-" + [guid]::NewGuid().ToString())
+git worktree add --detach $review $sha
+if ($LASTEXITCODE) { throw 'Worktree creation failed' }
 Set-Location -LiteralPath "$review\research\krpc"
+if ((git rev-parse HEAD) -ne $sha -or $LASTEXITCODE) { throw 'Unexpected revision' }
 if ((node --version) -notmatch '^v24\.' -or $LASTEXITCODE) { throw 'Use Node 24' }
-$tip = git rev-parse HEAD
-if ($LASTEXITCODE -or $tip -ne $expectedTip) {
-  throw 'Review the changed feature tip before running anything'
-}
 npm ci --ignore-scripts
 if ($LASTEXITCODE) { throw 'Dependency installation failed' }
 npm test
-if ($LASTEXITCODE) { throw 'Stop and investigate' }
+if ($LASTEXITCODE) { throw 'Tests failed' }
+npm run diagnostics -- --game
 ```
 
-1. **Verify the copy before launch.** Check the checkout SHA against the
-   reviewed feature tip. Use only **kRPC 0.9.0 / protocol 3** in this copy.
-   Keep the existing Module Manager 4.2.3. Define the [verified ZIP helper](#verified-release-files)
-   in this terminal. The commands below install only kRPC when absent or
-   compare the existing files against the release. They stop on mixed or
-   unexpected binaries. The separate clean Stock installation example
-   later in this document does not apply to this modded installation.
-
-   ```powershell
-   $release = Get-VerifiedKrpcGameData '0.9.0'
-   $plugin = Join-Path $ksp 'GameData\kRPC'
-   if (!(Test-Path -LiteralPath $plugin)) {
-     Copy-Item -LiteralPath "$release\kRPC" -Destination $plugin -Recurse -ErrorAction Stop
-   }
-   foreach ($dll in 'KRPC.dll','KRPC.Core.dll','KRPC.SpaceCenter.dll','Google.Protobuf.dll') {
-     if (!(Test-Path -LiteralPath "$plugin\$dll")) { throw "Missing $dll" }
-     if ($dll -ne 'Google.Protobuf.dll' -and
-         @(Get-ChildItem -LiteralPath "$ksp\GameData" -File -Filter $dll -Recurse).Count -ne 1) {
-       throw "Check for mixed installations of $dll in the disposable copy"
-     }
-   }
-   Get-ChildItem -LiteralPath $plugin -Filter *.dll -Recurse | ForEach-Object {
-     $expected = Join-Path "$release\kRPC" $_.Name
-     if ((Get-FileHash -LiteralPath $expected).Hash -ne (Get-FileHash -LiteralPath $_.FullName).Hash) {
-       throw 'Check the isolated kRPC release'
-     }
-   }
-   $cfg = Join-Path $plugin 'PluginData\settings.cfg'
-   if (!(Test-Path -LiteralPath $cfg)) {
-     New-Item -ItemType Directory -Force (Split-Path $cfg) | Out-Null
-     @('KRPCConfiguration','{','    autoStartServers = False','    autoAcceptConnections = False','}') |
-       Set-Content -LiteralPath $cfg -Encoding ascii
-   }
-   $root = @(Select-String -LiteralPath $cfg -CaseSensitive -Pattern '^\s*KRPCConfiguration\s*$')
-   if ($root.Count -ne 1) { throw 'Check the disposable kRPC settings file before launch' }
-   foreach ($key in 'autoStartServers','autoAcceptConnections') {
-     $setting = @(Select-String -LiteralPath $cfg -CaseSensitive -Pattern "^\s*$key\s*=")
-     if ($setting.Count -ne 1 -or $setting[0].Line -notmatch "^\s*$key\s*=\s*False\s*$") {
-       throw "Verify $key is False in the disposable kRPC settings before launch"
-     }
-   }
-   Start-Process -FilePath "$ksp\KSP_x64.exe" -WorkingDirectory $ksp
-   ```
-
-2. Confirm auto-start and auto-accept are off in the 0.9.0 Settings
-   window. Stop if default services start or permissions bypass the
-   prompt. Keep all servers stopped during setup. A [fresh settings
-   file](https://github.com/krpc/krpc/blob/v0.9.0/core/src/Settings/SettingsStore.cs#L103-L151)
-   with just the two switches has no server entries. Choose **Add server**
-   if needed, or **Edit** the existing WebSocket row. Set **Protobuf over
-   WebSockets**, **Address** `127.0.0.1`, **Port** `50001`. Replace the
-   entire **Origins** field with `http://127.0.0.1:4179` (no trailing slash).
-   Use the editor because the settings file encodes double slashes to
-   avoid a comment. **Save**, reopen and check all three fields before
-   pressing **Start** on that row only. Leave TCP and HTTP off. Never
-   use **Start all servers**. Enter windowed flight in the copy and
-   start the page in the same terminal.
-
-   ```powershell
-   npm run diagnostics -- --game
-   ```
-
-3. Check all KSP listeners from a second PowerShell terminal.
+1. In the existing disposable copy, use kRPC 0.9.0 with automatic startup
+   and acceptance disabled. Start only Protobuf over WebSockets at
+   `127.0.0.1:50001` with the single exact origin `http://127.0.0.1:4179`.
+   Keep TCP and HTTP off. Enter a stable flight at **1×**. In another
+   PowerShell window check the listeners. Expect KSP on loopback 50001 and
+   Node on loopback 4179. Investigate extra listeners before connecting.
 
    ```powershell
    $game = Get-Process KSP_x64 -ErrorAction Stop
@@ -153,42 +76,45 @@ if ($LASTEXITCODE) { throw 'Stop and investigate' }
    } | Select-Object LocalAddress,LocalPort,OwningProcess,@{n='ProcessName';e={(Get-Process -Id $_.OwningProcess).ProcessName}}
    ```
 
-   Expect Node on 127.0.0.1:4179 and KSP on 127.0.0.1:50001. Investigate
-   extra listeners before proceeding. Close untrusted tabs. Open
-   <http://127.0.0.1:4179/> in **Edge** and keep the page visible. Verify
-   **Disposable game**, `ws://127.0.0.1:50001/` and **0.9.0 · Protocol 3**.
-   No client or approval should appear until **Connect**. Approve only the
-   expected **KSP Mission Planner** request once within 20 s.
-4. **Inventory only.** Check the detected profile before starting any read.
-   Expect OPM + Kcalbeloh, wormholes on, DistanceFactor 0.1, 65 bodies,
-   Sun root, Kerbin geometry, 27.18 Tm semimajor axis and the correct eligible
-   vessel total. Check the hierarchy including Eeloo and WH3141A at Sarnus,
-   WH3141B at Sera, and both binary members at SimeSystem. Record discovery
-   calls and times. The expected calls are 1,028 at 30 and 1,148 at 50.
-   Check duplicate names, loaded/packed states and pages. Leave
-   **Inventory only** selected. Do not start a benchmark yet.
-5. On rejection, **stop and share only Copy compatibility report**. Compare
-   the named public fields locally. Keep ModuleManager caches, logs,
-   screenshots, save details and paths private. Never adjust a save or
-   substitute a different profile to pass. If a *different* verified profile
-   appears, use **Copy compatibility report** beneath that profile, then
-   disconnect. It copies only the reviewed configuration, version and
-   orientation caveat. Stop there and keep all game settings unchanged.
-   A failed connection has no live clock. A temporary skew warning during a
-   later run is different and can clear on the next fresh read.
-6. Only after a match, follow the [staged test](#disposable-game-performance-progression)
-   and [signed checks](#independent-spatial-checks). Do approval denial,
-   revocation and forbidden-origin trials separately on disposable Stock.
-   For an origin trial stop the listener, temporarily allow only
-   `https://127.0.0.1:4180` with no service there and restart. Try the
-   HTTP page. Expect no approval or retry. Restore the exact HTTP origin,
-   restart, deny the next prompt, then explicitly reconnect and approve once.
-   Check pause/resume, a separate quickload, flight exit, active-vessel
-   changes, interruption, rediscovery and no hidden reconnects.
-7. **Clean up.** Disconnect. Confirm there is no client, stop the listener,
-   remove the test origin and revoke browser permission. Stop Node with
-   Ctrl+C and check ports again. Changing an origin alone can leave an
-   established socket open.
+2. Close untrusted tabs. Open <http://127.0.0.1:4179/> in **Edge**, keep
+   it visible and verify **Disposable game** and `ws://127.0.0.1:50001/`.
+   Select **0.9.0 · Protocol 3** and **Inventory only**. Click **Connect**,
+   manually approve only the expected **KSP Mission Planner** request
+   once within 20 s and leave the page idle. Approval can permit commands.
+3. Record the detected system/profile, body and vessel counts, discovery
+   time and RPC count. The synthetic 65-body, 27.18 Tm case is a reference.
+   Preserve any difference for review. On failure share only **Copy
+   compatibility report**. Keep logs, payloads, vessel names, local paths
+   and saves private. Investigate the reported stage without bypassing it.
+4. Disconnect, confirm client removal, stop the listener, revoke temporary
+   browser permission and stop Node with Ctrl+C. **Wait for maintainer
+   review of inventory**, even on a match. Geometry, coherence, load and
+   lifecycle runs below are follow-up work.
+
+### Modded Windows discovery evidence
+
+On `b4ed9a6` the maintainer observed a loopback listener owned by KSP,
+HTTP 101, the named client, approval and four binary messages through
+the P3 GetServices response. Manual approval made no difference.
+A deliberate P2 attempt was independently refused. On P3 there was no
+subsequent status or planetary discovery. The generic mismatch report
+could not identify the failing stage.
+
+The maintainer's **private offline Python reproduction** reported one
+error-free RPC result, 900,175 envelope bytes, 900,158 catalog bytes,
+15 services, 3,412 procedures/accessors and 927 repeated strings. The
+first rejected value was a legitimate 13-byte optional requirement at
+`Services.services.classes.methods.required_mods.mods`. The corrected
+mirror charged 45,862 fields and matched all 34 reviewed signatures.
+An advertised integration does not establish installation. Codex used
+only synthetic inputs and never replayed the private response.
+
+The target includes OPM 2.2.12, Kcalbeloh 1.1.8, Kopernicus and Kerbalism
+3.32, DistanceFactor 0.1, Wormholes and RealisticStarSize on, HomeSwitch
+and RemoveKerbolWhenHomeSwitch off and Rescale 1. The estimated 30–50
+vessels, effective system, geometry, signed orientation, sustained
+large-save performance and Windows Firefox high-warp pointer effect
+remain unverified in this installation.
 
 ### Why the exact origin matters
 
@@ -205,6 +131,7 @@ HTTP response code and exact configuration of that trial were not recorded.
 
 ### Disposable-game performance progression
 
+**Only after maintainer review of the new inventory.**
 Keep all 100+ mods and the [reported settings](PR14_KRPC_SYSTEMS.md#coverage).
 This is a conditional match until measured in that disposable copy. Use
 **Edge**, 1× and a visible page. Keep focus arrangement, scene, camera,
@@ -228,7 +155,7 @@ game, files, saves and paths private.
 Stop escalation on stutter, unexpected approvals, loss, incorrect identity,
 frame or profile, privacy concerns or repeated withholding. Check
 [identity and lifecycle](#identity-and-spatial-checks) and
-[signed geometry](#independent-spatial-checks), then clean up as in step 7
+[signed geometry](#independent-spatial-checks), then clean up as in step 4
 of the Windows checklist. Keep the prior [Windows series A–J](#windows-interaction-series-aj)
 as an open finding. On disposable **Stock**, briefly repeat those conditions
 in both browsers with one coherent craft and the existing 1000 Hz setting,
@@ -454,6 +381,32 @@ geometry, lifecycle, budgets and schedule are shared. Public-facing IDs
 inside the telemetry contract use a random session and local ordinals.
 Server handles and SDK caches stay in the worker.
 
+**Service metadata correction after b4ed9a6.** The previous bounded
+walker treated every non-message list on wire type 2 as a packed enum.
+The P3 schema also declares `ModRequirement.mods` as repeated string #1
+under Procedure.requiredMods (#12) and Accessor.requiredMods (#7).
+The [preflight](../../research/krpc/direct/services.ts) now consumes one
+bounded, valid UTF-8 string per tag, even for empty elements. Neither
+schema declares repeated bytes. Only schema-declared byte fields can
+contain opaque bytes. P2 has flat procedures and no mod requirements.
+Both schemas permit packed and unpacked scene enums. Each unpacked tag
+costs one field. Packed lists still cost one tag plus each payload byte.
+Invalid enum values, overflowing lengths, truncated elements, unknown
+fields and invalid wire types fail before generated decoding.
+
+The selected SDK schema must decode, then the existing declaration,
+owner, type, ID and signature checks must pass. Optional services grant
+no calls. The [wire guard](../../research/krpc/direct/wire.ts) stops
+a rejected message before the SDK receives it and closes the worker.
+[Compatibility reports](../../research/krpc/direct/compatibility.ts)
+distinguish protocol or handshake failures, malformed metadata, resource
+limits, required signatures and subsequent planetary failures. They use
+fixed stages and bounded integer counts when available. Counts show work
+seen at rejection and can include the first over-limit tag. There is no
+remote error text, catalog, service name or arbitrary path. Reports are
+memory-only, copied on explicit request and cleared on reset or retry.
+See the [matched catalog tests](PR14_KRPC_BENCHMARKS.md#service-catalog-correction).
+
 **Protocol 3 review.** [Connection](https://github.com/krpc/krpc/blob/v0.9.0/client/js/src/connection.ts)
 bootstraps with the internal `KRPC.GetServices`. The public `get_Services`
 is separate and forbidden. The SDK generates property and method accessors
@@ -644,8 +597,8 @@ protobuf decoding, the guard walks large envelopes and the selected
 service schema with at most 16 nested levels and a budget of 262,144
 field tags and packed enum bytes. Only one result is permitted. It rejects
 non-finite doubles, non-boolean flag bytes and both truncated and extended
-vector tuples before the SDK constructs its arrays. Malformed wire data is a
-protocol failure. A well-formed but physically incompatible number instead
+vector tuples before the SDK constructs its arrays. Malformed service metadata has a separate discovery report.
+A well-formed but physically incompatible number
 identifies the affected public field, units and body. Dispatch requires
 exact named methods, arity and argument positions, including instance
 handles. Unrelated services have no dispatch authority. Numeric dispatch,
@@ -907,6 +860,9 @@ dotnet build Stock.csproj -p:Protocol=3 -o bin/p3
 Pop-Location
 node direct/fixture/check.mjs
 node direct/fixture/security.mjs
+node direct/fixture/catalog-scale.mjs
+node direct/fixture/metadata-browser.mjs
+node direct/fixture/metadata-browser.mjs --firefox
 node direct/fixture/profiles.mjs
 node direct/fixture/compatibility.mjs
 node direct/fixture/time.mjs
@@ -976,6 +932,52 @@ as the experimental background default, reduce groups on slowdown and
 accept deliberate gaps when selecting 5 or 10 s.
 
 ## Local verification and production impact
+
+### Metadata correction from b4ed9a6
+
+[Measurements and reproduction](PR14_KRPC_BENCHMARKS.md#service-catalog-correction)
+use synthetic data only. The client and provider changes are confined to
+the isolated path. No production activation, dependency, planning data,
+configuration, CI or deployment changes.
+
+| Local check | Result |
+| --- | --- |
+| Repository | `npm run lint`, `npm run build` (strict TypeScript and Vite) and `npm run test:deployment` passed. Deployment tests covered 61 Node and 25 Python cases. The first `npm test -- --maxWorkers=1` overlapped browser and fixture work. The [Signals replay](../../src/planning/signalTime.test.ts#L37) exceeded its 5 s limit (2,044/2,045 passed). The same command in isolation passed **2,045/2,045** in 96 files. No timeout or CI edits. |
+| Isolated package | Strict TypeScript and 63/63 tests passed. Repeated on an archive of the implementation at `d45ee66` with `npm ci --ignore-scripts --offline` in `research/krpc`, without a root app installation. |
+| [Schema and wire](../../research/krpc/direct/services.test.mjs) | Both packed and unpacked scenes, message lists, opaque bytes, nested P3 mod strings, empty elements at the field cap, invalid UTF-8, lengths, enum values, wire types, depth, bytes, services, members, result count and malformed declarations. Rejected catalogs never enable reads. |
+| [Browser reports](../../research/krpc/direct/fixture/metadata-browser.mjs) | 6/6 scenarios each on Chromium 156.0.8078.79 and Firefox ESR 153.8.0, Debian 13. Both protocols rejected service 65 and a wrong UT type after only one RPC, with no inventory or observations. Checked UI, real clipboard readback, clearing, explicit reconnect, successful large inventory and disconnect. Chromium also counted worker teardown. |
+| [Released cores](#released-core-fixture) | Both stock fixture builds passed with zero warnings. On each release, inventory, scheduling, storage, teardown, seven security scenarios, all ten effective profiles, 893/894/1,000 vessels, six compatibility cases and nine advancing-time cases passed. At 100× the guard withheld all four Stock samples per protocol, recovered after the injected stall and withheld the 0.24 s uncertain case. Reversal and reflected axes disconnected. |
+| [Hybrid controls](PR14_KRPC_BENCHMARKS.md#focused-hybrid-regression) | Both protocols passed clock motion, scope, mirrored frame, wrong profile, lifecycle, expiry and privacy checks. All 24 measured 1× samples accepted with unchanged call counts. All 20 five-date accuracy summaries matched the previous run byte for byte, including 3,300 obstruction comparisons with zero unknowns. |
+| Production browser | 20/20 focused Chromium desktop and mobile cases passed using the built app and generated headers. Used the same one-worker 120 s local CLI and filter [documented below](#reproduction-failures-and-limits-in-this-refinement). The earlier four development-only Emotion console failures remain historical. No repeat of development mode or the full browser suite in this round. |
+| Production manifest | Built both trees with the same toolchain. 166/166 files identical by path, size and SHA-256 (4,249,483 bytes), including 14 JS assets (1,404,427 bytes). No kRPC, telemetry, worker entry, local endpoint or WebSocket markers in production JS. Unchanged CSP `connect-src 'self'`, `worker-src 'none'`. |
+
+The SHA-256 of `dist/_headers` was
+`dd18e1068635f837c0e9cbb62897e1c39bca82e2c7f444b5a295b32aae128ca5`.
+An initial `npm ls` in the archive misclassified symlinked dependencies.
+The two locked production graphs (`npm ls --package-lock-only --omit=dev --all --json`)
+and the actual installed production tree (`npm ls --omit=dev --all --json`
+in the checkout) matched byte for byte. Neither SDK nor the protobuf
+package was in that graph. Vite retained its large-chunk advisory.
+
+**Test setup and reruns.** The first boundary tests needed typed byte
+arrays and the length reader needed the public input buffer. The large
+P2 scanner exceeded the ordinary 20 s fixture startup deadline. Only
+the new generated fixture allows 90 s for pre-listener initialization.
+Client timeouts, thresholds and ordinary fixture deadlines are unchanged.
+The initial Chromium test looked for a summary in the wrong element.
+The corrected check reads the inventory panel and fixture counters.
+Firefox BiDi exposed the browser's automatic local favicon request
+blocked by `default-src 'none'`. The test reports that precise denial
+separately. No CSP relaxation or clipboard substitution. Firefox used
+the shared trial via Puppeteer Core 26.3.0 and WebDriver BiDi, with a
+fresh temporary profile and keyboard paste. Chromium used Playwright.
+Firefox also emitted browser-internal remote settings/backup diagnostics
+and an interrupted shutdown warning on an earlier failed run.
+
+The [Windows handoff](#first-disposable-game-check-on-windows) was
+syntax-checked with PowerShell 7.6.9 on Linux (five examples). All 19
+earlier Windows measurement rows and 31 gallery images were preserved.
+There was no KSP, Windows, private-response or hosted validation.
 
 ### Hybrid refinement from 22d236d
 

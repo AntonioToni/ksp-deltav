@@ -10,6 +10,111 @@ installation, real save or remote game listener.
 and the [refined adapter](https://github.com/AntonioToni/ksp-deltav/commit/7dba18180491d3b246e670c7d7775990bed5e3af).
 The previous series and CSVs remain intact.
 
+## Service catalog correction
+
+The [maintainer's private offline evidence](PR14_DIRECT_KRPC_PROVIDER.md#modded-windows-discovery-evidence)
+identified a P3 repeated string. To reproduce it, the
+[wire regression](../../research/krpc/direct/fixture/wire-check.mjs)
+adds a schema-created optional requirement to the real fixture catalog.
+Before the source change, P2 passed and the unmodified P3 catalog passed,
+then the first nested method string triggered `InvalidTelemetry: protocol`
+at the enum-only check in `services.ts:126` on
+[`b4ed9a6`](https://github.com/AntonioToni/ksp-deltav/commit/b4ed9a65b49e1ec9c774d8d3357b25cbc1aa5939).
+The same case now passes, as do method, class getter and service getter
+variants with one or several entries. The private payload was never used.
+
+### Representative released-core catalogs
+
+[Generated C# declarations](../../research/krpc/direct/fixture/catalog-scale.mjs)
+add 12 optional panels with distinct methods, typed arguments and getters.
+Each released core scans and serializes its own declarations, including
+the real reviewed fixture members. Only P3 supports mod requirements.
+The optional integration is synthetic and unavailable. Its extra methods
+throw if called. The [runner](../../research/krpc/direct/fixture/metadata.mjs)
+also verifies in memory that an advertised panel getter cannot pass the wire
+guard. No such request reaches the server.
+
+| Catalog | Envelope B | Catalog B | Services | Members | Mod strings | Field cost |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0.8.0 P2 | 668,371 | 668,357 | 15 | 3,412 | 0 | 96,443 |
+| 0.9.0 P3 common | 815,533 | 815,516 | 15 | 3,412 | 0 | 100,135 |
+| 0.9.0 P3 with requirements | 831,292 | 831,275 | 15 | 3,412 | 927 | 101,989 |
+
+The 927 strings cover 922 methods/procedures and five accessors. Each
+additional requirement adds two tags, one for its message and one for
+its string. Synthetic argument lists make this workload more field-heavy
+than the private sample. No limits changed.
+
+### Matched local timings
+
+Linux Debian 13, Xeon Platinum 8573C host, 2 CPU quota, 8 GiB, Node
+24.22.3, .NET SDK 10.0.405, headless Chromium 156.0.8078.79.
+The comparison uses hash-verified `src` and `research/krpc` from the
+starting commit and the same pinned packages. Parse time covers the
+actual TypeScript validator, including preflight, generated decode and
+signature checks, on the same in-memory GetServices result per pair.
+Three warm-ups, then 21 calls per implementation in alternating order.
+
+Discovery is the worker's elapsed connection time through verified
+inventory, including synthetic approval, handshake, SDK and network,
+excluding subsequent local model construction. Each run uses a fresh
+worker. One warm-up and five measured connections per successful cell,
+baseline first, then corrected, on the same server. Core startup and
+synthetic declaration scanning are outside both timers. Quantiles are
+nearest rank in ms. With five discoveries, p95 is the sample maximum.
+Small differences on a shared host do not establish a speed change.
+
+| Median / p95 (ms) | b4ed9a6 parse | Fixed parse | b4ed9a6 discovery | Fixed discovery |
+| --- | ---: | ---: | ---: | ---: |
+| P2 common | 67.8 / 86.4 | 66.5 / 93.9 | 1,603.4 / 1,623.3 | 1,563.7 / 1,717.8 |
+| P3 common | 53.8 / 81.7 | 48.5 / 73.0 | 1,619.2 / 2,189.8 | 1,509.8 / 1,570.2 |
+| P3 with requirements | Rejected | 47.5 / 73.5 | Rejected after one RPC | 1,566.1 / 1,603.2 |
+
+The old P3 rejection occurred before inventory. No successful time is
+assigned to it. Every successful connection used 1,148 RPCs and one
+vessel inventory on the synthetic 65-body, 50-vessel system. The wire
+guard permits only the initial GetServices. The independent core counter
+also checked the exact cost of subsequent observations.
+
+### Focused hybrid regression
+
+At advancing 1× with a 16 ms server sleep and 20 ms clock steps, one
+warm-up and four measured observations per row and protocol, no extra
+validation channel. P2 used the large flat catalog. P3 used all 927
+requirements. Wire totals include warm-up. Acceptance excludes it.
+
+| Workload | RPCs per read | Wire total per protocol | P2 accepted | P3 accepted |
+| --- | ---: | ---: | ---: | ---: |
+| System, local model | 7 | 35 | 4/4 | 4/4 |
+| Coherent, ten Duna | 208 | 1,040 | 4/4 | 4/4 |
+| Coherent, ten cross-region | 220 | 1,100 | 4/4 | 4/4 |
+
+No skew rejection, no repeated inventory, zero body-motion RPCs for
+System and at most 16 in flight. These short synthetic controls leave
+the earlier sustained series below as historical evidence. They cannot
+establish frame rate, sustained performance or signed orientation in KSP.
+
+### Repeat the catalog comparison
+
+Use the [released-core setup](PR14_DIRECT_KRPC_PROVIDER.md#released-core-fixture)
+with both pinned cores and the root and research packages installed. Run
+sequentially from the repository root with KSP and other local listeners
+closed. The browser scripts own their synthetic servers. The Firefox
+command uses Playwright Firefox when available.
+
+```bash
+set -euo pipefail
+d=$(mktemp -d)
+git archive b4ed9a65b49e1ec9c774d8d3357b25cbc1aa5939 src research/krpc | tar -xf - -C "$d"
+(cd "$d/research/krpc" && npm ci --ignore-scripts)
+cd research/krpc
+node direct/fixture/catalog.mjs
+node direct/fixture/catalog-scale.mjs
+node direct/fixture/metadata.mjs "$d"
+node direct/fixture/metadata-browser.mjs
+node direct/fixture/metadata-browser.mjs --firefox
+```
+
 ## Hybrid comparison
 
 In the two combined-system Path and System runs per protocol at 1×,
