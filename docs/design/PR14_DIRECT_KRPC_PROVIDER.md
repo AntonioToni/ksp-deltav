@@ -4,15 +4,22 @@ Related to [#93](https://github.com/AntonioToni/ksp-deltav/issues/93),
 [#112](https://github.com/AntonioToni/ksp-deltav/issues/112) and
 [#90](https://github.com/AntonioToni/ksp-deltav/issues/90).
 
-**Local diagnostics only.** PR 15 remains deferred. The maintainer reported
-Stock flights on 0.8.0 and Windows Stock tests on 0.9.0. The isolated provider
-now recognizes ten reviewed effective graphs on both protocols in synthetic
-tests. The 65-body OPM + Kcalbeloh target at DistanceFactor 0.1 reaches
-inventory with wormholes. No modded flight, independent in-game signed axes,
-sustained load or general browser support has been established.
+**Paused after Test 13A on December 29, 2026.** The direct provider is
+implemented for local diagnostics. The [December 28 modded flight record](PR14_KRPC_MODDED_REAL_GAME.md)
+covers the maintainer's Windows Edge tests on kRPC 0.9.0/P3 at
+`e5ebccf866d8cb1623127963245c52422bdf5451`. Discovery verified
+65 bodies and found 65 vessels. The 18 reported runs accepted 1,424
+observations with zero rejections, including 448 in a 304.2 s mixed run.
+[Resume at Test 13B](PR14_KRPC_MODDED_REAL_GAME.md#resume-at-test-13b)
+when the maintainer returns. Signed orientation, remaining lifecycle
+cases and browser gates are open. Keep #129 draft and unmerged, with
+PR 15 and live PR 20 deferred.
+
+Earlier Stock flights on both releases and the ten synthetic profiles
+per protocol remain separate evidence.
 
 [Reviewed profiles and release evidence](PR14_KRPC_SYSTEMS.md) ·
-[Windows checklist](#first-disposable-game-check-on-windows) ·
+[Windows reconnect checklist](#first-disposable-game-check-on-windows) ·
 [Modded discovery](#modded-windows-discovery-evidence) ·
 [Stock game evidence](#maintainer-reported-stock-flight-results) ·
 [Matched synthetic measurements](PR14_KRPC_BENCHMARKS.md) ·
@@ -27,28 +34,33 @@ role enforces the planner's procedure restrictions.
 
 ## First disposable-game check on Windows
 
-**Retest inventory only in the existing independent Windows copy.** Keep
-the save, all mods, vessels and planetary settings unchanged. The earlier
+**Inventory passed.** Reconnect for [13B, switching craft during a scoped coherent observation](PR14_KRPC_MODDED_REAL_GAME.md#resume-at-test-13b).
+Use the same independent copy, save, mods, vessels and planetary settings.
+Skip the completed benchmark series. The earlier
 [initial setup](https://github.com/AntonioToni/ksp-deltav/blob/b4ed9a65b49e1ec9c774d8d3357b25cbc1aa5939/docs/design/PR14_DIRECT_KRPC_PROVIDER.md#first-disposable-game-check-on-windows)
 is historical. Skip copying and plugin installation.
 
-Start PowerShell **in the existing planner Git checkout**, outside KSP.
-Use Git and Node 24. Paste the full reviewed commit from the handoff at the
-prompt. A separate detached **planner** worktree keeps the existing branch,
-local edits, untracked files and dependency installation intact. Stop on any
-error or unexpected revision.
+If the clean reviewed planner worktree is still available, verify its
+HEAD against the tested SHA below and run the Node 24 commands from
+`research\krpc`. Otherwise start PowerShell **in the existing planner
+Git checkout**, outside KSP. This example checks that the tested commit
+is in the feature history and opens that exact revision in a separate
+detached worktree, preserving local work. A later documentation tip
+has a different SHA. Stop on error. Review any intervening implementation
+changes and record the revision used when resuming.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-$sha = (Read-Host 'Full feature SHA from the PR handoff').Trim()
-if ($sha -notmatch '^[0-9a-f]{40}$') { throw 'Check the SHA' }
+$sha = 'e5ebccf866d8cb1623127963245c52422bdf5451'
 $origin = git remote get-url origin
 if ($LASTEXITCODE -or $origin -notin @('https://github.com/AntonioToni/ksp-deltav.git',
     'https://github.com/AntonioToni/ksp-deltav','git@github.com:AntonioToni/ksp-deltav.git')) {
   throw 'Check the planner origin'
 }
 git fetch --no-tags origin refs/heads/feature/v2-direct-krpc-provider
-if ($LASTEXITCODE -or (git rev-parse FETCH_HEAD) -ne $sha) { throw 'Review the remote tip' }
+if ($LASTEXITCODE) { throw 'Feature fetch failed' }
+git merge-base --is-ancestor $sha FETCH_HEAD
+if ($LASTEXITCODE) { throw 'Review the feature history' }
 $review = Join-Path $env:LOCALAPPDATA ("planner-pr14-" + [guid]::NewGuid().ToString())
 git worktree add --detach $review $sha
 if ($LASTEXITCODE) { throw 'Worktree creation failed' }
@@ -81,15 +93,13 @@ npm run diagnostics -- --game
    Select **0.9.0 · Protocol 3** and **Inventory only**. Click **Connect**,
    manually approve only the expected **KSP Mission Planner** request
    once within 20 s and leave the page idle. Approval can permit commands.
-3. Record the detected system/profile, body and vessel counts, discovery
-   time and RPC count. The synthetic 65-body, 27.18 Tm case is a reference.
-   Preserve any difference for review. On failure share only **Copy
-   compatibility report**. Keep logs, payloads, vessel names, local paths
-   and saves private. Investigate the reported stage without bypassing it.
-4. Disconnect, confirm client removal, stop the listener, revoke temporary
-   browser permission and stop Node with Ctrl+C. **Wait for maintainer
-   review of inventory**, even on a match. Geometry, coherence, load and
-   lifecycle runs below are follow-up work.
+3. Check the fresh profile and inventory against the [previous discovery](PR14_KRPC_MODDED_REAL_GAME.md#initial-in-flight-inventory).
+   Investigate differences before continuing. On failure share only
+   **Copy compatibility report**. Keep logs, payloads, vessel names,
+   local paths and saves private. Once verified, select a small scoped
+   coherent group and [resume at Test 13B](PR14_KRPC_MODDED_REAL_GAME.md#resume-at-test-13b).
+4. After testing, disconnect, confirm client removal, stop the listener,
+   revoke temporary browser permission and stop Node with Ctrl+C.
 
 ### Modded Windows discovery evidence
 
@@ -111,10 +121,12 @@ only synthetic inputs and never replayed the private response.
 
 The target includes OPM 2.2.12, Kcalbeloh 1.1.8, Kopernicus and Kerbalism
 3.32, DistanceFactor 0.1, Wormholes and RealisticStarSize on, HomeSwitch
-and RemoveKerbolWhenHomeSwitch off and Rescale 1. The estimated 30–50
-vessels, effective system, geometry, signed orientation, sustained
-large-save performance and Windows Firefox high-warp pointer effect
-remain unverified in this installation.
+and RemoveKerbolWhenHomeSwitch off and Rescale 1. After the fix the
+flight guard correctly withheld discovery at the Space Center. Connecting
+in flight then verified the target and found **65 vessels**, superseding
+the 30–50 estimate. The [measured scopes and limits](PR14_KRPC_MODDED_REAL_GAME.md#spatial-agreement)
+leave independent signed orientation and unmeasured geometry open.
+The Windows Firefox high-warp pointer effect remains unresolved.
 
 ### Why the exact origin matters
 
@@ -131,11 +143,13 @@ HTTP response code and exact configuration of that trial were not recorded.
 
 ### Disposable-game performance progression
 
-**Only after maintainer review of the new inventory.**
-Keep all 100+ mods and the [reported settings](PR14_KRPC_SYSTEMS.md#coverage).
-This is a conditional match until measured in that disposable copy. Use
-**Edge**, 1× and a visible page. Keep focus arrangement, scene, camera,
-graphics and active craft fixed. Warm up after load. The comparison unit
+**Original test plan for reference.** The [completed runs](PR14_KRPC_MODDED_REAL_GAME.md#completed-runs)
+show which workloads the maintainer measured. The stage numbers below
+are local to this plan. No general rerun is requested.
+
+For any targeted comparison keep the [reported settings](PR14_KRPC_SYSTEMS.md#coverage)
+and installation unchanged. Use **Edge**, 1× and a visible page. Keep
+focus arrangement, scene, camera, graphics and active craft fixed. Warm up after load. The comparison unit
 is **60 seconds**. Return to controls between groups. Use **Stop** and
 **Copy benchmark summary** before changing selections. Add browser,
 warp, FPS and frame-time distribution or 1% lows, stutter, CPU and memory
@@ -1242,6 +1256,10 @@ found one SDK connection implementation per worker and none on the page.
 
 ## Maintainer gates
 
+The [December 29 pause and checklist](PR14_KRPC_MODDED_REAL_GAME.md#resume-at-test-13b)
+sets the next action. The table below describes broader release evidence.
+Use the existing inventory, scoped performance and pause/resume results.
+
 Keep a private local table per test run. Record browser and version,
 fixture/game, count bucket, mode, action, acceptance or error category,
 duration, calls, age, UT **span**, maximum position and velocity residuals
@@ -1253,16 +1271,16 @@ automatic history.
 | Follow-up | Required evidence |
 | --- | --- |
 | Identity | Load another save with later UT, revert and restart. Try rename, destruction, duplicate names, docking, undocking, packed/unpacked, unloaded craft, changing active vessel and SOI crossings. Confirm rejection or fresh verified selection. |
-| Compatibility | Test Stock across epochs and compare Kerbin, Mun, Minmus and a Mun craft independently. Verify the target in the disposable copy. Rescaled, RSS, altered or custom systems remain negative controls. Investigate discrepancies before changing any tolerance. |
+| Compatibility | Test Stock across epochs and compare Kerbin, Mun, Minmus and a Mun craft independently. Check signed motion against an external reference in the measured target. Rescaled, RSS, altered or custom systems remain negative controls. Investigate discrepancies before changing any tolerance. |
 | Lifecycle | Repeat disconnect during approval/discovery/reads, listener loss, slow server, reload, minimize, sleep and resume. Verify disappearance on stale data, no silent reconnect, no accumulating clients, workers, timers or selection history. |
-| Performance | Follow the [staged game comparison](#disposable-game-performance-progression) including mixed groups. Extend to a sustained run with repeated reconnects. Check worker resources, error and age distributions. |
+| Performance | Use the [mixed and sustained results](PR14_KRPC_MODDED_REAL_GAME.md#maximum-mixed-workload) for the tested scope. Target resource measurements, reconnect behavior and supported-browser comparisons where evidence is missing. |
 | Browser and release | Verify Windows browsers, fixture-only trusted local HTTPS, permission denial and revocation, then Safari where available. Any public HTTPS experiment needs separate approval, a dedicated isolated test origin, fixed worker and exact loopback connect policy and synthetic data first. Existing hosted policies remain in force. |
 
-**Before PR 15** the maintainer must verify real one-time permission,
-refusal and revocation, game inventory and timing, signed axes and
-orbital residuals, transitions and loss, selected-group load and supported
-browser behavior. Resolve failed or inconclusive checks before using any
-diagnostic vector in Signals. Future consumers must read fresh verified
+**Before PR 15** review the measured inventory, timing, orbital
+residuals and selected-group load alongside the remaining checks for
+one-time permission, refusal and revocation, independent signed axes,
+session transitions, loss and supported browsers. Resolve failed or
+inconclusive checks before using any diagnostic vector in Signals. Future consumers must read fresh verified
 observations through the same owner, preserve provenance and uncertainty,
 and leave manual campaign time, hypothetical inspection and authored
 orbits separate. Public activation and live countdowns remain gated
@@ -1279,7 +1297,7 @@ WS can face mixed-content, local network permissions and CSP restrictions.
 No public origin is enabled or proven viable here.
 
 Keep Stock verification even when only non-planetary mods are installed.
-First repeat the Stock controls and check service metadata and identity.
+Use matched Stock controls where needed to isolate service or identity changes.
 For extensions, fail closed on any unverifiable system or mismatched expectation.
 Require separate reference catalogs, hierarchy and root, scale, gravity,
 epoch/calendar, orientation and signed motion checks for each supported

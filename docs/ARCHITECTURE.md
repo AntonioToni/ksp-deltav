@@ -222,8 +222,10 @@ compatibility explanation. Neither measurement nor diagnostic timing
 changes a plan or the offline catalog. One UT bracket covers a group.
 An invalid bracket withholds its channel until a fresh read. Stop, hidden
 page and loss clear samples. Cancelled work drains with no new dispatch.
-Both releases have maintainer-reported Stock results. Modded support is
-synthetic, with signed in-game orientation and phase still pending.
+Both releases have maintainer-reported Stock results. The
+[Windows modded campaign](design/PR14_KRPC_MODDED_REAL_GAME.md) verified
+one 65-body configuration on P3 and sampled scoped motion. Independent
+signed orientation and dynamic accuracy across all bodies remain open.
 PR 15 may integrate validated data into Signals. PRs 17–19 own
 campaign storage, standalone editing and
 explicit cross-workspace inspection. PR 20 owns live countdowns and
@@ -603,8 +605,9 @@ The maintainer approved direct local browser-to-kRPC WebSockets as the
 primary v2.0.0 transport and accepted that kRPC cannot enforce read-only
 client permissions. The [feasibility report](research/KRPC_DIRECT_FEASIBILITY.md)
 and [PR 14 validation record](design/PR14_DIRECT_KRPC_PROVIDER.md) separate
-released-core and browser evidence from pending game checks. The local
-diagnostic entry remains outside production and preview bundles and CSPs.
+released-core simulations from maintainer flight evidence and remaining
+game checks. The local diagnostic entry remains outside production and
+preview bundles and CSPs.
 
 1. Establish supported server/client versions, protocol, prerequisites and
    licensing. Test HTTPS to loopback in Chrome, Edge and Firefox, documenting

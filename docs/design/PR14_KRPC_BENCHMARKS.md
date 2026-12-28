@@ -1,11 +1,16 @@
 # PR 14 · Matched released-core measurements
 
-**Synthetic measurements only.** Use the [game record](PR14_DIRECT_KRPC_PROVIDER.md#maintainer-reported-stock-flight-results)
-for the maintainer's earlier Stock observations. Codex used no KSP
-installation, real save or remote game listener.
+**Synthetic measurements only.** Codex used no KSP installation, real save
+or remote game listener. For the maintainer's observations see the
+[earlier Stock flights](PR14_DIRECT_KRPC_PROVIDER.md#maintainer-reported-stock-flight-results)
+and [December 28 Windows modded ledger](PR14_KRPC_MODDED_REAL_GAME.md).
+In the latter, Edge and kRPC 0.9.0/P3 reached 65 bodies and 65 vessels,
+with 1,424 accepted and zero rejected observations over 18 runs.
+The 304.2 s maximum mixed run included 448 of those observations.
+The two environments lack matched frame-time data. Testing is
+[paused until Test 13B](PR14_KRPC_MODDED_REAL_GAME.md#resume-at-test-13b).
 
-**Start the disposable test with inventory only.** The
-[hybrid comparison](#hybrid-comparison) uses a fresh archive of
+The [hybrid comparison](#hybrid-comparison) uses a fresh archive of
 [`22d236d`](https://github.com/AntonioToni/ksp-deltav/commit/22d236dedee981239f9fc9de2182bcc7f4b45266)
 and the [refined adapter](https://github.com/AntonioToni/ksp-deltav/commit/7dba18180491d3b246e670c7d7775990bed5e3af).
 The previous series and CSVs remain intact.
@@ -497,7 +502,8 @@ sleep, the revised schedule accepted 48/62 one-craft primary reads and
 withhold a frame even below a one-second span. Inventory success alone
 cannot establish a usable group size.
 
-After a match, follow the [staged 1× comparison](PR14_DIRECT_KRPC_PROVIDER.md#disposable-game-performance-progression).
+The [staged 1× comparison](PR14_DIRECT_KRPC_PROVIDER.md#disposable-game-performance-progression)
+was the original plan for following up these synthetic results.
 Use the [quantized clock and stall tests](#advancing-time-and-independent-frame-controls)
 to interpret warp results separately. The [browser comparison](#interaction-and-rendering)
 found high rejection rates even when stationary at 100× in both engines.
@@ -698,7 +704,7 @@ These samples cannot establish a leak, Unity memory use or game FPS.
 
 ### What changes when the clock advances
 
-For the maintainer's 30–50 craft scenario, the
+Using the maintainer's earlier estimate of 30–50 craft, the
 [advancing comparison](krpc/advancing.csv) repeats the combined screen
 at 1× with the **same 16 ms server sleep** as the frozen screen. The
 clock steps in 0.02 s increments, all bodies advance, and the first
@@ -774,12 +780,11 @@ to pass. The server can process several calls per update, so neither
 the sleep interval nor the number of groups predicts the bracket.
 Always use the measured start and end times.
 
-**For the disposable copy**, start with inventory. If it matches, compare
-idle, UT and body controls before trying one vessel at 1×. Check the
-reported span. Reduce the group, compare a paused control if available
-and stop escalation if withholding persists. Keep the 2 s background
-delay for the first trial. A measured gap can also occur between
-accepted reads if an interval outlives the previous sample.
+The original trial plan used inventory, idle, UT and body controls before
+one vessel at 1×, with a 2 s background delay. For any targeted repeat,
+check span, reduce the group or compare a paused control if available and
+stop escalation if withholding persists. A gap between accepted reads
+can occur if an interval outlives the previous sample.
 
 ### Advancing time and independent frame controls
 

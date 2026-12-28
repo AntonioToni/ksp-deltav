@@ -10,9 +10,11 @@ No pack selection, plan, radio link or offline element is changed.
 
 All ten rows passed inventory and a three-craft coherent read through
 the [released-core browser test](../../research/krpc/direct/fixture/profiles.mjs).
-P2 is kRPC 0.8.0 and P3 is 0.9.0. **All extension results are synthetic.**
-The earlier maintainer reports cover small Stock saves on both releases.
-No in-game modded result or absolute axis confirmation is available.
+P2 is kRPC 0.8.0 and P3 is 0.9.0. **The table reports synthetic tests.**
+Separately, the maintainer reported Stock flights on both releases and
+[verified the highlighted target in game on P3](PR14_KRPC_MODDED_REAL_GAME.md#initial-in-flight-inventory)
+on December 28, 2026. Edge discovery found 65 bodies and 65 vessels.
+Independent in-game confirmation of signed axes remains open.
 
 | Effective ID | Bodies | WH3141A / B parents | Kcalbeloh semimajor axis | P2 / P3 |
 | --- | ---: | --- | --- | --- |
@@ -256,8 +258,13 @@ can invalidate them.
   use true anomaly −ω and π−ω. They test signed motion, translation and
   precision at long range without using the provider to generate its input.
 
-The real game still needs to confirm runtime names, epochs, Efil precedence,
-template inheritance, binary periods and velocities, signed axes, scale,
-home and timing. RSS, HomeSwitch, other scales, Principia and custom
+In the tested installation, discovery matched the expected runtime graph,
+Kerbin home geometry at 1× scale, signed elements, unshifted epoch,
+Efil's 184° phase and Sime period (46,140.978 s displayed). This records
+the effective outcome. The loader's exact inheritance and setter order
+cannot be inferred from that match alone. [Scoped motion checks](PR14_KRPC_MODDED_REAL_GAME.md#spatial-agreement)
+support agreement at the sampled times. Absolute orientation and dynamic
+coverage of all bodies, including binary velocities, remain provisional.
+RSS, HomeSwitch, other scales, Principia and custom
 hierarchies have no reviewed profile. Readback of all facts is required.
 There is no trust-on-first-use, partial observation or profile bypass.
