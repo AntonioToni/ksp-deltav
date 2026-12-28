@@ -52,13 +52,28 @@ if ($ksp.StartsWith($source + '\', [StringComparison]::OrdinalIgnoreCase) -or
 }
 robocopy $source $ksp /E /COPY:DAT /XJ /R:1 /W:1 /NFL /NDL /NJH /NJS /NP
 if ($LASTEXITCODE -ge 8) { throw 'Copy failed' }
-$review = Join-Path $env:LOCALAPPDATA ("ksp-deltav-PR14-" + [guid]::NewGuid().ToString())
-$expectedTip = (Read-Host 'Reviewed full feature SHA from the PR handoff').Trim()
-git clone --branch feature/v2-direct-krpc-provider --single-branch https://github.com/AntonioToni/ksp-deltav.git $review
-if ($LASTEXITCODE) { throw 'Clone failed' }
+# Use the existing clean local feature checkout in a different folder.
+$review = (Get-Item -LiteralPath (Read-Host 'Full path to existing ksp-deltav checkout')).FullName
+Set-Location -LiteralPath $review
+$expectedTip = (Read-Host 'Full 40-character SHA from the final PR handoff').Trim()
+if ($expectedTip -notmatch '^[0-9a-f]{40}$') { throw 'Enter the full reviewed SHA' }
+$branch = 'feature/v2-direct-krpc-provider'
+if ((git branch --show-current) -ne $branch -or $LASTEXITCODE) { throw 'Check the feature branch' }
+$changes = git status --porcelain
+if ($changes -or $LASTEXITCODE) { throw 'Preserve local work first' }
+$remote = git remote get-url origin
+if ($LASTEXITCODE -or $remote -notin @('https://github.com/AntonioToni/ksp-deltav.git',
+    'https://github.com/AntonioToni/ksp-deltav','git@github.com:AntonioToni/ksp-deltav.git')) {
+  throw 'Check the GitHub origin'
+}
+git fetch --no-tags origin $branch
+if ($LASTEXITCODE -or (git rev-parse FETCH_HEAD) -ne $expectedTip) { throw 'Review the upstream tip' }
+git merge --ff-only FETCH_HEAD
+if ($LASTEXITCODE) { throw 'Preserve the divergent history' }
 Set-Location -LiteralPath "$review\research\krpc"
+if ((node --version) -notmatch '^v24\.' -or $LASTEXITCODE) { throw 'Use Node 24' }
 $tip = git rev-parse HEAD
-if ($LASTEXITCODE -or $expectedTip -notmatch '^[0-9a-f]{40}$' -or $tip -ne $expectedTip) {
+if ($LASTEXITCODE -or $tip -ne $expectedTip) {
   throw 'Review the changed feature tip before running anything'
 }
 npm ci --ignore-scripts
@@ -156,7 +171,9 @@ if ($LASTEXITCODE) { throw 'Stop and investigate' }
    the named public fields locally. Keep ModuleManager caches, logs,
    screenshots, save details and paths private. Never adjust a save or
    substitute a different profile to pass. If a *different* verified profile
-   appears, disconnect and compare its public settings before further testing.
+   appears, use **Copy compatibility report** beneath that profile, then
+   disconnect. It copies only the reviewed configuration, version and
+   orientation caveat. Stop there and keep all game settings unchanged.
    A failed connection has no live clock. A temporary skew warning during a
    later run is different and can clear on the next fresh read.
 6. Only after a match, follow the [staged test](#disposable-game-performance-progression)
@@ -188,42 +205,37 @@ HTTP response code and exact configuration of that trial were not recorded.
 
 ### Disposable-game performance progression
 
-1. Fix the scene, vessel, camera, graphics, foreground arrangement and 1×.
-   Record the builds, installed variants and hardware locally. Warm up after
-   scene loads. Compare **disconnected** and **connected idle** controls.
-   Run one browser at a time, Edge first, then Firefox, with the same view.
-   After the inventory matches, choose **Detailed + background** to confirm
-   independent selection and tracking across pages before starting a run.
-   Changing the mode or group does not request an observation.
-2. Screen with **60 seconds** per condition. Start with UT and bodies.
-   At 1×, try a single detailed craft and a single coherent craft before
-   increasing the group. Check the maximum bracket as well as latency.
-   In this system even a 0.24 s bracket can exceed the
-   [spatial limit](#conversion-and-uncertainty). If it does, reduce the
-   group or compare a paused control if possible. With repeated withholding,
-   stop the progression and retain only the sanitized summary. Do not rely
-   on the frozen-clock results to choose group sizes.
-   If stable, try 3, 5 and 10 detailed craft. Try three coherent, then
-   ten if stable. Try 10, 25 and all eligible tracked craft up to 50 at the
-   default 2 s completion delay. Mix 1, 5 and 10 detailed with that full
-   tracked group. Skip groups larger than the inventory. Return to controls
-   between groups. Later 5 or 10 s tracking delays deliberately allow gaps.
-3. Stop escalation on stutter, repeated withholding, loss, incorrect
-   identity/frame, unexpected approvals or worsening controls. Repeat each
-   stable comparison three times under matched conditions. Extend a stable
-   group to a sustained run with **Until stopped**. Use **Stop** and copy
-   each sanitized benchmark before changing controls. Record FPS and
-   frame-time percentiles or 1% lows, stutter, CPU and memory where measurable,
-   discovery, read counts, latency, age, interval, skew, budget, expiry,
-   timeout and time without fresh results. Mark interruptions and omissions.
-4. Separately repeat the [signed-axis check](#independent-spatial-checks).
-   For a short interaction retest use one coherent Stock craft. At 1×,
-   5× and briefly 100×, compare stationary versus moving over the browser
-   with the same focus and camera. Repeat with **Reduced** rendering and
-   reverse the order. Try both engines. Compare timing breakdowns and the
-   directly measured spans. Record configured rates separately from any
-   measured rate. Return to 1× on withholding. Confirm automatic recovery
-   with a fresh bracket and no reconnection. Stop if unstable.
+Keep all 100+ mods and the [reported settings](PR14_KRPC_SYSTEMS.md#coverage).
+This is a conditional match until measured in that disposable copy. Use
+**Edge**, 1× and a visible page. Keep focus arrangement, scene, camera,
+graphics and active craft fixed. Warm up after load. The comparison unit
+is **60 seconds**. Return to controls between groups. Use **Stop** and
+**Copy benchmark summary** before changing selections. Add browser,
+warp, FPS and frame-time distribution or 1% lows, stutter, CPU and memory
+where available. Keep raw clocks, coordinates, names, screenshots of the
+game, files, saves and paths private.
+
+| Stage | What to run | What to verify locally |
+| --- | --- | --- |
+| 1 · Idle | After the inventory match, disconnect for a baseline, explicitly reconnect, recheck inventory and remain idle. | Record the flight control and idle overhead separately. No recurring observations or unsolicited approvals. |
+| 2 · Date | **UT only**, then **Clock + local model** with **Kerbin–Duna**. Switch Path to System, pan, fit, zoom, change Centre, inspect Manual UT and return to Follow primary. Try Sample history. | Seven calls per clock bracket with checks off. System calculates all 65 locally. Camera and date changes do not request movement. Graph samples stay at a fixed window. The horizon and antenna state remain unknown. |
+| 3 · Independent evidence | Enable **First + every 30 s**, repeat the model view, then choose a relevant extra support body if needed. Repeat for the Kcalbeloh region even without craft. | Compare signed phase, direction and parent geometry against independent game information where feasible. Check residuals, limits, extra calls and 3 s expiry separately. A gap between checks is intentional. Stop on frame mismatch. |
+| 4 · Selected | **Scoped detailed** with 1, 3, 5 and 10 only as stable. Then **Scoped coherent** with 1, 3 and 10 as stable. | Select actual craft by row, parent and state. First N uses inventory order, including duplicates. Match the region preset and verify the displayed ancestry. Only use cross-region, moon or outer craft where eligible. Do not create craft for the test. |
+| 5 · Tracking | **Background positions**, then **Clock + model + tracked**. Track 10, 25 and all eligible up to 50 at 2 s. **Scoped detailed + tracked** with 1 and 5, then 10 only if stable, with the full tracked set. | Select tracked and detailed rows separately. Check missing or expired markers and primary delays. Optional 5 s and 10 s controls intentionally leave gaps. Never treat a marker as a relay. |
+| 6 · Controls | Briefly compare **Full** bodies and equivalent full selections on stable scenes. | Stop that comparison on repeated withholding. The rapid motion of Onrefni can exhaust the cap even in 0.24 s. Never adjust thresholds or game settings. |
+| 7 · Repeat | Repeat stable conditions three times. Extend one stable configuration with **Until stopped** and independent checks enabled. Repeat important matched runs in Firefox. | Record accepted / attempted, cause, span, age, interval, RPC totals, residuals, validation coverage and time without data. Report interruptions. Avoid comparing different rendering settings or warmups. |
+
+Stop escalation on stutter, unexpected approvals, loss, incorrect identity,
+frame or profile, privacy concerns or repeated withholding. Check
+[identity and lifecycle](#identity-and-spatial-checks) and
+[signed geometry](#independent-spatial-checks), then clean up as in step 7
+of the Windows checklist. Keep the prior [Windows series A–J](#windows-interaction-series-aj)
+as an open finding. On disposable **Stock**, briefly repeat those conditions
+in both browsers with one coherent craft and the existing 1000 Hz setting,
+stationary and moving over the browser, Normal and Reduced, 1×, 5× and
+briefly 100× only while stable. Return to 1× on withholding, confirm
+fresh recovery without reconnecting and check that stale vectors disappear.
+No further polling-rate experiments are needed without new evidence.
 
 ## Maintainer-reported Stock flight results
 
@@ -471,14 +483,16 @@ by reconnecting independently of the observation cadence.
 | Request | Disposable game | Fixture | RPC budget per complete read |
 | --- | ---: | ---: | --- |
 | Complete inventory | 1,000 vessels | 1,000 | F + 6V or F + 5V, maximum 6,207 |
-| UT | 0 vessels | 0 | 7 |
+| UT or clock + local model | 0 vessels | 0 | 7 |
+| Independent validation | ≤6 targets including added parents, ≤12 after closure | Same | 12 + 2M |
+| Scoped detailed / coherent | 10 selected | 50 / 25 | 12 + 2M + 19S |
 | Bodies | Reviewed graph | Same | 12 + 2B |
 | Background positions | 50 vessels | 200 | 14 + 4T |
 | Detailed | 10 vessels | 50 | 12 + 2B + 19S |
 | Coherent analysis check | 10 vessels | 25 | Same as detailed, one group |
 
-B counts verified runtime bodies, V eligible vessels, S selected vessels
-and T tracked vessels. F = 3 + 12B for Stock. For extensions F = 3 + 13B.
+B counts verified runtime bodies, M measured bodies including the root,
+V eligible vessels, S selected vessels and T tracked vessels. F = 3 + 12B for Stock. For extensions F = 3 + 13B.
 The additional B calls measure B−1 orbital periods and one Kerbin rotation.
 First allow only five calls (services, status, two flight checks, body
 dictionary). Reject unsupported identities before walking handles. For a
@@ -498,7 +512,14 @@ Spatial reads add two pairs of axes and one root-frame identity. Body
 motion costs two per body. Detailed/coherent craft add six identity/state
 reads on either side, local frame plus two axes and four motion reads.
 Markers instead use two root motion calls and four per craft. The worker
-caps each batch using the verified B and requested group before dispatch.
+derives M and the exact allowed receivers and procedure counts from the
+verified inventory. Full controls retain M = B. The [scope resolver](../../src/telemetry/krpc/scope.ts)
+includes requested canonical support and every selected parent up to Sun,
+deduplicated in verified order. It never uses the viewport. The worker and
+owner [verify](../../src/telemetry/krpc/measurement.ts) ordered membership,
+session, model revision, generation, purpose, measured provenance, bracket,
+origin, frame, counts and recomputed residuals. This checks internal
+consistency. A dishonest server can still fabricate consistent data.
 
 - Discovery includes everyone eligible or fails. Discovery state is a
   snapshot. Display filtering belongs to a future consumer. Inventory,
@@ -513,15 +534,17 @@ caps each batch using the verified B and requested group before dispatch.
 - `selectVessels(ids)` requests full measurements. For future analysis,
   request all participants via `selectVessels(ids, 'analysis')`, then
   `observe()`. Only consume a fresh `readAnalysis()`. It requires all
-  bodies, ordered identities, parent checks, velocities and bounded
+  bodies in full mode. Pass canonical support as a third argument for a
+  scoped group. Both require ordered identities, parent checks, velocities and bounded
   residuals in **one** compatible frame and bracket. No stitching across
   reads or treating ordinary details or markers as a coherent group.
   Frame validation remains diagnostic pending signed flight checks.
 - The [scheduler](../../src/telemetry/schedule.ts) waits from completion,
   one second for primary work and 2 (default), 5 or 10 seconds for tracking.
   One timer, one batch, at most 16 RPCs outstanding and no catch-up queue.
-  Primary wins when both are due. An already running background batch can
-  delay a scheduled primary read by its remaining duration. New foreground
+  When due, priority is primary, independent validation, then tracking.
+  An already running background batch can delay a scheduled primary read
+  by its remaining duration. New foreground
   intent cancels superseded work. Drain the in-flight calls without any
   further dispatch. Discard the partial bracket, retain only the last checked
   time as a lower bound and require fresh flight guards on the next read.
@@ -530,8 +553,11 @@ caps each batch using the verified B and requested group before dispatch.
   spatial uncertainty even below this duration. Keep the connection only
   if the session and closing checks still pass. Six seconds without a
   response ends the connection. Each slot expires independently at 3 s
-  from request start. Longer intervals deliberately leave gaps. No
-  extrapolation or reuse after rejection. A lost session clears both.
+  from request start. The first read at expiry drops the payload, keeping
+  only the start time and sequence. A rejection replaces the previous
+  reading. Its message cannot carry vectors. Longer intervals deliberately
+  leave gaps. Never extrapolate. A lost session clears all three slots
+  and revokes the model.
 - The diagnostics page holds the latest samples and at most 120 timing
   records per channel. **Stop** retains the local summary until a change,
   new run or disconnect. No automatic export. Fixed runs last 30 or 60
@@ -884,6 +910,8 @@ node direct/fixture/security.mjs
 node direct/fixture/profiles.mjs
 node direct/fixture/compatibility.mjs
 node direct/fixture/time.mjs
+node direct/fixture/hybrid.mjs
+node direct/fixture/accuracy.mjs
 node direct/fixture/benchmark.mjs --screen
 node direct/fixture/benchmark.mjs --screen --target
 node direct/fixture/benchmark.mjs --screen --target --advancing
@@ -891,7 +919,9 @@ node direct/fixture/interaction.mjs
 node direct/fixture/interaction.mjs --p2 --quick --reverse
 ```
 
-Each script starts and stops its own servers. The
+See [hybrid reproduction](PR14_KRPC_BENCHMARKS.md#repeat-the-hybrid-comparison)
+for the matched archive, sampling measurements and input controls.
+The browser scripts start and stop their own servers. The
 [fixture](../../research/krpc/direct/fixture/Program.cs) uses real KRPC.Core,
 Google.Protobuf and simulated SpaceCenter for both releases. It sets
 the reported version explicitly and answers approvals in the harness.
@@ -947,7 +977,7 @@ accept deliberate gaps when selecting 5 or 10 s.
 
 ## Local verification and production impact
 
-### Current refinement
+### Previous comparison through 22d236d
 
 Tested locally from the feature head at `4db8be8` through the reviewed
 [provider revision](https://github.com/AntonioToni/ksp-deltav/commit/830ff9ba1e24469e244334328bb30ca29253c109).
