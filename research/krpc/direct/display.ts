@@ -42,16 +42,42 @@ export function vesselName(session: Inventory, index: number) {
   return (index + 1) + '. ' + (session.vessels[index]?.name || 'Unnamed')
 }
 
-export function inventoryStats(session: Inventory) {
+export function inventoryStats(session: Inventory, fixture: boolean) {
+  const profile = profileFor(session.systemId)!
+  const orbit = (id: string) => session.bodies.find(b => b.referenceId === id)?.orbit
+  const cross = orbit('kcalbeloh:kcalbeloh')
+  const sun = session.bodies.find(b => b.parentId === null)!
+  write('profile', profileLabel(profile))
+  const settings: [string, string][] = [
+    ['Root', 'Sun · Kerbol'],
+    ['Home geometry', 'Kerbin · 1× scale'],
+    ['Sun radius', sun.radiusM!.toLocaleString('en-US') + ' m'],
+  ]
+  if (cross) settings.push(
+    ['Kcalbeloh semimajor axis', (cross.semiMajorAxisM / 1e12).toFixed(2) + ' Tm'],
+    ['RealisticStarSize', 'Matches on'],
+    ['Sime binary period', orbit('kcalbeloh:simetra')!.periodS.toFixed(3) + ' s'],
+  )
+  fields(element('settings'), settings)
+  write('scope', (fixture ? 'Synthetic match only. ' : 'Measured configuration match. ')
+    + 'Checked the graph, radii, GM and signed orbital elements. '
+    + (profile.id === 'stock' ? 'Stock periods derived from parent GM. ' : 'Checked orbital periods and Kerbin rotation. ')
+    + (cross ? 'Matches the unshifted epoch and Efil’s 184° phase. ' : '')
+    + 'Kerbin dates are a convention. Mod versions, display settings and in-game axes are unconfirmed.')
+  write('available', 'Available · Inventory, UT and body positions'
+    + (session.vessels.length ? ', detailed, coherent, background and mixed reads' : '')
+    + '. Diagnostic use only. No link or routing analysis.')
+  element('verified').hidden = false
+  element('deferred').hidden = !session.vessels.length || !!session.vessels[0]!.atDiscovery?.situation
   const stats = session.discovery!
   const parent = (id?: string | null) => session.bodies.find(b => b.id === id)?.name ?? 'root'
   fields(element('stats'), [
     ['Verified server', stats.serverVersion + ' · P' + stats.protocol],
-    ['Verified system', profileLabel(profileFor(session.systemId)!) + ' · ' + session.bodies.length + ' bodies'],
+    ['Verified graph', session.bodies.length + ' bodies'],
     ['Vessels', session.vessels.length + ' of ' + session.coverage!.vesselLimit + ' max'],
     ['Connect incl. approval', stats.durationMs.toFixed(1) + ' ms'],
     ['Inventory time', stats.inventoryMs.toFixed(1) + ' ms'],
-    ['Discovery RPCs', String(stats.calls)],
+    ['Discovery RPCs / peak', stats.calls + ' / ' + stats.peak],
   ])
   write('bodies', session.bodies.map(b => b.name + ' · ' + parent(b.parentId)
     + ' · ' + b.radiusM + ' m · GM ' + b.gravitationalParameter + ' m³/s²').join('\n'))

@@ -1,4 +1,5 @@
-import { recognizeProfile } from '../../../src/telemetry/krpc/profiles'
+import { compatibilityReport } from './compatibility'
+import { profileFor, profileLabel, recognizeProfile } from '../../../src/telemetry/krpc/profiles'
 import { createTelemetry } from '../../../src/telemetry/session'
 import type { ConnectionLoss, Inventory } from '../../../src/telemetry/provider'
 import { createDirectProvider } from '../../../src/telemetry/krpc/provider'
@@ -34,6 +35,42 @@ let running = false
 let started = 0
 let context = ''
 let aggregate = ''
+let failureSummary = ''
+let discovered = false
+let system = ''
+let attempt = 0
+
+function resetFailure() {
+  attempt++
+  failureSummary = ''
+  element('compatibility').hidden = true
+  write('failureSummary', '')
+  write('failureCopied', '')
+}
+
+function showFailure(reason: ConnectionLoss) {
+  if (discovered || document.hidden) return
+  failureSummary ||= compatibilityReport(FIXTURE, version.value === '3' ? 3 : 2, reason)
+  write('failureSummary', failureSummary)
+  element('compatibility').hidden = false
+}
+
+element('copyFailure').onclick = async event => {
+  if (!event.isTrusted || !failureSummary || document.hidden) return
+  const key = attempt
+  let message = 'Report copied'
+  try {
+    await navigator.clipboard.writeText(failureSummary)
+  } catch {
+    message = 'Clipboard blocked. Select the report above to copy.'
+  }
+  if (attempt === key) write('failureCopied', message)
+}
+element('clearFailure').onclick = () => {
+  resetFailure()
+  connect.focus()
+}
+version.onchange = resetFailure
 
 if (FIXTURE) {
   duration.add(new Option('Fixture · 1 warm-up + 10 reads (100 ms delay)', 'burst'))
@@ -92,7 +129,7 @@ function configure() {
   run.textContent = duration.value === '0' ? 'Start observations' : 'Start benchmark'
   write('progress', valid ? '' : 'Select a group within each active limit.')
   context = (FIXTURE ? 'Synthetic' : 'Game') + ' · ' + version.selectedOptions[0]!.text
-    + ' · ' + mode.selectedOptions[0]!.text + ' · ' + selected.length + ' selected · ' + tracked.length + ' tracked'
+    + ' · ' + system + ' · ' + mode.selectedOptions[0]!.text + ' · ' + selected.length + ' selected · ' + tracked.length + ' tracked'
     + (map ? ' · ' + delay.value + ' s delay' : '')
   render()
 }
@@ -103,7 +140,9 @@ function first(field: HTMLInputElement, key: 'selected' | 'tracked') {
 }
 
 function inventory(session: Inventory) {
-  inventoryStats(session)
+  discovered = true
+  inventoryStats(session, FIXTURE)
+  system = profileLabel(profileFor(session.systemId)!) + ' · ' + session.bodies.length + ' bodies'
   if (FIXTURE) element('stats').dataset.discovery = JSON.stringify(session.discovery)
   limits = session.capabilities.limits!
   choices = vesselList(session, key => {
@@ -165,7 +204,11 @@ function clear(keepReport: boolean) {
   choices?.clear()
   choices = undefined
   element('controls').hidden = element('hierarchy').hidden = true
+  element('verified').hidden = element('deferred').hidden = true
   element('stats').replaceChildren()
+  element('settings').replaceChildren()
+  system = ''
+  for (const id of ['profile', 'available', 'scope']) write(id, '')
   delete element('stats').dataset.discovery
   for (const id of ['bodies', 'progress', 'limits', 'count']) write(id, '')
   if (!keepReport) resetReport()
@@ -228,7 +271,10 @@ function render() {
         }).join('\n'))
     }
   }
-  if (stopped) return clear(reading.status === 'unavailable')
+  if (stopped) {
+    if (reading.status === 'unavailable') showFailure(reading.reason)
+    return clear(reading.status === 'unavailable')
+  }
   if (!running) return
   write('progress', 'Running · ' + Math.floor((performance.now() - started) / 1000) + ' s')
   write('purpose', mode.value === 'analysis' ? 'Coherent analysis' : mode.value === 'mixed' ? 'Detailed selection' : mode.selectedOptions[0]!.text)
@@ -278,7 +324,13 @@ const schedule = newSchedule()
 connect.onclick = async event => {
   if (!event.isTrusted || document.hidden || connect.disabled || !['2', '3'].includes(version.value)) return
   resetReport()
-  provider = createDirectProvider(FIXTURE, {}, version.value === '2' ? 2 : 3)
+  resetFailure()
+  discovered = false
+  const protocol = version.value === '2' ? 2 : 3
+  const key = attempt
+  provider = createDirectProvider(FIXTURE, {}, protocol, issue => {
+    if (key === attempt) failureSummary = compatibilityReport(FIXTURE, protocol, 'incompatible', issue)
+  })
   const current = createTelemetry(provider, recognizeProfile, expiryMs)
   owner = current
   refresh = window.setInterval(render, 150)
@@ -320,6 +372,7 @@ copy.onclick = async event => {
 }
 
 function shutdown() {
+  resetFailure()
   owner.disconnect()
   render()
 }

@@ -52,6 +52,12 @@ input:invalid { border-color: var(--warning) }
 summary { padding: .55rem 0; font-weight: 550 }
 details { border-top: 1px solid var(--line); margin-top: .65rem }
 section > details:last-child:not([open]) { margin-bottom: -.5rem }
+#verified { border-top: 1px solid var(--line); padding-top: 1rem; margin-top: 1rem }
+#profile, #copyFailure, #failureCopied { color: var(--accent) }
+#settings { margin: .8rem 0 }
+#scope, #available { max-width: 90ch }
+#compatibility { border-color: #966c40 }
+#failureSummary { line-height: 1.8; margin: .7rem 0 }
 #stats { border-top: 1px solid var(--line); padding-top: 1rem }
 .grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(10rem,100%),1fr)); gap: .75rem }
 dd { font-size: 1.02rem; font-weight: 600 }

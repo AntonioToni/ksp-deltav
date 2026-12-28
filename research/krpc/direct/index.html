@@ -31,7 +31,24 @@
       </ol>
     </details>
     <dl id="stats" class="grid"></dl>
+    <div id="verified" hidden>
+      <h2 id="profile"></h2>
+      <dl id="settings" class="grid"></dl>
+      <p id="scope"></p>
+      <p id="available"></p>
+    </div>
     <details id="hierarchy" hidden><summary>Body hierarchy at discovery</summary><pre id="bodies"></pre></details>
+  </section>
+  <section id="compatibility" hidden aria-labelledby="failureTitle">
+    <div class="heading"><h2 id="failureTitle">Discovery stopped</h2><strong data-warning="true">Observations unavailable</strong></div>
+    <pre id="failureSummary" tabindex="0" aria-label="Sanitized compatibility report"></pre>
+    <p>The connection has ended. Share only this report. Keep saves, logs, paths and vessel details private.</p>
+    <div class="actions">
+      <button id="copyFailure">Copy compatibility report</button>
+      <button id="clearFailure">Clear report</button>
+      <span id="failureCopied" role="status"></span>
+    </div>
+    <p>Clears on the next connection, version change, page hide or reload. A copied report remains on your clipboard.</p>
   </section>
   <section id="controls" hidden>
     <div class="heading"><h2>Observation</h2><span id="progress" role="status"></span></div>
@@ -59,6 +76,7 @@
     <p id="limits"></p>
     <details id="selection"><summary id="count">Vessel inventory</summary>
       <p>State at discovery. Reconnect to refresh. Choose rows or enter group sizes above.</p>
+      <p id="deferred" hidden>Large inventory. Vessel situation appears on detailed and coherent reads.</p>
       <div id="pager" class="actions" hidden><button id="prev">Previous</button><span id="range" role="status"></span><button id="next">Next</button></div>
       <div id="vessels"></div>
     </details>
