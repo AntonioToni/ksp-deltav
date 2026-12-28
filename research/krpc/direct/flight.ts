@@ -90,7 +90,7 @@ async function inspectBodies(c: Connection, sessionId: string, expectedId?: stri
     return { ...body, parentId: match.id, orbit: elements }
   })
   const { profile, bodies: checked } = verifySystem(observed, rotation, expectedId)
-  return { profile, entries: checked.map(body => ({ body, handle: bodies.get(body.name)! })) }
+  return { profile, rotation, entries: checked.map(body => ({ body, handle: bodies.get(body.name)! })) }
 }
 
 type BodyRows = Awaited<ReturnType<typeof inspectBodies>>['entries']
@@ -126,7 +126,7 @@ export async function discover(c: Connection, start: number, calls: () => number
   const loads = await checkFlight(c)
   const sessionId = crypto.randomUUID()
   const before = performance.now()
-  const { profile, entries: bodies } = await inspectBodies(c, sessionId, expectedId)
+  const { profile, rotation, entries: bodies } = await inspectBodies(c, sessionId, expectedId)
   const root = bodies.find(b => b.body.parentId === null)!
   const frame = await root.handle.getNonRotatingReferenceFrame()
   const basis = await axes(c, frame)
@@ -144,6 +144,7 @@ export async function discover(c: Connection, start: number, calls: () => number
   await checkFlight(c, loads)
   const inventory: Inventory = {
     sessionId, systemId: profile.id, calendar: profile.calendar, bodies: bodies.map(row => row.body), vessels,
+    configuration: { revision: crypto.randomUUID(), rotationS: rotation, basis },
     coverage: inventoryLimits,
     capabilities: { vesselPosition: true, velocity: true, bodyPosition: true, maxVessels: limits.detailed, limits },
     discovery: { peak: peak?.(), serverVersion: status.version, protocol, inventoryMs, durationMs: performance.now() - start, calls: calls() },

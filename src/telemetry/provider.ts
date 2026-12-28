@@ -50,6 +50,12 @@ export interface Inventory {
   readonly sessionId: string
   /** Compatibility key confirmed by the provider for the active system. */
   readonly systemId: string
+  /** Direct adapters bind the independently checked configuration and frame to this connection. */
+  readonly configuration?: {
+    readonly revision: string
+    readonly rotationS?: number
+    readonly basis: { readonly direction: readonly number[]; readonly north: readonly number[] }
+  }
   readonly calendar?: 'kerbin' | 'earth'
   readonly bodies: readonly {
     readonly id: string
