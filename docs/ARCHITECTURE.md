@@ -468,10 +468,19 @@ a common parent frame. The range view derives only from the existing window
 and its cursor selects an evaluated UT. Equal-radius spacing previews remain
 transient until one confirmed edit updates the eligible relay definitions.
 
-PR 14 retains transport and session ownership and validates coherent reads
-for a bounded selected vessel set. PR 15 adapts compatible observations to
-the same position model with source, frame and freshness. Copying any
-observed state into Planning requires an explicit reviewed action.
+The isolated PR 14 owner binds a [session model](../src/telemetry/krpc/model.ts)
+to complete verified discovery. Signed orientation still needs independent
+in-game checks. The local Path/System view and bounded history use the
+existing orbital engine at explicit dates. A checked clock can drive planned
+countdowns. A coherent scoped observation adds selected vessels and measured
+ancestry within one interval. Display markers and periodic validation have
+independent slots and cannot fill gaps in that interval.
+
+[PR 15 remains gated](design/PR14_DIRECT_KRPC_PROVIDER.md#maintainer-gates).
+A future consumer must distinguish modeled links and predictions from
+observations, reject expired or uncertain geometry and preserve the original
+manual date, pack and authored relays. No session state enters Planning,
+storage or shares.
 [Signals design and handoff](design/PR12_SIGNALS_WORKSPACE.md)
 
 ### Signals exploration after PR 13

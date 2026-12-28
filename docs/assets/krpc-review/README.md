@@ -5,6 +5,24 @@ Every image shows the **synthetic service** on port 50011 with the released
 No save or in-game capture is included. The fixture permits larger stress
 groups. The game caps stay at 10 detailed or coherent and 50 background.
 
+## Hybrid workflow
+
+The combined fixture uses 50 synthetic Duna craft. The forced 0.24 s
+interval is a boundary test. Use the [matched measurements](../../design/PR14_KRPC_BENCHMARKS.md)
+for advancing-time comparisons. The earlier screenshots below retain
+the controls and layout of their original runs.
+
+| Local view | Evidence |
+| --- | --- |
+| [Clock and Path](hybrid-path.png) | Seven checked calls. Kerbin and Duna use calculated positions in the Sun frame. |
+| [System and history](hybrid-system.png) | Manual UT, all 65 bodies and a sampled window with zero movement RPCs. At this scale the local systems overlap. Select a centre and zoom for local detail. |
+| [Compact System](hybrid-compact.png) | The same view in a 390 px viewport after switching back to Follow primary. |
+| [Scoped coherent](hybrid-coherent.png) | One Duna orbiter and three checked bodies, plus a separate 18-call validation. |
+| [Timing comparison](hybrid-timing.png) | Separate validation and primary aggregates with the phase panel open. No vectors after Stop. |
+| [Background](hybrid-markers.png) | Ten explicitly tracked display markers. |
+| [Full measurement withheld](hybrid-full.png) | Identical forced span, one selected craft and the complete 65-body control. The uncertainty guard rejects the sample. |
+| [Compatibility stop](hybrid-mismatch.png) | An inconsistent Kcalbeloh semimajor axis and period stop discovery before vessel enumeration. |
+
 ## First connection to the combined fixture
 
 | View | What to check |
@@ -39,6 +57,7 @@ Run the following from `research/krpc`, one script at a time. Each exercises
 both protocols and captures only the protocol 3 server runs.
 
 ```sh
+node direct/fixture/hybrid.mjs --screenshots
 node direct/fixture/compatibility.mjs --screenshots
 node direct/fixture/time.mjs --screenshots
 node direct/fixture/check.mjs --screenshots

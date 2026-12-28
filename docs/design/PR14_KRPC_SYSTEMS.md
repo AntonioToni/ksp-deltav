@@ -38,6 +38,123 @@ throughput or routing is established. Geometry cannot reveal a skybox
 choice, a dormant HomeSwitch option, the UI calendar preference, a hidden
 home flag or a mod with indistinguishable effects.
 
+## Session model and evidence
+
+[Discovery](../../research/krpc/direct/flight.ts) first checks the complete
+graph against the reviewed facts below, then validates the signed projection
+basis before authorizing vessel enumeration. The page rechecks the received
+inventory, mapping and effective parameters in [createModel](../../src/telemetry/krpc/model.ts).
+These are two checks against the same pinned references. Neither establishes
+signed in-game orientation. The frame stays provisional even after a
+successful vector comparison.
+
+| Input | Meaning | Lifetime |
+| --- | --- | --- |
+| Configuration | Effective identity, parent, radius, GM, fixed elements, epoch, phase, period, calendar convention and projection basis. Stock retains derived periods. Extensions require the actual period and Kerbin spin getters. | One discovery, session and model revision. No change to a saved pack or default orbit. |
+| Calculated state | Position and analytic velocity at the selected UT. Cancel common ancestry before adding local offsets. Preserve signed inclination, explicit binary periods, the Sun origin and the measured distance. | Manual dates may be revisited while the model is active. Eight recent date frames cache local geometry. Follow requires an unexpired primary bracket. |
+| Measured motion | Independent vectors in the selected bracket, checked against that bracket's midpoint and motion bounds. The diagnostic basis is D, D × N, N in metres and m/s. | Three seconds from request start. Reject partial coverage and clear the affected slot on skew or budget loss. |
+| Validation | One additional measured group with required ancestry. A separate bracket can falsify the model. | Its own 3 s expiry. Only counts, timings and residual summaries outlive samples. No accumulated simultaneous coverage. |
+| Display markers | Position, identity and parent checks in a separate background bracket. | Three seconds. Never use as participants or inferred relays. |
+
+The [reference builder](../../src/telemetry/krpc/reference.ts) supplies
+expected facts only. Runtime propagation never rebuilds an extension from
+the offline 1× defaults. Thus a verified 0.1× system uses its measured
+27.18 Tm branch, the patched stellar radii, Eeloo at Sarnus and the
+conditional Efil and Kcalbeloh phases. Unknown or missing elements do
+not become zeros. The two wormhole objects remain possible geometric
+blockers in the diagnostic model and cannot be endpoints or shortcuts.
+
+### Local consumer contract
+
+[Inspection](../../src/telemetry/inspection.ts) distinguishes manual UT
+from following the closing time of a fresh primary observation. A planned
+milestone countdown uses that checked clock even during manual inspection.
+Predicted event dates remain authored data. For a live participant the
+owner must supply one fresh analysis bracket with every requested identity
+and supporting branch. Use its explicit midpoint for comparison, never
+extrapolate a vessel or combine brackets. Re-read the owner for each use.
+Request a new complete scope including any additional support. If that
+cannot be obtained, withhold the result. Unchecked regions, possible thrust,
+unknown terrain and the provisional frame preclude current live radio
+claims even on an accepted bracket. The reported screening margin includes
+the observed parent deviation, the two-frame discrepancy and its limit,
+and motion over the bracket. It cannot certify a trajectory.
+
+The isolated [model path](../../src/telemetry/modelPath.ts) uses the PR 13
+dated evaluator, authored network and hop/radio logic. Placement requires
+the effective system and valid elements. No discovered vessel is an
+authored relay. All candidate edges include the entire possible blocker
+set. The finite-segment test uses three dimensions even though the canvas
+projects onto XY. During refinement, the maximum speed of either endpoint
+relative to a blocker bounds the change in clearance. Exclude an interval
+only when clearance and this motion bound allow it. The shared sampler
+starts with 241 anchors and allows 2,800 poses, 120,000 probes and 640
+extra samples plus a final boundary insertion. Gaps, unresolved intervals,
+missed short events and sampled extrema must remain qualified. One fixed
+window is cached per chart. A new plan or interval cancels the previous
+job. Follow ticks, camera changes and exact cursor inspection need no chart
+restart or telemetry per sample.
+
+Geometric range bounds use the common-ancestor orbital envelopes before
+blockage. For a dated point, return unknown on missing geometry, missing
+local horizon, marginal range or grazing clearance. The numerical screen
+uses 1 cm plus 512 machine epsilons times the largest relevant length and
+at least one part per billion of blocker radius for limb tests. It guards
+floating-point sensitivity within the fixed model. It does **not** bound
+the difference between KSP and those elements over long intervals. No
+error from the numerical reference tolerance is assumed to be small enough
+for a radio decision. These hypothetical results establish neither observed
+connectivity nor science throughput. Public integration remains gated.
+
+### Independent vector comparison
+
+The [aggregate controls](krpc/hybrid-geometry.csv) use the
+[fixture's C# vector methods](../../research/krpc/direct/fixture/Program.cs)
+without a socket. They solve by bisection and resolve radial and transverse
+velocity. Run `node direct/fixture/accuracy.mjs` after compiling both
+cores. The [comparison](../../research/krpc/direct/fixture/accuracy.mjs)
+checks every body on all ten profiles at UT −0.25, 0, 1,650,000,
+12,345,678 and 987,654,321. Both builds use the same release transcription
+and assumed axes. This tests solver agreement, translations and signed
+conventions without an independent source for the game's parameters.
+
+Across these controls the maximum root position difference was 0.201 m
+rounded up and maximum velocity difference was below 0.000000241 m/s.
+For 3,300 body pairs, including 92 blocked segments, both evaluations
+agreed on every blockage classification. No point was unknown in this
+sample. Maximum separation difference was 0.09375 m. Using the same PR 13
+radio functions on each geometry, absolute differences were below
+6 × 10⁻¹⁵ in signal fraction, 1.2 × 10⁻¹⁴ in efficiency and
+1.2 × 10⁻⁸ bits/s in modeled rate. This uses synthetic hop settings,
+including deliberately long ranges for outer-system pairs. It tests
+sensitivity to geometry, without validating the radio model or measuring
+a real rate. Repeating the fixture on two builds provides paired controls.
+Do not use the observed maxima as safety limits.
+
+The browser fixture separately delivers a reflected Duna component through
+each real worker. Both reject the validation, clear the clock and revoke
+the model. The same 0.24 s synthetic step accepted ten scoped Duna craft
+and withheld a full-tree one-craft control. Real phase and handedness
+remain pending the [signed checks](PR14_DIRECT_KRPC_PROVIDER.md#independent-spatial-checks).
+
+### Validation cadence
+
+Turn on independent checks explicitly for the first visit to a region,
+after changing support, and on suspected drift. Run once behind due
+primary work, then wait 30 s from completion. For Kerbin and Duna this
+adds one 18-call bracket per check, about 0.6 RPC/s in steady state
+before contention. The remaining 27 s or more typically lack fresh
+independent evidence. See [measurements](PR14_KRPC_BENCHMARKS.md).
+Checks include at most six named targets and twelve measured bodies after
+closure. Narrow an oversized group explicitly. There is no background
+walk of the entire catalog. Use Full controls deliberately for comparisons.
+
+Session changes, invalid motion, frame changes, UT reversal, hidden page,
+socket loss or explicit disconnect revoke the model. Reconnect and verify
+again. No fallback to a previous session, pack or date. A clock bracket
+checks flight, loads, pause and time. It cannot detect every in-place
+configuration or vessel change. Rediscover whenever validity is in doubt.
+
 ## Release audit
 
 Independently downloaded the packaged archives and checked SHA-256 against
