@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState, type ReactNode } from 'react'
+import { useCallback, type ReactNode } from 'react'
 import { Box, Button, Dialog, Stack, Typography, useMediaQuery } from '@mui/material'
 import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded'
 import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded'
@@ -22,14 +22,14 @@ interface Props {
 // Anchor to the trigger, prefer space outside the plotted path and keep
 // the entire surface inside the visual viewport even after browser zoom.
 function usePlacement(trigger: HTMLElement, full: boolean, sheet: boolean) {
-  const [paper, setPaper] = useState<HTMLDivElement | null>(null)
-  useLayoutEffect(() => {
+  // The dialog portal attaches after its owner mounts. Bind viewport
+  // observers to the actual paper and release them when its ref detaches.
+  return useCallback((paper: HTMLDivElement | null) => {
     if (!paper) return
-    if (!full) paper.focus({ preventScroll: true })
+    const element = paper
+    if (!full && !paper.contains(document.activeElement)) paper.focus({ preventScroll: true })
     const viewport = window.visualViewport
     function position() {
-      const element = paper
-      if (!element) return
       const x = viewport?.offsetLeft ?? 0
       const y = viewport?.offsetTop ?? 0
       const w = viewport?.width ?? window.innerWidth
@@ -65,8 +65,7 @@ function usePlacement(trigger: HTMLElement, full: boolean, sheet: boolean) {
       viewport?.removeEventListener('resize', position)
       viewport?.removeEventListener('scroll', position)
     }
-  }, [trigger, full, sheet, paper])
-  return setPaper
+  }, [trigger, full, sheet])
 }
 
 export default function BodyInspection({ target, children, pack, record, full, close }: Props) {
