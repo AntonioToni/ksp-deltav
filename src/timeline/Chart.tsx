@@ -266,6 +266,15 @@ function usePan({ calendar, move, range }: ChartProps, width: number) {
   }
 }
 
+function measurePlot(track: HTMLElement, scroller: HTMLElement) {
+  const row = Math.max(64, Math.ceil(parseFloat(getComputedStyle(scroller).fontSize) * 4))
+  return { width: track.clientWidth, height: scroller.clientHeight - track.parentElement!.offsetHeight, row }
+}
+
+function sameSize(a: ReturnType<typeof measurePlot>, b: ReturnType<typeof measurePlot>) {
+  return a.width === b.width && a.height === b.height && a.row === b.row
+}
+
 function Chart(props: ChartProps) {
   const { lanes, items, selected, analysis, calendar, prep, reference, inspected, inspect, move,
     pick, collapsed, rail, maximized, scrollTop, onScrollTop, locked, generation, reveal } = props
@@ -291,7 +300,7 @@ function Chart(props: ChartProps) {
     rows: typeof rows; range: WindowRange; generation: string; topOffset: number; size: typeof size
   }>()
   const [opened, open] = useState<{ hits: Dated[]; trigger: HTMLButtonElement; rows: typeof rows }>()
-  if (menu && (locked || menu.rows !== rows || menu.range !== range || menu.size !== size
+  if (menu && (locked || menu.rows !== rows || menu.range !== range || !sameSize(menu.size, size)
     || menu.topOffset !== top || menu.generation !== generation)) present(undefined)
   if (opened && (locked || opened.rows !== rows)) open(undefined)
 
@@ -299,10 +308,8 @@ function Chart(props: ChartProps) {
     const track = ruler.current!
     const scroller = scroll.current!
     const observer = new ResizeObserver(() => {
-      const row = Math.max(64, Math.ceil(parseFloat(getComputedStyle(scroller).fontSize) * 4))
-      const width = track.clientWidth
-      const height = scroller.clientHeight - track.parentElement!.offsetHeight
-      setSize(old => old.width === width && old.height === height && old.row === row ? old : { width, height, row })
+      const measured = measurePlot(track, scroller)
+      setSize(old => sameSize(old, measured) ? old : measured)
     })
     observer.observe(scroller)
     observer.observe(track)
@@ -393,6 +400,17 @@ function Chart(props: ChartProps) {
     if (item && !locked) pick(item)
   }
 
+  function showMenu(target: ChartTarget) {
+    // Closing details can expand the track before ResizeObserver delivers.
+    // Use the live projection for both the menu and the chart in this update.
+    const scroller = scroll.current!
+    const measured = measurePlot(ruler.current!, scroller)
+    const topOffset = scroller.scrollTop
+    setSize(measured)
+    setTop(topOffset)
+    present({ ...target, rows, generation, range, topOffset, size: measured })
+  }
+
   function point(event: MouseEvent<HTMLDivElement>, lane: Lane, groups: Group[]) {
     if (locked) return
     const track = event.currentTarget
@@ -412,8 +430,8 @@ function Chart(props: ChartProps) {
     if (event.type === 'contextmenu') {
       event.preventDefault()
       const anchor = instantAt(range, rect.width, localX)
-      present({ lane, hits, trigger, anchor, proposed: proposedTime(range, anchor),
-        left: event.clientX, top: event.clientY, rows, generation, range, topOffset: top, size })
+      showMenu({ lane, hits, trigger, anchor, proposed: proposedTime(range, anchor),
+        left: event.clientX, top: event.clientY })
     } else if (hits.length) {
       trigger.focus({ preventScroll: true })
       choose(hits, trigger)
@@ -433,8 +451,8 @@ function Chart(props: ChartProps) {
     const time = hits[0]?.utS ?? inspected
     const anchor = time !== undefined && visible(time) ? time : from + span / 2
     const proposed = anchor === time ? time : proposedTime(range, anchor)
-    present({ lane, hits, trigger, anchor, proposed, left: track.left + px(anchor, range, track.width),
-      top: track.top + track.height / 2, rows, generation, range, topOffset: top, size })
+    showMenu({ lane, hits, trigger, anchor, proposed, left: track.left + px(anchor, range, track.width),
+      top: track.top + track.height / 2 })
   }
 
   function dismiss() {
@@ -442,6 +460,14 @@ function Chart(props: ChartProps) {
     const fallback = scroll.current?.querySelector<HTMLButtonElement>('.lane-stack button[tabindex="0"]')
     const target = menu?.trigger.isConnected ? menu.trigger : fallback
     target?.focus({ preventScroll: true })
+  }
+
+  function runMenuAction(action: () => void) {
+    // A real resize or scroll may also precede its notification.
+    const scroller = scroll.current!
+    const current = menu && menu.topOffset === scroller.scrollTop && sameSize(menu.size, measurePlot(ruler.current!, scroller))
+    dismiss()
+    if (current) action()
   }
 
   return <section className="gantt" aria-label="Mission lanes" data-start={from} data-span={span}
@@ -538,13 +564,11 @@ function Chart(props: ChartProps) {
       <span className="warn"><WarningAmberRounded />Review timing</span>
     </div>
     {menu && <ChartMenu target={menu} calendar={calendar} close={dismiss}
-      choose={() => { dismiss(); choose(menu.hits, menu.trigger) }}
-      edit={() => { dismiss(); props.editItem(menu.hits[0]!) }}
-      add={() => { dismiss(); props.addAt(menu.lane.id, menu.proposed) }}
-      zoom={span <= 300 ? undefined : () => {
-        dismiss()
-        move(windowLimits(zoomRange(range, Math.max(300, span / 2), menu.anchor), calendar))
-      }} />}
+      choose={() => runMenuAction(() => choose(menu.hits, menu.trigger))}
+      edit={() => runMenuAction(() => props.editItem(menu.hits[0]!))}
+      add={() => runMenuAction(() => props.addAt(menu.lane.id, menu.proposed))}
+      zoom={span <= 300 ? undefined : () => runMenuAction(() =>
+        move(windowLimits(zoomRange(range, Math.max(300, span / 2), menu.anchor), calendar)))} />}
     {opened && <EventGroup members={opened.hits} calendar={calendar} pick={closeGroup} close={() => closeGroup()} />}
   </section>
 }

@@ -238,3 +238,105 @@ test('leaving a lane before capture cannot turn a button-free hover into a pan',
   await button(page, 'Timeline').click()
   await expect(plot).toHaveAttribute('data-start', original!)
 })
+
+// Delay only delivery for the mounted chart. Layout, hit testing and resize
+// entries come from the browser, including the first click after Close.
+async function resizableChart(page: Page, data: ReturnType<typeof career>) {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/timeline')
+  const delivery = await page.evaluateHandle(() => {
+    const Native = window.ResizeObserver
+    let hold = false
+    let pending: (() => void) | undefined
+    window.ResizeObserver = class extends Native {
+      constructor(notify: ResizeObserverCallback) {
+        super((entries, observer) => {
+          if (hold && entries.some(e => e.target.matches('.lane-scroll, .ruler .track'))) {
+            pending = () => notify(entries, observer)
+          } else notify(entries, observer)
+        })
+      }
+    }
+    return {
+      pause() { window.ResizeObserver = Native; hold = true },
+      pending: () => !!pending,
+      release() { hold = false; pending?.(); pending = undefined },
+    }
+  })
+  await restore(page, data)
+  await button(page, 'Timeline').click()
+  await expect(page.locator('.plot-row').first()).toBeVisible()
+  return delivery
+}
+
+test('keeps the overlap chooser when the expanded chart resize arrives after right-click', async ({ page }) => {
+  const data = career()
+  const lane = data.missions[1]!
+  lane.events.push(data.missions[0]!.events.shift()!)
+  const delivery = await resizableChart(page, data)
+  const width = () => page.locator('.ruler .track').evaluate(el => el.clientWidth)
+  const glyphs = track(page, lane.id).locator('.lane-glyphs')
+  const expanded = await width()
+  await point(page, lane.id, 0.9)
+  await expect(page.locator('.detail h2')).toHaveText('Transfer cruise')
+  const narrow = await width()
+  expect(narrow).toBeLessThan(expanded)
+  await expect(glyphs).toHaveAttribute('viewBox', '0 0 ' + narrow + ' 22')
+  await delivery.evaluate(d => d.pause())
+  await button(page, 'Close event details').click()
+  await point(page, lane.id, 1140 / 2700, true)
+  const menu = page.getByRole('menu', { name: 'Mun Relay · Y1 D42 · 03:04' })
+  await expect(menu).toBeVisible()
+  await expect.poll(() => delivery.evaluate(d => d.pending())).toBe(true)
+  await delivery.evaluate(d => d.release())
+  await expect(glyphs).toHaveAttribute('viewBox', '0 0 ' + expanded + ' 22')
+  await expect(menu).toBeVisible()
+  await menuItem(page, 'Choose event (2)').click()
+  const choices = page.getByRole('dialog').locator('.group-events button')
+  await expect(choices).toHaveText([/Transfer cruise$/, /Relay release$/])
+  await choices.filter({ hasText: 'Relay release' }).click()
+  await expect(page.locator('.detail h2')).toHaveText('Relay release')
+})
+
+test('rejects a stale keyboard action even before a real chart resize is delivered', async ({ page }) => {
+  const delivery = await resizableChart(page, career())
+  const fit = button(page, 'Fit Mun Relay')
+  await fit.press('Shift+F10')
+  await expect(menuItem(page, 'Add event here')).toBeFocused()
+  await delivery.evaluate(d => d.pause())
+  await page.setViewportSize({ width: 1152, height: 720 })
+  await expect.poll(() => delivery.evaluate(d => d.pending())).toBe(true)
+  await page.keyboard.press('Enter')
+  await delivery.evaluate(d => d.release())
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await expect(page.locator('.editor')).toHaveCount(0)
+  await expect(fit).toBeFocused()
+
+  await fit.press('Shift+F10')
+  await expect(menuItem(page, 'Add event here')).toBeFocused()
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await expect(page.locator('.guide')).toHaveCount(0)
+})
+
+test('invalidates an open chart menu when another tab deletes its event', async ({ page, context }) => {
+  const data = career()
+  const id = data.missions[1]!.events[0]!.id
+  await chart(page, data)
+  const other = await context.newPage()
+  await other.goto('/timeline')
+  await other.locator('.library .entry button').click()
+  await button(other, 'Agenda').click()
+  await other.locator('[data-event="' + id + '"]').click()
+  await button(other, 'Delete event').click()
+
+  const marker = page.locator('[data-marker="' + id + '"]')
+  await marker.press('Shift+F10')
+  await expect(menuItem(page, 'Edit event')).toBeVisible()
+  await button(other, 'Confirm deletion').click()
+  await expect(button(page, 'Load latest')).toBeVisible()
+  await expect(page.getByRole('menu')).toHaveCount(0)
+  await button(page, 'Load latest').click()
+  await expect(marker).toHaveCount(0)
+  await expect(page.locator('.editor')).toHaveCount(0)
+})
