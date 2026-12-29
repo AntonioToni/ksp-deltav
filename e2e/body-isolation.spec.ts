@@ -1,0 +1,97 @@
+import { expect, test, type Page } from '@playwright/test'
+import { stockPack } from '../src/data/stock'
+import { buildPlanningFixture } from './fixtures/planningBundle'
+import type {} from './fixtures/planningWorkspace'
+import { accessWorkingRecord } from './fixtures/workingRecords'
+import { showNetworkView } from './helpers/networkWorkspace'
+import { confirmPackSwitch, managePlanetPacks } from './helpers/planetarySystem'
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const article = (page: Page) => page.getByRole('article', { name: 'Body details' })
+const row = (page: Page, name: string) => page.locator(`[data-body-id="stock:${name}"]`)
+const audit = (page: Page) => page.evaluate(() => window.planningFixture.audit())
+const workspace = (page: Page, name: string) => page.getByRole('link', { name, exact: true }).click()
+
+test('inspection publishes nothing, preserves exports and invalidates history on same-system replacement', async ({ page }) => {
+  const bundle = await buildPlanningFixture()
+  await page.route('**/__body-fixture', route => route.fulfill({
+    contentType: 'text/html', body: '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><div id="root"></div>',
+  }))
+  await page.goto('/__body-fixture')
+  await page.addScriptTag({ content: bundle })
+  await page.evaluate(() => window.planningFixture.mount())
+  const before = await audit(page)
+  expect(before.sections).toEqual(['mission'])
+  expect(before.share.url).toContain('#plan=')
+  await workspace(page, 'Bodies')
+  if (page.viewportSize()!.width < 1000) await button(page, 'Find body').click()
+  await row(page, 'duna').click()
+  await article(page).getByRole('button', { name: 'Ike' }).click()
+  await button(page, 'Orbital sources').click()
+  await expect(article(page)).toContainText('65,517.862 s')
+  expect(await audit(page)).toEqual(before)
+
+  await page.evaluate(() => window.planningFixture.fixture('direct'))
+  await expect(page.getByText(/^Body unavailable\./)).toBeVisible()
+  await page.getByRole('searchbox').fill('ike')
+  await row(page, 'ike').click()
+  await expect(article(page)).not.toContainText('Effective plan values')
+  await page.evaluate(() => window.planningFixture.orbit('0.0033'))
+  await expect(article(page)).toContainText('0.0033 Gm')
+  await expect(article(page)).toContainText('Derived from edited axis')
+  await page.evaluate(() => window.planningFixture.orbit('0.0033', '70000'))
+  await expect(article(page)).toContainText('70000 s')
+  const complete = await audit(page)
+  await button(page, 'Physical sources').click()
+  await page.goBack()
+  await page.goForward()
+  await expect(article(page)).toContainText('70000 s')
+  expect(await audit(page)).toEqual(complete)
+  await page.evaluate(() => window.planningFixture.orbit('0.0033', ''))
+  await expect(article(page)).not.toContainText('Effective plan values')
+  await expect(article(page)).toContainText('3,200 km')
+  await page.evaluate(() => window.planningFixture.fixture('direct'))
+  await page.goBack()
+  await expect(page.getByRole('searchbox')).toHaveValue('')
+  await expect(page.getByText(/^Body unavailable\./)).toBeVisible()
+})
+
+test('custom adoption stays a plan difference and leaves the independent library and saved inputs untouched', async ({ page }) => {
+  await page.goto('/network-deployment?mode=review')
+  await managePlanetPacks(page)
+  const dialog = page.getByRole('dialog', { name: 'Planet packs' })
+  await dialog.getByRole('tab', { name: 'Custom packs' }).click()
+  await dialog.getByLabel('Import planet pack').setInputFiles({
+    name: 'namesake.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ ...stockPack, id: 'matching-stock', name: 'Matching custom Stock' })),
+  })
+  await button(page, 'Use Matching custom Stock').click()
+  await confirmPackSwitch(page)
+  await workspace(page, 'Bodies')
+  if (page.viewportSize()!.width < 1000) await button(page, 'Find body').click()
+  await row(page, 'duna').click()
+  await expect(article(page)).toContainText('Portrait unavailable')
+  await workspace(page, 'Network & Deployment')
+  await showNetworkView(page, 'Setup')
+  await button(page, 'Advanced').click()
+  await expect(page.getByLabel('Body radius', { exact: true })).toHaveValue('')
+  await button(page, 'Use matching built-in preset').click()
+  await expect(page.getByLabel('Body radius', { exact: true })).toHaveValue('600')
+  await expect.poll(async () => JSON.stringify((await accessWorkingRecord(page))?.draft.inputs)).toContain('adoptedPreset')
+  const saved = await accessWorkingRecord(page)
+  const trigger = button(page, 'Body information for Kerbin')
+  await trigger.click()
+  await button(page, 'View full body details').click()
+  await expect(article(page)).toContainText('Adopted Stock')
+  await expect(article(page)).toContainText('600 km')
+  await expect(article(page)).toContainText('Portrait unavailable')
+  await expect(article(page).locator('img')).toHaveCount(0)
+  await expect(article(page).getByText('Reference radius', { exact: true }).locator('..')).toContainText('Unavailable')
+  await article(page).getByRole('button', { name: 'Mun', exact: true }).click()
+  await button(page, 'Return to Network & Deployment').click()
+  await expect(trigger).toBeFocused()
+  await expect(page).toHaveURL(/network-deployment\?mode=review$/)
+  await workspace(page, 'Bodies')
+  await expect(article(page).getByRole('heading', { name: 'Duna' })).toBeVisible()
+  expect(await accessWorkingRecord(page)).toEqual(saved)
+})

@@ -19,7 +19,7 @@ interface Props {
   close: () => void
 }
 
-// Anchor to the trigger, prefer the space above/below the legend and keep
+// Anchor to the trigger, prefer space outside the plotted path and keep
 // the entire surface inside the visual viewport even after browser zoom.
 function usePlacement(trigger: HTMLElement, full: boolean, sheet: boolean) {
   const [paper, setPaper] = useState<HTMLDivElement | null>(null)
@@ -36,16 +36,19 @@ function usePlacement(trigger: HTMLElement, full: boolean, sheet: boolean) {
       const h = viewport?.height ?? window.innerHeight
       const gap = 12
       const panel = sheet || full
-      element.style.width = (panel ? w : Math.min(w - gap * 2, 370)) + 'px'
+      const rect = trigger.getBoundingClientRect()
+      const right = x + w - rect.right - gap * 2
+      const beside = right >= 292
+      element.style.width = (panel ? w : Math.min(beside ? right : w - gap * 2, 370)) + 'px'
       element.style.maxHeight = (panel ? h : h - gap * 2) + 'px'
       element.style.height = full ? h + 'px' : 'auto'
       const { width, height } = element.getBoundingClientRect()
-      const rect = trigger.getBoundingClientRect()
-      const above = rect.top - height - gap
       const below = rect.bottom + gap
-      const top = above >= y + gap ? above : below
+      const top = beside ? rect.bottom - height
+        : below + height <= y + h - gap ? below : rect.top - height - gap
+      const left = beside ? rect.right + gap : rect.right - width
       element.style.top = (panel ? y + h - height : Math.max(y + gap, Math.min(top, y + h - height - gap))) + 'px'
-      element.style.left = (panel ? x : Math.max(x + gap, Math.min(rect.right - width, x + w - width - gap))) + 'px'
+      element.style.left = (panel ? x : Math.max(x + gap, Math.min(left, x + w - width - gap))) + 'px'
     }
     const observer = new ResizeObserver(position)
     observer.observe(trigger)
