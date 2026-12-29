@@ -52,9 +52,13 @@ selection in this tab. Changing systems, replacing the plan or reloading
 can clear this browsing history.
 
 Reference values come first. **Effective plan values** lists validated
-differences from Network or Signals, including adopted presets. Make edits
-and reset them in the original tool. An unavailable value is unknown, even
-if another system contains a body with the same name. See the [artwork
+differences from Network or Signals, including adopted presets. Manual
+Signals modes leave saved orbital edits out of this list. Circular reference
+orbits show only axis and timing edits. If an orbital field is invalid in
+**Actual orbits**, correct it in Signals to see effective orbital values again.
+Network edits remain separate. Make changes and reset them in the original
+tool. An unavailable value is unknown, even if another system contains a
+body with the same name. See the [artwork
 credits and reuse terms](ARTWORK.md) for portrait sources.
 
 ## Contents
