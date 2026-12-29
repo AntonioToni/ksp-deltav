@@ -50,11 +50,11 @@ function EventFields({ draft, base, write }: { draft: EditingEvent; base: Campai
   </>
 }
 
-export function Editor({ draft: d, write, info, base, preview, error, disabled, save, cancel }: {
+export function Editor({ busy, draft: d, write, info, base, preview, error, disabled, save, cancel }: {
   draft: Draft; write: (d: Draft) => void; info: Presentation; base: Campaign; preview?: Item
-  error?: string; disabled: boolean; save: () => void; cancel: () => void
+  error?: string; busy: boolean; disabled: boolean; save: () => void; cancel: () => void
 }) {
-  return <div className="editor" onFocus={e => {
+  return <div className="editor" inert={busy} onFocus={e => {
     const field = e.target
     if (field.matches('input,textarea,select,summary')) requestAnimationFrame(() => field.scrollIntoView({ block: 'nearest' }))
   }}>
@@ -88,7 +88,7 @@ export function Reconcile({ draft, base, fresh, resolve }: {
   const [owner, select] = useState('')
   const original = storedDraft(draft, base)
   const changes = original && differences(draft, original)
-  return <section className="stale">
+  return <section className="stale" role="alert">
     <strong>Updated in another tab</strong>
     {target ? <>
       <p>Review the latest copy. Choose which of your fields to keep, then save separately.</p>

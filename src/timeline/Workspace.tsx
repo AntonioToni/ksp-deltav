@@ -49,6 +49,8 @@ export default function Workspace({ initial, leave }: { initial: LoadedCampaign;
   const trigger = useRef<HTMLElement | null>(null)
   const previous = useRef<{ selection?: Selection } | null>(null)
   const scroll = useRef<Record<string, number>>({})
+  const [agendaPage, paginateAgenda] = useState({ limit: 24, last: false })
+  const [taskPage, paginateTasks] = useState({ limit: 24, last: false })
   const [scrollTop, setTop] = useState(0)
   const short = mode === 'Timeline' && !compact
   useLeaveGuard(!!draft || busy)
@@ -86,7 +88,7 @@ export default function Workspace({ initial, leave }: { initial: LoadedCampaign;
   const siblings = current?.utS === undefined ? tasks : dated
   const index = siblings.findIndex(e => e.id === selected)
   const editing = draft?.kind
-  const inline = mode === 'Agenda' && !compact && !current && !draft && next && analysis.summary(next.id).count > 0
+  const inline = filtered.length > 0 && mode === 'Agenda' && !compact && !current && !draft && next && analysis.summary(next.id).count > 0
 
   const prefer = useCallback((change: Partial<Preferences>) => {
     const value = { ...prefs, ...change }
@@ -117,6 +119,10 @@ export default function Workspace({ initial, leave }: { initial: LoadedCampaign;
     fail('')
   }, [draft, fail])
   function partner(item: Item) {
+    if (inline && expanded) {
+      trigger.current = root.current?.querySelector<HTMLElement>('.cue') ?? null
+      trigger.current?.focus({ preventScroll: true })
+    }
     if (!info.visible.has(item.id)) filter(none)
     pick(item)
   }
@@ -169,6 +175,10 @@ export default function Workspace({ initial, leave }: { initial: LoadedCampaign;
     const target = editing ? node.querySelector<HTMLInputElement>('.editor input') : root.current?.querySelector<HTMLButtonElement>('[aria-label="Close event details"]')
     target?.focus({ preventScroll: true })
   }, [editing, open, selected])
+  const staleToken = latest?.status === 'ok' ? latest.value.token : latest?.code
+  useLayoutEffect(() => {
+    if (staleToken && panel.current) panel.current.scrollTop = 0
+  }, [staleToken])
   async function commit() {
     if (!result || !('change' in result) || busy) return
     const record = await save(result.change)
@@ -219,6 +229,7 @@ export default function Workspace({ initial, leave }: { initial: LoadedCampaign;
     maximized: short && maximized, toggleMaximize: short ? toggle : undefined, scrollTop, onScrollTop: saveScroll }} />
   const cue = <Cue info={info} next={next} expanded={!!(inline ? expanded : current && current.id === next?.id)} review={review} />
   const agenda = <Agenda key={mode} items={mode === 'Checklist' ? tasks : dated} info={info} selected={selected}
+    page={mode === 'Checklist' ? taskPage : agendaPage} paginate={mode === 'Checklist' ? paginateTasks : paginateAgenda}
     pick={pick} short={short} checklist={mode === 'Checklist'} />
   const today = reference === undefined ? 'Set reference' : dateTime(reference, calendar)
   const alert = error && <p className="warn pad" role="alert">{error}</p>
@@ -278,6 +289,10 @@ export default function Workspace({ initial, leave }: { initial: LoadedCampaign;
     else if (short && maximized) toggle()
   }}>
     <h2 className="sr">Mission timeline</h2>
+    <button className="skip" onClick={() => {
+      switchTo('Agenda')
+      requestAnimationFrame(() => root.current?.querySelector<HTMLElement>('.queue, .empty button')?.focus())
+    }}>Skip to agenda</button>
     <div className="workbar flex">
       <button className="campaign" disabled={!!draft || busy} onClick={() => show('campaign')}>
         <span>{campaign.name}<small>{requirements.identity.packId} · {calendar === 'earth' ? 'Earth' : 'Kerbin'}</small></span><ExpandMoreRounded />
@@ -297,12 +312,12 @@ export default function Workspace({ initial, leave }: { initial: LoadedCampaign;
     {!!labels.length && <div role="status" className="filters flex"><span>{labels.join(' · ')}</span>
       <button className="end" onClick={() => filter(none)}>Clear filters</button></div>}
     {!draft && !current && !dialog && <>{alert}{conflict}</>}
-    <WorkspaceLayout resultsScrollRef={panel} results={{ open: !!(draft || current), title: heading, label: 'event details', triggerInDock: true,
+    <WorkspaceLayout resultsScrollRef={panel} results={draft || current ? { open: true, title: heading, label: 'event details', triggerInDock: true,
       onChange: close, content: <>
         {alert}{conflict}
-        {draft ? <Editor {...{ draft, write, info, base: campaign, preview, disabled: locked, save: commit, cancel }}
+        {draft ? <Editor {...{ draft, write, info, base: campaign, preview, busy, disabled: locked, save: commit, cancel }}
           error={result && 'error' in result ? result.error : undefined} /> : context}
-      </> }}>
+      </> } : undefined}>
       <div className={'body ' + (short ? 'wide-chart' : mode === 'Agenda' ? 'priority' : 'list') + (mode === 'Checklist' ? ' todo' : '')}
         data-folded={prefs.folded} data-expanded={short && maximized}>
         {noMissions || (!filtered.length && !!labels.length) ? <div className="empty">
@@ -310,7 +325,7 @@ export default function Workspace({ initial, leave }: { initial: LoadedCampaign;
           {noMissions ? <>
             <p>Add a mission to start a checklist. You can set dates later.</p>
             <button disabled={actionsBlocked} className="primary" onClick={createMission}>Add mission</button>
-          </> : <button onClick={() => filter(none)}>Show all events</button>}
+          </> : <>{cue}<button onClick={() => filter(none)}>Show all events</button></>}
         </div> : mode === 'Timeline' ? <>
           {chart}
           {short && !maximized && <section className="upcoming" aria-label="Upcoming events">
@@ -325,7 +340,7 @@ export default function Workspace({ initial, leave }: { initial: LoadedCampaign;
           {compact && cue}
           {agenda}
           {!compact && <div className="right">{cue}
-            {expanded && inline && next && <Comparison key={next.id} item={next} info={info} pick={partner} />}
+            {expanded && inline && next && <Comparison inline key={next.id} item={next} info={info} pick={partner} />}
             {chart}</div>}
         </> : agenda}
       </div>

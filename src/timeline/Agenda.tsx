@@ -23,6 +23,11 @@ function interval(from: number, to: number | undefined, calendar: CalendarKind) 
   const end = stamp(to, calendar)
   return start.time + '–' + (end.date === start.date ? end.time : dateTime(to, calendar))
 }
+function preparation(e: Item, seconds: number, calendar: CalendarKind) {
+  const start = e.utS! - seconds
+  const prefix = stamp(start, calendar).date === stamp(e.utS!, calendar).date ? '' : stamp(start, calendar).date + ' '
+  return prefix + interval(start, e.utS, calendar)
+}
 const span = (e: Item, c: CalendarKind) => interval(e.utS!, e.durationS === undefined ? undefined : e.utS! + e.durationS, c)
 
 function warning(c: Contact, calendar: CalendarKind) {
@@ -30,13 +35,13 @@ function warning(c: Contact, calendar: CalendarKind) {
   if (c.from === c.to) return c.kind === 'prep' ? 'Prep meets action' : 'Same instant'
   return length(c.to - c.from, calendar) + (c.kind === 'prep' ? ' prep overlap' : ' overlap')
 }
-function Summary({ item, info }: { item: Item; info: Presentation }) {
+const Summary = memo(function Summary({ item, info }: { item: Item; info: Presentation }) {
   const { count, kind } = info.analysis.summary(item.id)
   if (!count) return null
   return <span className="warn"><WarningAmberRounded />
     {count === 1 ? warning(info.analysis.partners(item.id)[0]!.contact, info.calendar)
-      : count + (kind === 'uncertain' ? ' uncertain' : kind === 'prep' ? ' prep conflicts' : ' conflicts')}</span>
-}
+      : count + (kind === 'uncertain' ? ' uncertain' : kind === 'prep' ? ' to review · prep' : ' to review · direct')}</span>
+})
 
 export function Cue({ next, info, expanded, review }: { next?: Item; info: Presentation; expanded: boolean; review: () => void }) {
   if (!next) return <div className="cue muted">No upcoming interventions</div>
@@ -52,22 +57,26 @@ export function Cue({ next, info, expanded, review }: { next?: Item; info: Prese
   </button>
 }
 
-export function Comparison({ item, info, pick }: { item: Item; info: Presentation; pick?: (item: Item) => void }) {
+export function Comparison({ item, info, pick, inline }: { item: Item; info: Presentation; inline?: boolean; pick?: (item: Item) => void }) {
   const { analysis, calendar, prep, visible, missions } = info
   const pairs = useMemo(() => analysis.partners(item.id), [analysis, item.id])
   const [offset, setOffset] = useState(0)
+  const [number, jump] = useState<string>()
   if (!scheduled(item)) return null
   if (!pairs.length) return <div className="verdict safe">{item.durationS === undefined ? 'End time unknown' : 'No overlap'}
     {prep > 0 && <small>Preparation starts at {dateTime(item.utS - prep, calendar)}</small>}</div>
   const first = offset < pairs.length ? offset : 0
   return <div className="pairs">
     {pairs.length > 1 && <div className="flex">
-      <button disabled={!first} onClick={() => setOffset(first - 1)}>Previous pair</button>
+      <button disabled={!first} onClick={() => { jump(undefined); setOffset(first - 1) }}>Previous pair</button>
       {first + 1} of {pairs.length}
-      <button disabled={first + 1 === pairs.length} onClick={() => setOffset(first + 1)}>Next pair</button>
+      <button disabled={first + 1 === pairs.length} onClick={() => { jump(undefined); setOffset(first + 1) }}>Next pair</button>
     </div>}
-    {pairs.length > 5 && <label>Partner number<input type="number" min={1} max={pairs.length} value={first + 1}
-      onChange={e => { if (e.target.validity.valid && e.target.value) setOffset(Number(e.target.value) - 1) }} /></label>}
+    {pairs.length > 5 && <label>Partner number<input type="number" min={1} max={pairs.length} value={number ?? first + 1}
+      onBlur={() => jump(undefined)} onChange={e => {
+        jump(e.target.value)
+        if (e.target.validity.valid && e.target.value) setOffset(Number(e.target.value) - 1)
+      }} /></label>}
     {pairs.slice(first, first + 1).map(({ other, contact }) => {
       const both = [item, other]
       const start = Math.min(item.utS, other.utS!) - prep
@@ -80,7 +89,7 @@ export function Comparison({ item, info, pick }: { item: Item; info: Presentatio
         {pick && both.map(e => <div key={e.id} className="pair-line">
           <strong>{missions.get(e.missionId)} · {e.title}</strong>
           <div>{stamp(e.utS!, calendar).date} · {span(e, calendar)}
-            {prep > 0 && ' · Prep ' + interval(e.utS! - prep, e.utS!, calendar)}</div>
+            {prep > 0 && ' · Prep ' + preparation(e, prep, calendar)}</div>
           <div className="pair-track" aria-hidden="true">
             {!!prep && <i style={{ left: pct(e.utS! - prep - start), width: pct(prep) }} />}
             <b style={{ left: pct(e.utS! - start), width: pct(e.durationS ?? 0) }} />
@@ -88,6 +97,7 @@ export function Comparison({ item, info, pick }: { item: Item; info: Presentatio
           </div>
         </div>)}
         {!visible.has(other.id) && <span>Hidden by your filters.</span>}
+        {pick && inline && <button onClick={() => pick(item)}>Inspect {item.title}</button>}
         {pick && <button onClick={() => pick(other)}>{visible.has(other.id) ? 'Inspect ' + other.title : 'Reveal hidden event'}<KeyboardArrowRightRounded /></button>}
       </section>
     })}
@@ -115,14 +125,15 @@ const Row = memo(function Row({ item: e, info, selected, pick }: RowProps) {
   </button>
 })
 
-export function Agenda({ items, info, selected, pick, short, checklist }: {
+export const Agenda = memo(function Agenda({ page, paginate, items, info, selected, pick, short, checklist }: {
+  page: { limit: number; last: boolean }; paginate: (page: { limit: number; last: boolean }) => void
   items: Item[]; info: Presentation; selected?: string; pick: RowProps['pick']; short?: boolean; checklist?: boolean
 }) {
-  const [limit, setLimit] = useState(24)
-  const [last, setLast] = useState(false)
+  const { limit, last } = page
   const { reference, calendar } = info
-  const before = reference === undefined || checklist ? [] : items.filter(e => e.utS! < reference! && e.utS! + (e.durationS ?? 0) <= reference!)
-  const after = before.length ? items.filter(e => e.utS! >= reference! || e.utS! + (e.durationS ?? 0) > reference!) : items
+  const earlier = (e: Item) => e.utS! < reference! && (!scheduled(e) || e.utS + (e.durationS ?? 0) <= reference!)
+  const before = reference === undefined || checklist ? [] : items.filter(earlier)
+  const after = before.length ? items.filter(e => !earlier(e)) : items
   const row = (item: Item) => <Row key={item.id} item={item} info={info} pick={pick} selected={selected === item.id} />
   const count = short ? 5 : limit
   return <div className={'queue' + (short ? ' short' : '')} role="region" aria-label={checklist ? 'Checklist' : 'Event list'} tabIndex={0}>
@@ -130,9 +141,9 @@ export function Agenda({ items, info, selected, pick, short, checklist }: {
       {!checklist && reference !== undefined && <small className="end">{stamp(reference, calendar).date}</small>}</div>}
     {!after.length && <p className="pad">{checklist ? 'No unscheduled events in this view.' : 'No upcoming events.'}</p>}
     {(last && checklist && after.length > limit ? after.slice(-limit) : after.slice(0, count)).map(row)}
-    {!short && after.length > limit && <div className="flex"><button onClick={() => setLimit(limit + 40)}>Show more events</button>
-      {checklist && <button onClick={() => setLast(!last)}>{last ? 'First tasks' : 'Last tasks'}</button>}</div>}
+    {!short && after.length > limit && <div className="flex"><button onClick={() => paginate({ limit: limit + 40, last })}>Show more events</button>
+      {checklist && <button onClick={() => paginate({ limit, last: !last })}>{last ? 'First tasks' : 'Last tasks'}</button>}</div>}
     {!short && !!before.length && <><h3 className="pad">Earlier starts</h3>{before.slice(-limit).map(row)}
-      {before.length > limit && <button onClick={() => setLimit(limit + 40)}>Show earlier events</button>}</>}
+      {before.length > limit && <button onClick={() => paginate({ limit: limit + 40, last })}>Show earlier events</button>}</>}
   </div>
-}
+})

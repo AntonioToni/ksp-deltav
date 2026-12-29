@@ -6,15 +6,34 @@ import { planPrefix } from '../planning/planTransport'
 
 const changed = 'ksp:navigate'
 const current = () => resolveRoute(location.pathname)
-const snapshot = () => location.href
+// A browser traversal changes location before subscribers run. A pending
+// form must be able to decline it before React unmounts the workspace.
+let guard: { url: string; allow: () => boolean } | undefined
+const snapshot = () => guard?.url ?? location.href
+
+export function guardTraversal(allow: () => boolean) {
+  const entry = { url: location.href, allow }
+  guard = entry
+  return () => { if (entry === guard) guard = undefined }
+}
 
 function subscribe(update: () => void) {
+  function traverse(event: PopStateEvent) {
+    if (guard && location.href !== guard.url) {
+      if (!guard.allow()) {
+        event.stopImmediatePropagation()
+        return
+      }
+      guard = undefined
+    }
+    update()
+  }
   window.addEventListener(changed, update)
-  window.addEventListener('popstate', update)
+  window.addEventListener('popstate', traverse, true)
   window.addEventListener('hashchange', update)
   return () => {
     window.removeEventListener(changed, update)
-    window.removeEventListener('popstate', update)
+    window.removeEventListener('popstate', traverse, true)
     window.removeEventListener('hashchange', update)
   }
 }

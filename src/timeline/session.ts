@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { guardTraversal } from '../app/navigation'
 import { appStorageKey } from '../build/runtime'
 import { campaigns, observeCampaigns, type CampaignChange, type LoadedCampaign, type CampaignResult } from '../campaign'
 import type { View, Rail } from './types'
@@ -24,7 +25,7 @@ export function writePreferences(value: Preferences) {
 }
 
 export function useLeaveGuard(active: boolean) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!active) return
     const here = location.href
     const state = history.state
@@ -33,27 +34,27 @@ export function useLeaveGuard(active: boolean) {
       e.preventDefault()
       e.returnValue = true
     }
+    const release = guardTraversal(() => {
+      if (leave()) return true
+      history.pushState(state, '', here)
+      return false
+    })
     function click(e: MouseEvent) {
       if (!(e.target instanceof Element) || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
       const link = e.target.closest('a')
-      if (e.target.closest('#map-plans') || (link && !link.target && !link.download && link.pathname !== location.pathname && !leave())) {
-        e.preventDefault()
-        e.stopPropagation()
-        if (!link) window.alert('Save or cancel the Timeline draft before opening Plans.')
-      }
-    }
-    function pop(e: PopStateEvent) {
-      if (location.href !== here && !leave()) {
-        e.stopImmediatePropagation()
-        history.pushState(state, '', here)
-      }
+      if (link && !link.target && !link.download && link.pathname !== location.pathname) {
+        if (leave()) { release(); return }
+      } else if (e.target.closest('#map-plans')) {
+        window.alert('Save or cancel the Timeline draft before opening Plans.')
+      } else return
+      e.preventDefault()
+      e.stopPropagation()
     }
     window.addEventListener('beforeunload', before)
-    window.addEventListener('popstate', pop, true)
     document.addEventListener('click', click, true)
     return () => {
       window.removeEventListener('beforeunload', before)
-      window.removeEventListener('popstate', pop, true)
+      release()
       document.removeEventListener('click', click, true)
     }
   }, [active])

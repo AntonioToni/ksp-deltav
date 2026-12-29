@@ -57,7 +57,7 @@
 .tl .filters {padding-block:0; background:#14273a; font-size:.875rem; gap:5px}
 .tl .body,.tl .queue,.tl .right {min-height:0; min-width:0; overflow:auto}
 .tl .body {container-type:inline-size}
-.tl .wide-chart {display:grid; grid-template-rows:minmax(0,1fr) clamp(210px,32%,355px)}
+.tl .wide-chart {display:grid; grid-template-rows:minmax(0,1fr) clamp(202px,32%,355px)}
 .tl .wide-chart[data-folded=true] {grid-template-rows:minmax(0,1fr) auto}
 .tl .wide-chart[data-expanded=true] {grid-template-rows:minmax(0,1fr)}
 .tl .upcoming {min-height:0; display:flex; flex-direction:column}
@@ -73,6 +73,12 @@
 .tl .section-title {position:sticky; top:0; z-index:4; background:var(--panel); min-height:44px; border-bottom:1px solid var(--line); padding:0 14px}
 .tl .queue {flex:1; scroll-padding-top:44px; background:var(--panel); container-type:inline-size}
 .tl .queue.short {scroll-padding:0}
+.tl .queue.short button.event {padding-block:3px}
+.tl .skip {position:absolute; z-index:12; left:8px; background:var(--selected)}
+.tl .skip:not(:focus) {clip-path:inset(50%); pointer-events:none}
+@media (min-width:1000px) {
+  .tl .workbar {padding-block:4px}
+}
 .tl button.event {display:grid; width:100%; text-align:left; padding:8px 20px; border-radius:0; border-bottom:1px solid var(--line);
   grid-template-columns:minmax(100px,14%) minmax(130px,1fr) 17% 22% 20px;
   grid-template-areas:'time identity duration status more'; color:var(--fg); justify-content:stretch; gap:12px; background:var(--inset)}
@@ -94,15 +100,29 @@
 .tl .cue-mission {grid-area:mission; font-size:1rem}
 .tl .cue-time {grid-area:interval}
 .tl .countdown {grid-area:countdown}
-.tl .cue-link {grid-area:link; justify-self:end}
+.tl .cue-link {grid-area:link; justify-self:end; flex-shrink:0; white-space:nowrap}
 .tl .cue .warn {grid-area:warning}
 .tl .lower-head>.cue {flex:1; min-width:0; justify-content:center; border-inline:1px solid var(--line)}
 .tl .lower-head .cue-time {display:none}
+.tl .lower-head .cue-mission {display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
+.tl .lower-head .cue :is(.warn,.countdown,.cue-label) {overflow-wrap:normal}
+.tl .lower-head>button:not(.cue) {flex-shrink:0}
+.tl .cue-mission {min-width:0}
+.tl .priority>.cue .cue-mission {display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
+.tl .right .verdict>button+button {margin-left:12px}
+.tl .right>.cue .cue-mission {display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
 .tl .right>.cue {display:grid; grid-template-columns:1fr auto auto; grid-template-areas:'label countdown link' 'mission interval warning'; gap:5px 24px; padding:11px 20px}
 .tl .right>.cue.muted {display:block}
+@container (max-width:1100px) {
+  .tl .lower-head .cue {gap:8px; padding-inline:8px}
+  .tl .lower-head .cue-label {max-width:115px}
+}
 @container (max-width:880px) {
   .tl .lower-head .cue {gap:6px; padding-inline:6px}
-  .tl .lower-head .cue-label {font-size:0}
+  .tl .lower-head .cue {display:grid; grid-template-areas:'mission countdown link' 'mission warning link'; grid-template-columns:1fr auto auto}
+  .tl .lower-head .cue-label {display:none}
+  .tl .lower-head .cue-mission {font-size:.875rem}
+  .tl .lower-head .cue .countdown {max-width:10rem}
   .tl .right>.cue {grid-template-columns:1fr auto; grid-template-areas:'label link' 'mission countdown' 'interval warning'; gap:2px 6px}
   .tl .queue.short .event {padding-inline:10px; gap:6px; grid-template-columns:90px minmax(0,1fr) 16% 21% 20px}
   .tl .queue:not(.short) button.event {grid-template-columns:86px minmax(0,1fr) 18px; grid-template-areas:'time identity more' 'duration status more'; gap:4px 10px; padding:8px 14px}

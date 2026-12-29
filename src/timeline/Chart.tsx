@@ -179,35 +179,52 @@ function EventGroup({ members, calendar, pick, close }: {
 // Vertical touch scrolling remains native, and wheel events are never trapped.
 function usePan({ calendar, move, range }: ChartProps, width: number) {
   const drag = useRef<{ x: number; pointer: number; range: WindowRange; width: number }>(undefined)
+  // Keep the high-frequency preview local. The workspace only needs the
+  // committed camera on release. No subscriptions or agenda updates per frame.
+  const [preview, show] = useState<WindowRange>()
   const frame = useRef<number>(undefined)
+  function project(event: PointerEvent<HTMLDivElement>) {
+    const current = drag.current
+    if (!current || current.pointer !== event.pointerId) return
+    const { from, span } = current.range
+    const offset = (current.x - event.clientX) * span / current.width
+    return windowLimits({ from: from + offset, span }, calendar)
+  }
   function stop() {
     if (frame.current !== undefined) cancelAnimationFrame(frame.current)
     drag.current = undefined
   }
   useLayoutEffect(() => stop, [])
   return {
-    onPointerDown(event: PointerEvent<HTMLDivElement>) {
-      if (!event.isPrimary || event.button !== 0 || !(event.target as Element).matches('.track')) return
-      event.currentTarget.setPointerCapture(event.pointerId)
-      drag.current = { x: event.clientX, pointer: event.pointerId, range, width }
+    range: preview ?? range,
+    handlers: {
+      onPointerDown(event: PointerEvent<HTMLDivElement>) {
+        if (!event.isPrimary || event.button !== 0 || !(event.target as Element).matches('.track')) return
+        event.currentTarget.setPointerCapture(event.pointerId)
+        drag.current = { x: event.clientX, pointer: event.pointerId, range, width }
+      },
+      onPointerMove(event: PointerEvent<HTMLDivElement>) {
+        const next = project(event)
+        if (!next) return
+        if (frame.current !== undefined) cancelAnimationFrame(frame.current)
+        frame.current = requestAnimationFrame(() => show(next))
+      },
+      onPointerUp(event: PointerEvent<HTMLDivElement>) {
+        const next = project(event)
+        if (!next) return
+        stop()
+        show(undefined)
+        move(next)
+      },
+      onPointerCancel() { stop(); show(undefined) },
     },
-    onPointerMove(event: PointerEvent<HTMLDivElement>) {
-      const current = drag.current
-      if (!current || current.pointer !== event.pointerId) return
-      const { from, span } = current.range
-      const offset = (current.x - event.clientX) * span / current.width
-      if (frame.current !== undefined) cancelAnimationFrame(frame.current)
-      frame.current = requestAnimationFrame(() => move(windowLimits({ from: from + offset, span }, calendar)))
-    },
-    onPointerUp() { drag.current = undefined },
-    onPointerCancel: stop,
   }
 }
 
 function Chart(props: ChartProps) {
-  const { lanes, items, selected, analysis, calendar, prep, range, reference, inspected, inspect, move,
+  const { lanes, items, selected, analysis, calendar, prep, reference, inspected, inspect, move,
     pick, collapsed, rail, maximized, scrollTop, onScrollTop } = props
-  const rows = useMemo(() => rowsFor(lanes, items), [lanes, items])
+  const rows = useMemo(() => rowsFor(lanes, items).map(row => ({ ...row, extent: fit(row.lane, row.events) })), [lanes, items])
   const shared = useMemo(() => sharedBands(items, prep), [items, prep])
   const [cursor, setCursor] = useState<{ lane: string; event?: string }>()
   const [opened, open] = useState<{ ids: Set<string>; trigger: HTMLButtonElement }>()
@@ -218,7 +235,7 @@ function Chart(props: ChartProps) {
   const [size, setSize] = useState({ width: 0, height: 0, row: 64 })
   const { width, height } = size
   const rowHeight = Math.max(size.row, height / Math.max(1, rows.length))
-  const pan = usePan(props, width)
+  const { range, handlers } = usePan(props, width)
   const { times, dates, ends } = ticksFor(range, calendar, width, reference)
   const { from, span } = range
   const x = (ut: number) => pct((ut - from) / span)
@@ -229,7 +246,9 @@ function Chart(props: ChartProps) {
     const scroller = scroll.current!
     const observer = new ResizeObserver(() => {
       const row = Math.max(64, Math.ceil(parseFloat(getComputedStyle(scroller).fontSize) * 4))
-      setSize({ width: track.clientWidth, height: scroller.clientHeight - track.parentElement!.offsetHeight, row })
+      const width = track.clientWidth
+      const height = scroller.clientHeight - track.parentElement!.offsetHeight
+      setSize(old => old.width === width && old.height === height && old.row === row ? old : { width, height, row })
     })
     observer.observe(scroller)
     observer.observe(track)
@@ -274,7 +293,7 @@ function Chart(props: ChartProps) {
   const shown = useMemo(() => visibleRows(rows.length, top, height, rowHeight, [extraCursor, extraSelection])
     .map(index => {
       const row = rows[index]!
-      return { index, ...row, extent: fit(row.lane, row.events), groups: groupsFor(row.events, range, width, prep) }
+      return { index, ...row, groups: groupsFor(row.events, range, width, prep) }
     }), [rows, top, height, rowHeight, extraCursor, extraSelection, range, width, prep])
 
   // Only one stop in the entire plot. Keep the active lane mounted even when
@@ -317,7 +336,7 @@ function Chart(props: ChartProps) {
 
   return <section className="gantt" aria-label="Mission lanes" data-start={from} data-span={span}
     data-rail={collapsed ? 'collapsed' : rail}>
-    <Toolbar {...props} />
+    <Toolbar {...props} range={range} />
     <span id={hint} hidden>Use arrows to move between missions and events. Control and End reaches the final row.</span>
     <div className="lane-scroll" ref={scroll} onScroll={event => {
       const value = event.currentTarget.scrollTop
@@ -340,7 +359,7 @@ function Chart(props: ChartProps) {
           })}
         </div>
       </div>
-      <div className="lane-stack" style={{ height: rows.length * rowHeight }} {...pan}>
+      <div className="lane-stack" style={{ height: rows.length * rowHeight }} {...handlers}>
         <div className="lane gridlines" aria-hidden="true"><div /><div className="track">
           {times.map(t => <i key={t} style={{ left: x(t) }} />)}
           {shared.filter(b => b.end >= from && b.start <= from + span).map(b =>

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import ArrowUpwardRounded from '@mui/icons-material/ArrowUpwardRounded'
 import ArrowDownwardRounded from '@mui/icons-material/ArrowDownwardRounded'
 import { type Campaign, type CampaignChange, type Mission } from '../campaign'
@@ -58,20 +58,29 @@ function Order({ list, index, move, disabled }: {
   list: { id: string; title: string }[]; index: number; move: (ids: string[], position: number) => void; disabled: boolean
 }) {
   const current = list[index]!
-  const [value, enter] = useState('')
+  const [value, enter] = useState<string>()
+  const focus = useRef<HTMLDivElement>(null)
+  const pending = useRef(false)
+  useLayoutEffect(() => {
+    if (!disabled && pending.current) {
+      pending.current = false
+      focus.current?.querySelector('input')?.focus()
+    }
+  }, [index, disabled])
   if (list.length < 2) return null
   function go(position: number) {
     const ids = reordered(list, current.id, position)
     if (ids && !disabled) {
+      pending.current = true
       move(ids, position)
-      enter('')
+      enter(undefined)
     }
   }
-  return <div className="flex wrap order">
+  return <div ref={focus} className="flex wrap order">
     <button aria-disabled={disabled || index === 0} aria-label={'Move up ' + current.title} onClick={() => go(index)}><ArrowUpwardRounded /></button>
     <button aria-disabled={disabled || index === list.length - 1} aria-label={'Move down ' + current.title} onClick={() => go(index + 2)}><ArrowDownwardRounded /></button>
     <input type="number" aria-label={'Position for ' + current.title} min={1} max={list.length}
-      value={value || index + 1} onChange={e => enter(e.target.value)} />
+      value={value ?? index + 1} onChange={e => enter(e.target.value)} />
     <button disabled={disabled || !value || Number(value) === index + 1 || !Number.isInteger(Number(value)) || Number(value) < 1 || Number(value) > list.length}
       onClick={() => go(Number(value))}>Move to position</button>
   </div>
@@ -111,8 +120,11 @@ export function Manage({ base, edit, close, save, busy, error, status }: {
             <button disabled={busy} className="warn" onClick={() => remove(base.missions[i])}>Delete</button>
           </>}
         </div>
-        <Order list={list} index={i} disabled={busy} move={(ids, n) => save(m ? { type: 'reorder-events', ids, ...missionTarget(m) }
-          : { type: 'reorder-missions', ids }, entry.title + ' moved to position ' + n + '.')} />
+        <Order list={list} index={i} disabled={busy} move={(ids, n) => {
+          setLimit(Math.max(n, limit))
+          save(m ? { type: 'reorder-events', ids, ...missionTarget(m) }
+            : { type: 'reorder-missions', ids }, entry.title + ' moved to position ' + n + '.')
+        }} />
       </div>)}
       {list.length > limit && <button onClick={() => setLimit(limit + 40)}>Show more</button>}
     </>}

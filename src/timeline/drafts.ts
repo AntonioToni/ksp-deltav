@@ -110,7 +110,19 @@ function editable(d: Draft): Record<string, unknown> {
     start: d.scheduled ? [d.when, d.event.utS] : null, duration: d.known ? [d.duration, d.event.durationS] : null }
 }
 
-const display = (v: unknown) => v == null ? 'Unset' : typeof v === 'string' ? v || 'Empty' : JSON.stringify(v)
+function display(v: unknown): string {
+  if (v == null) return 'Unset'
+  if (typeof v === 'string') return v || 'Empty'
+  if (typeof v === 'boolean') return v ? 'Yes' : 'No'
+  if (Array.isArray(v)) {
+    const [a, b] = v
+    const date = (d: CalendarDateDraft) => [d.year || '…', 'D' + (d.day || '…'), d.time || '…'].join(' ')
+    if ('days' in a) return [a.days + ' d', a.hours + ' h', a.minutes + ' min', a.seconds + ' s'].join(' ')
+    return typeof b === 'object' && b ? date(a) + ' – ' + date(b) : date(a)
+  }
+  if (typeof v === 'object' && 'kind' in v) return 'text' in v ? String(v.text) : 'Manual'
+  return String(v)
+}
 export function differences(draft: Draft, other: Draft) {
   const a = editable(draft), b = editable(other)
   return Object.keys(a).filter(k => !same(a[k], b[k])).map(key => ({ key, local: display(a[key]), stored: display(b[key]) }))
