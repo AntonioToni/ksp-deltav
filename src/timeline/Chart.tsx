@@ -13,25 +13,26 @@ import OpenInFullRounded from '@mui/icons-material/OpenInFullRounded'
 import RemoveRounded from '@mui/icons-material/RemoveRounded'
 import WarningAmberRounded from '@mui/icons-material/WarningAmberRounded'
 import { Modal } from './Common'
-import { bounds, length, stamp } from './clock'
+import { addSeconds, bounds, length, stamp } from './clock'
+import { chartStamp, compactSpan, hitsAt, instantAt, presetsFor, proposedTime, rangeLabel } from './chartTime'
+import { ChartMenu, type ChartTarget } from './ChartMenu'
 import { scheduled } from './schedule'
 import {
   fit, groupsFor, px, rowsFor, sharedBands, ticksFor, units, visibleRows, windowLimits, zoomRange,
   type Dated, type Group,
 } from './viewport'
-import type { Analysis, ChartProps, Item, WindowRange } from './types'
+import type { Analysis, ChartProps, Item, Lane, WindowRange } from './types'
 import './chart.css'
 
 const pct = (n: number) => n * 100 + '%'
 
-function Toolbar({ calendar, reference, inspected, inspect, range, move, maximized, toggleMaximize }: ChartProps) {
+function Toolbar({ calendar, reference, inspected, inspect, range, move, maximized, toggleMaximize, addAt, locked }: ChartProps) {
   const { from, span } = range
-  const { day, year } = units(calendar)
+  const { year } = units(calendar)
   const { first, last } = bounds(calendar)
-  const start = stamp(from, calendar)
-  const end = stamp(from + span, calendar)
-  const anchor = inspected === undefined ? undefined : stamp(inspected, calendar)
-  const presets = [600, 2700, 10800, day, year]
+  const anchor = inspected === undefined ? undefined : chartStamp(inspected, calendar, span)
+  const presets = presetsFor(calendar)
+  const custom = !presets.includes(span)
   const zoom = (size: number) => move(windowLimits(zoomRange(range, size, inspected), calendar))
   const pan = (start: number) => move(windowLimits({ from: start, span }, calendar))
   const toggleLabel = maximized ? 'Restore chart' : 'Maximize chart'
@@ -42,17 +43,21 @@ function Toolbar({ calendar, reference, inspected, inspect, range, move, maximiz
       onClick={() => { inspect(); pan(reference! - span / 9) }}><CenterFocusStrongRounded /><span>Reference</span></button>
     <button aria-label="Next window" title="Next window" disabled={from + span >= last}
       onClick={() => pan(from + span / 2)}><ChevronRightRounded /></button>
-    <span className="range">{start.date} · {start.time} – {end.date !== start.date && end.date + ' '}{end.time}</span>
-    {anchor && <button className="inspection" title="Clear inspected time" onClick={() => inspect()}>
-      {anchor.date} · {anchor.time} ×
-    </button>}
+    <span className="range">{rangeLabel(range, calendar)}</span>
+    {anchor && <div className="inspected flex">
+      <button className="inspection" title="Clear inspected time" onClick={() => inspect()}>
+        {anchor.date} · {anchor.time} ×
+      </button>
+      <button disabled={locked} onClick={() => addAt(undefined, inspected!)}>Add at this time</button>
+    </div>}
     <div className="spacer" />
     <button aria-label="Zoom out" title="Zoom out" disabled={span >= year}
       onClick={() => zoom(Math.min(span * 2, year))}><RemoveRounded /></button>
-    <select aria-label="Time range" value={span} onChange={event => zoom(Number(event.target.value))}>
-      {!presets.includes(span) && <option value={span}>{length(span, calendar)}</option>}
+    <select className="window-length" aria-label="Time range" title={length(span, calendar, true)}
+      value={span} onChange={event => zoom(Number(event.target.value))}>
+      {custom && <option value={span} aria-label={length(span, calendar, true)}>{compactSpan(span, calendar)}</option>}
       {presets.map(size => <option key={size} value={size}>
-        {size === year && calendar === 'kerbin' ? '1 year' : length(size, calendar)}
+        {size === year ? '1 year' : length(size, calendar)}
       </option>)}
     </select>
     <button aria-label="Zoom in" title="Zoom in" disabled={span <= 300}
@@ -93,13 +98,13 @@ const Glyphs = memo(function Glyphs({ groups, analysis, width, range, prep, sele
     for (const item of members) {
       const t = item.utS
       const x = px(t, range, width)
-      const right = px(t + (item.durationS ?? 0), range, width)
+      const right = px(addSeconds(t, item.durationS ?? 0), range, width)
       const inactive = item.status === 'completed' || item.status === 'cancelled'
       const intervention = scheduled(item)
       const warning = analysis.summary(item.id).count > 0
       const style = warning ? 'warning' : intervention ? 'action' : inactive ? 'muted' : 'passive'
       if (intervention && prep > 0) {
-        const left = px(t - prep, range, width)
+        const left = px(addSeconds(t, -prep), range, width)
         preparation.add('M' + left + ' 6H' + x + 'v10H' + left + 'Z')
       }
       const visible = t >= range.from && t <= range.from + range.span
@@ -178,7 +183,8 @@ function EventGroup({ members, calendar, pick, close }: {
 // Cache geometry at pointer-down. Animation frames only update the camera.
 // Vertical touch scrolling remains native, and wheel events are never trapped.
 function usePan({ calendar, move, range }: ChartProps, width: number) {
-  const drag = useRef<{ x: number; pointer: number; range: WindowRange; width: number }>(undefined)
+  const drag = useRef<{ x: number; y: number; pointer: number; range: WindowRange; moved: boolean }>(undefined)
+  const suppressClick = useRef(false)
   // Keep the high-frequency preview local. The workspace only needs the
   // committed camera on release. No subscriptions or agenda updates per frame.
   const [preview, show] = useState<WindowRange>()
@@ -186,22 +192,41 @@ function usePan({ calendar, move, range }: ChartProps, width: number) {
   function project(event: PointerEvent<HTMLDivElement>) {
     const current = drag.current
     if (!current || current.pointer !== event.pointerId) return
+    const dx = current.x - event.clientX
+    if (!current.moved) {
+      if (Math.hypot(dx, current.y - event.clientY) < 5) return
+      current.moved = true
+      suppressClick.current = true
+      // Only capture a drag on the stack. A tap must still reach a marker
+      // or the track under the pointer, even if they overlap.
+      if (event.type === 'pointermove' && event.isTrusted) event.currentTarget.setPointerCapture(event.pointerId)
+    }
     const { from, span } = current.range
-    const offset = (current.x - event.clientX) * span / current.width
+    const offset = dx * span / width
     return windowLimits({ from: from + offset, span }, calendar)
   }
   function stop() {
     if (frame.current !== undefined) cancelAnimationFrame(frame.current)
     drag.current = undefined
+    frame.current = undefined
+  }
+  function cancel() {
+    stop()
+    show(undefined)
+    suppressClick.current = true
   }
   useLayoutEffect(() => stop, [])
   return {
     range: preview ?? range,
     handlers: {
+      onClickCapture(event: MouseEvent) {
+        if (event.detail && suppressClick.current) event.stopPropagation()
+      },
       onPointerDown(event: PointerEvent<HTMLDivElement>) {
-        if (!event.isPrimary || event.button !== 0 || !(event.target as Element).matches('.track')) return
-        event.currentTarget.setPointerCapture(event.pointerId)
-        drag.current = { x: event.clientX, pointer: event.pointerId, range, width }
+        if (!event.isPrimary) return cancel()
+        suppressClick.current = false
+        if (!width || event.button !== 0 || !(event.target as Element).closest('.track')) return
+        drag.current = { x: event.clientX, y: event.clientY, pointer: event.pointerId, range, moved: false }
       },
       onPointerMove(event: PointerEvent<HTMLDivElement>) {
         const next = project(event)
@@ -210,24 +235,25 @@ function usePan({ calendar, move, range }: ChartProps, width: number) {
         frame.current = requestAnimationFrame(() => show(next))
       },
       onPointerUp(event: PointerEvent<HTMLDivElement>) {
+        if (drag.current?.pointer !== event.pointerId) return
         const next = project(event)
-        if (!next) return
         stop()
-        show(undefined)
-        move(next)
+        if (next) {
+          show(undefined)
+          move(next)
+        }
       },
-      onPointerCancel() { stop(); show(undefined) },
+      onPointerCancel: cancel,
     },
   }
 }
 
 function Chart(props: ChartProps) {
   const { lanes, items, selected, analysis, calendar, prep, reference, inspected, inspect, move,
-    pick, collapsed, rail, maximized, scrollTop, onScrollTop } = props
+    pick, collapsed, rail, maximized, scrollTop, onScrollTop, locked, generation, reveal } = props
   const rows = useMemo(() => rowsFor(lanes, items).map(row => ({ ...row, extent: fit(row.lane, row.events) })), [lanes, items])
   const shared = useMemo(() => sharedBands(items, prep), [items, prep])
   const [cursor, setCursor] = useState<{ lane: string; event?: string }>()
-  const [opened, open] = useState<{ ids: Set<string>; trigger: HTMLButtonElement }>()
   const scroll = useRef<HTMLDivElement>(null)
   const ruler = useRef<HTMLDivElement>(null)
   const hint = useId()
@@ -240,6 +266,16 @@ function Chart(props: ChartProps) {
   const { from, span } = range
   const x = (ut: number) => pct((ut - from) / span)
   const visible = (ut: number) => ut >= from && ut <= from + span
+
+  // A contextual action belongs to one projection. Invalidate it on a
+  // record, filter, lane or viewport change, including during a remote edit.
+  const [menu, present] = useState<ChartTarget & {
+    rows: typeof rows; range: WindowRange; generation: string; topOffset: number; size: typeof size
+  }>()
+  const [opened, open] = useState<{ hits: Dated[]; trigger: HTMLButtonElement; rows: typeof rows }>()
+  if (menu && (locked || menu.rows !== rows || menu.range !== range || menu.size !== size
+    || menu.topOffset !== top || menu.generation !== generation)) present(undefined)
+  if (opened && (locked || opened.rows !== rows)) open(undefined)
 
   useLayoutEffect(() => {
     const track = ruler.current!
@@ -273,14 +309,18 @@ function Chart(props: ChartProps) {
   // lane without stealing focus from the inspector or scrolling the page.
   const locateIndex = selectedItem && inspected !== undefined && selectedItem.utS === inspected
     && visible(inspected) ? selectedIndex : -1
+  const revealed = useRef<ChartProps['reveal']>(undefined)
   useLayoutEffect(() => {
     const node = scroll.current
-    if (!node || locateIndex < 0 || height <= 0) return
-    const rowStart = locateIndex * rowHeight
+    const saved = reveal && reveal.id === selected && reveal !== revealed.current
+    const index = saved ? selectedIndex : locateIndex
+    if (!node || index < 0 || height <= 0) return
+    if (saved) revealed.current = reveal
+    const rowStart = index * rowHeight
     const rowEnd = rowStart + rowHeight
     if (rowStart < node.scrollTop) node.scrollTop = rowStart
     else if (rowEnd > node.scrollTop + height) node.scrollTop = rowEnd - height
-  }, [locateIndex, inspected, selected, height, rowHeight])
+  }, [locateIndex, inspected, selected, height, rowHeight, reveal, selectedIndex])
 
   const cursorIndex = rows.findIndex(row => row.lane.id === cursor?.lane)
   const active = cursorIndex >= 0 ? cursorIndex : Math.max(0, selectedIndex)
@@ -321,9 +361,10 @@ function Chart(props: ChartProps) {
     scroll.current?.querySelector<HTMLButtonElement>('.lane-stack button[tabindex="0"]')?.focus()
   }
 
-  function showGroup(event: MouseEvent<HTMLButtonElement>, group: Group) {
-    if (group.members.length === 1) pick(group.members[0]!)
-    else open({ ids: new Set(group.members.map(e => e.id)), trigger: event.currentTarget })
+  function choose(hits: Dated[], trigger: HTMLButtonElement) {
+    if (locked || !hits.length) return
+    if (hits.length === 1) pick(hits[0]!)
+    else open({ hits, trigger, rows })
   }
 
   function closeGroup(item?: Item) {
@@ -331,13 +372,64 @@ function Chart(props: ChartProps) {
     const fallback = scroll.current?.querySelector<HTMLButtonElement>('.lane-stack button[tabindex="0"]')
     const target = opened?.trigger.isConnected ? opened.trigger : fallback
     target?.focus({ preventScroll: true })
-    if (item) pick(item)
+    if (item && !locked) pick(item)
+  }
+
+  function point(event: MouseEvent<HTMLDivElement>, lane: Lane, groups: Group[]) {
+    if (locked) return
+    const track = event.currentTarget
+    const marker = (event.target as Element).closest<HTMLButtonElement>('button.marker')
+    const id = marker?.dataset.marker
+    if (event.type === 'click' && !event.detail && marker) {
+      // Keyboard activation addresses the named marker, regardless of what
+      // is painted underneath it. No browser geometry read for that path.
+      choose(groups.find(g => g.members[0]?.id === id)?.members ?? [], marker)
+      return
+    }
+    const rect = track.getBoundingClientRect()
+    if (!rect.width) return
+    const localX = event.clientX - rect.left
+    const hits = hitsAt(groups, id, range, rect.width, localX, event.clientY - rect.top - rect.height / 2 + 8)
+    const trigger = marker ?? track.closest('.plot-row')!.querySelector<HTMLButtonElement>('.lane-name')!
+    if (event.type === 'contextmenu') {
+      event.preventDefault()
+      const anchor = instantAt(range, rect.width, localX)
+      present({ lane, hits, trigger, anchor, proposed: proposedTime(range, anchor),
+        left: event.clientX, top: event.clientY, rows, generation, range, topOffset: top, size })
+    } else if (hits.length) {
+      trigger.focus({ preventScroll: true })
+      choose(hits, trigger)
+    }
+  }
+
+  function key(event: KeyboardEvent<HTMLButtonElement>, lane: Lane, row: number, column: number, group?: Group) {
+    if (locked || !(event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))) {
+      navigate(event, row, column)
+      return
+    }
+    const trigger = event.currentTarget
+    const track = trigger.closest('.plot-row')!.querySelector('.track')!.getBoundingClientRect()
+    if (!track.width) return
+    event.preventDefault()
+    const hits = group?.members ?? []
+    const time = hits[0]?.utS ?? inspected
+    const anchor = time !== undefined && visible(time) ? time : from + span / 2
+    const proposed = anchor === time ? time : proposedTime(range, anchor)
+    present({ lane, hits, trigger, anchor, proposed, left: track.left + px(anchor, range, track.width),
+      top: track.top + track.height / 2, rows, generation, range, topOffset: top, size })
+  }
+
+  function dismiss() {
+    flushSync(() => present(undefined))
+    const fallback = scroll.current?.querySelector<HTMLButtonElement>('.lane-stack button[tabindex="0"]')
+    const target = menu?.trigger.isConnected ? menu.trigger : fallback
+    target?.focus({ preventScroll: true })
   }
 
   return <section className="gantt" aria-label="Mission lanes" data-start={from} data-span={span}
     data-rail={collapsed ? 'collapsed' : rail}>
     <Toolbar {...props} range={range} />
-    <span id={hint} hidden>Use arrows to move between missions and events. Control and End reaches the final row.</span>
+    <span id={hint} hidden>Use arrows to move between missions and events. Control and End reaches the final row. Shift and F10 opens chart actions.</span>
     <div className="lane-scroll" ref={scroll} onScroll={event => {
       const value = event.currentTarget.scrollTop
       if (!maximized) normalScroll.current = value
@@ -348,13 +440,13 @@ function Chart(props: ChartProps) {
         <Rail {...props} />
         <div className="track" ref={ruler}>
           {times.map((ut, index) => {
-            const date = stamp(ut, calendar)
+            const date = chartStamp(ut, calendar, span)
             const label = 'Inspect ' + date.date + ' ' + date.time
             const position = ends ? (index ? { right: 0 } : { left: 0 }) : { left: x(ut), transform: 'translateX(-50%)' }
             return <button key={ut} style={position} className={ut === reference ? 'ref-tick' : ''}
               aria-label={label} aria-pressed={ut === inspected} title={label}
               onClick={() => inspect(ut === inspected ? undefined : ut)}>
-              {dates ? date.date : date.time.slice(0, 5)}
+              {dates ? date.date : date.time}
             </button>
           })}
         </div>
@@ -366,6 +458,7 @@ function Chart(props: ChartProps) {
             <i key={b.start} className="collision" style={{ left: px(b.start, range, width), width: px(b.end, range, width) - px(b.start, range, width) }} />)}
           {reference !== undefined && visible(reference) && <i className="ref-line" style={{ left: x(reference) }} />}
           {inspected !== undefined && visible(inspected) && <i className="inspect-line" style={{ left: x(inspected) }} />}
+          {menu && <i className="guide" style={{ left: x(menu.proposed) }} />}
         </div></div>
         {width > 0 && shown.map(({ index, lane, groups, count, extent }) => {
           const focused = index === active ? groups.findIndex(g => g.members.some(e => e.id === activeId)) : -2
@@ -376,14 +469,15 @@ function Chart(props: ChartProps) {
           return <div key={lane.id} className={'lane plot-row' + (highlighted ? ' highlighted' : '')}
             style={{ top: index * rowHeight, height: rowHeight }}>
             <button className="lane-name" tabIndex={focused === -1 ? 0 : -1} aria-describedby={hint}
-              aria-disabled={!extent} aria-label={label} title={label} onKeyDown={e => navigate(e, index, 0)}
+              aria-disabled={!extent} aria-label={label} title={label} onKeyDown={e => key(e, lane, index, 0)}
               onFocus={() => setCursor({ lane: lane.id })} onClick={() => extent && move(windowLimits(extent, calendar))}>
               <span className="ordinal">{index + 1}</span>
               {!collapsed && <><span className="mission-label"><span>{lane.title}</span>
                 <small>{count} {count === 1 ? 'event' : 'events'}</small></span>
                 {extent && <FilterCenterFocusRounded />}</>}
             </button>
-            <div className="track">
+            <div className="track" data-lane={lane.id}
+              onClick={e => point(e, lane, groups)} onContextMenu={e => point(e, lane, groups)}>
               {missionVisible && lane.span && <i className="mission-span"
                 style={{ left: start, width: px(lane.span.endUT, range, width) - start }} />}
               <Glyphs analysis={analysis} width={width} range={range} groups={groups} prep={prep}
@@ -402,7 +496,7 @@ function Chart(props: ChartProps) {
                 return <button className={'marker' + (warning ? ' warn' : '')} key={first.id}
                   data-marker={first.id} aria-pressed={chosen} title={title} aria-label={title} aria-describedby={hint}
                   aria-haspopup={grouped ? 'dialog' : undefined} style={{ left: at - 22 }} tabIndex={focused === i ? 0 : -1}
-                  onKeyDown={e => navigate(e, index, i + 1)} onClick={e => showGroup(e, group)}
+                  onKeyDown={e => key(e, lane, index, i + 1, group)}
                   onFocus={() => setCursor({ lane: lane.id, event: first.id })}>
                   {grouped && <b>{members.length}</b>}
                   {maxWidth > 35 && <span style={{ maxWidth }}>
@@ -422,8 +516,15 @@ function Chart(props: ChartProps) {
       {prep > 0 && <span><i className="prep-key" />Preparation</span>}
       <span className="warn"><WarningAmberRounded />Review timing</span>
     </div>
-    {opened && <EventGroup members={rows.flatMap(row => row.events.filter(item => opened.ids.has(item.id)))}
-      calendar={calendar} pick={closeGroup} close={() => closeGroup()} />}
+    {menu && <ChartMenu target={menu} calendar={calendar} close={dismiss}
+      choose={() => { dismiss(); choose(menu.hits, menu.trigger) }}
+      edit={() => { dismiss(); props.editItem(menu.hits[0]!) }}
+      add={() => { dismiss(); props.addAt(menu.lane.id, menu.proposed) }}
+      zoom={span <= 300 ? undefined : () => {
+        dismiss()
+        move(windowLimits(zoomRange(range, Math.max(300, span / 2), menu.anchor), calendar))
+      }} />}
+    {opened && <EventGroup members={opened.hits} calendar={calendar} pick={closeGroup} close={() => closeGroup()} />}
   </section>
 }
 

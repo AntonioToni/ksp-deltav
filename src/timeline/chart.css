@@ -23,7 +23,6 @@
 .tl .gantt .chart-tools button { font-size:.875rem; flex-shrink:0 }
 .tl .gantt .chart-tools .maximize { margin-left:5px; background:var(--control) }
 .tl .gantt select {
-  max-width:110px;
   min-height:44px;
   padding:4px;
   background:var(--control);
@@ -31,6 +30,8 @@
   border:1px solid #415572;
   font-size:.875rem;
 }
+.tl .gantt .window-length { flex:none; max-width:100%; min-width:max-content }
+.tl .gantt .inspected { flex-wrap:wrap; gap:0 }
 .tl .gantt .range { margin-left:18px; font-size:.9375rem; color:#ccd7e5; min-width:0 }
 .tl .gantt .inspection { color:var(--fg); background:var(--selected); max-width:100% }
 .tl .gantt .lane-scroll {
@@ -69,7 +70,7 @@
   font-size:.875rem;
   color:var(--fg);
 }
-.tl .gantt .rail-head select { flex:1; min-width:44px; margin:0 }
+.tl .gantt .rail-head select { max-width:110px; flex:1; min-width:44px; margin:0 }
 .tl .gantt .track { position:relative; min-width:0; overflow:hidden }
 .tl .gantt .ruler .track button {
   position:absolute;
@@ -90,6 +91,7 @@
   border-inline:1px dashed #e6b4716b;
 }
 .tl .gantt .gridlines .ref-line { background:#63c8f7; width:1.5px }
+.tl .gantt .gridlines .guide { background:var(--fg); width:2px; transform:translateX(-1px) }
 .tl .gantt .gridlines .inspect-line { background:none; border-left:1px dashed #dfedfb }
 .tl .gantt .plot-row { position:absolute; left:0; right:0; border-bottom:1px solid #263349 }
 .tl .gantt .highlighted { background:#23516a63 }
@@ -189,7 +191,8 @@
 
 @container (max-width:880px) {
   .tl .gantt .legend { gap:8px 14px; padding:6px 12px }
-  .tl .gantt .range, .tl .gantt .rail-head label span, .tl .gantt .lane-name svg { display:none }
+  .tl .gantt .range { margin-left:4px; font-size:.8125rem }
+  .tl .gantt .rail-head label span, .tl .gantt .lane-name svg { display:none }
   .tl .gantt .lane { --rail:190px }
   .tl .gantt[data-rail=narrow] .lane { --rail:160px }
   .tl .gantt[data-rail=wide] .lane { --rail:220px }
@@ -201,11 +204,13 @@
   .tl .gantt .lane-name { padding:6px 8px; font-size:.8125rem }
   .tl .gantt .rail-head label, .tl .gantt .lane-name small { display:none }
   .tl .gantt .chart-tools { padding:2px; gap:0 }
+  .tl .gantt .range { order:1; flex-basis:100%; text-align:center; margin:0 }
+  .tl .gantt .inspected { order:2; flex-basis:100%; justify-content:center }
   .tl .gantt .chart-tools button { padding:3px }
   .tl .gantt .chart-tools .maximize { margin:0 }
 }
 @container (max-width:370px) {
   .tl .gantt .chart-tools button[aria-label="Return to manual time"] span { display:none }
-  .tl .gantt .chart-tools select { max-width:84px }
+  .tl .gantt .window-length { padding-inline:1px }
   .tl .gantt .legend { gap:4px 10px; padding:4px 8px }
 }

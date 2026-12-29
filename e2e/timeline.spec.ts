@@ -4,6 +4,11 @@ import { button, career, field, file, manual, reference, restore } from './fixtu
 
 const row = (p: Page, id: string) => p.locator('[data-event="' + id + '"]')
 const menu = (p: Page) => p.locator('.tl .campaign')
+async function addEvent(p: Page) {
+  await p.locator('.workbar').waitFor()
+  if (await button(p, 'Add').isVisible()) await button(p, 'Add').click()
+  await button(p, 'Add event').click()
+}
 async function open(p: Page) {
   await p.goto('/timeline')
   await p.locator('.library .entry button').first().click()
@@ -33,7 +38,7 @@ test('creates a real checklist, schedules a milestone and restores its exact bac
   await button(page, 'Add mission').click()
   await field(page, 'Mission title').fill('Station')
   await save(page)
-  await button(page, 'Add event').click()
+  await addEvent(page)
   await field(page, 'Event title').fill('Rotation')
   await save(page)
   const task = page.locator('.todo .event')
@@ -175,7 +180,7 @@ for (const lost of [false, true]) {
 test('retains the editor on a simulated quota failure and retries only on explicit save', async ({ page }) => {
   await page.goto('/timeline')
   await restore(page, career())
-  await button(page, 'Add event').click()
+  await addEvent(page)
   await field(page, 'Event title').fill('Unsaved')
   await page.evaluate(() => {
     const original = IDBObjectStore.prototype.put
@@ -309,7 +314,7 @@ test('handles stale confirmation, deletion and identical restore without revivin
   await expect(other.getByRole('dialog').getByRole('alert')).toBeVisible()
   await button(other, 'Cancel').click()
   await other.locator('.library .entry button').click()
-  await button(other, 'Add event').click()
+  await addEvent(other)
   await field(other, 'Event title').fill('Keep me')
   await menu(page).click()
   await button(page, 'Delete campaign').click()

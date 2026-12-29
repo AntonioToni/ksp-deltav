@@ -9,24 +9,28 @@ import ScheduleRounded from '@mui/icons-material/ScheduleRounded'
 import EventNoteRounded from '@mui/icons-material/EventNoteRounded'
 import type { CampaignChange, LoadedCampaign } from '../campaign'
 import { compactWorkspace } from '../responsive'
-import { length, relative, dateTime } from './clock'
+import { addSeconds, length, relative, dateTime, prepMinutes } from './clock'
 import { analyze, nextAction } from './schedule'
 import { Agenda, Comparison, Cue } from './Agenda'
 import Chart from './Chart'
 import { windowLimits } from './viewport'
 import { Modal } from './Common'
-import { command, eventDraft, eventTarget, missionDraft, missionTarget, type Draft } from './drafts'
+import { command, dateFields, eventDraft, eventTarget, missionDraft, missionTarget, type Draft } from './drafts'
 import { ClockDialog, FilterDialog, Manage, type Filters } from './Controls'
 import { Editor, Reconcile } from './Editor'
+import { forgetClock, readClock, rememberClock } from './campaignClock'
 import { readPreferences, useLeaveGuard, useRecord, writePreferences, type Preferences } from './session'
 import type { Item, Selection, View, WindowRange } from './types'
 
 const none: Filters = { mission: '', status: '', actions: false }
-type Dialog = 'campaign' | 'clock' | 'filter' | 'manage' | 'remove' | 'delete' | 'discard'
+type Dialog = 'add' | 'campaign' | 'clock' | 'filter' | 'manage' | 'remove' | 'delete' | 'discard'
 const views: View[] = ['Timeline', 'Agenda', 'Checklist']
 
 export default function Workspace({ initial, leave }: { initial: LoadedCampaign; leave: () => void }) {
-  const { base, latest, accept, save, busy, error, fail } = useRecord(initial, leave)
+  const { base, latest, accept, save, busy, error, fail } = useRecord(initial, () => {
+    forgetClock(initial.campaign.id)
+    leave()
+  })
   const campaign = base.campaign
   const { calendar, requirements } = campaign.system
   const compact = useMediaQuery(compactWorkspace)
@@ -38,8 +42,20 @@ export default function Workspace({ initial, leave }: { initial: LoadedCampaign;
   const [open, disclose] = useState(false)
   const [draft, write] = useState<Draft>()
   const [filters, filter] = useState(none)
-  const [reference, clock] = useState<number>()
-  const [prep, buffer] = useState(0)
+  const [{ reference, prep, notice }, setClock] = useState(() => readClock(initial))
+  const [reveal, setReveal] = useState<{ id: string }>()
+  const chooser = useMediaQuery('(max-width:1199px)') || compact
+  const locked = busy || !!latest
+  const actionsBlocked = !!draft || locked
+  const noMissions = !campaign.missions.length
+  useLayoutEffect(() => {
+    rememberClock(base, { reference, prep })
+  }, [base, reference, prep])
+  function reload(record: LoadedCampaign) {
+    // A generation we didn't write may be a restore with the same portable ID.
+    setClock(readClock(record))
+    accept(record)
+  }
   const [inspected, inspect] = useState<number>()
   const [maximized, maximize] = useState(false)
   const [expanded, compare] = useState(false)
@@ -140,7 +156,12 @@ export default function Workspace({ initial, leave }: { initial: LoadedCampaign;
     pick(item)
   }
   function review() {
-    if (!next) return
+    if (!next || draft || busy) return
+    if (current?.id === next.id) {
+      trigger.current = root.current?.querySelector<HTMLElement>('.cue') ?? null
+      close()
+      return
+    }
     if (inline) { compare(!expanded); return }
     pick(next)
     if (!draft) previous.current = { selection }
@@ -166,8 +187,8 @@ export default function Workspace({ initial, leave }: { initial: LoadedCampaign;
     restore()
   }
   function edit(value: Draft) {
-    if (busy || draft) return
-    if (!current) trigger.current = document.activeElement as HTMLElement
+    if (actionsBlocked) return
+    if (!current && !dialog) trigger.current = document.activeElement as HTMLElement
     show(undefined)
     compare(false)
     fail('')
@@ -192,6 +213,10 @@ export default function Workspace({ initial, leave }: { initial: LoadedCampaign;
   useLayoutEffect(() => {
     if (staleToken && panel.current) panel.current.scrollTop = 0
   }, [staleToken])
+  function locate(id: string, ut: number) {
+    if (ut < range.from || ut > range.from + range.span) move({ span: range.span, from: ut - range.span / 3 })
+    setReveal({ id })
+  }
   async function commit() {
     if (!result || !('change' in result) || busy) return
     const record = await save(result.change)
@@ -203,7 +228,7 @@ export default function Workspace({ initial, leave }: { initial: LoadedCampaign;
       select({ missionId: mission.id, eventId })
       if (change.event.utS === undefined) switchTo('Checklist', false)
       else if (mode === 'Checklist') switchTo('Agenda', false)
-      if (change.type === 'add-event') move({ span: range.span, from: (change.event.utS ?? range.from + 900) - 900 })
+      if (change.event.utS !== undefined) locate(eventId, change.event.utS)
     } else if (change.type === 'add-mission') {
       select({ missionId: record.campaign.missions.at(-1)!.id })
     }
@@ -237,10 +262,28 @@ export default function Workspace({ initial, leave }: { initial: LoadedCampaign;
   const saveScroll = useCallback((top: number) => { scroll.current['chart' + mode] = top }, [mode])
   const rail = useCallback((rail: Preferences['rail']) => prefer({ rail }), [prefer])
   const collapse = useCallback((collapsed: boolean) => prefer({ collapsed }), [prefer])
+  const defaultMission = filters.mission || owner?.id || campaign.missions[0]?.id
+  const addAt = useCallback((missionId: string | undefined, ut: number) => {
+    const id = missionId ?? defaultMission
+    if (actionsBlocked || !id || !campaign.missions.some(m => m.id === id)) return
+    if (!current) trigger.current = document.activeElement as HTMLElement
+    const d = eventDraft(id, calendar)
+    write({ ...d, scheduled: true, when: dateFields(ut, calendar) })
+    compare(false)
+    fail('')
+  }, [actionsBlocked, campaign, defaultMission, calendar, current, fail])
+  const editItem = useCallback((item: Item) => {
+    const event = campaign.missions.find(m => m.id === item.missionId)?.events.find(e => e.id === item.id)
+    if (actionsBlocked || !event || event.revision !== item.revision) return
+    if (!current) trigger.current = document.activeElement as HTMLElement
+    write(eventDraft(item.missionId, calendar, event))
+    compare(false)
+    fail('')
+  }, [actionsBlocked, campaign, calendar, current, fail])
   const chart = <Chart {...{ lanes, items: filtered, analysis, calendar, prep, reference, inspected, selected,
-    range, move, inspect, pick, rail: prefs.rail, collapsed: prefs.collapsed, setRail: rail, setCollapsed: collapse,
+    range, move, inspect, pick, locked: actionsBlocked, generation: base.token, addAt, editItem, reveal, rail: prefs.rail, collapsed: prefs.collapsed, setRail: rail, setCollapsed: collapse,
     maximized: short && maximized, toggleMaximize: short ? toggle : undefined, scrollTop, onScrollTop: saveScroll }} />
-  const cue = <Cue info={info} next={next} expanded={!!(inline ? expanded : current && current.id === next?.id)} review={review} />
+  const cue = <Cue info={info} next={next} expanded={!draft && !!(inline ? expanded : current && current.id === next?.id)} disabled={!!draft || busy} review={review} />
   const agenda = <Agenda key={mode} items={mode === 'Checklist' ? tasks : dated} info={info} selected={selected}
     page={mode === 'Checklist' ? taskPage : agendaPage} paginate={mode === 'Checklist' ? paginateTasks : paginateAgenda}
     pick={pick} short={short} checklist={mode === 'Checklist'} />
@@ -248,15 +291,14 @@ export default function Workspace({ initial, leave }: { initial: LoadedCampaign;
   const alert = error && <p className="warn pad" role="alert">{error}</p>
   const conflict = latest && (latest.status === 'ok' && draft ?
     <Reconcile key={latest.value.token} draft={draft} fresh={latest.value} base={campaign} resolve={d => {
-      accept(latest.value); write(d); disclose(false)
+      reload(latest.value); write(d); disclose(false)
     }} /> : <div className="stale" role="alert">
       {latest.status === 'ok' ? <>Campaign changed in another tab.
-        <button onClick={() => { accept(latest.value); disclose(false); show(undefined) }}>Load latest</button></>
+        <button onClick={() => { reload(latest.value); disclose(false); show(undefined) }}>Load latest</button></>
         : <>{latest.message} {draft && <textarea readOnly aria-label="Copy draft" value={JSON.stringify(draft, null, 2)} />}
           <button onClick={async () => fail(await download(campaign.id, true) ?? '')}>Recover unvalidated text</button>
           <button onClick={() => { if (!draft || window.confirm('Discard draft and leave?')) leave() }}>Campaigns</button></>}
     </div>)
-  const locked = busy || !!latest
   const context = current && <div className="detail">
     <small>{missions.get(current.missionId)}</small>
     <h2>{current.title}</h2>
@@ -265,7 +307,7 @@ export default function Workspace({ initial, leave }: { initial: LoadedCampaign;
     {!info.visible.has(current.id) && <button onClick={() => filter(none)}>Reveal selected event</button>}
     <dl>{current.utS !== undefined && <>
       <dt>Start</dt><dd>{dateTime(current.utS, calendar)}<small>{relative(current.utS, reference, calendar)}</small></dd>
-      {current.intervention && <><dt>Prepare</dt><dd>{dateTime(current.utS - prep, calendar)}<small>{relative(current.utS - prep, reference, calendar)}</small></dd></>}
+      {current.intervention && <><dt>Prepare</dt><dd>{dateTime(addSeconds(current.utS, -prep), calendar)}<small>{relative(addSeconds(current.utS, -prep), reference, calendar)}</small></dd></>}
     </>}
     <dt>Duration</dt><dd>{length(current.durationS, calendar)}</dd>
     <dt>Source</dt><dd>{current.provenance.kind === 'manual' ? 'Manual entry' : current.provenance.text}</dd></dl>
@@ -278,7 +320,7 @@ export default function Workspace({ initial, leave }: { initial: LoadedCampaign;
     <div className="commands flex">
       {current.utS !== undefined && <button onClick={() => {
         if (!info.visible.has(current.id)) filter(none)
-        move({ from: current.utS! - 900, span: 2700 }); inspect(current.utS); switchTo('Timeline')
+        locate(current.id, current.utS!); inspect(current.utS); switchTo('Timeline')
       }}>Locate</button>}
       <button className="primary" disabled={locked} onClick={() => {
         const d = eventDraft(current.missionId, calendar, current)
@@ -287,15 +329,17 @@ export default function Workspace({ initial, leave }: { initial: LoadedCampaign;
       }}>{current.utS === undefined ? 'Schedule' : 'Edit event'}</button>
     </div>
   </div>
-  const addEvent = () => edit(eventDraft(filters.mission || owner?.id || campaign.missions[0]!.id, calendar))
+  const addEvent = () => {
+    if (defaultMission && missions.has(defaultMission)) edit(eventDraft(defaultMission, calendar))
+  }
+  const hiddenSelection = selection && (selected ? !info.visible.has(selected) : filters.mission && selection.missionId !== filters.mission)
+  const saved = reveal?.id === selected && selected ? items.find(e => e.id === selected) : undefined
   const createMission = () => edit(missionDraft(calendar))
   const heading = draft ? draft.kind === 'mission' ? draft.id ? 'Edit mission' : 'Add mission'
     : draft.kind === 'rename' ? 'Rename campaign' : draft.event.id ? 'Edit event' : 'Add event' : 'Event details'
-  const actionsBlocked = !!draft || locked
-  const noMissions = !campaign.missions.length
   const exportCampaign = async () => fail(await download(campaign.id) ?? '')
   return <div ref={root} className="career" onKeyDownCapture={e => {
-    if (e.key !== 'Escape' || dialog || e.defaultPrevented || (e.target as Element).closest('[role=dialog]')) return
+    if (e.key !== 'Escape' || dialog || e.defaultPrevented || (e.target as Element).closest('[role=dialog],[role=menu]')) return
     e.stopPropagation()
     if (draft || current) close()
     else if (expanded) { compare(false); root.current?.querySelector<HTMLElement>('.cue')?.focus() }
@@ -312,24 +356,36 @@ export default function Workspace({ initial, leave }: { initial: LoadedCampaign;
       </button>
       <button className="clock" aria-label="Manual reference time" onClick={() => show('clock')}>
         <ScheduleRounded /><span><small>Manual</small>{today}</span></button>
-      <button className="buffer" onClick={() => show('clock')}>Prep {prep / 60} min</button>
+      <button className="buffer" onClick={() => show('clock')}>Prep {prepMinutes(prep)} min</button>
       <div className="switch flex" role="group" aria-label="Campaign views">
         {views.map(v => <button key={v} data-mode={v} aria-pressed={mode === v} onClick={() => switchTo(v)}>
           {v}{v === 'Checklist' && ' (' + tasks.length + ')'}</button>)}
       </div>
       <button className="filter" aria-label="Filters" onClick={() => show('filter')}><FilterListRounded /><span>Filters</span></button>
-      {!noMissions && <button className="add" aria-label="Add event" title="Add event" disabled={actionsBlocked} onClick={addEvent}>
-        <AddRounded /><span>Event</span></button>}
+      {!noMissions && (chooser ? <button className="add" aria-label="Add" aria-haspopup="dialog" disabled={actionsBlocked}
+        onClick={e => { trigger.current = e.currentTarget; show('add') }}><AddRounded />Add</button> : <>
+        <button className="mission-add" aria-label="Add mission" disabled={actionsBlocked} onClick={createMission}>
+          <AddRounded />Mission</button>
+        <button className="add" aria-label="Add event" disabled={actionsBlocked} onClick={addEvent}>
+          <AddRounded />Event</button>
+      </>)}
     </div>
     <div className="sr" role="status">{status}</div>
     {!!labels.length && <div role="status" className="filters flex"><span>{labels.join(' · ')}</span>
+      {hiddenSelection && !draft && <button onClick={() => {
+        filter(none)
+        if (saved?.utS !== undefined) { locate(saved.id, saved.utS); switchTo('Timeline') }
+        if (!selected) switchTo('Timeline')
+      }}>{selected ? 'Reveal event' : 'Reveal mission'}</button>}
       <button className="end" onClick={() => filter(none)}>Clear filters</button></div>}
+    {notice && <p role="alert" className="warn pad">{notice}</p>}
     {!draft && !current && !dialog && <>{alert}{conflict}</>}
     <WorkspaceLayout resultsScrollRef={panel} results={draft || current ? { open: true, title: heading, label: 'event details', triggerInDock: true,
       onChange: close, content: <>
         {alert}{conflict}
         {draft ? <Editor {...{ draft, write, info, base: campaign, preview, busy, disabled: locked, save: commit, cancel }}
-          error={result && 'error' in result ? result.error : undefined} /> : context}
+          error={result && 'error' in result ? result.error : undefined}
+          errorField={result && 'error' in result ? result.field : undefined} /> : context}
       </> } : undefined}>
       <div className={'body ' + (short ? 'wide-chart' : mode === 'Agenda' ? 'priority' : 'list') + (mode === 'Checklist' ? ' todo' : '')}
         data-folded={prefs.folded} data-expanded={short && maximized}>
@@ -358,6 +414,10 @@ export default function Workspace({ initial, leave }: { initial: LoadedCampaign;
         </> : agenda}
       </div>
     </WorkspaceLayout>
+    {dialog === 'add' && <Modal title="Add to campaign" close={dismiss}>
+      <button disabled={actionsBlocked} onClick={createMission}>Add mission</button>
+      <button className="primary" disabled={actionsBlocked} onClick={addEvent}>Add event</button>
+    </Modal>}
     {dialog === 'campaign' && <Modal title={campaign.name} close={dismiss}>
       <small>{requirements.identity.packId} · {calendar} · {campaign.id.slice(-8)}</small>
       <button onClick={leave}>All campaigns</button>
@@ -371,13 +431,16 @@ export default function Workspace({ initial, leave }: { initial: LoadedCampaign;
     {dialog === 'manage' && <Manage base={campaign} edit={edit} close={dismiss} busy={locked} error={latest ? 'Campaign changed. Close this dialog to review.' : error} save={manage} status={status} />}
     {dialog === 'filter' && <FilterDialog close={dismiss} value={filters} missions={campaign.missions} apply={v => { filter(v); dismiss() }} />}
     {dialog === 'clock' && <ClockDialog {...{ calendar, reference, prep, items, close: dismiss }} apply={(ut, seconds) => {
-      clock(ut); buffer(seconds); dismiss()
+      setClock({ reference: ut, prep: seconds }); dismiss()
     }} />}
     {dialog === 'discard' && <Modal title="Discard unsaved changes?" close={dismiss}>
       <button onClick={dismiss}>Keep editing</button><button className="warn" onClick={cancel}>Discard draft</button>
     </Modal>}
     {(dialog === 'remove' || dialog === 'delete') && <Modal title={dialog === 'remove' ? 'Delete event' : 'Delete campaign'} close={dismiss}>
-      {dialog === 'remove' ? <p>Delete {current?.title} from {owner?.title} in {campaign.name}? This removes one event.</p> : <>
+      {dialog === 'remove' ? <p>Delete {current?.title} from {owner?.title} in {campaign.name}?<br />
+        {current?.utS === undefined ? 'Unscheduled' : dateTime(current.utS, calendar)}
+        {' · Stored position '}{(owner?.events.findIndex(e => e.id === current?.id) ?? -1) + 1}
+        {' · '}{current?.id.slice(-8)}. This removes one event.</p> : <>
         <p>Delete {campaign.name} · {campaign.id.slice(-8)}, including {campaign.missions.length} missions, {items.length} events and {campaign.missions.filter(m => m.snapshot).length} plan copies?</p>
         <button onClick={exportCampaign}>Export backup</button></>}
       {alert}

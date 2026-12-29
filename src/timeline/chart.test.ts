@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { bounds } from './clock'
+import { bounds, stamp } from './clock'
+import { chartStamp, compactSpan, hitsAt, instantAt, presetsFor, proposedTime, rangeLabel } from './chartTime'
 import { fit, groupsFor, px, rowsFor, sharedBands, ticksFor, units, visibleRows, windowLimits, zoomRange } from './viewport'
 import type { Item } from './types'
 
@@ -90,5 +91,74 @@ describe('Timeline visibility, collisions and interaction', () => {
     expect(sharedBands([event('a', 0, 0), event('b', 1, 0)], 1)).toEqual([{ start: 0, end: 0 }])
     expect(sharedBands(Array.from({ length: 2000 }, (_, i) => event(String(i), 0, 60)), 0))
       .toEqual([{ start: 0, end: 60 }])
+  })
+})
+
+describe('Chart display and lane actions', () => {
+  it('uses the campaign calendar for intermediate elapsed scales and leaves arbitrary spans intact', () => {
+    for (const calendar of ['kerbin', 'earth'] as const) {
+      const day = calendar === 'kerbin' ? 21600 : 86400
+      expect(presetsFor(calendar)).toEqual([600, 2700, 10800, day, 7 * day, 30 * day, 90 * day,
+        (calendar === 'kerbin' ? 426 : 365) * day])
+      expect(compactSpan(26 * day + 13500, calendar)).toBe('26d 3h 45m')
+    }
+    const original = { from: 5017468.095369393, span: 21600 }
+    expect(rangeLabel(original, 'kerbin')).toBe('Y1 D233 · 01:44 – Y1 D234 · 01:44')
+    expect(stamp(original.from, 'kerbin').time).toBe('01:44:28.095369393')
+    const anchor = original.from + 7200
+    let range = original
+    for (let i = 0; i < 10; i++) {
+      range = zoomRange(range, 600, anchor)
+      expect(rangeLabel(range, 'kerbin')).not.toContain('.')
+      range = zoomRange(range, 21600, anchor)
+    }
+    expect(range).toEqual(original)
+    expect(px(anchor, range, 600)).toBeCloseTo(200)
+  })
+
+  it('never rolls a partially elapsed minute onto another day or beyond calendar bounds', () => {
+    expect(rangeLabel({ from: 59.99999, span: 3600 }, 'kerbin')).toBe('Y1 D1 · 00:00 – 01:00')
+    expect(rangeLabel({ from: 60, span: 3600 }, 'kerbin')).toBe('Y1 D1 · 00:01 – 01:01')
+    expect(rangeLabel({ from: -0.5, span: 300 }, 'earth')).toBe('1950 D365 · 23:59:59 – 1951 D1 · 00:04:59')
+    expect(rangeLabel({ from: 21600 * 426 - 1800, span: 3600 }, 'kerbin')).toBe('Y1 D426 · 05:30 – Y2 D1 · 00:30')
+    expect(chartStamp(bounds('kerbin').last, 'kerbin', 300)).toEqual({ date: 'Y9999 D426', time: '05:59:59' })
+    expect(chartStamp(bounds('earth').last, 'earth', 600)).toEqual({ date: '9999 D365', time: '23:59:59' })
+  })
+
+  it('inverts the current track and snaps to a visible minute or close-up second', () => {
+    const midnight = 233 * 21600
+    const hour = { from: midnight, span: 3600 }
+    const rollover = { from: midnight - 1800, span: 3600 }
+    expect(proposedTime(hour, instantAt(hour, 1024, 341))).toBe(midnight + 1200)
+    expect(proposedTime(rollover, instantAt(rollover, 738, 553))).toBe(midnight + 900)
+    expect(instantAt(hour, 360, -1)).toBe(midnight)
+    expect(instantAt(hour, 360, 370)).toBe(midnight + 3600)
+    const close = { from: -180.75, span: 600 }
+    expect(proposedTime(close, instantAt(close, 300, 59))).toBe(-63)
+    expect(proposedTime(close, close.from)).toBe(-180)
+    expect(proposedTime(close, 419.25)).toBe(419)
+    expect(proposedTime({ from: 1, span: 2700 }, 1)).toBe(60)
+    expect(proposedTime({ from: -3600, span: 7200 }, -35)).toBe(-60)
+    for (const calendar of ['earth', 'kerbin'] as const) {
+      const last = bounds(calendar).last
+      expect(proposedTime({ from: last - 300, span: 300 }, last)).toBe(Math.floor(last))
+    }
+  })
+
+  it('selects only the visible hits in the clicked lane and keeps named groups accessible', () => {
+    const range = { from: 0, span: 2700 }
+    const burn = event('burn', 900, 240)
+    const clip = event('clip', -100, 1150)
+    const groups = groupsFor([clip, burn, event('point', 1400, 0), event('open', 1410)], range, 1024, 0)
+    const hits = (t: number, y = 0, id?: string) =>
+      hitsAt(groups, id, range, 1024, px(t, range, 1024), y).map(item => item.id)
+    expect(hits(200)).toEqual(['clip'])
+    expect(hits(1020)).toEqual(['clip', 'burn'])
+    expect(hits(1130)).toEqual(['burn'])
+    expect(hits(1140)).toEqual([])
+    expect(hits(1130, 20)).toEqual([])
+    expect(hits(900, 9, 'burn')).toEqual(['burn'])
+    expect(hits(900, 0, 'burn')).toEqual(['clip', 'burn'])
+    expect(hits(1400, 0, 'point')).toEqual(['point', 'open'])
   })
 })
