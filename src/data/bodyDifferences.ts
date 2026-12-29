@@ -59,7 +59,7 @@ export function bodyDifferences(system: PlanetarySystem, body: CelestialBody, st
     const origin = derived ? 'Derived from edited axis and parent μ' : 'Signals edit'
     differences.push({
       label: 'Signals · ' + label,
-      value: display(current / scale, unit),
+      value: display(fields[key] === undefined ? current / scale : numericDraft(fields[key]), unit),
       detail: before === undefined ? origin : 'Reference ' + display(before / scale, unit) + ' · ' + origin,
     })
   }

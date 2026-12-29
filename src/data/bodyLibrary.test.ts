@@ -263,9 +263,9 @@ describe('Effective values without implicit visits or edits', () => {
     const read = (edit: OrbitalElementDraft) => library.record(ike, {
       mission, signals: { ...signals, orbitalDrafts: new Map([[ike, edit]]) },
     })!
-    const entry = read({ semiMajorAxisM: '0.0035', meanAnomalyAtEpochRad: '90' })
+    const entry = read({ semiMajorAxisM: '0.0035', meanAnomalyAtEpochRad: '30' })
     expect(rows(entry.differences)).toEqual({
-      'Signals · Semi-major axis': '0.0035 Gm', 'Signals · Mean anomaly at epoch': '90°',
+      'Signals · Semi-major axis': '0.0035 Gm', 'Signals · Mean anomaly at epoch': '30°',
       'Signals · Orbital period': String(deriveOrbitalPeriod(3_500_000, 301363211975)) + ' s',
     })
     expect(rows(entry.orbital.facts)['Semi-major axis']).toBe('3,200 km')
