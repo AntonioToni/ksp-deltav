@@ -182,7 +182,9 @@ export default function TimelineReview() {
       shell.current?.querySelector<HTMLElement>('.maximize')?.focus({ preventScroll: true })
     })
   }
-  function review(e: Item) {
+  function reviewNext() {
+    const e = nextAction
+    if (!e) return
     if (draft) return inform('Save or cancel the current draft first.')
     if (mode === 'Agenda' && !compact && !open && contacts(e).length) {
       compare(!comparison)
@@ -344,7 +346,7 @@ export default function TimelineReview() {
     const issue = issues[0]
     const warning = issues.length > 1 ? issues.length + ' conflicts' : issue && overlapText(issue.c)
     const inline = mode === 'Agenda' && !compact && !!issue && !current
-    return <button className="cue" data-next-id={e.id} onClick={() => review(e)}
+    return <button className="cue" data-next-id={e.id} onClick={reviewNext}
       aria-expanded={inline ? comparison : current?.id === e.id}>
       <span className="cue-label"><BoltRounded />{reference === undefined ? 'First intervention' : 'Next intervention'}</span>
       <span className="cue-mission">{name(e)} · {e.title}{!pass(e) && ' (filtered)'}</span>
