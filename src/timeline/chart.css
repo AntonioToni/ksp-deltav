@@ -1,0 +1,211 @@
+/* One vertical scroll surface keeps the sticky ruler and virtual rows aligned. */
+.tl .gantt {
+  display:flex;
+  flex-direction:column;
+  min-height:0;
+  min-width:0;
+  flex:1;
+  overflow:auto;
+  container-type:inline-size;
+  background:var(--map);
+  --rail:clamp(230px,20%,310px);
+}
+.tl .gantt[data-rail=narrow] { --rail:218px }
+.tl .gantt[data-rail=wide] { --rail:min(380px,34%) }
+.tl .gantt[data-rail=collapsed] { --rail:66px }
+.tl .gantt .chart-tools {
+  flex-wrap:wrap;
+  padding:3px 14px;
+  gap:3px;
+  background:var(--inset);
+  border-bottom:1px solid var(--line);
+}
+.tl .gantt .chart-tools button { font-size:.875rem; flex-shrink:0 }
+.tl .gantt .chart-tools .maximize { margin-left:5px; background:var(--control) }
+.tl .gantt select {
+  max-width:110px;
+  min-height:44px;
+  padding:4px;
+  background:var(--control);
+  color:var(--cyan);
+  border:1px solid #415572;
+  font-size:.875rem;
+}
+.tl .gantt .range { margin-left:18px; font-size:.9375rem; color:#ccd7e5; min-width:0 }
+.tl .gantt .inspection { color:var(--fg); background:var(--selected); max-width:100% }
+.tl .gantt .lane-scroll {
+  overflow:auto;
+  min-height:108px;
+  flex:1 1 0;
+  scroll-padding-top:46px;
+}
+.tl .gantt .lane {
+  display:grid;
+  grid-template-columns:var(--rail) minmax(0,1fr);
+}
+.tl .gantt .ruler {
+  position:sticky;
+  top:0;
+  z-index:8;
+  background:var(--inset);
+  box-shadow:inset 0 -1px var(--line);
+}
+.tl .gantt .rail-head {
+  min-height:44px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:var(--panel);
+  border-right:1px solid var(--line);
+}
+.tl .gantt .rail-head label {
+  display:flex;
+  align-items:center;
+  justify-content:space-around;
+  flex:1;
+  gap:4px;
+  margin:0;
+  padding-right:4px;
+  font-size:.875rem;
+  color:var(--fg);
+}
+.tl .gantt .rail-head select { flex:1; min-width:44px; margin:0 }
+.tl .gantt .track { position:relative; min-width:0; overflow:hidden }
+.tl .gantt .ruler .track button {
+  position:absolute;
+  height:100%;
+  color:#b6c8de;
+  font-size:.8125rem;
+  padding:0;
+  border-radius:6px;
+}
+.tl .gantt .ruler .track .ref-tick { color:var(--cyan); background:#18394c }
+.tl .gantt .ruler .track [aria-pressed=true] { box-shadow:inset 0 -2px var(--fg) }
+.tl .gantt .lane-stack { position:relative }
+.tl .gantt .gridlines { position:absolute; inset:0; pointer-events:none }
+.tl .gantt .gridlines i { height:100%; position:absolute; width:1px; background:#1b2a41 }
+.tl .gantt .gridlines .collision {
+  background:#ebac5922;
+  min-width:2px;
+  border-inline:1px dashed #e6b4716b;
+}
+.tl .gantt .gridlines .ref-line { background:#63c8f7; width:1.5px }
+.tl .gantt .gridlines .inspect-line { background:none; border-left:1px dashed #dfedfb }
+.tl .gantt .plot-row { position:absolute; left:0; right:0; border-bottom:1px solid #263349 }
+.tl .gantt .highlighted { background:#23516a63 }
+.tl .gantt .lane-name {
+  border-radius:0;
+  padding:5px 12px;
+  gap:10px;
+  background:var(--panel);
+  color:var(--fg);
+  border-right:1px solid var(--line);
+  text-align:left;
+  justify-content:flex-start;
+  min-height:0;
+  overflow:hidden;
+}
+.tl .gantt .highlighted .lane-name { background:var(--selected) }
+.tl .gantt .lane-name:hover { background:#20364a }
+.tl .gantt .ordinal { font-weight:400; color:var(--muted); font-variant-numeric:tabular-nums }
+.tl .gantt .mission-label { min-width:0; line-height:1.15 }
+.tl .gantt .mission-label > span {
+  display:-webkit-box;
+  -webkit-line-clamp:2;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+}
+.tl .gantt .lane-name svg { margin-left:auto; color:#829bb6; font-size:1rem }
+.tl .gantt[data-rail=collapsed] .lane-name { justify-content:center; padding:2px }
+.tl .gantt[data-rail=collapsed] .ordinal { color:var(--fg); font-weight:500 }
+.tl .gantt .plot-row .track { touch-action:pan-y pinch-zoom; cursor:grab; user-select:none }
+.tl .gantt .plot-row .track:active { cursor:grabbing }
+.tl .gantt .lane-glyphs, .tl .gantt .mission-span {
+  position:absolute;
+  pointer-events:none;
+}
+.tl .gantt .mission-span { height:3px; bottom:4px; background:#415878; border-radius:1px; min-width:1px }
+.tl .gantt .lane-glyphs { width:100%; height:22px; left:0; top:calc(50% - 19px) }
+.tl .gantt .lane-glyphs .muted { fill:#738398 }
+.tl .gantt .lane-glyphs .passive { fill:#90afca }
+.tl .gantt .lane-glyphs .action { fill:#72c7f0 }
+.tl .gantt .lane-glyphs .warning { fill:var(--amber) }
+.tl .gantt button.marker {
+  position:absolute;
+  top:50%;
+  transform:translateY(-50%);
+  width:44px;
+  height:52px;
+  padding:0;
+  display:block;
+  font-size:.8125rem;
+  color:#b4c7db;
+  border-radius:6px;
+}
+.tl .gantt button.marker:hover { background:#9cd8ff18 }
+.tl .gantt button.marker.warn { color:var(--amber) }
+.tl .gantt button.marker[aria-pressed=true] b { background:var(--cyan); color:var(--bg) }
+.tl .gantt button.marker:focus-visible { outline-offset:-1px }
+.tl .gantt .marker b {
+  position:absolute;
+  top:2px;
+  left:4px;
+  border:1px solid currentColor;
+  border-radius:5px;
+  background:var(--selected);
+  color:inherit;
+  width:36px;
+  line-height:20px;
+}
+.tl .gantt .marker > span {
+  position:absolute;
+  top:27px;
+  left:20px;
+  white-space:nowrap;
+  display:flex;
+  align-items:center;
+  gap:3px;
+  overflow:hidden;
+}
+.tl .gantt .marker span span { overflow:hidden; text-overflow:ellipsis }
+.tl .gantt .marker svg { font-size:.98rem }
+.tl .gantt .legend {
+  padding:8px 20px;
+  gap:24px;
+  background:var(--inset);
+  color:#aab8ca;
+  flex-wrap:wrap;
+  font-size:.8125rem;
+}
+.tl .gantt .legend span { display:flex; align-items:center; gap:8px }
+.tl .gantt .legend i { background:currentColor; width:12px; height:8px }
+.tl .gantt .legend .point-key { transform:rotate(45deg); height:9px; width:9px }
+.tl .gantt .legend .open-key { background:transparent; width:11px; height:11px; border-radius:50%; border:2px solid currentColor }
+.tl .gantt .legend .line-key { height:14px; width:2px; background:var(--cyan) }
+.tl .gantt .legend .prep-key { background:repeating-linear-gradient(120deg,transparent 0 3px,var(--amber) 3px 5px) }
+.tl .gantt .legend .bar-key { background:var(--cyan) }
+.tl .group-events button { width:100%; text-align:left; justify-content:flex-start; border-bottom:1px solid var(--line) }
+.tl .group-events button span { min-width:30%; color:var(--muted); font-size:.8125rem }
+
+@container (max-width:880px) {
+  .tl .gantt .legend { gap:8px 14px; padding:6px 12px }
+  .tl .gantt .range, .tl .gantt .rail-head label span, .tl .gantt .lane-name svg { display:none }
+  .tl .gantt .lane { --rail:190px }
+  .tl .gantt[data-rail=narrow] .lane { --rail:160px }
+  .tl .gantt[data-rail=wide] .lane { --rail:220px }
+  .tl .gantt[data-rail=collapsed] .lane { --rail:66px }
+  .tl .gantt .lane-name { font-size:.875rem; padding:6px 10px }
+}
+@container (max-width:620px) {
+  .tl .gantt:is([data-rail=default],[data-rail=narrow],[data-rail=wide]) .lane { --rail:32% }
+  .tl .gantt .lane-name { padding:6px 8px; font-size:.8125rem }
+  .tl .gantt .rail-head label, .tl .gantt .lane-name small { display:none }
+  .tl .gantt .chart-tools { padding:2px; gap:0 }
+  .tl .gantt .chart-tools button { padding:3px }
+  .tl .gantt .chart-tools .maximize { margin:0 }
+}
+@container (max-width:370px) {
+  .tl .gantt .chart-tools button[aria-label="Return to manual time"] span { display:none }
+  .tl .gantt .chart-tools select { max-width:84px }
+  .tl .gantt .legend { gap:4px 10px; padding:4px 8px }
+}
