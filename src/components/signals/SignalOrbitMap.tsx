@@ -7,6 +7,7 @@ import FitScreenRounded from '@mui/icons-material/FitScreenRounded'
 import RestartAltRounded from '@mui/icons-material/RestartAltRounded'
 import type { Vector3 } from '../../types/orbital'
 import { celestialBodyImage } from '../../data/celestialBodyImages'
+import BodyInfoButton from '../BodyInfoButton'
 import { signalResultSurface, signalType } from '../signalsStyles'
 import { systemTracks, type SignalOrbitScene, type SignalMapLink } from './signalOrbitScene'
 
@@ -284,8 +285,11 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
     drawnLabels.push({ ...anchor, length })
     return [[key, { ...anchor, length, label }] as const]
   }))
-  const selectedOrbit = chain.find(node => node.id === selection)?.reference
-  const selectedOrbitId = selectedOrbit?.kind === 'orbital-relay' ? selectedOrbit.orbitId : undefined
+  const selectedReference = chain.find(node => node.id === selection)?.reference
+  const selectedOrbitId = selectedReference?.kind === 'orbital-relay' ? selectedReference.orbitId : undefined
+  const inspectedReference = selectedReference?.kind === 'body' ? selectedReference
+    : chain.find(node => node.role === 'receiver' && node.reference.kind === 'body')?.reference
+      ?? chain.find(node => node.role === 'transmitter')?.reference
   const sharedTracks = placement?.sharedTrackIds ?? []
   const sharedTrack = selectedOrbitId && sharedTracks.includes(selectedOrbitId) ? selectedOrbitId : sharedTracks[0]
   const focusedLink = links.find(link => scopeHop >= 0 ? link.scope === scopeHop : directSelected && link.scope === -1)
@@ -402,7 +406,7 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
           <IconButton title="Reset map view" aria-label="Reset map view" onClick={() => { fit(scope); setInspectedBody(undefined) }}><RestartAltRounded fontSize="small" /></IconButton>
         </Stack>
       </Box>
-      <Stack direction="row" sx={{ px: 1.25, py: .75, gap: 1.25, flexWrap: 'wrap' }}>
+      <Stack direction="row" sx={{ px: 1.25, py: .75, gap: 1.25, flexWrap: 'wrap', alignItems: 'center' }}>
         {states.map(state => <Typography key={state} sx={{ ...signalType.secondary, color: style[state].color }}>
           {style[state].spacing ? '┄' : '━'} {style[state].text}</Typography>)}
         {focusedLink && allLinks && <Typography data-testid="focused-direction-metrics" sx={signalType.caption}>
@@ -411,6 +415,7 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
         </Typography>}
         {links.some(link => link.alternative) && <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>┄ Comparison</Typography>}
         <Typography sx={{ ...signalType.caption, color: 'text.secondary' }}>{scene.circular ? 'Circular reference · ' : ''}Top-down · Enlarged markers</Typography>
+        {inspectedReference?.kind === 'body' && <BodyInfoButton bodyId={inspectedReference.bodyId} sx={{ ml: 'auto' }} />}
       </Stack>
     </> : <Typography sx={{ ...signalType.body, color: 'text.secondary', px: 1.25, pb: 1.25 }}>{unavailable}</Typography>}
     {placement?.form}

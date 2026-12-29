@@ -10,7 +10,7 @@ Detailed feature descriptions, instructions, and modeling caveats for
 ## Finding your tools in the v2 preview
 
 KSP Mission Planner keeps a single working plan as you switch workspaces.
-Use the links at the top or the workspace menu in short landscape windows.
+Use the links at the top or the bottom navigation on compact screens.
 Open **Plans** to manage, save or share work. Choose the active system
 in the header for planet packs and add-ons. Mission also keeps its system
 switches beside the trip controls. Changing systems resets communication
@@ -22,12 +22,44 @@ inputs. Switching workspaces preserves them, including unfinished entries.
 | Network & Deployment | Network, Deployment and Body data tabs, including editable relay assumptions |
 | Signals | Endpoints, ordered relays, signal graphs and orbital inspection. Radio settings are shared with Network. |
 | Timeline | Guidance on where to review maneuvers. Campaigns and scheduling are pending. |
-| Bodies | Browse current body references without changing relay selection. The full library is pending. |
+| Bodies | Search the active system, follow parent and child links, and check sources and effective plan values. |
 
 The **Relays** shortcut on Mission and existing `/commnet` bookmarks still
 open the combined dialog. Follow its Network or Signals link to work outside
 the dialog. No game connection is required or available in this preview.
 The public v1.3.0 planner continues to use the dialog.
+
+### Looking up a body
+
+In **Bodies**, expand **Duna** to see its moon, or search for part of a name.
+Select **Ike** and open **Orbital sources** to see the period in seconds and
+the parent used for the calculation. Follow **Duna** in the path to go back
+up one level. On a phone, use **Find body** or **Results** to return to the
+list. In OPM + Kcalbeloh, try `noi` and compare the paths for Noi and Noira.
+
+Use Tab and Shift+Tab between controls. Enter or Space activates a button.
+Escape closes an open source group from inside it. In search, Escape clears
+the filter first. On a compact screen press it again to close the browser.
+**Show in hierarchy** reveals a selection hidden in collapsed branches.
+
+For a quick check while planning, use the information button in the Signals
+map legend, beside a Mission itinerary body or beside the Network body
+selector. Choose **View full body details** to explore. Browser Back retraces
+each step. **Return to Signals**, **Return to Mission** or **Return to
+Network & Deployment** returns directly to your work. Signals playback
+pauses until you press **Play**. The separate Bodies workspace keeps its own
+selection in this tab. Changing systems, replacing the plan or reloading
+can clear this browsing history.
+
+Reference values come first. **Effective plan values** lists validated
+differences from Network or Signals, including adopted presets. Manual
+Signals modes leave saved orbital edits out of this list. Circular reference
+orbits show only axis and timing edits. If an orbital field is invalid in
+**Actual orbits**, correct it in Signals to see effective orbital values again.
+Network edits remain separate. Make changes and reset them in the original
+tool. An unavailable value is unknown, even if another system contains a
+body with the same name. See the [artwork
+credits and reuse terms](ARTWORK.md) for portrait sources.
 
 ## Contents
 

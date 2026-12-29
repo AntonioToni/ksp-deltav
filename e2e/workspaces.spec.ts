@@ -14,7 +14,7 @@ function content(page: Page, id: Route) {
     case 'network': return page.getByRole('heading', { name: 'Relay geometry', exact: true })
     case 'signals': return page.getByTestId('interplanetary-planner')
     case 'timeline': return page.getByRole('heading', { name: 'Mission timeline' })
-    case 'bodies': return page.getByRole('combobox', { name: 'Celestial body' })
+    case 'bodies': return page.getByRole('region', { name: 'Body library' })
     case 'commnet': return page.getByRole('dialog', { name: 'CommNet relay planner' })
   }
 }

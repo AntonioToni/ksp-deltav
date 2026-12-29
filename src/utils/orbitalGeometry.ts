@@ -1,5 +1,6 @@
 import type { OrbitalBody, OrbitalElements, Vector3 } from '../types/orbital'
 
+export const MAX_ORBIT_AXIS_M = 1e16
 const tau = Math.PI * 2
 const radians = Math.PI / 180
 export const normalizeDegrees = (value: number) => ((value % 360) + 360) % 360

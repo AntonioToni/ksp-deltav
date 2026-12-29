@@ -224,7 +224,7 @@ sampling effects. Returning remounts the view and recomputes its results.
 | `/network-deployment` | Network, Deployment, effective body inputs and preset editing | 09; 10–11 deferred to prospective v2.1.0 |
 | `/signals` | Dedicated Signals layout with shared InterplanetaryPlanner, radio and pack references | 12B, extended in 13 |
 | `/timeline` | Empty state with a link to Mission | 17–20 |
-| `/bodies` | Read-only body selection, overview and characteristics | 16 |
+| `/bodies` | [Searchable Body Library and contextual details](design/PR16B_BODY_LIBRARY.md) | 16B |
 | `/commnet` | Crawlable compatibility entry with dialog, tabs and workspace links | 22 parity review |
 
 ## Responsive workspace layout (PR 07)

@@ -1,32 +1,59 @@
-import { useMemo, useRef, useState } from 'react'
-import { Box, Stack, Typography } from '@mui/material'
-import CommNetBodySelect from '../components/CommNetBodySelect'
-import RelayBodyOverview from '../components/RelayBodyOverview'
-import RelayBodyCharacteristics from '../components/RelayBodyCharacteristics'
-import { createPlanetarySystem } from '../data/planetarySystem'
+import { useContext, useLayoutEffect, useMemo, useSyncExternalStore } from 'react'
+import { BodyNavigationContext, type BodyView } from '../app/bodyNavigation'
+import BodyReader from '../components/bodies/BodyReader'
+import BodyInspection from '../components/bodies/BodyInspection'
+import { createBodyLibrary, type BodyLibrary } from '../data/bodyLibrary'
+import { planetPacks } from '../data/planetPacks'
+import type { PlanningStore } from '../planning/store'
 import type { PlanetPack } from '../types/planner'
 
-export default function Bodies({ pack }: { pack: PlanetPack }) {
-  const { references, catalog, browsableBodies, bodyDataSystems, stellarReferences } =
-    useMemo(() => createPlanetarySystem(pack), [pack])
-  const [id, setId] = useState(pack.transferHubBodyId)
-  const heading = useRef<HTMLHeadingElement>(null)
-  const body = browsableBodies.find(candidate => candidate.id === id) ?? browsableBodies[0]
-  if (!body) return <Typography sx={{ p: 2 }}>This system has no browsable body data.</Typography>
-  return <Stack spacing={2} sx={{ width: '100%', maxWidth: 1050, mx: 'auto', p: 2 }}>
-    <Typography component="h2" sx={{ fontSize: 20, fontWeight: 500 }}>Body data</Typography>
-    <Box sx={{ maxWidth: 400 }}>
-      <CommNetBodySelect packId={pack.id} systems={bodyDataSystems} eligibleBodies={browsableBodies}
-        label="Celestial body" value={body.id} onChange={setId} />
-    </Box>
-    <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' } }}>
-      <RelayBodyOverview body={body} pack={pack} headingRef={heading}
-        parent={browsableBodies.find(candidate => candidate.id === body.parentId)}
-        onSelectBody={next => { setId(next); requestAnimationFrame(() => heading.current?.focus()) }}
-        orbitingBodies={bodyDataSystems.flatMap(({ options }) => options.map(option => option.body)
-          .filter(candidate => candidate.parentBodyId === body.id && (candidate.kind === 'moon' ||
-            body.kind === 'star' && (candidate.kind === 'planet' || stellarReferences.has(candidate.id)))))} />
-      <RelayBodyCharacteristics body={body} pack={pack} catalog={catalog} references={references} />
-    </Box>
-  </Stack>
+const libraries = new WeakMap<PlanetPack, BodyLibrary>()
+
+function libraryFor(pack: PlanetPack) {
+  let index = libraries.get(pack)
+  if (!index) {
+    index = createBodyLibrary(pack)
+    libraries.set(pack, index)
+  }
+  return index
+}
+
+function start(library: BodyLibrary, requested?: string): BodyView {
+  const id = requested && library.byId.has(requested) ? requested : null
+  return {
+    id, query: '', pane: 'reader', treeTop: 0, hitsTop: 0, readerTop: 0,
+    expanded: id ? [...library.ancestors(id).map(body => body.id), id] : library.roots.map(body => body.id),
+    unavailable: requested !== undefined && !id,
+  }
+}
+
+function initialView(library: BodyLibrary, stale: boolean) {
+  if (stale) return {
+    ...start(library), pane: 'list' as const, unavailable: true,
+    notice: 'Body unavailable. The system, plan or browsing session changed. Choose a body.',
+  }
+  if (!location.hash.startsWith('#body=')) return start(library, library.initialId)
+  // Incoming reviewed references only. Custom pack IDs may be reused across installs.
+  const link = new URLSearchParams(location.hash.slice(1)).get('body') ?? ''
+  const prefix = library.pack.id + '/'
+  return start(library, planetPacks.includes(library.pack) && link.startsWith(prefix) ? link.slice(prefix.length) : '')
+}
+
+export default function Bodies({ pack, store }: { pack: PlanetPack, store: PlanningStore }) {
+  const nav = useContext(BodyNavigationContext)!
+  const { view, target, restore } = useSyncExternalStore(nav.subscribe, nav.getSnapshot)
+  const state = useSyncExternalStore(store.subscribe, store.getState)
+  const library = useMemo(() => libraryFor(pack), [pack])
+  useLayoutEffect(() => {
+    if (!target && !view) nav.initialize(stale => initialView(library, stale))
+  }, [nav, library, target, view, restore])
+
+  const reader = view && <BodyReader library={library} state={state} view={view} context={!!target}
+    restore={restore} change={nav.change} back={nav.back} />
+  if (!target) return reader
+  return <BodyInspection target={target} close={nav.close} pack={pack}
+    record={library.record(target.id, state)}
+    full={() => nav.full({ ...start(library, target.id), focus: 'heading' })}>
+    {reader}
+  </BodyInspection>
 }

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Alert, Box, Button, Link, Stack, Typography } from '@mui/material'
 import { RelayTooltip as Tooltip } from './RelayOverlays'
 import { surfaces } from '../theme'
+import { scientificValue } from '../data/bodyCharacteristics'
 import type { DataSource } from '../types/planner'
 import { CommNetHelp, CommNetSection, CommNetTopic } from './CommNetSections'
 import { commNetAction, commNetGap, commNetPanel, commNetType } from './commNetStyles'
@@ -19,11 +20,6 @@ interface RelayBodyReferenceProps {
 type Field = keyof RelayBodyReferenceProps['values']
 
 const number = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 6 })
-const scientific = new Intl.NumberFormat('en-US', { notation: 'scientific', maximumSignificantDigits: 6 })
-const superscript: Record<string, string> = {
-  '-': '⁻', '+': '⁺', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴',
-  '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹',
-}
 const fields: { key: Field; label: string; unit: string }[] = [
   { key: 'radius', label: 'Body radius', unit: 'km' },
   { key: 'atmosphere', label: 'Atmosphere height', unit: 'km' },
@@ -42,7 +38,7 @@ function display(raw: string, key: Field): string {
   if (!valid(raw, key)) return 'Invalid value'
   const value = Number(raw)
   return key === 'mu' || value >= 1e9 || value > 0 && value < .001
-    ? scientific.format(value).replace(/E([+-]?\d+)/, (_, exponent: string) => ` × 10${[...exponent].map(character => superscript[character]).join('')}`)
+    ? scientificValue(value)
     : number.format(value)
 }
 

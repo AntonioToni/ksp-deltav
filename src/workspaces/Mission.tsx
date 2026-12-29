@@ -11,6 +11,7 @@ import AltRouteRounded from '@mui/icons-material/AltRouteRounded'
 import ParaglidingRounded from '@mui/icons-material/ParaglidingRounded'
 import EditOutlined from '@mui/icons-material/EditOutlined'
 import { defaultMission } from '../planning/state'
+import { useBodyContextOpen } from '../app/bodyNavigation'
 import type { PlanningStore } from '../planning/store'
 import { usePlanningSlice } from '../planning/usePlanningSlice'
 import { stockPack } from '../data/stock'
@@ -22,6 +23,7 @@ import AtmosphereDialog from '../components/AtmosphereDialog'
 import ConnectionAllowancesDialog from '../components/ConnectionAllowancesDialog'
 import EstimateInfoDialog, { type EstimateSection } from '../components/EstimateInfoDialog'
 import CelestialBodyImage from '../components/CelestialBodyImage'
+import BodyInfoButton from '../components/BodyInfoButton'
 import MissionItinerary, { MissionItineraryToolbar } from './MissionItinerary'
 import { buildGraph } from '../utils/buildGraph'
 import { findMissionRoute, type MissionMode } from '../utils/mission'
@@ -96,6 +98,7 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
   const { connectionPlan: setConnectionPlan, atmosphericPlan: setAtmosphericPlan,
     startId: setStartId, endId: setEndId, waypointIds: setWaypointIds, redundancy: setRedundancy, missionMode: setMissionMode } = fields
   const compact = useMediaQuery(compactWorkspace)
+  const inspectingBody = useBodyContextOpen()
   const activeConfiguration = builtInConfigurations.find(configuration => configuration.pack.id === pack.id)
   const [atmosphereBodyId, setAtmosphereBodyId] = useState<string | null>(null)
   const [mapFocusNodeId, setMapFocusNodeId] = useState<string | null>(null)
@@ -191,7 +194,7 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
     setShowBreakdown(false)
   }
 
-  // A global overlay covers the map without replacing the map component.
+  // Body inspection suspends shortcuts, but must not reset a pick or itinerary.
   const [covered, setCovered] = useState(false)
   const overlay = showRelays || about || showPacks || !!notice
   if (covered !== overlay) {
@@ -218,7 +221,7 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
   }
 
   useEffect(() => {
-    if (selection !== 'stop') return
+    if (selection !== 'stop' || inspectingBody) return
     const closeOnEscape = (event: KeyboardEvent) => {
       // The previous dialog may still be fading out after returning focus.
       const inOverlay = event.target instanceof Element && event.target.closest('[aria-modal="true"], [role="menu"], [role="listbox"]')
@@ -231,7 +234,7 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
     }
     window.addEventListener('keydown', closeOnEscape, true)
     return () => window.removeEventListener('keydown', closeOnEscape, true)
-  }, [selection, previousSelection])
+  }, [selection, previousSelection, inspectingBody])
 
   function resetItinerary() {
     if (itineraryScroll.current) itineraryScroll.current.scrollTop = 0
@@ -297,6 +300,7 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
         </Tooltip>
       </Box>
   )
+  const pickEndpoint = selection === 'stop' && !showBreakdown ? nodesById.get(endId ?? startId ?? '') : undefined
   const statusLine = (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: { xs: 1.25, sm: 0 }, minHeight: !compact ? 28 : isPhone ? 29 : status || pack.dataNotice || referenceComparison ? 22 : 0,
       [narrowDock]: { gap: .5 },
@@ -312,6 +316,7 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
           ...(!compact && { fontSize: 12, lineHeight: '14px' }), color: selection === 'stop' ? '#92d5c6' : 'text.secondary' }}>
         {status}
       </Typography>
+      {pickEndpoint && <BodyInfoButton bodyId={pickEndpoint.bodyId} sx={{ maxWidth: '40%' }} />}
       {needsLinkAllowances ? <Button size="small" color="secondary" onClick={() => setShowAllowances(true)} sx={{ minHeight: compact ? 28 : 26, minWidth: 0, p: 0, fontSize: 12, whiteSpace: 'nowrap' }}>Link allowances</Button>
         : pack.dataNotice && <Button size="small" color="secondary" onClick={() => openInfo('sources')} aria-description={pack.dataNotice} sx={{ minHeight: 18, minWidth: 0, maxWidth: isCustomPack ? '40%' : pack.mapRegions ? '45%' : undefined, flexShrink: 0, p: 0, fontSize: 10, lineHeight: 1.5, [phoneStyles]: { display: isCustomPack ? undefined : 'none' } }}><Box component="span" sx={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{pack.dataNotice}</Box></Button>}
       {compact && referenceComparison}
@@ -388,7 +393,7 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
           '--mission-control-height': '40px', '--mission-endpoint-row': '54px',
           '@media (pointer: coarse)': { '--mission-control-height': '44px', '--mission-endpoint-row': '64px' },
           gridTemplateColumns: 'minmax(0, 1.8fr) minmax(215px, 1fr) clamp(238px, 20vw, 290px)',
-          gridTemplateRows: 'calc(var(--mission-control-height) + 5px) var(--mission-endpoint-row) 28px',
+          gridTemplateRows: 'calc(var(--mission-control-height) + 5px) var(--mission-endpoint-row) minmax(28px, auto)',
           gridTemplateAreas: '"mission actions budget" "mission reserve budget" "status status budget"',
           alignItems: 'center', px: desktopDockInset, pt: .25, pb: .125, rowGap: .375,
         } }),

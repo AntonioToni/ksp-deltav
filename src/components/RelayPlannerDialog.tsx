@@ -26,6 +26,7 @@ import { formatScienceRateBitsPerSecond } from '../utils/formatScienceRate'
 import { readRelayModePreference, writeRelayModePreference, type RelayMode } from '../utils/relayMode'
 import AdvancedSettingsNotice from './AdvancedSettingsNotice'
 import RelayBodyReference, { RelayBodyHelp } from './RelayBodyReference'
+import BodyInfoButton from './BodyInfoButton'
 import RelayBodyOverview from './RelayBodyOverview'
 import RelayBodyCharacteristics from './RelayBodyCharacteristics'
 import AntennaArrayDialog from './AntennaArrayDialog'
@@ -403,10 +404,16 @@ export function RelayContent({ suffix = '', initialTab, store, open, pack, initi
   }
 
   const legacyBodyBrowser = !workspace && tab === 'body'
-  const bodyField = <CommNetBodySelect packId={pack.id}
+  const bodySelect = <CommNetBodySelect packId={pack.id}
     systems={legacyBodyBrowser ? bodyDataSystems : bodySystems} eligibleBodies={legacyBodyBrowser ? browsableBodies : bodies}
     label={tab === 'body' ? 'Celestial body' : 'Relay body'} value={legacyBodyBrowser ? viewedBodyId : bodyId}
     onChange={legacyBodyBrowser ? browseBody : changeBody} />
+  const bodyField = workspace && body && body.id === bodyId
+    ? <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) auto', gap: .5, alignItems: 'center' }}>
+        {bodySelect}
+        <BodyInfoButton compact bodyId={body.id} name={body.name} />
+      </Box>
+    : bodySelect
 
   function editInvalid(fallback: 'network' | 'deployment') {
     const section = invalidSettingsSection(fallback)

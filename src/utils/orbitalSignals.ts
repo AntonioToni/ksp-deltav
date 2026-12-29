@@ -6,7 +6,7 @@ import type {
 } from '../types/orbital'
 import { commNetSignalStrength, kerbalismDampedStrength, MAX_DAMPING_EXPONENT } from './signalStrength'
 import {
-  addVectors, deriveOrbitalPeriod, normalizeDegrees, orbitalLineage, sharedOrbitalFrame,
+  addVectors, deriveOrbitalPeriod, MAX_ORBIT_AXIS_M, normalizeDegrees, orbitalLineage, sharedOrbitalFrame,
   orbitalPositionAtTrueAnomaly, orbitalPositionAtUT, pointToSegmentDistance,
   subtractVectors, trueAnomalyAtUT, vectorDistance,
 } from './orbitalGeometry'
@@ -18,7 +18,6 @@ const zero: Vector3 = { x: 0, y: 0, z: 0 }
 const finitePositive = (value: number | undefined): value is number => value !== undefined && Number.isFinite(value) && value > 0
 const tolerance = (...values: number[]) => Math.max(1e-6, ...values.map(value => Math.abs(value) * 1e-9))
 const nameOf = (body: OrbitalBody) => body.name ?? body.id
-const MAX_ORBIT_AXIS_M = 1e16
 // A real Stock synodic interval can include hundreds of moon transits. Keep
 // enough headroom to certify them while bounding pathological custom orbits.
 const MAX_OCCULTATION_REFINEMENTS = 100_000

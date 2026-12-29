@@ -14,6 +14,8 @@ import { getSignalOrbitalCatalog } from '../../src/data/signalOrbitalCatalog'
 import { defaultMission, defaultRadio, defaultRelay, defaultSignals, type PlanningState } from '../../src/planning/state'
 import { capturePortablePlan, captureWorkingDraft, validatePlanningSnapshot } from '../../src/planning/snapshots'
 import { openWorkingPlanDatabase } from '../../src/planning/workingPlanDatabase'
+import { deployment } from '../../src/build/runtime'
+import { encodePlan } from '../../src/planning/planTransport'
 import { createPlanningStore } from '../../src/planning/store'
 
 export function StandaloneSignals({ store, remember }: { store: ReturnType<typeof createPlanningStore>; remember: (edit: () => void) => void }) {
@@ -35,6 +37,8 @@ export function StandaloneSignals({ store, remember }: { store: ReturnType<typeo
 
 function planningFixture() {
   const store = createPlanningStore({ mission: defaultMission(stockPack, true) })
+  let publications = 0
+  store.subscribe(() => { publications++ })
   let rememberedEdit: () => void
   let root: ReturnType<typeof createRoot>
   return {
@@ -142,6 +146,24 @@ function planningFixture() {
         first.close()
         second.close()
       }
+    },
+    async audit() {
+      const state = store.getState()
+      const plan = await capturePortablePlan(state)
+      if (plan.status !== 'valid') throw new Error(JSON.stringify(plan.issues))
+      return {
+        session: store.getSession(), replacement: store.getReplacement(), publications,
+        sections: Object.keys(state), draft: await captureWorkingDraft(state),
+        share: await encodePlan(plan.value, deployment, location.origin),
+      }
+    },
+    orbit(axis: string, period?: string, geometry: 'actual' | 'manual-distance' = 'actual') {
+      const seed = store.getState().signals!
+      store.change('signals', current => ({
+        ...current, geometry, orbitalDrafts: new Map([['stock:ike', {
+          semiMajorAxisM: axis, ...(period === undefined ? {} : { periodS: period }),
+        }]]),
+      }), seed)
     },
     capture: () => captureWorkingDraft(store.getState()),
     capturePortable: () => capturePortablePlan(store.getState()),
