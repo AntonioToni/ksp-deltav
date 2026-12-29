@@ -2,6 +2,7 @@ import { useId } from 'react'
 import { Box, Button, Tooltip, Typography } from '@mui/material'
 import AirRounded from '@mui/icons-material/AirRounded'
 import CelestialBodyImage from '../components/CelestialBodyImage'
+import BodyInfoButton from '../components/BodyInfoButton'
 import { basisColors } from '../components/estimatePresentation'
 import { workspaceSheets } from '../responsive'
 import { surfaces } from '../theme'
@@ -58,7 +59,7 @@ export default function MissionItinerary({ route, budget, packId, nodes, bodies,
   const checkpoint = (node: RouteNode | undefined, visit: number) => {
     const body = node && bodies.get(node.bodyId)
     return <Box aria-hidden="true" data-checkpoint={node?.id} data-visit-position={visit} sx={{
-      position: 'absolute', top: 3, left: -21, width: 17, height: 17,
+      position: 'absolute', top: '50%', transform: 'translateY(-50%)', left: -21, width: 17, height: 17,
       display: 'grid', placeItems: 'center', bgcolor: surfaces.panel, borderRadius: '50%', '--body-image-size': '17px',
     }}>
       {body && <CelestialBodyImage packId={packId} body={body} lazy />}
@@ -78,12 +79,16 @@ export default function MissionItinerary({ route, budget, packId, nodes, bodies,
         {stages.map((stage, index) => {
           const from = nodes.get(stage.nodeIds[0] ?? '')
           const to = nodes.get(stage.nodeIds.at(-1) ?? '')
+          const firstDeparture = index === 0 && (label === 'Outbound' || !route.outbound)
           const leg = `Leg ${index + 1} of ${stages.length}`
           return <Box key={index} component="section" aria-label={leg} sx={{ '& + &': { mt: .5 } }}>
-            <Typography aria-label={`Departure: ${from?.label}`} sx={{ fontSize: 12, color: 'text.secondary', position: 'relative', py: .375 }}>
-              {index === 0 && (label === 'Outbound' || !route.outbound) && checkpoint(from, 0)}
-              {stages.length > 1 && <Box component="span" data-testid="stage-position">{leg}</Box>}{stages.length > 1 && ' · '}{from?.label}
-            </Typography>
+            <Box sx={{ display: 'flex', alignItems: 'center', position: 'relative', gap: .5 }}>
+              {firstDeparture && checkpoint(from, 0)}
+              <Typography aria-label={`Departure: ${from?.label}`} sx={{ fontSize: 12, color: 'text.secondary', py: .375 }}>
+                {stages.length > 1 && <Box component="span" data-testid="stage-position">{leg}</Box>}{stages.length > 1 && ' · '}{from?.label}
+              </Typography>
+              {firstDeparture && from && <BodyInfoButton compact bodyId={from.bodyId} />}
+            </Box>
             {stage.legs.length ? <Box component="ol" aria-label="Maneuver breakdown" sx={{ listStyle: 'none', p: 0, m: 0 }}>
               {stage.legs.map(({ edge }, step) => {
                 const arrival = nodes.get(edge.to)?.label ?? ''
@@ -111,10 +116,11 @@ export default function MissionItinerary({ route, budget, packId, nodes, bodies,
                 </Tooltip>
               })}
             </Box> : <Typography sx={{ py: .375, fontSize: 13, color: 'text.secondary' }}>No maneuvers required.</Typography>}
-            <Box sx={{ ...ledger, position: 'relative', py: .375 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', position: 'relative', gap: .5 }}>
               {checkpoint(to, index + 1 + (label === 'Return' ? route.outboundStages.length : 0))}
-              <Typography aria-label={`Arrival: ${to?.label}`} sx={{ fontSize: 13, fontWeight: 700 }}>{to?.label}</Typography>
-              {stages.length > 1 && <Typography data-testid="stage-total" sx={{ ...amount, fontSize: 13, fontWeight: 700 }}>{cost(stage.totalDeltaV)}</Typography>}
+              <Typography aria-label={`Arrival: ${to?.label}`} sx={{ fontSize: 13, fontWeight: 700, py: .375 }}>{to?.label}</Typography>
+              {to && <BodyInfoButton compact bodyId={to.bodyId} />}
+              {stages.length > 1 && <Typography data-testid="stage-total" sx={{ ...amount, ml: 'auto', fontSize: 13, fontWeight: 700 }}>{cost(stage.totalDeltaV)}</Typography>}
             </Box>
           </Box>
         })}

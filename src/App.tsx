@@ -1,4 +1,4 @@
-import { lazy, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, useCallback, useLayoutEffect, useMemo, useSyncExternalStore, useEffect, useRef, useState } from 'react'
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Menu, MenuItem, Stack, Tooltip, Typography, useMediaQuery } from '@mui/material'
 import PlanningLifecycle, { type PlanningWorkspaceProps } from './app/PlanningLifecycle'
 import InfoOutlined from '@mui/icons-material/InfoOutlined'
@@ -19,6 +19,7 @@ import type { PlanningState } from './planning/state'
 import { paper as planPaper, planAction } from './components/planPresentation'
 import { productName, resolveRoute, routes } from './build/plannerRoutes'
 import { closeCommnet, routeLink, useNavigation } from './app/navigation'
+import { BodyNavigationContext, createBodyNavigation } from './app/bodyNavigation'
 import { useVisualViewport } from './app/useVisualViewport'
 import PlanetarySystemMenu from './app/PlanetarySystemMenu'
 import WorkspaceNavigation from './app/WorkspaceNavigation'
@@ -55,6 +56,10 @@ export default function App({ planningStore }: { planningStore?: PlanningStore }
 function ApplicationShell({ store, pack, availablePacks, customPackState, importPack, removePack,
   openPlans, closePlans, previewing, notice, mapViewRef, replacement }: PlanningWorkspaceProps) {
   const { route, suffix } = useNavigation()
+  const session = useSyncExternalStore(store.subscribe, store.getSession)
+  const bodies = useMemo(() => createBodyNavigation(pack, store, session), [pack, store, session])
+  const inspection = useSyncExternalStore(bodies.subscribe, bodies.getTarget)
+  useLayoutEffect(() => bodies.listen(), [bodies])
   const showRelays = route === 'commnet'
   const map = route === 'mission' || showRelays
   useEffect(() => { if (!map) mapViewRef.current = null }, [map, mapViewRef])
@@ -177,7 +182,8 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
 
   const workspace = { pack, store, initialBodyId }
   return (
-    <Box ref={shell} sx={{ position: 'relative', width: '100%', height: '100dvh', display: 'grid', gridTemplateRows: compact ? 'auto minmax(0, 1fr) auto' : 'auto minmax(0, 1fr)',
+    <BodyNavigationContext.Provider value={bodies}>
+    <Box ref={shell} inert={!!inspection && !previewing} sx={{ position: 'relative', width: '100%', height: '100dvh', display: 'grid', gridTemplateRows: compact ? 'auto minmax(0, 1fr) auto' : 'auto minmax(0, 1fr)',
       gridTemplateColumns: 'minmax(0, 1fr)', overflow: 'hidden',
       pt: 'env(safe-area-inset-top)', pb: 'env(safe-area-inset-bottom)',
       pl: 'env(safe-area-inset-left)', pr: 'env(safe-area-inset-right)' }}>
@@ -257,7 +263,7 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
         <WorkspaceBoundary key={pack.id}>
           {route === 'network' && !deferred && <Network {...workspace} />}
           {route === 'signals' && !deferred && <Signals {...workspace} />}
-          {route === 'bodies' && <Bodies pack={pack} />}
+          {route === 'bodies' && <Bodies pack={pack} store={store} />}
           {route === 'timeline' && <Timeline suffix={suffix} />}
           {!route && <Typography sx={{ p: 2 }}>Workspace not found.</Typography>}
         </WorkspaceBoundary>
@@ -298,5 +304,9 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
         </DialogActions>
       </Dialog>}
     </Box>
+    {inspection && !previewing && <WorkspaceBoundary onReturn={bodies.close}>
+      <Bodies pack={pack} store={store} />
+    </WorkspaceBoundary>}
+    </BodyNavigationContext.Provider>
   )
 }

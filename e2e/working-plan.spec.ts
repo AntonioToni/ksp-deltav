@@ -144,7 +144,7 @@ test('loads incomplete calendar and numeric drafts, ordered relays, signed UT an
   await expect(page).toHaveURL(/\/signals$/)
   const nav = page.getByRole('navigation', { name: 'Workspaces' })
   await nav.getByRole('link', { name: 'Bodies' }).click()
-  await expect(page.getByRole('heading', { name: 'Body data' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Body library' })).toBeVisible()
   await nav.getByRole('link', { name: 'Signals' }).click()
   await page.getByRole('tab', { name: 'Enter date', exact: true }).press('Enter')
   await expect(page.getByLabel('In-game day', { exact: true })).toHaveValue('')

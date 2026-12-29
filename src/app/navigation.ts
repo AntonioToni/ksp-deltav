@@ -23,7 +23,8 @@ export function useNavigation() {
   const url = new URL(useSyncExternalStore(subscribe, snapshot))
   const route = resolveRoute(url.pathname)
   // Never duplicate a shared plan (including one still being saved) on a new entry.
-  const suffix = url.search + (url.hash.startsWith(planPrefix) ? '' : url.hash)
+  const bodyLink = route === 'bodies' && url.hash.startsWith('#body=')
+  const suffix = url.search + (bodyLink || url.hash.startsWith(planPrefix) ? '' : url.hash)
   useLayoutEffect(() => {
     if (route) syncPlannerMetadata(document, route, deployment.isPreview)
   }, [route])

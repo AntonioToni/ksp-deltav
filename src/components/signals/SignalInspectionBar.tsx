@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useId, useState } from 'react'
 import { Box, Button, MenuItem, Slider, Stack, Tab, Tabs, TextField, Typography } from '@mui/material'
 import type { OrbitalSweepInterval } from '../../types/orbital'
+import { useBodyContextOpen } from '../../app/bodyNavigation'
 import { gameDateToUT, parseCalendarDateDraft, utToGameDate, type CalendarDateDraft, type CalendarKind } from '../../utils/gameTime'
 import { signalAction, signalField, signalResultSurface, signalType } from '../signalsStyles'
 import type { SignalWindowPreset } from './signalDateWindow'
@@ -91,7 +92,8 @@ export default function SignalInspectionBar({ parameter, interval, inspect, cale
   const { start, end } = interval
   const available = ready && Number.isFinite(parameter) && end > start
   const step = Math.max(1, Math.ceil((end - start) / 120))
-  const canPlay = tab === 'timeline' && active && available && parameter >= start && parameter < end
+  const inspectingBody = useBodyContextOpen()
+  const canPlay = tab === 'timeline' && active && !inspectingBody && available && parameter >= start && parameter < end
   const playing = canPlay && playingSession === session
   const tick = useEffectEvent((next: number, startedSession: string) => {
     if (!playing || startedSession !== session) return

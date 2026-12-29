@@ -96,7 +96,7 @@ test('mobile results replace the dock and restore its previous state', async ({ 
   expect(await working(page)).toEqual(before)
   await activate('Show breakdown')
   await nav.getByRole('link', { name: 'Bodies' }).click()
-  await expect(page.getByRole('combobox', { name: 'Celestial body' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Body library' })).toBeVisible()
   await expect(results(page)).toHaveCount(0)
   await page.goBack()
   await expect(results(page)).toBeHidden()
