@@ -23,7 +23,7 @@ type Host = 'signals' | 'mission' | 'network'
 export interface BodyTarget {
   host: Host
   id: string
-  trigger: HTMLElement
+  trigger: WeakRef<HTMLElement>
   button: string
 }
 
@@ -39,7 +39,7 @@ const current = () => resolveRoute(location.pathname)
 const marker = () => history.state?.kspBodyView
 
 // Owned by one shell, store session and exact pack object. History gets only
-// an opaque key. In particular no query, plan data or DOM node is serialized.
+// opaque keys and a bounded distance. In particular no query, plan data or DOM node is serialized.
 export function createBodyNavigation(pack: PlanetPack, store: PlanningStore, session: number) {
   const entries = new Map<string, Entry>()
   const listeners = new Set<() => void>()
@@ -47,7 +47,8 @@ export function createBodyNavigation(pack: PlanetPack, store: PlanningStore, ses
   let entry = empty
   let restore = 0
   let snapshot = { ...entry, restore }
-  let traversing = false
+  let pending: ReturnType<typeof setTimeout> | undefined
+  let predecessor: string | undefined = history.state?.kspBodyPrevious
   let focusFrame = 0
   let key: string | undefined
   let offset = history.state?.kspBodyOffset ?? 0
@@ -61,11 +62,15 @@ export function createBodyNavigation(pack: PlanetPack, store: PlanningStore, ses
   }
 
   function write(next: Entry, push = false) {
-    if (traversing || store.getSession() !== session) return
+    if (pending !== undefined || store.getSession() !== session) return
     if (!key || push) {
       key = crypto.getRandomValues(new Uint32Array(4)).join('-')
-      offset = next.depth
-      const state = { ...history.state, kspBodyView: key, kspBodyOffset: offset }
+      // Reinitializing after reload must retain the previous marker and distance.
+      if (push) {
+        predecessor = marker()
+        offset = next.depth
+      }
+      const state = { ...history.state, kspBodyView: key, kspBodyPrevious: predecessor, kspBodyOffset: offset }
       if (push) {
         delete state.kspReceipt
         const hash = location.hash
@@ -80,25 +85,54 @@ export function createBodyNavigation(pack: PlanetPack, store: PlanningStore, ses
     publish()
   }
 
+  function cancelTraversal() {
+    clearTimeout(pending)
+    pending = undefined
+  }
+
+  function go(steps: number, interrupted: () => void) {
+    // history.length includes Forward entries. Going past a pruned entry can
+    // silently do nothing, with no popstate to release the modal or its guard.
+    const from = marker()
+    function recover() {
+      cancelTraversal()
+      if (store.getSession() === session && marker() === from) interrupted()
+    }
+    if (steps >= history.length) return recover()
+    pending = setTimeout(recover, 1000)
+    try {
+      history.go(-steps)
+    } catch {
+      recover()
+    }
+  }
+
+  function visibleTrigger(target: BodyTarget) {
+    const button = target.trigger.deref()
+    return button?.isConnected && button.dataset.bodyInfoId === target.id && button.getClientRects().length
+      ? button : undefined
+  }
+
   function navigate() {
-    traversing = false
+    cancelTraversal()
     const route = current()
     const previous = entry.target
     const saved = entries.get(marker())
     const step = history.state?.kspBodyOffset
     // Reload or a session change can expire a whole same-URL excursion.
     // On backward traversal skip its remaining dead steps in one go.
-    if (!saved && marker() && Number.isInteger(step) && step > 0 && step < offset
-      && step <= limit && step < history.length) {
+    if (!saved && marker() && marker() === predecessor && Number.isInteger(step)
+      && step > 0 && step === offset - 1 && step < limit) {
       offset = 0
-      traversing = true
-      history.go(-step)
+      go(step, navigate)
       return
     }
     offset = step ?? 0
-    // Never resurrect a detached workspace or a trigger from a previous mount.
-    const valid = saved?.target ? saved.target.host === route && saved.target.trigger.isConnected
-      && saved.target.trigger.dataset.bodyInfoId === saved.target.id
+    predecessor = history.state?.kspBodyPrevious
+    // A compact layout can hide a mounted control. Keep an active reader
+    // usable, but never reopen a closed one on a different or hidden opener.
+    const valid = saved?.target
+      ? saved.target.host === route && (saved.target === previous || visibleTrigger(saved.target))
       : saved && route === 'bodies'
     key = valid ? marker() : undefined
     entry = valid && saved ? saved : empty
@@ -109,28 +143,34 @@ export function createBodyNavigation(pack: PlanetPack, store: PlanningStore, ses
     if (previous && !entry.target && route === previous.host) {
       focusFrame = requestAnimationFrame(() => {
         if (entry.target || current() !== previous.host) return
-        const button = previous.trigger
-        const fallback = document.querySelector<HTMLElement>('nav [aria-current="page"], #map-plans')
-        if (button.isConnected && button.getClientRects().length && button.dataset.bodyInfoId === previous.id) button.focus({ preventScroll: true })
-        else fallback?.focus({ preventScroll: true })
+        const button = visibleTrigger(previous) ?? document.querySelector<HTMLElement>('nav [aria-current="page"]')
+        button?.focus({ preventScroll: true })
       })
     }
     for (const [id, item] of entries) {
-      if (item.target && item.target.host !== route) entries.delete(id)
+      if (item.target && (item.target.host !== route || (!valid && item.target === saved?.target))) entries.delete(id)
     }
   }
 
   function traverse(steps: number) {
-    if (traversing || key !== marker()) return
-    if (steps >= history.length) {
-      // A browser can prune early entries. Keep the current host usable.
-      if (key) entries.delete(key)
-      history.replaceState({ ...history.state, kspBodyView: undefined, kspBodyOffset: undefined }, '')
+    if (pending !== undefined || key !== marker() || store.getSession() !== session) return
+    go(steps, () => {
+      if (entry.openedList && steps === 1 && entry.view) {
+        restore++
+        write({ ...entry, openedList: false, view: { ...entry.view, pane: 'reader', focus: 'find' } })
+        return
+      }
+      for (const [id, item] of entries) {
+        if (item.target === entry.target) entries.delete(id)
+      }
+      try {
+        history.replaceState({ ...history.state, kspBodyView: undefined, kspBodyOffset: undefined, kspBodyPrevious: undefined }, '')
+      } catch {
+        // A browser refusing traversal can also deny writes. Release the host
+        // even if we cannot remove its expired marker.
+      }
       navigate()
-      return
-    }
-    traversing = true
-    history.go(-steps)
+    })
   }
 
   return {
@@ -145,6 +185,7 @@ export function createBodyNavigation(pack: PlanetPack, store: PlanningStore, ses
       window.addEventListener('popstate', navigate)
       window.addEventListener('ksp:navigate', navigate)
       return () => {
+        cancelTraversal()
         cancelAnimationFrame(focusFrame)
         window.removeEventListener('popstate', navigate)
         window.removeEventListener('ksp:navigate', navigate)
@@ -166,7 +207,7 @@ export function createBodyNavigation(pack: PlanetPack, store: PlanningStore, ses
     open(id: string, trigger: HTMLElement, button: string) {
       const host = current()
       if (entry.target || (host !== 'signals' && host !== 'network' && host !== 'mission')) return
-      write({ ...empty, target: { host, id, trigger, button }, depth: 1 }, true)
+      write({ ...empty, target: { host, id, trigger: new WeakRef(trigger), button }, depth: 1 }, true)
     },
     full(view: BodyView) {
       if (!entry.target || entry.view || key !== marker()) return

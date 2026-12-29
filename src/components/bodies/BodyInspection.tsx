@@ -21,7 +21,7 @@ interface Props {
 
 // Anchor to the trigger, prefer space outside the plotted path and keep
 // the entire surface inside the visual viewport even after browser zoom.
-function usePlacement(trigger: HTMLElement, full: boolean, sheet: boolean) {
+function usePlacement(trigger: HTMLElement | undefined, full: boolean, sheet: boolean) {
   // The dialog portal attaches after its owner mounts. Bind viewport
   // observers to the actual paper and release them when its ref detaches.
   return useCallback((paper: HTMLDivElement | null) => {
@@ -35,8 +35,8 @@ function usePlacement(trigger: HTMLElement, full: boolean, sheet: boolean) {
       const w = viewport?.width ?? window.innerWidth
       const h = viewport?.height ?? window.innerHeight
       const gap = 12
-      const panel = sheet || full
-      const rect = trigger.getBoundingClientRect()
+      const panel = sheet || full || !trigger
+      const rect = trigger?.getBoundingClientRect() ?? { right: 0, top: 0, bottom: 0 }
       const right = x + w - rect.right - gap * 2
       const beside = right >= 292
       element.style.width = (panel ? w : Math.min(beside ? right : w - gap * 2, 370)) + 'px'
@@ -51,7 +51,7 @@ function usePlacement(trigger: HTMLElement, full: boolean, sheet: boolean) {
       element.style.left = (panel ? x : Math.max(x + gap, Math.min(left, x + w - width - gap))) + 'px'
     }
     const observer = new ResizeObserver(position)
-    observer.observe(trigger)
+    if (trigger) observer.observe(trigger)
     observer.observe(paper)
     const frame = requestAnimationFrame(position)
     position()
@@ -71,7 +71,7 @@ function usePlacement(trigger: HTMLElement, full: boolean, sheet: boolean) {
 export default function BodyInspection({ target, children, pack, record, full, close }: Props) {
   const sheet = useMediaQuery(compactWorkspace + ', (pointer: coarse), (max-height: 500px)')
   const expanded = !!children
-  const paper = usePlacement(target.trigger, expanded, sheet)
+  const paper = usePlacement(target.trigger.deref(), expanded, sheet)
   const title = record ? 'Body information for ' + record.body.name : 'Body unavailable'
   return <Dialog open disableRestoreFocus transitionDuration={0} maxWidth={false}
     onClose={close}
