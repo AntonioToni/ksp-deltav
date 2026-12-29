@@ -30,12 +30,12 @@ import CommNetBodySelect from './CommNetBodySelect'
 import { getRadioProfile, radioProfileOptions, type RadioProfileId } from '../data/radioProfiles'
 import { getKerbalismRadioProfileId } from '../data/kerbalism'
 import { calculateAntennaArray } from '../utils/antennaArray'
-import { calculateOrbitalSignal, sampleDatedDirect, sampleOrbitalSignals, signalPathPeriods, supportsIndependentOrbitalPositions } from '../utils/orbitalSignals'
+import { calculateOrbitalSignal, sampleDatedDirect, sampleOrbitalSignals, sampleOrbitalSignalsWork, signalPathPeriods, supportsIndependentOrbitalPositions } from '../utils/orbitalSignals'
 import { applyOrbitalOverrides } from '../utils/orbitalOverrides'
 import { EARTH_DAY_SECONDS, KERBIN_DAY_SECONDS, utToGameDate } from '../utils/gameTime'
 import { alignmentBinDegrees, sampledAlignment } from '../utils/signalAlignmentBins'
 import { normalizeDegrees, trueAnomalyAtUT } from '../utils/orbitalGeometry'
-import type { OrbitalBody, OrbitalSignalInput, OrbitalSignalResult, OrbitalSignalSample } from '../types/orbital'
+import type { OrbitalBody, OrbitalSignalInput, OrbitalSignalResult, OrbitalSignalSample, OrbitalSignalSweepResult } from '../types/orbital'
 import { resolveSignalEndpointPower } from '../utils/signalEndpoint'
 import { calculateKerbalismBitrate, resolveKerbalismBaseRate } from '../utils/kerbalismBitrate'
 import { formatScienceRateBitsPerSecond } from '../utils/formatScienceRate'
@@ -294,34 +294,8 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
   // Moving B or navigating the graph changes the selected marker without
   // rebuilding the sweep. Moving A changes the sweep's reference position.
   const showSimulation = active && (workspace || advanced && simulate) && !manualLink && !hasRelays
-  const legacySweep = useMemo(() => showSimulation && !workspace ? sampleOrbitalSignals(sweepInput) : null, [sweepInput, showSimulation, workspace])
-  const [workspaceSweep, setWorkspaceSweep] = useState<{ input: OrbitalSignalInput; result: ReturnType<typeof sampleOrbitalSignals> }>()
-  const stellarIds = useMemo(() => new Set(catalog.bodies.filter(body => body.kind === 'star' || body.kind === 'black-hole').map(body => body.id)), [catalog.bodies])
-  const scheduleSweep = !!workspace && showSimulation
-  useEffect(() => {
-    if (!scheduleSweep) return
-    if (sweepInput.positionMode === 'date') return scheduleOrbitalSampling(sampleDatedDirect(sweepInput, stellarIds),
-      result => setWorkspaceSweep({ input: sweepInput, result }))
-    function* sweepWork() {
-      yield
-      return sampleOrbitalSignals(sweepInput)
-    }
-    return scheduleOrbitalSampling(sweepWork(), result => setWorkspaceSweep({ input: sweepInput, result }))
-  }, [scheduleSweep, sweepInput, stellarIds])
-  const sweepResult = workspace ? (workspaceSweep?.input === sweepInput ? workspaceSweep.result : null) : legacySweep
   const calculated = useMemo(() => showSimulation || manualLink && !hasRelays ? calculateOrbitalSignal(input) : null,
     [showSimulation, manualLink, hasRelays, input])
-  const radioCheck = calculateOrbitalSignal({ ...input, geometry: 'manual-distance', distanceM: 0 })
-  const circularEnvelope = geometry === 'reference' || geometry === 'manual'
-  const envelopeInputs = useMemo(() => manualLink || hasRelays ? null : [bodies, selectedAId, selectedBId, circularEnvelope] as const,
-    [bodies, selectedAId, selectedBId, circularEnvelope, manualLink, hasRelays])
-  const [envelopeResult, setEnvelopeResult] = useState<{ inputs: typeof envelopeInputs; value: OrbitalEnvelope } | null>(null)
-  useEffect(() => {
-    if (!active || !envelopeInputs) return
-    return scheduleOrbitalEnvelope([...envelopeInputs], value => setEnvelopeResult({ inputs: envelopeInputs, value }))
-  }, [active, envelopeInputs])
-  const envelope = envelopeResult?.inputs === envelopeInputs ? envelopeResult?.value ?? null : null
-  const sweep = sweepResult?.status === 'success' && calculated?.status === 'success' ? { ...sweepResult, current: calculated } : null
   const manualErrors = geometry === 'manual' ? [
     ...([[manual.a, 'Orbit radius A', 1e7], [manual.b, 'Orbit radius B', 1e7], [manual.center, 'Central body radius', 1e9]] as const)
       .filter(([value, , maximum]) => !Number.isFinite(numeric(value)) || numeric(value) <= 0 || numeric(value) > maximum)
@@ -334,6 +308,39 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
     ? ['This universal time is outside the supported calendar years (1–9,999). Enter a valid in-game date or UT.'] : []
   const result: OrbitalSignalResult | null = geometryErrors.length || showSimulation && calendarErrors.length ? { status: 'invalid', errors: [...geometryErrors, ...calendarErrors] } : calculated
   const success = result?.status === 'success' ? result : null
+  const legacyDate = !workspace && sweepInput.positionMode === 'date'
+  const legacyPhase = useMemo(() => showSimulation && !workspace && !legacyDate ? sampleOrbitalSignals(sweepInput) : null,
+    [sweepInput, showSimulation, workspace, legacyDate])
+  const [sampled, setSampled] = useState<{ input: OrbitalSignalInput; result: OrbitalSignalSweepResult }>()
+  const stellarIds = useMemo(() => new Set(catalog.bodies.filter(body => body.kind === 'star' || body.kind === 'black-hole').map(body => body.id)), [catalog.bodies])
+  // Legacy dates use the original extrema and occultation proof. Keep the
+  // selected point synchronous. A partial edit cancels work even though the
+  // last valid windowUT stays in the draft for later navigation.
+  const scheduleSweep = showSimulation && (!!workspace || legacyDate && !calendarDraft
+    && !!success && !!utToGameDate(selectedUT, calendar))
+  useEffect(() => {
+    if (!scheduleSweep) return
+    const publish = (result: OrbitalSignalSweepResult) => setSampled({ input: sweepInput, result })
+    if (legacyDate) return scheduleOrbitalSampling(sampleOrbitalSignalsWork(sweepInput), publish)
+    if (sweepInput.positionMode === 'date') return scheduleOrbitalSampling(sampleDatedDirect(sweepInput, stellarIds), publish)
+    function* sweepWork() {
+      yield
+      return sampleOrbitalSignals(sweepInput)
+    }
+    return scheduleOrbitalSampling(sweepWork(), publish)
+  }, [scheduleSweep, legacyDate, sweepInput, stellarIds])
+  const sweepResult = scheduleSweep && sampled?.input === sweepInput ? sampled.result : legacyPhase
+  const radioCheck = calculateOrbitalSignal({ ...input, geometry: 'manual-distance', distanceM: 0 })
+  const circularEnvelope = geometry === 'reference' || geometry === 'manual'
+  const envelopeInputs = useMemo(() => manualLink || hasRelays ? null : [bodies, selectedAId, selectedBId, circularEnvelope] as const,
+    [bodies, selectedAId, selectedBId, circularEnvelope, manualLink, hasRelays])
+  const [envelopeResult, setEnvelopeResult] = useState<{ inputs: typeof envelopeInputs; value: OrbitalEnvelope } | null>(null)
+  useEffect(() => {
+    if (!active || !envelopeInputs) return
+    return scheduleOrbitalEnvelope([...envelopeInputs], value => setEnvelopeResult({ inputs: envelopeInputs, value }))
+  }, [active, envelopeInputs])
+  const envelope = envelopeResult?.inputs === envelopeInputs ? envelopeResult?.value ?? null : null
+  const sweep = sweepResult?.status === 'success' && calculated?.status === 'success' ? { ...sweepResult, current: calculated } : null
   const center = catalog.bodies.find(body => body.id === success?.centerId)
   const senderDraft = receivingEndpoint === 'a' ? bDraft : aDraft
   const senderBaseRate = radio.kerbalism ? resolveKerbalismBaseRate(senderDraft, radio.vesselAntennas, numeric(senderDraft.customRate)) : null
@@ -1052,6 +1059,8 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
       </Box>
     </Box>
   const directPlot = <>
+    {legacyDate && scheduleSweep && !sweepResult &&
+      <Typography role="status" sx={signalType.caption}>Calculating graph, closest and farthest positions…</Typography>}
     {success && success.fallbackReasons.length > 0 && <Alert severity="info" data-testid="signal-geometry-notice" sx={{ fontSize: 12, '& .MuiAlert-message': { minWidth: 0 } }}>Circular approximation: {success.fallbackReasons.join(' ')}</Alert>}
     {success && sweepResult?.status === 'invalid' && <Alert severity="info" data-testid="signal-sweep-notice" sx={{ fontSize: 12, '& .MuiAlert-message': { minWidth: 0 } }}>Graph unavailable: {sweepResult.errors[0]} The selected-position result above is still calculated.</Alert>}
     {reference && [...new Set([...(orbitA?.limitations ?? []), ...(orbitB?.limitations ?? [])])].map(note => <Typography key={note} sx={{ fontSize: 12, lineHeight: 1.4, color: 'text.secondary' }}>{note}</Typography>)}
