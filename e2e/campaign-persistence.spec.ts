@@ -367,7 +367,7 @@ test('isolates preview and planning storage, tombstones, named saves, isolated o
   expect(await accessWorkingRecord(page, undefined, undefined, 'current:orbits-v2')).toEqual(orbital)
 })
 
-test('normal startup, empty Timeline and frozen plan navigation never open campaign storage', async ({ page }) => {
+test('first use and frozen plan navigation leave an absent campaign database untouched', async ({ page }) => {
   await page.addInitScript(() => {
     const open = IDBFactory.prototype.open
     IDBFactory.prototype.open = function (name, ...args) {
@@ -376,7 +376,7 @@ test('normal startup, empty Timeline and frozen plan navigation never open campa
     }
   })
   await page.goto('/timeline')
-  await expect(page.getByText(/Campaigns and event scheduling are not available yet/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'New campaign' })).toBeVisible()
   await page.getByRole('link', { name: 'Open Mission' }).click()
   await expect(page.getByRole('button', { name: 'Plans', exact: true })).toBeVisible()
   await page.goto('/timeline' + frozen.gz)
