@@ -32,7 +32,7 @@ it('rejects invalid fixtures before opening storage', async () => {
   const event = mission.events[0]
   for (const bad of [
     '', '{', '[]', JSON.stringify(plan), text.replace('"utS": 0', '"utS": 1e500'),
-    ...['__proto__', 'prototype', 'constructor'].map(key => text.replace('{', '{"' + key + '":{},')),
+    ...['__proto__', 'prototype', 'constructor'].map(key => JSON.stringify({ ...document, [key]: {} })),
     ...[{ id: event.id }, { createdAt: -1 }, { missions: [mission, mission] },
       { missions: [{ ...mission, campaignId: crypto.randomUUID() }] },
       { missions: [{ ...mission, events: [{ ...event, missionId: crypto.randomUUID() }] }] },
