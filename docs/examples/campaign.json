@@ -1,0 +1,196 @@
+{
+  "kind": "ksp-deltav-campaign",
+  "version": 1,
+  "campaign": {
+    "id": "a8290695-374f-4b47-aa13-27d99fa0a729",
+    "revision": "818acddc-4441-4bf0-9931-0835e3c67259",
+    "name": "Station programme",
+    "system": {
+      "calendar": "kerbin",
+      "requirements": {
+        "version": 1,
+        "identity": {
+          "kind": "built-in",
+          "packId": "stock",
+          "planningFingerprint": "planet-pack-v1:sha256:628e2fec849a81d4018a8325675d70d263fcf684cd364c62ca061357e31cfdfd",
+          "referenceFingerprint": "planet-references-v1:sha256:df8e5f9b279bd0b2ac1ad8fab876c30a9fe10f29936b8bf636f9a8382de5e12d"
+        },
+        "bodies": [
+          {
+            "id": "stock:kerbol",
+            "parentId": null,
+            "kind": "star",
+            "hasSurface": false,
+            "hasAtmosphere": false,
+            "atmosphericBraking": false
+          },
+          {
+            "id": "stock:moho",
+            "parentId": "stock:kerbol",
+            "kind": "planet",
+            "hasSurface": true,
+            "hasAtmosphere": false,
+            "atmosphericBraking": false
+          },
+          {
+            "id": "stock:eve",
+            "parentId": "stock:kerbol",
+            "kind": "planet",
+            "hasSurface": true,
+            "hasAtmosphere": true,
+            "atmosphericBraking": true
+          },
+          {
+            "id": "stock:gilly",
+            "parentId": "stock:eve",
+            "kind": "moon",
+            "hasSurface": true,
+            "hasAtmosphere": false,
+            "atmosphericBraking": false
+          },
+          {
+            "id": "stock:kerbin",
+            "parentId": "stock:kerbol",
+            "kind": "planet",
+            "hasSurface": true,
+            "hasAtmosphere": true,
+            "atmosphericBraking": true
+          },
+          {
+            "id": "stock:mun",
+            "parentId": "stock:kerbin",
+            "kind": "moon",
+            "hasSurface": true,
+            "hasAtmosphere": false,
+            "atmosphericBraking": false
+          },
+          {
+            "id": "stock:minmus",
+            "parentId": "stock:kerbin",
+            "kind": "moon",
+            "hasSurface": true,
+            "hasAtmosphere": false,
+            "atmosphericBraking": false
+          },
+          {
+            "id": "stock:duna",
+            "parentId": "stock:kerbol",
+            "kind": "planet",
+            "hasSurface": true,
+            "hasAtmosphere": true,
+            "atmosphericBraking": true
+          },
+          {
+            "id": "stock:ike",
+            "parentId": "stock:duna",
+            "kind": "moon",
+            "hasSurface": true,
+            "hasAtmosphere": false,
+            "atmosphericBraking": false
+          },
+          {
+            "id": "stock:dres",
+            "parentId": "stock:kerbol",
+            "kind": "planet",
+            "hasSurface": true,
+            "hasAtmosphere": false,
+            "atmosphericBraking": false
+          },
+          {
+            "id": "stock:jool",
+            "parentId": "stock:kerbol",
+            "kind": "planet",
+            "hasSurface": false,
+            "hasAtmosphere": true,
+            "atmosphericBraking": true
+          },
+          {
+            "id": "stock:laythe",
+            "parentId": "stock:jool",
+            "kind": "moon",
+            "hasSurface": true,
+            "hasAtmosphere": true,
+            "atmosphericBraking": true
+          },
+          {
+            "id": "stock:vall",
+            "parentId": "stock:jool",
+            "kind": "moon",
+            "hasSurface": true,
+            "hasAtmosphere": false,
+            "atmosphericBraking": false
+          },
+          {
+            "id": "stock:tylo",
+            "parentId": "stock:jool",
+            "kind": "moon",
+            "hasSurface": true,
+            "hasAtmosphere": false,
+            "atmosphericBraking": false
+          },
+          {
+            "id": "stock:bop",
+            "parentId": "stock:jool",
+            "kind": "moon",
+            "hasSurface": true,
+            "hasAtmosphere": false,
+            "atmosphericBraking": false
+          },
+          {
+            "id": "stock:pol",
+            "parentId": "stock:jool",
+            "kind": "moon",
+            "hasSurface": true,
+            "hasAtmosphere": false,
+            "atmosphericBraking": false
+          },
+          {
+            "id": "stock:eeloo",
+            "parentId": "stock:kerbol",
+            "kind": "planet",
+            "hasSurface": true,
+            "hasAtmosphere": false,
+            "atmosphericBraking": false
+          }
+        ]
+      }
+    },
+    "createdAt": 1700000000000,
+    "updatedAt": 1700000000001,
+    "missions": [
+      {
+        "id": "00d787ad-832a-4fc4-b49f-3b741a143cd9",
+        "revision": "3f744d2e-8232-4fff-a28a-494a1f807b5c",
+        "title": "Crew rotation",
+        "events": [
+          {
+            "status": "planned",
+            "priority": "normal",
+            "intervention": true,
+            "provenance": {
+              "kind": "manual"
+            },
+            "notes": "",
+            "title": "Depart",
+            "utS": 0,
+            "durationS": 0,
+            "id": "ec83d7f6-1955-4a69-bac9-381b1b65d51f",
+            "revision": "ceb70e38-8023-448f-97ec-c0efe5f726b1"
+          },
+          {
+            "status": "planned",
+            "priority": "normal",
+            "intervention": false,
+            "provenance": {
+              "kind": "manual"
+            },
+            "notes": "Choose a window",
+            "title": "Return",
+            "id": "6be3e813-bb6f-4695-ba89-b80c5eb17a62",
+            "revision": "95ce700d-05db-4e15-9032-61002e18ee1d"
+          }
+        ]
+      }
+    ]
+  }
+}
