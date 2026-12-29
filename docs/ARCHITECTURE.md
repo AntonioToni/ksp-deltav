@@ -556,6 +556,13 @@ saving. The session reference, preparation, filters, inspected time and
 selection stay outside both databases. Only validated layout choices go
 into deployment-scoped preferences.
 
+A page-local map holds only applied reference UT and preparation per
+campaign ID, calendar and local write token. Confirmed edits carry those
+settings forward. A fresh generation from another tab can represent an
+identical restore, so the session does not transfer them blindly. Working
+plan replacement leaves an active Timeline mounted. A declined history
+traversal returns to the original entry by signed distance.
+
 The scheduling index compares unrounded UT seconds for planned and active
 interventions. Durations use half-open intervals. Zero means a point and
 an unknown end only guarantees the start. Preparation extends backwards.

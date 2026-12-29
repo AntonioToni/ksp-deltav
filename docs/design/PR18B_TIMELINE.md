@@ -1,5 +1,340 @@
 # PR 18B · Mission Timeline
 
+## PR #134 refinement
+
+[Phone Agenda](../assets/timeline/refinement/phone-agenda.png) · [Add](../assets/timeline/refinement/phone-add.png) · [Laptop](../assets/timeline/refinement/timeline-1280.png) · [Agenda](../assets/timeline/refinement/agenda-1280.png) · [Chart menu](../assets/timeline/refinement/menu.png) · [Prefilled event](../assets/timeline/refinement/prefilled.png)
+
+The starting branch was `c5cb68d1b11faf9dab234e76f07334a20cb04624` on
+`50e5e5342321dc9654a2e421b20e43d3ea60a297`. The app matched the earlier
+tested `7d875d3`. The original implementation review follows this section.
+
+### Walkthrough
+
+1. Open a populated campaign. On wide screens use **+ Mission** beside
+   **+ Event**. On compact screens open **+ Add**. The first mission
+   still has a direct action. Add a mission with only Y1 D250 and Y2 D10
+   in its span. Each time is independently editable. The stored bounds
+   are 5,378,400 and 9,396,000 Kerbin UT seconds.
+2. Fit a one-hour Relay span starting at Y1 D234 midnight. Right-click a
+   third of the way along the lane. The guide and menu propose 00:20.
+   **Add event here** fills the mission and date. Cancel to leave the
+   window and record alone. **Zoom in here** keeps the clicked fraction.
+3. Shift+F10 or the context key opens the same menu from the roving
+   keyboard stop. On touch, inspect a ruler tick and use **Add at this
+   time**. Check the owner. A long press is unnecessary. The pointer
+   proposal uses the nearest visible minute, or whole second at five to
+   ten minutes. Existing events keep their exact times.
+4. Set five minutes of preparation without a date. An intervention at
+   00:20 needs attention from 00:15. Switch campaigns and return.
+   **Unset clock** keeps preparation. Cancel drops only pending dialog
+   changes. A new tab or reload starts fresh.
+
+### What changed and how to verify it
+
+The report supplied descriptions of the laptop captures. These pairs are
+fresh local production renders using synthetic data, with classic scrollbars.
+The reviewed build could not retain the five-minute buffer on re-entry.
+
+| 1280 × 720 | Reviewed | Revised |
+| --- | --- | --- |
+| Second mission | [Toolbar](../assets/timeline/refinement/before-toolbar.png) | [Toolbar](../assets/timeline/refinement/toolbar.png) |
+| Paired span | [Empty times](../assets/timeline/refinement/before-span.png) | [Midnight](../assets/timeline/refinement/span.png) |
+| Scheduled event | [Time required](../assets/timeline/refinement/before-event.png) | [Date alone](../assets/timeline/refinement/event.png) |
+| Preparation only | [Before](../assets/timeline/refinement/before-prep.png) | [Session scope](../assets/timeline/refinement/prep.png) |
+| Expanded fields | [Horizontal scroll](../assets/timeline/refinement/before-fields.png) | [Equal gutters](../assets/timeline/refinement/fields.png) |
+| Custom zoom | [Truncated](../assets/timeline/refinement/before-custom.png) | [Compact](../assets/timeline/refinement/custom.png) |
+
+**Draft safety.** The original two-page browser probe loaded a changed
+Mission working plan through the actual notice. The parent replacement
+key unmounted the campaign, losing title, notes and fractional start.
+The shell now keeps its key if a replacement publishes on Timeline,
+including asynchronous recovery. Dialogs remain keyed to the replacement.
+Other workspaces keep their reset. No dirty campaign fields are written
+to the working plan or stashed in persistent storage. The
+[navigation tests](../../e2e/timeline-navigation.spec.ts) compare the
+raw committed slot before and after the notice, then explicitly save a
+valid edit or cancel an incomplete edit.
+
+**Traversal.** In the original browser probe a declined Back shortened
+history from five entries to four and removed Signals from Forward.
+The guard now restores the original entry using the signed difference
+in Navigation API indices. The fallback tracks app-created route entries
+and the existing Bodies offset. It cannot index arbitrary third-party
+history entries in older browsers. Repeated declines, Forward, two-step
+traversal, unrelated state, query and fragment, modified clicks and
+declined unload are covered separately.
+
+**Clock ownership.** A page-local map stores applied settings by full
+campaign ID with the calendar and repository token. Confirmed edits in
+this workspace carry them to the new token. Deletion forgets them. The
+same backup restored later has a different token. An unseen external
+generation is also treated as fresh because it cannot be distinguished
+reliably from a restore. The conservative reset may require reapplying a
+clock after loading another tab's record. Pending text never enters the
+map. Invalid preparation on re-entry is reset with an explanation.
+No new database, persistent preference, URL or backup field is involved.
+
+**Precision.** A starting module probe returned an overlap from
+885600.6 to 885600.6000000001 and chose A at B's start. The
+[decimal helper](../../src/timeline/precision.ts) uses the shortest
+decimal spelling of each stored JSON number. Whole seconds use exact
+integer operations. For fractional schedules the comparison index uses
+a common decimal denominator of 10³²⁴, sufficient even for 5e−324.
+An integer comparison happens before conversion of the result back to
+seconds. There is no proximity tolerance. A positive width is carried
+separately when two endpoints round to the same representable UT.
+No conversion can recover digits already lost in a stored Number.
+The [oracle tests](../../src/timeline/schedule.test.ts) compare against
+independent small schedules and retain the 1,999,000-pair burst.
+
+The corrected example has no contact, summary or shared band and B is
+next at 00:00:00.6. Known nonzero contacts below a millisecond display
+as **&lt;0.001 s**. Exact input and conflict details keep seconds. Relative
+labels use at most millisecond precision. Rulers and range labels omit
+fractional noise. A one-day window starting at 5,017,468.095369393
+renders **Y1 D233 · 01:44 – Y1 D234 · 01:44** without moving the camera.
+Thirty and ninety days count elapsed campaign days. The shared calendar
+parser still rejects incomplete input. Signals hints now explain optional
+seconds and its defaults and UT calculations are unchanged.
+
+**Interaction.** A module probe placed a new 03:00 event outside both a
+five- and ten-minute window. Save now keeps an already-visible time or
+moves the start one third of the current span before the event, clamped
+to calendar bounds. The chart reveals the owning row. A filtered save
+offers an explicit reveal. A real four-minute bar on the reviewed plot
+ignored clicks 120 and 230 seconds into the burn. Both now open details.
+Overlapping targets use a chooser. Geometry is read for an activation,
+not repeatedly for pointer motion. The previous Collapse action reopened
+the same details. The corrected cue closes them and restores focus.
+Deletion previously only named the event, owner and campaign. Review
+now includes precise time or unscheduled status, stored position and
+an ID suffix. Only the original stable ID and revision can be deleted.
+
+### Form audit
+
+The reviewed 1280 × 720 results panel measured 332 px inside its border.
+With a vertical scrollbar the scroll area had a 317 px client width
+and 323 px scroll width. The first oversized child was the Status select
+inside the expanded disclosure. Its 285 px content width plus padding
+and borders occupied 307 px. The other selects and textareas behaved
+the same. The collapsed editor did not have this mismatch. The fix sets
+border-box sizing directly on the native controls, permits shrinking
+and limits textarea resize to the vertical axis. The revised 285 px
+controls leave 16 px on each side. The final message ended 14 px above
+the sticky commands at full scroll. The reported footer overlap was not
+reproduced at the bottom of that viewport. No overflow masking or panel
+widening was needed.
+
+| Area | Representative rendered shells and disposition |
+| --- | --- |
+| Mission | Landing & Capture fields and notches measure 12 px. Origin and destination buttons use 15 px, the disabled Swap button 50%. |
+| Network & Deployment | Orbit altitude with units, body, antenna, relay count and Advanced radio/clearance settings have 12 px outlined roots and notches. |
+| Signals | Basic and Advanced in Path and System show 12 px outlined roots and notches on the body, antenna and orbit fields. Calendar outlines also measure 12 px with invalid Kerbin input. |
+| Timeline | The reviewed outer fieldsets had 0 px radius and native inputs 9 px. Both fieldsets, text inputs, standalone selects and textareas now use the scoped 12 px treatment. |
+| Bodies | The visible search wrapper measures 12 px empty and with a focused query. The inner search input does not draw the shell. |
+| Plans | The portalled Save as name field and notch measure 12 px empty and filled with keyboard focus. |
+| Planet packs | System selector and import/export actions use 12 px, menu rows 0 and Add-ons and Custom packs tabs 6 px. The Add-ons settings are switches. No editable text field appeared in the empty Custom packs panel. |
+| Legacy CommNet | Body, relay, orbit and radio controls in the relay dialog use 12 px roots and notches. |
+
+Measurements use the element drawing the border. No app-wide CSS selector
+was added. Grid seams, compact toggles and chart glyphs remain intentional.
+The sample does not cover every disabled control, installed pack or
+operating-system native select popup.
+
+The audit used Impeccable's field and overflow guidance, computed styles
+and rendered inspection. On a direct cold visit, local Timeline scripts
+and styles were delayed 300 ms with the browser cache disabled. Opening
+the editor after fonts settled, returning via Bodies and revisiting warm
+all showed 12 px control borders. No asset errors or late radius changes
+were observed. The square outlines came from the fieldset rules.
+
+The expanded editor had zero horizontal excess across the measured
+1280 × 720, 1366 × 768, 1536 × 700 and 1920 × 1080 layouts. The same
+held at 320 × 568, 390 × 844, 844 × 390 and the
+[390 × 460 reduced-height simulation](../assets/timeline/refinement/add-390x460.png).
+The narrowest control inset was 15.6 px. At full scroll the final error
+cleared the actions by 9.3–14 px. At 1280 × 720 we also doubled root
+text size. Effective 1024 × 576, 853 × 480 and 640 × 360 viewports
+simulate the space left by 125%, 150% and 200% zoom. Actual browser
+zoom and a device keyboard remain unverified.
+
+### Production observations
+
+The 1280 × 720 default chart kept 1024 × 270 px of plot, Agenda 738 × 405
+with a 312 px queue, maximized 1214 × 472. The 390 × 844 default Agenda
+still fit six complete rows. All 29 review captures passed the existing
+overflow and layout checks. Initial Mission did not request Timeline.
+The deferred Timeline JS went from 27.84 to 31.42 kB gzip. Main JS is
+273.19 kB gzip. The existing large-chunk advisory remains.
+
+Two extra local Chromium walkthroughs used disposable campaigns. With
+five minutes of preparation and no clock, A's 00:20 intervention showed
+00:15 preparation and a preparation collision with a 00:24 intervention.
+B kept its own two minutes. Returning to A restored the cue and shading.
+Previewing 00:27 cleared the warning and Cancel preserved exported JSON.
+Repeating with two clocks kept A's fractional time and B's 02:50. A
+second tab started unset with zero preparation. A panned chart with 500
+events in 20 lanes selected the last of two identically named owners in
+both Timeline and Agenda. Cancel retained scroll and zoom. Resize closed
+the menu. An active draft blocked another chart action.
+
+#### Timings in milliseconds
+
+The [production harness](../../e2e/timeline-review.mjs) ran alone on
+Chromium 156.0.8078.79, Linux Xeon 8573C, two CPUs, 8 GiB, 1280 × 720,
+45-minute range, using the same distributions and local Vite preview.
+Each cell gives the first sample, then **warm median** (range, seven
+samples). The script activates the correction marker, waits two animation
+frames, verifies the heading and closes it before the next selection.
+Pan gives median / maximum frame gaps across 30 synthetic moves.
+
+| Revision · events | Selection | Agenda | Timeline | Pan |
+| --- | --- | --- | --- | --- |
+| Reviewed · 18 | 88 · **59** (43–69) | 68 · **52** (40–87) | 36 · **45** (38–54) | 17 / 50 |
+| Reviewed · 500 | 75 · **43** (33–52) | 78 · **63** (59–79) | 62 · **45** (39–98) | 17 / 33 |
+| Reviewed · 2,000 | 60 · **44** (38–71) | 84 · **64** (56–73) | 71 · **43** (40–110) | 17 / 50 |
+| Revised · 18 | 91 · **42** (38–49) | 155 · **58** (52–116) | 80 · **61** (41–102) | 17 / 117 |
+| Revised · 500 | 57 · **42** (35–49) | 58 · **60** (50–77) | 35 · **46** (37–59) | 17 / 33 |
+| Revised · 2,000 | 51 · **56** (39–89) | 59 · **61** (49–107) | 44 · **41** (36–88) | 17 / 17 |
+| Repeat · 18 | 59 · **37** (33–45) | 51 · **42** (38–59) | 46 · **38** (28–78) | 17 / 17 |
+| Repeat · 500 | 81 · **52** (34–59) | 103 · **53** (39–90) | 50 · **38** (33–50) | 17 / 33 |
+| Repeat · 2,000 | 69 · **43** (30–80) | 66 · **62** (38–83) | 47 · **55** (41–79) | 17 / 17 |
+
+Both revised runs met the warm selection goals of <50, <100 and <200 ms
+and the 150 ms switch goal. The first ordinary Agenda switch took 155 ms.
+The first revised ordinary run also had 14 pan gaps over 17 ms. We
+repeated the complete measurement because of those stalls. Total ordinary
+layout/style/script time reported by Chromium went from 546/716/811 to
+272/288/508 ms on unchanged code. Dense pan was steadier, though the
+500-event case still dropped frames. These runs do not establish steady
+60 FPS or a sustained speedup. At 2,000 events selection moved from
+44 to 56 and back to 43 ms. There was no repeatable regression justifying
+a new rendering path. The chart added five nodes at each size. Hit testing
+runs at activation, and the scheduler retains its sorted summary index.
+
+In a separate local probe, Playwright clicked the marker center with the
+mouse or pressed Enter on the focused marker. A capture listener measured
+trusted click to two frames and checked the same heading. Mouse warm
+medians (ranges) were 34 (28–97), 31 (30–34) and 45 (27–65) ms. Enter
+gave 38 (27–41), 45 (36–64) and 34 (30–75) ms. Seven warm samples per
+input and size exclude the first click and any time before dispatch.
+These measurements cannot quantify physical input latency.
+
+The original roughly three-second listing at 100 campaigns and 500
+deleted rows remains a separate storage follow-up. There was no change
+to tombstones, indexing, the database or backups.
+
+### Validation of the refinement
+
+Tested code `9f111d7d14dd4f701954d3c171cac531c1520bab`. The following docs and image
+commits do not change app or test code. Node 24.22.3, npm 11.19.1,
+Vitest 5.1.2 and Playwright 1.65.1 used the existing locked install.
+Local Playwright used Chromium desktop and Pixel 7 emulation with one
+worker and the standard limits and retain-on-failure traces.
+
+| Local check | First attempt | Follow-up |
+| --- | --- | --- |
+| Focused Timeline, campaign and time tests | 110/111. The new invalid-preparation fixture used a passive event. | Corrected to require intervention, 111/111. |
+| Full Vitest | 2,130/2,130, 100 files, one worker | No retry |
+| Lint | Five React compiler memoization errors on the new chart callbacks | Passed after using the validated mission ID and a boolean for open details. |
+| Strict TypeScript and build | Passed on `c38296c` | Passed on the tested code |
+| Deployment scripts | 61 Node + 25 Python passed | No retry |
+| Development Timeline | 58/58 on `c38296c`, 29 per project | After the callback fix, 8/8 chart cases on the tested code. |
+| Production Timeline | 58/58, 29 per project | No retry |
+| Related production regressions | 48/50, 24 per project | Same two timeouts on both refs. See below. |
+
+Earlier, during focused scheduler development, a decimal test literal
+rounded to the same stored number as its neighbor. That run passed 52/53.
+Using a distinct representable input gave 53/53. The production arithmetic
+still has no epsilon. The development server emitted the known Mission
+Emotion `:first-child` warning. There were no changes to timeouts,
+retries, traces, workflow definitions, security settings or dependencies.
+
+The related sample includes campaign backups, concurrency, storage
+failure and isolation, named and working plans, frozen links, Mission,
+Network, Signals calendar entry, Body Library history, legacy CommNet
+and workspace navigation. This is a scoped sample of the browser suite.
+Firefox and WebKit binaries were unavailable. Physical devices, physical
+keyboard and screen reader behavior remain open. No hosted results were
+requested. The draft stays open for maintainer review.
+
+#### Unresolved legacy test timeout
+
+[Restores unfinished calendar fields and reconciles calendar and UT edits](../../e2e/planning-snapshots.spec.ts#L166)
+ran out of its 30 seconds in both projects. In every run the input was
+present. After restoring the unfinished date, reconciling day 214 and
+navigating to Closest, the test reached `pressSequentially('01:02:03.5')`.
+The timeout occurred during typing. Reported test times include cleanup.
+
+| Local production | Desktop | Pixel 7 emulation |
+| --- | --- | --- |
+| First related sample | 34.3 s timeout | 34.1 s timeout |
+| Unchanged candidate, isolated | 34.0 s timeout | 35.4 s timeout |
+| Reviewed `c5cb68d`, isolated | 33.9 s timeout | 34.3 s timeout |
+| Separate direct CommNet typing probe, candidate | 26.7 s pass | 25.0 s pass |
+
+The reviewed comparison used a Git archive, the identical lockfile,
+a local Vite build and the same production project configuration. The
+first archive build lacked the tracked social preview PNG. Restoring
+that file from the same commit fixed setup. For the isolated comparison
+run the following after building each revision.
+
+```sh
+npm exec --no-install -- playwright test --config=playwright.production.config.ts e2e/planning-snapshots.spec.ts --grep "restores unfinished calendar fields" --workers=1
+```
+
+Local traces show multiple multi-second field updates before typing.
+The same failure on the starting revision rules out attributing it to
+these changes alone. The extra probe used the standard time and trace
+settings and opened **/commnet → Advanced → Signals → In-game date**
+directly. It entered the full precise time key by key, left `01:02:`
+incomplete, then entered UT 0.125 and verified Y1 D1 00:00:00.125.
+It did not repeat the two fixture mounts. The full legacy journey
+remains unverified past typing on this machine. Profile the existing
+simulation updates and restore cost separately. The test and numerical
+engine are unchanged.
+
+### Repeat the local checks
+
+Use Node 24, the checked-in lockfile, Chromium and the two standard
+Playwright projects. Run one command at a time in the repository root.
+The production config serves the local production build through Wrangler. Use a
+fresh directory for the separate preview script below.
+
+```sh
+npm test -- src/timeline src/campaign src/utils/gameTime.test.ts --maxWorkers=1
+npm run lint
+npm test -- --maxWorkers=1
+npm run build
+npm run test:deployment
+npm run test:e2e -- e2e/timeline-chart.spec.ts e2e/timeline-editing.spec.ts e2e/timeline-navigation.spec.ts e2e/timeline.spec.ts --workers=1
+npm run test:e2e -- e2e/timeline-chart.spec.ts --workers=1
+npm exec --no-install -- playwright test --config=playwright.production.config.ts e2e/timeline-chart.spec.ts e2e/timeline-editing.spec.ts e2e/timeline-navigation.spec.ts e2e/timeline.spec.ts --workers=1
+npm exec --no-install -- playwright test --config=playwright.production.config.ts e2e/signals-workspace.spec.ts e2e/planning-snapshots.spec.ts e2e/body-history.spec.ts e2e/campaign-persistence.spec.ts e2e/workspaces.spec.ts e2e/saved-plans.spec.ts e2e/working-plan.spec.ts e2e/body-library.spec.ts --grep 'enters an RSS date outside|restores unfinished calendar fields|loads incomplete calendar|Back and Forward traverse the live host|Results and history restore|campaign-persistence.spec.ts|retains the document|a Network edit is protected|loads and refreshes /timeline|previews a frozen link on /timeline|previews a frozen link on /commnet|loads and refreshes /commnet|Signals opens without|protects named saves from|StrictMode keeps one working|persistently restores a mission|searches collapsed modded paths' --workers=1
+```
+
+With `npm run preview -- --host 127.0.0.1 --port 4218 --strictPort`
+running, use a second terminal for the matched measurements.
+
+```sh
+CHROMIUM=/usr/bin/chromium REVIEW_OUTPUT=/tmp/timeline-refined node e2e/timeline-review.mjs perf gallery
+CHROMIUM=/usr/bin/chromium node e2e/timeline-review.mjs perf
+```
+
+Use the [chart](../../e2e/timeline-chart.spec.ts) and
+[editing](../../e2e/timeline-editing.spec.ts) fixtures for the paired
+screens. The gallery script generates the standard size series. The
+classic-scrollbar audit, trusted input timing, extra session checks and
+before/after pairs used disposable local probes outside the app and CI.
+During setup, a filled Notes label needed a textarea locator, and the
+second page needed an explicit browser context. Both local probes were
+corrected and completed. Neither error was a planner failure.
+
+## Original implementation review at c5cb68d
+
+These captures, measurements and initial test runs predate the refinement above.
+The current walkthrough and validation take precedence.
+
 **Phone** · [Agenda](../assets/timeline/phone-agenda.png) · [Review](../assets/timeline/phone-review.png) · [Edit](../assets/timeline/phone-editor.png) · [Checklist](../assets/timeline/checklist.png) · [Timeline](../assets/timeline/phone-timeline.png)
 
 | Local production | Timeline | Agenda |

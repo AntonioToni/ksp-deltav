@@ -32,21 +32,34 @@ The public v1.3.0 planner continues to use the dialog.
 ### Planning a campaign
 
 Open **Timeline**, choose **New campaign**, and check the planetary system.
-Give the campaign a name and add a mission. Use **+ Event** to add work.
-Without a start it goes to **Checklist**. Select **Schedule** to add a
-date. Leave the duration unknown if you only know the start, or enter zero
-for a milestone. A Kerbin day lasts six hours and an Earth day lasts 24.
+Give the campaign a name and add a mission. Use **+ Mission** for another
+one and **+ Event** to add work. On smaller screens choose **+ Add** first.
+If a mission filter is active, use **Reveal mission** to see a new mission.
+
+An event without a start goes to **Checklist**. Select **Schedule** to add
+a date. Year and day alone are enough. Time starts at **00:00**, including
+both ends of a mission span. Type hours and minutes, or include seconds
+and fractions for a precise burn. Leave the duration unknown if you only
+know the start, or enter zero for a milestone.
+A Kerbin day lasts six hours and an Earth day lasts 24.
 
 Check **Intervention** for work that needs you in-game. Set the manual
 reference and preparation minutes to see what needs attention next.
 **Review** compares conflicting actions. Try a different start in the
 editor, then **Save** or **Cancel**. Time stays still. You control status,
-even after a start has passed. Reference and preparation reset when you
-leave the campaign.
+even after a start has passed. Set preparation on its own by leaving year and
+day blank. **Unset clock** keeps preparation. Each campaign remembers
+both values in this tab across workspace switches until reload. A restored
+backup or a new tab starts fresh. After loading changes from another tab,
+check these values again.
 
 **Agenda** opens first on compact screens. Switch to **Timeline** to fit
-a mission, zoom or step through time. Use arrows inside the chart and Enter
-to open an item or group. Use the campaign name menu to edit mission order,
+a mission, zoom or step through time. Right-click a mission lane or press
+Shift+F10 on it. Check the proposed date, then choose **Add event here**
+or **Zoom in here**. On touchscreens tap a ruler tick and choose **Add at
+this time**, then check the mission. Nothing is scheduled until **Save**.
+Use arrows inside the chart and Enter to open an item or group.
+Use the campaign name menu to edit mission order,
 change the campaign name, or export a backup. If another tab changes the
 campaign, compare the stored fields, choose which edits to reapply and
 save separately.
