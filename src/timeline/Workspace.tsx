@@ -53,7 +53,20 @@ export default function Workspace({ initial, leave }: { initial: LoadedCampaign;
   const [taskPage, paginateTasks] = useState({ limit: 24, last: false })
   const [scrollTop, setTop] = useState(0)
   const short = mode === 'Timeline' && !compact
-  useLeaveGuard(!!draft || busy)
+  // The compact keyboard layout can hide the previously focused view switch.
+  // Keep Escape and Tab inside the editor after a declined history traversal.
+  const resumeEditing = useCallback(() => {
+    panel.current?.querySelector<HTMLElement>('.editor input')?.focus()
+  }, [])
+  const inEditor = !!draft
+  useLeaveGuard(inEditor || busy, resumeEditing)
+  useLayoutEffect(() => {
+    if (!inEditor || dialog) return
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement === document.body) resumeEditing()
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [compact, dialog, inEditor, resumeEditing])
 
   const result = useMemo(() => draft && command(draft, campaign, prep), [draft, campaign, prep])
   const preview = result && 'preview' in result ? result.preview : undefined

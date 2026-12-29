@@ -24,7 +24,7 @@ export function writePreferences(value: Preferences) {
   catch { /* Presentation preferences are optional. */ }
 }
 
-export function useLeaveGuard(active: boolean) {
+export function useLeaveGuard(active: boolean, stayed?: () => void) {
   useLayoutEffect(() => {
     if (!active) return
     const here = location.href
@@ -37,6 +37,7 @@ export function useLeaveGuard(active: boolean) {
     const release = guardTraversal(() => {
       if (leave()) return true
       history.pushState(state, '', here)
+      stayed?.()
       return false
     })
     function click(e: MouseEvent) {
@@ -57,7 +58,7 @@ export function useLeaveGuard(active: boolean) {
       release()
       document.removeEventListener('click', click, true)
     }
-  }, [active])
+  }, [active, stayed])
 }
 
 // Keep pending reads independent of repository ordering. A save or later selection
