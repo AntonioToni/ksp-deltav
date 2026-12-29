@@ -13,12 +13,17 @@ async function chart(page: Page, data: ReturnType<typeof career>) {
 }
 
 // Use genuine browser hit testing on the painted bar, above the label.
-async function point(page: Page, id: string, fraction: number, right = false) {
+async function barPoint(page: Page, id: string, fraction: number) {
   const box = (await track(page, id).boundingBox())!
   const x = box.x + box.width * fraction
   const y = box.y + box.height / 2 - 8
-  await page.mouse.click(x, y, { button: right ? 'right' : 'left' })
   return { x, y, width: box.width }
+}
+
+async function point(page: Page, id: string, fraction: number, right = false) {
+  const target = await barPoint(page, id, fraction)
+  await page.mouse.click(target.x, target.y, { button: right ? 'right' : 'left' })
+  return target
 }
 
 test('creates once on the clicked mission, preserving the fitted window and duplicate names', async ({ page }) => {
@@ -241,8 +246,8 @@ test('leaving a lane before capture cannot turn a button-free hover into a pan',
 
 // Delay only delivery for the mounted chart. Layout, hit testing and resize
 // entries come from the browser, including the first click after Close.
-async function resizableChart(page: Page, data: ReturnType<typeof career>) {
-  await page.setViewportSize({ width: 1280, height: 720 })
+async function resizableChart(page: Page, data: ReturnType<typeof career>, viewport = { width: 1280, height: 720 }) {
+  await page.setViewportSize(viewport)
   await page.goto('/timeline')
   const delivery = await page.evaluateHandle(() => {
     const Native = window.ResizeObserver
@@ -268,6 +273,67 @@ async function resizableChart(page: Page, data: ReturnType<typeof career>) {
   await expect(page.locator('.plot-row').first()).toBeVisible()
   return delivery
 }
+
+test('keeps the first measured bar under the pointer when Cancel expands the compact chart', async ({ page }) => {
+  const data = career()
+  const lane = data.missions[1]!
+  lane.events.push(data.missions[0]!.events.shift()!)
+  const delivery = await resizableChart(page, data, { width: 412, height: 839 })
+  const midline = () => track(page, lane.id).locator('.lane-glyphs').evaluate(svg => {
+    const rect = svg.getBoundingClientRect()
+    return rect.top + rect.height / 2
+  })
+  const expanded = await midline()
+  await point(page, data.missions[0]!.id, 1020 / 2700, true)
+  await menuItem(page, 'Edit event').click()
+  await expect(field(page, 'Time')).toHaveValue('03:00')
+  await expect.poll(midline).toBeLessThan(expanded)
+  await delivery.evaluate(d => d.pause())
+  await button(page, 'Cancel').click()
+
+  // Force the resize delivery between measurement and dispatch. Never
+  // remeasure the click or wait for the rows to settle before taking it.
+  const { x, y } = await barPoint(page, lane.id, 0.9)
+  await expect.poll(() => delivery.evaluate(d => d.pending())).toBe(true)
+  await delivery.evaluate(d => d.release())
+  await expect.poll(midline).toBeCloseTo(expanded)
+  await page.mouse.click(x, y)
+  await expect(page.locator('.detail h2')).toHaveText('Transfer cruise')
+  expect(y).toBeCloseTo(expanded)
+})
+
+test('keeps marker targets on their own glyphs before a narrower plot is observed', async ({ page, hasTouch }) => {
+  const data = career()
+  const lane = data.missions[1]!
+  const delivery = await resizableChart(page, data, { width: 2016, height: 720 })
+  const glyphs = track(page, lane.id).locator('.lane-glyphs')
+  await expect(glyphs).toHaveAttribute('viewBox', '0 0 1706 22')
+  await delivery.evaluate(d => d.pause())
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await expect.poll(() => delivery.evaluate(d => d.pending())).toBe(true)
+  // The old Relay release button occupied the new Antenna test position.
+  const { x, y } = await barPoint(page, lane.id, 0.67)
+  if (hasTouch) await page.touchscreen.tap(x, y)
+  else await page.mouse.click(x, y)
+  await delivery.evaluate(d => d.release())
+  await expect(page.locator('.detail h2')).toHaveText('Antenna test')
+})
+
+test('does not retarget a held press when another event moves underneath it', async ({ page }) => {
+  const data = career()
+  const lane = data.missions[1]!
+  await page.setViewportSize({ width: 1920, height: 720 })
+  await chart(page, data)
+  const { x, y } = await barPoint(page, lane.id, 0.426) // Relay release
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await expect(track(page, lane.id).locator('.lane-glyphs')).toHaveAttribute('viewBox', '0 0 1024 22')
+  await page.mouse.up()
+  await expect(page.locator('.detail, [role=dialog]')).toHaveCount(0)
+  await page.mouse.click(x, y)
+  await expect(page.locator('.detail h2')).toHaveText('Antenna test')
+})
 
 test('keeps the overlap chooser when the expanded chart resize arrives after right-click', async ({ page }) => {
   const data = career()

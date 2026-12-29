@@ -184,7 +184,10 @@ function EventGroup({ members, calendar, pick, close }: {
 // Cache geometry at pointer-down. Animation frames only update the camera.
 // Vertical touch scrolling remains native, and wheel events are never trapped.
 function usePan({ calendar, move, range }: ChartProps, width: number) {
-  const drag = useRef<{ x: number; y: number; pointer: number; range: WindowRange; moved: boolean }>(undefined)
+  const drag = useRef<{
+    x: number; y: number; pointer: number; range: WindowRange; moved: boolean
+    track: Element; rect: DOMRect
+  }>(undefined)
   const suppressClick = useRef(false)
   // Keep the high-frequency preview local. The workspace only needs the
   // committed camera on release. No subscriptions or agenda updates per frame.
@@ -233,8 +236,10 @@ function usePan({ calendar, move, range }: ChartProps, width: number) {
       onPointerDown(event: PointerEvent<HTMLDivElement>) {
         if (!event.isPrimary) return cancel()
         suppressClick.current = false
-        if (!width || event.button !== 0 || !(event.target as Element).closest('.track')) return
-        drag.current = { x: event.clientX, y: event.clientY, pointer: event.pointerId, range, moved: false }
+        const track = (event.target as Element).closest('.track')
+        if (!width || event.button !== 0 || !track) return
+        drag.current = { x: event.clientX, y: event.clientY, pointer: event.pointerId, range, moved: false,
+          track, rect: track.getBoundingClientRect() }
       },
       onPointerMove(event: PointerEvent<HTMLDivElement>) {
         if (drag.current?.pointer !== event.pointerId) return
@@ -245,8 +250,16 @@ function usePan({ calendar, move, range }: ChartProps, width: number) {
         frame.current = requestAnimationFrame(() => show(next))
       },
       onPointerUp(event: PointerEvent<HTMLDivElement>) {
-        if (drag.current?.pointer !== event.pointerId) return
+        const current = drag.current
+        if (!current || current.pointer !== event.pointerId) return
         const next = project(event)
+        if (!next) {
+          // A stationary pointer can end up over a different burn after reflow.
+          const before = current.rect
+          const after = current.track.getBoundingClientRect()
+          if (before.x !== after.x || before.y !== after.y || before.width !== after.width
+            || before.height !== after.height) suppressClick.current = true
+        }
         stop()
         if (next) {
           show(undefined)
@@ -498,7 +511,7 @@ function Chart(props: ChartProps) {
           })}
         </div>
       </div>
-      <div className="lane-stack" style={{ height: rows.length * rowHeight }} {...handlers}>
+      <div className="lane-stack" style={{ minHeight: rows.length * size.row }} {...handlers}>
         <div className="lane gridlines" aria-hidden="true"><div /><div className="track">
           {times.map(t => <i key={t} style={{ left: x(t) }} />)}
           {shared.filter(b => b.end >= from && b.start <= from + span).map(b =>
@@ -514,7 +527,7 @@ function Chart(props: ChartProps) {
           const missionVisible = lane.span && lane.span.startUT <= from + span && lane.span.endUT >= from
           const highlighted = selectedIndex === index
           return <div key={lane.id} className={'lane plot-row' + (highlighted ? ' highlighted' : '')}
-            style={{ top: index * rowHeight, height: rowHeight }}>
+            style={{ top: pct(index / rows.length), height: pct(1 / rows.length) }}>
             <button className="lane-name" tabIndex={focused === -1 ? 0 : -1} aria-describedby={hint}
               aria-disabled={!extent} aria-label={label} title={label} onKeyDown={e => key(e, lane, index, 0)}
               onFocus={() => setCursor({ lane: lane.id })} onClick={() => extent && move(windowLimits(extent, calendar))}>
@@ -542,7 +555,8 @@ function Chart(props: ChartProps) {
                 const maxWidth = (groups[i + 1]?.at ?? width) - at
                 return <button className={'marker' + (warning ? ' warn' : '')} key={first.id}
                   data-marker={first.id} aria-pressed={chosen} title={title} aria-label={title} aria-describedby={hint}
-                  aria-haspopup={grouped ? 'dialog' : undefined} style={{ left: at - 22 }} tabIndex={focused === i ? 0 : -1}
+                  aria-haspopup={grouped ? 'dialog' : undefined} tabIndex={focused === i ? 0 : -1}
+                  style={{ left: 'clamp(0px, ' + x(first.utS) + ' - 22px, 100% - 44px)' }}
                   onKeyDown={e => key(e, lane, index, i + 1, group)}
                   onFocus={() => setCursor({ lane: lane.id, event: first.id })}>
                   {grouped && <b>{members.length}</b>}

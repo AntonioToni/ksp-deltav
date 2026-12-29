@@ -35,6 +35,8 @@
 .tl .gantt .range { margin-left:18px; font-size:.9375rem; color:#ccd7e5; min-width:0 }
 .tl .gantt .inspection { color:var(--fg); background:var(--selected); max-width:100% }
 .tl .gantt .lane-scroll {
+  display:flex;
+  flex-direction:column;
   overflow:auto;
   min-height:108px;
   flex:1 1 0;
@@ -45,6 +47,7 @@
   grid-template-columns:var(--rail) minmax(0,1fr);
 }
 .tl .gantt .ruler {
+  flex:none;
   position:sticky;
   top:0;
   z-index:8;
@@ -82,7 +85,9 @@
 }
 .tl .gantt .ruler .track .ref-tick { color:var(--cyan); background:#18394c }
 .tl .gantt .ruler .track [aria-pressed=true] { box-shadow:inset 0 -2px var(--fg) }
-.tl .gantt .lane-stack { position:relative }
+/* Let the rows fill the plot in the same layout as a panel opening or
+   closing, even before ResizeObserver updates the virtualized range. */
+.tl .gantt .lane-stack { position:relative; flex:1 0 auto }
 .tl .gantt .gridlines { position:absolute; inset:0; pointer-events:none }
 .tl .gantt .gridlines i { height:100%; position:absolute; width:1px; background:#1b2a41 }
 .tl .gantt .gridlines .collision {
