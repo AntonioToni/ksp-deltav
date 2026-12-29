@@ -1,6 +1,7 @@
 import { numericDraft, relayBodyInput, type BodyDraft, type PlanningState } from '../planning/state'
 import type { CelestialBody } from '../types/planner'
 import { applyOrbitalOverrides, orbitalElementFields } from '../utils/orbitalOverrides'
+import { MAX_ORBIT_AXIS_M } from '../utils/orbitalGeometry'
 import { isPhysicalRequirementValues } from '../utils/planetaryCompatibility'
 import type { BodyFact } from './bodyRecord'
 import type { PlanetarySystem } from './planetarySystem'
@@ -44,13 +45,23 @@ export function bodyDifferences(system: PlanetarySystem, body: CelestialBody, st
   const draft = state.relay?.profiles.get(body.id)
   const differences = draft && (body.kind === 'planet' || body.kind === 'moon')
     ? networkDifferences(system, body, draft) : []
-  const edits = state.signals?.orbitalDrafts
-  const fields = edits?.get(body.id)
-  if (!fields || !edits || body.parentId === null) return differences
+  const signals = state.signals
+  if (!signals || body.parentId === null || signals.geometry === 'manual' || signals.geometry === 'manual-distance') return differences
+  const edits = signals.orbitalDrafts
+  const fields = edits.get(body.id)
+  if (!fields) return differences
+
+  // Actual geometry rejects global draft errors. Circular geometry uses the
+  // selected orbit's axis and timing, ignoring stored shape and orientation.
+  const { semiMajorAxisM, periodS, epochS, meanAnomalyAtEpochRad } = fields
+  const active = signals.geometry === 'actual' ? edits
+    : new Map([[body.id, { semiMajorAxisM, periodS, epochS, meanAnomalyAtEpochRad }]])
   const reference = system.catalog.bodies.find(item => item.id === body.id)?.orbit
-  const result = applyOrbitalOverrides(system.catalog.bodies, edits)
+  const result = applyOrbitalOverrides(system.catalog.bodies, active)
   const effective = result.bodies.find(item => item.id === body.id)?.orbit
   if (result.errors.length || !effective) return differences
+  if (semiMajorAxisM !== undefined && ((effective.semiMajorAxisM ?? 0) > MAX_ORBIT_AXIS_M
+    || (effective.periodS ?? 0) <= 0)) return differences
   for (const { key, label, unit, scale } of orbitalElementFields) {
     const current = effective[key]
     const before = reference?.[key]

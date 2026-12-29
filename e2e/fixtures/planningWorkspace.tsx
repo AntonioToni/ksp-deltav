@@ -157,10 +157,10 @@ function planningFixture() {
         share: await encodePlan(plan.value, deployment, location.origin),
       }
     },
-    orbit(axis: string, period?: string) {
+    orbit(axis: string, period?: string, geometry: 'actual' | 'manual-distance' = 'actual') {
       const seed = store.getState().signals!
       store.change('signals', current => ({
-        ...current, orbitalDrafts: new Map([['stock:ike', {
+        ...current, geometry, orbitalDrafts: new Map([['stock:ike', {
           semiMajorAxisM: axis, ...(period === undefined ? {} : { periodS: period }),
         }]]),
       }), seed)

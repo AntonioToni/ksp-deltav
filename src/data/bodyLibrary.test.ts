@@ -8,7 +8,8 @@ import { createPlanningStore } from '../planning/store'
 import type { PlanetPack } from '../types/planner'
 import { parsePlanetPackJson } from '../utils/customPacks'
 import { deriveOrbitalPeriod } from '../utils/orbitalGeometry'
-import type { OrbitalElementDraft } from '../utils/orbitalOverrides'
+import { applyOrbitalOverrides, type OrbitalElementDraft } from '../utils/orbitalOverrides'
+import { calculateOrbitalSignal } from '../utils/orbitalSignals'
 import { bodyCharacteristics } from './bodyCharacteristics'
 import { createBodyLibrary, type BodyFact } from './bodyLibrary'
 import { largeBodyPack } from './bodyLibrary.fixture'
@@ -275,5 +276,77 @@ describe('Effective values without implicit visits or edits', () => {
     expect(read({ semiMajorAxisM: '0.0035', inclinationDeg: '-' }).differences).toEqual([])
     expect(read({ periodS: '0' }).differences).toEqual([])
     expect(read({ semiMajorAxisM: '0.0032' }).differences).toEqual([])
+  })
+
+  it('uses the Signals axis ceiling and never reports a zero period from underflow', () => {
+    const { catalog } = createPlanetarySystem(stockPack)
+    const compare = (axis: string) => {
+      const orbitalDrafts = new Map([[ike, { semiMajorAxisM: axis }]])
+      const modified = applyOrbitalOverrides(catalog.bodies, orbitalDrafts)
+      const result = calculateOrbitalSignal({
+        bodies: modified.bodies, bodyAId: 'stock:duna', bodyBId: ike, geometry: 'actual',
+        positionMode: 'date', phaseDeg: 0, utS: 0, powerA: 1e11, powerB: 1e11, rangeMultiplier: 1, occlusionFactor: 1,
+      })
+      const record = library.record(ike, { mission, signals: { ...signals, orbitalDrafts } })!
+      return { result, record }
+    }
+    const ceiling = compare('10000000')
+    expect(ceiling.result.status).toBe('success')
+    expect(rows(ceiling.record.differences)['Signals · Semi-major axis']).toBe('10000000 Gm')
+    for (const axis of ['10000001', '1e-300']) {
+      const { result, record } = compare(axis)
+      expect(result.status).toBe('invalid')
+      expect(rows(record.orbital.facts)['Semi-major axis']).toBe('3,200 km')
+      expect(record.differences).toEqual([])
+    }
+  })
+
+  it('matches Actual orbits global validation while preserving independent Network values across edits and resets', () => {
+    const radius = { ...draft, radius: '135', soi: '', edited: true }
+    const network = { ...relay, profiles: new Map([[ike, radius]]), phase: 15 }
+    const store = createPlanningStore({ mission, relay: network, signals })
+    const edit = (orbitalDrafts: Map<string, OrbitalElementDraft>) =>
+      store.change('signals', current => ({ ...current, orbitalDrafts }), signals)
+    const listener = vi.fn()
+    store.subscribe(listener)
+    const read = () => {
+      const before = store.getState()
+      listener.mockClear()
+      const record = library.record(ike, before)!
+      expect(listener).not.toHaveBeenCalled()
+      expect(store.getState()).toBe(before)
+      expect(rows(record.physical.facts)['Reference radius']).toBe('130 km')
+      return rows(record.differences)
+    }
+    const axis = { semiMajorAxisM: '0.0033' }
+    const networkOnly = { 'Network · Body radius': '135 km', 'Network · Sphere of influence': 'Not supplied' }
+    edit(new Map<string, OrbitalElementDraft>([[ike, axis], ['stock:duna', { inclinationDeg: '-' }]]))
+    expect(read()).toEqual(networkOnly)
+    edit(new Map([[ike, axis]]))
+    expect(read()).toMatchObject({ ...networkOnly, 'Signals · Semi-major axis': '0.0033 Gm' })
+    edit(new Map())
+    expect(read()).toEqual(networkOnly)
+    expect(store.getState().relay).toEqual(network)
+    expect([store.getReplacement(), store.getSession()]).toEqual([0, 0])
+    store.replace({ mission })
+    expect(read()).toEqual({})
+    expect([store.getReplacement(), store.getSession()]).toEqual([1, 1])
+  })
+
+  it('distinguishes dormant orbital drafts from values used by the selected geometry', () => {
+    const orbitalDrafts = new Map([[ike, { semiMajorAxisM: '0.0035', periodS: '66000', inclinationDeg: '20' }]])
+    const read = (geometry: typeof signals.geometry) =>
+      rows(library.record(ike, { mission, signals: { ...signals, geometry, orbitalDrafts } })!.differences)
+    expect(read('manual')).toEqual({})
+    expect(read('manual-distance')).toEqual({})
+    expect(read('reference')).toEqual({ 'Signals · Semi-major axis': '0.0035 Gm', 'Signals · Orbital period': '66000 s' })
+    expect(read('actual')).toMatchObject({ 'Signals · Inclination': '20°' })
+    orbitalDrafts.set('stock:duna', { inclinationDeg: '-', periodS: '30000', semiMajorAxisM: '20' })
+    expect(read('reference')).toEqual({ 'Signals · Semi-major axis': '0.0035 Gm', 'Signals · Orbital period': '66000 s' })
+    expect(read('actual')).toEqual({})
+    orbitalDrafts.set(ike, { semiMajorAxisM: '0.0035', periodS: '66000', inclinationDeg: '-' })
+    expect(read('reference')).toEqual({ 'Signals · Semi-major axis': '0.0035 Gm', 'Signals · Orbital period': '66000 s' })
+    orbitalDrafts.set(ike, { semiMajorAxisM: '-', periodS: '66000', inclinationDeg: '20' })
+    expect(read('reference')).toEqual({})
   })
 })
