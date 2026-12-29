@@ -213,6 +213,12 @@ test('Signals keeps gestures on the map and resumes playback only on explicit Pl
 })
 
 test.describe('Round trip to Duna', () => {
+  async function addStop(page: Page, stops: Locator, name: string) {
+    await stops.getByRole('combobox', { name: 'Choose a stop' }).fill(name)
+    await page.getByRole('option', { name, exact: true }).click()
+    await button(stops, 'Add stop').click()
+  }
+
   fromWorkingPlan(async page => {
     await page.goto('/')
     const node = (id: string) => page.locator(`[data-node-id="stock:${id}:surface"]`)
@@ -220,22 +226,29 @@ test.describe('Round trip to Duna', () => {
     await node('duna').press('Enter')
     await button(page, 'Round trip').click()
     await page.getByRole('slider', { name: 'Delta-V reserve' }).press('End')
+    await button(page, 'Stops (0)').click()
+    const stops = page.getByRole('dialog', { name: 'Mission stops' })
+    await addStop(page, stops, 'Mun surface')
+    await addStop(page, stops, 'Minmus low orbit')
+    await button(stops, 'Done').click()
+    await expect.poll(async () => (await working(page))?.draft.inputs.mission?.waypointIds)
+      .toEqual(['stock:mun:surface', 'stock:minmus:orbit'])
     await expect.poll(async () => (await working(page))?.draft.inputs.mission)
       .toMatchObject({ missionMode: 'round-trip', redundancy: 100, endId: 'stock:duna:surface' })
   })
 
-  async function openMissionStops(page: Page) {
+  async function openMissionStops(page: Page, zoom = false) {
     await page.goto('/')
     await expect(page.getByRole('slider', { name: 'Delta-V reserve' })).toHaveAttribute('aria-valuenow', '100')
-    await button(page, 'Zoom in').click()
-    await button(page, 'Stops (0)').click()
+    if (zoom) await button(page, 'Zoom in').click()
+    await button(page, 'Stops (2)').click()
     const stops = page.getByRole('dialog', { name: 'Mission stops' })
     await expect(stops).toBeVisible()
     return stops
   }
 
   test('Mission keeps the active stop pick and camera through Escape and a visit to Ike', async ({ page }) => {
-    const stops = await openMissionStops(page)
+    const stops = await openMissionStops(page, true)
     await button(stops, 'Select stop on map').click()
     await expect(stops).toBeHidden()
     const view = page.locator('svg[data-map-presentation]')
@@ -258,11 +271,7 @@ test.describe('Round trip to Duna', () => {
 
   test('Mission keeps the exact repeated visit, chronological breakdown and totals', async ({ page }) => {
     const stops = await openMissionStops(page)
-    for (const name of ['Mun surface', 'Minmus low orbit', 'Mun surface']) {
-      await stops.getByRole('combobox', { name: 'Choose a stop' }).fill(name)
-      await page.getByRole('option', { name, exact: true }).click()
-      await button(stops, 'Add stop').click()
-    }
+    await addStop(page, stops, 'Mun surface')
     await button(stops, 'Done').click()
     const total = await page.getByTestId('route-total').innerText()
     await setBreakdown(page, true)
