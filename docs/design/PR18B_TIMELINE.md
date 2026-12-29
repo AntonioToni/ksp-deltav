@@ -1,6 +1,249 @@
 # PR 18B · Mission Timeline
 
+## Final Timeline and CommNet review
+
+[Exact time on phone](../assets/timeline/refinement/exact-phone.png) · [Laptop](../assets/timeline/refinement/exact-laptop.png) · [Event fields](../assets/timeline/refinement/spaced.png) · [Preparation](../assets/timeline/refinement/saved-start.png)
+
+The reviewed head was `e0b1e922ffd6ef79c173d3f03e9344384e561ac9`
+(tested source `9f111d7d14dd4f701954d3c171cac531c1520bab`). The earlier
+`c5cb68d` comparison below was another revision of this PR. This pass
+also tested the actual development base
+`50e5e5342321dc9654a2e421b20e43d3ea60a297` independently.
+
+### What to try
+
+Each of the five new Timeline journeys failed at the expected step on
+the reviewed desktop build.
+
+- Move a planned intervention from Kerbin Y1 D1 00:01 to 00:10 in the
+  editor. Try five minutes of preparation. Previously Cancel could leave a
+  start of −240 s and show “Outside calendar” until campaign re-entry.
+  Apply now checks the saved schedule as well as a proposed event. It
+  explains which start prevents the change and keeps the previous setting
+  and unsaved edit. Cancel or discard is safe. Save 00:10 first and five
+  minutes works, including on re-entry. Preparation stays in this tab.
+- With no reference, Tab through blank Year and Day to change preparation
+  alone. Previously blur raised a spurious year error. A partial date
+  still requires completion. A midnight reference at UT zero is set.
+- Locate 03:00:45.5 in the 45-minute window or inspect an exact reference
+  at ten-minute zoom. The old chip lost seconds or a fraction. The chip and
+  the accessible description of **Add at this time** now match the proposed
+  time. The editor receives the underlying UT through Save and reopen.
+  Range labels remain short. Pointer proposals still snap to minutes or
+  whole seconds at fine zoom, including fallback edges after panning.
+- Press two pixels inside a lane, cross the ruler before the five-pixel
+  threshold, release over the toolbar and hover back. Real mouse input
+  changed the reviewed preview from 895500 to 895576.46484375. Leaving
+  before capture, movement without a primary button, cancellation, lost
+  capture or blur now cancels the gesture and pending frame. Normal release
+  still commits. Check the range, next marker activation and return from
+  Agenda.
+- At 1280 × 720 the Time input touched Duration. The gap is now 8 px
+  with the same widths. At 390 × 844 the existing 6 px spacing stays.
+
+### Legacy CommNet investigation
+
+In separate detached worktrees with identical locked dependencies, build
+each revision with `npm run build`, then run the unchanged
+[restoration journey](../../e2e/planning-snapshots.spec.ts#L166).
+
+```sh
+npm exec --no-install -- playwright test --config=playwright.production.config.ts e2e/planning-snapshots.spec.ts --grep "restores unfinished calendar fields" --workers=1
+```
+
+| Local production, one worker | Desktop | Pixel 7 emulation |
+| --- | --- | --- |
+| Review e0b1e92 | timeout 36.0 s | timeout 36.9 s |
+| Development 50e5e53 | timeout 32.6 s | timeout 34.6 s |
+| First sliced sweep | pass 26.1 s | pass 26.9 s |
+
+The 30 s limit includes the setup within the test. Reported durations
+include cleanup. At the review head the deadlines fell at the error
+check after day 214 and during sequential typing respectively. On
+development they fell at the restored year and the day 214 check.
+No value mismatch was established. The prior 48/50 is retained below.
+
+A temporary local probe timed the actual Vite fixture bundle, including
+both mounts and restoration. One desktop pass per build, milliseconds,
+without test-runner traces. Build of the injected bundle took 2100 / 2169 ms
+separately. Timers around the planner render through layout effects include
+child work and synchronous calculation. The action column also includes
+browser and driver waits. The clocks overlap and are not additive.
+
+| Step | Review → first fix, wall | Planner → layout effect | Synchronous sweep |
+| --- | --- | --- | --- |
+| Mount, open, first simulation | 1859 + 1618 + 2381 → 2161 + 1850 + 2116 | 560 → 455 | 126 → 167 |
+| Date mode | 4181 → 232 | 3931 → 53 | 3559 → 0 |
+| Year 8 | 3073 → 418 | 2973 → 169 | 2893 → 0 |
+| Partial date and capture | 778 → 682 | 265 → 191 | 0 → 0 |
+| Remount, open, simulation | 724 + 1209 + 4421 → 808 + 1223 + 1555 | 2446 → 359 | 2255 → 0 |
+| Check restored draft | 182 → 179 | 0 → 73 | 0 → 0 |
+| Complete day 214 | 2450 → 228 | 2185 → 65 | 2034 → 0 |
+| Closest and capture | 237 → 4402 | 65 → 164 | 0 → 0 |
+| Clear Time | 134 → 212 | 51 → 87 | 0 → 0 |
+| Type ten characters | 7169 → 1189 | 6792 → 680 | 6018 → 0 |
+| Capture incomplete prefix | 278 → 212 | 152 → 50 | 0 → 0 |
+| Reconcile UT | 2494 → 362 | 2321 → 66 | 2236 → 0 |
+| Close page | 46 → 56 | — | — |
+
+Input to keyup for successive characters in `01:02:03.5`, in ms:
+
+```text
+key        0   1   :   0     2   :   0     3    .     5
+review    77  51  44  36  2200  77  63  1974  303  2143
+first fix 68  67 154  64    92  89  56    62  122    76
+```
+
+The three valid prefixes advanced windowUT. Synchronous legacy sweeps
+accounted for 2096, 1864 and 2058 ms. Selected-point calculations took
+about 2 ms combined on each build. Direct `/commnet` typing took 9092 →
+976 ms, a separate diagnostic that omits fixture restoration.
+
+The selected point, text and plan capture remain immediate. The legacy
+dated graph now yields within its existing sampler. Input changes cancel
+superseded batches. Only matching results can supply the graph and
+extrema. A partial date hides them. The wait moved to where a graph
+result is actually required. The Closest step above includes about 2398 ms
+of scheduled work (the probe also counts envelope batches), plus yielding,
+render and actionability waits. During typing the scheduled batches took
+about 26 ms with no intermediate publication. The journey checks
+`69015723.123456`, navigation without moving windowUT, `01:02:03.5`,
+the unfinished `01:02:` and UT `0.125` → `00:00:00.125`.
+The legacy and synchronous paths consume the same sample sequence,
+refinement, transition retention, extrema and budget fallback. The
+standalone Signals date sampler remains separate.
+
+
+A local comparison loaded the reviewed and revised modules separately
+with Vite. All 11 complete outputs matched by deep equality, including
+the samples, blockage transitions, extrema and messages. Stock
+Kerbin–Duna actual date inputs used UT 0, 69015723.123456, 69015720,
+69015723, 69015723.5, 0.125 and −0.5. Other probes covered phase,
+circular, overview and an invalid body. The negative input tested the
+calculator directly, outside the Kerbin calendar UI. This sample supplements
+the unit suite. The temporary profiling hooks were outside the checkout.
+
+### Waiting for navigation
+
+The first fix passed in isolation and still timed out in **both** projects
+in the related sample (48/50). Desktop reported 34.5 s, mobile 33.7 s
+including cleanup. Closest waited 4336 / 4275 ms. Sequential typing took
+1862 / 1395 ms. Both traces show the final UT assertions finishing without
+a mismatch roughly 590 / 891 ms **after** teardown started. They count
+as failures.
+
+The legacy date path now posts the next 8 ms batch with
+`scheduler.postTask` where available. Other callers and browsers without
+this API retain the existing timer. A cancelled queued task returns before
+advancing the iterator. This avoids paying the nested timer delay after
+each batch while still yielding to input. It adds no debounce or delay to
+the selected point.
+
+In a second paired desktop probe using the same injected fixture, only
+the continuation method varied. Rounded total gaps between scheduled
+batches during Closest fell from 1059 ms to 103 ms. The timer pass spent
+1812 ms on 210 batches and the posted pass spent 2236 ms on 246 batches.
+Closest took 3244 → 2722 ms. Typing took 716 → 762 ms with no
+intermediate publication. One sample per variant cannot predict end-to-end
+latency under contention.
+
+### Local validation of the final pass
+
+First checkpoint [758c68a](https://github.com/AntonioToni/ksp-deltav/commit/758c68a9583c1f02c225d94f0d56f0e8bb137eb2)
+includes Timeline commit [f908206](https://github.com/AntonioToni/ksp-deltav/commit/f90820675a5c22f836d0e92326d2c0e8c42cf309).
+Node 24.22.3, npm 11.19.1, Vitest 5.1.2 and Playwright 1.65.1 used the
+existing lockfile. Chromium 156.0.8078.79 on Linux, two CPUs and 8 GiB,
+desktop and Pixel 7 emulation, one worker, standard retain-on-failure
+traces, no retries. The first production spot check preceded the final
+adjustment to preserve the phone gap and gate pending work on valid
+geometry. It passed 14/14, including reopening after invalidating a
+graph, typing sequentially, checking the final marker, midpoint and
+Closest. On 758c68a the isolated restoration journey
+passed again in 25.8 s desktop and 25.0 s mobile. The final tested code is
+[c4b40be](https://github.com/AntonioToni/ksp-deltav/commit/c4b40becd0a08f9572eb7b866adb1ef10d83e8ec).
+After the complete Timeline runs, the only code change was the opt-in
+task queue for the dated CommNet graph and its cancellation test. Later changes
+are review text and synthetic captures only.
+
+| Local check | Result |
+| --- | --- |
+| Focused campaign, Timeline, calendar and signal units | 152/152 initially, then 153/153 including queued cancellation |
+| Full Vitest | 2,131/2,131 at 758c68a and 2,132/2,132 at c4b40be, both first attempts, 100 files |
+| ESLint, TypeScript, production build | Passed. Existing Vite chunk warning. Timeline JS gzip 31.42 → 31.67 kB, CSS 5.38 → 5.40 kB. |
+| Local deployment tests | 61 Node + 25 Python passed on both commits |
+| Timeline on 758c68a | Development 68/68 and production 68/68, each first attempt, 34 per project |
+| Isolated calendar journey on c4b40be | 19.9 s desktop, 20.4 s mobile, both passed |
+| Related production sample | First 48/50 at 758c68a. Final 50/50 at c4b40be, 25 per project. Calendar case 20.5 / 21.8 s. |
+| Orbital Signals on c4b40be | 34/34, 17 per project. The invalidation and reopening test passed in 15.7 / 16.8 s. |
+| Interplanetary Signals on c4b40be | 28/28, 14 per project. Run separately from Orbital Signals. |
+
+The full 50-case sample took 10.2 min on the first attempt and 6.5 min
+on the final run. Host speed varied even on unrelated cases. Only the
+paired probe isolates the reduction in time spent between graph batches.
+
+The two legacy UI files together passed 61/62 on 758c68a.
+[Mission and local relay inputs](../../e2e/interplanetary-signals.spec.ts#L382)
+timed out on desktop at 35.8 s including cleanup. Mobile passed in
+23.3 s. This journey uses phase, so the new date queue is inactive.
+Matched isolated production runs passed on 50e5e53 (24.9 / 23.9 s)
+and c4b40be (21.9 / 22.7 s). The final file run took 27.6 /
+27.9 s for this case. The first timeout remains unexplained. Leave the
+30 s limit intact. On recurrence, separate the Mission reserve changes
+and tab/reopen costs in the trace before considering another change.
+
+These results support maintainer review. The date restoration failure
+no longer reproduced in the final isolated and related runs. Slower
+hosts remain a risk. The fallback timer path was exercised locally,
+without a physical phone, physical keyboard or screen reader. No hosted
+results were queried. The route, storage formats, session-only clocks,
+calculation rules, tracing and test limits remain unchanged.
+
+### Chart responsiveness
+
+Matched local production builds at e0b1e92 and 758c68a using the existing
+[review harness](../../e2e/timeline-review.mjs) on a 1280 × 720
+45-minute chart. One browser at a time, review then candidate, then
+the reverse order because of the dense frame gaps. Each pan comprises
+30 synthetic primary-button moves, one per animation frame. Each
+selection column gives the warm median of seven marker clicks after
+one cold sample, checking the heading after two frames and closing
+between samples. All times are milliseconds.
+
+| Events | Review pan median / max | Candidate pan median / max | Review → candidate selection |
+| --- | --- | --- | --- |
+| 18 | 17 / 17 | 17 / 50 | 51 → 37 |
+| 500 | 17 / 100 | 17 / 83 | 50 → 46 |
+| 2,000 | 17 / 33 | 33 / 67 | 52 → 55 |
+| 18 repeat | 17 / 50 | 17 / 33 | 47 → 39 |
+| 500 repeat | 17 / 33 | 17 / 33 | 71 → 62 |
+| 2,000 repeat | 17 / 33 | 17 / 150 | 47 → 57 |
+
+The first 2,000-event candidate pan had 18 gaps over 17 ms versus
+two on review. In reverse order it had four versus five, with the
+largest stall on the candidate. The higher median did not repeat,
+but occasional dropped frames remain. The guard checks the active
+pointer and button before projection, without adding layout reads.
+Both candidate runs met the warm selection targets. Individual view
+switches took up to 196 ms. These local checks cannot establish
+steady 60 FPS or physical touch latency.
+
+Use the [existing commands](#repeat-the-local-checks) for the four
+Timeline files, 50 related cases, build, local deployment tests and
+preview harness. This pass also used the following commands.
+
+```sh
+npm test -- src/timeline src/campaign src/utils/gameTime.test.ts src/planning/signalTime.test.ts src/utils/orbitalSignals.test.ts src/utils/orbitalEnvelope.test.ts --maxWorkers=1
+npm exec --no-install -- playwright test --config=playwright.production.config.ts e2e/timeline-chart.spec.ts e2e/timeline-editing.spec.ts e2e/orbital-signals.spec.ts --grep 'requires preparation to fit|allows tabbing through optional clock|locating a precise event|an exact reference tick|leaving a lane before capture|keeps filters while adding|publishes only the last dated sweep' --workers=1
+npm exec --no-install -- playwright test --config=playwright.production.config.ts e2e/orbital-signals.spec.ts e2e/interplanetary-signals.spec.ts --workers=1
+npm exec --no-install -- playwright test --config=playwright.production.config.ts e2e/interplanetary-signals.spec.ts --grep "preserves mission and local relay inputs" --workers=1
+npm exec --no-install -- playwright test --config=playwright.production.config.ts e2e/orbital-signals.spec.ts --workers=1
+npm exec --no-install -- playwright test --config=playwright.production.config.ts e2e/interplanetary-signals.spec.ts --workers=1
+```
+
 ## PR #134 refinement
+
+Historical record through e0b1e92. The final pass above supersedes the
+legacy timeout assessment.
 
 [Phone Agenda](../assets/timeline/refinement/phone-agenda.png) · [Add](../assets/timeline/refinement/phone-add.png) · [Laptop](../assets/timeline/refinement/timeline-1280.png) · [Agenda](../assets/timeline/refinement/agenda-1280.png) · [Chart menu](../assets/timeline/refinement/menu.png) · [Prefilled event](../assets/timeline/refinement/prefilled.png)
 
@@ -258,7 +501,7 @@ Firefox and WebKit binaries were unavailable. Physical devices, physical
 keyboard and screen reader behavior remain open. No hosted results were
 requested. The draft stays open for maintainer review.
 
-#### Unresolved legacy test timeout
+#### Legacy test timeout at the previous review
 
 [Restores unfinished calendar fields and reconciles calendar and UT edits](../../e2e/planning-snapshots.spec.ts#L166)
 ran out of its 30 seconds in both projects. In every run the input was
