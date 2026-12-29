@@ -92,11 +92,26 @@ export function scenario(key: string): Scenario {
   if (key === 'empty') return { ...base, name: 'New campaign', lanes: [], items: [] }
   if (key === 'checklist') return { ...base, lanes: lanes.filter(lane => lane.id === 'minmus'),
     items: items.filter(e => e.utS === undefined) }
-  if (key === 'dense') return dense(base)
+  if (key === 'multiple') {
+    items.push(item('kerbin', 'trim', 'Station trim burn', { utS: at(11), durationS: 60, intervention: true }))
+    return { ...base, name: 'Concurrent maneuvers' }
+  }
+  if (key === 'quiet') {
+    for (const e of items) {
+      if (attention(e) && e.utS !== undefined && e.utS >= reference) e.intervention = false
+    }
+    return { ...base, name: 'Routine operations' }
+  }
+  if (key === 'unknown') {
+    delete items.find(e => e.id === 'correction')!.durationS
+    items.find(e => e.id === 'dock')!.intervention = false
+    return { ...base, name: 'Uncertain burn length' }
+  }
+  if (key === 'dense' || key === 'large') return dense(base, key === 'large' ? 100 : 25)
   return base
 }
 
-function dense(base: Scenario): Scenario {
+function dense(base: Scenario, perMission: number): Scenario {
   const extra = [
     ['opm:sarnus', 'Sarnus polar magnetosphere observatory'],
     ['kcalbeloh:noira', 'Noira long-baseline relay deployment'],
@@ -119,7 +134,7 @@ function dense(base: Scenario): Scenario {
   const tasks = ['Radiation sample', 'Power report', 'Surface survey', 'Downlink', 'Thermal scan']
   lanes.forEach(({ id }, i) => {
     const count = items.filter(e => e.missionId === id).length
-    for (let n = 0; n < 25 - count; n++) {
+    for (let n = 0; n < perMission - count; n++) {
       // Three simultaneous samples and staggered follow-ups, then a long quiet tail.
       const minutes = n < 3 ? 5 + i % 7 : n < 6 ? n * 6 + i % 4 : n * 100
       items.push(item(id, id + '-sample-' + n, tasks[n % tasks.length]! + ' ' + (n + 1), {

@@ -28,11 +28,11 @@ import { compactWorkspace } from '../responsive'
 import { parseCalendarDateDraft, utToGameDate, type CalendarDateDraft } from '../utils/gameTime'
 import Chart, { Portrait, type WindowRange } from './Chart'
 import { attention, length, relative, stamp, scenario, conflict, type Item } from './scenario'
-import { runProbes } from './probes'
+import { runProbes, runHybridProbes } from './probes'
 import './review.css'
 
 const params = new URLSearchParams(location.search)
-const studyB = params.get('study') === 'b'
+const probes = params.has('probe') ? [runProbes().length, runHybridProbes().length] : []
 const example = params.get('case') || 'default'
 const data = scenario(example)
 const pack = planetPacks.find(p => p.id === data.packId)!
@@ -50,8 +50,8 @@ const dayTime = (ut: number) => date(ut).date + ' · ' + date(ut).time
 const duration = (e: Item) => e.id === 'cruise' && e.durationS === data.items[0]?.durationS ? '1 year' : length(e.durationS)
 const emptyFilter = { mission: '', status: '', actions: false }
 type Filters = typeof emptyFilter
-type Mode = 'Agenda' | 'Lanes' | 'Checklist'
-const modes = { Agenda: EventNoteOutlined, Lanes: ViewTimelineOutlined, Checklist: ChecklistOutlined }
+type Mode = 'Agenda' | 'Timeline' | 'Checklist'
+const modes = { Timeline: ViewTimelineOutlined, Agenda: EventNoteOutlined, Checklist: ChecklistOutlined }
 type Draft = { event: Item; when: CalendarDateDraft; scheduled: boolean; seconds: string }
 const edit = (event: Item): Draft => ({
   event, when: date(event.utS ?? data.reference), seconds: String(event.durationS ?? ''), scheduled: event.utS !== undefined,
@@ -113,7 +113,15 @@ export default function TimelineReview() {
   const [inspected, inspect] = useState<number>()
   const [filter, filterBy] = useState(emptyFilter)
   const [pending, setPending] = useState<Filters>(emptyFilter)
-  const [view, setView] = useState<Mode>()
+  const [mode, setView] = useState<Mode>(() => example === 'checklist' ? 'Checklist' : compact ? 'Agenda' : 'Timeline')
+  const [folded, fold] = useState(false)
+  const [expanded, expand] = useState(false)
+  const [railWidth, resizeRail] = useState(2)
+  const [railHidden, hideRail] = useState(false)
+  const [comparison, compare] = useState(false)
+  const [limit, showRows] = useState(40)
+  const priorSelection = useRef<{ id?: string } | null>(null)
+  const chartScroll = useRef(0)
   const [selected, select] = useState<string>()
   const [open, disclose] = useState(false)
   const [group, setGroup] = useState<Item[]>([])
@@ -123,10 +131,9 @@ export default function TimelineReview() {
   const trigger = useRef<HTMLElement | null>(null)
   const panel = useRef<HTMLDivElement>(null)
   const last = useRef<Record<string, number>>({})
-  const mode: Mode = view ?? (example === 'checklist' ? 'Checklist' : studyB || compact ? 'Agenda' : 'Lanes')
   const candidate = draft && validate(draft, prep)
   const preview = typeof candidate === 'object' ? candidate : undefined
-  const all = items.map(item => preview?.id === item.id ? preview : item)
+  const all = preview ? items.map(item => preview.id === item.id ? preview : item) : items
   const current = open ? all.find(e => e.id === selected) : undefined
   const pass = (e: Item) => (!filter.mission || e.missionId === filter.mission) &&
     (!filter.status || e.status === filter.status) && (!filter.actions || e.intervention)
@@ -135,9 +142,9 @@ export default function TimelineReview() {
   const dated = filtered.filter(e => e.utS !== undefined).sort((a, b) => a.utS! - b.utS!)
   const upcoming = dated.filter(e => reference === undefined || e.utS! >= reference)
   const earlier = dated.slice(0, dated.length - upcoming.length)
-  const nextAction = upcoming.find(attention)
-  const focus = current && attention(current) && current.utS !== undefined && pass(current) ? current : nextAction
-  const actions = all.filter(attention)
+  // A filtered queue and a selected event must never redefine the campaign's next action.
+  const actions = all.filter(e => attention(e) && e.utS !== undefined).sort((a, b) => a.utS! - b.utS!)
+  const nextAction = actions.find(e => reference === undefined || e.utS! >= reference)
   const contacts = (e: Item) => actions.flatMap(other => {
     const c = conflict(e, other, prep)
     return c ? [{ other, c }] : []
@@ -159,16 +166,36 @@ export default function TimelineReview() {
   function switchTo(next: Mode) {
     remember()
     setView(next)
+    compare(false)
   }
   useLayoutEffect(() => {
     shell.current?.querySelectorAll<HTMLElement>('[data-scroll],.lane-scroll').forEach(el => {
       el.scrollTop = last.current[mode + (el.dataset.scroll || 'chart')] ?? 0
     })
   }, [mode, shell])
+  function toggleChart() {
+    const node = shell.current?.querySelector<HTMLElement>('.lane-scroll')
+    if (node && !expanded) chartScroll.current = node.scrollTop
+    expand(!expanded)
+    if (expanded) requestAnimationFrame(() => {
+      if (node) node.scrollTop = chartScroll.current
+      shell.current?.querySelector<HTMLElement>('.maximize')?.focus({ preventScroll: true })
+    })
+  }
+  function review(e: Item) {
+    if (draft) return inform('Save or cancel the current draft first.')
+    if (mode === 'Agenda' && !compact && !open && contacts(e).length) {
+      compare(!comparison)
+      return
+    }
+    priorSelection.current = { id: selected }
+    pick([e])
+  }
   function pick(events: Item[]) {
     if (draft) { inform('Save or cancel the current draft first.'); return }
     if (events.length > 1) { setGroup(events); show('group'); return }
     const e = events[0]!
+    compare(false)
     select(e.id)
     disclose(true)
     inform('')
@@ -177,6 +204,10 @@ export default function TimelineReview() {
   function close() {
     write(undefined)
     disclose(false)
+    if (priorSelection.current) {
+      select(priorSelection.current.id)
+      priorSelection.current = null
+    }
     requestAnimationFrame(() => {
       const row = trigger.current
       const fallback = shell.current?.querySelector<HTMLElement>('[data-mode][aria-pressed=true]')
@@ -223,25 +254,47 @@ export default function TimelineReview() {
     buffer(amount)
     show('')
   }
+  function interval(e: Item) {
+    const start = e.utS!
+    const end = start + (e.durationS ?? 0)
+    return date(start).time + (e.durationS ? '–' + (date(end).date === date(start).date ? date(end).time : dayTime(end)) : ' · ' + duration(e))
+  }
   function verdict(e: Item, editing = false) {
     if (e.utS === undefined || !attention(e)) return null
     const issues = contacts(e)
     if (!issues.length) return <div className="verdict safe"><strong><CheckCircleOutlineRounded />{e.durationS === undefined ? 'End time unknown' : 'No overlap'}</strong>
       {prep > 0 && <span>Preparation starts at {date(e.utS - prep).time}.</span>}</div>
-    return issues.map(({ c, other }) => <div key={other.id} className="verdict warn">
-      <strong><WarningAmberRounded />{overlapText(c)}</strong>
-      <span>{c.kind === 'uncertain' ? 'Check against ' : date(c.from).time + (c.from === c.to ? '' : '–' + date(c.to).time) + ' with '}
-        {other.title} · {name(other)}</span>
-      {!pass(other) && <span>Hidden by your filters.</span>}
-      {!editing && <button onClick={() => { if (!pass(other)) reset(); pick([other]) }}>
-        {pass(other) ? 'Inspect ' + other.title : 'Reveal hidden event'}<ArrowForwardRounded /></button>}
-    </div>)
+    return issues.map(({ c, other }) => {
+      const pair = [e, other].sort((a, b) => a.utS! - b.utS!)
+      const start = Math.max(firstUT, pair[0]!.utS! - prep - 60)
+      const end = Math.min(lastUT, Math.max(...pair.map(p => p.utS! + (p.durationS ?? 0))) + 60)
+      return <section key={other.id} className="verdict warn" aria-label="Intervention comparison">
+        <strong><WarningAmberRounded />{overlapText(c)}</strong>
+        <span>{c.kind === 'uncertain' ? 'Check against ' : date(c.from).time + (c.from === c.to ? '' : '–' + date(c.to).time) + ' with '}
+          {other.title} · {name(other)}</span>
+        {!editing && <>
+          <Chart {...chart} items={pair} mission="" focusPair={pair} range={{ from: start, span: end - start }} />
+          <div className="times">{pair.map(item => <div key={item.id}>
+            <strong>{name(item)} · {item.title}</strong>
+            <div>{interval(item)}{prep > 0 && ' · Prep ' + compactTime(item.utS! - prep) + '–' + date(item.utS!).time}</div>
+          </div>)}</div>
+        </>}
+        {!pass(other) && <span>Hidden by your filters.</span>}
+        {!editing && <button className="inspect-pair" onClick={() => { if (!pass(other)) reset(); pick([other]) }}>
+          {pass(other) ? 'Inspect ' + other.title : 'Reveal hidden event'}<ArrowForwardRounded /></button>}
+      </section>
+    })
   }
   const chart = { data, items: filtered, mission: filter.mission, reference, prep, selected, range,
-    move, inspected, inspect, pick, filters: () => modal('filter') }
+    move, inspected, inspect, pick, filters: () => modal('filter'), actions, expanded,
+    rail: railHidden ? 0 : railWidth, setRail: (steps: number) => {
+      hideRail(steps === 0)
+      if (steps > 0) resizeRail(steps)
+    },
+    toggle: mode === 'Timeline' && !compact ? toggleChart : undefined }
   const compactTime = (ut: number) => reference !== undefined && date(ut).date === date(reference).date ? date(ut).time : dayTime(ut)
   function row(e: Item, i: number) {
-    const issue = contacts(e)[0]
+    const issue = attention(e) ? contacts(e)[0] : undefined
     const due = e.status === 'planned' && e.utS !== undefined && reference !== undefined && e.utS < reference
     const next = e.id === nextAction?.id
     const inList = e.utS === undefined
@@ -269,43 +322,37 @@ export default function TimelineReview() {
       {!!unscheduled.length && <button onClick={() => switchTo('Checklist')}>Open checklist</button>}</div>
   }
   function agenda(short = false) {
-    return <section className={'queue' + (short ? ' short' : '')} aria-label="Chronological agenda" data-scroll="queue" tabIndex={0}>
-      <div className="section-title flex"><h2>{mode === 'Checklist' ? 'Unscheduled' : reference === undefined ? 'Scheduled events' : 'Upcoming events'}</h2>
-        {short && <button className="end" onClick={() => switchTo('Agenda')}>Full agenda<ArrowForwardRounded /></button>}
-        {!short && mode !== 'Checklist' && <span className="end muted">{date(reference ?? data.reference).date}</span>}</div>
-      {mode === 'Checklist' ? unscheduled.length ? unscheduled.map(row) : <p className="pad">No unscheduled events in this view.</p>
+    const checklist = mode === 'Checklist'
+    const count = short ? 5 : limit
+    return <section className={'queue' + (short ? ' short' : '')} aria-label={checklist ? 'Checklist' : 'Chronological agenda'} data-scroll="queue" tabIndex={0}>
+      {!short && <div className="section-title flex"><h2>{checklist ? 'Unscheduled' : reference === undefined ? 'Scheduled events' : 'Upcoming events'}</h2>
+        {!checklist && <span className="end muted">{date(reference ?? data.reference).date}</span>}</div>}
+      {checklist ? unscheduled.length ? unscheduled.map(row) : <p className="pad">No unscheduled events in this view.</p>
         : !dated.length ? empty() : <>
-          {(short ? upcoming.slice(0, 5) : upcoming).map(row)}
+          {upcoming.slice(0, count).map(row)}
           {!upcoming.length && <p className="pad">No future events.</p>}
-          {!short && !!earlier.length && <><h3 className="past">Earlier starts</h3>{earlier.map(row)}</>}
+          {!short && upcoming.length > count && <button onClick={() => showRows(count + 40)}>Show more upcoming events</button>}
+          {!short && !!earlier.length && <><h3 className="past">Earlier starts</h3>{earlier.slice(-count).map(row)}
+            {earlier.length > count && <button onClick={() => showRows(count + 40)}>Show more earlier events</button>}</>}
         </>}
     </section>
   }
-  function spotlight(e: Item) {
-    const pair = contacts(e)[0]
-    const other = pair?.other ?? upcoming.find(o => attention(o) && o.id !== e.id && Math.abs(o.utS! - e.utS!) < 900)
-    const shown = [e, ...(other && pass(other) ? [other] : [])]
-    const center = e.utS!
-    const start = Math.max(firstUT, Math.min(...shown.map(p => p.utS!)) - prep - 120)
-    const end = Math.min(lastUT, Math.max(...shown.map(p => p.utS! + (p.durationS ?? 0))) + 120)
-    return <section className="spot" aria-label="Next intervention">
-      <div className="leader">
-        <div className="flex"><h2><BoltRounded />{selected === e.id ? 'Selected intervention' : reference === undefined ? 'First intervention' : 'Next intervention'}</h2>
-          <strong className="end action">{relative(center, reference)}</strong></div>
-        <button className="lead" data-lead={e.id} onClick={() => pick([e])}>
-          <Portrait data={data} mission={e.missionId} />
-          <span><strong>{e.title}</strong><small>{name(e)}</small></span><KeyboardArrowRightRounded /></button>
-        <div className="flex due"><strong>{date(center).time}{!!e.durationS && '–' + date(center + e.durationS).time}</strong>
-          <span>{duration(e)}</span>{prep > 0 && <span>Prep {date(center - prep).time}</span>}</div>
-      </div>
-      <Chart {...chart} items={shown} mission="" focusPair={shown} range={{ from: start, span: end - start }} />
-      {pair && <button className="summary-warn warn" data-partner={pair.other.id} onClick={() => {
-        if (!pass(pair.other)) reset()
-        pick([pair.other])
-      }}><WarningAmberRounded /><span><strong>{overlapText(pair.c)} · {date(pair.c.from).time}{pair.c.to !== pair.c.from && '–' + date(pair.c.to).time}</strong>
-        <small>{!pass(pair.other) && 'Reveal hidden event · '}{pair.other.title} · {name(pair.other)}</small></span><span className="end">Review</span><ArrowForwardRounded /></button>}
-      {!pair && <div className="safe pad">{e.durationS === undefined ? 'End time unknown' : 'No overlap in this window'}</div>}
-    </section>
+  function cue() {
+    const e = nextAction
+    if (!e) return <div className="cue muted">No upcoming interventions</div>
+    const issues = contacts(e)
+    const issue = issues[0]
+    const warning = issues.length > 1 ? issues.length + ' conflicts' : issue && overlapText(issue.c)
+    const inline = mode === 'Agenda' && !compact && !!issue && !current
+    return <button className="cue" data-next-id={e.id} onClick={() => review(e)}
+      aria-expanded={inline ? comparison : current?.id === e.id}>
+      <span className="cue-label"><BoltRounded />{reference === undefined ? 'First intervention' : 'Next intervention'}</span>
+      <span className="cue-mission">{name(e)} · {e.title}{!pass(e) && ' (filtered)'}</span>
+      <span className="cue-interval">{interval(e)}</span>
+      <strong className="countdown">{relative(e.utS!, reference)}</strong>
+      {warning && <span className="warn"><WarningAmberRounded />{warning}</span>}
+      <span className="cue-link">{inline && comparison ? 'Collapse' : 'Review'}<KeyboardArrowRightRounded /></span>
+    </button>
   }
   function editor(d: Draft) {
     const event = d.event
@@ -350,6 +397,7 @@ export default function TimelineReview() {
       <h2>{e.title}</h2>
       <p className="muted">{e.status} · {e.priority} priority{e.intervention && ' · Intervention'}</p>
       {verdict(e)}
+      {!pass(e) && <button onClick={reset}>Reveal selected event</button>}
       <dl>
         <dt>Start</dt><dd>{t === undefined ? 'Unscheduled' : dayTime(t)}
           {t !== undefined && reference !== undefined && <small>{relative(t, reference)}</small>}</dd>
@@ -359,15 +407,19 @@ export default function TimelineReview() {
       </dl>
       {e.notes && <p>{e.notes}</p>}
       <div className="commands flex">
-        {t !== undefined && <button onClick={() => { move({ span: 2700, from: t - 900 }); inspect(t); switchTo('Lanes') }}>Locate</button>}
-        <button className="primary" onClick={() => write({ ...edit(e), scheduled: true })}><EditOutlined />{t === undefined ? 'Schedule' : 'Edit event'}</button>
+        {t !== undefined && <button onClick={() => { move({ span: 2700, from: t - 900 }); inspect(t); switchTo('Timeline') }}>Locate</button>}
+        <button className="primary" onClick={() => {
+          const d = edit(e)
+          if (t === undefined) d.when.time = ''
+          write({ ...d, scheduled: true })
+        }}><EditOutlined />{t === undefined ? 'Schedule' : 'Edit event'}</button>
       </div>
     </div>
   }
-  const short = mode === 'Lanes' && !compact
-  const queueFirst = studyB && mode === 'Agenda' && !!focus
+  const short = mode === 'Timeline' && !compact
+  const agendaView = mode === 'Agenda'
   const clockLabel = reference !== undefined ? dayTime(reference) : 'Set reference'
-  const controls = <div className="switch flex">
+  const controls = <div className="switch flex" role="group" aria-label="Campaign views">
     {(Object.keys(modes) as Mode[]).map(label => {
       const Icon = modes[label]
       return <button key={label} data-mode={label} aria-pressed={mode === label} onClick={() => switchTo(label)}>
@@ -375,16 +427,24 @@ export default function TimelineReview() {
     })}
   </div>
   const inactive = () => show('shell')
-  return <div className="tl frame" ref={shell} data-study={studyB ? 'b' : 'a'} data-probes={params.has('probe') ? runProbes().length : undefined}
+  return <div className="tl frame" ref={shell} data-study="hybrid" data-items={items.length}
+    data-probes={probes[0]} data-hybrid-probes={probes[1]} data-selected={selected}
     onClickCapture={e => {
       const source = (e.target as HTMLElement).closest<HTMLElement>('.body button')
-      if (source && !draft) trigger.current = source
+      if (source?.matches('.event,.marker,.cue,.closeup .lane-name,.inspect-pair') && !draft) {
+        trigger.current = source
+        if (!source.matches('.cue')) priorSelection.current = null
+      }
       if ((e.target as HTMLElement).closest('nav a')) { e.preventDefault(); e.stopPropagation(); inactive() }
     }} onKeyDownCapture={e => {
-      if (e.key !== 'Escape' || dialog || !current) return
+      if (e.key !== 'Escape' || dialog) return
       e.stopPropagation()
       if (draft) write(undefined)
-      else close()
+      else if (current) close()
+      else if (comparison) {
+        compare(false)
+        shell.current?.querySelector<HTMLElement>('.cue')?.focus()
+      } else if (expanded && short) toggleChart()
     }}>
     <header className="mast flex">
       <h1 className="flex"><img src="/favicon.svg" alt="" width="22" height="22" />KSP Mission Planner</h1>
@@ -410,18 +470,29 @@ export default function TimelineReview() {
         label: 'event details', title: draft ? 'Edit event' : 'Event details', open: !!current, triggerInDock: true,
         onChange: () => draft ? write(undefined) : close(), content: draft ? editor(draft) : current && detail(current),
       }}>
-        <div className={'body ' + (short ? 'wide-chart' : queueFirst ? 'priority' : 'list') + (mode === 'Checklist' ? ' todo' : '')} data-scroll="body">
+        <div className={'body ' + (short ? 'wide-chart' : agendaView ? 'priority' : 'list') + (mode === 'Checklist' ? ' todo' : '')}
+          data-scroll="body" data-folded={folded} data-expanded={short && expanded}>
           {!data.lanes.length || (!filtered.length && !!activeFilters.length) ? empty()
-            : mode === 'Lanes' ? <><Chart {...chart} />{short && agenda(true)}</>
-              : queueFirst ? <>
-                {compact && spotlight(focus)}
-                {agenda()}
-                {!compact && <div className="right" data-scroll="right">
-                  {spotlight(focus)}
-                  <div className="section-title flex"><h2>Mission overview</h2><button className="end" onClick={() => switchTo('Lanes')}>Open lanes<ArrowForwardRounded /></button></div>
-                  <Chart {...chart} />
-                </div>}
-              </> : agenda()}
+            : mode === 'Timeline' ? <>
+              <Chart {...chart} />
+              {short && <section className="upcoming" aria-label="Upcoming events">
+                <div className="lower-head flex">
+                  <button aria-expanded={!folded} aria-label={(folded ? 'Expand' : 'Collapse') + ' upcoming events'}
+                    onClick={() => fold(!folded)}><ExpandMoreRounded />Upcoming events</button>
+                  {cue()}
+                  <button className="end" onClick={() => switchTo('Agenda')}>Full agenda<ArrowForwardRounded /></button>
+                </div>
+                {!folded && agenda(true)}
+              </section>}
+            </> : agendaView ? <>
+              {compact && cue()}
+              {agenda()}
+              {!compact && <div className="right" data-scroll="right">
+                {cue()}
+                {comparison && nextAction && verdict(nextAction)}
+                <Chart {...chart} />
+              </div>}
+            </> : agenda()}
         </div>
       </WorkspaceLayout>
     </main>
@@ -444,7 +515,7 @@ export default function TimelineReview() {
         : dialog === 'career' ? <>
           <p>Simulated campaigns. Changing examples resets local edits.</p>
           {Object.entries({ default: 'Kerbalism career · Stock', dense: 'Outer systems · OPM + Kcalbeloh', rss: 'Lunar programme · RSS', empty: 'New campaign · Stock', checklist: 'Checklist · Stock' })
-            .map(([id, title]) => <button className="choice" key={id} onClick={() => { location.search = '?study=' + (studyB ? 'b' : 'a') + '&case=' + id }}>{title}</button>)}
+            .map(([id, title]) => <button className="choice" key={id} onClick={() => { location.search = '?study=hybrid&case=' + id }}>{title}</button>)}
           <button className="primary" onClick={() => location.reload()}>Reset example</button></> :
           <p>Only Timeline interactions are available in this local study. Plans and planetary systems stay unchanged.</p>}
     </Modal>}
