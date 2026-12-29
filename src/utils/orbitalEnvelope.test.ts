@@ -1,11 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { OrbitalBody } from '../types/orbital'
 import { getSignalOrbitalCatalog } from '../data/signalOrbitalCatalog'
 import { stockPack } from '../data/stock'
 import { opmPack } from '../data/opm'
 import { rssPack } from '../data/rss'
 import { stockKcalbelohPack } from '../data/kcalbeloh'
-import { envelopeBlockage, envelopeRange, sampleOrbitalEnvelope, scheduleOrbitalEnvelope } from './orbitalEnvelope'
+import { envelopeBlockage, envelopeRange, sampleOrbitalEnvelope, scheduleOrbitalEnvelope, scheduleOrbitalSampling } from './orbitalEnvelope'
 import { envelopePerformance } from './signalEnvelopePerformance'
 import { formatScienceRateBitsPerSecond } from './formatScienceRate'
 
@@ -114,6 +114,32 @@ describe('signed orbital envelope', () => {
     const actual = await new Promise(resolve => scheduleOrbitalEnvelope([bodies, 'a', 'b', false], resolve))
     expect(stale).toBe(false)
     expect(actual).toEqual(sampleOrbitalEnvelope(bodies, 'a', 'b', false))
+  })
+
+  it('does not resume a posted graph batch after its inputs are replaced', () => {
+    vi.useFakeTimers()
+    const tasks: Array<() => void> = []
+    vi.stubGlobal('scheduler', { postTask: (fn: () => void) => tasks.push(fn) })
+    const publish = vi.fn()
+    const resume = vi.fn()
+    function* work() {
+      vi.advanceTimersByTime(9)
+      yield
+      resume()
+      return 1
+    }
+    try {
+      const cancel = scheduleOrbitalSampling(work(), publish, 'task')
+      vi.advanceTimersByTime(0)
+      expect(tasks).toHaveLength(1)
+      cancel()
+      tasks[0]!()
+      expect(resume).not.toHaveBeenCalled()
+      expect(publish).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+      vi.useRealTimers()
+    }
   })
 
   it('separates exact range boundaries and potential throughput from blockage', () => {

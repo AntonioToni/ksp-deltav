@@ -321,7 +321,7 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
   useEffect(() => {
     if (!scheduleSweep) return
     const publish = (result: OrbitalSignalSweepResult) => setSampled({ input: sweepInput, result })
-    if (legacyDate) return scheduleOrbitalSampling(sampleOrbitalSignalsWork(sweepInput), publish)
+    if (legacyDate) return scheduleOrbitalSampling(sampleOrbitalSignalsWork(sweepInput), publish, 'task')
     if (sweepInput.positionMode === 'date') return scheduleOrbitalSampling(sampleDatedDirect(sweepInput, stellarIds), publish)
     function* sweepWork() {
       yield

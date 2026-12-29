@@ -185,9 +185,13 @@ export function scheduleOrbitalEnvelope(parameters: Parameters<typeof buildOrbit
   return scheduleOrbitalSampling(buildOrbitalEnvelope(...parameters), onResult)
 }
 
-export function scheduleOrbitalSampling<T>(work: Generator<void, T>, onResult: (result: T) => void): () => void {
+export function scheduleOrbitalSampling<T>(
+  work: Generator<void, T>, onResult: (result: T) => void, continuation: 'timer' | 'task' = 'timer',
+): () => void {
+  let cancelled = false
   let timer = setTimeout(batch, 0)
   function batch() {
+    if (cancelled) return
     const until = performance.now() + 8
     do {
       const step = work.next()
@@ -196,9 +200,15 @@ export function scheduleOrbitalSampling<T>(work: Generator<void, T>, onResult: (
         return
       }
     } while (performance.now() < until)
-    timer = setTimeout(batch, 0)
+    // Extrema navigation waits for the full dated proof. Post one slice
+    // per task to avoid the nested timer clamp while still yielding to input.
+    if (continuation === 'task' && typeof globalThis.scheduler?.postTask === 'function') void scheduler.postTask(batch)
+    else timer = setTimeout(batch, 0)
   }
-  return () => clearTimeout(timer)
+  return () => {
+    cancelled = true
+    clearTimeout(timer)
+  }
 }
 
 export function envelopeBlockage(envelope: Extract<OrbitalEnvelope, { status: 'success' }>, slice: EnvelopeSlice, factor: number) {
