@@ -2,6 +2,7 @@
 import { strict as assert } from 'node:assert'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
+import { measure as benchmark } from './measure.mjs'
 import { chromium, expect } from '@playwright/test'
 
 const output = process.env.REVIEW_OUTPUT
@@ -10,12 +11,15 @@ await mkdir(output)
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM })
 const errors = []
 const sizes = {
-  desktop: [1440, 900], laptop: [1280, 720], tablet: [768, 1024], phone: [390, 844],
-  narrow: [320, 568], landscape: [844, 390], zoom: [720, 450], keyboard: [390, 460],
+  desktop: [1440, 900], wide: [1920, 1080], large: [2560, 1440], laptop: [1280, 720], tablet: [768, 1024], phone: [390, 844],
+  narrow: [320, 568], landscape: [844, 390], short: [568, 320], zoom: [720, 450], keyboard: [390, 460],
 }
 const viewport = ([width, height]) => ({ width, height })
 
-async function exercise(study, touch, scale = 1, examples = false) {
+async function exercise(run) {
+  const study = 'hybrid'
+  const touch = run === 'phone'
+  const scale = run === 'zoom' ? 2 : 1
   const page = await browser.newPage({ hasTouch: touch, reducedMotion: 'reduce', deviceScaleFactor: scale })
   page.on('pageerror', e => errors.push(e.message))
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
@@ -66,7 +70,7 @@ async function exercise(study, touch, scale = 1, examples = false) {
     await ready()
     const issues = await page.evaluate(() => {
       const bad = []
-      for (const n of document.querySelectorAll('html,body,main,.tl,.body,.workbar,.queue,.lane-scroll,[data-results-scroll],.commands,nav,.event,.spot')) {
+      for (const n of document.querySelectorAll('html,body,main,.tl,.body,.workbar,.queue,.lane-scroll,[data-results-scroll],.commands,nav,.event,.cue,.rail-head,.lower-head,.switch,.chart-tools')) {
         if (n.clientWidth && n.scrollWidth > n.clientWidth + 1) bad.push(n.className || n.tagName)
       }
       if (document.documentElement.scrollHeight > innerHeight + 1) bad.push('page scroll')
@@ -84,16 +88,20 @@ async function exercise(study, touch, scale = 1, examples = false) {
   async function measure(key) {
     const counts = await page.evaluate(() => {
       const box = el => el.getBoundingClientRect()
-      const queue = document.querySelector('.queue')
-      const top = box(queue.querySelector('.section-title')).bottom
+      const queue = document.querySelector('.queue') || document.querySelector('.upcoming')
+      const heading = queue.querySelector('.section-title')
+      const top = heading ? box(heading).bottom : box(queue).top
       const end = Math.min(box(queue).bottom, box(document.querySelector('.body')).bottom)
-      const rows = [...queue.querySelectorAll('.event-line')].filter(el => box(el).top >= top - 0.1 && box(el).bottom <= end + 0.1)
+      const rows = !box(queue).width ? [] : [...queue.querySelectorAll('.event-line')].filter(el => box(el).top >= top - 0.1 && box(el).bottom <= end + 0.1)
       const track = document.querySelector('.gantt:not(.closeup) .ruler .track')
       const ruler = track && box(track)
-      const chart = ruler && [ruler.width, Math.min(box(track.closest('.lane-scroll')).bottom, end) - ruler.bottom].map(Math.round)
-      return { completeRows: rows.length, chart }
+      const chart = ruler && [ruler.width, Math.min(box(track.closest('.lane-scroll')).bottom, box(document.querySelector('.body')).bottom) - ruler.bottom].map(Math.round)
+      return { completeRows: rows.length, chart, queue: Math.round(box(queue).width) }
     })
-    console.log(study, key, counts)
+    console.log(study, key, JSON.stringify(counts))
+    if (key === 'phone') assert(counts.completeRows >= 5)
+    if (key.startsWith('agenda-')) assert(counts.queue >= 300 && counts.queue <= 320)
+    return counts
   }
   async function prep() {
     await press('Manual reference time')
@@ -135,7 +143,12 @@ async function exercise(study, touch, scale = 1, examples = false) {
     await expect(row('correction')).toBeFocused()
   }
   try {
-    if (examples) {
+    if (run === 'measure') {
+      await benchmark(page)
+      await check()
+      return
+    }
+    if (run === 'examples') {
       await start('phone', 'case=checklist')
       await capture('checklist')
       await start('phone', 'case=empty')
@@ -150,6 +163,25 @@ async function exercise(study, touch, scale = 1, examples = false) {
       await capture('filtered-empty')
       await press($('.filters button'))
       await expect(row('correction')).toBeVisible()
+      for (const key of ['multiple', 'unknown', 'quiet']) {
+        await start('desktop', 'case=' + key)
+        await press(mode('Agenda'))
+        if (key === 'quiet') {
+          await expect($('.cue')).toContainText('No upcoming interventions')
+          await expect($('.closeup')).toHaveCount(0)
+        } else {
+          await press($('.cue'))
+          await expect($('.verdict')).toHaveCount(key === 'multiple' ? 2 : 1)
+          if (key === 'multiple') {
+            await expect(button('Inspect Relay release')).toBeVisible()
+            await expect(button('Inspect Station trim burn')).toBeVisible()
+          } else {
+            await expect($('.verdict')).toContainText('Duration unknown')
+            await expect($('.verdict')).not.toContainText('No overlap')
+          }
+        }
+        await capture(key)
+      }
       await start('desktop', 'case=rss')
       await expect($('.clock')).toContainText('1950 D365 · 23:50')
       await press(row('correction'))
@@ -166,7 +198,7 @@ async function exercise(study, touch, scale = 1, examples = false) {
       await press('Save')
       await expect(row('release')).toContainText('03:06')
       await start('laptop', 'case=dense')
-      await press(mode('Lanes'))
+      await press(mode('Timeline'))
       await ready()
       await $('.lane-scroll').evaluate(el => { el.scrollTop = el.children[6].getBoundingClientRect().top - el.getBoundingClientRect().top - 44 })
       await ready()
@@ -174,32 +206,23 @@ async function exercise(study, touch, scale = 1, examples = false) {
       const scroll = await $('.lane-scroll').evaluate(el => el.scrollTop)
       assert(scroll > 0)
       await press(mode('Agenda'))
-      await press(mode('Lanes'))
+      await press(mode('Timeline'))
+      await ready()
+      assert.equal(await $('.lane-scroll').evaluate(el => el.scrollTop), scroll)
+      await press('Maximize chart')
+      await esc()
       await ready()
       assert.equal(await $('.lane-scroll').evaluate(el => el.scrollTop), scroll)
       await $('.lane-scroll').evaluate(el => { el.scrollTop = 0 })
-      const timings = await page.evaluate(async () => {
-        const frames = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
-        const samples = []
-        for (let i = 0; i < 6; i++) {
-          const marker = document.querySelector('[data-marker=correction]')
-          const t = performance.now()
-          marker.click()
-          await frames()
-          samples.push(Math.round(performance.now() - t))
-          if (document.querySelector('.detail h2')?.textContent !== 'Course correction') throw Error('Wrong selection')
-          document.querySelector('[aria-label="Close event details"]').click()
-          await frames()
-        }
-        return samples
-      })
-      console.log('Dense lanes, first then five repeats, ms', timings)
+      await press('Collapse mission rail')
+      await expect(button('Fit Duna Expedition')).toBeVisible()
+      await press('Restore mission rail')
       await check()
       return
     }
     if (scale === 2) {
       await start('zoom')
-      await capture(study + '-zoom')
+      await capture('zoom')
       await press(row('correction'))
       await press('Edit event')
       await check()
@@ -207,21 +230,39 @@ async function exercise(study, touch, scale = 1, examples = false) {
     }
     if (touch) {
       await start('phone')
-      await capture(study + '-phone')
+      await expect(mode('Agenda')).toHaveAttribute('aria-pressed', 'true')
+      await expect($('.cue')).toHaveAttribute('aria-expanded', 'false')
+      await capture('phone-agenda')
       await measure('phone')
+      await press($('.cue'))
+      await expect($('.detail .verdict')).toContainText('03:03–03:04')
+      await press('Expand event details')
+      await capture('phone-review')
+      await press('Close event details')
+      await expect($('.cue')).toBeFocused()
+      await press(mode('Timeline'))
+      await capture('phone-timeline')
+      await size('desktop')
+      await expect(mode('Timeline')).toHaveAttribute('aria-pressed', 'true')
+      await size('landscape')
+      await expect(mode('Timeline')).toHaveAttribute('aria-pressed', 'true')
+      await press(mode('Agenda'))
+      await size('desktop')
+      await expect(mode('Agenda')).toHaveAttribute('aria-pressed', 'true')
+      await size('phone')
       await prep()
       await press(row('correction'))
       await press('Inspect Relay release')
       await edit('03:05', '1 min prep overlap')
       await press('Expand event details')
-      await capture(study + '-editor')
+      await capture('phone-editor')
       await size('keyboard')
       await field('Time').focus()
       await fitsInput()
       await tab()
       await expect(field('Duration (seconds)')).toBeFocused()
       await fitsInput()
-      if (study === 'b') await capture('keyboard')
+      await capture('keyboard')
       await press('Cancel')
       await expect($('.detail')).toContainText('03:03')
       await size('phone')
@@ -234,10 +275,25 @@ async function exercise(study, touch, scale = 1, examples = false) {
       await Promise.all([page.waitForEvent('load'), press('Reset example')])
       await expect(row('release')).toContainText('03:03')
       await filters()
-      for (const key of ['tablet', 'narrow', 'landscape']) {
+      await page.evaluate(() => { document.documentElement.style.fontSize = '125%' })
+      await capture('enlarged')
+      for (const key of ['tablet', 'narrow', 'landscape', 'short']) {
         await start(key)
         await check()
-        if (study === 'b' || key === 'narrow') await capture(study + '-' + key)
+        await expect(mode('Agenda')).toHaveAttribute('aria-pressed', 'true')
+        await capture(key)
+        if (key === 'short') {
+          await $('.queue').focus()
+          for (const id of ['visit-1', 'correction', 'release']) {
+            await tab()
+            await expect(row(id)).toBeFocused()
+            await expect(row(id)).toBeInViewport({ ratio: 0.99 })
+          }
+          await page.keyboard.press('Enter')
+          await expect($('.detail h2')).toHaveText('Relay release')
+          await esc()
+          await expect(row('release')).toBeFocused()
+        }
         await press(row('correction'))
         await press('Edit event')
         await check()
@@ -252,7 +308,7 @@ async function exercise(study, touch, scale = 1, examples = false) {
         await esc()
         await esc()
         await expect(row('correction')).toBeFocused()
-        await press(mode('Lanes'))
+        await press(mode('Timeline'))
         await check()
         await expect(marker('correction')).toBeInViewport()
       }
@@ -260,35 +316,106 @@ async function exercise(study, touch, scale = 1, examples = false) {
     }
     await start('desktop', 'probe')
     await expect($('.frame')).toHaveAttribute('data-probes', '24')
-    await capture(study + '-desktop')
+    await expect($('.frame')).toHaveAttribute('data-hybrid-probes', '11')
+    await expect(page.getByRole('navigation', { name: 'Workspaces' })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Campaign views' })).toBeVisible()
+    await expect(mode('Timeline')).toHaveAttribute('aria-pressed', 'true')
+    if (run === 'sizes') {
+      for (const key of ['laptop', 'desktop', 'wide', 'large']) {
+        const width = sizes[key][0]
+        await size(key)
+        await capture('timeline-' + width)
+        await measure('timeline-' + width)
+        await press(mode('Agenda'))
+        await capture('agenda-' + width)
+        await measure('agenda-' + width)
+        await press(mode('Timeline'))
+      }
+      return
+    }
     await size('laptop')
-    await measure('laptop')
-    await capture(study + '-laptop')
+    const base = await measure('full')
+    await press('Collapse upcoming events')
+    await expect($('.cue')).toBeInViewport()
+    await press('Collapse mission rail')
+    const plot = $('.gantt:not(.closeup) .ruler .track')
+    assert((await plot.boundingBox()).width > base.chart[0])
+    await capture('collapsed')
+    await measure('collapsed')
+    await press('Maximize chart')
+    await expect($('.upcoming')).toBeHidden()
+    await expect(button('Zoom in')).toBeVisible()
+    await capture('maximized')
+    await measure('maximized')
+    await esc()
+    await expect(button('Maximize chart')).toBeFocused()
+    await expect(button('Expand upcoming events')).toBeVisible()
+    await press('Expand upcoming events')
+    await press('Restore mission rail')
+    await press('Widen mission rail')
+    assert((await plot.boundingBox()).width < base.chart[0])
+    await press('Narrow mission rail')
+    await expect($('.gantt')).toHaveAttribute('data-rail', '2')
+    await press('Full agenda')
+    await expect(mode('Agenda')).toHaveAttribute('aria-pressed', 'true')
+    await $('.queue').focus()
+    await tab()
+    await expect(row('visit-1')).toBeFocused()
+    await tab()
+    await expect(row('correction')).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect($('.detail h2')).toHaveText('Course correction')
+    await esc()
+    await expect(row('correction')).toBeFocused()
+    await press($('.cue'))
+    await expect($('.right .verdict')).toContainText('03:03–03:04 with Relay release')
+    await capture('agenda-review')
+    await esc()
+    await expect($('.cue')).toBeFocused()
+    await press(mode('Timeline'))
     await size('desktop')
-    const origin = study === 'a' ? marker('release') : $('[data-partner=release]')
+    const origin = marker('release')
     await origin.focus()
     await page.keyboard.press('Enter')
     await expect(button('Close event details')).toBeFocused()
     await expect($('.detail')).toContainText('03:03–03:04 with Course correction')
-    await capture(study + '-conflict')
+    await expect($('.cue')).toHaveAttribute('data-next-id', 'correction')
+    await capture('timeline-review')
     await esc()
     await expect(origin).toBeFocused()
+    await press($('.cue'))
+    await expect($('.detail .times')).toContainText('Relay release')
+    await esc()
+    await expect($('.cue')).toBeFocused()
+    await expect(origin).toHaveAttribute('aria-pressed', 'true')
     await prep()
     await press(row('release'))
     await edit('03:05', '1 min prep overlap')
     await expect(row('release')).toContainText('03:05')
     await expect(marker('release')).toHaveAttribute('title', /03:05/)
+    await capture('prep')
+    await press(mode('Checklist'))
+    await expect(field('Time')).toHaveValue('03:05')
+    await press(mode('Agenda'))
+    await expect(row('release')).toContainText('1 min prep overlap')
+    await expect($('.clock')).toContainText('02:50')
+    await expect($('.buffer')).toHaveText('Prep 2 min')
     await press('Cancel')
     await expect(row('release')).toContainText('03:03')
     await edit('03:06', 'No overlap')
-    if (study === 'b') await capture('clear')
+    await capture('clear')
     await press('Save')
     await expect(row('release')).toHaveAttribute('aria-pressed', 'true')
     await expect(row('release')).toContainText('03:06')
     await expect(marker('release')).toHaveAttribute('title', /03:06/)
     await press($('.notice'))
-    await press(mode('Lanes'))
+    await press(mode('Timeline'))
     await press('Next window')
+    const moved = await $('.range').textContent()
+    await press(mode('Agenda'))
+    await expect($('.range')).toHaveText(moved)
+    await expect($('.clock')).toContainText('02:50')
+    await press(mode('Timeline'))
     await press('Return to manual time')
     await press($('.ruler button[title="Inspect Y1 D42 03:00"]'))
     const anchor = await $('.inspect-line').first().boundingBox()
@@ -296,13 +423,15 @@ async function exercise(study, touch, scale = 1, examples = false) {
     await ready()
     assert(Math.abs((await $('.inspect-line').first().boundingBox()).x - anchor.x) < 1)
     await press('Zoom out')
+    await field('Time range').selectOption('21600')
+    await expect($('.inspection')).toContainText('03:00')
     await press('Fit Duna Expedition')
     await expect(field('Time range')).toHaveValue('9201600')
     await press('Return to manual time')
     await expect($('.range')).not.toContainText('Outside calendar')
     await press(marker('correction'))
     await expect(page.getByRole('dialog')).toHaveAccessibleName('Events in this group')
-    if (study === 'a') await capture('year-group')
+    await capture('year-group')
     await press('03:00 · Course correction')
     await expect($('.detail h2')).toHaveText('Course correction')
     await esc()
@@ -323,6 +452,10 @@ async function exercise(study, touch, scale = 1, examples = false) {
     await expect(row('undated')).toContainText('Milestone')
     await press(row('undated'))
     await press('Edit event')
+    await field('Event title').fill('Only a draft')
+    await press('Cancel')
+    await expect($('.detail h2')).toHaveText('Inspect docking port')
+    await press('Edit event')
     await field('Event title').fill('Inspect inner port')
     await press('Save')
     await press(row('undated'))
@@ -337,11 +470,9 @@ async function exercise(study, touch, scale = 1, examples = false) {
     await press($('.notice'))
     await press(mode('Agenda'))
     await expect(row('air')).toContainText('Past due · planned')
-    if (study === 'b') {
-      await press(row('air'))
-      await capture('overdue')
-      await press('Close event details')
-    }
+    await press(row('air'))
+    await capture('overdue')
+    await press('Close event details')
     await expect(row('scan')).toContainText('Duration unknown')
     await press('Manual reference time')
     await field('Time').fill('06:00')
@@ -361,11 +492,10 @@ async function exercise(study, touch, scale = 1, examples = false) {
 
 try {
   console.log(browser.version())
-  await exercise('b', true, 1, true)
-  for (const study of ['a','b']) {
-    await exercise(study, false)
-    await exercise(study, true)
-    await exercise(study, false, 2)
+  const runs = process.argv.slice(2)
+  for (const run of runs.length ? runs : ['sizes', 'desktop', 'phone', 'zoom', 'examples', 'measure']) {
+    assert(['sizes', 'desktop', 'phone', 'zoom', 'examples', 'measure'].includes(run))
+    await exercise(run)
   }
   assert.deepEqual(errors, [])
 } finally {

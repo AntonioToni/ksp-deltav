@@ -1,24 +1,29 @@
 // Throw on a mistaken proposal or fixture. These examples do not test a product scheduler.
 import { utToGameDate } from '../utils/gameTime'
-import { conflict, scenario, type Item } from './scenario'
+import { attention, conflict, scenario, type Item } from './scenario'
 
-export function runProbes() {
+function examples() {
   const passed: string[] = []
   function check(name: string, result: boolean) {
     if (!result) throw new Error('Review example failed: ' + name)
     passed.push(name)
   }
+  function pair(name: string, a: Item, b: Item, prep: number, kind?: 'direct' | 'prep' | 'uncertain', from?: number, to?: number) {
+    const matches = (overlap: ReturnType<typeof conflict>) =>
+      overlap?.kind === kind && overlap?.from === from && overlap?.to === to
+    check(name, matches(conflict(a, b, prep)) && matches(conflict(b, a, prep)))
+  }
+  return { passed, check, pair }
+}
+
+export function runProbes() {
+  const { passed, check, pair } = examples()
   const { items, reference } = scenario('default')
   const correction = items.find(e => e.id === 'correction')!
   const release = items.find(e => e.id === 'release')!
   const atThree = reference + 600
   const point = (utS: number, durationS?: number): Item => ({ ...release, utS, durationS })
   const span = (utS: number, durationS: number): Item => ({ ...correction, utS, durationS })
-  function pair(name: string, a: Item, b: Item, prep: number, kind?: 'direct' | 'prep' | 'uncertain', from?: number, to?: number) {
-    const matches = (overlap: ReturnType<typeof conflict>) =>
-      overlap?.kind === kind && overlap?.from === from && overlap?.to === to
-    check(name, matches(conflict(a, b, prep)) && matches(conflict(b, a, prep)))
-  }
   pair('03:03 release', correction, release, 0, 'direct', atThree + 180, atThree + 240)
   pair('direct takes precedence', correction, release, 120, 'direct', atThree + 180, atThree + 240)
   pair('03:05 without prep', correction, point(atThree + 300, 120), 0)
@@ -47,5 +52,44 @@ export function runProbes() {
   check('dense identities', dense.lanes.length === 20 && dense.items.length === 500
     && new Set(dense.items.map(e => e.id)).size === 500
     && dense.lanes.every(lane => dense.items.filter(e => e.missionId === lane.id).length === 25))
+  return passed
+}
+
+export function runHybridProbes() {
+  const { passed, check, pair } = examples()
+  const large = scenario('large')
+  const repeat = scenario('large')
+  const dense = scenario('dense')
+  check('large identities', large.lanes.length === 20 && large.items.length === 2000
+    && new Set(large.items.map(e => e.id)).size === 2000
+    && large.items.every((e, i) => e.id === repeat.items[i]?.id))
+  check('large extends every dense mission', large.packId === dense.packId && dense.lanes.every(({ id }) => {
+    const events = large.items.filter(e => e.missionId === id)
+    return events.length === 100
+      && JSON.stringify(events.slice(0, 25)) === JSON.stringify(dense.items.filter(e => e.missionId === id))
+  }))
+
+  const { items, reference } = scenario('multiple')
+  const correction = items.find(e => e.id === 'correction')!
+  const release = items.find(e => e.id === 'release')!
+  const trim = items.find(e => e.id === 'trim')!
+  pair('first Duna partner', correction, trim, 0, 'direct', reference + 660, reference + 720)
+  pair('second Duna partner', correction, release, 0, 'direct', reference + 780, reference + 840)
+  pair('independent partners', trim, release, 0)
+
+  const quiet = scenario('quiet')
+  const upcoming = quiet.items.filter(e => e.utS !== undefined && e.utS >= quiet.reference)
+  check('dated schedule without upcoming interventions', upcoming.length > 0 && !upcoming.some(attention))
+  const unknown = scenario('unknown')
+  const burn = unknown.items.find(e => e.id === 'correction')!
+  const relay = unknown.items.find(e => e.id === 'release')!
+  pair('unknown burn before release', burn, relay, 0, 'uncertain', unknown.reference + 780, unknown.reference + 780)
+  pair('unknown burn before release prep', burn, relay, 120, 'uncertain', unknown.reference + 660, unknown.reference + 660)
+
+  // Two points at UT 3 and 4 reserve [1,3) and [2,4). The shared interval begins before either point.
+  const later = { ...release, utS: 4, durationS: 0 }
+  pair('preparation against preparation', { ...correction, utS: 3, durationS: 0 }, later, 2, 'prep', 2, 3)
+  pair('end exactly at fractional prep start', { ...correction, utS: 3, durationS: 0.75 }, later, 0.25)
+  pair('end just inside preparation', { ...correction, utS: 3, durationS: 0.875 }, later, 0.25, 'prep', 3.75, 3.875)
   return passed
 }
