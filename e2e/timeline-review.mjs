@@ -124,7 +124,7 @@ async function gallery() {
       const queue = $('.queue')
       const ruler = $('.ruler .track')
       const heading = $('.section-title')
-      const top = heading ? rect(heading).bottom : queue && rect(queue).top
+      const top = Math.max(queue ? rect(queue).top : 0, heading ? rect(heading).bottom : 0)
       const rows = queue?.clientWidth ? [...queue.querySelectorAll('.event')].filter(row =>
         rect(row).y >= top - 0.1 && rect(row).bottom <= Math.min(rect(queue).bottom, rect($('.body')).bottom) + 0.1) : null
       const plot = ruler && [rect(ruler).width, rect($('.lane-scroll')).bottom - rect(ruler).bottom].map(Math.round)
@@ -223,6 +223,7 @@ async function gallery() {
   await button(phone, 'Agenda').tap()
   for (const [name, w, h] of [['narrow',320,568],['landscape',844,390],['short',568,320],['tablet',768,1024]]) {
     await phone.setViewportSize(viewport(w,h))
+    await phone.locator('.queue').evaluate(el => { el.scrollTop = 0 })
     await capture(phone, name)
     const last = phone.locator('.event').last()
     await last.scrollIntoViewIfNeeded()
