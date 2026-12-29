@@ -262,24 +262,26 @@ export default function Workspace({ initial, leave }: { initial: LoadedCampaign;
   const saveScroll = useCallback((top: number) => { scroll.current['chart' + mode] = top }, [mode])
   const rail = useCallback((rail: Preferences['rail']) => prefer({ rail }), [prefer])
   const collapse = useCallback((collapsed: boolean) => prefer({ collapsed }), [prefer])
-  const defaultMission = filters.mission || owner?.id || campaign.missions[0]?.id
+  const hasDetails = current !== undefined
+  const selectedMission = selection && missions.has(selection.missionId) ? selection.missionId : undefined
+  const defaultMission = filters.mission || selectedMission || campaign.missions[0]?.id
   const addAt = useCallback((missionId: string | undefined, ut: number) => {
     const id = missionId ?? defaultMission
     if (actionsBlocked || !id || !campaign.missions.some(m => m.id === id)) return
-    if (!current) trigger.current = document.activeElement as HTMLElement
+    if (!hasDetails) trigger.current = document.activeElement as HTMLElement
     const d = eventDraft(id, calendar)
     write({ ...d, scheduled: true, when: dateFields(ut, calendar) })
     compare(false)
     fail('')
-  }, [actionsBlocked, campaign, defaultMission, calendar, current, fail])
+  }, [actionsBlocked, campaign, defaultMission, calendar, hasDetails, fail])
   const editItem = useCallback((item: Item) => {
     const event = campaign.missions.find(m => m.id === item.missionId)?.events.find(e => e.id === item.id)
     if (actionsBlocked || !event || event.revision !== item.revision) return
-    if (!current) trigger.current = document.activeElement as HTMLElement
+    if (!hasDetails) trigger.current = document.activeElement as HTMLElement
     write(eventDraft(item.missionId, calendar, event))
     compare(false)
     fail('')
-  }, [actionsBlocked, campaign, calendar, current, fail])
+  }, [actionsBlocked, campaign, calendar, hasDetails, fail])
   const chart = <Chart {...{ lanes, items: filtered, analysis, calendar, prep, reference, inspected, selected,
     range, move, inspect, pick, locked: actionsBlocked, generation: base.token, addAt, editItem, reveal, rail: prefs.rail, collapsed: prefs.collapsed, setRail: rail, setCollapsed: collapse,
     maximized: short && maximized, toggleMaximize: short ? toggle : undefined, scrollTop, onScrollTop: saveScroll }} />
