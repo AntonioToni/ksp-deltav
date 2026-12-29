@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { KERBIN_DAY_SECONDS, KERBIN_YEAR_DAYS } from '../utils/gameTime'
 import { analyze, contact, nextAction } from './schedule'
+import { groupsFor, sharedBands } from './viewport'
+import { bounds, minuteSeconds, parseTimelineDate } from './clock'
 import type { Contact, Item } from './types'
 
 function event(id: string, utS?: number, durationS?: number): Item {
@@ -183,4 +185,79 @@ it('matches pairwise intersections across deterministic random schedules', () =>
       expect(graph.summary(item.id)).toEqual({ count: pairs.length, kind })
     }
   }
+})
+
+describe('decimal boundaries across scheduling and chart projections', () => {
+  it('clears the Y1 D42 .3 + .3 adjacency and removes the finished event from the next window', () => {
+    function at(tenth: string) {
+      const result = parseTimelineDate({ year: '1', day: '42', time: '00:00:00.' + tenth }, 'kerbin')
+      if (result.status !== 'success') throw Error('Invalid example')
+      return result.utS
+    }
+    const start = at('3'), stop = at('6')
+    const items = [{ ...a(start, 0.3), utS: start }, { ...b(stop, 1), utS: stop }]
+    expect(start).toBe(885600.3)
+    expect(stop).toBe(885600.6)
+    expect(contact(items[0]!, items[1]!, 0)).toBeUndefined()
+    const result = analyze(items, 0)
+    expect(result.summary('a').count).toBe(0)
+    expect(result.partners('b')).toEqual([])
+    expect(nextAction(items, stop)?.id).toBe('b')
+    expect(sharedBands(items, 0)).toEqual([])
+    expect(groupsFor(items, { from: stop, span: 300 }, 1024, 0)[0]?.members).toEqual([items[1]])
+  })
+
+  it('keeps real decimal overlaps and gaps including widths below one step of representable UT', () => {
+    const start = 885600.3
+    const next = b(885600.6, 1)
+    expect(contact(a(start, 0.3000000001), next, 0)).toEqual(direct(885600.6, 885600.6000000001))
+    expect(contact(a(start, 0.2999999999), next, 0)).toBeUndefined()
+    const late = 90_000_000_000.6
+    const narrow = a(90_000_000_000.3, 0.300000000001)
+    const items = [narrow, b(late, 1)]
+    expect(analyze(items, 0).partners('a')[0]?.contact).toEqual({ ...direct(late), durationS: 1e-12 })
+    expect(nextAction(items, late)).toBe(narrow)
+    expect(sharedBands(items, 0)).toEqual([{ start: late, end: late }])
+    expect(contact(a(90_000_000_000.3, 0.299999999999), items[1]!, 0)).toBeUndefined()
+  })
+
+  it('matches exact fractional preparation, points, negative UT, rollover and small decimal exponents', () => {
+    const buffer = minuteSeconds(0.005)
+    expect(contact(a(0.3, 0.3), b(0.9, 1), buffer)).toBeUndefined()
+    expect(sharedBands([a(0.3, 0.3), b(0.9, 1)], buffer)).toEqual([])
+    expect(contact(a(0.3, 0.301), b(0.9, 1), buffer)).toEqual(prep(0.6, 0.601))
+    expect(contact(a(-0.3, 0), b(0, 0), buffer)).toEqual(prep(-0.3))
+    expect(contact(a(-0.3, 0.3), b(0, 0), 0)).toBeUndefined()
+    expect(contact(a(0.1, 0), b(0.1, 0), buffer)).toEqual(direct(0.1))
+    expect(contact(a(21599.7, 0.4), b(21600.1, 0), 0)).toBeUndefined()
+    expect(contact(a(1e-12, 2e-12), b(3e-12, 0), 0)).toBeUndefined()
+    expect(contact(a(1e-12, 2e-12), b(2.9e-12, 1), 0)).toEqual(direct(2.9e-12, 3e-12))
+  })
+
+  it('matches the independent symmetric oracle in integer milliseconds at early and late dates', () => {
+    let seed = 134
+    const random = (n: number) => {
+      seed = Math.imul(seed, 1664525) + 1013904223 >>> 0
+      return seed % n
+    }
+    for (const origin of [-86400, 0, 885600, Math.floor(bounds('earth').last) - 60]) {
+      for (const buffer of [0, 100, 301]) {
+        const ms = Array.from({ length: 20 }, (_, i) =>
+          event(String(i), origin * 1000 + random(10) * 100, [0, 99, 100, 300, 301, undefined][random(6)]))
+        const items = ms.map(item => ({
+          ...item, utS: item.utS! / 1000,
+          durationS: item.durationS === undefined ? undefined : item.durationS / 1000,
+        }))
+        const graph = analyze(items, buffer / 1000)
+        ms.forEach(item => {
+          const expected = ms.flatMap(other => {
+            const c = oracle(item, other, buffer)
+            return c ? [{ id: other.id, kind: c.kind, from: c.from / 1000, to: c.to / 1000 }] : []
+          }).sort((x, y) => ms[Number(x.id)]!.utS! - ms[Number(y.id)]!.utS!)
+          expect(graph.summary(item.id).count).toBe(expected.length)
+          expect(graph.partners(item.id).map(pair => ({ id: pair.other.id, ...pair.contact }))).toEqual(expected)
+        })
+      }
+    }
+  })
 })

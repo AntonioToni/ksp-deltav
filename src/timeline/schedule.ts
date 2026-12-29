@@ -1,4 +1,5 @@
 import type { Analysis, Contact, Item } from './types'
+import { addSeconds, asSeconds, endsAfter, ticks } from './precision'
 
 type Action = Item & { utS: number }
 
@@ -6,44 +7,72 @@ export function scheduled(item: Item): item is Action {
   return item.intervention && item.utS !== undefined && (item.status === 'planned' || item.status === 'active')
 }
 
-// For unknown durations the only guaranteed part of an action is the start.
-const end = (item: Action) => item.utS + (item.durationS ?? 0)
-
 /** First ongoing or future intervention. Keep stored order for simultaneous starts. */
 export function nextAction(items: Item[], reference?: number): Item | undefined {
   let next: Action | undefined
   for (const item of items) {
-    if (!scheduled(item) || (reference !== undefined && item.utS < reference && end(item) <= reference)) continue
+    if (!scheduled(item) || (reference !== undefined && item.utS < reference && !endsAfter(item.utS, item.durationS ?? 0, reference))) continue
     if (!next || item.utS < next.utS) next = item
   }
   return next
 }
 
-// Starts are ordered. The earlier preparation also starts first because the
-// buffer is shared. At the right boundary only an action's own point counts.
-const reaches = (earlier: Action, start: number) => earlier.utS === start || end(earlier) > start
+// Within one analysis all boundaries share a single unit. Whole-second
+// schedules use exact safe integers. Fractional schedules pay for decimal
+// conversion once per action, before the binary searches and partner scans.
+type Instant = number | bigint
+type Reservation = { item: Action; start: Instant; end: Instant; prepare: Instant }
 
-/** Exact UT seconds. Point contacts have equal endpoints. */
-export function contact(a: Item, b: Item, prep: number): Contact | undefined {
-  if (a.id === b.id || !scheduled(a) || !scheduled(b)) return
-  const first = a.utS <= b.utS ? a : b
-  const second = first === a ? b : a
-  if (reaches(first, second.utS)) {
-    return { kind: 'direct', from: second.utS, to: Math.min(end(first), end(second)) }
+export function reservations(items: Item[], prep: number): Reservation[] {
+  const actions = items.filter(scheduled).sort((a, b) => a.utS - b.utS)
+  if (Number.isInteger(prep) && actions.every(e => Number.isInteger(e.utS) && Number.isInteger(e.durationS ?? 0))) {
+    return actions.map(item => ({
+      item, start: item.utS, end: item.utS + (item.durationS ?? 0), prepare: item.utS - prep,
+    }))
   }
-  const from = second.utS - prep
-  if (reaches(first, from)) return { kind: 'prep', from, to: end(first) }
-  if (first.durationS === undefined) return { kind: 'uncertain', from, to: from }
+  const buffer = ticks(prep)
+  return actions.map(item => {
+    const start = ticks(item.utS)
+    return { item, start, end: start + ticks(item.durationS ?? 0), prepare: start - buffer }
+  })
 }
 
-// Later actions fall into contiguous runs of direct, preparation-only and
-// (if the earlier end is unknown) uncertain contacts. Find the exclusive end
-// of one run, using the same subtraction and comparisons as the pair test.
-function boundary(actions: Action[], earlier: Action, low: number, prep: number) {
+// At the right boundary only an action's own point counts. For unknown
+// durations the only guaranteed part of an action is the start.
+const reaches = (earlier: Reservation, time: Instant) => earlier.start === time || earlier.end > time
+
+function overlap(a: Reservation, b: Reservation): Contact | undefined {
+  if (a.item.id === b.item.id) return
+  const first = a.start <= b.start ? a : b
+  const second = first === a ? b : a
+  const direct = reaches(first, second.start)
+  if (!direct && !reaches(first, second.prepare)) {
+    if (first.item.durationS !== undefined) return
+    const from = asSeconds(second.prepare)
+    return { kind: 'uncertain', from, to: from }
+  }
+  const start = direct ? second.start : second.prepare
+  const end = first.end < second.end ? first.end : second.end
+  const result: Contact = { kind: direct ? 'direct' : 'prep', from: asSeconds(start), to: asSeconds(end) }
+  // An actual overlap can be narrower than the distance between two
+  // representable UT values late in a career. Preserve that width separately.
+  if (typeof start === 'bigint' && typeof end === 'bigint') {
+    const duration = asSeconds(end - start)
+    if (duration !== addSeconds(result.to, -result.from)) result.durationS = duration
+  }
+  return result
+}
+
+export function contact(a: Item, b: Item, prep: number): Contact | undefined {
+  const [first, second] = reservations([a, b], prep)
+  return first && second && overlap(first, second)
+}
+
+function boundary(actions: Reservation[], earlier: Reservation, low: number, field: 'start' | 'prepare') {
   let high = actions.length
   while (low < high) {
     const mid = Math.floor((low + high) / 2)
-    if (reaches(earlier, actions[mid]!.utS - prep)) low = mid + 1
+    if (reaches(earlier, actions[mid]![field])) low = mid + 1
     else high = mid
   }
   return low
@@ -54,8 +83,8 @@ function boundary(actions: Action[], earlier: Action, low: number, prep: number)
  * Only materialize the requested event's partners, in stable time order.
  */
 export function analyze(items: Item[], prep: number): Analysis {
-  const actions = items.filter(scheduled).sort((a, b) => a.utS - b.utS)
-  const entries = new Map<string, { item: Action; summary: ReturnType<Analysis['summary']> }>()
+  const actions = reservations(items, prep)
+  const entries = new Map<string, { slot: Reservation; summary: ReturnType<Analysis['summary']> }>()
   const direct = new Int32Array(actions.length + 1)
   const reserved = new Int32Array(actions.length + 1)
   const uncertain = new Int32Array(actions.length + 1)
@@ -67,14 +96,15 @@ export function analyze(items: Item[], prep: number): Analysis {
     return deltas[i]! + (stop - start)
   }
 
-  actions.forEach((item, i) => {
-    const afterAction = boundary(actions, item, i + 1, 0)
-    const afterPrep = prep ? boundary(actions, item, afterAction, prep) : afterAction
+  actions.forEach((slot, i) => {
+    const { item } = slot
+    const afterAction = boundary(actions, slot, i + 1, 'start')
+    const afterPrep = prep ? boundary(actions, slot, afterAction, 'prepare') : afterAction
     const directCount = count(direct, i, i + 1, afterAction)
     const prepCount = count(reserved, i, afterAction, afterPrep)
     const possible = count(uncertain, i, afterPrep, item.durationS === undefined ? actions.length : afterPrep)
     const kind = directCount ? 'direct' : prepCount ? 'prep' : possible ? 'uncertain' : undefined
-    entries.set(item.id, { item, summary: { count: directCount + prepCount + possible, kind } })
+    entries.set(item.id, { slot, summary: { count: directCount + prepCount + possible, kind } })
   })
 
   return {
@@ -84,8 +114,8 @@ export function analyze(items: Item[], prep: number): Analysis {
       const result: ReturnType<Analysis['partners']> = []
       if (!entry?.summary.count) return result
       for (const other of actions) {
-        const overlap = contact(entry.item, other, prep)
-        if (overlap) result.push({ other, contact: overlap })
+        const contact = overlap(entry.slot, other)
+        if (contact) result.push({ other: other.item, contact })
       }
       return result
     },

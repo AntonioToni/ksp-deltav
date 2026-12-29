@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { EARTH_DAY_SECONDS, KERBIN_DAY_SECONDS, parseCalendarDateDraft, utToGameDate } from '../utils/gameTime'
-import { bounds, durationFields, length, parseDuration, relative, stamp } from './clock'
+import { addSeconds, bounds, durationFields, length, minuteSeconds, parseDuration, parseTimelineDate, prepMinutes, relative, stamp } from './clock'
 
 describe('campaign calendar labels', () => {
   it('crosses the Earth epoch from the PR 18A negative reference', () => {
@@ -61,5 +61,38 @@ describe.each(['kerbin', 'earth'] as const)('duration entry on %s', calendar => 
     expect(typeof parseDuration({ ...empty, seconds: String(last - first + 1) }, calendar)).toBe('string')
     expect(typeof parseDuration({ ...empty, seconds: '3' }, calendar, first - 1)).toBe('string')
     expect(parseDuration({ ...empty, seconds: '0.5' }, calendar, first)).toBe(0.5)
+  })
+})
+
+describe('precision at Timeline input and display boundaries', () => {
+  it('uses the shared calendar rules without losing fractional UT at the RSS epoch', () => {
+    for (const ut of [-0.3, -0.1, -1e-7, -1e-14, -0.012345678901234567, -5e-324, 0, 0.1, 0.3, 1e-12, 150000000000.1234]) {
+      expect(parseTimelineDate(stamp(ut, 'earth'), 'earth')).toEqual({ status: 'success', utS: ut })
+    }
+    const fields = { year: '1', day: '1', time: '06:00:00.1' }
+    expect(parseTimelineDate(fields, 'kerbin').status).toBe('invalid')
+    for (const time of ['00:00:00.', '00:00.5', '00:00:60.0', '00:00:55.1.1']) {
+      expect(parseTimelineDate({ ...fields, time }, 'kerbin').status).toBe('invalid')
+    }
+  })
+
+  it('uses decimal seconds for arithmetic and conversion in either direction', () => {
+    expect(addSeconds(-0.3, 0.2)).toBe(-0.1)
+    expect(addSeconds(885600.3, 0.3)).toBe(885600.6)
+    expect(addSeconds(0.1, 0.2)).toBe(0.3)
+    expect(addSeconds(5e-324, 5e-324)).toBe(1e-323)
+    expect(minuteSeconds(0.07)).toBe(4.2)
+    expect(prepMinutes(0.42)).toBe(0.007)
+    expect(prepMinutes(minuteSeconds(0.07))).toBe(0.07)
+  })
+
+  it('keeps elapsed labels short without dropping real contacts or changing exact edit fields', () => {
+    expect(relative(885600.6, 885600.3, 'kerbin')).toBe('In 0.3 s')
+    expect(relative(-0.012345678, 0, 'earth')).toBe('0.012 s ago')
+    expect(relative(59.99999, 0, 'earth')).toBe('In 1 min')
+    expect(relative(1e-12, 0, 'kerbin')).toBe('In <0.001 s')
+    expect(length(1e-12, 'kerbin', true)).toBe('<0.001 s')
+    expect(length(1e-12, 'kerbin')).toBe('0.000000000001 s')
+    expect(stamp(885600.3000000002, 'kerbin').time).toBe('00:00:00.3000000002')
   })
 })

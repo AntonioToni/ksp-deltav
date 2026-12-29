@@ -1,8 +1,11 @@
 import {
-  EARTH_DAY_SECONDS, KERBIN_DAY_SECONDS, KERBIN_YEAR_DAYS, gameDateToUT, utToGameDate,
+  EARTH_DAY_SECONDS, KERBIN_DAY_SECONDS, KERBIN_YEAR_DAYS, gameDateToUT, utToGameDate, parseCalendarDateDraft, type GameDateResult,
   type CalendarDateDraft, type CalendarKind,
 } from '../utils/gameTime'
 import type { DurationFields } from './types'
+import { addSeconds, withFraction } from './precision'
+
+export { addSeconds, minuteSeconds, prepMinutes } from './precision'
 
 const daySeconds = (calendar: CalendarKind) => calendar === 'kerbin' ? KERBIN_DAY_SECONDS : EARTH_DAY_SECONDS
 
@@ -49,6 +52,19 @@ export function stamp(ut: number, calendar: CalendarKind): CalendarDateDraft & {
   return { year: String(d.year), day: String(d.day), time, date }
 }
 
+// Validate with the planner's parser, then combine the integer calendar time
+// and decimal fraction separately. Otherwise e.g. 1950 D365 23:59:59.7
+// loses precision when Earth's day offset nearly cancels the seconds of day.
+export function parseTimelineDate(fields: CalendarDateDraft, calendar: CalendarKind): GameDateResult {
+  const parts = /^(\d{1,2}:\d{2}:\d{2})\.(\d+)$/.exec(fields.time)
+  if (!parts) return parseCalendarDateDraft(fields, calendar)
+  const base = parseCalendarDateDraft({ ...fields, time: parts[1]! }, calendar)
+  if (base.status === 'invalid') return base
+  const utS = withFraction(base.utS, parts[2]!)
+  return utToGameDate(utS, calendar) ? { status: 'success', utS }
+    : { status: 'invalid', errors: ['Time exceeds the campaign calendar.'] }
+}
+
 export function durationFields(seconds: number, calendar: CalendarKind): DurationFields {
   const day = daySeconds(calendar)
   const whole = Math.floor(seconds)
@@ -73,17 +89,24 @@ export function parseDuration(fields: DurationFields, calendar: CalendarKind, st
     || (seconds && !/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(seconds))) {
     return 'Use nonnegative whole days, hours and minutes. Seconds can include a fraction.'
   }
-  const duration = Number(days) * daySeconds(calendar) + Number(hours) * 3600 + Number(minutes) * 60 + Number(seconds)
+  const whole = Number(days) * daySeconds(calendar) + Number(hours) * 3600 + Number(minutes) * 60
+  const duration = addSeconds(whole, Number(seconds))
   const origin = start ?? bounds(calendar).first
-  if (!utToGameDate(origin, calendar) || !utToGameDate(origin + duration, calendar)) {
+  if (!utToGameDate(origin, calendar) || !utToGameDate(addSeconds(origin, duration), calendar)) {
     return 'Duration exceeds the campaign calendar.'
   }
   return duration
 }
 
-export function length(seconds: number | undefined, calendar: CalendarKind) {
+export function length(seconds: number | undefined, calendar: CalendarKind, compact = false) {
   if (seconds === undefined) return 'Duration unknown'
   if (seconds === 0) return 'Milestone'
+  // Only derived summaries round. Keep a positive sub-millisecond interval
+  // distinct from a point and round before splitting so 59.9999 carries.
+  if (compact && !Number.isInteger(seconds)) {
+    if (seconds < 0.001) return '<0.001 s'
+    seconds = Math.round(seconds * 1000) / 1000
+  }
   const d = durationFields(seconds, calendar)
   return [
     d.days !== '0' && d.days + ' d',
@@ -96,7 +119,7 @@ export function length(seconds: number | undefined, calendar: CalendarKind) {
 export function relative(ut: number, reference: number | undefined, calendar: CalendarKind) {
   if (reference === undefined) return 'No reference'
   if (ut === reference) return 'Now'
-  const distance = length(Math.abs(ut - reference), calendar)
+  const distance = length(Math.abs(addSeconds(ut, -reference)), calendar, true)
   return ut > reference ? 'In ' + distance : distance + ' ago'
 }
 

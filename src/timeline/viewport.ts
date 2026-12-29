@@ -1,6 +1,7 @@
 import { EARTH_DAY_SECONDS, KERBIN_DAY_SECONDS, KERBIN_YEAR_DAYS, type CalendarKind } from '../utils/gameTime'
 import { bounds } from './clock'
-import { scheduled } from './schedule'
+import { reservations, scheduled } from './schedule'
+import { addSeconds, asSeconds, endsAfter } from './precision'
 import type { Item, Lane, WindowRange } from './types'
 
 export type Dated = Item & { utS: number }
@@ -29,9 +30,10 @@ export function units(calendar: CalendarKind) {
 export function fit(lane: Lane, events: Dated[]) {
   if (!lane.span && events.length === 0) return
   const start = lane.span?.startUT ?? Math.min(...events.map(e => e.utS))
-  const end = lane.span?.endUT ?? Math.max(...events.map(e => e.utS + (e.durationS ?? 0)))
-  const span = Math.max(600, end - start)
-  return { from: start - (span - (end - start)) / 2, span }
+  const end = lane.span?.endUT ?? Math.max(...events.map(e => addSeconds(e.utS, e.durationS ?? 0)))
+  const extent = addSeconds(end, -start)
+  const span = Math.max(600, extent)
+  return { from: start - (span - extent) / 2, span }
 }
 
 function dated(item: Item): item is Dated {
@@ -54,22 +56,20 @@ export function rowsFor(lanes: Lane[], items: Item[]) {
 // preparation. With equal buffers only the furthest earlier end can extend
 // a strip. Do not materialize event pairs or draw guessed unknown tails.
 export function sharedBands(items: Item[], prep: number) {
-  const bands: { start: number; end: number }[] = []
-  let until = -Infinity
-  let previous = -Infinity
-  for (const event of items.filter(scheduled).sort((a, b) => a.utS - b.utS)) {
-    const start = event.utS - prep
-    const end = event.utS + (event.durationS ?? 0)
-    if (start < until || previous === start) {
-      const sharedEnd = Math.min(end, until)
+  const bands: { start: number | bigint; end: number | bigint }[] = []
+  let until: number | bigint = -Infinity
+  let previous: number | bigint = -Infinity
+  for (const slot of reservations(items, prep)) {
+    if (slot.prepare < until || previous === slot.prepare) {
+      const end = slot.end < until ? slot.end : until
       const band = bands.at(-1)
-      if (band && start <= band.end) band.end = Math.max(band.end, sharedEnd)
-      else bands.push({ start, end: sharedEnd })
+      if (!band || slot.prepare > band.end) bands.push({ start: slot.prepare, end })
+      else if (end > band.end) band.end = end
     }
-    previous = event.utS
-    until = Math.max(until, end)
+    previous = slot.start
+    if (slot.end > until) until = slot.end
   }
-  return bands
+  return bands.map(b => ({ start: asSeconds(b.start), end: asSeconds(b.end) }))
 }
 
 export function px(t: number, { from, span }: WindowRange, width: number) {
@@ -80,11 +80,12 @@ export function px(t: number, { from, span }: WindowRange, width: number) {
 // its real UT, including coincident points, clipped spans and tiny burns.
 export function groupsFor(events: Dated[], range: WindowRange, width: number, prep: number) {
   const groups: Group[] = []
+  const lastUT = addSeconds(range.from, range.span)
   for (const event of events) {
     const t = event.utS
-    if (t - prep > range.from + range.span) break
-    if (t < range.from && t + (event.durationS ?? 0) <= range.from) continue
-    if (t - (scheduled(event) ? prep : 0) > range.from + range.span) continue
+    if (t > lastUT && endsAfter(t, -prep, lastUT)) break
+    if (t < range.from && !endsAfter(t, event.durationS ?? 0, range.from)) continue
+    if (t > lastUT && !scheduled(event)) continue
     const at = Math.max(22, Math.min(px(t, range, width), width - 22))
     const last = groups.at(-1)
     if (last && at - last.at < 46) last.members.push(event)
