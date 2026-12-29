@@ -532,14 +532,24 @@ refined time graph. See the [placement, routing and rollback contract](design/PR
 
 ### Timeline model (#91)
 
-A local campaign has stable identity and planetary compatibility information.
-It owns missions, each with a stable ID, an optional duration span and events
-referenced by stable ID. Check revisions on edits and synchronize tabs.
+PR 17 implements the [campaign repository and backup contract](design/PR17_CAMPAIGN_PERSISTENCE.md)
+behind a lazy API. The public Timeline retains its empty state. Startup and
+plan restoration have no campaign dependency. A separate deployment-scoped
+IndexedDB database holds bounded campaigns, each pinned to a planetary
+configuration and calendar. Nested missions own ordered events and optional
+independent portable plan copies. Each entity has a stable ID and revision.
+Compare the entire prior document and a local generation token in the write
+transaction. Notify other tabs only after commit. Restore a validated JSON
+backup by explicit confirmation into a free identity, preserving revisions.
+No planning database, fragment or snapshot format changes are needed.
+
+Missions can have an optional span.
 Events carry manual status, priority, notes, provenance, intervention flag,
 scheduled UT when known and optional duration. Treat unscheduled work as a
 checklist. Passing an event in warp never completes it automatically.
 
-Warn about overlapping intervention intervals and configurable preparation
+PRs 18–19 will add the editor and workspace integrations. Warn about
+overlapping intervention intervals and configurable preparation
 buffers. Mission spans can overlap freely. Define and test boundary and
 instantaneous-event behavior before implementation. Generate unscheduled
 maneuver checklists from route order. Derive deployment releases only from a
