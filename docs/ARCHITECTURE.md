@@ -223,7 +223,7 @@ sampling effects. Returning remounts the view and recomputes its results.
 | `/` | Existing map, configuration dock, controls, estimates and breakdown | 07–08 |
 | `/network-deployment` | Network, Deployment, effective body inputs and preset editing | 09; 10–11 deferred to prospective v2.1.0 |
 | `/signals` | Dedicated Signals layout with shared InterplanetaryPlanner, radio and pack references | 12B, extended in 13 |
-| `/timeline` | Empty state with a link to Mission | 17–20 |
+| `/timeline` | Local campaigns, manual interventions, Agenda and Checklist | 17–20 |
 | `/bodies` | [Searchable Body Library and contextual details](design/PR16B_BODY_LIBRARY.md) | 16B |
 | `/commnet` | Crawlable compatibility entry with dialog, tabs and workspace links | 22 parity review |
 
@@ -533,7 +533,7 @@ refined time graph. See the [placement, routing and rollback contract](design/PR
 ### Timeline model (#91)
 
 PR 17 implements the [campaign repository and backup contract](design/PR17_CAMPAIGN_PERSISTENCE.md)
-behind a lazy API. The public Timeline retains its empty state. Startup and
+behind a lazy API. Only the Timeline workspace consumes it. Other routes and
 plan restoration have no campaign dependency. A separate deployment-scoped
 IndexedDB database holds bounded campaigns, each pinned to a planetary
 configuration and calendar. Nested missions own ordered events and optional
@@ -548,16 +548,25 @@ Events carry manual status, priority, notes, provenance, intervention flag,
 scheduled UT when known and optional duration. Treat unscheduled work as a
 checklist. Passing an event in warp never completes it automatically.
 
-PRs 18–19 will add the editor and workspace integrations. Warn about
-overlapping intervention intervals and configurable preparation
-buffers. Mission spans can overlap freely. Define and test boundary and
-instantaneous-event behavior before implementation. Generate unscheduled
-maneuver checklists from route order. Derive deployment releases only from a
-validated schedule and chosen time anchor. Other dates are manual. Store
-independent immutable plan snapshots per mission. Updating a saved plan or
-regenerating a schedule requires explicit review before changing associated
-work. Inspect Signals at event UT without discarding unrelated edits. Start
-with versioned campaign JSON only, in-app countdowns and no background alarms.
+[PR 18B](design/PR18B_TIMELINE.md) connects the lazy workspace to that
+repository. One detached draft and a loaded generation feed all three
+views. Only an explicit save writes an edit. If another tab changes the
+record, compare fields against a fresh generation before reapplying and
+saving. The session reference, preparation, filters, inspected time and
+selection stay outside both databases. Only validated layout choices go
+into deployment-scoped preferences.
+
+The scheduling index compares unrounded UT seconds for planned and active
+interventions. Durations use half-open intervals. Zero means a point and
+an unknown end only guarantees the start. Preparation extends backwards.
+Analyze the complete schedule independently of filters, count pairs with
+sorted runs and enumerate partners only for an inspected event. Mission
+spans may overlap freely.
+
+PR 19 owns reviewed mission plan capture, generating undated checklists
+from route order, deriving releases from a chosen schedule and opening
+Signals at an event UT. Keep replacements explicit and review the current
+eight-snapshot limit before extending the contract.
 
 ### Conditional game integration (#93)
 

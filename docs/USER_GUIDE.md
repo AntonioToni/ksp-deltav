@@ -21,13 +21,41 @@ inputs. Switching workspaces preserves them, including unfinished entries.
 | Mission | Interactive Delta-V map, trip settings, stops, reserve and maneuver breakdown |
 | Network & Deployment | Network, Deployment and Body data tabs, including editable relay assumptions |
 | Signals | Endpoints, ordered relays, signal graphs and orbital inspection. Radio settings are shared with Network. |
-| Timeline | Guidance on where to review maneuvers. Campaigns and scheduling are pending. |
+| Timeline | Campaigns, manual scheduling, overlap review, checklists and JSON backups. |
 | Bodies | Search the active system, follow parent and child links, and check sources and effective plan values. |
 
 The **Relays** shortcut on Mission and existing `/commnet` bookmarks still
 open the combined dialog. Follow its Network or Signals link to work outside
 the dialog. No game connection is required or available in this preview.
 The public v1.3.0 planner continues to use the dialog.
+
+### Planning a campaign
+
+Open **Timeline**, choose **New campaign**, and check the planetary system.
+Give the campaign a name and add a mission. Use **+ Event** to add work.
+Without a start it goes to **Checklist**. Select **Schedule** to add a
+date. Leave the duration unknown if you only know the start, or enter zero
+for a milestone. A Kerbin day lasts six hours and an Earth day lasts 24.
+
+Check **Intervention** for work that needs you in-game. Set the manual
+reference and preparation minutes to see what needs attention next.
+**Review** compares conflicting actions. Try a different start in the
+editor, then **Save** or **Cancel**. Time stays still. You control status,
+even after a start has passed. Reference and preparation reset when you
+leave the campaign.
+
+**Agenda** opens first on compact screens. Switch to **Timeline** to fit
+a mission, zoom or step through time. Use arrows inside the chart and Enter
+to open an item or group. Use the campaign name menu to edit mission order,
+change the campaign name, or export a backup. If another tab changes the
+campaign, compare the stored fields, choose which edits to reapply and
+save separately.
+
+Campaigns live in this browser profile. Treat backups as private files.
+**Restore backup** checks the system and IDs before confirmation. It
+cannot merge into an existing campaign. Keep an independent backup before
+deleting a campaign or clearing browser data. Plans and campaign backups
+are separate.
 
 ### Looking up a body
 
