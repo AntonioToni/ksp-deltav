@@ -1,7 +1,8 @@
+import { forgetClock, readClock, rememberClock } from './campaignClock'
 import { beforeAll, expect, it, vi } from 'vitest'
 import { changeCampaign, createCampaign, type Campaign } from '../campaign/model'
 import { captureSystem } from '../campaign/system'
-import { command, differences, eventDraft, missionDraft, missionTarget, reapply, reordered, storedDraft, type Draft } from './drafts'
+import { command, dateIssue, differences, eventDraft, missionDraft, missionTarget, reapply, reordered, storedDraft, type Draft } from './drafts'
 import { preferences, readGate, readPreferences, writePreferences } from './session'
 import { inspectFile } from './backup'
 
@@ -111,4 +112,58 @@ it('rejects invalid bytes and checks the byte cap before reading', async () => {
   await expect(inspectFile(file)).rejects.toThrow('2 MiB')
   expect(read).not.toHaveBeenCalled()
   await expect(inspectFile(new Blob([new Uint8Array([0xff])]))).rejects.toThrow('UTF-8')
+})
+
+it('starts untimed and accepts the laptop span without time entry', () => {
+  const d = missionDraft('kerbin')
+  d.title = 'Second'
+  expect(d.start.time).toBe('00:00')
+  expect(d.end.time).toBe('00:00')
+  const result = command(d, base)
+  expect(result).toEqual({ change: { type: 'add-mission', title: 'Second' } })
+  d.timed = true
+  Object.assign(d.start, { year: '1', day: '250' })
+  Object.assign(d.end, { year: '2', day: '10' })
+  expect(command(d, base)).toMatchObject({ change: { span: { startUT: 5378400, endUT: 9396000 } } })
+  d.end.time = '03:15'
+  expect(command(d, base)).toMatchObject({ change: { span: { startUT: 5378400, endUT: 9407700 } } })
+  d.end.time = '06:00'
+  expect(command(d, base)).toMatchObject({ error: 'Use HH:mm between 00:00 and 05:59.' })
+})
+
+it('preserves midnight, fractional starts and deliberately absent timing independently', () => {
+  const d = eventDraft(base.missions[0]!.id, 'kerbin')
+  d.event.title = 'Burn'
+  expect(command(d, base)).toHaveProperty('preview')
+  expect(command(d, base)).not.toHaveProperty('preview.utS')
+  d.scheduled = true
+  Object.assign(d.when, { year: '1', day: '250' })
+  expect(command(d, base)).toHaveProperty('preview.utS', 5378400)
+  d.when.time = '03:15:00.3'
+  expect(command(d, base)).toHaveProperty('preview.utS', 5390100.3)
+  d.scheduled = false
+  expect(command(d, base)).not.toHaveProperty('preview.utS')
+  d.scheduled = true
+  expect(command(d, base)).toHaveProperty('preview.utS', 5390100.3)
+})
+
+it('distinguishes campaign sessions by ID and token even across identical restores', () => {
+  const a = { token: 'saved', campaign: structuredClone(base) }
+  a.campaign.missions[0]!.events[0]!.intervention = true
+  const b = { token: 'saved', campaign: { ...base, id: 'B' } }
+  rememberClock(a, { reference: 0, prep: 1 })
+  expect(readClock(b)).toEqual({ prep: 0 })
+  expect(readClock(a)).toEqual({ reference: 0, prep: 1 })
+  expect(readClock({ ...a, token: 'restored' })).toEqual({ prep: 0 })
+  rememberClock(a, { reference: 0, prep: 300 })
+  expect(readClock(a)).toMatchObject({ reference: 0, prep: 0, notice: expect.stringContaining('outside') })
+  forgetClock(base.id)
+  expect(readClock(a)).toEqual({ prep: 0 })
+})
+
+it('uses the campaign calendar for field-specific feedback', () => {
+  expect(dateIssue({ year: '2000', day: '366', time: '23:59' }, 'earth')).toBeUndefined()
+  expect(dateIssue({ year: '2100', day: '366', time: '23:59' }, 'earth')).toMatchObject({ field: 'day' })
+  expect(dateIssue({ year: '1', day: '427', time: '00:00' }, 'kerbin')).toMatchObject({ field: 'day' })
+  expect(dateIssue({ year: '1', day: '1', time: '06:00' }, 'kerbin')).toMatchObject({ field: 'time' })
 })

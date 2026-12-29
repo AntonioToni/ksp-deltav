@@ -17,7 +17,7 @@ function EventFields({ draft, base, write }: { draft: EditingEvent; base: Campai
     <div className="flex"><h3>{scheduled ? 'Start' : 'Unscheduled'}</h3>
       <button className="end" onClick={() => write({ ...draft, scheduled: !scheduled })}>{scheduled ? 'Remove start' : 'Schedule'}</button>
     </div>
-    {scheduled && <DateFields value={when} change={when => write({ ...draft, when })} />}
+    {scheduled && <DateFields calendar={base.system.calendar} value={when} change={when => write({ ...draft, when })} />}
     <div className="flex"><h3>Duration</h3>
       <select aria-label="Duration type" className="end" value={known ? 'known' : 'unknown'}
         onChange={e => write({ ...draft, known: e.target.value === 'known' })}>
@@ -50,11 +50,13 @@ function EventFields({ draft, base, write }: { draft: EditingEvent; base: Campai
   </>
 }
 
-export function Editor({ busy, draft: d, write, info, base, preview, error, disabled, save, cancel }: {
+export function Editor({ busy, draft: d, write, info, base, preview, error, errorField, disabled, save, cancel }: {
   draft: Draft; write: (d: Draft) => void; info: Presentation; base: Campaign; preview?: Item
-  error?: string; busy: boolean; disabled: boolean; save: () => void; cancel: () => void
+  error?: string; errorField?: 'title' | 'date'; busy: boolean; disabled: boolean; save: () => void; cancel: () => void
 }) {
-  return <div className="editor" inert={busy} onFocus={e => {
+  const [visited, touch] = useState(false)
+  const showError = errorField !== 'date' && (visited || errorField !== 'title')
+  return <div className="editor" onBlur={() => touch(true)} inert={busy} onFocus={e => {
     const field = e.target
     if (field.matches('input,textarea,select,summary')) requestAnimationFrame(() => field.scrollIntoView({ block: 'nearest' }))
   }}>
@@ -67,11 +69,11 @@ export function Editor({ busy, draft: d, write, info, base, preview, error, disa
         <button onClick={() => write({ ...d, timed: !d.timed })}>{d.timed ? 'Remove span' : 'Set mission span'}</button>
         {d.timed && (['start', 'end'] as const).map(key =>
           <fieldset key={key}><legend>Mission {key}</legend>
-            <DateFields value={d[key]} change={value => write({ ...d, [key]: value })} /></fieldset>)}
+            <DateFields calendar={base.system.calendar} value={d[key]} change={value => write({ ...d, [key]: value })} /></fieldset>)}
       </>}
     </>}
     <div className="preview" aria-live="polite">
-      {error && <p className="warn">{error}</p>}
+      {showError && error && <p className="warn">{error}</p>}
       {preview && <><h3>Preview · {preview.utS === undefined ? 'Unscheduled' : dateTime(preview.utS, info.calendar)}</h3>
         <Comparison item={preview} info={info} /></>}
     </div>

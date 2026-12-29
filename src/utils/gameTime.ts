@@ -23,16 +23,20 @@ export function parseCalendarDateDraft({ year, day, time }: CalendarDateDraft, c
   }, calendar)
 }
 
+export function calendarDays(year: number, calendar: CalendarKind) {
+  return calendar === 'kerbin' ? KERBIN_YEAR_DAYS : leapYear(year) ? 366 : 365
+}
+
 export function gameDateToUT(date: GameDate, calendar: CalendarKind): GameDateResult {
   const { year, day, hour, minute, second } = date
   const hours = calendar === 'kerbin' ? 6 : 24
-  const days = calendar === 'kerbin' ? KERBIN_YEAR_DAYS : leapYear(year) ? 366 : 365
+  const days = calendarDays(year, calendar)
   if (!Number.isInteger(year) || year < 1 || year > 9999
     || !Number.isInteger(day) || day < 1 || day > days
     || !Number.isInteger(hour) || hour < 0 || hour >= hours
     || !Number.isInteger(minute) || minute < 0 || minute >= 60
     || !Number.isFinite(second) || second < 0 || second >= 60) {
-    return { status: 'invalid', errors: [`Enter a valid year, day (1–${days}), and time (00:00:00–${hours - 1}:59:59).`] }
+    return { status: 'invalid', errors: [`Enter a valid year, day (1–${days}), and time (HH:mm, 00:00–${hours === 6 ? '05' : '23'}:59). Seconds are optional.`] }
   }
   const secondsOfDay = hour * 3600 + minute * 60 + second
   if (calendar === 'kerbin') return { status: 'success', utS: ((year - 1) * KERBIN_YEAR_DAYS + day - 1) * KERBIN_DAY_SECONDS + secondsOfDay }

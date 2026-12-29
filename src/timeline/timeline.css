@@ -2,6 +2,7 @@
 .tl {
   --bg:#080d17; --map:#080f21; --header:#0d131f; --inset:#0e1623; --panel:#111a28; --control:#141e2d;
   --selected:#26445a; --line:#293548; --fg:#e6edf5; --muted:#a1b0c5; --cyan:#82d2f9; --amber:#f0c482;
+  --field-radius:12px; /* theme.shape.borderRadius */
   color:var(--fg); font:400 .9375rem/1.4 Roboto,sans-serif; font-variant-numeric:tabular-nums;
   scrollbar-color:#44556b var(--inset); scrollbar-width:thin; color-scheme:dark; overflow-wrap:anywhere;
 }
@@ -53,7 +54,10 @@
 .tl .switch button,.tl .filter,.tl .buffer {color:#b4c3d6; font-size:.875rem; padding:5px 12px}
 .tl .switch button[aria-pressed=true] {background:var(--selected); color:var(--cyan)}
 .tl :is(.filter,.buffer,.add) {border:1px solid #3c5168}
+.tl .workbar .add,.tl .mission-add {flex:none; gap:4px}
 .tl .add {background:#193149}
+.tl .filters {flex-wrap:wrap}
+.tl .filters>span {min-width:0; flex:1}
 .tl .filters {padding-block:0; background:#14273a; font-size:.875rem; gap:5px}
 .tl .body,.tl .queue,.tl .right {min-height:0; min-width:0; overflow:auto}
 .tl .body {container-type:inline-size}
@@ -77,7 +81,9 @@
 .tl .skip {position:absolute; z-index:12; left:8px; background:var(--selected)}
 .tl .skip:not(:focus) {clip-path:inset(50%); pointer-events:none}
 @media (min-width:1000px) {
-  .tl .workbar {padding-block:4px}
+  .tl .workbar {padding-block:4px; flex-wrap:nowrap; gap:8px}
+  .tl .workbar>:not(.campaign,.clock) {flex-shrink:0}
+  .tl .workbar :is(.campaign,.clock) {min-width:64px}
 }
 .tl button.event {display:grid; width:100%; text-align:left; padding:8px 20px; border-radius:0; border-bottom:1px solid var(--line);
   grid-template-columns:minmax(100px,14%) minmax(130px,1fr) 17% 22% 20px;
@@ -147,12 +153,15 @@
 .tl .safe {background:#163235; border-color:#375f61; color:#92d5c6}
 .tl .commands {position:sticky; bottom:0; justify-content:flex-end; margin:10px -16px -16px; padding:9px 16px; background:#182435; border-top:1px solid #354356}
 .tl .editor .preview {margin:14px 0; font-size:.875rem}
-.tl .fields {display:grid; grid-template-columns:1fr .85fr 1.65fr; gap:9px}
+.tl .fields {display:grid; grid-template-columns:minmax(0,1fr) minmax(0,.85fr) minmax(0,1.65fr); gap:9px}
 .tl .fields.duration-fields {grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.3fr); gap:5px}
 .tl label {min-width:0; display:block; font-size:.875rem; margin:10px 0; color:#bdcadb}
 .tl .fields label {margin:0}
-.tl fieldset {min-width:0; margin:12px 0; padding:6px; border:1px solid #566e87}
-.tl :is(input,textarea,select) {display:block; font-weight:400; font-size:1rem; background:var(--inset); color:var(--fg); border:1px solid #566e87}
+.tl fieldset {min-width:0; margin:12px 0; padding:10px; border:1px solid #566e87; border-radius:var(--field-radius)}
+.tl legend {padding:0 6px}
+.tl textarea {resize:vertical}
+.tl .exact {overflow-wrap:anywhere; color:var(--cyan)}
+.tl :is(input,textarea,select) {box-sizing:border-box; max-inline-size:100%; min-inline-size:0; border-radius:var(--field-radius); display:block; font-weight:400; font-size:1rem; background:var(--inset); color:var(--fg); border:1px solid #566e87}
 .tl :is(input,textarea),.tl label select {width:100%; min-width:0; margin-top:5px}
 .tl :is(input,textarea) {cursor:text}
 .tl .fields input {padding:6px}
@@ -172,7 +181,7 @@
 .tl .right>.pairs {padding-inline:16px}
 @media (max-width:1199px) {
   .tl .workbar {gap:5px; padding-inline:8px}
-  .tl .filter span,.tl .add span {display:none}
+  .tl .filter span {display:none}
 }
 @media (max-width:999px),(max-width:1279px) and (max-height:500px) {
   .tl .priority {display:flex; flex-direction:column}
@@ -191,7 +200,7 @@
   .tl .workbar {padding:5px 10px; gap:4px}
   .tl .workbar button {font-size:.8125rem; padding-inline:6px}
   .tl .workbar .campaign {font-size:.9375rem}
-  .tl .clock svg,.tl .filter span,.tl .add span {display:none}
+  .tl .clock svg,.tl .filter span {display:none}
 }
 @media (max-width:755px) {
   .tl .workbar {display:grid; grid-template-columns:minmax(0,1fr) minmax(92px,auto) auto auto}

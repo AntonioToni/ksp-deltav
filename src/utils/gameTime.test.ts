@@ -42,7 +42,7 @@ describe('numerical UT and calendar limits', () => {
     expect(utToGameDate(-.125, 'kerbin')).toBeNull()
     expect(utToGameDate(-.125, 'earth')).toEqual({ year: 1950, day: 365, hour: 23, minute: 59, second: 59.875 })
     expect(parseCalendarDateDraft({ year: '2100', day: '366', time: '00:00' }, 'earth')).toEqual({
-      status: 'invalid', errors: ['Enter a valid year, day (1–365), and time (00:00:00–23:59:59).'],
+      status: 'invalid', errors: ['Enter a valid year, day (1–365), and time (HH:mm, 00:00–23:59). Seconds are optional.'],
     })
     expect(parseCalendarDateDraft({ year: '2000', day: '366', time: '00:00:00.125' }, 'earth').status).toBe('success')
   })

@@ -2,11 +2,11 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import ArrowUpwardRounded from '@mui/icons-material/ArrowUpwardRounded'
 import ArrowDownwardRounded from '@mui/icons-material/ArrowDownwardRounded'
 import { type Campaign, type CampaignChange, type Mission } from '../campaign'
-import { parseCalendarDateDraft, utToGameDate, type CalendarKind } from '../utils/gameTime'
+import { type CalendarKind } from '../utils/gameTime'
 import { DateFields, Modal } from './Common'
-import { blankDate, eventDraft, missionDraft, missionTarget, reordered, type Draft } from './drafts'
-import { stamp } from './clock'
-import { scheduled } from './schedule'
+import { dateFields, parseDate, eventDraft, missionDraft, missionTarget, reordered, type Draft } from './drafts'
+import { minuteSeconds, prepMinutes } from './clock'
+import { validPreparation } from './campaignClock'
 import type { Item } from './types'
 
 export type Filters = { mission: string; status: string; actions: boolean }
@@ -32,21 +32,25 @@ export function ClockDialog({ reference, prep, calendar, items, apply, close }: 
   reference?: number; prep: number; calendar: CalendarKind; items: Item[]
   apply: (reference: number | undefined, prep: number) => void; close: () => void
 }) {
-  const [when, set] = useState(reference === undefined ? blankDate() : stamp(reference, calendar))
-  const [minutes, enter] = useState(String(prep / 60))
+  const [when, set] = useState(() => dateFields(reference, calendar))
+  const [minutes, enter] = useState(String(prepMinutes(prep)))
   const [error, fail] = useState('')
+  const [submitted, submitDate] = useState(false)
   function submit() {
-    const time = parseCalendarDateDraft(when, calendar)
-    const required = !!(when.year || when.day || when.time)
-    if (required && time.status === 'invalid') return fail(time.errors[0]!)
-    const amount = Number(minutes) * 60
-    if (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(minutes.trim()) || !Number.isFinite(amount) ||
-      items.some(e => scheduled(e) && !utToGameDate(e.utS - amount, calendar))) return fail('Enter nonnegative minutes within the campaign calendar.')
-    apply(time.status === 'success' ? time.utS : undefined, amount)
+    const required = reference !== undefined || !!(when.year || when.day || when.time !== '00:00')
+    const time = required ? parseDate(when, reference, calendar) : undefined
+    submitDate(required)
+    if (typeof time === 'string') { fail(''); return }
+    const amount = minutes === String(prepMinutes(prep)) ? prep : minuteSeconds(Number(minutes))
+    if (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(minutes.trim()) || !validPreparation(items, calendar, amount)) {
+      return fail('Enter nonnegative minutes within the campaign calendar.')
+    }
+    apply(time, amount)
   }
   return <Modal title="Manual reference time" close={close}>
-    <p>{calendar === 'earth' ? 'Earth' : 'Kerbin'} · Session only. This clock stays still until you change it.</p>
-    <DateFields value={when} change={set} />
+    <p>{calendar === 'earth' ? 'Earth' : 'Kerbin'} · This campaign in this tab until reload. Time stays still.
+      {reference === undefined && ' Leave year and day blank for preparation only.'}</p>
+    <DateFields value={when} change={set} calendar={calendar} submitted={submitted} />
     <label>Preparation before each action (minutes)<input inputMode="decimal" value={minutes} onChange={e => enter(e.target.value)} /></label>
     {error && <p className="warn" role="alert">{error}</p>}
     <div className="flex"><button onClick={() => apply(undefined, prep)}>Unset clock</button>

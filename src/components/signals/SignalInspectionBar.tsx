@@ -71,7 +71,7 @@ function DateEntry({ parameter, calendar, calendarDraft, savedUT, saveDate }: Pi
       <TextField size="small" label="Day" value={fields.day} onChange={event => editCalendar('day', event.target.value)}
         slotProps={{ htmlInput: { 'aria-label': 'In-game day', inputMode: 'numeric' } }} sx={signalField} />
       <TextField size="small" label="Time" value={fields.time} onChange={event => editCalendar('time', event.target.value)}
-        placeholder="HH:MM:SS" slotProps={{ htmlInput: { 'aria-label': 'In-game time' } }} sx={signalField} />
+        placeholder="HH:mm" slotProps={{ htmlInput: { 'aria-label': 'In-game time' } }} sx={signalField} />
     </Box>
     <Stack direction="row" sx={{ alignItems: 'center', gap: 1, flex: 1 }}>
       <TextField size="small" label="Universal time" value={ut} onChange={event => {

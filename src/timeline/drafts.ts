@@ -1,17 +1,17 @@
 import { campaignLimits, type Campaign, type CampaignChange, type CampaignEvent, type Mission } from '../campaign'
-import { parseCalendarDateDraft, type CalendarDateDraft, type CalendarKind, utToGameDate } from '../utils/gameTime'
-import { durationFields, parseDuration, stamp } from './clock'
+import { calendarDays, type CalendarDateDraft, type CalendarKind, utToGameDate } from '../utils/gameTime'
+import { addSeconds, parseTimelineDate, durationFields, parseDuration, stamp } from './clock'
 import type { EventDraft, Item } from './types'
 
 type MissionDraft = { kind: 'mission'; id?: string; title: string; timed: boolean; start: CalendarDateDraft; end: CalendarDateDraft }
 export type EditingEvent = EventDraft & { kind: 'event'; missionId: string }
 export type Draft = MissionDraft | EditingEvent | { kind: 'rename'; title: string }
-type Result = { change: CampaignChange; preview?: Item } | { error: string }
+type Result = { change: CampaignChange; preview?: Item } | { error: string; field?: 'date' | 'title' }
 
 export const missionTarget = (m: Mission) => ({ missionId: m.id, missionRevision: m.revision })
 export const eventTarget = (e: CampaignEvent) => ({ eventId: e.id, eventRevision: e.revision })
-export const blankDate = (): CalendarDateDraft => ({ year: '', day: '', time: '' })
-function dateFields(ut: number | undefined, calendar: CalendarKind) {
+export const blankDate = (): CalendarDateDraft => ({ year: '', day: '', time: '00:00' })
+export function dateFields(ut: number | undefined, calendar: CalendarKind) {
   if (ut === undefined) return blankDate()
   const { year, day, time } = stamp(ut, calendar)
   return { year, day, time }
@@ -31,10 +31,24 @@ export function missionDraft(calendar: CalendarKind, mission?: Mission): Mission
 }
 
 function same(a: unknown, b: unknown) { return JSON.stringify(a) === JSON.stringify(b) }
-function parseDate(fields: CalendarDateDraft, original: number | undefined, calendar: CalendarKind) {
+export function dateIssue(value: CalendarDateDraft, calendar: CalendarKind): { field: keyof CalendarDateDraft; message: string } | undefined {
+  const year = Number(value.year)
+  if (!Number.isInteger(year) || year < 1 || year > 9999) {
+    return { field: 'year', message: 'Enter a year from 1 to 9999.' }
+  }
+  const days = calendarDays(year, calendar)
+  const day = Number(value.day)
+  if (!Number.isInteger(day) || day < 1 || day > days) {
+    return { field: 'day', message: 'Enter a day from 1 to ' + days + '.' }
+  }
+  if (parseTimelineDate(value, calendar).status === 'invalid') {
+    return { field: 'time', message: 'Use HH:mm between 00:00 and ' + (calendar === 'kerbin' ? '05' : '23') + ':59.' }
+  }
+}
+export function parseDate(fields: CalendarDateDraft, original: number | undefined, calendar: CalendarKind) {
   if (original !== undefined && same(fields, dateFields(original, calendar))) return original
-  const result = parseCalendarDateDraft(fields, calendar)
-  return result.status === 'success' ? result.utS : result.errors.join(' ')
+  const result = parseTimelineDate(fields, calendar)
+  return result.status === 'success' ? result.utS : dateIssue(fields, calendar)?.message ?? result.errors[0]!
 }
 
 // The repository accepts replacement commands. Only these whitelisted fields leave a draft.
@@ -42,7 +56,7 @@ function parseDate(fields: CalendarDateDraft, original: number | undefined, cale
 export function command(draft: Draft, base: Campaign, prep = 0): Result {
   const calendar = base.system.calendar
   const title = draft.kind === 'event' ? draft.event.title : draft.title
-  if (!title.trim() || title.length > campaignLimits.title || /\p{Cc}/u.test(title)) return { error: 'Enter a name of 1–120 characters without control characters.' }
+  if (!title.trim() || title.length > campaignLimits.title || /\p{Cc}/u.test(title)) return { field: 'title', error: 'Enter a name of 1–120 characters without control characters.' }
   if (draft.kind === 'rename') return { change: { type: 'rename', name: title } }
   if (draft.kind === 'mission') {
     const m = base.missions.find(m => m.id === draft.id)
@@ -51,8 +65,8 @@ export function command(draft: Draft, base: Campaign, prep = 0): Result {
     if (draft.timed) {
       const startUT = parseDate(draft.start, m?.span?.startUT, calendar)
       const endUT = parseDate(draft.end, m?.span?.endUT, calendar)
-      if (typeof startUT === 'string') return { error: startUT }
-      if (typeof endUT === 'string') return { error: endUT }
+      if (typeof startUT === 'string') return { field: 'date', error: startUT }
+      if (typeof endUT === 'string') return { field: 'date', error: endUT }
       if (startUT > endUT) return { error: 'End must be at or after start.' }
       span = { startUT, endUT }
     }
@@ -67,8 +81,8 @@ export function command(draft: Draft, base: Campaign, prep = 0): Result {
     return { error: 'Use up to 4096 characters for notes and 1–512 for a source.' }
   }
   const utS = draft.scheduled ? parseDate(draft.when, draft.event.utS, calendar) : undefined
-  if (typeof utS === 'string') return { error: utS }
-  if (utS !== undefined && intervention && (status === 'planned' || status === 'active') && !utToGameDate(utS - prep, calendar)) {
+  if (typeof utS === 'string') return { field: 'date', error: utS }
+  if (utS !== undefined && intervention && (status === 'planned' || status === 'active') && !utToGameDate(addSeconds(utS, -prep), calendar)) {
     return { error: 'Preparation would start outside the calendar.' }
   }
   let durationS
@@ -77,7 +91,7 @@ export function command(draft: Draft, base: Campaign, prep = 0): Result {
     durationS = old !== undefined && same(draft.duration, durationFields(old, calendar))
       ? old : parseDuration(draft.duration, calendar, utS)
     if (typeof durationS === 'string') return { error: durationS }
-    if (utS !== undefined && !utToGameDate(utS + durationS, calendar)) return { error: 'End exceeds the calendar.' }
+    if (utS !== undefined && !utToGameDate(addSeconds(utS, durationS), calendar)) return { error: 'End exceeds the calendar.' }
   }
   const event = { title, status, priority, notes, intervention, provenance: { ...provenance },
     ...(utS !== undefined && { utS }), ...(durationS !== undefined && { durationS }) }
