@@ -1,6 +1,7 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material'
+import { currentRoute } from './navigation'
 import type { MissionMapView } from '../components/DeltaVMap'
 import SavedPlansDialog from '../components/SavedPlansDialog'
 import WorkingPlanNotice from '../components/WorkingPlanNotice'
@@ -47,6 +48,12 @@ export default function PlanningLifecycle({ planningStore, workspace: Workspace 
     injected: !!planningStore,
   }))
   const replacement = useSyncExternalStore(store.subscribe, store.getReplacement)
+  // The working plan does not own Timeline. Decide at replacement (including
+  // an async recovery), never on a route change or at the click that began it.
+  const [shell, setShell] = useState({ replacement, key: replacement })
+  if (shell.replacement !== replacement) {
+    setShell({ replacement, key: currentRoute() === 'timeline' ? shell.key : replacement })
+  }
   const mapViewRef = useRef<MissionMapView>(null)
   const packId = useSyncExternalStore(store.subscribe, () => store.getState().mission.packId)
   const [customPackState, setCustomPackState] = useState(readInstalledPacks)
@@ -132,14 +139,12 @@ export default function PlanningLifecycle({ planningStore, workspace: Workspace 
       onRetry={() => { void persistenceRef.current?.retry() }} />
     : undefined
   return <>
-    <Fragment key={replacement}>
-      <Workspace store={store} pack={pack} mapViewRef={mapViewRef} replacement={replacement} availablePacks={availablePacks} customPackState={customPackState}
-        importPack={importPack} removePack={removePack} openPlans={() => setPlansFor(replacement)}
-        closePlans={closePlans} previewing={!!incoming} notice={notice} />
-      {persistence && (plansFor === replacement || incoming) && <SavedPlansDialog
-        key={incoming?.key ?? 'local'} local={customPackState} incoming={incoming} onImport={begin}
-        store={store} pack={pack} persistence={persistence} onClose={closePlans} />}
-    </Fragment>
+    <Workspace key={shell.key} store={store} pack={pack} mapViewRef={mapViewRef} replacement={replacement} availablePacks={availablePacks} customPackState={customPackState}
+      importPack={importPack} removePack={removePack} openPlans={() => setPlansFor(replacement)}
+      closePlans={closePlans} previewing={!!incoming} notice={notice} />
+    {persistence && (plansFor === replacement || incoming) && <SavedPlansDialog
+      key={replacement + ':' + (incoming?.key ?? 'local')} local={customPackState} incoming={incoming} onImport={begin}
+      store={store} pack={pack} persistence={persistence} onClose={closePlans} />}
     {unsaved && <Dialog open maxWidth="xs" sx={planPaper} aria-labelledby="unsaved-plan">
       <DialogTitle id="unsaved-plan">Loaded in this tab only</DialogTitle>
       <DialogContent>Local saving did not complete. Keep {typeof unsaved === 'string' ? 'a copy of the address before closing this message' : 'the JSON file'} for recovery. Review the local save warning before refreshing.</DialogContent>

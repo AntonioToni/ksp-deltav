@@ -27,24 +27,18 @@ export function writePreferences(value: Preferences) {
 export function useLeaveGuard(active: boolean, stayed?: () => void) {
   useLayoutEffect(() => {
     if (!active) return
-    const here = location.href
-    const state = history.state
     const leave = () => window.confirm('Leave Timeline and discard unsaved changes?')
     function before(e: BeforeUnloadEvent) {
       e.preventDefault()
       e.returnValue = true
     }
-    const release = guardTraversal(() => {
-      if (leave()) return true
-      history.pushState(state, '', here)
-      stayed?.()
-      return false
-    })
+    const release = guardTraversal(leave, stayed)
     function click(e: MouseEvent) {
       if (!(e.target instanceof Element) || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
       const link = e.target.closest('a')
       if (link && !link.target && !link.download && link.pathname !== location.pathname) {
         if (leave()) { release(); return }
+        stayed?.()
       } else if (e.target.closest('#map-plans')) {
         window.alert('Save or cancel the Timeline draft before opening Plans.')
       } else return
