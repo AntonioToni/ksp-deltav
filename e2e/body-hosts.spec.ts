@@ -54,9 +54,9 @@ function fromWorkingPlan(prepare: (page: Page) => Promise<void>) {
     }
   })
   test.use({
-    storageState: async ({ baseURL }, use) => {
+    storageState: async ({ baseURL }, provide) => {
       if (saved) expect(saved.origins.map(entry => entry.origin)).toContain(new URL(baseURL!).origin)
-      await use(saved)
+      await provide(saved)
     },
   })
 }
