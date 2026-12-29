@@ -28,30 +28,37 @@ export function FilterDialog({ value, missions, apply, close }: {
   </Modal>
 }
 
-export function ClockDialog({ reference, prep, calendar, items, apply, close }: {
-  reference?: number; prep: number; calendar: CalendarKind; items: Item[]
+export function ClockDialog({ reference, prep, calendar, savedItems, preview, apply, close }: {
+  reference?: number; prep: number; calendar: CalendarKind; savedItems: Item[]; preview?: Item
   apply: (reference: number | undefined, prep: number) => void; close: () => void
 }) {
   const [when, set] = useState(() => dateFields(reference, calendar))
   const [minutes, enter] = useState(String(prepMinutes(prep)))
   const [error, fail] = useState('')
   const [submitted, submitDate] = useState(false)
+  const required = reference !== undefined || !!(when.year || when.day || when.time !== '00:00')
   function submit() {
-    const required = reference !== undefined || !!(when.year || when.day || when.time !== '00:00')
     const time = required ? parseDate(when, reference, calendar) : undefined
     submitDate(required)
     if (typeof time === 'string') { fail(''); return }
     const amount = minutes === String(prepMinutes(prep)) ? prep : minuteSeconds(Number(minutes))
-    if (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(minutes.trim()) || !validPreparation(items, calendar, amount)) {
+    if (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(minutes.trim()) || !Number.isFinite(amount)) {
       return fail('Enter nonnegative minutes within the campaign calendar.')
+    }
+    // Applying a clock outlives the edit, including Cancel or Discard.
+    if (!validPreparation(savedItems, calendar, amount)) {
+      return fail('Preparation would start outside the calendar for a saved intervention. Shorten it or save a later start first.')
+    }
+    if (preview && !validPreparation([preview], calendar, amount)) {
+      return fail('Preparation would start outside the calendar for the draft intervention.')
     }
     apply(time, amount)
   }
   return <Modal title="Manual reference time" close={close}>
     <p>{calendar === 'earth' ? 'Earth' : 'Kerbin'} · This campaign in this tab until reload. Time stays still.
       {reference === undefined && ' Leave year and day blank for preparation only.'}</p>
-    <DateFields value={when} change={set} calendar={calendar} submitted={submitted} />
-    <label>Preparation before each action (minutes)<input inputMode="decimal" value={minutes} onChange={e => enter(e.target.value)} /></label>
+    <DateFields value={when} change={set} calendar={calendar} required={required} submitted={submitted} />
+    <label>Preparation before each action (minutes)<input inputMode="decimal" value={minutes} onChange={e => { enter(e.target.value); fail('') }} /></label>
     {error && <p className="warn" role="alert">{error}</p>}
     <div className="flex"><button onClick={() => apply(undefined, prep)}>Unset clock</button>
       <button className="primary end" onClick={submit}>Apply</button></div>

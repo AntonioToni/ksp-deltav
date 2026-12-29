@@ -1,4 +1,4 @@
-import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
+import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react'
 import { flushSync } from 'react-dom'
 import AddRounded from '@mui/icons-material/AddRounded'
 import BoltRounded from '@mui/icons-material/BoltRounded'
@@ -30,7 +30,8 @@ function Toolbar({ calendar, reference, inspected, inspect, range, move, maximiz
   const { from, span } = range
   const { year } = units(calendar)
   const { first, last } = bounds(calendar)
-  const anchor = inspected === undefined ? undefined : chartStamp(inspected, calendar, span)
+  const inspectionId = useId()
+  const anchor = inspected === undefined ? undefined : stamp(inspected, calendar)
   const presets = presetsFor(calendar)
   const custom = !presets.includes(span)
   const zoom = (size: number) => move(windowLimits(zoomRange(range, size, inspected), calendar))
@@ -46,9 +47,9 @@ function Toolbar({ calendar, reference, inspected, inspect, range, move, maximiz
     <span className="range">{rangeLabel(range, calendar)}</span>
     {anchor && <div className="inspected flex">
       <button className="inspection" title="Clear inspected time" onClick={() => inspect()}>
-        {anchor.date} · {anchor.time} ×
+        <span id={inspectionId}>{anchor.date} · {anchor.time}</span> ×
       </button>
-      <button disabled={locked} onClick={() => addAt(undefined, inspected!)}>Add at this time</button>
+      <button aria-describedby={inspectionId} disabled={locked} onClick={() => addAt(undefined, inspected!)}>Add at this time</button>
     </div>}
     <div className="spacer" />
     <button aria-label="Zoom out" title="Zoom out" disabled={span >= year}
@@ -205,17 +206,24 @@ function usePan({ calendar, move, range }: ChartProps, width: number) {
     const offset = dx * span / width
     return windowLimits({ from: from + offset, span }, calendar)
   }
-  function stop() {
+  const stop = useCallback(() => {
     if (frame.current !== undefined) cancelAnimationFrame(frame.current)
     drag.current = undefined
     frame.current = undefined
-  }
-  function cancel() {
+  }, [])
+  const cancel = useCallback(() => {
+    if (!drag.current) return
     stop()
     show(undefined)
     suppressClick.current = true
-  }
-  useLayoutEffect(() => stop, [])
+  }, [stop])
+  useLayoutEffect(() => {
+    window.addEventListener('blur', cancel)
+    return () => {
+      window.removeEventListener('blur', cancel)
+      stop()
+    }
+  }, [cancel, stop])
   return {
     range: preview ?? range,
     handlers: {
@@ -229,6 +237,8 @@ function usePan({ calendar, move, range }: ChartProps, width: number) {
         drag.current = { x: event.clientX, y: event.clientY, pointer: event.pointerId, range, moved: false }
       },
       onPointerMove(event: PointerEvent<HTMLDivElement>) {
+        if (drag.current?.pointer !== event.pointerId) return
+        if (!(event.buttons & 1)) return cancel()
         const next = project(event)
         if (!next) return
         if (frame.current !== undefined) cancelAnimationFrame(frame.current)
@@ -242,6 +252,14 @@ function usePan({ calendar, move, range }: ChartProps, width: number) {
           show(undefined)
           move(next)
         }
+      },
+      onPointerLeave(event: PointerEvent<HTMLDivElement>) {
+        // A release outside the stack won't reach us before capture.
+        if (drag.current?.pointer === event.pointerId && !drag.current.moved) cancel()
+      },
+      onLostPointerCapture(event: PointerEvent<HTMLDivElement>) {
+        // A touch can transfer its implicit capture from a child to the stack.
+        if (drag.current?.pointer === event.pointerId && !event.currentTarget.hasPointerCapture(event.pointerId)) cancel()
       },
       onPointerCancel: cancel,
     },
@@ -439,9 +457,12 @@ function Chart(props: ChartProps) {
       <div className="lane ruler">
         <Rail {...props} />
         <div className="track" ref={ruler}>
-          {times.map((ut, index) => {
+          {times.map((tick, index) => {
+            // Only fallback window edges inherit pointer noise from a pan.
+            // Actual reference ticks and located events retain the original UT.
+            const ut = ends && tick !== reference ? proposedTime(range, tick) : tick
             const date = chartStamp(ut, calendar, span)
-            const label = 'Inspect ' + date.date + ' ' + date.time
+            const label = 'Inspect ' + date.date + ' ' + (ut === reference ? stamp(ut, calendar).time : date.time)
             const position = ends ? (index ? { right: 0 } : { left: 0 }) : { left: x(ut), transform: 'translateX(-50%)' }
             return <button key={ut} style={position} className={ut === reference ? 'ref-tick' : ''}
               aria-label={label} aria-pressed={ut === inspected} title={label}

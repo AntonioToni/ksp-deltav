@@ -81,6 +81,7 @@
 .tl .skip {position:absolute; z-index:12; left:8px; background:var(--selected)}
 .tl .skip:not(:focus) {clip-path:inset(50%); pointer-events:none}
 @media (min-width:1000px) {
+  .tl .editor > .fields:not(.duration-fields) {margin-block-end:8px}
   .tl .workbar {padding-block:4px; flex-wrap:nowrap; gap:8px}
   .tl .workbar>:not(.campaign,.clock) {flex-shrink:0}
   .tl .workbar :is(.campaign,.clock) {min-width:64px}

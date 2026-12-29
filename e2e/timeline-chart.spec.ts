@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { button, career, field, restore } from './fixtures/timeline'
+import { button, career, field, reference, restore } from './fixtures/timeline'
 
 const midnight = 233 * 21600
 const menuItem = (page: Page, name: string) => page.getByRole('menuitem', { name, exact: true })
@@ -151,4 +151,90 @@ test('adds at a ruler tick and keeps fine zoom and non-chart menus separate', as
   await field(page, 'Event title').click({ button: 'right' })
   await expect(menu).toHaveCount(0)
   await expect(field(page, 'Time')).toHaveValue(time)
+})
+
+test('locating a precise event promises the same instant through Add, Save and reopen', async ({ page }) => {
+  const data = career()
+  const owner = data.missions[0]!
+  const event = owner.events[1]!
+  event.utS = reference + 645.5
+  owner.events = [event]
+  data.missions = [owner]
+  await chart(page, data)
+  await page.locator('[data-marker="' + event.id + '"]').press('Enter')
+  await button(page, 'Locate').click()
+  await button(page, 'Close event details').click()
+  await expect(page.locator('.gantt')).toHaveAttribute('data-span', '2700')
+  await expect(page.locator('.range')).toHaveText('Y1 D42 · 02:45 – 03:30')
+  const add = button(page, 'Add at this time')
+  await expect(page.locator('.inspection')).toContainText('Y1 D42 · 03:00:45.5')
+  await expect(add).toHaveAccessibleDescription('Y1 D42 · 03:00:45.5')
+  await add.click()
+  await expect(field(page, 'Day')).toHaveValue('42')
+  await expect(field(page, 'Time')).toHaveValue('03:00:45.5')
+  await field(page, 'Event title').fill('Companion burn')
+  await button(page, 'Save').click()
+  await expect(page.locator('.editor')).toHaveCount(0)
+  await page.reload()
+  await page.locator('.entry button').click()
+  await button(page, 'Agenda').click()
+  const saved = page.locator('.event').filter({ hasText: 'Companion burn' })
+  await expect(saved).toContainText('03:00:45.5')
+  await saved.click()
+  await button(page, 'Edit event').click()
+  await expect(field(page, 'Time')).toHaveValue('03:00:45.5')
+})
+
+test('an exact reference tick retains fractional seconds when inspected at fine zoom', async ({ page, isMobile }) => {
+  await chart(page, career())
+  await button(page, 'Manual reference time').click()
+  await field(page, 'Year').fill('1')
+  await field(page, 'Day').fill('42')
+  await field(page, 'Time').fill('03:00:45.5')
+  await button(page, 'Apply').click()
+  const tick = page.locator('.ref-tick')
+  await tick.click()
+  await field(page, 'Time range').selectOption('600')
+  await page.locator('.inspection').click()
+  if (isMobile) await tick.tap()
+  else await tick.press('Enter')
+  await expect(page.locator('.inspection')).toContainText('Y1 D42 · 03:00:45.5')
+  await expect(tick).toHaveAccessibleName('Inspect Y1 D42 03:00:45.5')
+  const add = button(page, 'Add at this time')
+  await expect(add).toHaveAccessibleDescription('Y1 D42 · 03:00:45.5')
+  if (isMobile) await add.tap()
+  else await add.press('Enter')
+  await expect(field(page, 'Time')).toHaveValue('03:00:45.5')
+})
+
+test('leaving a lane before capture cannot turn a button-free hover into a pan', async ({ page }) => {
+  const data = career()
+  const lane = data.missions[0]!
+  lane.events.shift()
+  await chart(page, data)
+  const plot = page.locator('.gantt')
+  const original = await plot.getAttribute('data-start')
+  const label = await plot.locator('.range').textContent()
+  const box = (await track(page, lane.id).boundingBox())!
+  const x = box.x + box.width * 0.8
+  // Only three pixels of travel before reaching the sticky ruler, below
+  // the five-pixel drag threshold. The release happens outside the stack.
+  await page.mouse.move(x, box.y + 2)
+  await page.mouse.down()
+  await page.mouse.move(x, box.y - 1)
+  const tools = (await plot.locator('.chart-tools').boundingBox())!
+  await page.mouse.move(x, tools.y + tools.height / 2)
+  await page.mouse.up()
+  await page.mouse.move(x - 29, box.y + 12)
+  // Sample after the queued preview frame rather than matching the old
+  // range before the browser has had a chance to paint it.
+  await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+  await expect(plot).toHaveAttribute('data-start', original!)
+  await expect(plot.locator('.range')).toHaveText(label!)
+  await point(page, lane.id, 1020 / 2700)
+  await expect(page.locator('.detail h2')).toHaveText('Course correction')
+  await button(page, 'Close event details').click()
+  await button(page, 'Agenda').click()
+  await button(page, 'Timeline').click()
+  await expect(plot).toHaveAttribute('data-start', original!)
 })

@@ -14,12 +14,12 @@ export function Modal({ title, children, close }: { title: string; children: Rea
   </Dialog>
 }
 
-export function DateFields({ value, change, calendar, submitted }: {
-  value: CalendarDateDraft; change: (v: CalendarDateDraft) => void; calendar: CalendarKind; submitted?: boolean
+export function DateFields({ value, change, calendar, submitted, required = true }: {
+  value: CalendarDateDraft; change: (v: CalendarDateDraft) => void; calendar: CalendarKind; submitted?: boolean; required?: boolean
 }) {
   const id = useId()
   const [visited, touch] = useState<Partial<Record<keyof CalendarDateDraft, boolean>>>({})
-  const issue = dateIssue(value, calendar)
+  const issue = required ? dateIssue(value, calendar) : undefined
   const error = issue && (submitted || visited[issue.field]) ? issue : undefined
   return <>
     <div className="fields">{(['year', 'day', 'time'] as const).map(field => {

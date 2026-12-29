@@ -86,15 +86,13 @@ export default function Workspace({ initial, leave }: { initial: LoadedCampaign;
 
   const result = useMemo(() => draft && command(draft, campaign, prep), [draft, campaign, prep])
   const preview = result && 'preview' in result ? result.preview : undefined
+  const savedItems = useMemo(() => campaign.missions.flatMap(m =>
+    m.events.map(e => ({ ...e, missionId: m.id }))), [campaign])
   const items = useMemo(() => {
-    const all: Item[] = campaign.missions.flatMap(m => m.events.map(e => ({ ...e, missionId: m.id })))
-    if (preview) {
-      const index = all.findIndex(e => e.id === preview.id)
-      if (index >= 0) all[index] = preview
-      else all.push(preview)
-    }
-    return all
-  }, [campaign, preview])
+    if (!preview) return savedItems
+    const index = savedItems.findIndex(e => e.id === preview.id)
+    return index >= 0 ? savedItems.with(index, preview) : [...savedItems, preview]
+  }, [savedItems, preview])
   const [range, setRange] = useState(() => {
     const first = nextAction(items)?.utS ?? items.find(e => e.utS !== undefined)?.utS ?? campaign.missions[0]?.span?.startUT ?? 0
     return windowLimits({ from: first - 900, span: 2700 }, calendar)
@@ -432,7 +430,7 @@ export default function Workspace({ initial, leave }: { initial: LoadedCampaign;
     </Modal>}
     {dialog === 'manage' && <Manage base={campaign} edit={edit} close={dismiss} busy={locked} error={latest ? 'Campaign changed. Close this dialog to review.' : error} save={manage} status={status} />}
     {dialog === 'filter' && <FilterDialog close={dismiss} value={filters} missions={campaign.missions} apply={v => { filter(v); dismiss() }} />}
-    {dialog === 'clock' && <ClockDialog {...{ calendar, reference, prep, items, close: dismiss }} apply={(ut, seconds) => {
+    {dialog === 'clock' && <ClockDialog {...{ calendar, reference, prep, savedItems, preview, close: dismiss }} apply={(ut, seconds) => {
       setClock({ reference: ut, prep: seconds }); dismiss()
     }} />}
     {dialog === 'discard' && <Modal title="Discard unsaved changes?" close={dismiss}>

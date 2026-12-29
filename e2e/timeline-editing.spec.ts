@@ -91,6 +91,9 @@ test('keeps filters while adding a mission, reveals it and schedules its event b
   await field(page, 'Year').fill('1')
   await field(page, 'Day').fill('250')
   await expect(field(page, 'Time')).toHaveValue('00:00')
+  const timeBox = (await field(page, 'Time').boundingBox())!
+  const durationBox = (await field(page, 'Duration type').boundingBox())!
+  expect(durationBox.y - timeBox.y - timeBox.height).toBeGreaterThanOrEqual(6)
   await save(page)
   expect((await stored(page, data.id)).missions.at(-1)?.events[0]).toMatchObject({ title: 'Brake', utS: 5378400 })
 })
@@ -179,6 +182,83 @@ test('toggles the action cue and restores focus without changing a selection int
     await cue.click()
     await expect(page.getByLabel('Intervention comparison')).toHaveCount(0)
   }
+})
+
+test('requires preparation to fit the saved intervention even when the draft moves it later', async ({ page }) => {
+  const data = career()
+  const mission = data.missions[0]!
+  mission.events = [{ ...mission.events[1]!, utS: 60 }]
+  data.missions = [mission]
+  await load(page, data)
+  await page.locator('.cue').click()
+  const move = async () => {
+    await button(page, 'Edit event').click()
+    await field(page, 'Time').fill('00:10')
+    await expect(page.locator('.preview')).toContainText('Y1 D1 00:10')
+  }
+  const prepare = async () => {
+    await button(page, 'Manual reference time').click()
+    await page.getByLabel(/Preparation before each/).fill('5')
+    await button(page, 'Apply').click()
+  }
+  await move()
+  await prepare()
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('saved intervention')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.editor').getByLabel('Time', { exact: true })).toHaveValue('00:10')
+  await button(page, 'Cancel').click()
+  await expect(page.locator('.buffer')).toHaveText('Prep 0 min')
+  await expect(page.locator('.detail')).toContainText('Y1 D1 00:01')
+  await expect(page.locator('.detail')).not.toContainText('Outside calendar')
+  expect(await stored(page, data.id)).toEqual(data)
+
+  await move()
+  await save(page)
+  await prepare()
+  await expect(page.locator('.cue')).toContainText('Prep 00:05')
+  await page.locator('.campaign').click()
+  await button(page, 'All campaigns').click()
+  await page.locator('.entry button').click()
+  await expect(page.locator('.buffer')).toHaveText('Prep 5 min')
+  await expect(page.locator('.clock')).toContainText('Set reference')
+  expect((await stored(page, data.id)).missions[0]!.events[0]!.utS).toBe(600)
+})
+
+test('allows tabbing through optional clock fields and checks the draft before applying preparation', async ({ page }) => {
+  await load(page)
+  await button(page, 'Manual reference time').click()
+  const dialog = page.getByRole('dialog')
+  const prep = page.getByLabel(/Preparation before each/)
+  await field(page, 'Year').focus()
+  await page.keyboard.press('Tab')
+  await expect(field(page, 'Day')).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(field(page, 'Time')).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(prep).toBeFocused()
+  await expect(dialog.getByRole('alert')).toHaveCount(0)
+  await field(page, 'Year').fill('1')
+  await button(page, 'Apply').click()
+  await expect(field(page, 'Day')).toHaveAccessibleDescription(/Enter a day/)
+  await field(page, 'Year').clear()
+  await expect(dialog.getByRole('alert')).toHaveCount(0)
+  await prep.fill('1')
+  await button(page, 'Apply').click()
+  await expect(page.locator('.clock')).toContainText('Set reference')
+
+  await page.locator('.cue').click()
+  await button(page, 'Edit event').click()
+  await field(page, 'Day').fill('1')
+  await field(page, 'Time').fill('00:01')
+  await button(page, 'Manual reference time').click()
+  await prep.fill('5')
+  await button(page, 'Apply').click()
+  await expect(dialog.getByRole('alert')).toContainText('draft')
+  await page.keyboard.press('Escape')
+  await button(page, 'Close event details').click()
+  await button(page, 'Discard draft').click()
+  await expect(page.locator('.buffer')).toHaveText('Prep 1 min')
+  await expect(page.locator('.detail')).toContainText('Y1 D42 02:59')
 })
 
 test('keeps prep and the exact clock through same-name switches without storing either', async ({ page }) => {
