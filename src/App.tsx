@@ -84,6 +84,7 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
   const shell = useVisualViewport()
   const compact = useMediaQuery(compactWorkspace)
   const wideActions = useMediaQuery('(min-width: 1536px)')
+  const aboutLabel = wideActions ? 'About' : 'More options'
   const navElement = useRef<HTMLElement | null>(null)
   const focusedHref = useRef<string | null>(null)
   const navigationRef = useCallback((element: HTMLElement | null) => {
@@ -218,21 +219,19 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
                 <FolderOutlined sx={{ fontSize: 18 }} />Plans
               </Button>
             </Tooltip>
-            {wideActions ? <>
-              <Tooltip disableInteractive title="GitHub">
-                <IconButton component="a" href={projectUrl} target="_blank" rel="noopener noreferrer"
-                  aria-label={projectLabel} sx={infoAction}><GitHub sx={{ fontSize: 20 }} /></IconButton>
-              </Tooltip>
-              <Tooltip disableInteractive title="About">
-                <IconButton ref={aboutEntry} aria-label="About" aria-haspopup="dialog" onClick={() => setAbout(true)}
-                  sx={infoAction}><InfoOutlined sx={{ fontSize: 20 }} /></IconButton>
-              </Tooltip>
-            </> : <>
-              <Tooltip disableInteractive title="More options">
-                <IconButton ref={aboutEntry} aria-label="More options" aria-haspopup="menu" aria-expanded={!!more}
-                  aria-controls={more ? 'header-options' : undefined} onClick={event => setMore(event.currentTarget)}
-                  sx={infoAction}><MoreVertRounded sx={{ fontSize: 20 }} /></IconButton>
-              </Tooltip>
+            {wideActions && <Tooltip disableInteractive title="GitHub">
+              <IconButton component="a" href={projectUrl} target="_blank" rel="noopener noreferrer"
+                aria-label={projectLabel} sx={infoAction}><GitHub sx={{ fontSize: 20 }} /></IconButton>
+            </Tooltip>}
+            {/* Keep the focused launcher mounted when its action changes at the breakpoint. */}
+            <Tooltip disableInteractive title={aboutLabel}>
+              <IconButton ref={aboutEntry} aria-label={aboutLabel} aria-haspopup={wideActions ? 'dialog' : 'menu'}
+                aria-expanded={wideActions ? undefined : !!more} aria-controls={more ? 'header-options' : undefined}
+                onClick={event => wideActions ? setAbout(true) : setMore(event.currentTarget)} sx={infoAction}>
+                {wideActions ? <InfoOutlined sx={{ fontSize: 20 }} /> : <MoreVertRounded sx={{ fontSize: 20 }} />}
+              </IconButton>
+            </Tooltip>
+            {!wideActions && (
               <Menu anchorEl={more} open={!!more} onClose={() => setMore(null)}
                 anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}
                 slotProps={{ list: { id: 'header-options', 'aria-label': 'More options', sx: { '& .MuiMenuItem-root': { minHeight: 44, gap: 1.25, fontSize: 14 } } } }}>
@@ -240,7 +239,7 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
                 <MenuItem component="a" href={projectUrl} target="_blank" rel="noopener noreferrer"
                   aria-label={projectLabel} onClick={() => setMore(null)}><GitHub fontSize="small" />GitHub</MenuItem>
               </Menu>
-            </>}
+            )}
           </Stack>
         </Box>
       </Box>
