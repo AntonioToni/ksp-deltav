@@ -150,6 +150,11 @@ export const resolveMission: Resolve = (element, _point, { pack, store }) => {
   if (base.missionMode === 'return-only') route.reverse()
   const summary = mode + ' · ' + (exact ? here.length ? here.map(stopName).join(' · ') : route.join(' → ')
     : nodes.length + ' map points')
-  return { id, title, kind, summary, actions: [...(nodes.length ? choices : []),
+  const compact = exact && !here.length ? {
+    fact: exact.altitudeKm === undefined ? kind : 'Altitude · ' + exact.altitudeKm + ' km',
+    context: 'Current route · ' + route.map(node => node.replaceAll(' ', '\u00a0')).join(' → '),
+    brief: 'Current destination · ' + route[1],
+  } : undefined
+  return { id, title, kind, summary, compact, actions: [...(nodes.length ? choices : []),
     { label: 'View body information', icon: 'info', run: info }] }
 }

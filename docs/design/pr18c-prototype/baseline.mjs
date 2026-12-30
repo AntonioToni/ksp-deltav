@@ -142,6 +142,28 @@ async function benchmark(size) {
     await button(page, 'Cancel').click()
     await expect(page.locator('.editor')).toHaveCount(0)
   }
+  if (size === 18) {
+    // Separate from the timed run. Style a fresh invocation for one visual comparison.
+    await hit(1, .42, '03:04', 'View event')
+    await page.screenshot({path:out+'/timeline-original.png'})
+    await menu.evaluate(list=>{
+      const paper=list.parentElement
+      Object.assign(paper.style,{width:'288px',background:'#111a28',border:'1px solid #405470',borderRadius:'12px'})
+      const title=list.querySelector('[role=presentation]')
+      Object.assign(title.style,{padding:'6px 54px 10px 14px',color:'#e6edf5',fontSize:'16px',lineHeight:'1.4'})
+      Object.assign(title.querySelector('div').style,{color:'#8ed6ff',fontSize:'14px'})
+      const close=document.createElement('button')
+      close.setAttribute('aria-label','Close actions')
+      close.textContent='×'
+      Object.assign(close.style,{position:'absolute',right:'8px',top:'8px',background:'none',border:0,
+        width:'44px',height:'44px',color:'#a6def9',fontSize:'20px'})
+      close.onclick=()=>paper.parentElement.querySelector('.MuiBackdrop-root').click()
+      paper.append(close)
+    })
+    await page.screenshot({path:out+'/timeline-skin.png'})
+    await button(page,'Close actions').click()
+    await expect(guide).toHaveCount(0)
+  }
   await page.context().close()
 }
 

@@ -121,7 +121,8 @@ function targetFor(element: Element, frame: MapFrame, point: Point, { store, pac
     const title = authored.label
     const antenna = plan.relayLoadouts.get(relay.id)?.selection ?? defaultSignalLoadout.selection
     const summary = `${relay.orbit.radiusM / 1e9} Gm · ${name(relay.orbit.parentId)} · ${antenna.toUpperCase()}`
-    return { id, title, kind: 'Circular prograde', summary, actions: [
+    return { id, title, kind: 'Circular prograde', summary,
+      compact: { fact: 'Circular prograde', context: summary }, actions: [
       { label: 'Inspect', icon: 'locate', run() { if (node?.getAttribute('aria-pressed') !== 'true') frame.onSelect(id) } },
       { label: 'Edit orbit', icon: 'edit', run: () => commands.editOrbit(relay.id) },
       { label: 'Change antenna', icon: 'antenna', run: () => commands.antenna(relay.id) },
@@ -164,7 +165,8 @@ function targetFor(element: Element, frame: MapFrame, point: Point, { store, pac
         run: () => review(bodyId, 'Add body relay?', 'Insert ' + title + ' before ' + scene.chain.at(-1)?.label + '.',
           { label: 'Confirm relay', icon: 'add', run: () => commands.addRelay(bodyId) }) })
     }
-    return { id: bodyId, title, kind: authored?.role ?? 'System body', summary: parent ? 'Orbits ' + parent : 'Stellar reference', actions: [...actions, info] }
+    return { id: bodyId, title, compact: !authored && parent ? { fact: 'Orbits ' + parent } : undefined,
+      kind: authored?.role ?? 'System body', summary: parent ? 'Orbits ' + parent : 'Stellar reference', actions: [...actions, info] }
   }
 
   const world = frame.worldAt(point)

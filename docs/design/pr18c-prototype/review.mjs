@@ -7,7 +7,7 @@ assert.equal(new URL(url).hostname, '127.0.0.1')
 const out = process.env.REVIEW_OUTPUT
 assert(out)
 await mkdir(out, { recursive: true })
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM })
+const browser = process.argv[2] === 'perf' ? null : await chromium.launch({ executablePath: process.env.CHROMIUM })
 const errors = []
 const btn = (p, name) => p.getByRole('button', { name, exact: true })
 const pop = p => p.locator('[data-popup]')
@@ -24,7 +24,7 @@ const close = async p => {
   await p.keyboard.press('Escape')
   await expect(pop(p)).toHaveCount(0)
 }
-async function open(host, design, width = 1440, height = 900, scenario = '') {
+async function open(host, design, width = 1440, height = 900, scenario = '', params = {}) {
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: width < 1000, isMobile: width < 600, reducedMotion: 'reduce' })
   page.on('pageerror', e => errors.push(e.message))
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
@@ -40,7 +40,8 @@ async function open(host, design, width = 1440, height = 900, scenario = '') {
       window.last = e
     }, true)
   })
-  await page.goto(url + '/?host=' + host + '&design=' + design + '&case=' + scenario)
+  await page.goto(url + '/?' + new URLSearchParams({host, design, case:scenario, ...params}))
+  await expect(page.locator('.act-shell')).toHaveAttribute('data-design',design)
   await page.evaluate(() => document.fonts.ready)
   if (host === 'signals' && width < 1000) await btn(page, 'Analysis').click()
   const ready = host === 'mission' ? orbit : host === 'network' ? diagram : host === 'bodies' ? '.body-choice' : map
@@ -96,6 +97,8 @@ async function gallery(host, design, phone) {
   const p = await open(host, design, ...phone ? [390,844] : [1440,900])
   const xy = await coords(p, host === 'mission' ? orbit : relay)
   const before = await plot(p).boundingBox()
+  const camera = () => p.locator('svg[data-map-presentation]').first().getAttribute('viewBox')
+  const original = host === 'mission' ? await camera() : null
   if (phone) await tap(p, xy)
   else await right(p, xy)
   assert.deepEqual(await plot(p).boundingBox(), before)
@@ -108,12 +111,17 @@ async function gallery(host, design, phone) {
     if (phone && design === 'b') await shot(p, 'mission-review')
     await btn(p, 'Cancel').click()
     await expect(btn(p, 'Stops (0)')).toBeVisible()
+    assert.equal(await camera(),original)
     await right(p, xy)
     await action(p, 'Add stop').click()
     await action(p, 'Apply stop').click()
     await expect(btn(p, 'Stops (1)')).toBeVisible()
+    await expect(p.locator(orbit)).toHaveAttribute('data-waypoint-indexes','1')
+    await expect(p.locator('[data-node-id="stock:duna:surface"]')).toHaveAttribute('aria-pressed','true')
+    assert.equal(await camera(),original)
     await btn(p, 'Undo').click()
     await expect(btn(p, 'Stops (0)')).toBeVisible()
+    assert.equal(await camera(),original)
   } else {
     await action(p, 'Edit orbit').click()
     await expect(p.getByRole('group',{name:'Orbital relay placement'})).toBeVisible()
@@ -124,34 +132,39 @@ async function gallery(host, design, phone) {
   await done(p)
 }
 async function run() {
+  if (!browser) return import('./timing.mjs')
   console.log('Chromium', browser.version())
   const group = process.argv[2] ?? 'all'
+  if (['all','fit','match','safety','targets','extra'].includes(group)) {
+    const { compare } = await import('./comparison.mjs')
+    await compare(group, { browser,out,open,done,shot,check,pop,coords,right,tap,close,action,btn,mun,orbit,relay,map,field })
+  }
   if (group === 'all' || group === 'gallery')
-    for (const host of ['mission','signals']) for (const design of ['a','b']) for (const phone of [false,true]) await gallery(host, design, phone)
+    for (const host of ['mission','signals']) for (const design of ['a','b','bplus']) for (const phone of [false,true]) await gallery(host, design, phone)
   if (group === 'all' || group === 'edges') await edges()
   if (group === 'all' || group === 'flows') await flows()
-  if (group === 'all' || group === 'pan') await pan()
+  if (group === 'all' || group === 'pan') for (const design of ['a','b','bplus']) await pan(design)
   if (group === 'all' || group === 'controls') await controls()
-  if (group === 'all' || group === 'perf') await perf()
+  if (group === 'all') { await browser.close(); await import('./timing.mjs') }
   assert.deepEqual(errors, [])
 }
 try { await run() } catch (e) {
-  const page = browser.contexts().at(-1)?.pages().at(-1)
+  const page = browser?.contexts().at(-1)?.pages().at(-1)
   if (page) await page.screenshot({path: out + '/diagnostic.png'})
   console.log(errors)
   throw e
-} finally { await browser.close() }
+} finally { await browser?.close() }
 
 async function edges() {
   const cases = [[1280,720],[1920,1080],[2560,1440],[320,568],[667,375],[768,1024],[412,839],[390,494]]
-  for (const [width, height] of cases) {
-    const p = await open('mission', 'b', width, height, 'visits')
+  for (const design of ['b','bplus']) for (const [width, height] of cases) {
+    const p = await open('mission', design, width, height, 'visits')
     if (height === 494) await p.evaluate(() => { document.documentElement.style.fontSize = '200%' })
     const xy = await coords(p, orbit)
     if (width < 1000) await tap(p, xy)
     else await right(p, xy)
     await expect(pop(p)).toHaveAttribute('aria-label','Duna low orbit')
-    const label = 'edge-' + width
+    const label = 'edge-' + width + '-' + design
     if ([320,667,390].includes(width)) await shot(p, label)
     else await check(p, label)
     if (height === 494 || width === 667) {
@@ -162,7 +175,7 @@ async function edges() {
     await expect(p.locator(orbit)).toBeFocused()
     await done(p)
   }
-  for (const design of ['a','b']) {
+  for (const design of ['a','b','bplus']) {
     const p = await open('mission', design, 1440,900,'visits')
     const duna = p.locator(orbit)
     const kerbin = '[data-node-id="stock:kerbin:surface"]'
@@ -185,7 +198,7 @@ async function edges() {
     await p.keyboard.press('End')
     await expect(action(p,'View body information')).toBeFocused()
     await p.keyboard.press('Home')
-    if (design === 'b') await p.keyboard.press('ArrowDown')
+    if (design !== 'a') await p.keyboard.press('ArrowDown')
     await p.keyboard.press('ArrowDown')
     await expect(action(p,'Set destination')).toBeFocused()
     await p.keyboard.press('Enter')
@@ -196,7 +209,7 @@ async function edges() {
     await duna.press('ContextMenu')
     await expect(pop(p)).toBeVisible()
     await p.keyboard.press('Tab')
-    if (design === 'b') await close(p)
+    if (design !== 'a') await close(p)
     else await expect(pop(p)).toHaveCount(0)
     await duna.press('Shift+F10')
     await p.mouse.click(...await coords(p, mun))
@@ -280,7 +293,7 @@ async function system(design) {
   const jool = '[data-signal-map-body="stock:jool"]'
   await right(p,await coords(p,jool))
   await expect(action(p,'Set receiver')).toBeVisible()
-  await shot(p,'signals-system-'+design)
+  await shot(p,'signals-hop-system-'+design)
   await action(p,'Add body relay').click()
   await action(p,'Confirm relay').click()
   await expect(p.locator('[data-chain-node="relay:2"]')).toHaveCount(1)
@@ -315,27 +328,27 @@ async function system(design) {
 async function flows() {
   const group = process.env.FLOW
   const include = key => !group || group === key
-  for (const design of ['a','b']) {
+  for (const design of ['a','b','bplus']) {
     if (include('visits')) await visits(design)
     if (include('system')) await system(design)
+    if (include('limits')) await limits(design)
   }
-  if (include('limits')) await limits()
   if (include('graph')) await graphFlow()
   if (include('library')) await library()
 }
 
-async function limits() {
-  const full = await open('signals','a',1280,720,'full')
+async function limits(design) {
+  const full = await open('signals',design,1280,720,'full')
   await expect(full.locator('[data-chain-node^="relay:"]')).toHaveCount(3)
   await right(full,await coords(full,map,.14,.48))
   await expect(action(full,'Place orbital relay here')).toHaveAttribute('aria-disabled','true')
   await expect(pop(full)).toContainText('All three')
   await close(full)
   await done(full)
-  const p = await open('signals','b',1440,900,'overlap')
+  const p = await open('signals',design,1440,900,'overlap')
   await right(p,await coords(p,relay))
   await expect(pop(p)).toHaveAttribute('aria-label','Choose a marker')
-  await shot(p,'signals-choose')
+  await shot(p,'signals-choose-'+design)
   await action(p,'Orbital relay 2').click()
   await action(p,'Remove relay').click()
   await expect(btn(p,'Cancel')).toBeFocused()
@@ -381,54 +394,6 @@ async function library() {
   await expect(pop(n)).toContainText('Equatorial coverage')
   await close(n)
   await done(n)
-}
-
-async function perf() {
-  const quantile = (list,q) => Number(list.toSorted((a,b)=>a-b)[Math.ceil(list.length*q)-1].toFixed(1))
-  const report = list => {
-    const [first,...rest] = list.map(s=>s.elapsed)
-    return [Number(first.toFixed(1)),quantile(rest,.5),quantile(rest,.95),quantile(list.slice(1).flatMap(s=>s.gaps),1)]
-  }
-  for (const host of ['mission','signals']) for (const design of ['a','b']) {
-    const p = await open(host,design,1280,720)
-    const targets = host === 'mission' ? [[mun,'Mun low orbit'],[orbit,'Duna low orbit']]
-      : [[relay,'Orbital relay 1'],['[data-chain-node=a]','Kerbin']]
-    const points = await Promise.all(targets.map(([selector])=>coords(p,selector)))
-    const samples = [[],[]]
-    for (let i=0;i<=20;i++) {
-      for (const [index,[,name]] of targets.entries()) {
-        await p.evaluate(label => {
-          window.sample = new Promise(resolve => {
-            document.addEventListener('contextmenu', e => {
-              const start = performance.now()
-              const gaps = []
-              let previous, matched = false
-              function frame(now) {
-                if (previous !== undefined) gaps.push(now-previous)
-                previous = now
-                const el = document.querySelector('[data-popup]')
-                if (matched) {
-                  resolve({trusted:e.isTrusted && e.defaultPrevented,elapsed:performance.now()-start,gaps})
-                  return
-                }
-                matched = el?.getAttribute('aria-label') === label && el.getBoundingClientRect().width > 0
-                requestAnimationFrame(frame)
-              }
-              requestAnimationFrame(frame)
-            }, {once:true,capture:true})
-          })
-        },name)
-        await p.mouse.click(...points[index],{button:'right'})
-        await expect(pop(p)).toHaveAccessibleName(name)
-        const s = await p.evaluate(()=>window.sample)
-        assert(s.trusted)
-        samples[index].push(s)
-      }
-      await close(p)
-    }
-    console.log(host,design,'first/median/p95/max frame gap',samples.map(report))
-    await done(p)
-  }
 }
 
 async function controls() {
@@ -496,8 +461,8 @@ async function controls() {
   await done(s)
 }
 
-async function pan() {
-  const p = await open('signals','b')
+async function pan(design) {
+  const p = await open('signals',design)
   const camera = () => p.locator(map).getAttribute('data-camera')
   const before = await camera()
   const [x,y] = await coords(p,map,.18,.38)

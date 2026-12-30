@@ -22,13 +22,15 @@ import Network from '../workspaces/Network'
 import Signals from '../workspaces/Signals'
 import { resolveMission, seedMission } from './mission'
 import { resolveSignals, seedSignals } from './signals'
-import type { Action, Point, Resolve, Target } from './contract'
+import { markerRect } from './placement'
+import { variants, readDesign, type Action, type Point, type Resolve, type Target, type Design } from './contract'
 import Popup from './Popup'
 import './review.css'
 
 const params = new URLSearchParams(location.search)
 const route = (['signals', 'network', 'bodies'] as const).find(id => id === params.get('host')) ?? 'mission'
-const panel = params.get('design') === 'b'
+const comparing = params.get('compare') === '1'
+const nameTarget = params.get('label') === 'target'
 const scenario = params.get('case') ?? 'default'
 const pack = planetPacks[scenario === 'outer' ? 4 : scenario === 'earth' ? 2 : 0]!
 const store = createPlanningStore({ mission: defaultMission(pack, true) })
@@ -53,6 +55,7 @@ function geometry(el: Element) {
 interface Session {
   element: Element
   origin: Element
+  mark: DOMRect
   point: Point
   geometry: string
   plan: PlanningState
@@ -62,6 +65,15 @@ interface Session {
 
 export default function Study() {
   const shell = useVisualViewport()
+  const [design, changeDesign] = useState(() => readDesign(params.get('design')))
+  const [modified, lockComparison] = useState(false)
+  const plus = design === 'bplus'
+  const panel = design === 'b'
+  // Comparison changes only the presentation. Keep edits in their original variant.
+  useLayoutEffect(() => {
+    if (!comparing) return
+    return store.subscribe(why => { if (why !== 'visit') lockComparison(true) })
+  }, [])
   const map = useRef<MissionMapView | null>(null)
   const actions = useRef<HTMLButtonElement>(null)
   const [view, setView] = useState<BodyView>({ id: seed.id, treeTop: 0, hitsTop: 0, readerTop: 0,
@@ -143,7 +155,7 @@ export default function Study() {
     if (!item) return false
     say('')
     arm(false)
-    show({ element, origin: from ?? element, point, geometry: geometry(element), plan: store.getState(), steps: [item] })
+    show({ element, mark: markerRect(element, point), origin: from ?? element, point, geometry: geometry(element), plan: store.getState(), steps: [item] })
     return true
   }
   function context(e: MouseEvent, behind = false) {
@@ -185,12 +197,15 @@ export default function Study() {
     const observer = new ResizeObserver(stale)
     observer.observe(session.element.closest('svg') ?? session.element)
     const end = store.subscribe(dismiss)
+    const changes = new MutationObserver(() => { if (!session.element.isConnected) dismiss() })
+    changes.observe(document.querySelector('.act-host')!, { childList: true, subtree: true })
     window.addEventListener('scroll', scroll, true)
     window.addEventListener('popstate', dismiss)
     window.addEventListener('resize', dismiss)
     window.visualViewport?.addEventListener('resize', dismiss)
     document.addEventListener('visibilitychange', dismiss)
     return () => {
+      changes.disconnect()
       end()
       observer.disconnect()
       window.removeEventListener('scroll', scroll, true)
@@ -204,14 +219,34 @@ export default function Study() {
   const offline = () => say('Study only · Reload to reset the fixture.')
   const toolbar = quick?.closest('[data-map-viewport],[data-testid="signal-orbit-card"],.act-host')
   const quickLabel = route === 'bodies' && view.id ? library.byId.get(view.id)?.name : quick?.getAttribute('aria-label')?.replace(/^Inspect (relay [0-9]+ · )?/, '') ?? (route === 'network' ? 'Coverage' : quick?.textContent?.trim())
-  return <div ref={shell} className="act-shell" data-design={panel ? 'b' : 'a'} data-host={route}
+  const known = route === 'signals' ? quick?.matches('[aria-pressed=true]') : route === 'mission'
+    ? quick?.getAttribute('data-node-id') === store.getState().mission.endId : !!quick
+  const label = nameTarget ? current?.title ?? (known ? quickLabel : undefined) : undefined
+  function switchTo(next: Design) {
+    if (modified || pick || (session && session.steps.length > 1)
+      || document.querySelector('.MuiModal-root, [aria-label="Orbital relay placement"]')) return
+    changeDesign(next)
+  }
+  return <div ref={shell} className="act-shell" data-design={design} data-host={route}
+    onInputCapture={comparing ? () => lockComparison(true) : undefined}
     onKeyDownCapture={e => {
+      if (comparing && e.altKey && ['1','2','3'].includes(e.key)) {
+        e.preventDefault()
+        switchTo(e.key === '1' ? 'a' : e.key === '2' ? 'b' : 'bplus')
+        return
+      }
       if (e.key === 'Escape' && pick) { arm(false); return }
       const el = e.target as Element
       const choosing = pick && (e.key === 'Enter' || e.key === ' ') && el.closest(supported)
       if (session || !(choosing || e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) return
       if (open(el, midpoint(el))) { e.stopPropagation(); e.preventDefault() }
     }}>
+    {comparing && <div role="group" aria-label="Review designs" className="compare-tools">
+      {(Object.keys(variants) as Design[]).map(id => <button key={id} disabled={modified || pick || (session && session.steps.length > 1)}
+        onClick={() => switchTo(id)} aria-pressed={design === id}>{variants[id].label}</button>)}
+      <button onClick={() => store.replace(structuredClone(store.getState()))}>Replace fixture</button>
+      {modified && <span>Reload to compare</span>}
+    </div>}
     <header className="act-mast" onClickCapture={e => {
       if ((e.target as Element).closest('a')) { e.preventDefault(); e.stopPropagation(); offline() }
     }}>
@@ -252,7 +287,13 @@ export default function Study() {
         <button aria-pressed={pick} aria-label={pick ? "Cancel pick a target" : "Pick target"} title="Pick target" onClick={() => arm(!pick)}>
           {pick ? <Close /> : <Aim />}{pick && 'Pick a target'}
         </button>
-        {!pick && <button aria-label={quickLabel ? 'Actions for ' + quickLabel : 'Actions'} ref={actions} onClick={e => open(quick, midpoint(quick), e.currentTarget)}>
+        {plus && !pick ? <button className="plus-trigger" ref={actions}
+          aria-label={label ? 'Actions for ' + label : 'Actions'} aria-haspopup="dialog"
+          aria-expanded={!!session} onClick={e => {
+            if (!known || !open(quick, midpoint(quick), e.currentTarget)) arm(true)
+          }}>
+          <More /><span>{label || 'Actions'}</span>
+        </button> : !pick && <button aria-label={quickLabel ? 'Actions for ' + quickLabel : 'Actions'} ref={actions} onClick={e => open(quick, midpoint(quick), e.currentTarget)}>
           {panel && <span>{route === 'mission' ? 'To · ' : ''}{quickLabel}</span>}<More />{!panel && 'Actions'}
         </button>}
       </div>, toolbar)}
@@ -269,8 +310,12 @@ export default function Study() {
     {compact && <div onClickCapture={e => { e.preventDefault(); e.stopPropagation(); offline() }}>{nav}</div>}
     {session && current && <div className="act-layer">
       <div className="act-back" onContextMenu={e => context(e, true)} onClick={dismiss} />
-      <div className="act-guide" style={{ left: session.point.x, top: session.point.y }} />
-      <Popup item={current} panel={panel} sheet={panel && compact} anchor={session.point} choose={choose}
+      <div className="act-guide" style={{ left: session.point.x, top: session.point.y }}>
+        {plus && <span style={{ top: session.mark.top - session.point.y - 5 }} />}
+      </div>
+      {plus && <div className="act-target" data-subject={current.id} aria-hidden="true"
+        style={{ left: session.mark.x - 4, top: session.mark.y - 4, width: session.mark.width + 8, height: session.mark.height + 8 }} />}
+      <Popup item={current} design={design} source={session.element} sheet={variants[design].sheet && compact} anchor={session.point} choose={choose}
         returnTo={session.returnTo}
         back={session.steps.length > 1 ? () => show({ ...session, returnTo: prior.current.get(session.steps.at(-2)!), steps: session.steps.slice(0, -1) }) : undefined}
         close={dismiss} />

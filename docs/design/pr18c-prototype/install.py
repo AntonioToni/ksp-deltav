@@ -14,7 +14,7 @@ if entry.resolve() != entry or sha256(entry.read_bytes()).hexdigest() != 'aae851
     raise SystemExit('Expected the original main entry at b556f71.')
 study = src / 'study'
 study.mkdir()
-for name in ['Study.tsx', 'Popup.tsx', 'contract.ts', 'mission.ts', 'signals.ts', 'review.css']:
+for name in ['Study.tsx', 'Popup.tsx', 'contract.ts', 'placement.ts', 'mission.ts', 'signals.ts', 'review.css']:
     shutil.copyfile(Path(__file__).parent / name, study / name)
 # Keep communication view changes local. No preference access, App, restore or history owner.
 (src / 'utils/relayMode.ts').write_text("""export type RelayMode = 'basic' | 'advanced'

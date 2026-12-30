@@ -89,3 +89,34 @@
   .act-shell[data-host=mission] .act-tools button span {display:none}
   .act-shell[data-host=mission] .act-tools button+button {box-shadow:inset 0 1px 0 #34455d}
 }
+
+/* The temporary brackets identify the subject, the notch tracks the press along the upper edge. */
+[data-design=bplus] .act-guide {width:0;height:0;border:0;background:none;box-shadow:none}
+[data-design=bplus] .act-guide span {
+  position:absolute; left:-4px; width:8px; height:6px; border:0; border-radius:0; background:#fff;
+  clip-path:polygon(0 0,100% 0,50% 100%);
+}
+.act-target {
+  position:absolute; pointer-events:none; border:2px solid #a4e7ff; border-radius:7px;
+  box-shadow:0 0 0 2px #081323, inset 0 0 0 1px #081323;
+  clip-path:polygon(0 0,32% 0,32% 35%,68% 35%,68% 0,100% 0,100% 32%,65% 32%,65% 68%,
+    100% 68%,100% 100%,68% 100%,68% 65%,32% 65%,32% 100%,0 100%,0 68%,35% 68%,35% 32%,0 32%);
+}
+.actions-pop.plus .act-heading {padding:8px 8px 8px 14px;gap:6px}
+.plus .act-heading strong {line-height:1.28}
+.plus .act-heading button {width:44px;flex-shrink:0}
+.plus .act-summary {overflow-wrap:anywhere;padding:0 14px 9px;line-height:1.4}
+.plus .act-list {padding:4px}
+.act-shell .plus:not(.sheet) .act-list button {min-height:44px;padding:8px 10px}
+.act-shell .plus.sheet button {min-height:48px;min-width:48px}
+.act-shell .act-tools .plus-trigger {width:144px;gap:6px}
+.act-tools .plus-trigger span {min-width:0}
+.act-shell[data-host=mission][data-design=bplus] .act-tools {max-width:210px}
+.compare-tools {position:fixed;inset:auto 10px 8px auto;display:flex;align-items:center;gap:4px;
+  z-index:1600;color:#e6edf5;background:#0d131f;padding:4px;max-width:95vw;flex-wrap:wrap}
+.compare-tools button {border:1px solid #405470;border-radius:8px;min-width:44px;min-height:44px;background:#141e2d;color:#e6edf5}
+.compare-tools button[aria-pressed=true] {background:#26445a;color:#a6def9}
+.compare-tools button:disabled {opacity:.6}
+@media (max-width:599px) {
+  .act-shell .act-tools .plus-trigger {width:131px}
+}

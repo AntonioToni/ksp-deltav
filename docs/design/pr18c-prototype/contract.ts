@@ -16,6 +16,7 @@ export interface Target {
   kind: string
   summary: string
   actions: Action[]
+  compact?: { fact: string; context?: string; brief?: string }
   confirm?: boolean
 }
 export interface Point { x: number; y: number }
@@ -25,3 +26,21 @@ export interface Surface {
   scenario: string
 }
 export type Resolve = (element: Element, point: Point, surface: Surface) => Target | undefined
+
+export const variants = {
+  a: { label: 'A', menu: true, sheet: false, width: 254 },
+  b: { label: 'B', menu: false, sheet: true, width: 324 },
+  bplus: { label: 'B+', menu: false, sheet: true, width: 288 },
+} as const
+export type Design = keyof typeof variants
+
+export function readDesign(value: string | null): Design {
+  switch (value) {
+    case 'a':
+    case 'b':
+    case 'bplus':
+      return value
+    default:
+      return 'a'
+  }
+}
