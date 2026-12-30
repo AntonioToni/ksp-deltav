@@ -115,7 +115,7 @@ it.each([
   [rssPack, ['rss:earth', 'rss:mars', 'rss:phobos']],
   [stockKcalbelohPack, ['kcalbeloh:suluco', 'kcalbeloh:tot']],
   [stockKcalbelohPack, ['kcalbeloh:tot', 'kcalbeloh:suluco', 'kcalbeloh:sera', 'kcalbeloh:dipuc']],
-] as const)('contains exact shared positions for $id / %j', (pack, ids) => {
+] as const)('contains exact shared positions for $id / $1', (pack, ids) => {
   const { bodies } = getSignalOrbitalCatalog(pack)
   const date = prepareOrbitalPath({ ...input, bodies, positionMode: 'date' }, ids)
   if (date.status !== 'success') throw new Error(date.errors.join(', '))

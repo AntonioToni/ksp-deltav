@@ -386,7 +386,7 @@ describe('Kerbalism signal damping', () => {
     expect(coincident.dampedStrength).toBe(1)
   })
 
-  it.each([0, -1, NaN, Infinity, 1e6 + 1, null, '6'])('rejects invalid supplied damping exponent %j', dampingExponent => {
+  it.each([0, -1, NaN, Infinity, 1e6 + 1, null, '6'])('rejects invalid supplied damping exponent %o', dampingExponent => {
     expect(calculateInterplanetarySignal(example({ dampingExponent: dampingExponent as number })).status).toBe('invalid')
   })
 })
@@ -401,7 +401,7 @@ describe('invalid interplanetary inputs', () => {
     { rangeMultiplier: 0 }, { rangeMultiplier: -1 }, { rangeMultiplier: 101 }, { rangeMultiplier: NaN },
     { occlusionFactor: 0 }, { occlusionFactor: -1 }, { occlusionFactor: 1.1 }, { occlusionFactor: NaN },
     { phaseDeg: NaN }, { phaseDeg: Infinity },
-  ])('rejects invalid finite-domain inputs %j', changes => {
+  ])('rejects invalid finite-domain inputs %o', changes => {
     const result = calculateInterplanetarySignal(example(changes))
     expect(result.status).toBe('invalid')
     if (result.status === 'invalid') expect(result.errors.length).toBeGreaterThan(0)
@@ -414,7 +414,7 @@ describe('invalid interplanetary inputs', () => {
     }
   })
 
-  it.each([null, undefined, [], '', false, 42, {}, { orbitRadiusAM: 10e6 }])('reports malformed runtime input %j without throwing', raw => {
+  it.each([null, undefined, [], '', false, 42, {}, { orbitRadiusAM: 10e6 }].map(raw => [raw] as const))('reports malformed runtime input %o without throwing', raw => {
     const result = calculateInterplanetarySignal(raw as InterplanetarySignalInput)
     expect(result.status).toBe('invalid')
     if (result.status === 'invalid') expect(result.errors.length).toBeGreaterThan(0)

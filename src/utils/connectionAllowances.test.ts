@@ -126,7 +126,17 @@ describe('explicit directional connection allowances', () => {
     expect(findLowestCostPath(result.graph, 'home:orbit', 'other:orbit').status).toBe('unreachable')
   })
 
-  it.each([null, undefined, {}, [null], [[]], [{}], [{ connectionId: 'unknown', forward: 0, reverse: null }], [{ connectionId: 'gateway', forward: 0 }], [{ connectionId: 'gateway', forward: '1', reverse: null }], [{ connectionId: 'gateway', forward: -1, reverse: null }], [{ connectionId: 'gateway', forward: 1_000_001, reverse: null }], [{ connectionId: 'gateway', forward: NaN, reverse: null }], [{ connectionId: 'gateway', forward: Infinity, reverse: null }]])('rejects malformed allowances without coercion: %j', raw => {
+  it.each<[string, unknown]>([
+    ['null', null], ['undefined', undefined], ['object', {}],
+    ['null row', [null]], ['array row', [[]]], ['empty row', [{}]],
+    ['unknown connection', [{ connectionId: 'unknown', forward: 0, reverse: null }]],
+    ['missing reverse', [{ connectionId: 'gateway', forward: 0 }]],
+    ['numeric string', [{ connectionId: 'gateway', forward: '1', reverse: null }]],
+    ['negative', [{ connectionId: 'gateway', forward: -1, reverse: null }]],
+    ['over limit', [{ connectionId: 'gateway', forward: 1_000_001, reverse: null }]],
+    ['NaN', [{ connectionId: 'gateway', forward: NaN, reverse: null }]],
+    ['Infinity', [{ connectionId: 'gateway', forward: Infinity, reverse: null }]],
+  ])('rejects malformed allowances without coercion: %s', (_, raw) => {
     const pack = fixture()
     expect(() => applyConnectionAllowances(buildGraph(pack), pack, raw as ConnectionPlan)).toThrow()
   })

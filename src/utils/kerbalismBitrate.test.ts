@@ -182,14 +182,14 @@ describe('Kerbalism one-hop science bitrate', () => {
   })
 
   it.each([
-    { baseRateBitsPerSecond: -1 }, { baseRateBitsPerSecond: NaN }, { baseRateBitsPerSecond: Infinity }, { baseRateBitsPerSecond: 1e19 },
-    { rawStrength: -.1 }, { rawStrength: 1.1 }, { rawStrength: NaN },
-    { dampingExponent: 0 }, { dampingExponent: -1 }, { dampingExponent: 1_000_001 }, { dampingExponent: Infinity },
-    { antennaSpeed: -1 }, { antennaSpeed: NaN }, { antennaSpeed: 1001 },
-    { minimumBitsPerSecond: -1 }, { minimumBitsPerSecond: NaN }, { minimumBitsPerSecond: 1e19 },
-    { linkAvailable: undefined },
-  ])('rejects invalid rate inputs independently of geometry: %j', overrides => {
-    const result = calculateKerbalismBitrate({ ...bitrateInput, ...overrides } as KerbalismBitrateInput)
+    ['baseRateBitsPerSecond', -1], ['baseRateBitsPerSecond', NaN], ['baseRateBitsPerSecond', Infinity], ['baseRateBitsPerSecond', 1e19],
+    ['rawStrength', -.1], ['rawStrength', 1.1], ['rawStrength', NaN],
+    ['dampingExponent', 0], ['dampingExponent', -1], ['dampingExponent', 1_000_001], ['dampingExponent', Infinity],
+    ['antennaSpeed', -1], ['antennaSpeed', NaN], ['antennaSpeed', 1001],
+    ['minimumBitsPerSecond', -1], ['minimumBitsPerSecond', NaN], ['minimumBitsPerSecond', 1e19],
+    ['linkAvailable', undefined],
+  ] as const)('rejects invalid rate inputs independently of geometry: %s = %o', (field, value) => {
+    const result = calculateKerbalismBitrate({ ...bitrateInput, [field]: value } as KerbalismBitrateInput)
     expect(result.status).toBe('invalid')
     if (result.status === 'invalid') expect(result.errors.length).toBeGreaterThan(0)
   })

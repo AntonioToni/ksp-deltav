@@ -319,7 +319,7 @@ describe('local CommNet strength and Kerbalism damping', () => {
     expect(result.neighborDampedStrength).toBeGreaterThan(0)
   })
 
-  it.each([0, -1, NaN, Infinity, 1e6 + 1, null, '6'])('rejects invalid supplied damping exponent %j', dampingExponent => {
+  it.each([0, -1, NaN, Infinity, 1e6 + 1, null, '6'])('rejects invalid supplied damping exponent %o', dampingExponent => {
     expect(calculateRelayPlan(example({ dampingExponent: dampingExponent as number })).status).toBe('invalid')
   })
 

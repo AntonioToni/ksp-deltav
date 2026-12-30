@@ -278,7 +278,7 @@ describe('atmospheric option validation', () => {
   it.each([
     null, {}, [null], [[]], [{ bodyId: 123, capture: true, landing: false, landingDeltaV: 0 }],
     [{ ...duna(), capture: 'true' }], [{ ...duna(), landing: 0 }],
-  ])('rejects malformed options %j', plan => {
+  ].map(plan => [plan] as const))('rejects malformed options %j', plan => {
     expect(() => applyAtmosphericAssistance(graph, stockPack, plan as unknown as AtmosphericPlan)).toThrow(TypeError)
   })
 
