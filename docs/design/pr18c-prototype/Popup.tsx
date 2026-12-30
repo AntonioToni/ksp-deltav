@@ -13,7 +13,7 @@ import Zoom from '@mui/icons-material/ZoomInRounded'
 import Move from '@mui/icons-material/SwapVertRounded'
 import Close from '@mui/icons-material/CloseRounded'
 import Back from '@mui/icons-material/ArrowBackRounded'
-import { place } from './placement'
+import { beside, place } from './placement'
 import { variants, type Design, type Action, type Point, type Target } from './contract'
 
 const icons = { from: From, to: To, add: Add, edit: Edit, remove: Remove, locate: Pin,
@@ -22,6 +22,7 @@ const icons = { from: From, to: To, add: Add, edit: Edit, remove: Remove, locate
 interface Props {
   item: Target
   anchor: Point
+  invoker: DOMRect
   design: Design
   source: Element
   sheet: boolean
@@ -31,7 +32,7 @@ interface Props {
   choose: (action: Action) => void
 }
 
-export default function Popup({ item, anchor, design, source, sheet, close, back, returnTo, choose }: Props) {
+export default function Popup({ item, anchor, invoker, design, source, sheet, close, back, returnTo, choose }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const layout = variants[design]
   const menu = layout.menu && !back
@@ -39,6 +40,7 @@ export default function Popup({ item, anchor, design, source, sheet, close, back
   const detail = plus && item.compact
   const params = new URLSearchParams(location.search)
   const summary = detail ? params.get('context') === 'brief' && detail.brief || detail.context : item.summary
+  const cursor = plus && !sheet && params.get('placement') !== 'original'
   const fit = params.get('fit')
   const cap = plus && (fit === '288' || fit === '304' || fit === '296') ? Number(fit)
     : design === 'a' && back ? variants.b.width : layout.width
@@ -55,7 +57,9 @@ export default function Popup({ item, anchor, design, source, sheet, close, back
     node.style.width = (sheet ? w : Math.min(w, cap)) + 'px'
     const { width, height } = node.getBoundingClientRect()
     if (plus) {
-      const rect = place(source, anchor, new DOMRect(l, t, w, h), width, height, sheet)
+      const viewport = new DOMRect(l, t, w, h)
+      const rect = cursor ? beside(invoker, viewport, width, height)
+        : place(source, anchor, viewport, width, height, sheet)
       node.style.left = rect.left + 'px'
       node.style.top = rect.top + 'px'
     } else {
@@ -81,8 +85,9 @@ export default function Popup({ item, anchor, design, source, sheet, close, back
     node.scrollTop = 0
     first?.focus({ preventScroll: true })
     if (first && first.offsetTop + first.offsetHeight > node.clientHeight) node.scrollTop = first.offsetTop
-  }, [anchor, cap, plus, source, sheet, returnTo, item])
+  }, [anchor, invoker, cap, cursor, plus, source, sheet, returnTo, item])
   return <div ref={box} className={'actions-pop' + (plus ? ' rich plus' : design === 'b' ? ' rich' : '') + (sheet ? ' sheet' : '')}
+    data-placement={plus ? sheet ? 'sheet' : cursor ? 'cursor' : 'original' : undefined}
     data-popup={item.id} role={menu ? 'menu' : 'dialog'} aria-label={item.title}
     aria-describedby={!menu && summary ? 'act-summary' : undefined}
     aria-modal={menu ? undefined : true}

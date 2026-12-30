@@ -56,6 +56,7 @@ interface Session {
   element: Element
   origin: Element
   mark: DOMRect
+  invoker: DOMRect
   point: Point
   geometry: string
   plan: PlanningState
@@ -148,14 +149,18 @@ export default function Study() {
     const control = origin?.isConnected && origin.getClientRects().length && origin.matches('button,[tabindex]') ? origin : actions.current
     if (control instanceof HTMLElement || control instanceof SVGElement) control.focus({ preventScroll: true })
   }, [session])
-  function open(el: Element, point: Point, from?: Element) {
+  function open(el: Element, at?: Point, from?: Element) {
     if (el.closest(native) || !shell.current?.contains(el) || document.querySelector('.MuiModal-root')) return false
     const element = el.closest(supported) ?? el
+    const point = at ?? midpoint(el)
     const item = resolve(element, point, surface)
     if (!item) return false
     say('')
     arm(false)
-    show({ element, mark: markerRect(element, point), origin: from ?? element, point, geometry: geometry(element), plan: store.getState(), steps: [item] })
+    const mark = markerRect(element, point)
+    // Keep the domain hit and return focus separate from the presentation anchor.
+    const invoker = at ? new DOMRect(at.x, at.y, 0, 0) : from?.getBoundingClientRect() ?? mark
+    show({ element, mark, invoker, origin: from ?? element, point, geometry: geometry(element), plan: store.getState(), steps: [item] })
     return true
   }
   function context(e: MouseEvent, behind = false) {
@@ -239,7 +244,7 @@ export default function Study() {
       const el = e.target as Element
       const choosing = pick && (e.key === 'Enter' || e.key === ' ') && el.closest(supported)
       if (session || !(choosing || e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) return
-      if (open(el, midpoint(el))) { e.stopPropagation(); e.preventDefault() }
+      if (open(el)) { e.stopPropagation(); e.preventDefault() }
     }}>
     {comparing && <div role="group" aria-label="Review designs" className="compare-tools">
       {(Object.keys(variants) as Design[]).map(id => <button key={id} disabled={modified || pick || (session && session.steps.length > 1)}
@@ -271,7 +276,7 @@ export default function Study() {
         e.stopPropagation()
         press.current = undefined
         const target = (e.target as Element).closest(supported)!
-        if (e.detail === 0) open(target, midpoint(target))
+        if (e.detail === 0) open(target)
         else if (p && p.source === (e.target as Element).closest(supported) && geometry(p.source) === p.rect
           && Math.hypot(p.x - e.clientX, p.y - e.clientY) < 6) open(p.source, { x: e.clientX, y: e.clientY })
       }}>
@@ -290,10 +295,10 @@ export default function Study() {
         {plus && !pick ? <button className="plus-trigger" ref={actions}
           aria-label={label ? 'Actions for ' + label : 'Actions'} aria-haspopup="dialog"
           aria-expanded={!!session} onClick={e => {
-            if (!known || !open(quick, midpoint(quick), e.currentTarget)) arm(true)
+            if (!known || !open(quick, undefined, e.currentTarget)) arm(true)
           }}>
           <More /><span>{label || 'Actions'}</span>
-        </button> : !pick && <button aria-label={quickLabel ? 'Actions for ' + quickLabel : 'Actions'} ref={actions} onClick={e => open(quick, midpoint(quick), e.currentTarget)}>
+        </button> : !pick && <button aria-label={quickLabel ? 'Actions for ' + quickLabel : 'Actions'} ref={actions} onClick={e => open(quick, undefined, e.currentTarget)}>
           {panel && <span>{route === 'mission' ? 'To · ' : ''}{quickLabel}</span>}<More />{!panel && 'Actions'}
         </button>}
       </div>, toolbar)}
@@ -315,7 +320,7 @@ export default function Study() {
       </div>
       {plus && <div className="act-target" data-subject={current.id} aria-hidden="true"
         style={{ left: session.mark.x - 4, top: session.mark.y - 4, width: session.mark.width + 8, height: session.mark.height + 8 }} />}
-      <Popup item={current} design={design} source={session.element} sheet={variants[design].sheet && compact} anchor={session.point} choose={choose}
+      <Popup item={current} design={design} source={session.element} sheet={variants[design].sheet && compact} anchor={session.point} invoker={session.invoker} choose={choose}
         returnTo={session.returnTo}
         back={session.steps.length > 1 ? () => show({ ...session, returnTo: prior.current.get(session.steps.at(-2)!), steps: session.steps.slice(0, -1) }) : undefined}
         close={dismiss} />

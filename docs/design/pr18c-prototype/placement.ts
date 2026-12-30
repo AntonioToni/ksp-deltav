@@ -1,5 +1,25 @@
 import type { Point } from './contract'
 
+type Bounds = Pick<DOMRectReadOnly, 'left' | 'right' | 'top' | 'bottom'>
+const gap = 8
+
+// The anchor is either a zero-size client point or the invoking control's bounds.
+// An exact fit stays on the preferred side. If neither fits, minimize the clamp.
+function axis(start: number, end: number, min: number, max: number, size: number) {
+  const after = max - end - gap
+  const before = start - min - gap
+  const forward = after >= size || (before < size && after >= before)
+  const position = forward ? end + gap : start - gap - size
+  return Math.max(min, Math.min(position, max - size))
+}
+
+export function beside(anchor: Bounds, viewport: Bounds, width: number, height: number) {
+  return {
+    left: axis(anchor.left, anchor.right, viewport.left, viewport.right, width),
+    top: axis(anchor.top, anchor.bottom, viewport.top, viewport.bottom, height),
+  }
+}
+
 // Read once when resolving a target. A menu change can rerun placement, a pan cannot.
 export function markerRect(el: Element, point: Point) {
   const shape = el.matches('[data-signal-map-body],[data-node-id]') && el.querySelector('circle')

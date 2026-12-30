@@ -1,5 +1,6 @@
 // Node 24, from the checkout, against the disposable study archive only.
 // REVIEW_OUTPUT="$(mktemp -d)" CHROMIUM=/usr/bin/chromium node docs/design/pr18c-prototype/timing.mjs
+// Append --placement for the matched B+ original / cursor series only.
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -10,10 +11,14 @@ assert.equal(new URL(origin).hostname, '127.0.0.1')
 const out = process.env.REVIEW_OUTPUT
 assert(out, 'Set REVIEW_OUTPUT to a fresh directory.')
 await mkdir(out, { recursive: true })
-const output = join(out, 'timing.json')
+const comparePlacement = process.argv.includes('--placement')
+const output = join(out, comparePlacement ? 'placement-timing.json' : 'timing.json')
 const viewport = { width: 1280, height: 720 }
-const designs = ['a', 'b', 'bplus']
-const warmPairs = 7
+const variants = comparePlacement
+  ? ['original', 'cursor'].map(placement => ({ design: 'bplus', placement }))
+  : ['a', 'b', 'bplus'].map(design => ({ design }))
+const rounds = comparePlacement ? 4 : 3
+const warmPairs = comparePlacement ? 5 : 7
 const targets = {
   mission: [
     { selector: '[data-node-id="stock:mun:orbit"]', name: 'Mun low orbit', id: 'stock:mun:orbit' },
@@ -27,13 +32,14 @@ const targets = {
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM })
 const errors = []
 
-async function ready(page, host, design) {
+async function ready(page, host, { design, placement = 'original' }) {
   page.on('pageerror', e => errors.push(e.message))
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
   page.on('request', r => {
     if (!r.url().startsWith(origin + '/') && !/^(data:|blob:)/.test(r.url())) errors.push(r.url())
   })
-  await page.goto(origin + '/?host=' + host + '&design=' + design)
+  const position = design === 'bplus' ? '&placement=' + placement : ''
+  await page.goto(origin + '/?host=' + host + '&design=' + design + position)
   const shell = page.locator('.act-shell')
   await expect(shell).toBeVisible()
   await expect(shell).toHaveAttribute('data-host', host)
@@ -118,7 +124,7 @@ function installProbe(name) {
   }
 }
 
-async function hit(page, { name, id, point }, diagnostic = false) {
+async function hit(page, { name, id, point }, { diagnostic, placement }) {
   // Capture the native rect method before wrapping so our own layout check
   // never appears as an application call in the diagnostic record.
   await page.evaluate(arm, name)
@@ -130,6 +136,7 @@ async function hit(page, { name, id, point }, diagnostic = false) {
   const popup = page.locator('[data-popup]')
   await expect(popup).toHaveAccessibleName(name)
   await expect(popup).toHaveAttribute('data-popup', id)
+  if (placement) await expect(popup).toHaveAttribute('data-placement', placement)
   if (diagnostic) {
     sample.probe = await page.evaluate(() => window.probe)
     assert(Number.isFinite(sample.probe.observed))
@@ -144,20 +151,26 @@ async function hit(page, { name, id, point }, diagnostic = false) {
 
 async function series(diagnostic) {
   const pages = []
-  for (let round = 0; round < designs.length; round++) {
-    const order = designs.slice(round).concat(designs.slice(0, round))
-    for (const host of Object.keys(targets)) for (const design of order) {
+  for (let round = 0; round < rounds; round++) {
+    const offset = round % variants.length
+    const order = variants.slice(offset).concat(variants.slice(0, offset))
+    for (const host of Object.keys(targets)) for (const variant of order) {
       const page = await browser.newPage({ viewport, reducedMotion: 'reduce' })
       try {
-        const [first, second] = await ready(page, host, design)
-        const run = { round: round + 1, host, design }
+        const [first, second] = await ready(page, host, variant)
+        const run = { round: round + 1, host, ...variant }
         if (diagnostic) {
-          run.cold = await hit(page, first, true)
+          run.cold = await hit(page, first, { diagnostic })
         } else {
           run.pairs = []
           for (let i = 0; i <= warmPairs; i++) {
-            const open = await hit(page, first)
-            const retarget = await hit(page, second)
+            const open = await hit(page, first, variant)
+            if (comparePlacement) {
+              const blocked = await page.locator('[data-popup]').evaluate((panel, [x, y]) =>
+                panel.contains(document.elementFromPoint(x, y)), second.point)
+              assert(!blocked, `${host}/${variant.placement}: ${first.name} blocks retarget to ${second.name} at ${second.point}`)
+            }
+            const retarget = await hit(page, second, variant)
             run.pairs.push({ open, retarget })
             await page.keyboard.press('Escape')
             await expect(page.locator('[data-popup]')).toHaveCount(0)
@@ -184,21 +197,21 @@ function stats(samples) {
 
 function summarize(pages, diagnostic = false) {
   const rows = []
-  for (const host of Object.keys(targets)) for (const design of designs) {
-    const runs = pages.filter(p => p.host === host && p.design === design)
-    assert.equal(runs.length, 3)
+  for (const host of Object.keys(targets)) for (const variant of variants) {
+    const runs = pages.filter(p => p.host === host && p.design === variant.design && p.placement === variant.placement)
+    assert.equal(runs.length, rounds)
     if (diagnostic) {
       const probes = runs.map(r => r.cold.probe)
       const median = key => rank(probes.map(p => p[key]), .5)
-      rows.push({ host, design, n: probes.length, observed: median('observed'),
+      rows.push({ host, ...variant, n: probes.length, observed: median('observed'),
         focus: median('focus'), rect: median('getBoundingClientRect') })
       continue
     }
     for (const action of ['open', 'retarget']) {
       const cold = runs.map(r => r.pairs[0][action])
       const warm = runs.flatMap(r => r.pairs.slice(1).map(pair => pair[action]))
-      assert.equal(warm.length, 21)
-      rows.push({ host, design, action, first: cold.map(s => roundMs(s.elapsed)), cold: stats(cold), warm: stats(warm) })
+      assert.equal(warm.length, rounds * warmPairs)
+      rows.push({ host, ...variant, action, first: cold.map(s => roundMs(s.elapsed)), cold: stats(cold), warm: stats(warm) })
     }
   }
   return rows
@@ -212,13 +225,15 @@ try {
   result.summary = summarize(result.pages)
   await writeFile(output, JSON.stringify(result, null, 2))
   console.log('First pairs and warm timings (ms)')
-  console.table(result.summary.map(({ host, design, action, first, warm }) =>
-    ({ host, design, action, first: first.join(' / '), ...warm })))
-  result.diagnostics = await series(true)
-  result.diagnosticMedians = summarize(result.diagnostics, true)
-  await writeFile(output, JSON.stringify(result, null, 2))
-  console.log('Separate first-open medians (ms). Observer delay and inclusive method costs can overlap.')
-  console.table(result.diagnosticMedians)
+  console.table(result.summary.map(({ host, design, placement, action, first, warm }) =>
+    ({ host, design, ...(placement ? { placement } : {}), action, first: first.join(' / '), ...warm })))
+  if (!comparePlacement) {
+    result.diagnostics = await series(true)
+    result.diagnosticMedians = summarize(result.diagnostics, true)
+    await writeFile(output, JSON.stringify(result, null, 2))
+    console.log('Separate first-open medians (ms). Observer delay and inclusive method costs can overlap.')
+    console.table(result.diagnosticMedians)
+  }
 } finally {
   await browser.close()
 }

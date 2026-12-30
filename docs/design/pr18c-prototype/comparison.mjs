@@ -9,9 +9,9 @@ const eeloo = '[data-signal-map-body="stock:eeloo"]'
 const longName = '[data-body-id="kcalbeloh:simesystem"]'
 const circle = selector => selector + ' > circle:first-of-type'
 const menu = '[data-popup]'
-const camera = p => p.evaluate(()=>document.querySelector('[data-camera]')?.getAttribute('data-camera') ??
+export const camera = p => p.evaluate(()=>document.querySelector('[data-camera]')?.getAttribute('data-camera') ??
   document.querySelector('svg[data-map-presentation]')?.getAttribute('viewBox'))
-const state = p => p.evaluate(()=>({
+export const state = p => p.evaluate(()=>({
   active: [...document.querySelectorAll('[data-node-id][aria-pressed=true],[data-signal-map-body][aria-pressed=true]')]
     .map(e=>[e.dataset.nodeId ?? e.dataset.signalMapBody,e.dataset.waypointIndexes]),
   direction: document.querySelector('[data-testid=signal-direction]')?.textContent,
@@ -52,7 +52,7 @@ async function measure(page,target) {
   },target)
 }
 
-async function setup(p,scenario,{relay,btn,map,field}) {
+export async function setup(p,scenario,{relay,btn,map,field}) {
   if(scenario==='system') {
     await p.locator(relay).click()
     await expect(p.locator(relay)).toHaveAttribute('aria-pressed','true')
@@ -336,6 +336,24 @@ async function gestures({open,map,coords,relay,right,pop,check,close,done,btn}) 
   await p.mouse.move(x+18,y+15,{steps:10})
   await p.mouse.up()
   await expect(p.locator(map)).not.toHaveAttribute('data-camera',before)
+  // Cursor placement can legitimately cover the relay after opening Kerbin.
+  // Prove the panel owns that point, then zoom there to replay the original three
+  // consecutive clicks on exposed glyphs. The original placement keeps its camera.
+  if (process.argv[2] === 'cursor-regressions') {
+    const relayPoint=await coords(p,relay)
+    await right(p,relayPoint)
+    await expect(pop(p)).toHaveAccessibleName('Orbital relay 1')
+    await right(p,await coords(p,'[data-chain-node="a"]'))
+    await expect(pop(p)).toHaveAccessibleName('Kerbin')
+    assert(await p.evaluate(([x,y])=>!!document.elementFromPoint(x,y).closest('[data-popup]'),relayPoint))
+    await right(p,relayPoint)
+    await expect(pop(p)).toHaveAccessibleName('Kerbin')
+    await close(p)
+    const panned=await camera(p)
+    await p.mouse.move(...relayPoint)
+    await p.mouse.wheel(0,-130)
+    await expect(p.locator(map)).not.toHaveAttribute('data-camera',panned)
+  }
   const moved=await camera(p)
   for(const [sel,title] of [[relay,'Orbital relay 1'],['[data-chain-node="a"]','Kerbin'],[relay,'Orbital relay 1']]) {
     await right(p,await coords(p,sel))

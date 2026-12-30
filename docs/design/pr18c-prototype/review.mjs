@@ -40,7 +40,9 @@ async function open(host, design, width = 1440, height = 900, scenario = '', par
       window.last = e
     }, true)
   })
-  await page.goto(url + '/?' + new URLSearchParams({host, design, case:scenario, ...params}))
+  // Historical visual probes keep their original expectation. The live B+ default is cursor.
+  const baseline = design === 'bplus' && !process.argv[2]?.startsWith('cursor') ? {placement:'original'} : {}
+  await page.goto(url + '/?' + new URLSearchParams({host, design, case:scenario, ...baseline, ...params}))
   await expect(page.locator('.act-shell')).toHaveAttribute('data-design',design)
   await page.evaluate(() => document.fonts.ready)
   if (host === 'signals' && width < 1000) await btn(page, 'Analysis').click()
@@ -135,9 +137,23 @@ async function run() {
   if (!browser) return import('./timing.mjs')
   console.log('Chromium', browser.version())
   const group = process.argv[2] ?? 'all'
+  const harness = { browser,out,open,done,shot,check,pop,coords,right,tap,close,action,btn,mun,orbit,relay,map,field }
+  if (group === 'cursor-regressions') {
+    const { compare } = await import('./comparison.mjs')
+    await compare('safety', harness)
+    await edges(['bplus'])
+    for (const host of ['mission','signals']) for (const phone of [false,true]) await gallery(host,'bplus',phone)
+    await visits('bplus')
+    await system('bplus')
+    await limits('bplus')
+    await pan('bplus')
+  } else if (group.startsWith('cursor')) {
+    const { cursor } = await import('./cursor.mjs')
+    await cursor(group,harness)
+  }
   if (['all','fit','match','safety','targets','extra'].includes(group)) {
     const { compare } = await import('./comparison.mjs')
-    await compare(group, { browser,out,open,done,shot,check,pop,coords,right,tap,close,action,btn,mun,orbit,relay,map,field })
+    await compare(group,harness)
   }
   if (group === 'all' || group === 'gallery')
     for (const host of ['mission','signals']) for (const design of ['a','b','bplus']) for (const phone of [false,true]) await gallery(host, design, phone)
@@ -155,9 +171,9 @@ try { await run() } catch (e) {
   throw e
 } finally { await browser?.close() }
 
-async function edges() {
+async function edges(only) {
   const cases = [[1280,720],[1920,1080],[2560,1440],[320,568],[667,375],[768,1024],[412,839],[390,494]]
-  for (const design of ['b','bplus']) for (const [width, height] of cases) {
+  for (const design of only ?? ['b','bplus']) for (const [width, height] of cases) {
     const p = await open('mission', design, width, height, 'visits')
     if (height === 494) await p.evaluate(() => { document.documentElement.style.fontSize = '200%' })
     const xy = await coords(p, orbit)
@@ -175,7 +191,7 @@ async function edges() {
     await expect(p.locator(orbit)).toBeFocused()
     await done(p)
   }
-  for (const design of ['a','b','bplus']) {
+  for (const design of only ?? ['a','b','bplus']) {
     const p = await open('mission', design, 1440,900,'visits')
     const duna = p.locator(orbit)
     const kerbin = '[data-node-id="stock:kerbin:surface"]'
