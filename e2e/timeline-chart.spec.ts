@@ -406,3 +406,26 @@ test('invalidates an open chart menu when another tab deletes its event', async 
   await expect(marker).toHaveCount(0)
   await expect(page.locator('.editor')).toHaveCount(0)
 })
+
+test('retargets an open context menu within and across mission lanes', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  const data = career()
+  const relay = data.missions[1]!
+  const duna = data.missions[0]!
+  await chart(page, data)
+  const menu = page.getByRole('menu')
+  await point(page, relay.id, 0.2, true)
+  await expect(menu).toHaveAccessibleName('Mun Relay · Y1 D42 · 02:54')
+  const guide = page.locator('.guide')
+  const first = (await guide.boundingBox())!
+  await point(page, relay.id, 0.8, true)
+  await expect(menu).toHaveAccessibleName('Mun Relay · Y1 D42 · 03:21')
+  await expect(guide).toHaveCount(1)
+  expect((await guide.boundingBox())!.x).toBeGreaterThan(first.x)
+  await point(page, duna.id, 0.2, true)
+  await expect(menu).toHaveAccessibleName('Duna Expedition · Y1 D42 · 02:54')
+  await expect(menuItem(page, 'View event')).toBeFocused()
+  await menuItem(page, 'Add event here').click()
+  await expect(page.getByRole('combobox', { name: 'Mission', exact: true })).toHaveValue(duna.id)
+  await expect(field(page, 'Time')).toHaveValue('02:54')
+})

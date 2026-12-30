@@ -424,10 +424,22 @@ function Chart(props: ChartProps) {
     present({ ...target, rows, generation, range, topOffset, size: measured })
   }
 
-  function point(event: MouseEvent<HTMLDivElement>, lane: Lane, groups: Group[]) {
+  function retarget(event: MouseEvent<HTMLElement>) {
+    // The portalled backdrop receives subsequent right-clicks. Only look
+    // through this menu, never through another control covering the plot.
+    const overlay = event.currentTarget.parentElement
+    if (!overlay || event.button !== 2) return
+    const target = document.elementsFromPoint(event.clientX, event.clientY).find(el => !overlay.contains(el))
+    const track = target?.closest<HTMLElement>('.track[data-lane]')
+    if (!target || !track || !scroll.current?.contains(track)) return
+    const row = shown.find(({ lane }) => lane.id === track.dataset.lane)
+    if (row) point(event, row.lane, row.groups, track, target)
+  }
+
+  function point(event: MouseEvent<HTMLElement>, lane: Lane, groups: Group[],
+    track = event.currentTarget, target = event.target as Element) {
     if (locked) return
-    const track = event.currentTarget
-    const marker = (event.target as Element).closest<HTMLButtonElement>('button.marker')
+    const marker = target.closest<HTMLButtonElement>('button.marker')
     const id = marker?.dataset.marker
     if (event.type === 'click' && !event.detail && marker) {
       // Keyboard activation addresses the named marker, regardless of what
@@ -577,7 +589,7 @@ function Chart(props: ChartProps) {
       {prep > 0 && <span><i className="prep-key" />Preparation</span>}
       <span className="warn"><WarningAmberRounded />Review timing</span>
     </div>
-    {menu && <ChartMenu target={menu} calendar={calendar} close={dismiss}
+    {menu && <ChartMenu key={menu.left + ',' + menu.top} retarget={retarget} target={menu} calendar={calendar} close={dismiss}
       choose={() => runMenuAction(() => choose(menu.hits, menu.trigger))}
       edit={() => runMenuAction(() => props.editItem(menu.hits[0]!))}
       add={() => runMenuAction(() => props.addAt(menu.lane.id, menu.proposed))}

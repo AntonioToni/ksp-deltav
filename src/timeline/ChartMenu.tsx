@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react'
 import { ListSubheader, Menu, MenuItem } from '@mui/material'
 import type { ChartProps, Lane } from './types'
 import { stamp } from './clock'
@@ -13,9 +14,10 @@ export type ChartTarget = {
   trigger: HTMLButtonElement
 }
 
-export function ChartMenu({ target, calendar, close, choose, edit, add, zoom }: {
+export function ChartMenu({ target, calendar, retarget, close, choose, edit, add, zoom }: {
   target: ChartTarget
   calendar: ChartProps['calendar']
+  retarget: (event: MouseEvent<HTMLElement>) => void
   close: () => void
   choose: () => void
   edit: () => void
@@ -32,6 +34,7 @@ export function ChartMenu({ target, calendar, close, choose, edit, add, zoom }: 
     transformOrigin={{ horizontal: left + 288 > window.innerWidth ? 'right' : 'left',
       vertical: top + (hits.length ? 268 : 156) > window.innerHeight ? 'bottom' : 'top' }}
     slotProps={{
+      backdrop: { onContextMenu: retarget },
       list: { 'aria-label': label, sx: { '& .MuiMenuItem-root': { minHeight: 44, fontSize: '.9375rem' } } },
       paper: { sx: { width: '17rem', maxWidth: 'calc(100vw - 32px)' } },
     }}>
