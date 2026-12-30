@@ -214,7 +214,16 @@ async function safety(h) {
   const {open,done,coords,right,orbit,mun,btn,close,action,pop,relay}=h
   const p=await open('mission','bplus',1440,900,'',{compare:1})
   const original=await state(p)
+  const heading=p.locator('h1')
+  await heading.click({clickCount:3})
+  const selection=()=>p.evaluate(()=>getSelection().toString().trim())
+  assert.equal(await selection(),'KSP Mission Planner')
+  await right(p,await coords(p,'h1'),false)
+  assert.equal(await selection(),'KSP Mission Planner')
   await right(p,await coords(p,'.act-mast a'),false)
+  // A nonempty browser selection deliberately keeps the native menu.
+  await heading.click()
+  assert.equal(await selection(),'')
   const trigger=p.locator('.plus-trigger')
   await trigger.press('Space')
   await expect(pop(p)).toHaveAccessibleName('Duna surface')
@@ -284,6 +293,7 @@ async function safety(h) {
   assert.equal(await camera(path),view)
   await done(path)
   console.log('Cancelled contact, explicit unselected picker and external scroll passed')
+  await gestures(h)
 }
 
 async function extra(h) {
@@ -315,4 +325,44 @@ async function extra(h) {
   await expect(field(library)).toHaveValue('noi')
   await done(library)
   console.log('Destination-only comparison, undated phase and distinct library names passed')
+}
+
+async function gestures({open,map,coords,relay,right,pop,check,close,done,btn}) {
+  const p=await open('signals','bplus')
+  const before=await camera(p)
+  const [x,y]=await coords(p,map,.18,.38)
+  await p.mouse.move(x,y)
+  await p.mouse.down()
+  await p.mouse.move(x+18,y+15,{steps:10})
+  await p.mouse.up()
+  await expect(p.locator(map)).not.toHaveAttribute('data-camera',before)
+  const moved=await camera(p)
+  for(const [sel,title] of [[relay,'Orbital relay 1'],['[data-chain-node="a"]','Kerbin'],[relay,'Orbital relay 1']]) {
+    await right(p,await coords(p,sel))
+    await expect(pop(p)).toHaveAccessibleName(title)
+    await expect(p.locator('.act-target')).toHaveCount(1)
+    await check(p,title)
+    assert.equal(await camera(p),moved)
+  }
+  await close(p)
+  await expect(p.locator(relay)).toBeFocused()
+  await p.mouse.move(x,y)
+  await p.mouse.wheel(0,-110)
+  await expect(p.locator(map)).not.toHaveAttribute('data-camera',moved)
+  await expect(pop(p)).toHaveCount(0)
+  await done(p)
+
+  const mobile=await open('mission','bplus',390,844)
+  const session=await mobile.context().newCDPSession(mobile)
+  const svg=mobile.locator('svg[data-map-presentation]')
+  const old=await svg.getAttribute('viewBox')
+  const touches=dx=>[{x:190-dx,y:260,id:1},{x:190+dx,y:260,id:2}]
+  await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:touches(18)})
+  for(const dx of [24,36,48]) await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:touches(dx)})
+  await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+  await expect(svg).not.toHaveAttribute('viewBox',old)
+  await expect(btn(mobile,'Stops (0)')).toBeVisible()
+  await expect(pop(mobile)).toHaveCount(0)
+  console.log('Mission pinch',old,await svg.getAttribute('viewBox'))
+  await done(mobile)
 }

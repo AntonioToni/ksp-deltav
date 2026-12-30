@@ -1,5 +1,180 @@
 # PR 18C — Contextual actions across the planner
 
+## Refinement for Antonio · A, B and B+
+
+**Recommend B+ with a 288 px desktop panel and a compact-screen sheet.** Keep the neutral **⋯ Actions** entry beside **Pick target**. Right-click a marker to open its actions directly. Keep primary selection and drag unchanged. On the matched desktop route, B+ leaves the highlighted path readable and exposes a close button. A still uses the least space. B+ spends extra space identifying exactly what would change.
+
+[Offline comparison source](pr18c-prototype/viewer.html) · [Width study](../assets/context-menu-review/refinement/widths.png) · [Original comparison at 39bbab2](https://github.com/AntonioToni/ksp-deltav/blob/39bbab2b2c93f22aa2c505f74189e534e91e2125/docs/design/PR18C_CONTEXT_MENUS.md)
+
+### Compare the same gesture
+
+Open any full-size capture below. The [viewer](pr18c-prototype/viewer.html) opens locally with the checkout or as a single portable HTML file built below. Choose **All three** for side by side or switch at 1:1 to keep the same crop. The viewer shows captures. Use the archive study for live input.
+
+| Target | A | B | B+ |
+| --- | --- | --- | --- |
+| Mission · Duna low orbit | [Menu](../assets/context-menu-review/refinement/mission-desktop-a.png) | [Panel](../assets/context-menu-review/refinement/mission-desktop-b.png) | [Refined](../assets/context-menu-review/refinement/mission-desktop-bplus.png) |
+| Signals Path · Orbital relay 1 | [Menu](../assets/context-menu-review/refinement/signals-desktop-a.png) | [Panel](../assets/context-menu-review/refinement/signals-desktop-b.png) | [Refined](../assets/context-menu-review/refinement/signals-desktop-bplus.png) |
+| Signals System · Jool | [Menu](../assets/context-menu-review/refinement/signals-system-a.png) | [Panel](../assets/context-menu-review/refinement/signals-system-b.png) | [Refined](../assets/context-menu-review/refinement/signals-system-bplus.png) |
+| Mission phone · Duna low orbit | [Menu](../assets/context-menu-review/refinement/mission-phone-a.png) | [Panel](../assets/context-menu-review/refinement/mission-phone-b.png) | [Refined](../assets/context-menu-review/refinement/mission-phone-bplus.png) |
+| Signals phone · Orbital relay 1 | [Menu](../assets/context-menu-review/refinement/signals-phone-a.png) | [Panel](../assets/context-menu-review/refinement/signals-phone-b.png) | [Refined](../assets/context-menu-review/refinement/signals-phone-bplus.png) |
+| Mission laptop · Duna low orbit | [Menu](../assets/context-menu-review/refinement/mission-laptop-a.png) | [Panel](../assets/context-menu-review/refinement/mission-laptop-b.png) | [Refined](../assets/context-menu-review/refinement/mission-laptop-bplus.png) |
+| Signals laptop · Orbital relay 1 | [Menu](../assets/context-menu-review/refinement/signals-laptop-a.png) | [Panel](../assets/context-menu-review/refinement/signals-laptop-b.png) | [Refined](../assets/context-menu-review/refinement/signals-laptop-bplus.png) |
+
+Stock, same plan, time, selection, target and camera within each row. Desktop 1440 × 900, phones 390 × 844, laptops 1280 × 720. Right-click on desktop and laptop, **Pick target** then tap on phone. The System comparison selects relay 1 before switching to System and targeting Jool. The other Signals views start in Path with playback paused. All dates and data are fixtures.
+
+### Which target does the action affect?
+
+A maintains a compact menu with one roving Tab stop and outside dismissal. B’s close button and contextual facts make its target easier to check, but its **To · Duna surface** trigger sits beside a **Duna low orbit** dialog. In System the trigger still says **Orbital relay 1** while the dialog says **Jool**. Both triggers describe the old selection. Neither represents the temporary subject. That distinction is easy to miss.
+
+| Test | Before | Neutral open | Target-aware open | Retarget | Dismissed |
+| --- | --- | --- | --- | --- | --- |
+| Duna surface destination | [Route](../assets/context-menu-review/refinement/mission-neutral-before.png) | [Orbit](../assets/context-menu-review/refinement/mission-desktop-bplus.png) | [Named](../assets/context-menu-review/refinement/mission-target-open.png) | [Mun](../assets/context-menu-review/refinement/mission-neutral-retarget.png) | [Return](../assets/context-menu-review/refinement/mission-neutral-dismissed.png) |
+| Relay 1 selected | [System](../assets/context-menu-review/refinement/signals-neutral-before.png) | [Jool](../assets/context-menu-review/refinement/signals-system-bplus.png) | [Named](../assets/context-menu-review/refinement/signals-target-open.png) | [Eeloo](../assets/context-menu-review/refinement/signals-neutral-retarget.png) | [Return](../assets/context-menu-review/refinement/signals-neutral-dismissed.png) |
+
+**Use neutral.** In both variants the trigger rectangle stayed fixed. The named variant mirrors the current heading while open. It adds a second copy, changes meaning mid-gesture and risks truncating longer labels. A fixed **Actions** button and separate crosshair let the dialog own the name. An unselected Path opens picking instead of assuming relay 1. When a current object is explicit, Actions uses that selection. A right-click always targets the hit object. Keep a clear picker hint for icon-only widths and give the production button a contextual accessible description.
+
+**Follow the brackets.** A temporary outline frames the glyph. The notch moves with a second press across the same object. The initial centered dot obscured small glyphs, so it moved to the upper edge. Each subsequent right-click replaces the layer, target, payload, guide and focus origin. An exposed target works through the backdrop. A click inside the panel stays inside. Duna orbit → Mun orbit → Duna orbit and Jool → Eeloo → Jool kept the active endpoint or selected relay, camera, time and history. Cancel after preview restored focus to orbit or Jool. With a detached origin the visible Actions button recovered focus.
+
+**Keep the full route.** The [destination-only version](../assets/context-menu-review/refinement/mission-brief.png) saves 20 px of height on desktop. Showing both endpoints keeps the current route distinct from the pending change, particularly on phone where the route dock sits behind the sheet. Use Duna low orbit and its 60 km altitude, never the body name alone. Relay 1 retains circular prograde, 17 Gm, Kerbol and RA-100. For Jool, “Orbits Kerbol” makes “System body” redundant. No primary command has recommended styling. Keep keyboard focus visible, separate removal and initially focus Cancel for destructive review.
+
+### Space and obstruction
+
+[All twelve fits](../assets/context-menu-review/refinement/widths.png) use rendered panels at 288, 296 and 304 CSS px. Duna, relay 1, Jool and the Simetra–Simeht system measured 301, 285, 252 and 252 px tall respectively at **each** width. The name stayed on one line, the Duna route and barycenter facts took two, and no panel clipped. At 288 the same information occupies 5.3% less area than at 304. Allow real wrapping at larger text sizes. No ellipsis in a panel heading.
+
+Each cell gives **width × height · area in CSS px² · share of plot covered**. Areas and intersections use unrounded browser rectangles, then round for display. Plot sizes were Mission 1440 × 710, Path and System 737 × 414, Mission phone 390 × 452 and Path phone 368 × 354. The study never resizes the plot to make space.
+
+| Scenario | A | B | B+ |
+| --- | --- | --- | --- |
+| Mission | 254×259 · 65,679 · 6.4% | 324×315 · 101,928 · 10% | 288×301 · 86,778 · 8.5% |
+| Signals Path | 254×259 · 65,679 · 3.3% | 324×319 · 103,224 · 4.2% | 288×285 · 82,125 · 26.9% |
+| Signals System | 254×259 · 65,679 · 20.4% | 324×315 · 101,928 · 24.1% | 288×252 · 72,576 · 23.8% |
+| Mission phone | 254×259 · 65,679 · 37.3% | 370×315 · 116,400 · 0% | 370×301 · 111,428 · 0% |
+| Signals phone | 254×259 · 65,679 · 6.3% | 370×319 · 117,880 · 0% | 370×305 · 112,908 · 0% |
+| Mission laptop | 254×259 · 65,679 · 9.7% | 324×315 · 101,928 · 15% | 288×301 · 86,778 · 12.8% |
+| Signals laptop | 254×259 · 65,679 · 3.6% | 324×319 · 103,224 · 11.3% | 288×285 · 82,125 · 32.1% |
+
+**Where the panel lands matters.** A and B offset the pointer, try the other side and clamp. B+ uses [live placement](pr18c-prototype/placement.ts) at open, retarget or a change of content. Compare positions beside the glyph, against plot edges and above or below the target, inside the visual viewport with safe insets. Prefer a clear padded target, then clear camera and action controls, fewer covered selected markers, less area outside the plot, fewer intersected route bounding boxes and a shorter reach. This is a geometric heuristic. It does not understand every label or compare the value of unrelated controls. The following checks are independent of that heuristic.
+
+- **Mission desktop.** The active route passed behind A and B. Sampling 100 equally spaced segment midpoints per painted edge, with equal weight per edge, gave 39%, 51%, 0% hidden for A/B/B+. At laptop size those figures were 53%, 65%, 0%. B+ covers unrelated branches instead, and sometimes sits farther from the pointer. Relative to B it saves 14.9% of panel area. It still costs 32% more than A.
+- **Signals System.** A/B/B+ covered 154 / 22,208 / 0 px² of the right-side results and 0 / 5,920 / 0 px² of camera controls. B+ obscured part of the selected relay’s map label. A already fit well here, though with less identifying information. The result column still identifies the active path.
+- **Signals Path.** On desktop A/B/B+ spilled 55,582 / 90,345 / 0 px² beyond the plot. Date-control overlap was 33,095 / 42,216 / 0 and graph overlap 0 / 18,584 / 0. B+ uses much more sky, obscures part of the Kerbol label and clips the dashed comparison line. At 1280 × 720, B+ spills 12,843 px², yet leaves all four measured control and result regions clear. B covers 36% of sampled active links there. A and B+ cover none.
+- **Touch.** B and B+ both keep the phone map clear with a 370 px sheet and 48 px command rows. B+ keeps its explicit close at 48 px and trims whitespace. Both cover the bottom controls until dismissed. On Path both cover 24,992 px² of graph area and B+ covers 65,715 px² of time controls. A masks 45% of the sampled Mission path. The 21 matched panels had zero overlap with the actual target-circle bounds. Pane overlap figures are separate measurements and should not be added together.
+- **Constrained layouts.** [320 × 568](../assets/context-menu-review/refinement/edge-320-bplus.png) · [667 × 375](../assets/context-menu-review/refinement/edge-667-bplus.png) · [390 × 494 at 200% root text](../assets/context-menu-review/refinement/edge-390-bplus.png). Prefer bottom, then top if only top keeps the target clear. If neither fits, keep a bounded scrollable sheet. Landscape and enlarged text can obscure the target. Dismiss before picking an object underneath. Also checked 412 × 839, 768 × 1024, 1920 × 1080 and 2560 × 1440. No forced gestures or long press.
+
+### Matched tasks and real controls
+
+Counts start in a ready workspace and end at the stated outcome. Include explicit confirmation. Cancel and Undo each cost one extra activation. These are repeatable walkthroughs, without player preference testing.
+
+| Task | Existing | A / B / B+ | Keep |
+| --- | --- | --- | --- |
+| Add Duna low orbit | 4 | 3 / 3 / 3 | Right-click, Add stop, Apply. Touch picker costs one more. Cancellation left zero stops. Apply produced index 1 exactly once, same destination and camera. Undo returned to zero. |
+| Move Mun visit 3 earlier | 3 | 5 / 5 / 5 | The ordinary list is faster. Manage visits identifies the occurrence. Cancelling removal preserved 1 and 3. Move yielded 1 and 2. Undo restored 1 and 3. |
+| Open relay 1 orbit editor | 2 | 2 / 2 / 2 | The visible card ties. Marker access saves finding that card. Escape keeps the relay. The picker adds one activation. |
+| Inspect relay | 1 | 2 / 2 / 2 | Keep primary inspection. Keep direct reversal too. |
+| Switch an open panel to a different exposed target | — | 1 / 1 / 1 | If a panel hides the next target, closing adds a step. B+ has an explicit Close even at small sizes. |
+
+**Boundaries exercised.** In each design, inspected hop 0, reviewed reversal, added and undid a Jool relay, chose orbital relay 2 from overlapping markers and cancelled removal. The filled three-slot path explained why a fourth placement was unavailable. After panning and zooming, blank space opened the existing planar preview at 34.003 Gm. Zero radius disabled confirmation and Escape retained the camera. The [RSS graph](../assets/context-menu-review/signals-earth.png) inspected UT 19158619.50262127 in the A control. A phase-only graph retained native right-click in B+. [Noira](../assets/context-menu-review/bodies.png) retained the **noi** filter and its 74 km reference with source evidence. [Network](../assets/context-menu-review/network.png) already exposes coverage directly. These are exclusion checks, outside the proposed first release.
+
+**Input and invalidation.** The [original groups](pr18c-prototype/review.mjs) and [comparison probes](pr18c-prototype/comparison.mjs) cover trusted right-click, shifts in hit geometry, an ordinary link, editor input, unsupported background, Shift+right-click, in-panel retarget blocking, consumed outside click, Menu, Shift+F10, arrows, Home/End, Tab, Space, Enter, Escape, tap and cancelled touch contact. Keep A’s menu semantics. Use named dialogs with described facts, native buttons, Close and contained Tab for B/B+ and reviews. Disabled buttons keep reasons in their text. Back returns to the originating command. Arm Pick target for touch without changing selection. Keep full modal isolation, multi-contact suppression, OS-reserved context menus and real browser Back in the production acceptance matrix.
+
+The test holds a real SVG ResizeObserver delivery across the first B+ open after Close, then delivers it and opens Add stop. A replacement while Apply is pending clears that action. A real viewport resize, an external scroll or a detached marker dismisses. An armed press held through resize cannot select. The actual Timeline regression suite separately covers closing its own detail panel before late plot delivery. The study has no Timeline geometry state. All three 32-step ordinary Signals pans produced zero observed selected-object notifications and zero action-layer mounts. Picking and dragging did not alter the camera. No placement computation runs on pointer movement. After panning, relay 1 → Kerbin → relay 1 kept the same camera. Wheel zoom then changed it. A two-contact emulated Mission pinch zoomed without adding a stop or opening a panel.
+
+### Timing and the Timeline control
+
+[Timing harness](pr18c-prototype/timing.mjs), built archive, 1280 × 720, reduced motion, headless Chromium, two CPU quota and 8 GiB. Ran without other tests, builds or capture jobs. Three fresh contexts per host/design. Rotated ABC, BCA, CAB with C denoting B+. Each page measured one first pair and seven more, with Escape between pairs. A fresh page shares a browser process and may benefit from warm OS caches. For Mission, open Mun low orbit then right-click Duna low orbit. For Path, open relay 1 then Kerbin. Require a trusted handled contextmenu, a laid-out dialog or menu with the expected name and matching ID. Measure from event capture to the animation frame following the first frame with the expected geometry. Excludes pointer travel, transport and display scanout.
+
+Milliseconds. Warm cells are nearest-rank median / p95 for 21 opens and 21 retargets per row. Gaps are maximum consecutive warm rAF timestamp differences during the measurement, excluding the wait for the first callback. A frame timestamp can precede event dispatch. Gaps and elapsed input time use different boundaries.
+
+| Host | Three first opens | Three first retargets | Warm open | Warm retarget | Max gaps open / retarget |
+| --- | --- | --- | --- | --- | --- |
+| Mission A | 112.8 / 106 / 106.4 | 49.1 / 39.9 / 36.4 | 53.8 / 109.3 | 34.4 / 63.7 | 49.9 / 16.7 |
+| Mission B | 62.6 / 140.9 / 86.4 | 25.6 / 68.8 / 41.2 | 63 / 93 | 33.6 / 61 | 16.7 / 16.6 |
+| Mission B+ | 90.8 / 47.5 / 84.9 | 50.5 / 23.4 / 40.9 | 57.5 / 93.5 | 33 / 50.2 | 100 / 33.2 |
+| Signals A | 48.4 / 79.3 / 72.5 | 35.7 / 81.7 / 83.7 | 53.4 / 88.5 | 37.2 / 84.9 | 66.6 / 16.7 |
+| Signals B | 110.3 / 83.6 / 92.4 | 50.3 / 70.9 / 69.6 | 54.2 / 80.1 | 48.7 / 91.7 | 33.3 / 16.7 |
+| Signals B+ | 98.9 / 46.2 / 130.2 | 78.1 / 42.9 / 73.5 | 47.5 / 76.2 | 46.7 / 87.3 | 83.3 / 16.7 |
+
+**Misses.** Only Signals B+ met both provisional warm open targets (median <50, p95 <100 ms). Mission A missed both. Mission B, Mission B+ and Signals A/B missed the open median. All six retarget rows met both. The B+ Mission maximum timestamp gap was 100 ms. Treat this as a profiling risk. No timing gate or production speed claim.
+
+**First use.** The original 155.3 ms Mission A and 130.6 ms B single samples are retained below. This run peaked at 112.8 and 140.9 ms respectively. On three *additional* fresh pages per host/design, a diagnostic wrapper timed the first popup rectangle read and focus calls. Mission A/B/B+ reached the first wrapped call after median 48.5 / 42.1 / 40.7 ms. Median panel observation via MutationObserver was 72.5 / 73.8 / 54.7 ms. Summed popup rectangle calls took a median 0.3 ms each design, focus 0.7 / 0.7 / 0.6 ms. Signals observation was 85.8 / 69.6 / 77.4 ms with each method below 1 ms. The observer runs after synchronous work. These overlapping measurements include host rendering and scheduling, exclude some layout triggers and cannot isolate a React commit or explain individual historical spikes. Focus alone looks unlikely. Profile host work, first mount, style and layout on the real lazy routes before optimizing.
+
+[Timeline today](../assets/context-menu-review/refinement/timeline-original.png) · [Disposable header and close comparison](../assets/context-menu-review/refinement/timeline-skin.png). The [separate unmodified build](pr18c-prototype/baseline.mjs) retained a 1024 × 270 plot and six complete 390 × 844 Agenda rows. With 18 / 500 / 2,000 events, first opens took 29.8 / 37.1 / 41.8 ms. Warm opens (20 each) had medians 16.4 / 20.4 / 22.4 and p95s 24.1 / 30.9 / 32.1. Same-lane and cross-lane retargets (40 combined per size) had medians 24.7 / 25.2 / 23.1 and p95s 30.9 / 30.9 / 31.5. One measured gap exceeded 33 ms. The last cosmetic comparison only styles an existing menu in the test page after timing. It costs 16 px of width and adds no missing scheduling fact. Keep the existing behavior and styling until there is a stronger reason for parity.
+
+### Reproduce this refinement
+
+Use **Node 24**, the installed locked tree or `npm ci`, and the [archive commands below](#reproduce-locally) with the installer from this revision. Do not copy the prototype into a worktree. Keep a clean product build of `b556f7147ff660eccc83dcca30cb5684486c1e1f` on 127.0.0.1:4218. One way to create that separate reference from the repository root is
+
+```sh
+ref=$(mktemp -d)
+git archive b556f7147ff660eccc83dcca30cb5684486c1e1f | tar -x -C "$ref"
+ln -s "$PWD/node_modules" "$ref/node_modules"
+(cd "$ref" && npm run build && node_modules/.bin/vite preview --host 127.0.0.1 --port 4218 --strictPort)
+```
+
+With the study archive on port 4219, try these exact entry points. Use the same dimensions and target as in the gallery.
+
+```text
+http://127.0.0.1:4219/?host=mission&design=bplus&compare=1
+http://127.0.0.1:4219/?host=mission&design=bplus&case=visits
+http://127.0.0.1:4219/?host=signals&design=bplus&compare=1
+http://127.0.0.1:4219/?host=signals&design=bplus&case=overlap
+http://127.0.0.1:4219/?host=signals&design=bplus&case=full
+http://127.0.0.1:4219/?host=signals&design=bplus&case=earth
+http://127.0.0.1:4219/?host=signals&design=bplus&case=phase
+http://127.0.0.1:4219/?host=bodies&design=bplus&case=outer
+http://127.0.0.1:4219/?host=network&design=bplus
+```
+
+For System select relay 1 in Path, switch to System and right-click Jool. Use `design=a`, `design=b` or `design=bplus`. With `compare=1`, click the review controls or press Alt+1/2/3 over an open first step. The workspace stays mounted. Changes to the plan or inputs lock switching until reload. Finish or cancel pending workflows first. **Replace fixture** simulates a new state identity. Try `&fit=296`, `&label=target` or `&context=brief`. Reload to reset the in-memory study. The routine gallery has no review strip.
+
+```sh
+study=docs/design/pr18c-prototype
+export CHROMIUM=/usr/bin/chromium
+export REVIEW_OUTPUT="$(mktemp -d)"
+for group in gallery flows controls pan edges fit match targets safety extra
+do
+  node "$study/review.mjs" "$group" || exit 1
+done
+# Run each by itself, with no background builds or competing tests.
+node "$study/review.mjs" perf
+node "$study/baseline.mjs"
+node "$study/build-viewer.mjs" "$REVIEW_OUTPUT/PR18C.html"
+node "$study/check-viewer.mjs" "$REVIEW_OUTPUT/PR18C.html" --memory
+```
+
+The [builder](pr18c-prototype/build-viewer.mjs) embeds the checked-in comparison images once in a new file outside the repository. Open that file in a browser with scripting enabled. Omit `--memory` in the [viewer test](pr18c-prototype/check-viewer.mjs) where local file navigation is permitted. The first launch here returned `ERR_BLOCKED_BY_ADMINISTRATOR` for file navigation. Offline browser contexts instead loaded the standalone bytes directly and served the relative viewer from an in-memory allowlist. Checked every image against its original, alt text, keyboard and touch switching, scenario changes, size, side-by-side alignment, scroll retention and overflow. No external fetch or dependency on a running service. A separate screenshot attempt clicked the caption under the All three radio and timed out. Targeting the actual radio rendered the comparison correctly. Direct file launch in this managed browser remains unverified.
+
+### Proposed PR 18D order
+
+1. **Presentation and accessibility owner.** Implement the small typed contract below near `src/components`. Start with a neutral Actions control, explicit target picker and one 288 px B+ dialog or responsive sheet. Keep target resolution, live rectangles and command preconditions with the host. Test the latest origin, covered neighbors, Escape, Tab, scroll, arbitrary resize, pending observer and native exclusions before enabling a host. Retain the existing Timeline code as the parity reference.
+2. **Mission owner.** Start in [DeltaVMap](../../src/components/DeltaVMap.tsx) and [Mission](../../src/workspaces/Mission.tsx). Enable precise points and stops, explicit node choice, reviewed add/insert and occurrence-specific move/remove. Preserve camera and drafts. Use the existing planner command and validator once. Require safe cancel, identity after reorder and stale-command rejection. Keep the primary picker and ordered list.
+3. **Signals owner.** Enable bodies and placed orbital relays first in Path, then System. Reuse the map resolver, explicit endpoint or relay review, inspect, antenna controls, orbit editor and confirmed removal. Preserve current selection until execution. Check overlap, stale projection, full capacity and identity after reversal. Retain direct UI and require the role, date and frame to match on execution.
+4. **QA and rollback.** Run the risk matrix below with real histories, keyboard, touch and device coverage. Compare warm and first-open data again in actual lazy chunks. If one host fails, remove its opt-in and retain direct paths. No shared global listener, stored preference, migration or replacement planning store.
+
+**Excluded unless separately approved.** Graph commands, plot-space placement, new hop actions, Bodies, Network, legacy CommNet, Plans, Timeline changes and cross-workspace writes. PR 19 owns reviewed snapshots, distinct route checklists, regeneration, release timing and event-time Signals. No 19B commitment, live integration or kRPC scope. The original matrix records earlier possibilities. This narrower order supersedes its optional 18D entries.
+
+### Validation and limitations
+
+Local Chromium 156.0.8078.79 on Node 24.22.3 with the lockfile-matched installed modules. The current branch started at `39bbab2b2c93f22aa2c505f74189e534e91e2125`. The unmodified reference on `b556f71` passed the 30 production cases across both projects with normal settings, including rapid retarget, delayed observer, reflow, touch, keyboard and superseded plan sharing. Focused Vitest passed 227 tests across 11 files.
+
+```sh
+npm test -- src/timeline src/components/mapCamera.test.ts src/planning/workingPlanPersistence.test.ts src/planning/planTransport.test.ts src/utils/mission.test.ts src/utils/orderedMission.test.ts src/utils/orbitalRelay.test.ts src/data/bodyLibrary.test.ts --maxWorkers=1
+npm exec --no-install -- playwright test --config=playwright.production.config.ts e2e/timeline-chart.spec.ts e2e/plan-sharing.spec.ts --grep 'timeline-chart.spec.ts|rejects a superseded acceptance' --workers=1
+npm run lint
+npm run build
+git diff --check
+```
+
+- The historical six probe groups plus fit, match, targets, safety and extra ran locally. In the first extra run a new assertion guessed Noi before Noira and a whitespace boundary between the title and ancestry. The real rows contain Noira first, with adjacent DOM text. Checking both exact names and paths in actual order passed on rerun. Earlier fit instrumentation counted the entire map as a toolbar. The corrected measurement uses the camera controls themselves. An added safety sequence left heading text selected across the next test. The native menu correctly took precedence. The revised sequence verifies the selection survives right-click, clears it with a real click and asserts the empty selection before the next map gesture. In 18D consider limiting that override to the selected text itself. The gallery and interaction checks kept the original assertions. Browser walkthroughs checked for storage opens/reads/writes, nonlocal requests, page exceptions and console errors.
+- Used Impeccable’s critique rubric with rendered inspection and independent review. The local context launcher remained unavailable. The comparisons reflect the fixtures and reviewer judgment. No participant study. Reduced-motion desktop and touch emulation only. Firefox revision 1572 and WebKit 2388 were missing at launch. Hardware keyboards, physical touch, software keyboards, screen readers and Firefox’s reserved Shift behavior remain unverified. The Chromium Shift gesture retained the native default.
+- Strict study and product TypeScript builds, ESLint, script syntax and whitespace passed. The isolated archive matched the study sources at `11c0332ade6aee73f5a368614b34a67c2a87a362`. The product build at `5e7574bb4eb170cdbeeca4274dd10b2aedd11a8c` (includes viewer and gallery) matched the clean development reference. Both had 173 identical output paths and SHA-256 hashes, including HTML, headers and dotfiles. Sorted manifest digest `6bb3503a9315baad6fc4f7fb08f3be4f35b4e80c91372245bfbc9a0e902fedf6`. No study assets, controls, modules or routes shipped. Same existing bundle warning, plus the study-only static import warning. Subsequent changes are the standalone gesture probe and documentation only. No hosted results queried.
+
+---
+
+## Historical A/B record · 39bbab2
+
+The following decision, optional extensions, images, measurements and run history describe the first study. The refinement above governs this review. To reproduce the earlier scripts exactly, read them at `39bbab2b2c93f22aa2c505f74189e534e91e2125`.
+
 **Decision for Antonio.** Ship A’s small menu for precise pointer and keyboard targets on wide maps, B’s named Actions control and compact-screen sheet, and one shared review step for mutations. Start with **Mission map points and stops**, then **Signals bodies and placed relays**. Leave the established Timeline implementation in place. Keep single-action surfaces direct.
 
 The strongest reason is spatial. A hides 36% less area on desktop in the Mission comparison. At phone size it covers the center of the very route being edited. B gives the map back and makes dismissal explicit. Both take the same number of pointer activations for a matched command. The shortcut saves one activation for adding a stop, ties the existing desktop orbit editor and loses to primary selection for inspection. Keep every current direct control.
