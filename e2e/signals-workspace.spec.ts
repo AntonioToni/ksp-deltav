@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 import { stockPack } from '../src/data/stock'
 import { accessWorkingRecord as working } from './fixtures/workingRecords'
 import { showSignalsView } from './helpers/signalsWorkspace'
@@ -398,6 +398,15 @@ test('fits compact plots at phone and ultrawide sizes and keeps mixed-system dat
   await choose(page, 'Time window', '30 days')
   await showSignalsView(page, 'Setup')
   await choose(page, 'Receiver body', 'Duna')
+  // The hidden plot can still have the phone viewBox when it becomes visible
+  // on a wide screen. Wait for useSignalPlotWidth to measure the current plot
+  // before comparing heights. The scaled phone SVG also exceeds 160 px.
+  const expectMeasuredPlot = async (plot: Locator) => {
+    await expect.poll(() => plot.evaluate(svg => {
+      const width = svg.getBoundingClientRect().width
+      return svg instanceof SVGSVGElement && width > 0 && svg.viewBox.baseVal.width === Math.floor(width)
+    }), { message: 'Plot units should match the visible CSS width' }).toBe(true)
+  }
   for (const width of [320, 2560]) {
     await page.setViewportSize({ width, height: width === 320 ? 568 : 1440 })
     await expect(page.locator('[data-signals-workspace]')).toHaveAttribute('data-compact', String(width === 320))
@@ -417,11 +426,13 @@ test('fits compact plots at phone and ultrawide sizes and keeps mixed-system dat
     await button(page, 'Possible signal range').click()
     const possible = phaseChart(page)
     await expect(possible).toBeVisible()
+    await expectMeasuredPlot(possible)
     await expect.poll(() => possible.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThan(160)
     const height = (await possible.boundingBox())!.height
     expect(height).toBeLessThan(245)
     // The date chart remains the same size when we return to it.
     await button(page, 'Signal over time').click()
+    await expectMeasuredPlot(timed)
     expect(Math.abs((await timed.boundingBox())!.height - height)).toBeLessThan(30)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
   }
