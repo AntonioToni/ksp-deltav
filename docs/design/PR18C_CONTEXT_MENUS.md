@@ -1,5 +1,135 @@
 # PR 18C — Contextual actions across the planner
 
+## Antonio’s desktop placement review
+
+**Use the invocation point for B+ on desktop.** At 1440 × 900 the Jool panel used to end 173 px left of the click. It now starts 8 px to the right and 8 px below. The same rule worked for Duna low orbit and orbital relay 1. The visual design is approved. This review concerns placement only.
+
+| Target | Original B+ | Cursor B+ |
+| --- | --- | --- |
+| Mission · Duna low orbit | [Original](../assets/context-menu-review/cursor/mission-original.png) · [clean](../assets/context-menu-review/cursor/mission-original-clean.png) | [Cursor](../assets/context-menu-review/cursor/mission-cursor.png) · [clean](../assets/context-menu-review/cursor/mission-cursor-clean.png) |
+| Signals Path · Orbital relay 1 | [Original](../assets/context-menu-review/cursor/path-original.png) · [clean](../assets/context-menu-review/cursor/path-original-clean.png) | [Cursor](../assets/context-menu-review/cursor/path-cursor.png) · [clean](../assets/context-menu-review/cursor/path-cursor-clean.png) |
+| Signals System · Jool | [Original](../assets/context-menu-review/cursor/system-original.png) · [clean](../assets/context-menu-review/cursor/system-original-clean.png) | [Cursor](../assets/context-menu-review/cursor/system-cursor.png) · [clean](../assets/context-menu-review/cursor/system-cursor-clean.png) |
+| Laptop · Mission · Duna low orbit | [Original](../assets/context-menu-review/cursor/laptop-mission-original.png) · [clean](../assets/context-menu-review/cursor/laptop-mission-original-clean.png) | [Cursor](../assets/context-menu-review/cursor/laptop-mission-cursor.png) · [clean](../assets/context-menu-review/cursor/laptop-mission-cursor-clean.png) |
+| Laptop · Signals Path · Orbital relay 1 | [Original](../assets/context-menu-review/cursor/laptop-path-original.png) · [clean](../assets/context-menu-review/cursor/laptop-path-original-clean.png) | [Cursor](../assets/context-menu-review/cursor/laptop-path-cursor.png) · [clean](../assets/context-menu-review/cursor/laptop-path-cursor-clean.png) |
+| Laptop · Signals System · Jool | [Original](../assets/context-menu-review/cursor/laptop-system-original.png) · [clean](../assets/context-menu-review/cursor/laptop-system-original-clean.png) | [Cursor](../assets/context-menu-review/cursor/laptop-system-cursor.png) · [clean](../assets/context-menu-review/cursor/laptop-system-cursor-clean.png) |
+
+Each link opens a full-size render. The first three pairs are 1440 × 900, the laptop pairs 1280 × 720. The orange and white crosshair marks the trusted contextmenu coordinates. It was added after the clean capture, with fixed positioning and hit testing disabled. The target brackets belong to the study. [Five edge cases](../assets/context-menu-review/cursor/edges.png) · [Local comparison viewer](pr18c-prototype/cursor-viewer.html) · [Approved visual study at 88a1fc8](https://github.com/AntonioToni/ksp-deltav/blob/88a1fc876e332982a8e52ddcbbec2fe9b096c8ad/docs/design/PR18C_CONTEXT_MENUS.md).
+
+### What moves and what stays put
+
+- Capture the real client point once. The domain still resolves the clicked object. Keep the point, temporary target, committed selection and focus origin distinct. A later handled click replaces them for the new invocation. Pointer movement never chases the panel.
+- For keyboard Menu or Shift+F10, use the focused glyph’s bounds. Actions for a known object uses the button’s bounds, with the brackets on the object. If a picker is needed, use the eventual click or keyboard choice. Close restores the most recent valid invoker or the visible Actions fallback.
+- In the existing layout effect, constrain width to 288 CSS px or available width and height to the usable viewport. Measure the actual wrapping and rows. Allow the existing 10 px edge inset plus safe-area padding inside the visual viewport, with offsets applied once.
+- Place the top-left corner at click + (8, 8). For a rectangular invoker, measure from its outer edges. Choose right and below independently, including exact fits. Flip only the axis that runs out of space. If neither direction fits, take the roomier side, prefer the forward side on a tie, then clamp. Keep internal scrolling. Use the same anchor when content changes and remeasure on returning from a preview.
+- No plot boundary, marker search or route scoring in the cursor placement function. Keep normal domain hit testing and invalidation. The compact breakpoint, existing sheet fallback, 48 px sheet commands, 44 px desktop commands, header, icons, explicit Close, neutral Actions trigger, commands and confirmation policy stay intact.
+
+### Measurements
+
+On the disposable Stock fixtures the harness matched camera, plan, selection, date, marker, actual click point, menu accessibility tree and dimensions between placements. Duna surface stayed the destination with Duna low orbit targeted. System kept relay 1 selected while targeting Jool. The menu rectangle at the first animation frame matched the final rectangle, including after moving the mouse away.
+
+CSS px, rounded for display. Rectangles are left, top, width, height. First commands were Set origin, Inspect and Set transmitter for Mission, Path and System respectively. Each gap is the unsigned distance from the click to the nearest point of the panel on that axis, zero when aligned inside its span. Travel measures the straight line to the nearest point of the **first enabled command row**, followed by distance to its center. It excludes Close, which is a dismissal control. No human pointing study was conducted.
+
+| Scenario and click | Placement | Panel rectangle | Direction | Gaps X / Y | Row edge / center |
+| --- | --- | --- | --- | --- | --- |
+| mission (284, 232) | original | 10, 360, 288, 301.3 | across below | 0 / 128 | 243.3 / 295.4 |
+| mission (284, 232) | cursor | 292, 240, 288, 301.3 | right below | 8 / 8 | 124 / 210.3 |
+| path (706, 457) | original | 728.3, 136.7, 288, 285.2 | right above | 22.3 / 35.2 | 183.2 / 262.6 |
+| path (706, 457) | cursor | 714, 465, 288, 285.2 | right below | 8 / 8 | 104 / 196.9 |
+| system (811, 241) | original | 350.2, 217, 288, 252 | left across | 172.8 / 0 | 182.7 / 323.2 |
+| system (811, 241) | cursor | 819, 249, 288, 252 | right below | 8 / 8 | 75.1 / 179.8 |
+| laptop mission (314, 187) | original | 10, 275.7, 288, 301.3 | left below | 16 / 88.7 | 205.1 / 276.9 |
+| laptop mission (314, 187) | cursor | 322, 195, 288, 301.3 | right below | 8 / 8 | 124 / 210.3 |
+| laptop path (628, 383) | original | 650.6, 66.2, 288, 285.2 | right above | 22.6 / 31.7 | 179.8 / 260.1 |
+| laptop path (628, 383) | cursor | 636, 391, 288, 285.2 | right below | 8 / 8 | 104 / 196.9 |
+| laptop system (709, 217) | original | 313.4, 183.9, 288, 252 | left across | 107.6 / 0 | 117.3 / 257.5 |
+| laptop system (709, 217) | cursor | 717, 225, 288, 252 | right below | 8 / 8 | 75.1 / 179.8 |
+| large system (1059, 265) | original | 749.1, 129.3, 288, 252 | left across | 21.9 / 0 | 37.2 / 172.6 |
+| large system (1059, 265) | cursor | 1067, 273, 288, 252 | right below | 8 / 8 | 75.1 / 179.8 |
+
+All six matched pairs and the large spot check fit right and below without clamping. The nearest command got closer in the three primary comparisons. At 1920 × 1080 Jool’s old menu happened to put its first command closer (37 vs 75 px). Predictable anchoring costs some map visibility. Mission overlaps part of the route, Path crosses the time and graph area, and the System panel can extend into the results. A hidden object requires dismissal or another exposed entry point. Never tunnel through the panel to shorten that path.
+
+### Edges, compact screens and retargeting
+
+[Contact sheet](../assets/context-menu-review/cursor/edges.png) uses five real right-clicks at reachable Mission glyphs, cropped at native resolution. Clicks and rectangles are measured in the full viewport.
+
+| Point | Click | Menu bounds | Horizontal / vertical gaps | Placement |
+| --- | --- | --- | --- | --- |
+| Duna orbit | 284, 232 | 292, 240, 288, 301.3 | 8 / 8 | Right, below |
+| Pol surface | 1297, 119 | 1001, 127, 288, 301.3 | 8 / 8 | Left, below |
+| Kerbin surface | 625, 696 | 633, 373.9, 288, 314.1 | 8 / 8 | Right, above |
+| Eeloo surface | 1288, 587 | 992, 277.7, 288, 301.3 | 8 / 8 | Left, above |
+| Duna orbit with stops, 1280 × 340 | 490, 95 | 498, 10, 288, 320 | 8 / 0 | More room below, neither side fits. Height constrained to 320 and Y clamped to 10. End and Home reached the final action and Close. |
+
+**Phone parity.** Original and cursor URLs produced byte-identical sheet PNGs, matching accessible content, camera, bounds and control heights. At 390 × 844, Mission measured 370 × 301 and Path 370 × 305. At 320 × 568 Mission measured 300 × 321. All three kept 48 px minimum targets. The existing breakpoint still uses a sheet below 1000 px or below 1280 px at heights up to 500 px. Also exercised short landscape and enlarged text through the existing responsive walkthrough.
+
+**Interaction results.** Real secondary clicks at two points on Duna followed immediately by Mun produced one current menu. The Mun command committed one stop and Undo restored zero. Repeated preview and Back kept the same anchor. Checked keyboard and visible-button placement, picker, bracket, focus and native exclusions. The safety checks exercised delayed observer delivery, held press during resize, stale Apply, vanished target, outside scroll, touch cancellation, wheel, pinch and ordinary pan. No new per-pan scan. No mutation on dismissal.
+
+**Initial probe failures and corrections.** Two old spatial assumptions failed. After a pan, Kerbin’s menu hid relay 1. In System, Eeloo’s menu hid Jool. In both cases right-clicking inside the menu correctly retained its current target. Added explicit no-click-through assertions. Repeated the original three Path clicks after zooming the markers apart. Dismissed Eeloo to reach Jool. Another test initially expected Kerbin alone, but the System hit returned the existing Eve/Kerbin chooser. The corrected probe checks both candidates, selects Kerbin, returns twice without drift and retargets Jool. These are visible overlap costs. No waits, forced clicks, retries or changed hit tolerances.
+
+### Matched local timings
+
+[Harness](pr18c-prototype/timing.mjs) on Node 24.22.3 and Chromium 156.0.8078.79, 1280 × 720, reduced motion, two CPU quota and 8 GiB. Ran alone against the archive build. Each host and placement got four fresh contexts in alternating order. Each measured one first pair then five warm pairs with Escape between pairs. Mun → Duna and relay 1 → Kerbin, with an explicit check for obstructed targets. The timer starts on trusted contextmenu capture and stops on the frame after a matching, laid-out menu. No transport time or physical display latency.
+
+Milliseconds. Warm cells use the existing nearest-rank p50 / p95 over 20 pairs. Max gaps are warm inter-frame timestamps for opening / retargeting, excluding the initial delay until the first callback. They need not equal elapsed time.
+
+| Host | Rule | First opens | First retargets | Warm open | Warm retarget | Max gaps |
+| --- | --- | --- | --- | --- | --- | --- |
+| mission | original | 105 / 81.2 / 77.3 / 93.6 | 48.3 / 35.9 / 44 / 29.8 | 53.2 / 70.4 | 32 / 56.2 | 16.7 / 16.6 |
+| mission | cursor | 94.3 / 98.4 / 73.7 / 101.1 | 40 / 48.5 / 30.9 / 34.1 | 54.9 / 89.4 | 33.6 / 50 | 100 / 16.7 |
+| signals | original | 90.2 / 111.4 / 84.9 / 42.2 | 73.1 / 68.4 / 63.8 / 36 | 48.8 / 73.9 | 48.1 / 63.3 | 49.9 / 16.6 |
+| signals | cursor | 75 / 82.7 / 57.7 / 68.2 | 44.9 / 59.2 / 38.4 / 51 | 48.9 / 66.2 | 51 / 79.8 | 50 / 16.7 |
+
+**Trade-off.** All warm p95s were below 100 ms. Both Mission opens and cursor Signals retargeting missed the provisional 50 ms median. With the arithmetic midpoint of the two central samples, original Signals opening would also miss at 50.55 ms. Three warm opening samples had frame gaps over 33.4 ms, including one cursor Mission gap of 100 ms. First samples varied considerably. Prefer the change for predictable placement, with no speedup claim. Profile again in real workspaces.
+
+### Reproduce the placement review
+
+Use the [guarded archive setup](#reproduce-locally) with the current study installer, outside any worktree. Node 24, dependencies from the identical lockfile, fresh disposable copy of `b556f7147ff660eccc83dcca30cb5684486c1e1f`, loopback port 4219. The original clean build stays separate. B+ defaults to cursor on desktop. Set `placement=original` for the previous algorithm. Both values use the same compact sheet. No query or study entry is added to the application.
+
+```text
+http://127.0.0.1:4219/?host=mission&design=bplus&placement=cursor
+http://127.0.0.1:4219/?host=mission&design=bplus&placement=original
+http://127.0.0.1:4219/?host=signals&design=bplus&placement=cursor
+http://127.0.0.1:4219/?host=signals&design=bplus&placement=original
+```
+
+Right-click Duna **Orbit**, keeping **Land** as destination. On Signals Path right-click the relay. To reproduce System, select the relay on Path first, switch to System and right-click Jool. Use Shift+F10 or Menu on a focused marker and compare with Actions on the selected object. No persistent plans. Study interactions and the reconstructed shell have the [same limits as before](#reproduce-locally).
+
+```sh
+study=docs/design/pr18c-prototype
+export REVIEW_OUTPUT="$(mktemp -d)"
+export CHROMIUM=/usr/bin/chromium
+node --test "$study/cursor.test.mjs"
+for group in cursor-pairs cursor-edges cursor-sheets cursor-input cursor-regressions safety targets
+do
+  node "$study/review.mjs" "$group" || exit 1
+done
+# Run alone after stopping all other tests and builds.
+node "$study/timing.mjs" --placement
+node "$study/build-cursor.mjs" "$REVIEW_OUTPUT/PR18C-cursor.html"
+node "$study/check-cursor.mjs" "$REVIEW_OUTPUT/PR18C-cursor.html"
+npm run lint
+npm run build
+npm exec --no-install -- playwright test --config=playwright.production.config.ts e2e/timeline-chart.spec.ts --workers=1
+git diff --check
+```
+
+The [viewer](pr18c-prototype/cursor-viewer.html) uses relative images in a checkout. The [builder](pr18c-prototype/build-cursor.mjs) makes a standalone copy from the twelve annotated PNGs, separate from the [previous viewer](pr18c-prototype/viewer.html). Switch placement at Fit or 1:1, or pan linked crops in Side by side. These are captures. Live interactions require the disposable archive.
+
+### Local findings and 18D handoff
+
+- [Pure geometry](pr18c-prototype/cursor.test.mjs) passed 12/12 synthetic cases including fractional values, a nonzero viewport offset, wrapped height, constraints on either axis and exact boundaries. [Browser evidence](pr18c-prototype/cursor.mjs) uses real layout and input. Synthetic viewport offsets are separate from physical pinch zoom.
+- ESLint, JavaScript syntax, whitespace and linked images passed. All 28 unchanged production Timeline chart cases passed (14 desktop, 14 mobile emulation) with normal tracing and limits, including delayed resize and rapid retargeting. The five cursor walkthrough groups and historical B+ safety and targets groups passed after the probe corrections above. Study code at `ba5846b`, captures and viewer at `4ad689a`. Only this review text followed.
+- Node 24, strict TypeScript and Vite passed for the isolated study and product. Rebuilt clean development and the candidate with the same dependencies. All 173 production paths and hashes matched, including hidden files. SHA-256 of both sorted manifests was `6bb3503a9315baad6fc4f7fb08f3be4f35b4e80c91372245bfbc9a0e902fedf6`. No study leakage. Existing large-chunk warning in both and the study-only static import warning remain.
+- The [offline check](pr18c-prototype/check-cursor.mjs) verified all twelve images at 1440 × 900, 1280 × 720 and 320 × 568 touch emulation with no external requests. Loaded the portable bytes in memory because managed Chromium blocks direct file navigation. No local Firefox executable or Playwright Firefox 1572 / WebKit 2388 binary. Physical input, assistive technology and Firefox’s reserved Shift behavior need device verification.
+
+**18D scope if approved.** The presentation owner should port the [axis rule](pr18c-prototype/placement.ts) and immutable invocation bounds into the shared popup only. Keep target resolution, identity, validator and revalidation with each workspace. Mission map points and occurrence-specific stops first. Signals bodies and placed orbital relays in Path and System second. Preserve the existing direct controls and phone sheet. Require the no-click-through, latest-target, focus, clamp, stale-state and timing cases above. Keep Timeline as the unmodified behavior reference. No new workspace scope, storage changes, PR 19 or kRPC work.
+
+---
+
+## Earlier visual decision and measurements · 88a1fc8
+
+B+ styling is approved. The placement scores and screenshots below describe the earlier algorithm, still available with `placement=original`. The current desktop placement recommendation above supersedes its positioning guidance. All earlier images and measurements are retained.
+
 ## Refinement for Antonio · A, B and B+
 
 **Recommend B+ with a 288 px desktop panel and a compact-screen sheet.** Keep the neutral **⋯ Actions** entry beside **Pick target**. Right-click a marker to open its actions directly. Keep primary selection and drag unchanged. On the matched desktop route, B+ leaves the highlighted path readable and exposes a close button. A still uses the least space. B+ spends extra space identifying exactly what would change.
