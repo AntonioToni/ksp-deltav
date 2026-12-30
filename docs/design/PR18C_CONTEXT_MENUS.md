@@ -115,7 +115,7 @@ git diff --check
 
 The [viewer](pr18c-prototype/cursor-viewer.html) uses relative images in a checkout. The [builder](pr18c-prototype/build-cursor.mjs) makes a standalone copy from the twelve annotated PNGs, separate from the [previous viewer](pr18c-prototype/viewer.html). Switch placement at Fit or 1:1, or pan linked crops in Side by side. These are captures. Live interactions require the disposable archive.
 
-**Viewer packaging.** Both comparisons use fixed lists of local captures. The [shared builder](pr18c-prototype/build-images.mjs) checks each PNG header, dimensions and end marker, then embeds only base64 payloads. The portable copy restricts images to data URLs and pins its script by hash. Regenerate it with the existing commands after any edit. The [viewer tests](pr18c-prototype/viewer-images.test.mjs) cover invalid selections, missing images, recovery and malformed entries.
+**Viewer packaging.** Run the Node 24 commands with `python3` available, as for the study installer. The [template inspector](pr18c-prototype/viewer-template.py) uses Python’s standard HTML parser to require a single inline script and a single policy before packaging. Both comparisons use fixed lists of local captures. The [shared builder](pr18c-prototype/build-images.mjs) checks each PNG header, dimensions and end marker, then embeds only base64 payloads. The portable copy restricts images to data URLs and pins its script by hash. Regenerate it with the existing commands after any edit. The [viewer tests](pr18c-prototype/viewer-images.test.mjs) cover invalid selections, missing images, recovery and malformed entries.
 
 ### Local findings and 18D handoff
 
