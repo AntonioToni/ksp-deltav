@@ -72,6 +72,41 @@ test('searches collapsed modded paths and restores tree and result offsets indep
   await action(page, 'Clear search').click()
   await expect(field).toBeFocused()
   await expect.poll(() => offset(list)).toBe(90)
+  await test.step('preserve live offsets before the browser delivers scroll', async () => {
+    // Establish a delivered offset, then move during capture. React handles
+    // the real input/click in the same task, before the next scroll event.
+    await list.evaluate(node => new Promise<void>(resolve => {
+      node.addEventListener('scroll', () => resolve(), { once: true })
+      node.scrollTop = 231
+    }))
+    await expect.poll(() => offset(list)).toBe(231)
+    await list.evaluate(node => {
+      node.closest('aside')!.addEventListener('input', () => { node.scrollTop = 90 }, { capture: true, once: true })
+    })
+    await field.fill('zzzz')
+    await expect(list).toContainText('No bodies found')
+    await action(page, 'Clear search').click()
+    await expect(field).toBeFocused()
+    await expect.poll(() => offset(list)).toBe(90)
+
+    await field.fill('a')
+    const hit = row(page, 'kcalbeloh:noira')
+    await hit.focus()
+    await expect.poll(() => offset(list)).toBeGreaterThan(14)
+    const resultTop = await offset(list) - 14
+    await list.evaluate((node, top) => {
+      node.addEventListener('click', () => { node.scrollTop = top }, { capture: true, once: true })
+    }, resultTop)
+    await hit.press('Enter')
+    await expect(title(page, 'Noira')).toBeVisible()
+    await page.goBack()
+    await expect(hit).toBeFocused()
+    await expect.poll(() => offset(list)).toBe(resultTop)
+    await field.press('Escape')
+    await expect(field).toBeFocused()
+    await expect.poll(() => offset(list)).toBe(90)
+  })
+
   await field.fill('NoI')
   await expect(list.locator('[data-body-id]')).toHaveCount(2)
   await expect(row(page, 'kcalbeloh:noi')).toContainText('Kerbol › Kcalbeloh › Sunorc')
