@@ -64,7 +64,16 @@ export default function BodyReader({ library, state, view, change, back, restore
     moveFocus.current = true
     change(patch, push)
   }
+  // A native scroll event may still be queued when we replace the tree
+  // or push a new history entry. Save the outgoing list before either.
+  function rememberList() {
+    const top = list.current?.scrollTop
+    if (top !== undefined && top !== (filtered ? view.hitsTop : view.treeTop)) {
+      change(filtered ? { hitsTop: top } : { treeTop: top })
+    }
+  }
   function filter(value: string) {
+    if (!filtered) rememberList()
     move({ query: value, hitId: undefined, hitsTop: 0, focus: 'search', pane: 'list' })
   }
   function find() {
@@ -77,6 +86,7 @@ export default function BodyReader({ library, state, view, change, back, restore
     move({ expanded: Array.from(new Set([...view.expanded, ...ancestors])), focus: `row:${id}`, pane: 'list' })
   }
   function select(next: string, fromList: boolean) {
+    if (fromList) rememberList()
     const stay = fromList && !compact
     move({
       id: next, unavailable: false, notice: undefined, readerTop: 0, disclosures: [],
