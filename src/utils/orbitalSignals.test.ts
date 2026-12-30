@@ -241,6 +241,29 @@ describe('orbital sweeps and extrema', () => {
       expect(sweep.samples.some(sample => sample.blockingBodyIds.includes(`blocker-${phase}`))).toBe(true)
     }
   })
+  it('publishes complete blocker lists on both sides of a shared limb, even out of range', () => {
+    // Coincident silhouettes exercise the case where a single proof is enough
+    // to discard interior points but neither blocker may be omitted at an edge.
+    const blockers = ['first', 'second'].map(id => ({
+      id, parentBodyId: 'star', radiusM: 1e7, orbit: orbit(1.5e9, { argumentOfPeriapsisDeg: 20 }),
+    }))
+    const input = { ...base, bodies: [...bodies, ...blockers], powerA: 1, powerB: 1 }
+    const sweep = sampleOrbitalSignals(input)
+    if (sweep.status !== 'success') throw new Error(sweep.errors[0])
+    const edges = sweep.samples.slice(1).flatMap((sample, index) => {
+      const previous = sweep.samples[index]!
+      return previous.occluded !== sample.occluded ? [previous, sample] : []
+    })
+    expect(edges.filter(sample => sample.blockingBodyIds.length === 2)).toHaveLength(2)
+    for (const sample of edges) {
+      const point = success({ ...input, phaseDeg: sample.parameter })
+      expect(sample.blockingBodyIds).toEqual(point.blockingBodyIds)
+      expect(sample.occluderClearancesM).toEqual(point.occluderClearancesM)
+      expect(sample.linkStatus).toBe(point.linkStatus)
+      expect(sample.signalStrength).toBe(0)
+    }
+  })
+
   it('finds extrema away from 0/180 and resolves an occultation narrower than the coarse sampling', () => {
     const shifted = bodies.map(body => body.id === 'b' ? { ...body, orbit: orbit(2e9, { argumentOfPeriapsisDeg: 14.12345 }) } : body)
     const series = sampleOrbitalSignals({ ...base, bodies: shifted })
