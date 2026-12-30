@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { OrbitalBody, OrbitalElements, OrbitalSignalInput, OrbitalSignalSuccess } from '../types/orbital'
-import { calculateOrbitalSignal, sampleOrbitalSignals, supportsIndependentOrbitalPositions } from './orbitalSignals'
+import { calculateOrbitalSignal, sampleOrbitalSignals, sampleOrbitalSignalsWork, supportsIndependentOrbitalPositions } from './orbitalSignals'
 import { calculateInterplanetarySignal } from './interplanetary'
 import { getEffectiveDsnLevels, getRadioProfile } from '../data/radioProfiles'
 import { calculateAntennaArray } from './antennaArray'
@@ -145,6 +145,23 @@ describe('orbital signal geometry', () => {
 })
 
 describe('orbital sweeps and extrema', () => {
+  it('can abandon a partial dated proof and finish a different window with the same samples and extrema as synchronous callers', () => {
+    const input = { ...base, positionMode: 'date' as const, utS: 144.875 }
+    const obsolete = sampleOrbitalSignalsWork(input)
+    // Beyond the initial 513 samples and into the interval proofs.
+    for (let i = 0; i < 60; i++) expect(obsolete.next()).toEqual({ done: false, value: undefined })
+
+    const latest = { ...input, utS: 372.125 }
+    const work = sampleOrbitalSignalsWork(latest)
+    let step = work.next()
+    while (!step.done) step = work.next()
+    const result = step.value
+    if (result.status !== 'success') throw new Error(result.errors[0])
+    expect(result.current.utS).toBe(latest.utS)
+    expect(result).toEqual(sampleOrbitalSignals(latest))
+    expect(result.samples.some(({ occluded }) => occluded)).toBe(true)
+  })
+
   it('completes the default real Stock synodic graph while retaining moon transits and compact SVG data', () => {
     const input = { ...base, bodies: getSignalOrbitalCatalog(stockPack).bodies,
       bodyAId: 'stock:kerbin', bodyBId: 'stock:duna', positionMode: 'date' as const, utS: 0 }

@@ -512,7 +512,9 @@ export function* sampleDatedDirect(input: OrbitalSignalInput, stellarIds: Readon
     scopeLabel: 'Sampled over the selected time window.' }
 }
 
-function calculateSweep(input: OrbitalSignalInput): OrbitalSignalSweepResult {
+// Yield between bounded batches, including inside the adaptive proof. A newer
+// date can abandon this iterator without publishing any partial geometry.
+function* calculateSweep(input: OrbitalSignalInput): Generator<void, OrbitalSignalSweepResult> {
   const evaluator = createEvaluator(input)
   if ('status' in evaluator) return evaluator
   const selected = input.positionMode === 'date' ? input.utS ?? 0 : input.phaseDeg === 360 ? 360 : normalizeDegrees(input.phaseDeg)
@@ -541,7 +543,11 @@ function calculateSweep(input: OrbitalSignalInput): OrbitalSignalSweepResult {
       scopeLabel: 'Closest/farthest among the displayed samples. The selected date is evaluated separately. Short-period extrema and eclipses may be missed.' }
   }
   const steps = input.positionMode === 'phase' ? 180 : 512
-  const coarse = Array.from({ length: steps + 1 }, (_, index) => at(interval.start + index / steps * (interval.end - interval.start), true))
+  const coarse: OrbitalSignalSample[] = []
+  for (let index = 0; index <= steps; index++) {
+    coarse.push(at(interval.start + index / steps * (interval.end - interval.start), true))
+    if (index % 16 === 0) yield
+  }
   const retained = new Set<number>(coarse.map(sample => sample.parameter))
   retained.add(selected)
   let closest = coarse.reduce((best, sample) => sample.distanceM < best.distanceM ? sample : best)
@@ -571,7 +577,7 @@ function calculateSweep(input: OrbitalSignalInput): OrbitalSignalSweepResult {
   for (let index = 1; index < coarse.length; index++) coarseParameters.add((coarse[index - 1]!.parameter + coarse[index]!.parameter) / 2)
   let refinements = 0
   const parameterPrecision = Number.EPSILON * Math.max(Math.abs(interval.start), Math.abs(interval.end), 1) * 4
-  const refineBodyGap = (body: OrbitalBody, left: OrbitalSignalSample, right: OrbitalSignalSample, depth = 0): void => {
+  function* refineBodyGap(body: OrbitalBody, left: OrbitalSignalSample, right: OrbitalSignalSample, depth = 0): Generator<void> {
     const parameter = (left.parameter + right.parameter) / 2
     const middle = at(parameter, true, body.id)
     const width = right.parameter - left.parameter
@@ -610,8 +616,9 @@ function calculateSweep(input: OrbitalSignalInput): OrbitalSignalSweepResult {
       // The bound is not proof of a clear or blocked interval. Subdivide both
       // halves; this resolves multiple wells from one moving body as well as
       // multiple different occluders inside the original sampling gap.
-      refineBodyGap(body, left, middle, depth + 1)
-      refineBodyGap(body, middle, right, depth + 1)
+      if (refinements % 32 === 0) yield
+      yield* refineBodyGap(body, left, middle, depth + 1)
+      yield* refineBodyGap(body, middle, right, depth + 1)
     } finally {
       // Only coarse poses are reused by other occluders. Discard adaptive
       // diagnostic poses immediately to bound memory during long date scans.
@@ -622,15 +629,20 @@ function calculateSweep(input: OrbitalSignalInput): OrbitalSignalSweepResult {
     const left = coarse[index - 1]!
     const right = coarse[index]!
     for (const body of input.bodies) {
-      if (left.occluderClearancesM?.[body.id] !== undefined && right.occluderClearancesM?.[body.id] !== undefined) refineBodyGap(body, left, right)
+      if (left.occluderClearancesM?.[body.id] !== undefined && right.occluderClearancesM?.[body.id] !== undefined) yield* refineBodyGap(body, left, right)
     }
+    yield
   }
   retained.add(closest.parameter); retained.add(farthest.parameter)
   // Proof refinement produces many samples approaching each limb. For plotting,
   // retain the regular curve, the extrema/current point, and both sides of every
   // blocking transition. Interior adaptive points add no extra event information.
   const anchors = new Set([...coarse.map(sample => sample.parameter), selected, closest.parameter, farthest.parameter])
-  const candidates = [...retained].sort((a, b) => a - b).map(parameter => at(parameter))
+  const candidates: OrbitalSignalSample[] = []
+  for (const parameter of [...retained].sort((a, b) => a - b)) {
+    candidates.push(at(parameter))
+    if (candidates.length % 16 === 0) yield
+  }
   const samples = candidates.filter((sample, index) => anchors.has(sample.parameter)
     || sample.occluded !== candidates[index - 1]?.occluded
     || sample.occluded !== candidates[index + 1]?.occluded)
@@ -639,11 +651,11 @@ function calculateSweep(input: OrbitalSignalInput): OrbitalSignalSweepResult {
 }
 
 /** Invalid user-supplied geometry reports an error instead of crashing React. */
-export function sampleOrbitalSignals(input: OrbitalSignalInput): OrbitalSignalSweepResult {
-  try { return calculateSweep(input) }
+export function* sampleOrbitalSignalsWork(input: OrbitalSignalInput): Generator<void, OrbitalSignalSweepResult> {
+  try { return yield* calculateSweep(input) }
   catch (error) {
     if (error instanceof OrbitalSamplingBudgetError && input.dateInterval && !input.dateInterval.overview) {
-      return sampleOrbitalSignals({ ...input, dateInterval: { ...input.dateInterval, overview: true,
+      return yield* sampleOrbitalSignalsWork({ ...input, dateInterval: { ...input.dateInterval, overview: true,
         label: 'Coarse overview · Brief interruptions may be missed' } })
     }
     if (error instanceof OrbitalSamplingError || error instanceof RangeError) return { status: 'invalid', errors: [error.message] }
@@ -651,6 +663,13 @@ export function sampleOrbitalSignals(input: OrbitalSignalInput): OrbitalSignalSw
   }
 }
 
+/** Synchronous callers consume exactly the same samples and fallback. */
+export function sampleOrbitalSignals(input: OrbitalSignalInput): OrbitalSignalSweepResult {
+  const work = sampleOrbitalSignalsWork(input)
+  let step = work.next()
+  while (!step.done) step = work.next()
+  return step.value
+}
 
 interface PathSegment {
   unavailable?: true

@@ -137,7 +137,7 @@ export default function SignalPositionControls({ mode, hideModeSwitch, onModeCha
         <TextField size="small" type="number" label="Day" value={draft.day} onChange={event => changeDate('day', event.target.value)} error={Boolean(error)}
           slotProps={{ htmlInput: { 'aria-label': 'In-game day', min: 1, max: calendar === 'kerbin' ? 426 : 366, step: 1 } }} sx={signalField} />
         <TextField size="small" label="Time" value={clock} onChange={event => changeDate('time', event.target.value)} error={Boolean(error)}
-          placeholder="HH:MM:SS" slotProps={{ htmlInput: { 'aria-label': 'In-game time' } }} sx={signalField} />
+          placeholder="HH:mm" slotProps={{ htmlInput: { 'aria-label': 'In-game time' } }} sx={signalField} />
       </Box>
       {error && <Typography role="alert" sx={{ ...signalType.caption, color: 'error.main' }}>{error}</Typography>}
       {timeControl}

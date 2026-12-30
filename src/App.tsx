@@ -260,11 +260,11 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
       </> : <Box component="main" key={route} aria-label={route && routes[route].label}
         sx={{ display: 'flex', flexDirection: 'column', minHeight: 0, overflowY: 'auto' }}>
         {notice}
-        <WorkspaceBoundary key={pack.id}>
+        <WorkspaceBoundary key={route === 'timeline' ? 'timeline' : pack.id}>
           {route === 'network' && !deferred && <Network {...workspace} />}
           {route === 'signals' && !deferred && <Signals {...workspace} />}
           {route === 'bodies' && <Bodies pack={pack} store={store} />}
-          {route === 'timeline' && <Timeline suffix={suffix} />}
+          {route === 'timeline' && !deferred && <Timeline pack={pack} availablePacks={availablePacks} suffix={suffix} />}
           {!route && <Typography sx={{ p: 2 }}>Workspace not found.</Typography>}
         </WorkspaceBoundary>
         <EstimateInfoDialog open={about} initialSection="sources" pack={pack} customPack={isCustomPack}

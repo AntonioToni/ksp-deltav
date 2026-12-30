@@ -367,6 +367,9 @@ test('holds the original record and fragment when the accepted transaction abort
 
 test('drops late link generation and keeps compact actions usable across viewports', async ({ page }) => {
   await page.goto('./commnet')
+  // Configure the lazy relay planner before opening Plans. Otherwise Network
+  // can start unchecked and unchecking it never requests a replacement link.
+  await page.getByLabel('Orbit altitude', { exact: true }).fill('845')
   await click(page, 'Plans')
   await page.evaluate(() => {
     const original = Response.prototype.arrayBuffer
@@ -384,7 +387,10 @@ test('drops late link generation and keeps compact actions usable across viewpor
   await click(page, 'Share / Export')
   await expect(page.locator('body')).toHaveAttribute('data-link-pending', 'true')
   await expect(button(page, 'Copy link')).toBeDisabled()
-  await check(page, 'Network').uncheck()
+  const network = dialog(page, 'Share / Export plan').getByRole('checkbox', { name: 'Network & Deployment', exact: true })
+  await expect(network).toBeEnabled()
+  await expect(network).toBeChecked()
+  await network.uncheck()
   const current = await link(page)
   expect(current.plan.sections).toEqual(['mission'])
   await page.evaluate(() => window.dispatchEvent(new Event('release-link')))

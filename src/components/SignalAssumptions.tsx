@@ -44,7 +44,7 @@ export default function SignalAssumptions({ hasRelays, hasOrbitalRelays, automat
       {kerbalism && <Typography>Kerbalism science rates follow the signal-selected path. A weaker signal path can carry science faster.</Typography>}</>}
     </CommNetTopic>}
     <CommNetTopic title="In-game date and orbital simulation">
-      <Typography>In-game date uses universal time (UT) in seconds to propagate bodies from their pinned epochs. The date fields and UT update together. Enter time as HH:MM:SS. No save-file positions are imported.</Typography>
+      <Typography>In-game date uses universal time (UT) in seconds to propagate bodies from their pinned epochs. The date fields and UT update together. Enter time as HH:mm. Add seconds or fractional seconds for precision. No save-file positions are imported.</Typography>
       <Typography>The Kerbin calendar has 426 six-hour days per year, with UT 0 at Year 1, Day 1, midnight. RSS uses 24-hour days and Gregorian leap years, with UT 0 at 1951-01-01 00:00:00 TAI. Use UT if your installation changes the calendar.</Typography>
       <Typography>For supported direct links around the same parent, each position slider sets true anomaly in degrees from that body’s periapsis, the closest point to its parent. Relative phase is the second angle minus the first, wrapped around 360°. The graph and Closest/Farthest sweep the second orbit at the selected first angle. Enter precise angles under Reference settings.</Typography>
       {hasRelays && <Typography>For a shared-parent relay sweep, the transmitter sets the reference angle and the receiver advances by relative phase.</Typography>}
