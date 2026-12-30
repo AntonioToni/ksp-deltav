@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>B+ panel placement · KSP Mission Planner · PR 18C</title>
+  <style>
+    * { box-sizing: border-box }
+    body {
+      margin: 0;
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background: #e8edee;
+      color: #16272f;
+      font: .9375rem/1.4 system-ui, sans-serif;
+      --gap: clamp(.625rem, 1.25vw, 1.25rem);
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: .625rem var(--gap);
+      padding: .75rem var(--gap);
+      border-bottom: 1px solid #becbce;
+      background: #fafcfb;
+    }
+    small { color: #216564; font-weight: 700; letter-spacing: .08em; text-transform: uppercase }
+    h1 { margin: 0; font-size: 1.375rem; letter-spacing: -.025em }
+    form, [role=group], label, p, main { display: flex; align-items: center }
+    form, [role=group] { flex-wrap: wrap; max-width: 100% }
+    form { gap: .5rem }
+    select, [role=group] {
+      background: white;
+      border: 1px solid #93a6ab;
+      border-radius: .5rem;
+      color: inherit;
+      font: inherit;
+      font-weight: 600;
+      flex: auto;
+    }
+    select { min-height: 46px; max-width: 100%; padding: .5rem; cursor: pointer }
+    label { flex: auto; justify-content: center; gap: .375rem; min-height: 44px; padding: 0 .75rem; cursor: pointer }
+    label:first-child { border-radius: .4rem 0 0 .4rem }
+    label:last-child { border-radius: 0 .4rem .4rem 0 }
+    label:hover { background: #e5f1f0 }
+    label:has(:checked) { background: #105e5f; color: white; color-scheme: dark }
+    input { margin: 0; accent-color: white; cursor: pointer }
+    label:has(:focus-visible), select:focus-visible, section:focus-visible {
+      outline: 3px solid #145ec3;
+      outline-offset: 3px;
+    }
+    p { flex-wrap: wrap; justify-content: space-between; gap: .25rem .75rem; margin: .625rem var(--gap); font-size: .875rem }
+    p span { color: #425861 }
+    [role=alert] { color: #8c241b; text-align: center }
+    main { flex: 1; align-items: stretch; min-height: 12rem; gap: var(--gap); margin: 0 var(--gap) var(--gap) }
+    figure { flex: 1; min-width: 0; margin: 0; display: flex; flex-direction: column }
+    [hidden], main:not(.both) figcaption { display: none }
+    figcaption { text-align: center; font-weight: 650; margin-bottom: .5rem }
+    section { container-type: size; display: flex; flex: 1; overflow: auto }
+    img {
+      margin: auto;
+      flex: none;
+      width: min(100cqw, 100cqh * var(--w) / var(--h), var(--w) * 1px);
+      height: auto;
+    }
+    .actual img { width: calc(var(--w) * 1px) }
+    @media (max-width: 65rem) {
+      form { width: 100% }
+    }
+    @media (max-width: 44rem) {
+      form { font-size: .875rem }
+      label { padding: 0 .375rem }
+      p { font-size: .8125rem }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <small>KSP Mission Planner · PR 18C</small>
+      <h1>B+ panel placement</h1>
+    </div>
+    <form>
+      <select aria-label="Scenario" name="scenario">
+        <option value="mission">Mission · Desktop</option>
+        <option value="path">Signals Path · Desktop</option>
+        <option value="system">Signals System · Desktop</option>
+        <option value="laptop-mission">Mission · Laptop</option>
+        <option value="laptop-path">Signals Path · Laptop</option>
+        <option value="laptop-system">Signals System · Laptop</option>
+      </select>
+      <div role="group" aria-label="Placement">
+        <label><input type="radio" name="placement" value="original">Original</label>
+        <label><input type="radio" name="placement" value="cursor" checked>Cursor</label>
+        <label><input type="radio" name="placement" value="both">Side by side</label>
+      </div>
+      <div role="group" aria-label="Screenshot size">
+        <label><input type="radio" name="scale" value="fit" checked>Fit</label>
+        <label><input type="radio" name="scale" value="actual">1:1</label>
+      </div>
+    </form>
+  </header>
+  <noscript>Enable JavaScript to compare these screenshots.</noscript>
+  <p role="status"><strong></strong><span></span></p>
+  <div role="alert" hidden>Capture unavailable. Open the portable viewer or keep the source with its PNGs.</div>
+  <main>
+    <figure data-placement="original" hidden>
+      <figcaption>Original</figcaption>
+      <section aria-label="Original placement"><img alt=""></section>
+    </figure>
+    <figure data-placement="cursor">
+      <figcaption>Cursor</figcaption>
+      <section aria-label="Cursor placement"><img alt=""></section>
+    </figure>
+  </main>
+  <script>
+    // The builder substitutes PNG payloads only. Controls can select existing entries, never supply URLs.
+    const pngs = null
+    const scenarios = ['mission', 'path', 'system', 'laptop-mission', 'laptop-path', 'laptop-system']
+    const variants = ['original', 'cursor']
+    const images = new Map()
+    for (const id of scenarios) {
+      const row = new Map()
+      for (const variant of variants) {
+        const name = id + '-' + variant + '.png'
+        if (pngs === null) {
+          row.set(variant, '../../assets/context-menu-review/cursor/' + name)
+        } else {
+          const data = Object.hasOwn(pngs, name) && pngs[name]
+          if (typeof data === 'string' && data.length % 4 === 0 && /^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(data)) {
+            row.set(variant, 'data:image/png;base64,' + data)
+          }
+        }
+      }
+      images.set(id, row)
+    }
+
+    const controls = document.querySelector('form')
+    const { scenario, placement, scale } = controls.elements
+    const stage = document.querySelector('main')
+    const panes = [...stage.querySelectorAll('section')]
+    const warning = document.querySelector('[role=alert]')
+    const targets = { mission: 'Duna low orbit', path: 'Orbital relay 1', system: 'Jool' }
+
+    function render(load) {
+      const row = images.get(scenario.value)
+      if (!row || (placement.value !== 'both' && !row.has(placement.value)) ||
+          panes.some(pane => !row.has(pane.parentElement.dataset.placement))) {
+        warning.hidden = false
+        for (const pane of panes) pane.querySelector('img').removeAttribute('src')
+        return
+      }
+      const current = stage.querySelector('figure:not([hidden]) section')
+      const actual = scale.value === 'actual'
+      const both = placement.value === 'both'
+      const [x, y] = load || !actual ? [0, 0] : [current.scrollLeft, current.scrollTop]
+      const id = scenario.value
+      const [width, height] = id.startsWith('laptop-') ? [1280, 720] : [1440, 900]
+      const target = targets[id.split('-').at(-1)]
+      const hint = both ? 'Scroll either image to pan both.' : 'Switch placement to keep this crop.'
+      document.querySelector('p strong').textContent = 'Right-click target · ' + target
+      document.querySelector('p span').textContent = width + ' × ' + height + ' · ' + (actual ? hint : 'Annotated screenshots')
+      stage.classList.toggle('both', both)
+      stage.classList.toggle('actual', actual)
+      stage.style.setProperty('--w', width)
+      stage.style.setProperty('--h', height)
+      if (load) warning.hidden = true
+      for (const pane of panes) {
+        const figure = pane.parentElement
+        const variant = figure.dataset.placement
+        figure.hidden = !both && placement.value !== variant
+        pane.tabIndex = actual ? 0 : -1
+        if (load) {
+          const img = pane.querySelector('img')
+          const rule = variant === 'cursor' ? 'Panel beside the click' : 'Panel positioned to reduce overlap'
+          img.alt = [scenario.selectedOptions[0].text, target, rule].join(' · ')
+          img.width = width
+          img.height = height
+          img.onerror = () => { warning.hidden = false }
+          img.src = row.get(variant)
+        }
+        pane.scrollTo(x, y)
+      }
+    }
+
+    for (const pane of panes) {
+      const other = panes.find(item => item !== pane)
+      pane.addEventListener('scroll', () => {
+        if (placement.value === 'both') other.scrollTo(pane.scrollLeft, pane.scrollTop)
+      })
+    }
+    controls.addEventListener('change', event => render(event.target === scenario || !warning.hidden))
+    render(true)
+  </script>
+</body>
+</html>
