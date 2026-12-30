@@ -98,7 +98,7 @@ Right-click Duna **Orbit**, keeping **Land** as destination. On Signals Path rig
 study=docs/design/pr18c-prototype
 export REVIEW_OUTPUT="$(mktemp -d)"
 export CHROMIUM=/usr/bin/chromium
-node --test "$study/cursor.test.mjs"
+node --test "$study/cursor.test.mjs" "$study/viewer-images.test.mjs"
 for group in cursor-pairs cursor-edges cursor-sheets cursor-input cursor-regressions safety targets
 do
   node "$study/review.mjs" "$group" || exit 1
@@ -114,6 +114,8 @@ git diff --check
 ```
 
 The [viewer](pr18c-prototype/cursor-viewer.html) uses relative images in a checkout. The [builder](pr18c-prototype/build-cursor.mjs) makes a standalone copy from the twelve annotated PNGs, separate from the [previous viewer](pr18c-prototype/viewer.html). Switch placement at Fit or 1:1, or pan linked crops in Side by side. These are captures. Live interactions require the disposable archive.
+
+**Viewer packaging.** Both comparisons use fixed lists of local captures. The [shared builder](pr18c-prototype/build-images.mjs) checks each PNG header, dimensions and end marker, then embeds only base64 payloads. The portable copy restricts images to data URLs and pins its script by hash. Regenerate it with the existing commands after any edit. The [viewer tests](pr18c-prototype/viewer-images.test.mjs) cover invalid selections, missing images, recovery and malformed entries.
 
 ### Local findings and 18D handoff
 

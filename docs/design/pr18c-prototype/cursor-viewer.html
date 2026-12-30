@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
   <title>B+ panel placement · KSP Mission Planner · PR 18C</title>
   <style>
     * { box-sizing: border-box }
@@ -117,9 +117,28 @@
       <section aria-label="Cursor placement"><img alt=""></section>
     </figure>
   </main>
-  <script type="application/json" id="images">{"base":"../../assets/context-menu-review/cursor/"}</script>
   <script>
-    const images = JSON.parse(document.querySelector('#images').textContent)
+    // The builder substitutes PNG payloads only. Controls can select existing entries, never supply URLs.
+    const pngs = null
+    const scenarios = ['mission', 'path', 'system', 'laptop-mission', 'laptop-path', 'laptop-system']
+    const variants = ['original', 'cursor']
+    const images = new Map()
+    for (const id of scenarios) {
+      const row = new Map()
+      for (const variant of variants) {
+        const name = id + '-' + variant + '.png'
+        if (pngs === null) {
+          row.set(variant, '../../assets/context-menu-review/cursor/' + name)
+        } else {
+          const data = Object.hasOwn(pngs, name) && pngs[name]
+          if (typeof data === 'string' && data.length % 4 === 0 && /^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(data)) {
+            row.set(variant, 'data:image/png;base64,' + data)
+          }
+        }
+      }
+      images.set(id, row)
+    }
+
     const controls = document.querySelector('form')
     const { scenario, placement, scale } = controls.elements
     const stage = document.querySelector('main')
@@ -128,6 +147,13 @@
     const targets = { mission: 'Duna low orbit', path: 'Orbital relay 1', system: 'Jool' }
 
     function render(load) {
+      const row = images.get(scenario.value)
+      if (!row || (placement.value !== 'both' && !row.has(placement.value)) ||
+          panes.some(pane => !row.has(pane.parentElement.dataset.placement))) {
+        warning.hidden = false
+        for (const pane of panes) pane.querySelector('img').removeAttribute('src')
+        return
+      }
       const current = stage.querySelector('figure:not([hidden]) section')
       const actual = scale.value === 'actual'
       const both = placement.value === 'both'
@@ -150,13 +176,12 @@
         pane.tabIndex = actual ? 0 : -1
         if (load) {
           const img = pane.querySelector('img')
-          const file = id + '-' + variant + '.png'
           const rule = variant === 'cursor' ? 'Panel beside the click' : 'Panel positioned to reduce overlap'
           img.alt = [scenario.selectedOptions[0].text, target, rule].join(' · ')
           img.width = width
           img.height = height
           img.onerror = () => { warning.hidden = false }
-          img.src = images.base ? images.base + file : images[file]
+          img.src = row.get(variant)
         }
         pane.scrollTo(x, y)
       }
@@ -168,7 +193,7 @@
         if (placement.value === 'both') other.scrollTo(pane.scrollLeft, pane.scrollTop)
       })
     }
-    controls.addEventListener('change', event => render(event.target === scenario))
+    controls.addEventListener('change', event => render(event.target === scenario || !warning.hidden))
     render(true)
   </script>
 </body>

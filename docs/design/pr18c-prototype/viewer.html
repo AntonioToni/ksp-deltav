@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
   <title>Context menu comparison · KSP Mission Planner · PR 18C</title>
   <style>
     * { box-sizing: border-box }
@@ -172,9 +172,29 @@
       </div>
     </div>
   </main>
-  <script type="application/json" id="images">{"base":"../../assets/context-menu-review/refinement/"}</script>
   <script>
-    const images = JSON.parse(document.querySelector('#images').textContent)
+    // The builder substitutes PNG payloads only. Controls can select existing entries, never supply URLs.
+    const pngs = null
+    const scenarios = ['mission-desktop', 'mission-laptop', 'mission-phone',
+      'signals-desktop', 'signals-laptop', 'signals-phone', 'signals-system']
+    const variants = ['a', 'b', 'bplus']
+    const images = new Map()
+    for (const id of scenarios) {
+      const row = new Map()
+      for (const variant of variants) {
+        const name = id + '-' + variant + '.png'
+        if (pngs === null) {
+          row.set(variant, '../../assets/context-menu-review/refinement/' + name)
+        } else {
+          const data = Object.hasOwn(pngs, name) && pngs[name]
+          if (typeof data === 'string' && data.length % 4 === 0 && /^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/.test(data)) {
+            row.set(variant, 'data:image/png;base64,' + data)
+          }
+        }
+      }
+      images.set(id, row)
+    }
+
     const controls = document.querySelector('#controls')
     const scenario = document.querySelector('#scenario')
     const stage = document.querySelector('#stage')
@@ -182,8 +202,7 @@
     const warning = document.querySelector('[role=alert]')
     const sizes = { desktop: [1440, 900], laptop: [1280, 720], phone: [390, 844] }
 
-    function showScenario() {
-      const id = scenario.value
+    function showScenario(id, row) {
       const [width, height] = sizes[id.split('-')[1]] ?? sizes.desktop
       const task = id.startsWith('mission') ? 'Add Duna low orbit as a stop'
         : id === 'signals-system' ? 'Add a body relay at Jool' : 'Edit the orbit of relay 1'
@@ -193,13 +212,12 @@
       stage.style.setProperty('--h', height)
       warning.hidden = true
       for (const figure of figures) {
-        const file = id + '-' + figure.dataset.design + '.png'
         const image = figure.querySelector('img')
         image.alt = [scenario.selectedOptions[0].text, task, figure.querySelector('figcaption').textContent].join(' · ')
         image.onerror = () => { warning.hidden = false }
         image.width = width
         image.height = height
-        image.src = images.base ? images.base + file : images[file]
+        image.src = row.get(figure.dataset.design)
       }
       stage.scrollTo(0, 0)
     }
@@ -216,12 +234,19 @@
     }
 
     if (matchMedia('(max-width: 40rem)').matches) scenario.value = 'mission-phone'
-    controls.addEventListener('change', event => {
-      if (event.target === scenario) showScenario()
+    function render(event) {
+      const row = images.get(scenario.value)
+      const design = controls.elements.design.value
+      if (!row || (design !== 'all' && !row.has(design)) || figures.some(f => !row.has(f.dataset.design))) {
+        warning.hidden = false
+        for (const figure of figures) figure.querySelector('img').removeAttribute('src')
+        return
+      }
+      if (!event || event.target === scenario || !warning.hidden) showScenario(scenario.value, row)
       showDesign()
-    })
-    showScenario()
-    showDesign()
+    }
+    controls.addEventListener('change', render)
+    render()
   </script>
 </body>
 </html>
