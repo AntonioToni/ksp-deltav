@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+  <title>Context menu comparison · KSP Mission Planner · PR 18C</title>
+  <style>
+    * { box-sizing: border-box }
+    body {
+      margin: 0;
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      font: 400 .9375rem/1.4 system-ui, sans-serif;
+      color: #16272f;
+      background: #e8edee;
+    }
+    header {
+      background: #fafcfb;
+      padding: 1rem clamp(.75rem, 2vw, 2.5rem);
+      border-bottom: 1px solid #becbce;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: .75rem 1.5rem;
+    }
+    small {
+      display: block;
+      color: #216564;
+      text-transform: uppercase;
+      font-size: .6875rem;
+      font-weight: 700;
+      letter-spacing: .12em;
+    }
+    h1 { margin: 0; font-size: clamp(1.25rem, 1.8vw, 1.625rem); letter-spacing: -.035em }
+    form, [role=group], #summary { display: flex; align-items: center }
+    form { flex-wrap: wrap; gap: .625rem; max-width: 100% }
+    select, [role=group] {
+      border-radius: .5rem;
+      background: white;
+      border: 1px solid #93a6ab;
+      font: inherit;
+      font-weight: 600;
+      color: inherit;
+    }
+    select { cursor: pointer; min-height: 46px; max-width: 100%; padding: .5rem }
+    label { position: relative; flex: auto; min-width: 44px }
+    label + label { border-left: 1px solid #d5dfe0 }
+    input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer }
+    label span {
+      display: grid;
+      place-items: center;
+      min-height: 44px;
+      padding: .5rem .85rem;
+      text-align: center;
+    }
+    label:first-child span { border-radius: .4rem 0 0 .4rem }
+    label:last-child span { border-radius: 0 .4rem .4rem 0 }
+    input:hover + span { background: #e5f1f0 }
+    input:checked + span { background: #105e5f; color: white }
+    select:focus-visible, input:focus-visible + span, #stage:focus-visible {
+      outline: 3px solid #145ec3;
+      outline-offset: 3px;
+      position: relative;
+      z-index: 1;
+    }
+    input:focus-visible + span { pointer-events: none }
+    main { display: flex; flex-direction: column; flex: 1; min-height: 18rem; padding: 0 1rem 1rem }
+    #summary {
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: .25rem .75rem;
+      margin: .625rem 0;
+      font-size: .875rem;
+      color: #425861;
+      font-variant-numeric: tabular-nums;
+    }
+    #task { color: #16272f }
+    #stage {
+      container-type: size;
+      display: flex;
+      flex: 1;
+      min-height: 12rem;
+      overflow: auto;
+      border-radius: .25rem;
+      --gap: clamp(4px, 1vw, 18px);
+      --columns: 1;
+      --caption: 0px;
+    }
+    #strip { display: flex; flex: none; gap: var(--gap); margin: auto }
+    #stage.all { --columns: 3; --caption: 2rem }
+    figure { margin: 0 }
+    figcaption { text-align: center; font-weight: 650; line-height: var(--caption) }
+    #stage:not(.all) figcaption { display: none }
+    img {
+      display: block;
+      border-radius: .25rem;
+      width: min(
+        var(--w) * 1px,
+        (100cqw - (var(--columns) - 1) * var(--gap)) / var(--columns),
+        (100cqh - var(--caption)) * var(--w) / var(--h)
+      );
+      height: auto;
+    }
+    #stage.actual img { width: calc(var(--w) * 1px) }
+    [role=alert] { color: #8c241b; text-align: center }
+    @media (max-width: 72rem) {
+      form { width: 100% }
+      select, #designs { flex: auto }
+    }
+    @media (max-width: 50rem) {
+      main { padding: 0 .625rem .625rem }
+      header { padding: .625rem; gap: .5rem }
+      form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; font-size: .875rem }
+      #designs { grid-column: 1 / -1; grid-row: 2 }
+      label span { padding: .375rem }
+      #summary { margin: .5rem 0; font-size: .8125rem }
+      figcaption { font-size: .8125rem }
+    }
+    @media (max-width: 24rem) {
+      form { grid-template-columns: 1fr }
+      #designs { grid-row: auto }
+    }
+    @media (forced-colors: active) {
+      input:checked + span { outline: 3px solid Highlight; outline-offset: -4px }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <small>KSP Mission Planner · PR 18C</small>
+      <h1>Context menu comparison</h1>
+    </div>
+    <form id="controls">
+      <select id="scenario" aria-label="Scenario">
+        <option value="mission-desktop">Mission · Desktop</option>
+        <option value="mission-laptop">Mission · Laptop</option>
+        <option value="mission-phone">Mission · Phone</option>
+        <option value="signals-desktop">Signals Path · Desktop</option>
+        <option value="signals-laptop">Signals Path · Laptop</option>
+        <option value="signals-phone">Signals Path · Phone</option>
+        <option value="signals-system">Signals System · Desktop</option>
+      </select>
+      <div id="designs" role="group" aria-label="Design">
+        <label><input type="radio" name="design" value="a"><span>A Menu</span></label>
+        <label><input type="radio" name="design" value="b"><span>B Panel</span></label>
+        <label><input type="radio" name="design" value="bplus" checked><span>B+ Refined</span></label>
+        <label><input type="radio" name="design" value="all"><span>All three</span></label>
+      </div>
+      <div role="group" aria-label="Screenshot size">
+        <label><input type="radio" name="scale" value="fit" checked><span>Fit</span></label>
+        <label><input type="radio" name="scale" value="actual"><span>1:1</span></label>
+      </div>
+    </form>
+  </header>
+  <main>
+    <noscript>Enable JavaScript to compare the screenshots.</noscript>
+    <div id="summary" role="status">
+      <strong id="task"></strong>
+      <span>Static screenshots · <span id="dimensions"></span></span>
+    </div>
+    <div role="alert" hidden>Capture unavailable. Keep the viewer with its PNGs or open the standalone file.</div>
+    <div id="stage" role="region" aria-label="Screenshots" tabindex="0">
+      <div id="strip">
+        <figure data-design="a"><figcaption>A Menu</figcaption><img alt=""></figure>
+        <figure data-design="b"><figcaption>B Panel</figcaption><img alt=""></figure>
+        <figure data-design="bplus"><figcaption>B+ Refined</figcaption><img alt=""></figure>
+      </div>
+    </div>
+  </main>
+  <script type="application/json" id="images">{"base":"../../assets/context-menu-review/refinement/"}</script>
+  <script>
+    const images = JSON.parse(document.querySelector('#images').textContent)
+    const controls = document.querySelector('#controls')
+    const scenario = document.querySelector('#scenario')
+    const stage = document.querySelector('#stage')
+    const figures = [...stage.querySelectorAll('figure')]
+    const warning = document.querySelector('[role=alert]')
+    const sizes = { desktop: [1440, 900], laptop: [1280, 720], phone: [390, 844] }
+
+    function showScenario() {
+      const id = scenario.value
+      const [width, height] = sizes[id.split('-')[1]] ?? sizes.desktop
+      const task = id.startsWith('mission') ? 'Add Duna low orbit as a stop'
+        : id === 'signals-system' ? 'Add a body relay at Jool' : 'Edit the orbit of relay 1'
+      document.querySelector('#task').textContent = task
+      document.querySelector('#dimensions').textContent = width + ' × ' + height
+      stage.style.setProperty('--w', width)
+      stage.style.setProperty('--h', height)
+      warning.hidden = true
+      for (const figure of figures) {
+        const file = id + '-' + figure.dataset.design + '.png'
+        const image = figure.querySelector('img')
+        image.alt = [scenario.selectedOptions[0].text, task, figure.querySelector('figcaption').textContent].join(' · ')
+        image.onerror = () => { warning.hidden = false }
+        image.width = width
+        image.height = height
+        image.src = images.base ? images.base + file : images[file]
+      }
+      stage.scrollTo(0, 0)
+    }
+
+    function showDesign() {
+      const design = controls.elements.design.value
+      const all = design === 'all'
+      const actual = controls.elements.scale.value === 'actual'
+      const reset = stage.classList.contains('all') !== all || stage.classList.contains('actual') !== actual
+      stage.classList.toggle('all', all)
+      stage.classList.toggle('actual', actual)
+      for (const figure of figures) figure.hidden = !all && figure.dataset.design !== design
+      if (reset) stage.scrollTo(0, 0)
+    }
+
+    if (matchMedia('(max-width: 40rem)').matches) scenario.value = 'mission-phone'
+    controls.addEventListener('change', event => {
+      if (event.target === scenario) showScenario()
+      showDesign()
+    })
+    showScenario()
+    showDesign()
+  </script>
+</body>
+</html>
