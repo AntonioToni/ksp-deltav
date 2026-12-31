@@ -302,11 +302,11 @@ export default function DeltaVMap({ actions, pack, mapViewRef, referencePack, re
       <Box ref={container} data-map-viewport="true" sx={{
         position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1, minWidth: 0, minHeight: 0,
         overflow: 'clip', touchAction: 'none', userSelect: 'none', cursor: 'grab',
-        '--map-controls-inset': '8px',
-        [phoneStyles]: { '--map-controls-inset': '4px' },
+        '--map-controls-inset': '8px', '--map-button': '32px',
+        [phoneStyles]: { '--map-controls-inset': '4px', '--map-button': '44px' },
         '&[data-map-toolbar-position$="-left"] [data-map-controls]': { left: 'var(--map-controls-inset)', right: 'auto' },
         '&[data-map-toolbar-position^="top-"] [data-map-controls]': { top: 'var(--map-controls-inset)', bottom: 'auto' },
-        '&[data-map-toolbar-grid] [data-map-controls] [data-map-actions], &[data-map-toolbar-vertical] [data-map-controls] [data-map-actions]': {
+        '&[data-map-toolbar-compact] [data-map-controls] [data-map-actions], &[data-map-toolbar-vertical] [data-map-controls] [data-map-actions]': {
           width: 44, minWidth: 44, fontSize: 0, gap: 0,
         },
         '&[data-map-toolbar-grid] [data-map-controls]': {
@@ -321,13 +321,15 @@ export default function DeltaVMap({ actions, pack, mapViewRef, referencePack, re
       <Box role="group" aria-label="Map navigation" data-map-controls="true" sx={{
         position: 'absolute', zIndex: 1, right: 'var(--map-controls-inset)', bottom: 'var(--map-controls-inset)', display: 'flex', bgcolor: surfaces.inset, cursor: 'default',
         border: '1px solid', borderColor: 'divider', borderRadius: 1, alignItems: 'center',
+        maxWidth: 'calc(100% - 2 * var(--map-controls-inset))', maxHeight: 'calc(100% - 2 * var(--map-controls-inset))',
+        overflow: 'auto', '& > *': { flexShrink: 0 },
         '& [data-map-actions]': { width: 88, minHeight: 44, fontSize: 13 },
         [phoneStyles]: {
           bgcolor: 'transparent', borderColor: 'transparent',
           '&::before': { content: '""', position: 'absolute', inset: '4px 1px', zIndex: -1, pointerEvents: 'none', bgcolor: surfaces.inset,
             opacity: .85, border: '1px solid', borderColor: 'divider', borderRadius: 1 },
         },
-        '& .MuiIconButton-root': { width: { xs: 44, sm: 32 }, height: { xs: 44, sm: 32 }, borderRadius: .75 },
+        '& .MuiIconButton-root': { width: 'var(--map-button)', height: 'var(--map-button)', borderRadius: .75 },
       }}>
         {[
           { label: 'Zoom out', icon: RemoveRounded, action: zoomOut, disabled: limit === 'fit' },

@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type { MapLayout } from './mapLayout'
-import { compactMapTools, mapViewportFit, maximumFittedMapSize } from './mapViewport'
+import { mapViewportFit, maximumFittedMapSize } from './mapViewport'
 import { boundCamera, cameraProjection, cameraViewBox, fitCamera, interpolateMapCamera, maximumZoom, moveCamera, revealCameraPoint, zoomStep } from './mapCamera'
 import type { CameraPoint, MapCamera } from './mapCamera'
 
@@ -55,13 +55,13 @@ export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId:
     }
 
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const toolbarButton = surface.querySelector<HTMLElement>('[data-map-controls] button')
+    const toolbar = surface.querySelector<HTMLElement>('[data-map-controls]')
     let rect = map.getBoundingClientRect()
     let projection = cameraProjection(layout, rect, maximumFittedMapSize(layout, wideLayout, rect))
     let frame = 0
     let animation: { from: MapCamera; to: MapCamera; startedAt: number } | undefined
     function draw() {
-      if (projection.scale <= 0) return
+      if (!Number.isFinite(projection.scale) || projection.scale <= 0) return
       const current = camera.current
       rememberCamera(current)
       const { x, y, width, height } = cameraViewBox(current, rect, projection)
@@ -129,11 +129,16 @@ export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId:
     // stays fixed while the camera moves and doesn't oscillate on resize.
     function resizeViewport() {
       const bounds = map!.getBoundingClientRect()
-      const size = toolbarButton?.offsetWidth ?? 0
-      const inset = Number.parseFloat(getComputedStyle(surface!).getPropertyValue('--map-controls-inset'))
-      const { placement, projection: nextProjection } = mapViewportFit(layout, wideLayout, bounds, size, inset)
-      surface!.dataset.mapToolbarPosition = placement?.corner ?? 'bottom-right'
-      surface!.toggleAttribute('data-map-toolbar-grid', compactMapTools(layout, bounds.height, size, inset))
+      if (!(bounds.width > 0 && bounds.height > 0) || !Number.isFinite(bounds.width + bounds.height)) return
+      const style = getComputedStyle(surface!)
+      const size = Number.parseFloat(style.getPropertyValue('--map-button'))
+      const inset = Number.parseFloat(style.getPropertyValue('--map-controls-inset'))
+      const { placement, projection: nextProjection, grid, compact } = mapViewportFit(layout, wideLayout, bounds, size, inset,
+        !!toolbar?.querySelector('[data-map-actions]'))
+      const position = placement?.corner ?? 'bottom-right'
+      if (surface!.dataset.mapToolbarPosition !== position) surface!.dataset.mapToolbarPosition = position
+      surface!.toggleAttribute('data-map-toolbar-grid', grid)
+      surface!.toggleAttribute('data-map-toolbar-compact', compact)
       surface!.toggleAttribute('data-map-toolbar-vertical', placement?.vertical ?? false)
       if (rect.width !== bounds.width || rect.height !== bounds.height || projection.scale !== nextProjection.scale) cancelZoom()
       rect = bounds
@@ -143,6 +148,7 @@ export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId:
     resizeViewport()
     const resize = new ResizeObserver(resizeViewport)
     resize.observe(surface)
+    if (toolbar) resize.observe(toolbar)
 
     const pointers = new Map<number, CameraPoint>()
     let dragging = false

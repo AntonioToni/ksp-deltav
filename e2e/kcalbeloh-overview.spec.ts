@@ -431,3 +431,39 @@ for (const config of configurations) {
     })
   }
 }
+
+test('keeps Rouqea selectable beside the controls after compact map reflow and reveal', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await configuration(page, 'Stock + Kcalbeloh')
+  await view(page, 'Kcalbeloh')
+  await state(page, 'kcalbeloh:kcalbeloh:reference').click()
+  const viewport = page.locator('[data-map-viewport]')
+  const target = state(page, 'kcalbeloh:rouqea:orbit')
+  await expect(viewport.locator('[data-map-controls] button')).toHaveCount(4)
+  // Recreate the available plot height independent of platform font metrics.
+  for (const height of [85.953125, 98, 100, 102, 101.546875]) {
+    await viewport.evaluate((host, h) => { host.style.height = h + 'px' }, height)
+    await expect.poll(() => target.evaluate(element => {
+      const svg = element.closest('svg')!
+      const map = svg.getBoundingClientRect()
+      const toolbar = svg.parentElement!.querySelector('[data-map-controls]')!.getBoundingClientRect()
+      const circle = element.querySelector('.state-circle')!.getBoundingClientRect()
+      const box = element.getBoundingClientRect()
+      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+      return {
+        height: map.height,
+        visible: toolbar.left >= map.left && toolbar.top >= map.top && toolbar.bottom <= map.bottom && toolbar.right <= map.right,
+        diameter: circle.width > (map.height >= 98 ? 10 : 6),
+        finite: svg.getAttribute('viewBox')!.split(' ').every(value => Number.isFinite(Number(value))),
+        reachable: element.contains(hit),
+      }
+    })).toEqual({ height, visible: true, diameter: true, finite: true, reachable: true })
+  }
+  const fitted = await viewport.locator('svg[data-map-presentation]').getAttribute('viewBox')
+  await viewport.evaluate(host => { host.style.display = 'none' })
+  await expect(viewport).toBeHidden()
+  await viewport.evaluate(host => { host.style.removeProperty('display') })
+  await expect(viewport.locator('svg[data-map-presentation]')).toHaveAttribute('viewBox', fitted!)
+  await target.click()
+  await expect(target).toHaveAttribute('aria-pressed', 'true')
+})

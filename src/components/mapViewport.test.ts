@@ -5,7 +5,7 @@ import { stockPack } from '../data/stock'
 import { stockKcalbelohPack, opmKcalbelohPack } from '../data/kcalbeloh'
 import { createMapLayout, kcalbelohSystemViewId, packForMapRegion } from './mapLayout'
 import { cameraProjection } from './mapCamera'
-import { mapModeForViewport, maximumFittedMapSize, maximumMapSize } from './mapViewport'
+import { mapViewportFit, mapModeForViewport, maximumFittedMapSize, maximumMapSize } from './mapViewport'
 
 function fittedWidth(pack: typeof stockPack, wide: ReturnType<typeof createMapLayout>, width: number, height: number) {
   const layout = createMapLayout(pack, mapModeForViewport(width, height, wide))
@@ -130,5 +130,52 @@ describe('comfortable map sizing', () => {
     expect(compact.nodePositions.size).toBe(pack.nodes.length)
     expect(new Set(compact.nodePositions.keys())).toEqual(new Set(pack.nodes.map(node => node.id)))
     expect(new Set([...compact.nodePositions.values()].map(point => `${point.x},${point.y}`)).size).toBe(pack.nodes.length)
+  })
+})
+
+describe('compact controls and regional projection', () => {
+  const pack = packForMapRegion(stockKcalbelohPack, 'kcalbeloh')
+  const regional = createMapLayout(pack, 'short', true)
+  const wide = createMapLayout(pack, 'wide')
+  const rect = (width: number, height: number) => ({
+    left: 0, top: 0, right: width, bottom: height, width, height,
+  }) as DOMRectReadOnly
+
+  it.each([98, 99, 100, 101, 101.546875, 102])('reserves the side for four controls at %s px high', height => {
+    const fit = mapViewportFit(regional, wide, rect(320, height), 44, 4)
+    expect(2 * regional.radius * fit.projection.scale).toBeGreaterThan(10)
+    expect(fit.projection.x + regional.width * fit.projection.scale).toBeLessThanOrEqual(226)
+  })
+
+  it.each([false, true])('uses full scale at a clear corner, with launcher %s', actions => {
+    const sparse = { ...wide, nodePositions: new Map([['center', { x: wide.width / 2, y: wide.height / 2 }]]) }
+    const bounds = rect(1280, 720)
+    const result = mapViewportFit(sparse, wide, bounds, 32, 8, actions)
+    expect(result.placement).toEqual({ corner: 'bottom-right', vertical: false })
+    expect(result.projection).toEqual(cameraProjection(sparse, bounds, maximumMapSize(sparse)))
+  })
+
+  it('reserves the bottom for a tall canvas and a horizontal toolbar', () => {
+    // All four corners contain markers, leaving no natural toolbar location.
+    const corners = { ...wide, width: 300, height: 300, radius: 20,
+      nodePositions: new Map(['tl', 'tr', 'bl', 'br'].map((key, index) => [key, { x: index % 2 * 300, y: index < 2 ? 0 : 300 }])) }
+    const result = mapViewportFit(corners, corners, rect(300, 330), 44, 4, false)
+    expect(result.projection.scale).toBeCloseTo((330 - 56) / 300)
+    expect(result.projection.y).toBe(0)
+    expect(result.placement?.vertical).toBe(false)
+  })
+
+  it.each([85, 97.99, 98, 102, 141.99, 142, 185.99, 186])('uses only arrangements that fit at %s px', height => {
+    for (const actions of [false, true]) {
+      const result = mapViewportFit(regional, wide, rect(320, height), 44, 4, actions)
+      const required = result.grid ? 90 : result.placement?.vertical ? actions ? 178 : 134 : 46
+      expect(required + 8).toBeLessThanOrEqual(height)
+      expect(result.projection.scale * 2 * regional.radius).toBeGreaterThan(6)
+    }
+  })
+
+  it('keeps a natural projection if even the smallest controls do not fit', () => {
+    const bounds = rect(120, 45)
+    expect(mapViewportFit(regional, wide, bounds, 44, 4).projection).toEqual(cameraProjection(regional, bounds))
   })
 })

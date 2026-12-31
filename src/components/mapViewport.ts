@@ -17,34 +17,60 @@ export function phoneOverviewMode(width: number, height: number, side: MapLayout
     || (stackFit.diameter >= sideFit.diameter && stackFit.area > sideFit.area * 1.15) ? 'phone-stacked' : 'phone'
 }
 
-// On short landscapes even an icon-only fourth control may extend
-// beyond the plot. Reserve the actual two-by-two footprint there.
-export function compactMapTools(layout: MapLayout, height: number, buttonSize: number, inset: number) {
-  return layout.presentation !== 'overview' && height < buttonSize * 3 + 46 + 2 * inset && height >= 90 + 2 * inset
-}
-
-export function mapViewportFit(layout: MapLayout, wideLayout: MapLayout, viewport: DOMRectReadOnly, buttonSize: number, inset: number) {
+export function mapViewportFit(layout: MapLayout, wideLayout: MapLayout, viewport: DOMRectReadOnly,
+  buttonSize: number, inset: number, actions = layout.presentation !== 'overview') {
   const maximum = maximumFittedMapSize(layout, wideLayout, viewport)
   const fit = cameraProjection(layout, viewport, maximum)
-  // System overviews keep Actions beside the region picker, preserving
-  // the existing three-button fit on shallow, dense phone schematics.
-  const toolbar = compactMapTools(layout, viewport.height, buttonSize, inset) ? { width: 90, height: 90 }
-    : layout.presentation === 'overview'
-      ? { width: buttonSize * 3 + 2, height: buttonSize + 2 }
-      : { width: buttonSize * 3 + 88 + 2, height: 44 + 2 }
+  const width = viewport.width - 2 * inset
+  const height = viewport.height - 2 * inset
+  // The border adds two pixels. A map with a separate overview launcher
+  // has just the three navigation controls inside the viewport.
+  const length = 3 * buttonSize + 2
+  const thickness = actions ? 46 : buttonSize + 2
+  const column = { width: thickness, height: length + (actions ? 44 : 0) }
+  const compact = actions && (height < column.height || width < length + 88)
+  const row = { width: length + (actions ? compact ? 44 : 88 : 0), height: thickness }
+  const grid = { width: 90, height: 90 }
+  const fits = (size: CameraSize) => width >= size.width && height >= size.height
   const headings = layout.presentation === 'overview' && layout.mode === 'portrait'
     ? (layout.panels ?? []).flatMap(panel => panel.heading ? [{ x: panel.heading.x - 4, y: panel.heading.y - 29,
       width: panel.label.length * 17 + 8, height: 37 }] : []) : []
-  const corner = mapToolbarCorner(viewport, toolbar, inset, fit, layout.nodePositions.values(), Math.max(layout.hitRadius, layout.radius + 15) + 4, headings)
-  if (corner) return { placement: corner, projection: fit }
-  const bottom = cameraProjection(layout, viewport, maximum, toolbar.height + 10)
-  // Short phone overviews can give up a strip at the side and keep the full
-  // map height when the toolbar cannot fit in any corner.
-  if (layout.presentation === 'overview' && layout.mode === 'portrait' && viewport.height >= toolbar.width + inset * 2) {
-    const right = cameraProjection(layout, viewport, maximum, 0, toolbar.height + 10)
-    if (right.scale > bottom.scale) return { placement: { corner: 'bottom-right', vertical: true }, projection: right }
+  const clear = (size: CameraSize, rotated: CameraSize | null) => mapToolbarCorner(viewport, size, inset, fit,
+    layout.nodePositions.values(), Math.max(layout.hitRadius, layout.radius + 15) + 4, headings, rotated)
+  const square = fits(grid) && layout.presentation !== 'overview'
+  if (compact && square) {
+    const placement = clear(grid, null)
+    if (placement) return { placement, projection: fit, grid: true, compact }
   }
-  return { placement: null, projection: bottom }
+  const corner = clear(row, column)
+  if (corner) return { placement: corner, projection: fit, grid: false, compact }
+  if (!compact && square) {
+    const placement = clear(grid, null)
+    if (placement) return { placement, projection: fit, grid: true, compact }
+  }
+
+  // Compare actual feasible footprints, independently of camera position.
+  // Reserve the rendered inset plus a small gap beyond the control border.
+  const candidates = [
+    { size: row, vertical: false, grid: false },
+    { size: column, vertical: true, grid: false },
+    ...(square ? [{ size: grid, vertical: false, grid: true }] : []),
+  ]
+  let best
+  for (const candidate of candidates) {
+    if (!fits(candidate.size)) continue
+    for (const side of [false, true]) {
+      const bottom = side ? 0 : candidate.size.height + inset + 6
+      const right = side ? candidate.size.width + inset + 6 : 0
+      const projection = cameraProjection(layout, viewport, maximum, bottom, right)
+      if (projection.scale > 0 && (!best || projection.scale > best.projection.scale)) {
+        best = { projection, placement: { corner: 'bottom-right', vertical: candidate.vertical }, grid: candidate.grid, compact }
+      }
+    }
+  }
+  // With less than one toolbar's worth of room keep a natural fit and
+  // scroll the controls internally instead of exhausting the canvas.
+  return best ?? { projection: fit, placement: null, grid: false, compact }
 }
 
 // Keep a sparse map comfortable on large monitors without shrinking a dense
