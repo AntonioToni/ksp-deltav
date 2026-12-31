@@ -6,6 +6,7 @@ import { formatOrbitalCoordinate } from '../../utils/orbitalRelay'
 export interface RelayPlacementDraft {
   id?: number
   session: string
+  proposalEpoch?: number
   count: number
   antenna: string
   radius: string

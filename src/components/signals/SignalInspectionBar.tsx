@@ -1,10 +1,10 @@
-import { useEffect, useEffectEvent, useId, useState } from 'react'
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useState } from 'react'
 import { Box, Button, MenuItem, Slider, Stack, Tab, Tabs, TextField, Typography } from '@mui/material'
 import type { OrbitalSweepInterval } from '../../types/orbital'
 import { useBodyContextOpen } from '../../app/bodyNavigation'
-import { gameDateToUT, parseCalendarDateDraft, utToGameDate, type CalendarDateDraft, type CalendarKind } from '../../utils/gameTime'
+import { parseCalendarDateDraft, utToGameDate, type CalendarDateDraft, type CalendarKind } from '../../utils/gameTime'
 import { signalAction, signalField, signalResultSurface, signalType } from '../signalsStyles'
-import type { SignalWindowPreset } from './signalDateWindow'
+import { calendarFields, type SignalWindowPreset } from './signalDateWindow'
 
 interface Props {
   parameter: number
@@ -16,6 +16,7 @@ interface Props {
   saveDate: (value: number, draft: string) => void
   formatTime: (value: number) => string
   session: string
+  onPlayback: (playing: boolean) => void
   active: boolean
   ready: boolean
   size: SignalWindowPreset
@@ -24,19 +25,6 @@ interface Props {
 }
 
 const readout = { ...signalType.caption, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' } as const
-
-function calendarFields(ut: number, calendar: CalendarKind): CalendarDateDraft {
-  const date = utToGameDate(ut, calendar)
-  if (!date) return { year: '', day: '', time: '' }
-  const pad = (value: string | number) => String(value).padStart(2, '0')
-  const minuteStart = gameDateToUT({ ...date, second: 0 }, calendar)
-  const preciseSeconds = minuteStart.status === 'success' ? ut - minuteStart.utS : date.second
-  const seconds = preciseSeconds >= 0 && preciseSeconds < 60 ? preciseSeconds : date.second
-  const whole = Math.floor(seconds)
-  const fraction = Math.min(.999999999, seconds - whole).toFixed(9).replace(/^0|0+$/g, '').replace(/^\.$/, '')
-  return { year: String(date.year), day: String(date.day),
-    time: `${pad(date.hour)}:${pad(date.minute)}:${pad(whole)}${seconds === whole ? '' : fraction}` }
-}
 
 function DateEntry({ parameter, calendar, calendarDraft, savedUT, saveDate }: Pick<Props, 'parameter' | 'calendar' | 'calendarDraft' | 'savedUT' | 'saveDate'>) {
   const [entry, setEntry] = useState<{ fields: CalendarDateDraft; ut: string; source: 'calendar' | 'ut' }>()
@@ -85,7 +73,7 @@ function DateEntry({ parameter, calendar, calendarDraft, savedUT, saveDate }: Pi
 }
 
 export default function SignalInspectionBar({ parameter, interval, inspect, calendar, calendarDraft, savedUT, saveDate, formatTime,
-  session, active, ready, size, outerBody, changeSize }: Props) {
+  session, onPlayback, active, ready, size, outerBody, changeSize }: Props) {
   const [tab, setTab] = useState<'timeline' | 'date'>('timeline')
   const [playingSession, setPlayingSession] = useState<string>()
   const id = useId()
@@ -95,6 +83,11 @@ export default function SignalInspectionBar({ parameter, interval, inspect, cale
   const inspectingBody = useBodyContextOpen()
   const canPlay = tab === 'timeline' && active && !inspectingBody && available && parameter >= start && parameter < end
   const playing = canPlay && playingSession === session
+  useLayoutEffect(() => {
+    if (!playing) return
+    onPlayback(true)
+    return () => onPlayback(false)
+  }, [playing, onPlayback])
   const tick = useEffectEvent((next: number, startedSession: string) => {
     if (!playing || startedSession !== session) return
     if (next === end) setPlayingSession(undefined)
