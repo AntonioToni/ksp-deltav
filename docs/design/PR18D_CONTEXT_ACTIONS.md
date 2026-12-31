@@ -1,0 +1,178 @@
+# PR 18D — Map actions in Mission and Signals
+
+**Right-click a map point, or use Actions and pick a target.** The brackets show which object a command will affect. Neither the committed route nor the selected relay follows those brackets. Review edits before applying them. The original controls remain available.
+
+[Approved cursor B+](PR18C_CONTEXT_MENUS.md) · [About focus precedent](PR18C1_PERFORMANCE_AND_TEST_AUDIT.md) · [Roadmap](../V2_ROADMAP.md)
+
+## Production gallery
+
+| Task | Desktop | Phone |
+| --- | --- | --- |
+| Keep Duna surface as destination | [Duna low orbit](../assets/context-actions/mission.png) · [Review stop and total](../assets/context-actions/review.png) | [Pick a point](../assets/context-actions/mission-phone.png) |
+| Visit Mun twice | [Choose an occurrence](../assets/context-actions/visits.png) · [Last-stop guard](../assets/context-actions/guard.png) · [Move earlier](../assets/context-actions/move.png) | [Short landscape](../assets/context-actions/landscape.png) |
+| Inspect an orbital relay | [Path](../assets/context-actions/path.png) · [Overlapping relays](../assets/context-actions/chooser.png) | [Path sheet](../assets/context-actions/path-phone.png) |
+| Retarget without selecting | [Relay selected](../assets/context-actions/relay.png) → [Jool targeted](../assets/context-actions/system.png) | [System sheet](../assets/context-actions/system-phone.png) |
+| Work near the viewport boundary | [Both axes flipped](../assets/context-actions/edge.png) · [Enlarged text](../assets/context-actions/large-text.png) | [320 px](../assets/context-actions/narrow.png) |
+
+These are local production captures with synthetic Stock plans. The working records use the existing planner validator. Screenshots show the same planner a player uses. Existing in-app artwork credits apply.
+
+## Five-minute review
+
+1. In Mission pick Kerbin surface and Duna surface. Right-click Duna **Orbit**. Check the 60 km point, current route and proposed budget. Cancel, then apply Add stop. The destination stays on the surface.
+2. Use Stops to list Mun low orbit, Minmus low orbit and Mun low orbit. Open Manage visits on Mun. Cancel removing stop 3. Move stop 3 earlier, or insert another point before stop 3. The two consecutive Mun visits can have a zero-length leg.
+3. In standalone Signals use Actual orbits, an in-game date at UT 0 and Place orbital relay. Set radius 17 Gm and angle −90°. Confirm, select the relay and open System. Right-click Jool, then another exposed marker. Escape leaves the relay selected. Try the same operation through Actions and Choose another target.
+4. Tab to a marker and press Shift+F10 or the Menu key. Tab and Shift+Tab traverse the dialog. Enter or Space activates the focused command. Cancel returns to the previous command, Escape dismisses the surface. Ordinary Enter and Space on markers still perform the primary action.
+
+## What owns each command
+
+| Target | Action and result | Preconditions and owner |
+| --- | --- | --- |
+| Mission node | Set origin or destination. Add stop or insert before a listed occurrence. | [Mission](../../src/workspaces/Mission.tsx) uses explicit endpoint setters or changeStops. The armed primary side is independent. Exact node IDs distinguish encounter, elliptical, orbit and surface. No new portrait or label hit zones. |
+| Intermediate stop | Manage visits, move one earlier or later, remove with review. | [Route actions](../../src/workspaces/missionActions.ts) bind slot and node to the loaded revision. Boundary moves, identical adjacent swaps and a fifth stop explain why unavailable. |
+| Mission preview | Before and after order in travel direction and total m/s including reserve. | The host supplies its graph after allowances and atmospheric choices. findMissionRoute and calculateBudget use the actual mission mode. Incomplete endpoints are identified. Unreachable plans block Apply with the route error. Reordering never deduplicates visits. |
+| Signals body | Set transmitter or receiver. Add the exact unused body before the receiver. | [Signals actions](../../src/components/signals/signalActions.ts) resolve receivingEndpoint and its other slot. Keep endpoint antennas. Check duplicates, DSN, three slots and the placed relays’ stellar region. Explicit addition cannot substitute a suggested body. |
+| Signals endpoint | Reverse the path after reviewing the direction, relays and endpoint loadouts. | [Planner](../../src/components/InterplanetaryPlanner.tsx) retains reverseLink / reversePath and capability guards. Setup owns unavailable DSN transitions. Existing automatic routing can still bypass relays. |
+| Placed relay | Inspect or edit orbit, open its antenna in Setup, or review removal with loadout. | Match both authored ID and orbital reference. Inspect changes selection only. Orbit placement keeps its own preview, validation and confirmation. Setup retains its existing edit semantics. Pending placement and spacing block competing edits. |
+| Eligible body | View body information. | [Body handoff](../../src/components/bodyAction.ts) supplies the active pack's ID and a persistent return button to the existing body navigation owner. Its summary, full reader and Back behavior are unchanged. |
+
+No new undo stack, share format, database, history entry, route or calculation. The surface never persists an intermediate choice. Timeline remains the unchanged interaction reference. No commands on blank space, graph ticks, hops, maneuvers, Network, Bodies, Plans or legacy CommNet. No cross-workspace plan mutations, kRPC or PR 19 integration.
+
+## Interaction and lifetime
+
+- [MapActions](../../src/components/contextActions/MapActions.tsx) listens on its host SVG. The visible launcher arms a one-shot pick or opens the inspected object. A second activation or Escape cancels picking. No long press required. Very narrow toolbars show the named ellipsis icon. Shallow Mission plots use a two-by-two footprint where the fourth control would clip.
+- The [panel](../../src/components/contextActions/ActionPanel.tsx) is one named Material modal dialog with a focus trap and native buttons. It starts on Close or, for reviews, Cancel. Unavailable buttons expose reasons. Drilling into a chooser or review replaces content in place. Returning restores the preceding command, scrolls it into view and preserves the original anchor.
+- [Placement](../../src/components/contextActions/geometry.ts) measures the wrapped panel before paint, up to 288 CSS px. Pointer requests use the original client point, keyboard requests use the glyph rectangle and known-object Actions uses the button. Prefer 8 px right and below, allow exact fits, flip each axis independently, prefer more room then forward on ties and clamp last. Respect the visual viewport with 10 px plus safe insets. Compact workspaces use the sheet with 48 px rows, internal scrolling and a top fallback when it keeps the subject clear. Desktop rows are at least 44 px.
+- Resolve the actual hit through inverse live SVG transforms, testing projected hit shapes only on invocation. Coincident participants get a named chooser. A second or third ordinary right-click checks the foremost hit beneath this dialog layer alone. In-dialog secondary clicks stay local. Outside primary dismissal consumes the click. Modified gestures and unsupported surfaces retain native behavior.
+- Validate plan session and owned input identities, URL, map frame and connected markers. Rebuild the command path by stable keys at execution and again on Apply. Movement, cancellation, scroll, real resize, plan replacement or presenter unmount invalidate stale interaction. An observer delivery for already-current geometry is harmless. No marker sweep during ordinary pan.
+- On exit use the latest connected visible invoker, then the launcher and named map. Do not pan to reveal programmatic return focus. A newer valid focus owner wins. The antenna handoff follows the selected Setup card and checks the owner before focusing. Body inspection uses its own focus and history lifecycle.
+
+## Visual checks
+
+The same local production build rendered Mission at 1280×720, 1440×900, 1920×1080, 390×844, 320×568, 667×375 and 1024×654 with 200% root text. Path and System were captured at 1440×900 and 390×844. Measured minimum command heights were 44 and 48 px respectively, with no horizontal overflow in the panels or page. The 667×375 panel scrolls within 248.5 px. The 320 px version wraps the current route. The unchanged Timeline Agenda still shows six complete rows at 390×844 in the PR 18B scenario.
+
+| Real 1280×720 Mission target | Pointer x, y | Dialog left, top | Direction |
+| --- | --- | --- | --- |
+| Ike surface | 229, 102 | 237, 110 | Right and below |
+| Mun surface | 229, 516 | 237, 223.81 | Right and above |
+| Pol surface | 1072, 102 | 776, 110 | Left and below |
+| Eeloo surface | 1065, 452 | 769, 159.81 | Left and above |
+
+Each box measured 288 × 284.19 CSS px. Its nearest edges stayed 8 px from the pointer. As in the final 18C decision, the dialog can cover part of the route. Dismiss it to use the covered control. Neither camera moves to make space.
+
+## Local production measurements
+
+Baseline `be734b2bc5e193891233786a89817753b2311e05` and implementation `6b89647dfb09bcc5fbee474b244bfec7b595db3a`. Debian 13, Node 24.22.3, npm 11.19.1, locked Playwright 1.65.1 and headless Chromium 156.0.8078.79. Two CPUs of quota (200000/100000 µs), 8 GiB memory limit, about 145 MiB used initially. Only 19 MiB disk space initially available. Temporary traces, caches and baseline build used RAM-backed space. Builds, benchmarks and acceptance runs ran separately.
+
+### Menu latency
+
+Serve each built dist on loopback with Vite preview. Use 1280×720 and reduced motion. In a separate local Playwright driver, wait for the real map, fonts and initial chart where applicable. Use the center of the exposed glyph and verify the second is clear of the panel. Capture a trusted contextmenu, wait for a frame with the one expected heading and nonzero panel rectangle, then time through the following animation frame. Check native handling and the new title. Escape after each pair and compare host state. No timing hooks ship in the app. Timing runs used no test runner tracing. Regression runs kept the normal trace policy.
+
+Four fresh contexts per host, alternating Mission and Path. One first pair and five warm pairs per context, nearest-rank statistics in ms. Mission used Kerbin surface → Duna surface with 10% reserve, targeting Mun low orbit then Duna low orbit. Path used UT 0 with the 17 Gm relay, targeting orbital relay 1 then Kerbin.
+
+| Action | First in each context | Warm n | Median | p95 | Max | Median to layout |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Mission open | 42.1, 44.0, 40.0, 40.5 | 20 | 22.4 | 31.9 | 35.1 | 19.7 |
+| Mission retarget | 20.5, 18.0, 20.9, 13.2 | 20 | 14.5 | 27.1 | 28.8 | 5.2 |
+| Path open | 36.3, 22.6, 29.2, 35.9 | 20 | 17.7 | 26.1 | 26.2 | 7.5 |
+| Path retarget | 27.9, 21.5, 27.0, 24.3 | 20 | 14.5 | 28.9 | 29.9 | 6.6 |
+| OPM + Kcalbeloh System open | 20.5 | 5 | 25.4 | — | 28.4 | 9.2 |
+| System retarget | 19.8 | 5 | 16.2 | — | 26.9 | 6.0 |
+
+All four main warm samples met the provisional 50 ms median and 100 ms p95 targets. Historical prototype median/p95 values were Mission 54.9/89.4 and 33.6/50.0, Signals 48.9/66.2 and 51.0/79.8. Those are context only. The dense pack used the System projection with 11 exposed map bodies and a Neidon → Jool pair. One context is a spot check. The maximum measured warm frame gap was 33.2 ms. Map, window and document listener counts by event type stayed stable from the first dismissal through the sixth in every series. No lingering panels, console errors, external requests or plotted curve rewrites were observed. This checks visible output and listener counts, not every internal operation or heap retention.
+
+### Closed-panel controls
+
+Four separate contexts per host per build. Compare a 12-event wheel zoom and a 90 × 35 px drag over 30 input steps on blank space. Require a changed camera. Mission transfers pointer capture off the SVG after the first two moves, so the frame loop continues independently. Frame gaps include layout and headless browser scheduling.
+
+| Gesture | Baseline frames, median / p95 / max ms | Candidate frames, median / p95 / max ms |
+| --- | --- | --- |
+| Mission zoom | 105, 16.6 / 26.9 / 76.9 | 100, 16.7 / 20.2 / 32.0 |
+| Mission pan | 148, 16.6 / 21.2 / 24.0 | 127, 16.6 / 18.2 / 35.1 |
+| Path zoom | 98, 16.7 / 21.6 / 27.2 | 96, 16.4 / 18.2 / 22.6 |
+| Path pan | 162, 16.6 / 20.3 / 29.6 | 127, 16.6 / 17.8 / 22.2 |
+
+| Signals, four observations in ms | Baseline | Candidate |
+| --- | --- | --- |
+| Navigation to visible map | 1236, 1762, 1186, 1550 | 1220, 1228, 1108, 1106 |
+| Navigation to sampled direct curve | 1526, 2073, 1767, 1957 | 1575, 1531, 1383, 1310 |
+| 30-day choice to changed relay curve | 424, 337, 263, 207 | 248, 180, 187, 211 |
+
+Medians stayed close to one frame. The worst Mission pan gap grew by 11.1 ms. These are small, sequential local samples with scheduling variation. They do not establish a general speedup or a physical-device frame guarantee.
+
+### Loading and scope
+
+With the same lockfile and Cloudflare build target, local output grew from 173 to 174 files. Vite gzip sizes in decimal kB changed from 273.42 to 273.48 for main, 56.10 to 57.73 for Mission, 8.00 to 9.56 for Signals, 56.41 to 57.00 for InterplanetaryPlanner and 0.52 to 6.08 for the shared FitScreenRounded chunk. The existing main chunk size warning remains. Across the four Mission controls per build the same set of JS resources loaded within each build. It grew from 10 to 11 files, 1,083,138 to 1,102,155 bytes, or 340,346 to 347,804 bytes compressed individually with gzip level 6. No initial Signals, InterplanetaryPlanner or Timeline chunk, prototype modules, sample harness, review images or kRPC code were found.
+
+## Validation and reproduction
+
+### Starting revision
+
+The #138 squash has parent `d487c4624688c17631b7c2dbf9877d8a65f13869`. Both squash and reviewed head `9fb788d94eda0146ab30b4fe57539176e03fbc82` resolve to tree `ac0bd1fd1a6adcd94e2ce0d77dd98a7d1058a6bc`. The two-endpoint diff is empty. The approved #135 record and #136 / #138 regression probes remain in place. Compare the [study cursor](../assets/context-menu-review/cursor/mission-cursor-clean.png) and [study sheet](../assets/context-menu-review/refinement/mission-phone-bplus.png) with the gallery. Mission now groups the trigger with its working camera controls, except on the dense overview, where it sits by the region selector. Signals puts the trigger inside the map. This keeps both maps free of a new permanent toolbar.
+
+### Reproduce locally
+
+Use Node 24 and the locked dependencies. Here the installed tree matched the checkout lockfile. On a fresh checkout use `npm ci`. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` when using a system Chromium. Run each command separately. The production config serves the same local build with Wrangler on loopback. Keep two workers, zero retries and retain-on-failure traces.
+
+```sh
+export VITE_DEPLOY_TARGET=cloudflare
+export WRANGLER_SEND_METRICS=false
+npm run lint
+npm test -- --maxWorkers=1
+npm run build
+npm run test:deployment
+new_specs="e2e/context-mission.spec.ts e2e/context-signals.spec.ts"
+direct="e2e/map-navigation.spec.ts:88 e2e/map-navigation.spec.ts:250 e2e/multi-stop.spec.ts:194 e2e/signals-workspace.spec.ts:26 e2e/signals-workspace.spec.ts:352 e2e/orbital-relays.spec.ts:72 e2e/body-hosts.spec.ts:250 e2e/body-library.spec.ts:55 e2e/header-links.spec.ts:96 e2e/header-links.spec.ts:133 e2e/commnet-route.spec.ts:35 e2e/working-plan.spec.ts:207"
+more="e2e/orbital-relays.spec.ts:15 e2e/body-hosts.spec.ts:137 e2e/signals-workspace.spec.ts:387 e2e/portrait-maps.spec.ts:11 e2e/timeline-chart.spec.ts"
+npm exec --no-install -- playwright test --config=playwright.production.config.ts $new_specs --workers=2 --retries=0
+npm exec --no-install -- playwright test --config=playwright.production.config.ts $new_specs -g 'rapid Mission|rapid System' --repeat-each=5 --workers=2 --retries=0
+npm exec --no-install -- playwright test --config=playwright.production.config.ts $direct $more --workers=2 --retries=0
+npm run test:e2e -- $new_specs $direct --workers=2 --retries=0
+git diff --check
+```
+
+[Mission tests](../../e2e/context-mission.spec.ts) verify precise targets, arm and cancel, actual placement, keyboard focus, touch, no click-through, late geometry notification versus genuine resize, a held press, history, short landscape, body return, conflicting records and rapid focus transfer. The Stock Duna and repeated-visit tests observe zero working-store puts through cancellation and one after Apply. They compare the full expected mission, selected nodes and independently requested budgets. The store unit test also checks one publication.
+
+[Signals tests](../../e2e/context-signals.spec.ts) check Path and System, relay → Kerbin → Jool, identical working record on Cancel, the inspected relay and UT, overlapping orbital markers, capacity, reversal with asymmetric loadouts, removal by ID, stale replacement, orbit and antenna editors, a singular projection, pan and zoom. OPM + Kcalbeloh and RSS exercise body inspection under the active configuration. New tests use isolated validated plans and ordinary inputs. One deliberately held observer and one singular projection are test-local simulations.
+
+### Development findings before final validation
+
+- The first Mission type check exposed a name collision. The first portrait fit selection passed 77/79. Reserving extra controls in the dense overview regressed two fits. Keeping its three-control footprint and moving Actions to the region selector restored 82/82 in the expanded selection. Hooks lint caught a dependency and render-time ref usage. The host now supplies operations when resolving commands.
+- The initial Mission development subset passed 10/10. The early Signals subset passed 1/14. Ten cases attempted to compute the accessible name of a launcher hidden by the open modal. Three cold starts missed the map readiness assertion. The tests now verify the dialog name and underlying launcher label while open, verify accessible launcher focus after dismissal where appropriate and establish shell readiness before waiting for the map. The first integrated production subset passed 30/30.
+- The next production selection passed 7/10. Two assertions expected a redundant body discriminator absent from the saved plan format. The other failure revealed the mobile Setup section retained focus on Change antenna. Correcting the expected record and continuing that specific handoff to the combobox yielded 10/10.
+- The first capture run (11/11) exposed a clipped fourth Mission control in short landscape on inspection. Both new reachability assertions then caught undersized grid rows (0/2). The scoped layout correction passed 2/2 in development and both cases in the final production set. The final visual run passed 12/12. These local capture scripts are separate from the collected browser catalogue.
+
+### First runs on the tested implementation
+
+| Selection | Desktop | Pixel 7 emulation | Wall time |
+| --- | ---: | ---: | ---: |
+| Production, new cases | 23/23 | 23/23 | 2m 53s |
+| Production, rapid retargeting repeated five times per host | 10/10 | 10/10 | 1m 27s |
+| Production, existing controls | 33/33 | 33/33 | 5m 32s |
+| Development, new cases | 23/23 | 23/23 | Combined below |
+| Development, existing controls | 11/13 | 11/13 | 9m 15s including new cases |
+
+The existing production controls include the entire unchanged Timeline chart file (14 per project), #136 scroll and breakpoint probes, #138 focus transfer to Zoom in and Mun, CommNet history, competing working copies, Mission gestures, keyboard and stops, three portrait systems, Signals camera, wheel, mixed systems, relay placement and editing, and both Mission and Signals body return. The development selection uses the direct controls listed in the reproduction steps. No full four-shard run was attempted here.
+
+The CPU controller reported throttling during 1,681/1,729 periods on the new production tests, 811/874 during rapid repetitions, 3,214/3,319 on production controls and 5,488/5,546 on the combined development run. Those counts describe scheduling pressure. They cannot establish why a specific assertion failed.
+
+- Full Vitest passed **2,153/2,153** in 104 files in 66.29 s with one worker. This includes 20 additional tests for placement, revision identity, review paths, stop occurrences and relay actions. Focused new units also passed 20/20.
+- ESLint, strict `tsc -b` plus Vite production build, and the local deployment tests (61 Node, 25 Python) passed. No changes to CI, dependency versions, trace policy, retries or timeout budgets.
+- Development CommNet timed out on the final reopen in both projects. The 5,120 m/s assertions at lines 49, 65 and 74 had passed. The third assertion began at 28.1 and 28.4 s, nearly exhausting the 30 s limit. The complete production journeys including final focus restoration took 14.6 and 18.2 s.
+- In both development multi-stop cases, the 6,210 m/s total and endpoint checks passed. The browser error assertion caught Emotion's server-rendering warning for the existing Mission `:first-child` style. No warning suppression was added.
+
+### Matched development follow-up
+
+After the first run, isolate the two failing controls together. Run `npm run test:e2e -- e2e/commnet-route.spec.ts:35 e2e/multi-stop.spec.ts:194 --workers=2 --retries=0` first on clean development, then on the implementation. Same engine, lock, projects, assertions, tracing and limits.
+
+| Development control | Base desktop / mobile | Candidate desktop / mobile |
+| --- | --- | --- |
+| CommNet route and history | Timeout / pass 26.9 s | Pass 29.5 s / pass 26.7 s |
+| Multi-stop pick and cancel | Console warning / same warning | Console warning / same warning |
+
+The focus and route assertions held. The late CommNet timeout is a timing risk also seen on the base, with only 0.5 s of headroom on one focused pass. The different control selection changes contention. This does not erase the first failures or prove a unique hardware cause. The console failure reproduces on both revisions in both projects. The affected style predates these shortcuts. Leave its cleanup separate. No new reproducible application regression emerged from this comparison.
+
+### Inventory and limits
+
+The initial clean build archive lacked test-only campaign examples and then the deployment route fixture. Restoring those files directly from the base allowed a complete `playwright test --config=playwright.production.config.ts --list --reporter=json` comparison without changing either build. By file, title path and project, the 72 base files had 776 scenarios and 1,552 executions. All remain. The two new files add 12 Mission and 11 Signals scenarios per project for 799 scenarios and 1,598 executions. No test count reduction, changed expectations in existing tests or shard policy changes.
+
+Local Firefox and WebKit launches were attempted. The Playwright Firefox 1572 and WebKit 2388 executables were missing. Firefox's reserved Shift+right-click, physical phones and safe areas, real software keyboards, assistive technology and non-Chromium rendering still need independent verification. Browser evidence here is Chromium desktop and touch emulation with synthetic plans. Unsupported markers, manual synthetic endpoints, unavailable projections and other workspaces keep their existing controls. The 18D rollout ends at standalone Signals. No hosted results were consulted.
