@@ -24,6 +24,14 @@ export type MissionRouteResult =
     returnLegIndex: null
   })
 
+/** The itinerary and Timeline follow execution order, including empty stages. */
+export function itineraryDirections(route: Extract<MissionRouteResult, { status: 'success' }>) {
+  return [
+    ...(route.outbound ? [{ label: 'Outbound' as const, trip: route.outbound, stages: route.outboundStages }] : []),
+    ...(route.returnRoute ? [{ label: 'Return' as const, trip: route.returnRoute, stages: route.returnStages }] : []),
+  ]
+}
+
 /** Slice by maneuver boundaries, keeping an independent cumulative breakdown. */
 function sliceRoute(route: SuccessfulRoute, startIndex: number, endIndex: number): SuccessfulRoute {
   let totalDeltaV = 0

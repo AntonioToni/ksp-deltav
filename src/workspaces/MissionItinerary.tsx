@@ -9,7 +9,7 @@ import { surfaces } from '../theme'
 import type { CelestialBody, RouteNode } from '../types/planner'
 import type { DeltaVBudget } from '../utils/budget'
 import type { ManeuverBasis } from '../utils/estimateBasis'
-import type { MissionRouteResult } from '../utils/mission'
+import { itineraryDirections, type MissionRouteResult } from '../utils/mission'
 
 interface Props {
   route: Extract<MissionRouteResult, { status: 'success' }>
@@ -52,10 +52,7 @@ export function MissionItineraryToolbar({ route, basisByEdge, onJump, onSources 
 
 export default function MissionItinerary({ route, budget, packId, nodes, bodies, basisByEdge, adjustments, appliedAerobraking, referenceText }: Props) {
   const id = useId()
-  const directions = [
-    ...(route.outbound ? [{ label: 'Outbound', trip: route.outbound, stages: route.outboundStages }] : []),
-    ...(route.returnRoute ? [{ label: 'Return', trip: route.returnRoute, stages: route.returnStages }] : []),
-  ]
+  const directions = itineraryDirections(route)
   const checkpoint = (node: RouteNode | undefined, visit: number) => {
     const body = node && bodies.get(node.bodyId)
     return <Box aria-hidden="true" data-checkpoint={node?.id} data-visit-position={visit} sx={{
