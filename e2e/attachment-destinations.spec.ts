@@ -80,7 +80,13 @@ test('long, identical campaigns and zero-event missions keep separate choices an
   await expect(missions).toHaveText([/^1 .*0 events/, /^2 .*0 events/])
   await expect(form.locator('.ap-path')).toContainText(name)
   await expect(form.locator('.ap-path')).toContainText(title)
-  await expect(form).toContainText(/Campaign [12] · Mission 2 of 2/)
+  // The seeded Red Horizon campaign may sort before, between or after the
+  // two twins. Derive the displayed ordinal from the exact selected identity.
+  const campaign = form.getByLabel('Campaign', { exact: true })
+  await expect(campaign).toHaveValue(second.campaign.id)
+  const ordinal = await campaign.evaluate((select: HTMLSelectElement) => select.selectedIndex)
+  expect(ordinal).toBeGreaterThan(0)
+  await expect(form.locator('.ap-path')).toContainText(`Campaign ${ordinal} · Mission 2 of 2`)
   expect(await form.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
   await confirm(page).click()
   await button(page, 'View in Timeline').click()
