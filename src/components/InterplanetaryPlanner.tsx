@@ -61,6 +61,8 @@ import { boundOrbitalSeparation, hierarchySweepOrbits } from '../utils/hierarchi
 import SignalPathSimulation, { SignalPathChart, SignalPathCurrent } from './SignalPathSimulation'
 import type SignalsLayout from './signals/SignalsLayout'
 import type { SignalsView } from './signals/SignalsLayout'
+import type { ActionHost, Command } from './contextActions/model'
+import type { signalActions } from './signals/signalActions'
 import type SignalOrbitMap from './signals/SignalOrbitMap'
 import SignalInspectionBar from './signals/SignalInspectionBar'
 import { signalDateWindow, type SignalWindowPreset } from './signals/signalDateWindow'
@@ -79,7 +81,7 @@ interface InterplanetaryPlannerProps {
   onOpenAdvanced: () => void
   system: PlanetarySystem
   initialBodyId: string | null
-  workspace?: { compact: boolean; Layout: typeof SignalsLayout; Map: typeof SignalOrbitMap; modeControl: ReactNode }
+  workspace?: { actions?: typeof signalActions; body: (id: string) => Command; compact: boolean; Layout: typeof SignalsLayout; Map: typeof SignalOrbitMap; modeControl: ReactNode }
 }
 
 type Endpoint = 'a' | 'b' | number
@@ -620,11 +622,12 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
   const bestPathMode = hasRelays && pathMode === 'best'
   const alignmentLabel = !hasRelays && receivingEndpoint === 'a' ? 'transmitter minus receiver projected longitude' : 'receiver minus transmitter projected longitude'
 
-  function addRelay() {
+  function addRelay(explicitBody?: string) {
     if (relays.length >= MAX_SIGNAL_RELAYS) return
     const parent = bodies.find(body => body.id === senderId)?.parentBodyId
     const unused = candidates.filter(body => !pathIds.includes(body.id))
-    const body = unused.find(body => body.parentBodyId === parent && ['stock:duna', 'rss:mars'].includes(body.id))
+    const body = explicitBody !== undefined ? unused.find(candidate => candidate.id === explicitBody)
+      : unused.find(body => body.parentBodyId === parent && ['stock:duna', 'rss:mars'].includes(body.id))
       ?? unused.find(body => body.parentBodyId === parent) ?? unused[0] ?? candidates.find(body => body.id !== receiverId)
     if (!body) return
     const used = new Set(relays.map(relay => relay.id))
@@ -717,7 +720,7 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
   }
 
   const slots = MAX_SIGNAL_RELAYS - relays.length
-  const addRelayButton = <Button size="small" startIcon={<AddRounded />} onClick={addRelay}
+  const addRelayButton = <Button size="small" startIcon={<AddRounded />} onClick={() => addRelay()}
     disabled={slots <= 0 || candidates.length === 0} sx={signalAction}>{workspace ? 'Add body relay' : 'Add relay'}</Button>
   const addRelayControls = workspace ? slots > 0 && <Stack direction="row" role="group" aria-label="Add relay"
     sx={{ gap: .5, flexWrap: 'wrap' }}>
@@ -1124,6 +1127,53 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
     const placementProblem = !region || 'error' in region ? region?.error ?? 'No supported stellar region for this path.'
       : datedWorkspace && (!scene || !regionOrigin) ? 'Use a valid inspection date and complete the communication inputs.'
         : undefined
+    const resolveActions = workspace.actions
+    const actions: ActionHost | undefined = scene && reference && resolveActions ? {
+      revision: [signals, configuration.draft, pack, inspectionKey, selectedUT, selectedPhase, alignment, mode, view,
+        nodeSelection, hopSelection, editingPlacement, editingSpacing, orbitTransition, scene.frame],
+      valid: () => store.getSession() === planSession && store.getState().signals === signals &&
+        store.getState().radio === configuration.draft,
+      resolve: key => resolveActions({
+        signals, chain, name: nameFor, distance, body: workspace.body, canReverse, placementProblem,
+        pending: editingPlacement || editingSpacing || orbitTransition ? 'Finish or cancel the current preview first.'
+          : planningError ?? (firstMissing || receiverNeedsRelay ? 'Resolve antenna settings in Setup.' : undefined),
+        eligible: id => candidates.some(body => body.id === id),
+        antenna: slot => {
+          const choice = slot === undefined ? defaultLoadout.selection : draftFor(slot).selection
+          return choice === 'array' ? 'Antenna array' : choice === 'custom' ? 'Custom antenna' :
+            allAntennas.find(antenna => antenna.id === choice)?.name ?? choice
+        },
+        validate: ids => {
+          if (!hasPlacedRelays) return
+          const next = relayRegion(catalog.bodies, ids)
+          if ('error' in next) return next.error
+          if ([...placed.values()].some(({ orbit }) => orbit.systemId !== pack.id || orbit.parentId !== next.parent.id ||
+              orbit.radiusM > next.outerRadiusM)) return 'Outside the placed relay’s stellar frame.'
+        },
+        reverse: hasRelays ? reversePath : reverseLink, change: changeBody, add: addRelay, remove: removeRelay,
+        inspect: id => {
+          setNodeSelection('relay:' + id)
+          setHopSelection(null)
+        },
+        edit: id => {
+          setNodeSelection('relay:' + id)
+          setHopSelection(null)
+          beginPlacement(id)
+        },
+        configure: id => {
+          setView('setup')
+          setRelayEditor({ id, session: planSession })
+          const origin = document.activeElement
+          requestAnimationFrame(() => {
+            const focused = document.activeElement
+            if (store.getSession() !== planSession || store.getState().signals !== signals ||
+              (focused && focused !== origin && focused !== document.body && !focused.matches('[data-action-key],[data-map-actions]'))) return
+            const control = document.getElementById('signal-relay-editor-' + id)?.querySelector<HTMLElement>('[role="combobox"]')
+            control?.focus()
+          })
+        },
+      }, key),
+    } : undefined
     const focusedRelay = relays.find(row => row.kind === 'orbit' && 'relay:' + row.id === selectedNode)
     const referenceRelay = focusedRelay ?? relays.toSorted((a, b) => a.id - b.id)
       .find(row => row.kind === 'orbit' && compatibleRelayGroup(relays, row.id).length >= 2)
@@ -1305,7 +1355,7 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
             if (editingSpacing) closeSpacing(); else finishPlacement()
           }
         }}>
-          <OrbitMap scene={scene} unavailable={unavailable} selection={selectedNode} onSelect={selectNode}
+          <OrbitMap actions={actions} scene={scene} unavailable={unavailable} selection={selectedNode} onSelect={selectNode}
             scopeHop={hopScope} directSelected={hopSelection === 'direct'} onHop={selectHop} network={!!network} phaseMotion={phaseMotion} placement={placementProps} />
           {!manualLink && <>
             {interval ? <>

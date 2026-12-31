@@ -1,3 +1,5 @@
+import MapActions from '../contextActions/MapActions'
+import type { ActionHost } from '../contextActions/model'
 import { pathPercent, pathRate } from '../../utils/formatPathMetrics'
 import { useId, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { Box, IconButton, Stack, ToggleButton, ToggleButtonGroup, Typography, useMediaQuery } from '@mui/material'
@@ -52,6 +54,7 @@ function framing(points: readonly Point[]) {
 }
 
 export interface SignalOrbitMapProps {
+  actions?: ActionHost
   scene: SignalOrbitScene | undefined
   unavailable: string
   selection: string | null
@@ -74,7 +77,7 @@ export interface SignalOrbitMapProps {
   phaseMotion?: { bodyId: string; samples: readonly { point: Vector3; value: number }[]; inspect: (value: number) => void }
 }
 
-export default function SignalOrbitMap({ scene, unavailable, selection, onSelect, scopeHop, directSelected, onHop, phaseMotion, placement, network }: SignalOrbitMapProps) {
+export default function SignalOrbitMap({ actions, scene, unavailable, selection, onSelect, scopeHop, directSelected, onHop, phaseMotion, placement, network }: SignalOrbitMapProps) {
   const narrow = useMediaQuery('(max-width: 599px)')
   const short = useMediaQuery('(max-height: 500px)')
   const [dimensions, resize] = useState({ width: 720, height: 400 })
@@ -257,6 +260,7 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
     const point = scene?.positions[id]
     return point && !chainIds.has(id) ? [{ id, node: undefined, key: id, point }] : []
   })]
+  const current = markers.find(marker => selection ? marker.key === selection : marker.id === inspectedBody)
   const priority = ({ id, key, node }: typeof markers[number]) => node?.role === 'transmitter' ? 0
     : node?.role === 'receiver' ? 1 : node && (key === selection || activeNodes.has(key)) ? 2
       : blockers.has(id) || id === scene?.centerId || inspectedBody === id ? 3 : 4
@@ -311,6 +315,12 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
     </Stack>
     {scene ? <>
       <Box sx={{ position: 'relative', bgcolor: '#0a1221' }}>
+        {actions && <Box sx={{ position: 'absolute', top: 6, left: 6, zIndex: 1 }}>
+          <MapActions svg={svg} host={{ ...actions,
+            selected: current && { key: current.key, label: current.node?.label ?? name(current.id) },
+            revision: [...actions.revision, scope, allLinks, camera, inspectedBody, width, height],
+          }} />
+        </Box>}
         <Box component="svg" ref={svg} role="group" aria-label="Top-down orbital map" tabIndex={0}
           data-testid="signal-orbit-map" data-scope={scope} data-camera={JSON.stringify({ ...camera, center: bounds })}
           viewBox={`0 0 ${width} ${height}`} onPointerDown={pointerDown} onPointerMove={pointerMove}
@@ -368,7 +378,7 @@ export default function SignalOrbitMap({ scene, unavailable, selection, onSelect
               label && celestialBodyImage(scene.packId, id)
             const select = () => { if (node) onSelect(node.id); setInspectedBody(id) }
             return <g key={key} role="button" tabIndex={0} aria-label={node?.role === 'relay' ? `Inspect relay ${chain.indexOf(node)} · ${node.label}` : `Inspect ${name(id)}`}
-              aria-pressed={selected} data-signal-map-body={id} data-chain-node={node?.id} data-x-m={point.x} data-y-m={point.y} data-z-m={point.z}
+              aria-pressed={selected} data-action-key={actions ? key : undefined} data-signal-map-body={id} data-chain-node={node?.id} data-x-m={point.x} data-y-m={point.y} data-z-m={point.z}
               onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select() } }}
               style={{ cursor: phaseMotion?.bodyId === id ? 'ew-resize' : 'pointer' }}>
               <circle cx={at.x} cy={at.y} r={13} fill="transparent" />

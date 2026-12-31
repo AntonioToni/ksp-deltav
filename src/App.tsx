@@ -265,7 +265,7 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
         {notice}
         <WorkspaceBoundary key={route === 'timeline' ? 'timeline' : pack.id}>
           {route === 'network' && !deferred && <Network {...workspace} />}
-          {route === 'signals' && !deferred && <Signals {...workspace} />}
+          {route === 'signals' && !deferred && <Signals {...workspace} actionsAvailable={!notice} />}
           {route === 'bodies' && <Bodies pack={pack} store={store} />}
           {route === 'timeline' && !deferred && <Timeline pack={pack} availablePacks={availablePacks} suffix={suffix} />}
           {!route && <Typography sx={{ p: 2 }}>Workspace not found.</Typography>}
