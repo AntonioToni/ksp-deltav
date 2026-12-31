@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { Box, Button, Modal } from '@mui/material'
+import { Box, Button, Modal, Popper } from '@mui/material'
 import MoreHoriz from '@mui/icons-material/MoreHoriz'
 import CloseRounded from '@mui/icons-material/CloseRounded'
 import { surfaces } from '../../theme'
@@ -35,7 +35,7 @@ function ordinary(event: MouseEvent | KeyboardEvent) {
 
 function visible(el: Element | null): el is HTMLElement | SVGElement {
   return !!el?.isConnected && !el.closest('[hidden],[inert],[aria-hidden="true"]') &&
-    !!el.getClientRects().length && getComputedStyle(el).visibility === 'visible'
+    !!el.getBoundingClientRect().width && getComputedStyle(el).visibility === 'visible'
 }
 
 function restore(origin: Element, fallback: HTMLButtonElement | null, map: SVGSVGElement | null) {
@@ -68,10 +68,10 @@ interface Press {
 interface Props {
   svg: RefObject<SVGSVGElement | null>
   host: ActionHost
-  compactLabel?: boolean
+  touch: boolean
 }
 
-export default function MapActions({ svg, host, compactLabel }: Props) {
+export default function MapActions({ svg, host, touch }: Props) {
   const button = useRef<HTMLButtonElement>(null)
   const layer = useRef<HTMLDivElement>(null)
   const [invocation, setInvocation] = useState<Invocation>()
@@ -342,8 +342,9 @@ export default function MapActions({ svg, host, compactLabel }: Props) {
   const label = armed ? 'Cancel picking a target' : invocation ? 'Actions for ' + invocation.page.title :
     host.selected ? 'Actions for ' + host.selected.label : 'Actions · Choose a target'
   return <>
-    <Button ref={button} data-map-actions="" data-picking={armed || undefined} size="small" aria-label={label} title={label}
+    <Button ref={button} data-map-actions="" data-keyboard-actions={!touch || undefined} data-picking={armed || undefined} size="small" aria-label={label} title={label}
       aria-haspopup="dialog" aria-expanded={!!invocation} aria-pressed={armed}
+      aria-description={armed ? 'Pick a map marker or press Escape to cancel.' : 'Open map actions or choose a target.'}
       onClick={event => {
         if (armed) {
           cancelPress()
@@ -355,11 +356,24 @@ export default function MapActions({ svg, host, compactLabel }: Props) {
         if (map && marker && open(map, [marker], event.currentTarget.getBoundingClientRect(), event.currentTarget)) return
         setPicking(host.revision)
       }}
-      sx={{ minWidth: 44, minHeight: 44, gap: .5, px: compactLabel ? .5 : 1, whiteSpace: 'nowrap',
-        bgcolor: armed ? surfaces.selected : surfaces.control, color: armed ? 'primary.light' : 'text.primary' }}>
+      sx={{ minWidth: 44, width: 44, height: 44, p: 0,
+        bgcolor: armed ? surfaces.selected : surfaces.control, color: armed ? 'primary.light' : 'text.primary',
+        '&:focus-visible': { outline: '2px solid ' + surfaces.focus, outlineOffset: -2 },
+        ...(!touch && {
+          position: 'absolute', zIndex: 2,
+          '&:not(:focus):not([data-picking])': {
+            width: 0, minWidth: 0, height: 0, overflow: 'hidden', pointerEvents: 'none',
+          },
+        }),
+      }}>
       {armed ? <CloseRounded fontSize="small" /> : <MoreHoriz fontSize="small" />}
-      {!compactLabel && (armed ? 'Pick target' : 'Actions')}
     </Button>
+    {armed && <Popper open anchorEl={() => button.current!} placement="top-end" sx={{ pointerEvents: 'none', zIndex: 2 }}>
+      <Box role="status" sx={{ m: .5, py: .5, px: 1, bgcolor: surfaces.overlay, border: '1px solid',
+        borderColor: 'divider', borderRadius: 1, color: 'text.primary', typography: 'body2' }}>
+        Pick a marker or cancel
+      </Box>
+    </Popper>}
     {invocation && candidate && <Modal open hideBackdrop disableRestoreFocus disableAutoFocus
       onClose={() => dismiss(invocation)}>
       <Box ref={layer} tabIndex={-1}

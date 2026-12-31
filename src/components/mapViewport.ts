@@ -25,11 +25,11 @@ export function mapViewportFit(layout: MapLayout, wideLayout: MapLayout, viewpor
   const height = viewport.height - 2 * inset
   // The border adds two pixels. A map with a separate overview launcher
   // has just the three navigation controls inside the viewport.
-  const length = 3 * buttonSize + 2
+  const length = 3 * buttonSize + 2 + (actions ? 44 : 0)
   const thickness = actions ? 46 : buttonSize + 2
-  const column = { width: thickness, height: length + (actions ? 44 : 0) }
-  const compact = actions && (height < column.height || width < length + 88)
-  const row = { width: length + (actions ? compact ? 44 : 88 : 0), height: thickness }
+  const column = { width: thickness, height: length }
+  const compact = actions && (height < length || width < length)
+  const row = { width: length, height: thickness }
   const grid = { width: 90, height: 90 }
   const fits = (size: CameraSize) => width >= size.width && height >= size.height
   const headings = layout.presentation === 'overview' && layout.mode === 'portrait'
@@ -40,13 +40,13 @@ export function mapViewportFit(layout: MapLayout, wideLayout: MapLayout, viewpor
   const square = fits(grid) && layout.presentation !== 'overview'
   if (compact && square) {
     const placement = clear(grid, null)
-    if (placement) return { placement, projection: fit, grid: true, compact }
+    if (placement) return { placement, projection: fit, grid: true }
   }
   const corner = clear(row, column)
-  if (corner) return { placement: corner, projection: fit, grid: false, compact }
+  if (corner) return { placement: corner, projection: fit, grid: false }
   if (!compact && square) {
     const placement = clear(grid, null)
-    if (placement) return { placement, projection: fit, grid: true, compact }
+    if (placement) return { placement, projection: fit, grid: true }
   }
 
   // Compare actual feasible footprints, independently of camera position.
@@ -64,13 +64,13 @@ export function mapViewportFit(layout: MapLayout, wideLayout: MapLayout, viewpor
       const right = side ? candidate.size.width + inset + 6 : 0
       const projection = cameraProjection(layout, viewport, maximum, bottom, right)
       if (projection.scale > 0 && (!best || projection.scale > best.projection.scale)) {
-        best = { projection, placement: { corner: 'bottom-right', vertical: candidate.vertical }, grid: candidate.grid, compact }
+        best = { projection, placement: { corner: 'bottom-right', vertical: candidate.vertical }, grid: candidate.grid }
       }
     }
   }
   // With less than one toolbar's worth of room keep a natural fit and
   // scroll the controls internally instead of exhausting the canvas.
-  return best ?? { projection: fit, placement: null, grid: false, compact }
+  return best ?? { projection: fit, placement: null, grid: false }
 }
 
 // Keep a sparse map comfortable on large monitors without shrinking a dense

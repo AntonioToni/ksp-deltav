@@ -1,3 +1,4 @@
+import { useTouchActions } from './contextActions/useTouchActions'
 import MapActions from './contextActions/MapActions'
 import type { ActionHost } from './contextActions/model'
 import { useCallback, useId, useLayoutEffect, useMemo, useState } from 'react'
@@ -226,7 +227,8 @@ export default function DeltaVMap({ actions, pack, mapViewRef, referencePack, re
       : kcalbelohMap ? 'Select destinations to reveal extra transfer connections.'
       : regionId === 'all' ? 'All systems · Choose a system for a closer look.' : 'Routes use the whole map, whichever view you choose.'
   const overviewActions = layout.presentation === 'overview' && regions.length > 0
-  const actionButton = actions && <MapActions svg={svg} compactLabel={overviewActions && mobile}
+  const touch = useTouchActions()
+  const actionButton = actions && <MapActions svg={svg} touch={touch}
     host={{ ...actions, revision: [...actions.revision, regionId, mode] }} />
   const inspected = inspectedId ? visiblePack.nodes.find(node => node.id === inspectedId) : undefined
   const inspectedStops = inspected ? waypointIndexes.get(inspected.id) : undefined
@@ -289,7 +291,7 @@ export default function DeltaVMap({ actions, pack, mapViewRef, referencePack, re
           ]}
         </TextField>
         {isCloseUp && <Button size="small" onClick={() => changeView(kcalbelohSystemViewId)} aria-description="Shows Kcalbeloh, Maelg, Sunorc and Aralc together" sx={{ flexShrink: 0, minWidth: 0, minHeight: { xs: 42, sm: 32 }, px: .75, fontSize: 12, textTransform: 'none', whiteSpace: 'nowrap' }}>System overview</Button>}
-        {overviewActions && actionButton}
+        {touch && overviewActions && actionButton}
         {regionSummary && <Typography role="status" sx={{ flexBasis: { xs: '100%', sm: 'auto' }, fontSize: 12, lineHeight: 1.4, color: 'text.secondary', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
           ...(hasSystemOverview && !isCloseUp && {
             [regionId === 'all' ? phoneStyles : `${phoneStyles} and (orientation: portrait)`]: {
@@ -306,9 +308,8 @@ export default function DeltaVMap({ actions, pack, mapViewRef, referencePack, re
         [phoneStyles]: { '--map-controls-inset': '4px', '--map-button': '44px' },
         '&[data-map-toolbar-position$="-left"] [data-map-controls]': { left: 'var(--map-controls-inset)', right: 'auto' },
         '&[data-map-toolbar-position^="top-"] [data-map-controls]': { top: 'var(--map-controls-inset)', bottom: 'auto' },
-        '&[data-map-toolbar-compact] [data-map-controls] [data-map-actions], &[data-map-toolbar-vertical] [data-map-controls] [data-map-actions]': {
-          width: 44, minWidth: 44, fontSize: 0, gap: 0,
-        },
+        '& > [data-keyboard-actions]': { top: 'var(--map-controls-inset)', left: 'var(--map-controls-inset)' },
+        '&[data-map-toolbar-position$="-left"] > [data-keyboard-actions]': { left: 'auto', right: 'var(--map-controls-inset)' },
         '&[data-map-toolbar-grid] [data-map-controls]': {
           display: 'grid', gridTemplateColumns: '44px 44px', gridAutoRows: '44px',
           '& .MuiIconButton-root': { width: 44, height: 44 },
@@ -323,7 +324,6 @@ export default function DeltaVMap({ actions, pack, mapViewRef, referencePack, re
         border: '1px solid', borderColor: 'divider', borderRadius: 1, alignItems: 'center',
         maxWidth: 'calc(100% - 2 * var(--map-controls-inset))', maxHeight: 'calc(100% - 2 * var(--map-controls-inset))',
         overflow: 'auto', '& > *': { flexShrink: 0 },
-        '& [data-map-actions]': { width: 88, minHeight: 44, fontSize: 13 },
         [phoneStyles]: {
           bgcolor: 'transparent', borderColor: 'transparent',
           '&::before': { content: '""', position: 'absolute', inset: '4px 1px', zIndex: -1, pointerEvents: 'none', bgcolor: surfaces.inset,
@@ -340,8 +340,9 @@ export default function DeltaVMap({ actions, pack, mapViewRef, referencePack, re
             <IconButton aria-label={label} disabled={disabled} onClick={action}><Icon sx={{ fontSize: 18 }} /></IconButton>
           </Box>
         </Tooltip>)}
-        {!overviewActions && actionButton}
+        {touch && !overviewActions && actionButton}
       </Box>
+      {!touch && actionButton}
       <Box
         component="svg" tabIndex={-1}
         ref={svg}

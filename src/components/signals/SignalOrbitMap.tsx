@@ -1,3 +1,4 @@
+import { useTouchActions } from '../contextActions/useTouchActions'
 import MapActions from '../contextActions/MapActions'
 import type { ActionHost } from '../contextActions/model'
 import { pathPercent, pathRate } from '../../utils/formatPathMetrics'
@@ -95,6 +96,7 @@ export default function SignalOrbitMap({ actions, scene, unavailable, selection,
   const pinch = useRef<{ distance: number; zoom: number } | null>(null)
   const prefix = useId()
   const available = !!scene
+  const touch = useTouchActions()
 
   useLayoutEffect(() => {
     const element = svg.current
@@ -316,7 +318,7 @@ export default function SignalOrbitMap({ actions, scene, unavailable, selection,
     {scene ? <>
       <Box sx={{ position: 'relative', bgcolor: '#0a1221' }}>
         {actions && <Box sx={{ position: 'absolute', top: 6, left: 6, zIndex: 1 }}>
-          <MapActions svg={svg} host={{ ...actions,
+          <MapActions svg={svg} touch={touch} host={{ ...actions,
             selected: current && { key: current.key, label: current.node?.label ?? name(current.id) },
             revision: [...actions.revision, scope, allLinks, camera, inspectedBody, width, height],
           }} />

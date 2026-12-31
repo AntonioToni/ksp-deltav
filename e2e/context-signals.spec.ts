@@ -1,3 +1,4 @@
+import { activateLauncher, expectMapLauncher } from './helpers/mapActions'
 import { inspectAt } from './helpers/contextBody'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { opmKcalbelohPack } from '../src/data/kcalbeloh'
@@ -47,7 +48,7 @@ async function restore(page: Page, phases = [-90], pack = stockPack) {
   await expect(map(page)).toHaveAttribute('data-scope', 'path')
   await expect(node(page, 'a')).toHaveAttribute('data-signal-map-body', signals.aId)
   await expect(page.getByTestId('signal-inspection')).toHaveAttribute('data-parameter', '0')
-  await expect(trigger(page)).toBeVisible()
+  await expectMapLauncher(trigger(page), !!test.info().project.use.hasTouch)
   return seed
 }
 
@@ -263,7 +264,7 @@ test('applies exactly the chosen System body before the receiver and preserves o
   await system(page)
   const relay = node(page, 'relay:1')
   await relay.press('Enter')
-  await trigger(page).click()
+  await activateLauncher(trigger(page), !!test.info().project.use.hasTouch)
   await subject(page, 'Orbital relay 1', 'relay:1')
   await command(page, 'Choose another target').click()
   await expect(trigger(page)).toHaveAttribute('aria-pressed', 'true')
@@ -344,7 +345,7 @@ for (const scope of ['Path', 'System']) {
     const launcher = trigger(page)
     const { x, y } = await exposed(target)
     for (const key of ['Escape', 'Shift']) {
-      await launcher.click()
+      await activateLauncher(launcher, !!test.info().project.use.hasTouch)
       await command(page, 'Choose another target').click()
       await expect(launcher).toHaveAttribute('aria-pressed', 'true')
       await page.mouse.move(x, y)
@@ -388,4 +389,26 @@ test('anchors body inspection to Path and System markers without losing the rela
     await expect(map(page)).toHaveAttribute('data-camera', camera!)
     expect(await record(page)).toEqual(seed)
   }
+})
+
+test('a System overlap returns body information to the chosen marker', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const seed = await restore(page)
+  await system(page)
+  const kerbin = node(page, 'a')
+  const eve = map(page).locator('[data-signal-map-body="stock:eve"]')
+  const [a, b] = await Promise.all([kerbin, eve].map(item => item.locator('circle').first().boundingBox()))
+  const x = (a!.x + b!.x) / 2 + 13
+  const y = (a!.y + b!.y) / 2 + 13
+  expect(Math.hypot(a!.x - b!.x, a!.y - b!.y)).toBeLessThan(25)
+  await page.mouse.click(x, y, { button: 'right' })
+  await expect(panel(page)).toHaveAccessibleName('Choose a target')
+  await expect(command(page, 'Kerbin')).toBeVisible()
+  await command(page, 'Eve').click()
+  await subject(page, 'Eve', 'stock:eve')
+  await command(page, 'View body information').click()
+  await expect(page.getByRole('dialog', { name: 'Body information for Eve' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(eve).toBeFocused()
+  expect(await record(page)).toEqual(seed)
 })

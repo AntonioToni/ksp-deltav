@@ -1,3 +1,4 @@
+import { activateLauncher, expectMapLauncher } from './helpers/mapActions'
 import { inspectAt } from './helpers/contextBody'
 import { expect, test, type Page } from '@playwright/test'
 import { stockPack } from '../src/data/stock'
@@ -59,10 +60,10 @@ async function center(page: Page, id: string) {
   })
 }
 
-test('rapid Mission retargeting follows the latest point and keeps primary input outside the panel inert', async ({ page }) => {
+test('rapid Mission retargeting follows the latest point and keeps primary input outside the panel inert', async ({ page, hasTouch }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto('./?case=context')
-  await expect(picker(page)).toBeVisible()
+  await expectMapLauncher(picker(page), hasTouch)
   await page.evaluate(() => document.fonts.ready)
   const url = page.url()
   const camera = await map(page).getAttribute('viewBox')
@@ -108,11 +109,14 @@ test('phone picker, Tab and keyboard invocation leave the next primary selection
   await page.goto('./')
   const activate = hasTouch ? 'tap' : 'click'
   const trigger = picker(page)
+  await expectMapLauncher(trigger, hasTouch)
   await trigger.press('Enter')
+  await expect(trigger).toHaveAccessibleName('Cancel picking a target')
+  await expect(page.getByRole('status').filter({ hasText: 'Pick a marker' })).toBeVisible()
   await expect(trigger).toHaveAttribute('aria-pressed', 'true')
   await page.keyboard.press('Escape')
   await expect(trigger).toHaveAttribute('aria-pressed', 'false')
-  await trigger[activate]()
+  await activateLauncher(trigger, hasTouch)
   await expect(trigger).toHaveAttribute('aria-pressed', 'true')
   const point = node(page, duna)
   await point[activate]()
@@ -233,10 +237,10 @@ test('returns from Duna reference details to the same camera and repeated-visit 
   expect((await working(page))?.draft.inputs).toEqual({ mission })
 })
 
-test('rejects a held pick through reflow and distinguishes delayed delivery from a real resize', async ({ page }) => {
+test('rejects a held pick through reflow and distinguishes delayed delivery from a real resize', async ({ page, hasTouch }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto('./')
-  await picker(page).click()
+  await activateLauncher(picker(page), hasTouch)
   await expect(picker(page)).toHaveAttribute('aria-pressed', 'true')
   const { x, y } = await center(page, duna)
   await page.mouse.move(x, y)
@@ -345,15 +349,21 @@ test('applies an explicit destination without consuming the primary origin pick'
   })
 })
 
-test('keeps short landscape controls reachable, scrolls the sheet locally and cancels a returning drag', async ({ page }) => {
+test('keeps short landscape controls reachable, scrolls the sheet locally and cancels a returning drag', async ({ page, hasTouch }) => {
   await page.setViewportSize({ width: 667, height: 375 })
   await page.goto('./')
   const trigger = picker(page)
+  await expectMapLauncher(trigger, hasTouch)
+  if (!hasTouch) {
+    await page.getByRole('button', { name: 'Fit map to view' }).focus()
+    await page.keyboard.press('Tab')
+    await expect(trigger).toBeFocused()
+  }
   await expect(trigger).toBeInViewport({ ratio: 1 })
   const triggerBox = (await trigger.boundingBox())!
   const viewport = (await map(page).boundingBox())!
   expect(triggerBox.y + triggerBox.height).toBeLessThanOrEqual(viewport.y + viewport.height)
-  await trigger.click()
+  await activateLauncher(trigger, hasTouch)
   const { x, y } = await center(page, duna)
   await page.mouse.move(x, y)
   await page.mouse.down()
@@ -376,12 +386,12 @@ test('keeps short landscape controls reachable, scrolls the sheet locally and ca
   expect(await working(page)).toBeUndefined()
 })
 
-test('Back leaves an uncommitted review without inserting a history step or replaying it on Forward', async ({ page }) => {
+test('Back leaves an uncommitted review without inserting a history step or replaying it on Forward', async ({ page, hasTouch }) => {
   await page.goto('/bodies')
   const library = page.getByRole('region', { name: 'Body library' })
   await expect(library).toBeVisible()
   await page.getByRole('navigation', { name: 'Workspaces' }).getByRole('link', { name: 'Mission', exact: true }).click()
-  await expect(picker(page)).toBeVisible()
+  await expectMapLauncher(picker(page), hasTouch)
   const url = page.url()
   const count = await page.evaluate(() => history.length)
   await node(page, mun).press('Shift+F10')
@@ -393,17 +403,17 @@ test('Back leaves an uncommitted review without inserting a history step or repl
   await expect(panel(page)).toHaveCount(0)
   await page.goForward()
   await expect(page).toHaveURL(url)
-  await expect(picker(page)).toBeVisible()
+  await expectMapLauncher(picker(page), hasTouch)
   await expect(panel(page)).toHaveCount(0)
   expect(await working(page)).toBeUndefined()
 })
 
 for (const interruption of ['Escape', 'Shift']) {
-  test('held Mission picker consumes the click after ' + interruption, async ({ page }) => {
+  test('held Mission picker consumes the click after ' + interruption, async ({ page, hasTouch }) => {
     await page.setViewportSize({ width: 1280, height: 720 })
     await page.goto('./')
     const trigger = picker(page)
-    await trigger.click()
+    await activateLauncher(trigger, hasTouch)
     await expect(trigger).toHaveAttribute('aria-pressed', 'true')
     expect(await working(page)).toBeUndefined()
     const writes = await watchWrites(page)
@@ -436,13 +446,13 @@ for (const interruption of ['Escape', 'Shift']) {
   })
 }
 
-test('held Mission picker leaves authored visits intact and can pick immediately after a drag', async ({ page }) => {
+test('held Mission picker leaves authored visits intact and can pick immediately after a drag', async ({ page, hasTouch }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await restored(page)
   const before = await working(page)
   const writes = await watchWrites(page)
   const { x, y } = await center(page, mun)
-  await picker(page).click()
+  await activateLauncher(picker(page), hasTouch)
   await page.mouse.move(x, y)
   await page.mouse.down()
   await page.keyboard.press('Escape')
@@ -456,7 +466,7 @@ test('held Mission picker leaves authored visits intact and can pick immediately
   await page.mouse.move(x + 24, y + 12, { steps: 4 })
   await expect(page.locator('[data-map-viewport]')).toHaveAttribute('data-map-dragging', 'true')
   await page.mouse.up()
-  await picker(page).click()
+  await activateLauncher(picker(page), hasTouch)
   await expect(picker(page)).toHaveAttribute('aria-pressed', 'true')
   await node(page, mun).click()
   await expect(panel(page)).toHaveAccessibleName('Mun low orbit')
@@ -470,7 +480,7 @@ test('held Mission picker leaves authored visits intact and can pick immediately
 test('interrupted map contact cancels picking and leaves the next tap or click usable', async ({ page, hasTouch }) => {
   await page.goto('./')
   const trigger = picker(page)
-  await expect(trigger).toBeVisible()
+  await expectMapLauncher(trigger, hasTouch)
   const writes = await watchWrites(page)
   const { x, y } = await center(page, mun)
   if (hasTouch) {
@@ -487,7 +497,7 @@ test('interrupted map contact cancels picking and leaves the next tap or click u
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     await cdp.detach()
   } else {
-    await trigger.click()
+    await activateLauncher(trigger, hasTouch)
     // Lose real capture while the button is still down, within the drag threshold.
     await map(page).evaluate(svg => svg.addEventListener('gotpointercapture', event => {
       svg.releasePointerCapture((event as PointerEvent).pointerId)
@@ -535,4 +545,47 @@ test('anchors body inspection to the last Mission point and restores it through 
   expect(page.url()).toBe(url)
   expect(await working(page)).toBeUndefined()
   expect(await writes()).toBe(0)
+})
+
+test('keeps the flipped body card near the edge through resize and restores the map if its marker disappears', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('./')
+  const id = 'stock:eeloo:surface'
+  await expect(node(page, id)).toBeVisible()
+  const point = await center(page, id)
+  expect(point.x).toBeGreaterThan(960)
+  await page.mouse.click(point.x, point.y, { button: 'right' })
+  const card = await inspectAt(page, 'Eeloo', point)
+  await page.setViewportSize({ width: 568, height: 320 })
+  await expect(card).toBeInViewport({ ratio: 1 })
+  await expect(card.getByRole('button', { name: 'Close', exact: true })).toBeInViewport()
+  // Simulate the original marker disappearing while the summary is open.
+  await node(page, id).evaluate(marker => marker.remove())
+  await page.keyboard.press('Escape')
+  await expect(map(page)).toBeFocused()
+  expect(await working(page)).toBeUndefined()
+})
+
+test('keeps capability-based controls and a stable camera across picker use and rotation', async ({ page, hasTouch }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('./')
+  const launcher = picker(page)
+  const controls = page.locator('[data-map-controls]')
+  for (const [width, height] of [[1440, 900], [360, 640], [568, 320], [412, 839], [844, 390]] as const) {
+    await page.setViewportSize({ width, height })
+    await expectMapLauncher(launcher, hasTouch)
+    await expect(controls.locator('button')).toHaveCount(hasTouch ? 4 : 3)
+    await expect(controls).toBeInViewport({ ratio: 1 })
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    const before = await map(page).getAttribute('viewBox')
+    await activateLauncher(launcher, hasTouch)
+    await expect(launcher).toHaveAttribute('aria-pressed', 'true')
+    await expect(map(page)).toHaveAttribute('viewBox', before!)
+    await activateLauncher(launcher, hasTouch)
+    await expect(launcher).toHaveAttribute('aria-pressed', 'false')
+    await expect(map(page)).toHaveAttribute('viewBox', before!)
+    // Move keyboard focus off the revealed control without selecting a point.
+    await page.getByRole('button', { name: 'Fit map to view' }).focus()
+  }
+  expect(await working(page)).toBeUndefined()
 })

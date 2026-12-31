@@ -133,12 +133,11 @@ export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId:
       const style = getComputedStyle(surface!)
       const size = Number.parseFloat(style.getPropertyValue('--map-button'))
       const inset = Number.parseFloat(style.getPropertyValue('--map-controls-inset'))
-      const { placement, projection: nextProjection, grid, compact } = mapViewportFit(layout, wideLayout, bounds, size, inset,
+      const { placement, projection: nextProjection, grid } = mapViewportFit(layout, wideLayout, bounds, size, inset,
         !!toolbar?.querySelector('[data-map-actions]'))
       const position = placement?.corner ?? 'bottom-right'
       if (surface!.dataset.mapToolbarPosition !== position) surface!.dataset.mapToolbarPosition = position
       surface!.toggleAttribute('data-map-toolbar-grid', grid)
-      surface!.toggleAttribute('data-map-toolbar-compact', compact)
       surface!.toggleAttribute('data-map-toolbar-vertical', placement?.vertical ?? false)
       if (rect.width !== bounds.width || rect.height !== bounds.height || projection.scale !== nextProjection.scale) cancelZoom()
       rect = bounds
@@ -153,7 +152,7 @@ export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId:
     const pointers = new Map<number, CameraPoint>()
     let dragging = false
     let suppressClick = false
-    const onControl = (event: Event) => event.target instanceof Element && Boolean(event.target.closest('[data-map-controls]'))
+    const onControl = (event: Event) => event.target instanceof Element && Boolean(event.target.closest('[data-map-controls], [data-map-actions]'))
     function wheel(event: WheelEvent) {
       const mode = event.deltaMode
       if (event.ctrlKey || event.metaKey || onControl(event) || event.deltaY === 0) return

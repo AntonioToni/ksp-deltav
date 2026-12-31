@@ -432,14 +432,14 @@ for (const config of configurations) {
   }
 }
 
-test('keeps Rouqea selectable beside the controls after compact map reflow and reveal', async ({ page }) => {
+test('keeps Rouqea selectable beside the controls after compact map reflow and reveal', async ({ page, hasTouch }) => {
   await page.setViewportSize({ width: 320, height: 640 })
   await configuration(page, 'Stock + Kcalbeloh')
   await view(page, 'Kcalbeloh')
   await state(page, 'kcalbeloh:kcalbeloh:reference').click()
   const viewport = page.locator('[data-map-viewport]')
   const target = state(page, 'kcalbeloh:rouqea:orbit')
-  await expect(viewport.locator('[data-map-controls] button')).toHaveCount(4)
+  await expect(viewport.locator('[data-map-controls] button')).toHaveCount(hasTouch ? 4 : 3)
   // Recreate the available plot height independent of platform font metrics.
   for (const height of [85.953125, 98, 100, 102, 101.546875]) {
     await viewport.evaluate((host, h) => { host.style.height = h + 'px' }, height)
