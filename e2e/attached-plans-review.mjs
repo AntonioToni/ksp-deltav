@@ -36,6 +36,9 @@ async function inspect(width, height, zoom = false) {
       console.log(width, height, name, JSON.stringify(host))
       assert.ok(host.hit && !host.clipped && !host.overflow)
     }
+    if (name === 'radio' || name === 'recovery') {
+      await page.locator('.ap-body').evaluate(e => { e.scrollTop = e.scrollHeight })
+    }
     if (output && main) await page.screenshot({ path: output + '/' + name + '-' + width + '.png', animations: 'disabled' })
   }
   const go = async route => {
@@ -155,6 +158,7 @@ async function inspect(width, height, zoom = false) {
   await full.locator('.ap-review').getByLabel('Campaign', { exact: true }).selectOption(campaign.id)
   await full.locator('.ap-review').getByLabel('Mission', { exact: true }).selectOption(campaign.missions[0].id)
   await expect(full.locator('.ap-error')).toContainText('eight')
+  await full.locator('.ap-body').evaluate(e => { e.scrollTop = e.scrollHeight })
   if (output) await full.screenshot({ path: output + '/capacity-' + width + '.png', animations: 'disabled' })
   await full.close()
 }
