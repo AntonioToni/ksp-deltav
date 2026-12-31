@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type MoreHoriz from '@mui/icons-material/MoreHoriz'
 import type { Bounds, Marker } from './geometry'
 
@@ -24,12 +25,19 @@ export interface Command {
 export interface ActionPage {
   title: string
   detail?: string
-  description?: string
+  description?: ReactNode
   commands: Command[]
   review?: boolean
 }
 
+/** Immutable proposal resolved by the map. Only a command can hand off to an editor. */
+export interface MapLocation {
+  readonly guide: ReactNode
+  readonly page: ActionPage
+}
+
 export interface ActionHost {
+  locate?: (map: SVGSVGElement, client: { x: number; y: number }) => MapLocation | undefined
   revision: readonly unknown[]
   valid: () => boolean
   resolve: (key: string) => ActionPage | undefined

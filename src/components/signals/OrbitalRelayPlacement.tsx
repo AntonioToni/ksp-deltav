@@ -1,11 +1,13 @@
 import { MenuItem, Stack, TextField, Typography } from '@mui/material'
 import { useLayoutEffect, useRef } from 'react'
+import type { RadioPlanning, SignalPlanning } from '../../planning/state'
 import { signalField, signalType } from '../signalsStyles'
 import { formatOrbitalCoordinate } from '../../utils/orbitalRelay'
 
 export interface RelayPlacementDraft {
   id?: number
   session: string
+  proposal?: Readonly<{ epochS: number; session: number; signals: SignalPlanning; radio: RadioPlanning }>
   count: number
   antenna: string
   radius: string

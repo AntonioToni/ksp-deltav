@@ -1,4 +1,6 @@
 import { useTouchActions } from '../contextActions/useTouchActions'
+import { locateRelay, type RelayProposal } from './relayProposal'
+import { projectWorld, worldAt } from './spatialRelay'
 import MapActions from '../contextActions/MapActions'
 import type { ActionHost } from '../contextActions/model'
 import { pathPercent, pathRate } from '../../utils/formatPathMetrics'
@@ -64,6 +66,7 @@ export interface SignalOrbitMapProps {
   directSelected: boolean
   onHop: (index: number) => void
   placement?: {
+    propose?: (point: Point) => RelayProposal
     controls: ReactNode
     compactActionsBelow?: boolean
     sharedTrackIds?: readonly string[]
@@ -156,16 +159,15 @@ export default function SignalOrbitMap({ actions, scene, unavailable, selection,
   const bounds = frame?.bounds ?? framing([])
   const scale = Math.min(Math.max(1, width - (narrow ? 56 : 76)) / bounds.width,
     Math.max(1, height - (short ? 36 : 58)) / bounds.height) * camera.zoom
-  const project = (point: Vector3) => ({ x: width / 2 + (point.x - bounds.x) * scale + camera.x,
-    y: height / 2 - (point.y - bounds.y) * scale + camera.y })
+  const projection = { width, height, bounds, scale, camera }
+  const project = (point: Vector3) => projectWorld(point, projection)
+  const propose = placement?.propose
   function fit(target: Scope, includePreview = false) {
     if (!scene) return
     setScope(target)
     setCamera(baseCamera)
     setFrame({ id: scene.frame, bounds: boundsFor(target, includePreview) })
   }
-  const worldAt = (point: Point) => ({ x: bounds.x + (point.x - width / 2 - camera.x) / scale,
-    y: bounds.y - (point.y - height / 2 - camera.y) / scale, z: 0 })
   const fromScreen = (event: PointerEvent<SVGSVGElement>) => {
     const matrix = event.currentTarget.getScreenCTM()
     return matrix && new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse())
@@ -210,7 +212,7 @@ export default function SignalOrbitMap({ actions, scene, unavailable, selection,
     const gesture = drag.current
     if (!gesture || gesture.id !== event.pointerId) return
     if (gesture.orbit) {
-      if (Math.hypot(point.x - gesture.point.x, point.y - gesture.point.y) >= 7) setGhost(worldAt(point))
+      if (Math.hypot(point.x - gesture.point.x, point.y - gesture.point.y) >= 7) setGhost(worldAt(point, projection))
       return
     }
     if (gesture.place && Math.hypot(point.x - gesture.point.x, point.y - gesture.point.y) < 7) return
@@ -235,7 +237,7 @@ export default function SignalOrbitMap({ actions, scene, unavailable, selection,
       const at = commit ? fromScreen(event) : undefined
       if (at) {
         const moved = Math.hypot(at.x - gesture.point.x, at.y - gesture.point.y) >= 7
-        const world = worldAt(at)
+        const world = worldAt(at, projection)
         if (gesture.orbit && moved) placement?.onDrag?.(gesture.orbit, world)
         else if (gesture.place && !moved) placement?.onPoint?.(world)
         else if (gesture.value !== undefined) phaseMotion?.inspect(gesture.value)
@@ -319,8 +321,9 @@ export default function SignalOrbitMap({ actions, scene, unavailable, selection,
       <Box sx={{ position: 'relative', bgcolor: '#0a1221' }}>
         {actions && <Box sx={{ position: 'absolute', top: 6, left: 6, zIndex: 1 }}>
           <MapActions svg={svg} touch={touch} host={{ ...actions,
+            locate: propose ? (map, client) => pointers.current.size ? undefined : locateRelay(map, client, projection, propose) : undefined,
             selected: current && { key: current.key, label: current.node?.label ?? name(current.id) },
-            revision: [...actions.revision, scope, allLinks, camera, inspectedBody, width, height],
+            revision: [...actions.revision, scope, allLinks, camera, inspectedBody, bounds, width, height, scale, !!propose],
           }} />
         </Box>}
         <Box component="svg" ref={svg} role="group" aria-label="Top-down orbital map" tabIndex={0}

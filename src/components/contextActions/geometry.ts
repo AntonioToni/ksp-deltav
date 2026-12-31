@@ -21,11 +21,13 @@ export function sameRevision(before: readonly unknown[], after: readonly unknown
   return before.length === after.length && before.every((value, i) => Object.is(value, after[i]))
 }
 
-export function geometry(svg: SVGSVGElement) {
+export function geometry(svg: SVGSVGElement, includeTransform = false) {
   const { x, y, width, height } = svg.getBoundingClientRect()
   const viewport = window.visualViewport
+  const ctm = includeTransform && svg.getScreenCTM()
   return [x, y, width, height, svg.getAttribute('viewBox'), svg.getAttribute('data-camera'), viewport?.offsetLeft, viewport?.offsetTop,
-    viewport?.width, viewport?.height, window.innerWidth, window.innerHeight]
+    viewport?.width, viewport?.height, window.innerWidth, window.innerHeight,
+    ...(ctm ? [ctm.a, ctm.b, ctm.c, ctm.d, ctm.e, ctm.f, ctm.is2D] : [])]
 }
 
 export type Marker = SVGGElement & { dataset: { actionKey: string } }

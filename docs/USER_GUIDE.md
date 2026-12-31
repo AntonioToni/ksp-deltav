@@ -29,6 +29,20 @@ open the combined dialog. Follow its Network or Signals link to work outside
 the dialog. No game connection is required or available in this preview.
 The public v1.3.0 planner continues to use the dialog.
 
+### Previewing an orbital relay
+
+In **Signals**, pause playback and use **Actual orbits** at an in-game date.
+Right-click empty space in **Path** or **System**. The dashed orbit shows a
+candidate around the star. Right-click another point to compare, or press
+Escape to dismiss. If Path shows only a planet and its moons, try System
+or zoom out to get beyond the planet’s sphere of influence.
+
+Choose **Continue to editor** to adjust the orbit or antenna, then **Confirm
+relay** to change the route. On touch or keyboard, start with **Place orbital
+relay** and tap the map or enter coordinates. Radius is measured from the
+star’s center. The clearance check applies only at the displayed date.
+A route needs a supported shared star and an open relay slot.
+
 ### Planning a campaign
 
 Open **Timeline**, choose **New campaign**, and check the planetary system.

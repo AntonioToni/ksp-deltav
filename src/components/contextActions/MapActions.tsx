@@ -1,23 +1,30 @@
+import { createPortal } from 'react-dom'
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { Box, Button, Modal, Popper } from '@mui/material'
 import MoreHoriz from '@mui/icons-material/MoreHoriz'
 import CloseRounded from '@mui/icons-material/CloseRounded'
 import { surfaces } from '../../theme'
-import { follow, type ActionHost, type ActionPage } from './model'
+import { follow, type ActionHost, type ActionPage, type MapLocation } from './model'
 import { geometry, glyph, hits, markers, point, sameRevision, type Bounds, type Marker } from './geometry'
 import ActionPanel from './ActionPanel'
 
-interface Invocation {
+type Invocation = {
   anchor: Bounds
+  revision: readonly unknown[]
+  valid: () => boolean
+  page: ActionPage
+} & ({
+  kind: 'objects'
   candidates: Marker[]
   subjects: Bounds[]
-  revision: readonly unknown[]
   origin: Marker | HTMLButtonElement
-  valid: () => boolean
   path: string[]
-  page: ActionPage
   returnKey?: string
-}
+} | {
+  kind: 'location'
+  origin: SVGSVGElement
+  guide: MapLocation['guide']
+})
 
 function choices(host: ActionHost, candidates: Marker[]): ActionPage | undefined {
   if (candidates.length === 1) return host.resolve(candidates[0]!.dataset.actionKey)
@@ -58,7 +65,7 @@ function markerAt(svg: SVGSVGElement | null, target: EventTarget | null) {
 const dragThreshold = 5
 
 interface Press {
-  target: Marker | null
+  target: Marker | SVGSVGElement | null
   pickerId?: number
   x: number
   y: number
@@ -82,19 +89,19 @@ export default function MapActions({ svg, host, touch }: Props) {
   const executed = useRef<Invocation | null>(null)
 
   function dismiss(item: Invocation, focus = true) {
-    if (focus) returning.current = item.candidates.length > 1
+    if (focus) returning.current = item.kind === 'objects' && item.candidates.length > 1
       ? item.candidates.find(el => el.dataset.actionKey === item.path[0]) ?? item.origin : item.origin
     setInvocation(current => current === item ? undefined : current)
   }
 
-  function snapshot(map: SVGSVGElement) {
-    const bounds = geometry(map)
+  function snapshot(map: SVGSVGElement, locationHit = false) {
+    const bounds = geometry(map, locationHit)
     const url = location.href
     return () => svg.current === map && map.isConnected && url === location.href &&
-      host.valid() && sameRevision(bounds, geometry(map))
+      host.valid() && sameRevision(bounds, geometry(map, locationHit))
   }
 
-  function open(map: SVGSVGElement, candidates: Marker[], anchor: Bounds, origin: Invocation['origin']) {
+  function open(map: SVGSVGElement, candidates: Marker[], anchor: Bounds, origin: Marker | HTMLButtonElement) {
     if (!candidates.length) return false
     const page = choices(host, candidates)
     if (!page || !host.valid()) return false
@@ -104,26 +111,33 @@ export default function MapActions({ svg, host, touch }: Props) {
     returning.current = null
     executed.current = null
     setPicking(undefined)
-    setInvocation({ anchor, candidates, subjects: candidates.map(glyph), revision: host.revision, origin, valid, path: [], page })
+    setInvocation({ kind: 'objects', anchor, candidates, subjects: candidates.map(glyph), revision: host.revision, origin, valid, path: [], page })
     return true
   }
 
   function behind(event: MouseEvent) {
     const foremost = document.elementsFromPoint(event.clientX, event.clientY)
       .find(el => !layer.current?.parentElement?.contains(el))
-    return markerAt(svg.current, foremost ?? null)
+    return subject(foremost ?? null)
   }
 
-  function remember(event: PointerEvent, marker: Marker | null) {
+  // Only the SVG itself is background. In particular a painted track, a
+  // transparent link hit path or another overlay cannot fall through to it.
+  function subject(target: EventTarget | null) {
+    return target === svg.current && host.locate ? svg.current : markerAt(svg.current, target)
+  }
+
+  function remember(event: PointerEvent, marker: Press['target']) {
     const map = svg.current
     if (!map) return
-    const valid = snapshot(map)
+    const valid = snapshot(map, marker === map)
     const revision = host.revision
     const key = marker?.dataset.actionKey
     press.current = {
       target: marker, pickerId: event.button === 0 ? event.pointerId : undefined,
       x: event.clientX, y: event.clientY,
-      valid: () => !!marker?.isConnected && marker.dataset.actionKey === key && valid() &&
+      valid: () => ordinary(event) && (marker !== map || event.pointerType !== 'touch') &&
+        !!marker?.isConnected && marker.dataset.actionKey === key && valid() &&
         sameRevision(revision, latest.current.host.revision),
     }
   }
@@ -133,22 +147,34 @@ export default function MapActions({ svg, host, touch }: Props) {
     if (press.current) press.current.valid = undefined
   }
 
-  function request(event: MouseEvent, marker: Marker | null) {
+  function request(event: MouseEvent, marker: Press['target']) {
     const map = svg.current
     const down = press.current
     press.current = null
     if (!map || !marker || !ordinary(event) || (down && (down.target !== marker || !down.valid?.()))) return false
     const { clientX: x, clientY: y } = event
-    const keyboard = !down && event.button !== 2 && document.activeElement === marker
-    if (!open(map, keyboard ? [marker] : hits(map, marker, x, y), keyboard ? glyph(marker) : point(x, y), marker)) return false
+    if (marker instanceof SVGSVGElement) {
+      // A real secondary press is required. Neither a keyboard menu nor a
+      // touch compatibility event supplies an intentional location.
+      if (!down || down.pickerId !== undefined || event.button !== 2 || !host.valid() || armed) return false
+      const proposal = host.locate?.(map, { x, y })
+      if (!proposal) return false
+      returning.current = null
+      executed.current = null
+      setInvocation({ kind: 'location', ...proposal, origin: map, anchor: point(x, y),
+        revision: host.revision, valid: snapshot(map, true) })
+    } else {
+      const keyboard = !down && event.button !== 2 && document.activeElement === marker
+      if (!open(map, keyboard ? [marker] : hits(map, marker, x, y), keyboard ? glyph(marker) : point(x, y), marker)) return false
+    }
     event.preventDefault()
     event.stopPropagation()
     return true
   }
 
-  const latest = useRef({ host, armed, remember, request, open })
+  const latest = useRef({ host, armed, remember, request, open, subject })
   useLayoutEffect(() => {
-    latest.current = { host, armed, remember, request, open }
+    latest.current = { host, armed, remember, request, open, subject }
   })
   useEffect(() => {
     if (!invocation) executed.current = null
@@ -171,7 +197,7 @@ export default function MapActions({ svg, host, touch }: Props) {
         return
       }
       if (event.isPrimary && event.button === 0) press.current = null
-      if (event.button === 2) owner.remember(event, markerAt(map, event.target))
+      if (event.button === 2) owner.remember(event, owner.subject(event.target))
       else if (owner.armed && event.isPrimary && event.button === 0 && ordinary(event)) {
         const marker = markerAt(map, event.target)
         if (!marker) return
@@ -196,7 +222,7 @@ export default function MapActions({ svg, host, touch }: Props) {
       if (event.buttons) cancel()
     }
     function context(event: MouseEvent) {
-      latest.current.request(event, markerAt(map, event.target))
+      latest.current.request(event, latest.current.subject(event.target))
     }
     function pick(event: MouseEvent) {
       const start = press.current
@@ -276,6 +302,7 @@ export default function MapActions({ svg, host, touch }: Props) {
         button.current?.focus({ preventScroll: true })
       }
     }
+    check()
     const observer = new ResizeObserver(check)
     observer.observe(map)
     const mutation = new MutationObserver(check)
@@ -305,7 +332,16 @@ export default function MapActions({ svg, host, touch }: Props) {
   }, [invocation, armed, picking, svg, host.revision])
 
   function navigate(item: Invocation, key?: string) {
-    if (!sameRevision(item.revision, host.revision) || !item.valid() || executed.current === item) return dismiss(item, false)
+    if (executed.current === item) return
+    if (!sameRevision(item.revision, host.revision) || !item.valid()) return dismiss(item, item.kind === 'location')
+    if (item.kind === 'location') {
+      const command = item.page.commands.find(action => action.key === key)
+      if (!host.locate || !command?.run || command.disabled) return dismiss(item)
+      executed.current = item
+      dismiss(item, false)
+      command.run()
+      return
+    }
     const path = key === undefined ? item.path.slice(0, -1) : item.path
     const page = follow(choices(host, item.candidates), path)
     if (!page) return dismiss(item, false)
@@ -336,9 +372,10 @@ export default function MapActions({ svg, host, touch }: Props) {
     }
   }
 
-  const index = invocation && invocation.candidates.length > 1
-    ? Math.max(0, invocation.candidates.findIndex(el => el.dataset.actionKey === invocation.path[0])) : 0
-  const candidate = invocation?.candidates[index]
+  const objects = invocation?.kind === 'objects' ? invocation : undefined
+  const index = objects && objects.candidates.length > 1
+    ? Math.max(0, objects.candidates.findIndex(el => el.dataset.actionKey === objects.path[0])) : 0
+  const candidate = objects?.candidates[index]
   const label = armed ? 'Cancel picking a target' : invocation ? 'Actions for ' + invocation.page.title :
     host.selected ? 'Actions for ' + host.selected.label : 'Actions · Choose a target'
   return <>
@@ -374,7 +411,8 @@ export default function MapActions({ svg, host, touch }: Props) {
         Pick a marker or cancel
       </Box>
     </Popper>}
-    {invocation && candidate && <Modal open hideBackdrop disableRestoreFocus disableAutoFocus
+    {invocation?.kind === 'location' && createPortal(invocation.guide, invocation.origin)}
+    {invocation && <Modal open hideBackdrop disableRestoreFocus disableAutoFocus
       onClose={() => dismiss(invocation)}>
       <Box ref={layer} tabIndex={-1}
         onPointerDown={event => {
@@ -389,14 +427,14 @@ export default function MapActions({ svg, host, touch }: Props) {
           if (!request(event.nativeEvent, behind(event.nativeEvent))) dismiss(invocation)
         }}
         sx={{ position: 'fixed', inset: 0, outline: 'none', padding: 'calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left))' }}>
-        <ActionPanel page={invocation.page} anchor={invocation.anchor} subject={invocation.subjects[index]!}
-          target={candidate.dataset.actionKey} returnKey={invocation.returnKey}
+        <ActionPanel page={invocation.page} anchor={invocation.anchor} subject={objects?.subjects[index] ?? invocation.anchor}
+          target={candidate?.dataset.actionKey} returnKey={objects?.returnKey}
           close={() => dismiss(invocation)} choose={key => navigate(invocation, key)}
-          pick={invocation.origin instanceof HTMLButtonElement && !invocation.path.length ? () => {
+          pick={objects?.origin instanceof HTMLButtonElement && !objects.path.length ? () => {
             dismiss(invocation)
             setPicking(host.revision)
           } : undefined}
-          back={invocation.path.length ? () => navigate(invocation) : undefined} />
+          back={objects?.path.length ? () => navigate(invocation) : undefined} />
       </Box>
     </Modal>}
   </>

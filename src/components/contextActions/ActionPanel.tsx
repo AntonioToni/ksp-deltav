@@ -12,7 +12,7 @@ import type { ActionPage } from './model'
 interface Props {
   anchor: Bounds
   subject: Bounds
-  target: string
+  target?: string
   page: ActionPage
   returnKey?: string
   choose: (key: string) => void
@@ -23,7 +23,7 @@ interface Props {
 
 export default function ActionPanel({ anchor, subject, target, page, returnKey, choose, close, back, pick }: Props) {
   const panel = useRef<HTMLDivElement>(null)
-  const compact = useMediaQuery(compactWorkspace)
+  const compact = useMediaQuery(compactWorkspace) && target !== undefined
   const id = useId()
   const minimum = compact ? 48 : 44
 
@@ -64,13 +64,13 @@ export default function ActionPanel({ anchor, subject, target, page, returnKey, 
   }, [anchor, compact, page, returnKey, subject])
 
   return <>
-    <Box data-action-target={target} aria-hidden sx={{
+    {target !== undefined && <Box data-action-target={target} aria-hidden sx={{
       position: 'fixed', pointerEvents: 'none', left: subject.left - 5, top: subject.top - 5,
       width: subject.right - subject.left + 10, height: subject.bottom - subject.top + 10,
       border: '2px solid #a4e7ff', borderRadius: '7px', boxShadow: '0 0 0 2px #081323, inset 0 0 0 1px #081323',
       clipPath: 'polygon(0 0,32% 0,32% 35%,68% 35%,68% 0,100% 0,100% 32%,65% 32%,65% 68%,100% 68%,100% 100%,68% 100%,68% 65%,32% 65%,32% 100%,0 100%,0 68%,35% 68%,35% 32%,0 32%)',
-    }} />
-    <Paper ref={panel} data-context-panel={target} role="dialog" aria-modal="true" aria-labelledby={id}
+    }} />}
+    <Paper ref={panel} data-context-panel={target ?? 'location'} role="dialog" aria-modal="true" aria-labelledby={id}
       aria-describedby={id + '-context'} onContextMenu={event => event.stopPropagation()}
       sx={{ position: 'fixed', overflow: 'auto', overscrollBehavior: 'contain', overflowWrap: 'anywhere',
         bgcolor: surfaces.overlay, borderColor: surfaces.controlBorder, boxShadow: '0 8px 26px #0007',
@@ -84,7 +84,7 @@ export default function ActionPanel({ anchor, subject, target, page, returnKey, 
         {page.detail && <Box sx={{ color: page.review ? 'text.primary' : 'primary.main' }}>{page.detail}</Box>}
         {page.description && <Box sx={{ color: 'text.secondary', mt: page.detail ? .5 : 0 }}>{page.description}</Box>}
       </Box>
-      <Box sx={{ p: .5, borderTop: 1, borderColor: 'divider', '& button': { minHeight: minimum,
+      {(back || pick || page.commands.length > 0) && <Box sx={{ p: .5, borderTop: 1, borderColor: 'divider', '& button': { minHeight: minimum,
         justifyContent: 'start', gap: 1.25, textAlign: 'left', px: 1.25, fontSize: '.9375rem', lineHeight: 1.35,
         '& svg': { fontSize: 20 }, '&:hover': { bgcolor: surfaces.selected } } }}>
         {back && <Button fullWidth color="inherit" data-initial={page.review ? '' : undefined}
@@ -100,7 +100,7 @@ export default function ActionPanel({ anchor, subject, target, page, returnKey, 
             <span>{label}{disabled && <Box component="span" id={id + index} sx={{ display: 'block', fontSize: '.8125rem' }}>{disabled}</Box>}</span>
           </Button>)}
         {pick && <Button fullWidth color="inherit" onClick={pick}><TouchAppOutlined />Choose another target</Button>}
-      </Box>
+      </Box>}
     </Paper>
   </>
 }
