@@ -1,5 +1,45 @@
 # PR 18C.1 — Performance and test audit
 
+## About focus follow-up
+
+The maintainer reported 1,543 passes, one failure and four skips in hosted
+run 52843260954 at `413bf31`. The mobile failure preceded CommNet. MUI
+returned focus on Escape, then the About exit callback refocused More options
+after Mun had focus. Enter opened the menu instead of completing the route.
+At `b3217ab`, the callback checks the live focus owner after modal cleanup.
+It restores the available launcher on the same workspace only for absent,
+body, disconnected, hidden or inert focus. The original route test is unchanged.
+
+Local Chromium 156, desktop and Pixel 7 emulation, two workers, zero retries,
+retain-on-failure and unchanged limits. The new [header cases](../../e2e/header-links.spec.ts)
+hold the exit timer across Tab or Kerbin selection and Mun focus, then resume
+and check focus again after unmount. Mun must still accept Enter for 5,120 m/s.
+
+| Production check | First-attempt result |
+| --- | --- |
+| Starting build | Original journey 2/2. All four controlled cases lost focus only after exit. |
+| Corrected build, same selection | 6/6 including all four controlled cases |
+| [Original journey](../../e2e/commnet-route.spec.ts) repeated separately | Mobile 20/20, median 20.8 s, max 25.0 s. Desktop 10/10, median 20.3 s, max 22.6 s. |
+| Complete CommNet route and header specs | 38/38 including both launcher transitions |
+| Related journeys | 16/16 across Body Library, overlay focus, About, map and itinerary keyboard use, responsive Signals and workspace navigation |
+| Temporary probes | 4/4 across menu focus during exit, reopening and recovery from body focus |
+
+Development Strict Mode passed all four focus cases. Both original journeys
+passed the route assertion but exhausted 30 s later, after Forward on desktop
+and during the second launch on mobile. Isolated two-worker comparisons
+also timed out on both revisions after route selection (desktop line 54 on
+both, mobile lines 80 then 75). The corrected single-worker diagnostic passed
+in 21.9/21.3 s after archiving an exited Vite process's stale lock that blocked
+startup before collection. Contention remains a risk. With two CPUs and 8 GiB,
+94–97% of CPU scheduling periods saw throttling during production repeats.
+
+Focused orbital tests 56/56, full Vitest 2,133/2,133, lint, strict build
+and whitespace checks passed. The large-chunk warning remains. No hosted
+results were accessed. The original audit below predates these two new cases.
+Its full catalogue, deployment suite and performance matrix were not repeated.
+
+## Original audit
+
 **Keep the draft open.** Warm Stock graph completion improved from 2,468 to
 1,297 ms in mobile Chromium. The exact-UT journey passed five of five paired
 candidate runs. The full mobile first shard got slower and failed more often.
