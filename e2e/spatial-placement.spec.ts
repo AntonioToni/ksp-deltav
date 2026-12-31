@@ -29,17 +29,22 @@ async function open(page: Page, system = false) {
   })
 }
 
-// Resolve exposed points before opening the modal. Never dispatch through a painted track.
+// The receiver can update before its dropdown releases the map. Sample before
+// opening the proposal so rapid retargets never wait on its own backdrop.
 async function blank(page: Page, dx = 54, dy = -56) {
-  return map(page).evaluate((svg, { dx, dy }) => {
-    const box = svg.getBoundingClientRect()
-    for (const shift of [0, 5, -5, 12, -12, 20, -20]) {
-      const x = Math.round(box.x + box.width / 2 + dx + shift)
-      const y = Math.round(box.y + box.height / 2 + dy)
-      if (document.elementFromPoint(x, y) === svg) return { x, y }
-    }
-    throw Error('Expected an exposed map point')
-  }, { dx, dy })
+  let point: Point | undefined
+  await expect.poll(async () => {
+    point = await map(page).evaluate((svg, { dx, dy }) => {
+      const box = svg.getBoundingClientRect()
+      for (const shift of [0, 5, -5, 12, -12, 20, -20]) {
+        const x = Math.round(box.x + box.width / 2 + dx + shift)
+        const y = Math.round(box.y + box.height / 2 + dy)
+        if (document.elementFromPoint(x, y) === svg) return { x, y }
+      }
+    }, { dx, dy })
+    return point
+  }, { message: `Expected exposed map background near center offset (${dx}, ${dy})` }).toBeDefined()
+  return point!
 }
 
 async function atPoint(page: Page, point: Point) {
