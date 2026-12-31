@@ -1,0 +1,21 @@
+.local-title{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.local-add,.tl button.local-add{color:#90d4ff;background:#152838;border:1px solid #385877;border-radius:12px;cursor:pointer;min-height:44px;font:500 .875rem/1.2 Roboto,sans-serif;padding:6px 12px}
+.local-add:hover,.tl button.local-add:hover{background:#234565}
+.local-add:focus-visible,.tl button.local-add:focus-visible{outline:2px solid #b3e3ff;outline-offset:-3px}
+.local-add:disabled{opacity:.55;cursor:default}
+.tl .section-title .local-add{margin-left:auto;background:none;border:none;padding-inline:5px}
+.tl .section-title:has(.local-add){min-height:44px;padding-inline:10px;gap:3px}
+@media(min-width:1000px) and (pointer:fine){.local-add{min-height:32px;font-size:13px}}
+.hybrid .choice{padding:9px 0;border-bottom:1px solid #273547}
+.hybrid .choice:has(:checked){color:#9cdbfc}
+.hybrid .choice:has(:disabled){color:#adbcd1;cursor:default}
+.hybrid .stack{align-content:start}
+.hybrid .error{flex:none;padding:9px 16px}
+.hybrid .pair>*{min-width:0}
+.hybrid .pair .path{flex:1}
+.hybrid button,.hybrid input,.hybrid select{max-width:100%;overflow-wrap:anywhere}
+.hybrid footer{padding-bottom:max(8px,env(safe-area-inset-bottom))}
+@media(max-height:460px){
+ .hybrid .bar,.hybrid footer{padding-block:3px}
+ .hybrid .error{max-height:22dvh}
+}
