@@ -128,3 +128,38 @@ test('opens About from the current header action after crossing the overflow bre
   await expect(page).toHaveURL(url)
   await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
 })
+
+for (const target of ['Zoom in', 'Mun']) {
+  test(`keeps keyboard focus on ${target} when About finishes exiting`, async ({ page }) => {
+    await page.clock.install()
+    await page.goto('./')
+    await openAbout(page, 'keyboard')
+
+    // Finish entry, then hold the exit timer across the next keyboard action.
+    await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 60_000)))
+    await page.keyboard.press('Escape')
+    await expect(page.locator('button[aria-label="More options"]')).toBeFocused()
+
+    const next = target === 'Zoom in'
+      ? page.locator('button[aria-label="Zoom in"]')
+      : page.locator('[data-node-id="stock:mun:surface"]')
+    if (target === 'Zoom in') {
+      await page.keyboard.press('Tab')
+    } else {
+      await page.locator('[data-node-id="stock:kerbin:surface"]').press('Enter')
+      await next.focus()
+    }
+    await expect(next).toBeFocused()
+    const heading = page.getByText('About these estimates', { exact: true })
+    await expect(heading).toBeAttached()
+    await page.clock.resume()
+    await expect(heading).not.toBeAttached()
+    await expect(next).toBeFocused()
+
+    if (target === 'Mun') {
+      await page.keyboard.press('Enter')
+      await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
+      await expect(page.getByRole('menu', { name: 'More options' })).toHaveCount(0)
+    }
+  })
+}
