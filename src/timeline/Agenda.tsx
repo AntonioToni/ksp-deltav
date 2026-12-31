@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react'
+import { memo, useMemo, useState, type ReactNode } from 'react'
 import BoltRounded from '@mui/icons-material/BoltRounded'
 import WarningAmberRounded from '@mui/icons-material/WarningAmberRounded'
 import KeyboardArrowRightRounded from '@mui/icons-material/KeyboardArrowRightRounded'
@@ -130,12 +130,13 @@ const Row = memo(function Row({ item: e, info, selected, pick }: RowProps) {
   </button>
 })
 
-export const Agenda = memo(function Agenda({ page, paginate, items, info, selected, pick, short, checklist }: {
+export const Agenda = memo(function Agenda({ page, paginate, items, info, selected, pick, short, checklist, plans }: {
+  plans?: ReactNode
   page: { limit: number; last: boolean }; paginate: (page: { limit: number; last: boolean }) => void
   items: Item[]; info: Presentation; selected?: string; pick: RowProps['pick']; short?: boolean; checklist?: boolean
 }) {
   const { limit, last } = page
-  const { reference, calendar } = info
+  const { reference } = info
   const earlier = (e: Item) => e.utS! < reference! && (!scheduled(e) || !endsAfter(e.utS, e.durationS ?? 0, reference!))
   const before = reference === undefined || checklist ? [] : items.filter(earlier)
   const after = before.length ? items.filter(e => !earlier(e)) : items
@@ -143,7 +144,7 @@ export const Agenda = memo(function Agenda({ page, paginate, items, info, select
   const count = short ? 5 : limit
   return <div className={'queue' + (short ? ' short' : '')} role="region" aria-label={checklist ? 'Checklist' : 'Event list'} tabIndex={0}>
     {!short && <div className="section-title flex"><h3>{checklist ? 'Unscheduled' : reference === undefined ? 'Dated events' : 'Upcoming events'}</h3>
-      {!checklist && reference !== undefined && <small className="end">{stamp(reference, calendar).date}</small>}</div>}
+      {plans}</div>}
     {!after.length && <p className="pad">{checklist ? 'No unscheduled events in this view.' : 'No upcoming events.'}</p>}
     {(last && checklist && after.length > limit ? after.slice(-limit) : after.slice(0, count)).map(row)}
     {!short && after.length > limit && <div className="flex"><button onClick={() => paginate({ limit: limit + 40, last })}>Show more events</button>

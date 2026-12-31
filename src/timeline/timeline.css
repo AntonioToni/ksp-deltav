@@ -239,3 +239,8 @@
   .tl [data-workspace-layout]:has(.editor) [data-results]:not([data-results=collapsed]) {flex:1}
   .tl [data-workspace-layout]:has(.editor) :has(>.body) {display:none}
 }
+
+.tl .attached-entry {font-size:.875rem; padding-inline:10px; white-space:nowrap; flex-shrink:0}
+.tl .section-title:has(.attached-entry) {padding-inline:10px; gap:3px}
+.tl .section-title .attached-entry {margin-left:auto; padding-inline:5px}
+.tl .detail .attached-entry {border:1px solid var(--line); background:var(--control); border-radius:var(--field-radius)}

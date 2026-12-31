@@ -11,6 +11,7 @@ interface Guard {
   url: string
   index: number
   returning: boolean
+  sameUrl: boolean
   allow: () => boolean
   stayed?: () => void
 }
@@ -29,8 +30,8 @@ function position(): number {
     + (Number.isSafeInteger(kspBodyOffset) ? kspBodyOffset : 0)
 }
 
-export function guardTraversal(allow: () => boolean, stayed?: () => void) {
-  const entry = { url: location.href, index: position(), returning: false, allow, stayed }
+export function guardTraversal(allow: () => boolean, stayed?: () => void, sameUrl = false) {
+  const entry = { url: location.href, index: position(), returning: false, allow, stayed, sameUrl }
   guard = entry
   return () => { if (entry === guard) guard = undefined }
 }
@@ -45,7 +46,7 @@ function subscribe(update: () => void) {
         guard.stayed?.()
         return
       }
-      if (location.href === guard.url) guard.index = position()
+      if (!guard.sameUrl && location.href === guard.url) guard.index = position()
       else if (guard.returning || !guard.allow()) {
         // Revisit the original entry, preserving both its state and the
         // Forward branch. Neither leg should reach other workspace listeners.
@@ -99,6 +100,17 @@ export function routeLink(id: Route, suffix: string) {
       window.dispatchEvent(new Event(changed))
     },
   }
+}
+
+// A review is a same-URL entry. Back closes it, Forward never recreates
+// a stale selection. Only a deliberate View replaces the entry with Timeline.
+export function enterAttachment() {
+  history.pushState({ kspRouteIndex: position() + 1 }, '')
+}
+
+export function viewTimeline(suffix: string) {
+  history.replaceState(history.state, '', routes.timeline.path + suffix)
+  window.dispatchEvent(new Event(changed))
 }
 
 export function closeCommnet() {

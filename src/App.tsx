@@ -1,5 +1,6 @@
 import { lazy, useCallback, useLayoutEffect, useMemo, useSyncExternalStore, useEffect, useRef, useState } from 'react'
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Menu, MenuItem, Stack, Tooltip, Typography, useMediaQuery } from '@mui/material'
+import AttachmentHost from './attachments/Host'
 import PlanningLifecycle, { type PlanningWorkspaceProps } from './app/PlanningLifecycle'
 import InfoOutlined from '@mui/icons-material/InfoOutlined'
 import FolderOutlined from '@mui/icons-material/FolderOutlined'
@@ -54,7 +55,7 @@ export default function App({ planningStore }: { planningStore?: PlanningStore }
 }
 
 function ApplicationShell({ store, pack, availablePacks, customPackState, importPack, removePack,
-  openPlans, closePlans, previewing, notice, mapViewRef, replacement }: PlanningWorkspaceProps) {
+  openPlans, closePlans, previewing, notice, mapViewRef, replacement, workingBlocked, verifyWorking }: PlanningWorkspaceProps) {
   const { route, suffix } = useNavigation()
   const session = useSyncExternalStore(store.subscribe, store.getSession)
   const bodies = useMemo(() => createBodyNavigation(pack, store, session), [pack, store, session])
@@ -187,6 +188,7 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
 
   const workspace = { pack, store, initialBodyId }
   return (
+    <AttachmentHost {...{ store, pack, suffix, workingBlocked, verifyWorking }}>
     <BodyNavigationContext.Provider value={bodies}>
     <Box ref={shell} inert={!!inspection && !previewing} sx={{ position: 'relative', width: '100%', height: '100dvh', display: 'grid', gridTemplateRows: compact ? 'auto minmax(0, 1fr) auto' : 'auto minmax(0, 1fr)',
       gridTemplateColumns: 'minmax(0, 1fr)', overflow: 'hidden',
@@ -311,5 +313,6 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
       <Bodies pack={pack} store={store} />
     </WorkspaceBoundary>}
     </BodyNavigationContext.Provider>
+    </AttachmentHost>
   )
 }

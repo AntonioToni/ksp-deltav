@@ -1,0 +1,111 @@
+.ap-review {
+  --line: #2a3a50;
+  --accent: #85d6ff;
+  color-scheme: dark;
+  overflow-wrap: anywhere;
+  font-size: .9375rem;
+  line-height: 1.42;
+}
+.ap-review .ap-bar, .ap-review footer, .ap-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ap-review .ap-bar, .ap-review footer {
+  flex: none;
+  padding: 6px 14px;
+  background: #101927;
+}
+.ap-review .ap-bar { border-bottom: 1px solid var(--line); flex-wrap: nowrap; padding-right: 6px }
+.ap-review footer { border-top: 1px solid var(--line); padding-bottom: max(8px, env(safe-area-inset-bottom)) }
+.ap-review :is(h2,h3,p) { margin: 0 }
+.ap-review h2 { font-size: 1.125rem; font-weight: 500; outline: none }
+.ap-review :is(h3,.ap-path) { font-size: 1rem; font-weight: 500 }
+.ap-review small { display: block; color: #b6c6db; font-size: .875rem; font-weight: 400 }
+.ap-review :is(.ap-good,strong) { color: #92decf }
+.ap-review .ap-warn { color: #ffce89 }
+.ap-review strong { font-weight: 500; font-size: .875rem }
+.ap-body {
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  padding: 14px;
+  scroll-padding: 12px;
+}
+.ap-review .ap-box {
+  display: grid;
+  gap: 10px;
+  border: 1px solid #394d67;
+  border-radius: 12px;
+  padding: 12px;
+}
+.ap-target { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px }
+@media (min-width: 600px) {
+  .ap-target:has(label + label) { grid-template-columns: 1fr 1fr }
+  .ap-body { padding: 16px 20px }
+}
+.ap-review label { display: block; min-width: 0 }
+.ap-review select {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  padding: 0 8px;
+  height: 46px;
+  font: inherit;
+  font-size: 1rem;
+  color: inherit;
+  background: #151f2e;
+  border: 1px solid #627e9f;
+  border-radius: 12px;
+  text-overflow: ellipsis;
+}
+.ap-review .ap-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+.ap-review .ap-choice span { flex: 1; min-width: 0 }
+.ap-choice input { flex: none; width: 21px; height: 21px; margin: 0; accent-color: var(--accent) }
+.ap-review .ap-choice:has(:checked) { color: var(--accent) }
+.ap-choice:has(:disabled) { cursor: default }
+.ap-review button:not(.MuiIconButton-root) {
+  min-height: 44px;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 5px 10px;
+  color: var(--accent);
+  border: 1px solid #516b89;
+  border-radius: 12px;
+  background: transparent;
+}
+.ap-review button.ap-warn:not(.MuiIconButton-root) { color: #ffce89 }
+.ap-review button.ap-primary:not(.MuiIconButton-root) { background: var(--accent); color: #06263a; border-color: transparent }
+.ap-review button:not(:disabled):hover { filter: brightness(1.15); text-decoration: underline }
+.ap-review button:disabled:not(.MuiIconButton-root) { opacity: .53; cursor: default }
+.ap-review :is(input,select,button,.ap-error):focus-visible { outline: 2px solid #fff; outline-offset: 2px }
+.ap-review .ap-error {
+  flex: none;
+  max-height: min(30dvh, 12rem);
+  overflow: auto;
+  padding: 9px 14px;
+  background: #35291f;
+  color: #ffdaab;
+}
+.ap-error button { display: block; margin-top: 6px }
+@media (max-height: 450px), (max-width: 360px) {
+  .ap-review .ap-bar, .ap-review footer { padding: 2px 8px }
+  .ap-review footer { padding-bottom: max(4px, env(safe-area-inset-bottom)) }
+  .ap-review footer button:not(.MuiIconButton-root) { padding-inline: 8px; font-size: .875rem }
+  .ap-body { gap: 8px; padding: 10px }
+}

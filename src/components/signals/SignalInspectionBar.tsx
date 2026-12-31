@@ -17,6 +17,7 @@ interface Props {
   formatTime: (value: number) => string
   session: string
   onPlayback: (playing: boolean) => void
+  onDateEdit: (editing: boolean) => void
   active: boolean
   ready: boolean
   size: SignalWindowPreset
@@ -26,8 +27,14 @@ interface Props {
 
 const readout = { ...signalType.caption, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' } as const
 
-function DateEntry({ parameter, calendar, calendarDraft, savedUT, saveDate }: Pick<Props, 'parameter' | 'calendar' | 'calendarDraft' | 'savedUT' | 'saveDate'>) {
+function DateEntry({ parameter, calendar, calendarDraft, savedUT, saveDate, onDateEdit }: Pick<Props, 'parameter' | 'calendar' | 'calendarDraft' | 'savedUT' | 'saveDate' | 'onDateEdit'>) {
   const [entry, setEntry] = useState<{ fields: CalendarDateDraft; ut: string; source: 'calendar' | 'ut' }>()
+  const editing = !!entry
+  useLayoutEffect(() => {
+    if (!editing) return
+    onDateEdit(true)
+    return () => onDateEdit(false)
+  }, [editing, onDateEdit])
   const fields = entry?.fields ?? calendarDraft ?? calendarFields(parameter, calendar)
   const ut = entry?.ut ?? (Number.isFinite(parameter) && Number(savedUT) !== parameter ? String(parameter) : savedUT)
   const parsed = entry?.source !== 'ut' ? parseCalendarDateDraft(fields, calendar) : undefined
@@ -61,18 +68,19 @@ function DateEntry({ parameter, calendar, calendarDraft, savedUT, saveDate }: Pi
       <TextField size="small" label="Time" value={fields.time} onChange={event => editCalendar('time', event.target.value)}
         placeholder="HH:mm" slotProps={{ htmlInput: { 'aria-label': 'In-game time' } }} sx={signalField} />
     </Box>
-    <Stack direction="row" sx={{ alignItems: 'center', gap: 1, flex: 1 }}>
+    <Stack direction="row" sx={{ alignItems: 'center', gap: 1, flex: 1, flexWrap: 'wrap' }}>
       <TextField size="small" label="Universal time" value={ut} onChange={event => {
         const text = event.target.value
         setEntry({ fields: calendarFields(text.trim() ? Number(text) : NaN, calendar), ut: text, source: 'ut' })
-      }} slotProps={{ htmlInput: { 'aria-label': 'Universal time', inputMode: 'decimal' } }} sx={{ ...signalField, flex: 1 }} />
+      }} slotProps={{ htmlInput: { 'aria-label': 'Universal time', inputMode: 'decimal' } }} sx={{ ...signalField, flex: 1, minWidth: 120 }} />
       <Button type="submit" disabled={!valid} sx={{ ...signalAction, flexShrink: 0 }}>Apply date</Button>
+      {editing && <Button type="button" aria-label="Cancel date edit" onClick={() => setEntry(undefined)} sx={signalAction}>Cancel</Button>}
     </Stack>
     {error && <Typography role="alert" sx={{ ...readout, color: 'error.light' }}>{error}</Typography>}
   </Stack>
 }
 
-export default function SignalInspectionBar({ parameter, interval, inspect, calendar, calendarDraft, savedUT, saveDate, formatTime,
+export default function SignalInspectionBar({ parameter, interval, inspect, calendar, calendarDraft, savedUT, saveDate, formatTime, onDateEdit,
   session, onPlayback, active, ready, size, outerBody, changeSize }: Props) {
   const [tab, setTab] = useState<'timeline' | 'date'>('timeline')
   const [playingSession, setPlayingSession] = useState<string>()
@@ -163,7 +171,7 @@ export default function SignalInspectionBar({ parameter, interval, inspect, cale
         </TextField>
       </Box>
       <Box role="tabpanel" aria-hidden={tab !== 'date'} inert={tab !== 'date'} id={id + '-date-panel'} aria-labelledby={id + '-date'} sx={panel}>
-        <DateEntry parameter={parameter} calendar={calendar} calendarDraft={calendarDraft} savedUT={savedUT} saveDate={saveDate} />
+        <DateEntry parameter={parameter} calendar={calendar} calendarDraft={calendarDraft} savedUT={savedUT} saveDate={saveDate} onDateEdit={onDateEdit} />
       </Box>
     </Box>
   </Box>

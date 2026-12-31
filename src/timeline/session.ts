@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { guardTraversal } from '../app/navigation'
 import { appStorageKey } from '../build/runtime'
 import { campaigns, observeCampaigns, type CampaignChange, type LoadedCampaign, type CampaignResult } from '../campaign'
@@ -84,12 +84,12 @@ export function useRecord(initial: LoadedCampaign, leave: () => void) {
     return () => { stop(); begin() }
   }, [base, begin])
 
-  function accept(record: LoadedCampaign) {
+  const accept = useCallback((record: LoadedCampaign) => {
     begin()
     setBase(record)
     review(undefined)
     fail('')
-  }
+  }, [begin])
 
   async function save(change: CampaignChange | 'delete') {
     if (writing.current || latest) return

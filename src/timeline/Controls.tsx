@@ -97,7 +97,8 @@ function Order({ list, index, move, disabled }: {
   </div>
 }
 
-export function Manage({ base, edit, close, save, busy, error, status }: {
+export function Manage({ base, edit, close, save, busy, error, status, plans }: {
+  plans: (missionId: string) => void
   base: Campaign; edit: (d: Draft) => void; close: () => void; busy: boolean; error: string; status: string
   save: (change: CampaignChange, notice: string) => void
 }) {
@@ -119,6 +120,7 @@ export function Manage({ base, edit, close, save, busy, error, status }: {
       }}>Confirm deletion</button>
     </> : <>
       {m && <button onClick={() => open('')}>All missions</button>}
+      {m && <button disabled={busy} onClick={() => plans(m.id)}>Attached plans</button>}
       <button className="primary" disabled={busy} onClick={() => edit(m ? eventDraft(m.id, cal) : missionDraft(cal))}>
         {m ? 'Add event' : 'Add mission'}</button>
       <small>Full stored order · {list.length} {m ? 'events' : 'missions'}. Filters do not apply here.</small>

@@ -49,6 +49,7 @@ import CommNetBodySelect from './CommNetBodySelect'
 import { DsnModifierWarning } from './DsnModifierControls'
 import NetworkWorkspaceLayout, { type NetworkView } from './NetworkWorkspaceLayout'
 import NetworkDeploymentCard from './NetworkDeploymentCard'
+import { relayDraftIssue } from '../attachments/drafts'
 
 const InterplanetaryPlanner = lazy(() => import('./InterplanetaryPlanner'))
 
@@ -691,6 +692,7 @@ export function RelayContent({ suffix = '', initialTab, store, open, pack, initi
           {networkAssumptions}
         </Stack>}
         deployment={<NetworkDeploymentCard result={success} input={input} values={deploymentValues} source={source}
+          copyIssue={customEdit || editingArray ? 'Finish or cancel the antenna edit before copying.' : relayDraftIssue(relay, radio)}
           bodyName={body.name} bodyColor={body.color} carrierDirection={carrierDirection}
           clearance={advanced ? <Box data-network-clearance>{clearanceField}</Box> : undefined}
           advancedNotice={!advanced && deploymentSettingsActive

@@ -4,11 +4,13 @@ import type { DataSource } from '../types/planner'
 import type { SuccessfulRelayPlan } from '../types/relay'
 import type { RelayNetworkInput } from '../utils/relay'
 import { CommNetSection } from './CommNetSections'
+import AttachmentEntry from '../attachments/Entry'
 import DeploymentDiagram from './DeploymentDiagram'
 import { DeploymentFieldGuide, DeploymentInstructions, DeploymentValidity, type DeploymentReadout } from './RelayDeploymentResults'
 import { commNetAction, commNetPanel, commNetType } from './commNetStyles'
 
 interface Props {
+  copyIssue?: string
   result: SuccessfulRelayPlan | null
   input: RelayNetworkInput
   values: DeploymentReadout | null
@@ -44,7 +46,7 @@ function Metric({ label, value, testId, direction }: { label: string; value: str
 const ratio = new Intl.NumberFormat('en-US', { maximumFractionDigits: 4 })
 
 export default function NetworkDeploymentCard({
-  result, input, values, source, bodyName, bodyColor, carrierDirection, clearance, advancedNotice, error,
+  result, input, values, source, bodyName, bodyColor, carrierDirection, clearance, advancedNotice, error, copyIssue,
   duration, distance, onEditTarget, onEditBody, onEditClearance,
 }: Props) {
   const carrier = result?.deployment
@@ -52,7 +54,10 @@ export default function NetworkDeploymentCard({
   const lower = carrier?.mode === 'lower'
   const outerLimit = input.body.sphereOfInfluenceM
   return <Stack component="article" data-network-card="deployment" spacing={1.25} sx={{ ...commNetPanel, containerType: 'inline-size' }}>
-    <CommNetSection>Deployment</CommNetSection>
+    <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: .75 }}>
+      <CommNetSection>Deployment</CommNetSection>
+      <AttachmentEntry host="relay" issue={copyIssue ?? (!result ? 'Resolve the network errors before copying.' : undefined)} />
+    </Stack>
     <Box data-deployment-overview sx={{ display: 'grid', gap: 1.5, alignItems: 'center', minWidth: 0, gridTemplateColumns: 'minmax(0, 1fr)',
       '@container (min-width: 550px)': {
         gridTemplateColumns: 'minmax(0, 1.5fr) minmax(0, 1fr)',

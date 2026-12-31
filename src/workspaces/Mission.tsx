@@ -7,6 +7,7 @@ import SwapHorizRounded from '@mui/icons-material/SwapHorizRounded'
 import RestartAltRounded from '@mui/icons-material/RestartAltRounded'
 import InfoOutlined from '@mui/icons-material/InfoOutlined'
 import WorkspaceLayout from '../components/WorkspaceLayout'
+import AttachmentEntry from '../attachments/Entry'
 import AltRouteRounded from '@mui/icons-material/AltRouteRounded'
 import ParaglidingRounded from '@mui/icons-material/ParaglidingRounded'
 import EditOutlined from '@mui/icons-material/EditOutlined'
@@ -530,11 +531,13 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
     </Box>
   )
 
+  const itineraryIssue = route?.status === 'success' && budget ? undefined
+    : status || 'Select an origin and destination to see the maneuvers.'
   const breakdownContent = route?.status === 'success' && budget
     ? <MissionItinerary route={route} budget={budget} packId={pack.id} nodes={nodesById} bodies={bodiesById}
         basisByEdge={basisByEdge} adjustments={adjustments} appliedAerobraking={appliedAerobraking} referenceText={atmosphericComparison} />
     : <Box sx={{ p: 1.5 }}>
-        <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{status || 'Select an origin and destination to see the maneuvers.'}</Typography>
+        <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>{itineraryIssue}</Typography>
         {needsLinkAllowances && <Button onClick={() => setShowAllowances(true)}>Link allowances</Button>}
       </Box>
 
@@ -548,6 +551,7 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
         collapsedSummary={budget && <Box component="output" aria-label="Delta-V budget" sx={{ fontVariantNumeric: 'tabular-nums', color: 'primary.light' }}>{budgetText} m/s</Box>}
         results={{
           label: 'breakdown', title: 'Maneuver itinerary', id: 'maneuver-breakdown-panel',
+          header: <AttachmentEntry host="mission" issue={itineraryIssue} />,
           open: showBreakdown, onChange: setShowBreakdown, replaceConfigurationOnMobile: true, compactTitle: 'Maneuvers',
           content: showBreakdown ? breakdownContent : null, fitContentOnDesktop: true, triggerInDock: true,
           toolbar: showBreakdown && route?.status === 'success' && <MissionItineraryToolbar route={route} basisByEdge={basisByEdge}
