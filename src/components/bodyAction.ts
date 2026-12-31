@@ -5,7 +5,7 @@ import type { Command } from './contextActions/model'
 
 export function bodyAction(nav: ContextType<typeof BodyNavigationContext>, id: string): Command {
   return {
-    key: 'body', label: 'View body information', icon: InfoOutlined,
+    key: 'body', label: 'View body information', icon: InfoOutlined, separate: true,
     disabled: nav?.name(id) ? undefined : 'No reference in this system.',
     run: trigger => {
       // The action row disappears. Keep the existing history owner's return

@@ -306,6 +306,13 @@ export default function DeltaVMap({ actions, pack, mapViewRef, referencePack, re
         [phoneStyles]: { '--map-controls-inset': '4px' },
         '&[data-map-toolbar-position$="-left"] [data-map-controls]': { left: 'var(--map-controls-inset)', right: 'auto' },
         '&[data-map-toolbar-position^="top-"] [data-map-controls]': { top: 'var(--map-controls-inset)', bottom: 'auto' },
+        '&[data-map-toolbar-grid] [data-map-controls] [data-map-actions], &[data-map-toolbar-vertical] [data-map-controls] [data-map-actions]': {
+          width: 44, minWidth: 44, fontSize: 0, gap: 0,
+        },
+        '&[data-map-toolbar-grid] [data-map-controls]': {
+          display: 'grid', gridTemplateColumns: '44px 44px', gridAutoRows: '44px',
+          '& .MuiIconButton-root': { width: 44, height: 44 },
+        },
         '&[data-map-toolbar-vertical] [data-map-controls]': { flexDirection: 'column', [phoneStyles]: { '&::before': { inset: '1px 4px' } } },
         '&[data-map-toolbar-position="bottom-left"] + [data-map-inspected]': { left: 'auto', right: 10 },
         '&[data-map-dragging]': { cursor: 'grabbing', '& svg, & svg *': { pointerEvents: 'none' } },
@@ -315,7 +322,6 @@ export default function DeltaVMap({ actions, pack, mapViewRef, referencePack, re
         position: 'absolute', zIndex: 1, right: 'var(--map-controls-inset)', bottom: 'var(--map-controls-inset)', display: 'flex', bgcolor: surfaces.inset, cursor: 'default',
         border: '1px solid', borderColor: 'divider', borderRadius: 1, alignItems: 'center',
         '& [data-map-actions]': { width: 88, minHeight: 44, fontSize: 13 },
-        '[data-map-toolbar-vertical] & [data-map-actions]': { width: 44, minWidth: 44, fontSize: 0, gap: 0 },
         [phoneStyles]: {
           bgcolor: 'transparent', borderColor: 'transparent',
           '&::before': { content: '""', position: 'absolute', inset: '4px 1px', zIndex: -1, pointerEvents: 'none', bgcolor: surfaces.inset,

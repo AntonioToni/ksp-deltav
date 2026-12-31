@@ -6,6 +6,7 @@ export interface Command {
   icon?: typeof MoreHoriz
   disabled?: string
   danger?: boolean
+  separate?: boolean
   next?: () => ActionPage
   run?: (trigger: HTMLButtonElement) => void
 }

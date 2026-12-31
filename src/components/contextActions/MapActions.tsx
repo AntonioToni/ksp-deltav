@@ -88,6 +88,7 @@ export default function MapActions({ svg, host, compactLabel }: Props) {
     if (!candidates.length) return false
     const page = choices(host, candidates)
     if (!page || !host.valid()) return false
+    press.current = null
     const current = snapshot(map)
     const valid = () => current() && candidates.every(el => el.isConnected && map.contains(el))
     returning.current = null
@@ -130,6 +131,7 @@ export default function MapActions({ svg, host, compactLabel }: Props) {
     latest.current = { host, armed, remember, request, open }
   })
   useEffect(() => {
+    if (!invocation) executed.current = null
     if (returning.current && !invocation) {
       const origin = returning.current
       returning.current = null
@@ -156,6 +158,10 @@ export default function MapActions({ svg, host, compactLabel }: Props) {
     }
     function cancel() {
       if (press.current) press.current.valid = () => false
+    }
+    function moved(event: PointerEvent) {
+      const start = press.current
+      if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) >= 5) cancel()
     }
     function lost(event: PointerEvent) {
       // Implicit touch capture also ends after a successful tap, before click.
@@ -195,6 +201,7 @@ export default function MapActions({ svg, host, compactLabel }: Props) {
     }
     map.addEventListener('pointerdown', down, true)
     map.addEventListener('pointercancel', cancel)
+    map.addEventListener('pointermove', moved)
     map.addEventListener('lostpointercapture', lost)
     map.addEventListener('contextmenu', context)
     map.addEventListener('click', pick, true)
@@ -202,6 +209,7 @@ export default function MapActions({ svg, host, compactLabel }: Props) {
     return () => {
       map.removeEventListener('pointerdown', down, true)
       map.removeEventListener('pointercancel', cancel)
+      map.removeEventListener('pointermove', moved)
       map.removeEventListener('lostpointercapture', lost)
       map.removeEventListener('contextmenu', context)
       map.removeEventListener('click', pick, true)
@@ -314,7 +322,7 @@ export default function MapActions({ svg, host, compactLabel }: Props) {
         <ActionPanel page={invocation.page} anchor={invocation.anchor} subject={invocation.subjects[index]!}
           target={candidate.dataset.actionKey} returnKey={invocation.returnKey}
           close={() => dismiss(invocation)} choose={key => navigate(invocation, key)}
-          pick={invocation.origin === button.current && !invocation.path.length ? () => {
+          pick={invocation.origin instanceof HTMLButtonElement && !invocation.path.length ? () => {
             dismiss(invocation)
             setPicking(host.revision)
           } : undefined}

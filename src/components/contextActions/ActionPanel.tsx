@@ -81,7 +81,7 @@ export default function ActionPanel({ anchor, subject, target, page, returnKey, 
           sx={{ width: minimum, height: minimum }}><CloseRounded fontSize="small" /></IconButton>
       </Box>
       <Box id={id + '-context'} sx={{ px: 1.75, pb: 1.25, whiteSpace: 'pre-line', fontSize: '.875rem', lineHeight: 1.4 }}>
-        {page.detail}
+        {page.detail && <Box sx={{ color: page.review ? 'text.primary' : 'primary.main' }}>{page.detail}</Box>}
         {page.description && <Box sx={{ color: 'text.secondary', mt: page.detail ? .5 : 0 }}>{page.description}</Box>}
       </Box>
       <Box sx={{ p: .5, borderTop: 1, borderColor: 'divider', '& button': { minHeight: minimum,
@@ -89,12 +89,13 @@ export default function ActionPanel({ anchor, subject, target, page, returnKey, 
         '& svg': { fontSize: 20 }, '&:hover': { bgcolor: surfaces.selected } } }}>
         {back && <Button fullWidth color="inherit" data-initial={page.review ? '' : undefined}
           onClick={back}><ArrowBackRounded />{page.review ? 'Cancel' : 'Back'}</Button>}
-        {page.commands.map(({ key, label, icon: Icon, disabled, danger }, index) =>
+        {page.commands.map(({ key, label, icon: Icon, disabled, danger, separate }, index) =>
           <Button fullWidth key={key} data-command={key} color={danger ? 'error' : 'inherit'}
             aria-disabled={!!disabled} aria-label={label} aria-describedby={disabled ? id + index : undefined}
             onClick={() => { if (!disabled) choose(key) }}
             sx={{ color: disabled ? 'text.secondary' : undefined,
-              ...(danger && { borderTop: 1, borderColor: 'divider' }) }}>
+              ...(!disabled && !danger && { '& svg': { color: 'primary.main' } }),
+              ...((separate || danger) && { borderTop: 1, borderColor: 'divider', borderTopLeftRadius: 0, borderTopRightRadius: 0 }) }}>
             {Icon ? <Icon /> : <ChevronRightRounded />}
             <span>{label}{disabled && <Box component="span" id={id + index} sx={{ display: 'block', fontSize: '.8125rem' }}>{disabled}</Box>}</span>
           </Button>)}

@@ -249,15 +249,22 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
     resetItinerary()
   }
 
-  const actions = createMapActions({
-    mission, store, graph, nodes: nodesById, body: id => bodyAction(bodyNav, id),
-    stops: ids => changeStops(ids, false),
-    endpoint: (side, id) => {
-      if (side === 'start') setStartId(id)
-      else setEndId(id)
-      resetItinerary()
-    },
-  })
+  const target = createMapActions({ mission, store, graph, nodes: nodesById })
+  const actions = {
+    ...target,
+    resolve: (key: string) => target.resolve(key, {
+      body: id => bodyAction(bodyNav, id),
+      stops: ids => {
+        changeStops(ids, false)
+        if (selection === 'stop' && ids.length === 4) setSelection(previousSelection)
+      },
+      endpoint: (side, id) => {
+        if (side === 'start') setStartId(id)
+        else setEndId(id)
+        resetItinerary()
+      },
+    }),
+  }
 
   function selectStopOnMap() {
     if (waypointIds.length >= 4) return

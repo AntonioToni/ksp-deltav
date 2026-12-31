@@ -301,3 +301,98 @@ test('withdraws a pending review when another tab replaces the working plan', as
   await expect(node(page, duna)).toHaveAttribute('aria-pressed', 'false')
   expect(await working(page)).toEqual(newer)
 })
+
+test('a newer keyboard focus owner wins when dismissal coincides with leaving the dialog', async ({ page }) => {
+  await page.goto('./')
+  const point = node(page, mun)
+  await point.press('Shift+F10')
+  await expect(panel(page)).toBeVisible()
+  const zoom = page.getByRole('button', { name: 'Zoom in', exact: true })
+  // Focus the next control at the first opportunity after the background
+  // is restored, before any deferred focus callback could run.
+  await page.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      const button = document.querySelector<HTMLElement>('button[aria-label="Zoom in"]')
+      if (!button || document.querySelector('[data-context-panel]') || button.closest('[aria-hidden=true]')) return
+      observer.disconnect()
+      button.focus()
+    })
+    observer.observe(document.body, { childList: true, subtree: true, attributeFilter: ['aria-hidden'] })
+  })
+  await page.keyboard.press('Escape')
+  await expect(zoom).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: 'Fit map to view' })).toBeFocused()
+  expect(await working(page)).toBeUndefined()
+})
+
+test('applies an explicit destination without consuming the primary origin pick', async ({ page }) => {
+  await page.goto('./')
+  await node(page, destination).press('Shift+F10')
+  await command(page, 'Set destination').click()
+  await command(page, 'Apply').click()
+  await expect.poll(async () => (await working(page))?.draft.inputs.mission).toMatchObject({
+    startId: null, endId: destination,
+  })
+  await node(page, origin).press('Enter')
+  await expect(total(page)).toHaveText(budget([]))
+  await node(page, duna).press('Shift+F10')
+  await command(page, 'Set origin').click()
+  await command(page, 'Apply').click()
+  await expect.poll(async () => (await working(page))?.draft.inputs.mission).toMatchObject({
+    startId: duna, endId: destination,
+  })
+})
+
+test('keeps short landscape controls reachable, scrolls the sheet locally and cancels a returning drag', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 375 })
+  await page.goto('./')
+  const trigger = picker(page)
+  await expect(trigger).toBeInViewport({ ratio: 1 })
+  const triggerBox = (await trigger.boundingBox())!
+  const viewport = (await map(page).boundingBox())!
+  expect(triggerBox.y + triggerBox.height).toBeLessThanOrEqual(viewport.y + viewport.height)
+  await trigger.click()
+  const { x, y } = await center(page, duna)
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 16, y + 6)
+  await page.mouse.move(x, y)
+  await page.mouse.up()
+  await expect(trigger).toHaveAttribute('aria-pressed', 'false')
+  await expect(panel(page)).toHaveCount(0)
+  await node(page, duna).press('Shift+F10')
+  await expect(panel(page)).toHaveAccessibleName('Duna low orbit')
+  const close = command(page, 'Close actions')
+  await expect(close).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(command(page, 'View body information')).toBeFocused()
+  await expect.poll(() => panel(page).evaluate(item => item.scrollTop)).toBeGreaterThan(0)
+  await page.keyboard.press('Tab')
+  await expect(close).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(node(page, duna)).toBeFocused()
+  expect(await working(page)).toBeUndefined()
+})
+
+test('Back leaves an uncommitted review without inserting a history step or replaying it on Forward', async ({ page }) => {
+  await page.goto('/bodies')
+  const library = page.getByRole('region', { name: 'Body library' })
+  await expect(library).toBeVisible()
+  await page.getByRole('navigation', { name: 'Workspaces' }).getByRole('link', { name: 'Mission', exact: true }).click()
+  await expect(picker(page)).toBeVisible()
+  const url = page.url()
+  const count = await page.evaluate(() => history.length)
+  await node(page, mun).press('Shift+F10')
+  await command(page, 'Set origin').click()
+  await expect(command(page, 'Apply')).toBeEnabled()
+  expect(await page.evaluate(() => history.length)).toBe(count)
+  await page.goBack()
+  await expect(library).toBeVisible()
+  await expect(panel(page)).toHaveCount(0)
+  await page.goForward()
+  await expect(page).toHaveURL(url)
+  await expect(picker(page)).toBeVisible()
+  await expect(panel(page)).toHaveCount(0)
+  expect(await working(page)).toBeUndefined()
+})

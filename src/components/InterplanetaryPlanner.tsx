@@ -1163,13 +1163,15 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
         configure: id => {
           setView('setup')
           setRelayEditor({ id, session: planSession })
-          const origin = document.activeElement
+          // A compact view switch focuses the new section. Only continue
+          // that hand-off while the user hasn't focused another control.
           requestAnimationFrame(() => {
-            const focused = document.activeElement
-            if (store.getSession() !== planSession || store.getState().signals !== signals ||
-              (focused && focused !== origin && focused !== document.body && !focused.matches('[data-action-key],[data-map-actions]'))) return
+            if (store.getSession() !== planSession || store.getState().signals !== signals) return
             const control = document.getElementById('signal-relay-editor-' + id)?.querySelector<HTMLElement>('[role="combobox"]')
-            control?.focus()
+            if (!control?.getClientRects().length || control.closest('[aria-hidden=true],[inert]')) return
+            const focused = document.activeElement
+            if (focused === document.body || focused === control.closest('section') ||
+              focused?.matches('[data-action-key="relay:' + id + '"],[data-map-actions]')) control.focus()
           })
         },
       }, key),

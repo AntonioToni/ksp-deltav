@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import type { MapLayout } from './mapLayout'
-import { mapViewportFit, maximumFittedMapSize } from './mapViewport'
+import { compactMapTools, mapViewportFit, maximumFittedMapSize } from './mapViewport'
 import { boundCamera, cameraProjection, cameraViewBox, fitCamera, interpolateMapCamera, maximumZoom, moveCamera, revealCameraPoint, zoomStep } from './mapCamera'
 import type { CameraPoint, MapCamera } from './mapCamera'
 
@@ -133,6 +133,7 @@ export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId:
       const inset = Number.parseFloat(getComputedStyle(surface!).getPropertyValue('--map-controls-inset'))
       const { placement, projection: nextProjection } = mapViewportFit(layout, wideLayout, bounds, size, inset)
       surface!.dataset.mapToolbarPosition = placement?.corner ?? 'bottom-right'
+      surface!.toggleAttribute('data-map-toolbar-grid', compactMapTools(layout, bounds.height, size, inset))
       surface!.toggleAttribute('data-map-toolbar-vertical', placement?.vertical ?? false)
       if (rect.width !== bounds.width || rect.height !== bounds.height || projection.scale !== nextProjection.scale) cancelZoom()
       rect = bounds

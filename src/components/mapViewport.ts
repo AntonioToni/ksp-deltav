@@ -17,14 +17,21 @@ export function phoneOverviewMode(width: number, height: number, side: MapLayout
     || (stackFit.diameter >= sideFit.diameter && stackFit.area > sideFit.area * 1.15) ? 'phone-stacked' : 'phone'
 }
 
+// On short landscapes even an icon-only fourth control may extend
+// beyond the plot. Reserve the actual two-by-two footprint there.
+export function compactMapTools(layout: MapLayout, height: number, buttonSize: number, inset: number) {
+  return layout.presentation !== 'overview' && height < buttonSize * 3 + 46 + 2 * inset && height >= 90 + 2 * inset
+}
+
 export function mapViewportFit(layout: MapLayout, wideLayout: MapLayout, viewport: DOMRectReadOnly, buttonSize: number, inset: number) {
   const maximum = maximumFittedMapSize(layout, wideLayout, viewport)
   const fit = cameraProjection(layout, viewport, maximum)
   // System overviews keep Actions beside the region picker, preserving
   // the existing three-button fit on shallow, dense phone schematics.
-  const toolbar = layout.presentation === 'overview'
-    ? { width: buttonSize * 3 + 2, height: buttonSize + 2 }
-    : { width: buttonSize * 3 + 88 + 2, height: 44 + 2 }
+  const toolbar = compactMapTools(layout, viewport.height, buttonSize, inset) ? { width: 90, height: 90 }
+    : layout.presentation === 'overview'
+      ? { width: buttonSize * 3 + 2, height: buttonSize + 2 }
+      : { width: buttonSize * 3 + 88 + 2, height: 44 + 2 }
   const headings = layout.presentation === 'overview' && layout.mode === 'portrait'
     ? (layout.panels ?? []).flatMap(panel => panel.heading ? [{ x: panel.heading.x - 4, y: panel.heading.y - 29,
       width: panel.label.length * 17 + 8, height: 37 }] : []) : []

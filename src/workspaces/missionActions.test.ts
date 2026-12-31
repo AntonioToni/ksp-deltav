@@ -17,9 +17,10 @@ function setup(changes: Partial<MissionPlanning> = {}) {
   store.subscribe(() => publications++)
   const { mission } = store.getState()
   const update = (patch: Partial<MissionPlanning>) => store.change('mission', previous => ({ ...previous, ...patch }), mission)
-  const host = missionActions({ mission, store, graph: buildGraph(stockPack), nodes: new Map(stockPack.nodes.map(n => [n.id, n])),
+  const owner = missionActions({ mission, store, graph: buildGraph(stockPack), nodes: new Map(stockPack.nodes.map(n => [n.id, n])) })
+  const host = { ...owner, resolve: (id: string) => owner.resolve(id, {
     endpoint: (side, id) => update(side === 'start' ? { startId: id } : { endId: id }),
-    stops: ids => update({ waypointIds: ids }), body: () => ({ key: 'info', label: 'Body' }) })
+    stops: ids => update({ waypointIds: ids }), body: () => ({ key: 'info', label: 'Body' }) }) }
   return { host, store, mission, publications: () => publications }
 }
 
