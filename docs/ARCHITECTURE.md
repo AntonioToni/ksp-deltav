@@ -145,11 +145,13 @@ Display precision never sets the authoritative UT.
 
 A [TelemetryProvider](../src/telemetry/provider.ts) discovers an inventory
 on explicit connection, reports loss, reads UT and optional positions for
-bodies and one selected vessel, and releases resources on disconnect.
+bodies and bounded groups of selected vessels, and releases resources
+on disconnect. Single-vessel providers retain their original contract.
 The [in-memory owner](../src/telemetry/session.ts) accepts one outstanding
-read. It starts disconnected, passes through connecting and waits for the
-first sample. Call `read()` at use time. There is no polling, automatic
-reconnection, global subscription or application startup work.
+read. It starts disconnected, accepts approval and verification progress,
+then waits for the first sample. Call `read()` at use time. Only the local
+diagnostic page schedules reads. The owner has no automatic reconnection,
+global subscription or application startup work.
 
 Each reading carries the provider and source, a unique connection token,
 the provider's game session and confirmed system key. Handles belong to
@@ -160,6 +162,24 @@ changes even when UT advances. The future application owner calls
 `changeSystem` on configuration changes. The key must reflect verified
 compatibility including hierarchy and physical evidence. The synthetic
 Stock fixture uses a fixed key.
+
+Discovery establishes a complete bounded inventory, independent of the
+authored three-relay limit. The [observation policy](design/PR14_DIRECT_KRPC_PROVIDER.md#observation-policy)
+bounds detailed selection, background tracking and analysis separately.
+A future map can filter visible markers independently. `readBackground()`
+returns bracketed display positions without motion checks. Only
+`readAnalysis()` exposes a fresh analysis group with all participating
+vessels and bodies checked together. Never join separate samples for
+signal calculations. Each channel retains one result. A cancelled or
+over-budget group publishes no vectors. An intact session may retry with
+fewer objects, but identity, frame and protocol failures end both channels.
+The local game caps are 1,000 discovered, 50 tracked, 10 detailed and 10
+coherent. The [matched measurements](design/PR14_KRPC_BENCHMARKS.md)
+support a provisional two-second background wait after completion.
+Five and ten seconds deliberately leave gaps under the three-second
+request-age cutoff. A high-warp skew rejection with a verified session
+withholds that batch. A future map must hide unavailable observations
+and distinguish a gap from loss requiring explicit rediscovery.
 
 Age is monotonic local milliseconds since request start. At the configured
 threshold `read()` reports stale and hides the entire payload. New samples
@@ -184,9 +204,30 @@ pass `createMockProvider().provider` to `createTelemetry` with an injected
 elapsed clock. Connect, start `observe()`, call `mock.pending.deliver(utS)`
 or `fail()`, then await the read. All mock observations are synthetic.
 
-PR 14 owns the direct provider, authorization, read allowlist and real-game
-identity, timing and frame validation. PR 15 integrates validated data
-into Signals. PRs 17–19 own campaign storage, standalone editing and
+The [direct provider](design/PR14_DIRECT_KRPC_PROVIDER.md) uses the
+existing owner and one dedicated worker per explicit connection. Local
+diagnostics select a pinned 0.8.0 / protocol 2 or 0.9.0 / protocol 3 client.
+Only the matching worker opens. No fallback or automatic reconnection
+occurs. Each wire format has its own discovery and handle checks. The
+worker checks actual named calls against the same procedure list before
+sending. The owner sees normalized session identities, never SDK objects.
+Both paths verify an exact [planetary graph](design/PR14_KRPC_SYSTEMS.md)
+before requesting vessels. The local diagnostic owner can recognize Stock,
+OPM or their reviewed Kcalbeloh extensions. Explicit expectations remain
+strict. Factor, wormhole presence, root, scale, orbital phase, signed state
+and period checks belong to discovery, outside planner pack resolution.
+The verified ID travels with the session, frames and observations. Failed
+matches withhold even UT and leave only an explicitly copyable, bounded
+compatibility explanation. Neither measurement nor diagnostic timing
+changes a plan or the offline catalog. One UT bracket covers a group.
+An invalid bracket withholds its channel until a fresh read. Stop, hidden
+page and loss clear samples. Cancelled work drains with no new dispatch.
+Both releases have maintainer-reported Stock results. The
+[Windows modded campaign](design/PR14_KRPC_MODDED_REAL_GAME.md) verified
+one 65-body configuration on P3 and sampled scoped motion. Independent
+signed orientation and dynamic accuracy across all bodies remain open.
+PR 15 may integrate validated data into Signals. PRs 17–19 own
+campaign storage, standalone editing and
 explicit cross-workspace inspection. PR 20 owns live countdowns and
 user-directed recovery. None of these integrations ships here.
 
@@ -429,10 +470,19 @@ a common parent frame. The range view derives only from the existing window
 and its cursor selects an evaluated UT. Equal-radius spacing previews remain
 transient until one confirmed edit updates the eligible relay definitions.
 
-PR 14 retains transport and session ownership and validates coherent reads
-for a bounded selected vessel set. PR 15 adapts compatible observations to
-the same position model with source, frame and freshness. Copying any
-observed state into Planning requires an explicit reviewed action.
+The isolated PR 14 owner binds a [session model](../src/telemetry/krpc/model.ts)
+to complete verified discovery. Signed orientation still needs independent
+in-game checks. The local Path/System view and bounded history use the
+existing orbital engine at explicit dates. A checked clock can drive planned
+countdowns. A coherent scoped observation adds selected vessels and measured
+ancestry within one interval. Display markers and periodic validation have
+independent slots and cannot fill gaps in that interval.
+
+[PR 15 remains gated](design/PR14_DIRECT_KRPC_PROVIDER.md#maintainer-gates).
+A future consumer must distinguish modeled links and predictions from
+observations, reject expired or uncertain geometry and preserve the original
+manual date, pack and authored relays. No session state enters Planning,
+storage or shares.
 [Signals design and handoff](design/PR12_SIGNALS_WORKSPACE.md)
 
 ### Signals exploration after PR 13
@@ -579,11 +629,11 @@ eight-snapshot limit before extending the contract.
 
 The maintainer approved direct local browser-to-kRPC WebSockets as the
 primary v2.0.0 transport and accepted that kRPC cannot enforce read-only
-client permissions. PR 14 implements the direct provider. See the
-[feasibility report](research/KRPC_DIRECT_FEASIBILITY.md) for the evidence
-and remaining activation requirements. The prototype stays isolated from
-the production and preview CSPs. PRs 03–09, 12–13 and other independent work
-can proceed while real-game testing is pending.
+client permissions. The [feasibility report](research/KRPC_DIRECT_FEASIBILITY.md)
+and [PR 14 validation record](design/PR14_DIRECT_KRPC_PROVIDER.md) separate
+released-core simulations from maintainer flight evidence and remaining
+game checks. The local diagnostic entry remains outside production and
+preview bundles and CSPs.
 
 1. Establish supported server/client versions, protocol, prerequisites and
    licensing. Test HTTPS to loopback in Chrome, Edge and Firefox, documenting

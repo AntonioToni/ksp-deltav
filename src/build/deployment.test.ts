@@ -6,6 +6,14 @@ const production = resolveDeploymentContext({ production: true })
 const preview = resolveDeploymentContext({ production: true, previewPRNumber: '24' })
 
 describe('Cloudflare deployment build context', () => {
+  it('keeps diagnostic workers and loopback sockets out of hosted policies', () => {
+    for (const [policy, allowed] of [[PREVIEW_CONTENT_SECURITY_POLICY, "'none'"], [PRODUCTION_CONTENT_SECURITY_POLICY, "'self'"]] as const) {
+      const directives = policy.split('; ')
+      expect(directives.filter(d => d.startsWith('connect-src'))).toEqual(['connect-src ' + allowed])
+      expect(directives.filter(d => d.startsWith('worker-src'))).toEqual(["worker-src 'none'"])
+    }
+  })
+
   it('preserves local and production default paths and storage keys', () => {
     expect(resolveDeploymentContext({}).basePath).toBe('/')
     expect(production).toEqual({ basePath: '/', previewPRNumber: null, isPreview: false, target: 'cloudflare', canonicalUrl: 'https://ksp.antoniotoni.com/', storagePrefix: '' })

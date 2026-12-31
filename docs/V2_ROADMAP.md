@@ -110,8 +110,23 @@ Signals plans use date-first inspection and selectable windows with bounded
 sampling. Existing phase and forced-path plans retain their version 1
 semantics. [PR 13](design/PR13_ORBITAL_RELAY_PLANNING.md) adds validated orbital relay placement, circular
 propagation and sharing.
-PRs 14 and 15 retain
-the separate provider and observation integration gates.
+
+**PR 14 paused on December 29, 2026.** The [provider record](design/PR14_DIRECT_KRPC_PROVIDER.md)
+covers Stock flights and [synthetic benchmarks](design/PR14_KRPC_BENCHMARKS.md)
+for both protocols. The [modded P3 campaign](design/PR14_KRPC_MODDED_REAL_GAME.md)
+verified inventory, the reported 1× workloads and pause/resume on Edge.
+Resume with Test 13B. PR 15 and live PR 20 remain deferred pending
+maintainer review, remaining lifecycle and workload checks, exact-origin
+refusal and revocation on both releases, independent signed spatial checks
+and supported-browser validation. PR 16 Body Library design can proceed
+independently from `develop/v2.0.0`. The maintainer will decide later
+which release includes kRPC.
+
+The 1,000 / 50 / 10 / 10 discovery, tracking, detail and analysis caps
+remain experimental. A future map must hide expired and rejected data,
+distinguish warp gaps from connection loss and use a single fresh coherent
+group for signal calculations. Additional modded configurations and public
+connectivity require separate validation.
 
 ## Phase 6 — Body reference
 

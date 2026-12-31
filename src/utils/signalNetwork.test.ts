@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { stockPack } from '../data/stock'
 import { getSignalOrbitalCatalog } from '../data/signalOrbitalCatalog'
+import { formatScienceRateBitsPerSecond } from './formatScienceRate'
 import { getRadioProfile } from '../data/radioProfiles'
 import { defaultSignalLoadout } from '../planning/state'
 import { orbitalPositionAtUT } from './orbitalGeometry'
@@ -111,6 +112,30 @@ it('preserves a 120-degree constellation at signed and multi-period dates', () =
       const b = points[(index + 1) % points.length]!
       expect(Math.hypot(a.x - b.x, a.y - b.y) / (45e9 * Math.sqrt(3))).toBeCloseTo(1, 12)
     }
+  }
+})
+
+it('retains the reviewed Jool route at UT 1,650,000 in both inspection windows', () => {
+  const profile = getRadioProfile('kerbalism')
+  const config = prepareNetworkRadio(identifiers.map(id => ({
+    bodyId: id, name: id, loadout: id === 'stock:kerbin' ? { ...defaultSignalLoadout, selection: 'dsn:dsn3' } : defaultSignalLoadout,
+  })), [1, 2, 3], {
+    ...radioOptions, antennas: profile.vesselAntennas, dsnLevels: profile.dsnLevels,
+    kerbalism: { exponent: 6.00918, speed: 1.5, minimumRate: 1 },
+  })
+  if (config.status !== 'success') throw Error(config.message)
+  const time = 1_650_000
+  const halfYear = 426 * 21_600 / 2
+  const period = catalog.bodies.find(body => body.id === 'stock:jool')!.orbit!.periodS!
+  for (const window of [prepare(0, period), prepare(time - halfYear, time + halfYear)]) {
+    const sample = window.sample(time)
+    if (sample.status !== 'success') throw Error(sample.errors.join(', '))
+    expect(sample.direct.blockers).toContain(star.id)
+    const result = evaluateInspectedPath(sample, config, 'network')
+    expect(result.direct.signal).toBe(0)
+    expect(result.activeEdges).toEqual([indexOf(0, 2), indexOf(2, 4)])
+    expect((result.performance.signal * 100).toFixed(2)).toBe('32.89')
+    expect(formatScienceRateBitsPerSecond(result.performance.science!, 2)).toBe('6.06 kB/s')
   }
 })
 
