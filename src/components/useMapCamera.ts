@@ -231,7 +231,9 @@ export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId:
     surface.addEventListener('pointercancel', finish)
     surface.addEventListener('lostpointercapture', lost)
     surface.addEventListener('pointerleave', leave)
-    surface.addEventListener('click', click, true)
+    // Let the SVG consume a claimed picker click first. Its pointerdown
+    // deliberately bypasses the camera, so a previous drag may still be set.
+    surface.addEventListener('click', click)
     surface.addEventListener('focusin', focus)
     window.addEventListener('blur', blur)
     motion.addEventListener('change', motionChanged)
@@ -246,7 +248,7 @@ export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId:
       surface.removeEventListener('pointercancel', finish)
       surface.removeEventListener('lostpointercapture', lost)
       surface.removeEventListener('pointerleave', leave)
-      surface.removeEventListener('click', click, true)
+      surface.removeEventListener('click', click)
       surface.removeEventListener('focusin', focus)
       window.removeEventListener('blur', blur)
       motion.removeEventListener('change', motionChanged)

@@ -328,3 +328,42 @@ test('rejects a singular projection, then targets the live relay after a keyboar
   await expect(map(page)).toHaveAttribute('data-camera', zoomed!)
   expect(await record(page)).toEqual(seed)
 })
+
+for (const scope of ['Path', 'System']) {
+  test('held Signals picker cancels without changing the inspected object in ' + scope, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    const seed = await restore(page)
+    if (scope === 'System') await system(page)
+    const relay = node(page, 'relay:1')
+    const selected = scope === 'System' ? relay : node(page, 'a')
+    const target = scope === 'System' ? jool(page) : relay
+    await selected.press('Enter')
+    await expect(selected).toHaveAttribute('aria-pressed', 'true')
+    const camera = await map(page).getAttribute('data-camera')
+    const launcher = trigger(page)
+    const { x, y } = await exposed(target)
+    for (const key of ['Escape', 'Shift']) {
+      await launcher.click()
+      await command(page, 'Choose another target').click()
+      await expect(launcher).toHaveAttribute('aria-pressed', 'true')
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      if (key === 'Escape') {
+        await page.keyboard.press('Escape')
+        await expect(launcher).toHaveAttribute('aria-pressed', 'false')
+      } else await page.keyboard.down('Shift')
+      await page.mouse.up()
+      if (key === 'Shift') await page.keyboard.up('Shift')
+      await expect(selected).toHaveAttribute('aria-pressed', 'true')
+      await expect(target).toHaveAttribute('aria-pressed', 'false')
+      await expect(map(page)).toHaveAttribute('data-camera', camera!)
+      expect(await record(page)).toEqual(seed)
+      await expect(panel(page)).toHaveCount(0)
+      await expect(launcher).toHaveAttribute('aria-pressed', 'false')
+      await expect(launcher).toBeFocused()
+    }
+    await page.mouse.click(x, y)
+    await expect(target).toHaveAttribute('aria-pressed', 'true')
+    expect(await record(page)).toEqual(seed)
+  })
+}

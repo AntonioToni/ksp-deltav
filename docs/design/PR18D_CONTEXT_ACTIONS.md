@@ -176,3 +176,67 @@ The focus and route assertions held. The late CommNet timeout is a timing risk a
 The initial clean build archive lacked test-only campaign examples and then the deployment route fixture. Restoring those files directly from the base allowed a complete `playwright test --config=playwright.production.config.ts --list --reporter=json` comparison without changing either build. By file, title path and project, the 72 base files had 776 scenarios and 1,552 executions. All remain. The two new files add 12 Mission and 11 Signals scenarios per project for 799 scenarios and 1,598 executions. No test count reduction, changed expectations in existing tests or shard policy changes.
 
 Local Firefox and WebKit launches were attempted. The Playwright Firefox 1572 and WebKit 2388 executables were missing. Firefox's reserved Shift+right-click, physical phones and safe areas, real software keyboards, assistive technology and non-Chromium rendering still need independent verification. Browser evidence here is Chromium desktop and touch emulation with synthetic plans. Unsupported markers, manual synthetic endpoints, unavailable projections and other workspaces keep their existing controls. The 18D rollout ends at standalone Signals. No hosted results were consulted.
+
+## Follow-up — interrupting a held picker gesture
+
+These measurements follow the initial implementation results above. The unchanged production starting point was `62fc0fc844c3d586167a2979ffa926bf8324d692`.
+
+At 1280×720, arm Actions in a fresh Stock Mission, press the center of Mun low orbit and hold. Press Escape, verify the launcher disarms, then release. Separately, hold Shift between pointer-down and release. In the reviewed build the SVG intercepted pointer-down in both cases. The final browser click still bubbled to Mission. Escape had cleared the armed state while the original press still passed validation. A modified click returned early before ownership was checked. Mission's ordinary click handler then selected Mun.
+
+| Real Chromium input | Reviewed behavior | Corrected behavior |
+| --- | --- | --- |
+| Escape while held | Mun selected, one working-store put | No selection or record, focus on Actions, zero puts |
+| Shift pressed while held | Mun selected, one put | Picker dismissed, no selection or record, zero puts |
+| Independent primary click | Mun selected, one put | Same, including the first click after cancellation |
+| Successful picker click | Mun dialog, zero puts | Same |
+| Escape with Mun, Minmus, Mun stops | Budget changed from 9,460 to 4,920 m/s | Original revision, order and 9,460 m/s retained |
+| Signals Path relay and System Jool | Escape cancelled. Shift left picking armed. Both preserved the plan. | Both cancel and restore launcher focus. The original inspection, camera and record survive. |
+
+Signals selects on pointer-down, which the picker already intercepted. Release normally finishes a drag or placement. The Mission write did not reproduce in Signals. A separate Mission probe also exposed a valid picker click getting intercepted by the previous drag's camera guard. Picking bypasses the camera's ordinary pointer-down reset.
+
+**Ownership.** The SVG captures the claimed pointer. The picker can invalidate activation without handing its final click back to ordinary selection. A fresh primary press starts independently, including when a cancelled touch never produces a click. Validate the original pointer, live hit, marker key, current plan and geometry before opening. Preserve the 5 px movement boundary and distinguish active capture loss from normal release before click. Modifier changes, Escape, another contact, blur, visibility changes and replacement can invalidate the pick. The camera's click guard now runs on the viewport bubble path, after the SVG picker and before delegated Mission selection. No timer or global click suppression. Window contact monitoring is scoped to armed picking and removed with its effect. No menu styling, placement, timing, storage or domain commands changed.
+
+### Focused local evidence
+
+Use the production and development commands above with the same two Chromium projects, two workers, retain-on-failure traces and zero retries. The reviewed build ran the new journey tests before the code fix. The only test changes are six additional scenarios across the two existing spec files. The first four examples below use the `new_specs` variable from the earlier reproduction steps.
+
+```sh
+config=playwright.production.config.ts
+npm exec --no-install -- playwright test --config="$config" $new_specs -g 'held (Mission|Signals) picker' --workers=2 --retries=0
+npm exec --no-install -- playwright test --config="$config" $new_specs --workers=2 --retries=0
+npm exec --no-install -- playwright test --config="$config" $new_specs -g 'held Mission picker consumes|held Signals picker cancels|interrupted map contact' --repeat-each=5 --workers=2 --retries=0
+npm run test:e2e -- $new_specs -g 'held (Mission|Signals) picker|interrupted map contact' --workers=2 --retries=0
+controls="e2e/map-navigation.spec.ts:48 e2e/map-navigation.spec.ts:88 e2e/map-navigation.spec.ts:250 e2e/map-navigation.spec.ts:434 e2e/multi-stop.spec.ts:194 e2e/signals-workspace.spec.ts:26 e2e/signals-workspace.spec.ts:352 e2e/orbital-relays.spec.ts:15 e2e/orbital-relays.spec.ts:72 e2e/working-plan.spec.ts:207 e2e/body-hosts.spec.ts:250 e2e/timeline-chart.spec.ts:95 e2e/timeline-chart.spec.ts:338 e2e/timeline-chart.spec.ts:410"
+npm exec --no-install -- playwright test --config="$config" $controls --workers=2 --retries=0
+```
+
+| Local run | Desktop | Mobile Chromium |
+| --- | ---: | ---: |
+| Five new held-input scenarios on the unchanged build | 0/5 | 0/5 |
+| Same cases on the first correction | 5/5 | 5/5 |
+| Capture loss or interrupted touch, ordinary picker, reflow and drag selection on first correction | 5/5 | 5/5 |
+| Final production contextual suites | 29/29 | 29/29 |
+| Final production stability subset, five runs per case | 25/25 | 25/25 |
+| Final production controls | 14/14 | 14/14 |
+| Development, all six new cases | 6/6 | 6/6 |
+
+The first 10 failures across projects split into four unintended Mission selections, two changed trip totals and four Signals cases that stayed armed after Shift. Each Signals case first verified Escape. A local diagnostic initially assumed the Path launcher would arm immediately after placing a relay. It correctly opened the selected relay instead. The probe then used Choose another target. The tests exercise the known selection explicitly. The desktop regression releases SVG pointer capture while the button is still down. Mobile tests use Chromium touch input for cancellation, a second contact and the next valid tap. All repeated executions ran once each. The unchanged controls cover camera, ordinary picking, stops, keyboard, touch, placement, persistence, body return and Timeline menu behavior.
+
+A separate local input probe exercised 12 interruptions including releasing Shift before pointer-up, crossing the 5 px boundary and returning, replacing the picker via the keyboard, and simulated blur and visibility events. The window, document and map listener counts stayed stable after dismissal. A click that started modified outside picker ownership retained its ordinary one-write behavior.
+
+### Interaction cost
+
+Local Chromium 156.0.8078.79 on the two-CPU, 8 GiB host, 1280×720, reduced motion. Compare the reviewed and corrected production bundles sequentially. Use the same trusted contextmenu-to-frame measurement as above, four fresh contexts per host, one cold pair and five warm pairs each. Values below are warm median / p95 in ms, 20 per cell.
+
+| Operation | Reviewed | Corrected |
+| --- | ---: | ---: |
+| Mission open | 27.0 / 45.1 | 21.6 / 30.2 |
+| Mission retarget | 19.1 / 30.1 | 19.0 / 29.0 |
+| Signals open | 17.7 / 28.0 | 19.5 / 28.4 |
+| Signals retarget | 17.2 / 26.5 | 15.6 / 27.7 |
+
+All four retained the provisional 50/100 ms targets. No Signals curve rewrites or listener growth were observed over six pairs per context. Closed-panel median frame gaps stayed within 16.3–16.7 ms for pan and zoom. Mission zoom p95 rose from 27.0 to 35.9 ms in this pass. A five-pair dense System spot check also varied, with a warm retarget median of 11.2 then 27.0 ms.
+
+A follow-up ran the correction first and the reviewed bundle second, with four new contexts each. In reviewed → corrected order, Mission zoom p95 was 22.0 → 22.3 ms across 101 and 100 frame gaps. Dense OPM + Kcalbeloh System retarget was 20.4 / 28.5 → 16.8 / 33.2 ms and open was 19.2 / 28.7 → 24.0 / 34.9 ms (20 warm pairs each). The large first-pass differences did not recur. Some dense timings increased, within the targets. These local samples cannot rule out small effects.
+
+Focused Vitest passed 20/20. Full `npm test -- --maxWorkers=1` passed 2,153/2,153 in 104 files. `npm run lint`, `npm run build` (strict TypeScript and Vite) and `git diff --check` passed. The existing bundle size warning remains. This pass used local Chromium and touch emulation only. It did not repeat the full browser catalogue or cover physical devices, assistive technology or other browser engines.

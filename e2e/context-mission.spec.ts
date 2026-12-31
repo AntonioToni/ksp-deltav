@@ -396,3 +396,115 @@ test('Back leaves an uncommitted review without inserting a history step or repl
   await expect(panel(page)).toHaveCount(0)
   expect(await working(page)).toBeUndefined()
 })
+
+for (const interruption of ['Escape', 'Shift']) {
+  test('held Mission picker consumes the click after ' + interruption, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.goto('./')
+    const trigger = picker(page)
+    await trigger.click()
+    await expect(trigger).toHaveAttribute('aria-pressed', 'true')
+    expect(await working(page)).toBeUndefined()
+    const writes = await watchWrites(page)
+    const camera = await map(page).getAttribute('viewBox')
+    const { x, y } = await center(page, mun)
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    if (interruption === 'Escape') {
+      await page.keyboard.press('Escape')
+      await expect(trigger).toHaveAttribute('aria-pressed', 'false')
+    } else await page.keyboard.down('Shift')
+    await page.mouse.up()
+    if (interruption === 'Shift') await page.keyboard.up('Shift')
+
+    await expect(map(page).locator('[data-node-id][aria-pressed="true"]')).toHaveCount(0)
+    await expect(panel(page)).toHaveCount(0)
+    await expect(trigger).toHaveAttribute('aria-pressed', 'false')
+    await expect(trigger).toBeFocused()
+    await expect(map(page)).toHaveAttribute('viewBox', camera!)
+    expect(await working(page)).toBeUndefined()
+    expect(await writes()).toBe(0)
+
+    // Same mouse, same coordinates. A new press must work immediately.
+    await page.mouse.click(x, y)
+    await expect(node(page, mun)).toHaveAttribute('aria-pressed', 'true')
+    await expect.poll(async () => (await working(page))?.draft.inputs.mission).toMatchObject({
+      startId: mun, endId: null, waypointIds: [],
+    })
+    expect(await writes()).toBe(1)
+  })
+}
+
+test('held Mission picker leaves authored visits intact and can pick immediately after a drag', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await restored(page)
+  const before = await working(page)
+  const writes = await watchWrites(page)
+  const { x, y } = await center(page, mun)
+  await picker(page).click()
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.keyboard.press('Escape')
+  await expect(picker(page)).toBeFocused()
+  await page.mouse.up()
+  await expect(node(page, mun)).toHaveAttribute('data-waypoint-indexes', '1,3')
+  await expect(total(page)).toHaveText(budget(visits))
+  expect(await working(page)).toEqual(before)
+
+  await page.mouse.down()
+  await page.mouse.move(x + 24, y + 12, { steps: 4 })
+  await expect(page.locator('[data-map-viewport]')).toHaveAttribute('data-map-dragging', 'true')
+  await page.mouse.up()
+  await picker(page).click()
+  await expect(picker(page)).toHaveAttribute('aria-pressed', 'true')
+  await node(page, mun).click()
+  await expect(panel(page)).toHaveAccessibleName('Mun low orbit')
+  await command(page, 'Manage visits').click()
+  await expect(command(page, 'Stop 3 · Mun low orbit')).toBeVisible()
+  await page.keyboard.press('Escape')
+  expect(await working(page)).toEqual(before)
+  expect(await writes()).toBe(0)
+})
+
+test('interrupted map contact cancels picking and leaves the next tap or click usable', async ({ page, hasTouch }) => {
+  await page.goto('./')
+  const trigger = picker(page)
+  await expect(trigger).toBeVisible()
+  const writes = await watchWrites(page)
+  const { x, y } = await center(page, mun)
+  if (hasTouch) {
+    const cdp = await page.context().newCDPSession(page)
+    const first = { id: 1, x, y }
+    const second = { id: 2, ...await center(page, duna) }
+    await trigger.tap()
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [first] })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] })
+    await expect(trigger).toHaveAttribute('aria-pressed', 'false')
+    await trigger.tap()
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [first] })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [first, second] })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await cdp.detach()
+  } else {
+    await trigger.click()
+    // Lose real capture while the button is still down, within the drag threshold.
+    await map(page).evaluate(svg => svg.addEventListener('gotpointercapture', event => {
+      svg.releasePointerCapture((event as PointerEvent).pointerId)
+    }, { once: true }))
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 1, y)
+    await page.mouse.move(x, y)
+    await expect(trigger).toHaveAttribute('aria-pressed', 'false')
+    await page.mouse.up()
+  }
+  await expect(trigger).toHaveAttribute('aria-pressed', 'false')
+  await expect(panel(page)).toHaveCount(0)
+  await expect(map(page).locator('[data-node-id][aria-pressed="true"]')).toHaveCount(0)
+  expect(await working(page)).toBeUndefined()
+  expect(await writes()).toBe(0)
+  if (hasTouch) await page.touchscreen.tap(x, y)
+  else await page.mouse.click(x, y)
+  await expect.poll(async () => (await working(page))?.draft.inputs.mission.startId).toBe(mun)
+  expect(await writes()).toBe(1)
+})

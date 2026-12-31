@@ -29,7 +29,7 @@ function choices(host: ActionHost, candidates: Marker[]): ActionPage | undefined
   if (commands.length) return { title: 'Choose a target', detail: 'These markers overlap.', commands }
 }
 
-function ordinary(event: MouseEvent) {
+function ordinary(event: MouseEvent | KeyboardEvent) {
   return !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey
 }
 
@@ -55,6 +55,16 @@ function markerAt(svg: SVGSVGElement | null, target: EventTarget | null) {
   return marker && svg?.contains(marker) ? marker : null
 }
 
+const dragThreshold = 5
+
+interface Press {
+  target: Marker | null
+  pickerId?: number
+  x: number
+  y: number
+  valid?: () => boolean
+}
+
 interface Props {
   svg: RefObject<SVGSVGElement | null>
   host: ActionHost
@@ -68,7 +78,7 @@ export default function MapActions({ svg, host, compactLabel }: Props) {
   const [picking, setPicking] = useState<readonly unknown[]>()
   const armed = !!picking
   const returning = useRef<Element | null>(null)
-  const press = useRef<{ target: Element | null; x: number; y: number; valid: () => boolean } | null>(null)
+  const press = useRef<Press | null>(null)
   const executed = useRef<Invocation | null>(null)
 
   function dismiss(item: Invocation, focus = true) {
@@ -88,7 +98,7 @@ export default function MapActions({ svg, host, compactLabel }: Props) {
     if (!candidates.length) return false
     const page = choices(host, candidates)
     if (!page || !host.valid()) return false
-    press.current = null
+    cancelPress()
     const current = snapshot(map)
     const valid = () => current() && candidates.every(el => el.isConnected && map.contains(el))
     returning.current = null
@@ -109,15 +119,25 @@ export default function MapActions({ svg, host, compactLabel }: Props) {
     if (!map) return
     const valid = snapshot(map)
     const revision = host.revision
-    press.current = { target: marker, x: event.clientX, y: event.clientY, valid: () =>
-      !!marker?.isConnected && valid() && sameRevision(revision, latest.current.host.revision) }
+    const key = marker?.dataset.actionKey
+    press.current = {
+      target: marker, pickerId: event.button === 0 ? event.pointerId : undefined,
+      x: event.clientX, y: event.clientY,
+      valid: () => !!marker?.isConnected && marker.dataset.actionKey === key && valid() &&
+        sameRevision(revision, latest.current.host.revision),
+    }
+  }
+
+  // Invalidating a pick must not give its pending click back to the map.
+  function cancelPress() {
+    if (press.current) press.current.valid = undefined
   }
 
   function request(event: MouseEvent, marker: Marker | null) {
     const map = svg.current
     const down = press.current
     press.current = null
-    if (!map || !marker || !ordinary(event) || (down && (down.target !== marker || !down.valid()))) return false
+    if (!map || !marker || !ordinary(event) || (down && (down.target !== marker || !down.valid?.()))) return false
     const { clientX: x, clientY: y } = event
     const keyboard = !down && event.button !== 2 && document.activeElement === marker
     if (!open(map, keyboard ? [marker] : hits(map, marker, x, y), keyboard ? glyph(marker) : point(x, y), marker)) return false
@@ -144,49 +164,58 @@ export default function MapActions({ svg, host, compactLabel }: Props) {
     if (!map) return
     function down(event: PointerEvent) {
       const owner = latest.current
+      const id = press.current?.pickerId
+      if (id !== undefined && (!event.isPrimary || (id !== event.pointerId && map!.hasPointerCapture(id)))) {
+        cancel()
+        event.stopPropagation()
+        return
+      }
       if (event.isPrimary && event.button === 0) press.current = null
-      if (!event.isPrimary && press.current) cancel()
-      if (event.button === 2) owner.remember(event, markerAt(svg.current, event.target))
-      else if (owner.armed && event.button === 0 && ordinary(event)) {
-        const marker = markerAt(svg.current, event.target)
-        if (!event.isPrimary) cancel()
-        else if (marker) {
-          owner.remember(event, marker)
-          event.stopPropagation()
-        }
+      if (event.button === 2) owner.remember(event, markerAt(map, event.target))
+      else if (owner.armed && event.isPrimary && event.button === 0 && ordinary(event)) {
+        const marker = markerAt(map, event.target)
+        if (!marker) return
+        owner.remember(event, marker)
+        event.stopPropagation()
+        // Keep the release on the SVG even if its marker or picker disappears.
+        // Capture also observes movement outside the map and back.
+        try { map!.setPointerCapture(event.pointerId) } catch { cancel() }
       }
     }
     function cancel() {
-      if (press.current) press.current.valid = () => false
+      cancelPress()
+      if (press.current?.pickerId !== undefined) setPicking(undefined)
     }
     function moved(event: PointerEvent) {
       const start = press.current
-      if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) >= 5) cancel()
+      if (start?.valid && (!ordinary(event) ||
+        Math.hypot(event.clientX - start.x, event.clientY - start.y) >= dragThreshold)) cancelPress()
     }
     function lost(event: PointerEvent) {
-      // Implicit touch capture also ends after a successful tap, before click.
+      // Normal capture release follows pointerup and precedes click.
       if (event.buttons) cancel()
     }
     function context(event: MouseEvent) {
-      latest.current.request(event, markerAt(svg.current, event.target))
+      latest.current.request(event, markerAt(map, event.target))
     }
     function pick(event: MouseEvent) {
-      if (!ordinary(event)) return
-      if (!latest.current.armed) {
-        if (press.current && !press.current.valid()) {
-          event.preventDefault()
-          event.stopPropagation()
-        }
-        press.current = null
-        return
-      }
-      const marker = markerAt(svg.current, event.target)
-      if (!marker) return
+      const start = press.current
+      if (start?.pickerId === undefined || !event.detail) return
+      if (event instanceof PointerEvent && event.pointerId !== start.pickerId) return
       event.stopPropagation()
       event.preventDefault()
-      const start = press.current
-      if (!start || Math.hypot(event.clientX - start.x, event.clientY - start.y) >= 5 ||
-        !latest.current.request(event, marker)) setPicking(undefined)
+      // Only a new primary down or the owned click ends ownership. Escape,
+      // changed modifiers and stale geometry can only cancel activation.
+      if (latest.current.armed && start.valid && ordinary(event) &&
+        Math.hypot(event.clientX - start.x, event.clientY - start.y) < dragThreshold) {
+        const marker = markerAt(map, document.elementFromPoint(event.clientX, event.clientY))
+        if (latest.current.request(event, marker)) return
+      }
+      press.current = null
+      setPicking(undefined)
+      if (document.hasFocus() && (document.activeElement === start.target || document.activeElement === map)) {
+        button.current?.focus({ preventScroll: true })
+      }
     }
     function key(event: KeyboardEvent) {
       const marker = markerAt(svg.current, event.target)
@@ -222,21 +251,28 @@ export default function MapActions({ svg, host, compactLabel }: Props) {
     const map = svg.current!
     const revision = invocation?.revision ?? picking!
     function invalidate() {
-      if (press.current) press.current.valid = () => false
+      cancelPress()
       if (invocation) dismiss(invocation)
       setPicking(undefined)
     }
     function check() {
-      if (!sameRevision(revision, latest.current.host.revision) || (invocation && !invocation.valid())) invalidate()
+      const held = press.current
+      if (!sameRevision(revision, latest.current.host.revision) || (invocation && !invocation.valid()) ||
+        (held?.pickerId !== undefined && held.valid && !held.valid())) invalidate()
     }
     function scroll(event: Event) {
       if (!(event.target instanceof Node && layer.current?.contains(event.target))) invalidate()
     }
-    function escape(event: KeyboardEvent) {
+    function otherContact(event: PointerEvent) {
+      const id = press.current?.pickerId
+      if (id !== undefined && id !== event.pointerId && map.hasPointerCapture(id)) invalidate()
+    }
+    function pickerKey(event: KeyboardEvent) {
+      if (armed && !ordinary(event)) cancelPress()
       if (armed && event.key === 'Escape') {
         event.stopPropagation()
         event.preventDefault()
-        setPicking(undefined)
+        invalidate()
         button.current?.focus({ preventScroll: true })
       }
     }
@@ -249,8 +285,10 @@ export default function MapActions({ svg, host, compactLabel }: Props) {
     window.visualViewport?.addEventListener('scroll', check)
     window.addEventListener('scroll', scroll, true)
     window.addEventListener('popstate', invalidate)
+    document.addEventListener('visibilitychange', invalidate)
     window.addEventListener('blur', invalidate)
-    window.addEventListener('keydown', escape, true)
+    if (armed) window.addEventListener('pointerdown', otherContact, true)
+    window.addEventListener('keydown', pickerKey, true)
     return () => {
       observer.disconnect()
       mutation.disconnect()
@@ -259,8 +297,10 @@ export default function MapActions({ svg, host, compactLabel }: Props) {
       window.visualViewport?.removeEventListener('scroll', check)
       window.removeEventListener('scroll', scroll, true)
       window.removeEventListener('popstate', invalidate)
+      document.removeEventListener('visibilitychange', invalidate)
       window.removeEventListener('blur', invalidate)
-      window.removeEventListener('keydown', escape, true)
+      window.removeEventListener('pointerdown', otherContact, true)
+      window.removeEventListener('keydown', pickerKey, true)
     }
   }, [invocation, armed, picking, svg, host.revision])
 
@@ -292,7 +332,10 @@ export default function MapActions({ svg, host, compactLabel }: Props) {
     <Button ref={button} data-map-actions="" data-picking={armed || undefined} size="small" aria-label={label} title={label}
       aria-haspopup="dialog" aria-expanded={!!invocation} aria-pressed={armed}
       onClick={event => {
-        if (armed) return setPicking(undefined)
+        if (armed) {
+          cancelPress()
+          return setPicking(undefined)
+        }
         const map = svg.current
         const current = host.selected
         const marker = map && current && markers(map).find(el => el.dataset.actionKey === current.key)
@@ -310,7 +353,7 @@ export default function MapActions({ svg, host, compactLabel }: Props) {
         onPointerDown={event => {
           if (event.target === event.currentTarget && event.button === 2) remember(event.nativeEvent, behind(event.nativeEvent))
         }}
-        onPointerCancel={() => { if (press.current) press.current.valid = () => false }}
+        onPointerCancel={cancelPress}
         onClick={event => {
           event.stopPropagation()
           if (event.target === event.currentTarget) dismiss(invocation)
