@@ -1,6 +1,7 @@
 import { appStorageKey } from '../build/runtime'
 import { CUSTOM_PACK_STORAGE_KEY } from '../utils/customPacks'
 import { decodeBackup, encodeBackup } from './backup'
+import type { ChecklistChoice, ChecklistOrder, ChecklistReview } from './checklist'
 import { campaignDatabase, commit, conflict, keys, read, recoverText, type Slot } from './database'
 import { CampaignError, type CampaignErrorCode } from './errors'
 import { changeCampaign, createCampaign, type Campaign, type CampaignChange } from './model'
@@ -97,9 +98,9 @@ export function observeCampaigns(check: () => void) {
   }
 }
 
-async function save(campaign: Campaign, prior: Slot) {
+async function save(campaign: Campaign, prior: Slot, unchangedSystem?: () => boolean) {
   const json = encodeBackup(campaign)
-  const current = await verify(campaign)
+  const current = unchangedSystem ?? await verify(campaign)
   const token = await commit(campaign.id, prior, { campaign, json }, current)
   notify()
   return { campaign, token }
@@ -140,6 +141,19 @@ export const campaigns = {
       const command = structuredClone(change)
       const { slot } = await latest(expected)
       return save(changeCampaign(slot.campaign, command), slot)
+    })
+  },
+
+  applyChecklist(review: ChecklistReview, choices: readonly ChecklistChoice[], order: ChecklistOrder = 'keep') {
+    return attempt(async () => {
+      const command = structuredClone(choices)
+      const { stageCurrentChecklist } = await import('./checklist')
+      const { slot, current } = await latest(review.base)
+      const loaded = { campaign: slot.campaign, token: slot.token }
+      const next = await stageCurrentChecklist(review, loaded, command, order)
+      // Only events can change. Keep the installation guard for the exact verified
+      // system and copies from latest() through the final read/write transaction.
+      return next ? save(next, slot, current) : loaded
     })
   },
 
