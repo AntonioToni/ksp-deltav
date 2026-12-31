@@ -220,7 +220,10 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
     phase, positionBDraft, referenceAngle, sweepBodyId, [...fixedAngles], [...orbitalDrafts]])
   const placementSession = JSON.stringify([planSession, pack.id, geometry, effectivePositionMode, ut, sweepUT, pathIds, [...placed], radioId])
   const editingSpacing = spacingDraft?.session === placementSession ? spacingDraft : undefined
-  const editingPlacement = placement?.session === placementSession ? placement : undefined
+  // Keep coordinates available for recovery if the date or authoring inputs
+  // change, but never carry the editor across a plan replacement.
+  const editingPlacement = (placement?.proposal ? placement.proposal.session === planSession
+    : placement?.session === placementSession) ? placement : undefined
   const cursorKey = effectivePositionMode === 'date' ? JSON.stringify([planSession, pack.id, geometry, ut, sweepUT]) : inspectionKey
   const transient = workspace && cursor?.key === cursorKey ? cursor.value : undefined
   const selectedUT = effectivePositionMode === 'date' ? transient ?? savedUT : savedUT
@@ -726,7 +729,7 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
     sx={{ gap: .5, flexWrap: 'wrap' }}>
     {addRelayButton}
     <Button size="small" onClick={() => { setView('analysis'); beginPlacement() }}
-      disabled={!region || 'error' in region || !placementAntennas.length} sx={signalAction}>Place orbital relay on map</Button>
+      disabled={!!editingPlacement?.proposal || !region || 'error' in region || !placementAntennas.length} sx={signalAction}>Place orbital relay on map</Button>
   </Stack> : <Tooltip title={slots <= 0 ? 'Sampling limit: three intermediate relays.' : 'Insert a relay before the receiver'}>
     <span>{addRelayButton}</span>
   </Tooltip>
@@ -776,7 +779,7 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
         <Box id={workspace ? editorId : undefined} hidden={!expanded}>
           {workspace && relays.length > 1 && !automatic && actions}
           <Box sx={{ display: 'grid', gridTemplateColumns: workspace ? 'minmax(0, 1fr)' : 'repeat(2, minmax(0, 1fr))', gap: .75 }}>
-            {relay.kind === 'orbit' ? <Button size="small" sx={signalAction} onClick={() => {
+            {relay.kind === 'orbit' ? <Button disabled={!!editingPlacement?.proposal} size="small" sx={signalAction} onClick={() => {
               setView('analysis')
               setNodeSelection('relay:' + relay.id)
               beginPlacement(relay.id)
@@ -1118,12 +1121,14 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
     const regionOrigin = region && !('error' in region) ? scene?.positions[region.parent.id] : undefined
     const phaseDegrees = numeric(editingPlacement?.angle ?? '')
     const wrappedPhase = phaseDegrees >= -180 && phaseDegrees <= 180 ? phaseDegrees : normalizeDegrees(phaseDegrees + 180) - 180
-    const draftResult = editingPlacement && region && !('error' in region) && scene
+    const proposal = editingPlacement?.proposal
+    const staleProposal = proposal && (proposal.epochS !== selectedUT || proposal.signals !== signals ||
+      proposal.radio !== configuration.draft || placementSession !== editingPlacement?.session)
+    const editingBlocked = !!proposal && (!workspace.actions || staleProposal)
+    const draftResult = editingPlacement && !staleProposal && region && !('error' in region) && scene
       ? previewRelayConstellation(region, pack.id, editingPlacement.radiusM ?? numeric(editingPlacement.radius) * 1e9,
         editingPlacement.angleRad ?? wrappedPhase * Math.PI / 180, selectedUT, editingPlacement.count, scene.positions) : undefined
     const preview = draftResult?.relays
-    const editingBlocked = editingPlacement?.proposalEpoch !== undefined &&
-      (!workspace.actions || editingPlacement.proposalEpoch !== selectedUT)
     const canConfirm = !!preview && !!editingPlacement && !editingBlocked && (editingPlacement.id !== undefined ||
       editingPlacement.count <= slots && placementAntennas.some(antenna => antenna.id === editingPlacement.antenna))
     const placementProblem = !region || 'error' in region ? region?.error ?? 'No supported stellar region for this path.'
@@ -1138,7 +1143,7 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
     const resolveActions = workspace.actions
     const actions: ActionHost | undefined = scene && reference && resolveActions ? {
       revision: [signals, configuration.draft, pack, inspectionKey, selectedUT, selectedPhase, alignment, mode, view,
-        nodeSelection, hopSelection, editingPlacement, editingSpacing, orbitTransition, scene.frame, playing, customEdit],
+        nodeSelection, hopSelection, editingPlacement, editingSpacing, orbitTransition, scene.frame, playing, customEdit, editingArray],
       valid: currentInputs,
       resolve: key => resolveActions({
         signals, chain, name: nameFor, distance, body: workspace.body, canReverse, placementProblem,
@@ -1244,7 +1249,7 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
       canPickRelay(region, scene.positions, {
         actual: geometry === 'actual' && !scene.circular,
         dated: datedWorkspace && !!utToGameDate(selectedUT, calendar),
-        playing, blocked: !active || !!pending || !!creationProblem || !!customEdit,
+        playing, blocked: !active || !!pending || !!creationProblem || !!customEdit || editingArray !== null,
       }) ? (point: { x: number; y: number }): RelayProposal => {
         const draft = placementAtPoint(placementDraft(), point, regionOrigin)
         const result = previewRelayConstellation(region, pack.id, draft.radiusM, draft.angleRad, selectedUT, 1, scene.positions)
@@ -1256,7 +1261,9 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
           radius: distance(draft.radiusM), angle: draft.angle + '°',
           result: orbit ? {
             point: orbit.point, radiusM: draft.radiusM, period: periodDuration(orbit.periodS),
-            edit: () => setPlacement({ ...draft, proposalEpoch: selectedUT }),
+            edit: () => setPlacement({ ...draft, proposal: {
+              epochS: selectedUT, session: planSession, signals, radio: configuration.draft,
+            } }),
           } : { error: result.error ?? 'Cannot verify this orbit.' },
         }
       } : undefined
@@ -1300,7 +1307,8 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
         </Stack>
       </Stack> : editingPlacement ? <OrbitalRelayPlacement draft={editingPlacement} change={setPlacement}
         parent={region && !('error' in region) ? region.parent.name : undefined}
-        status={editingBlocked ? 'Review the working plan and inspection date before confirming.'
+        status={staleProposal ? 'Plan or date changed. Cancel and choose a fresh point.'
+          : editingBlocked ? 'Review the working plan before confirming.'
           : preview?.[0] ? `Period ${periodDuration(preview[0].periodS)}${preview.length > 1 ? ` · ${360 / preview.length}° spacing` : ''}`
           : !editingPlacement.radius && !editingPlacement.angle ? 'Choose a map point or enter orbital coordinates.'
             : draftResult?.error ?? placementProblem}
@@ -1313,7 +1321,7 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
         </Typography> : undefined,
       preview: preview?.[0] && regionOrigin
         ? { points: preview.map(item => item.point), origin: regionOrigin, radiusM: preview[0].orbit.radiusM } : undefined,
-      onPoint: editingPlacement && regionOrigin ? (point: { x: number; y: number }) =>
+      onPoint: editingPlacement && !editingBlocked && regionOrigin ? (point: { x: number; y: number }) =>
         setPlacement(placementAtPoint(editingPlacement, point, regionOrigin)) : undefined,
       onDrag: !editingSpacing && !editingPlacement && regionOrigin && hasPlacedRelays ? (node: string, point: { x: number; y: number }) =>
         beginPlacement(Number(node.slice('relay:'.length)), point, regionOrigin) : undefined,
