@@ -62,6 +62,9 @@ export function mapViewportFit(layout: MapLayout, wideLayout: MapLayout, viewpor
     for (const side of [false, true]) {
       const bottom = side ? 0 : candidate.size.height + inset + 6
       const right = side ? candidate.size.width + inset + 6 : 0
+      // A grid can fit while leaving a sliver on both axes. Keep at least
+      // one control's worth of room beyond the reserved strip.
+      if ((side ? viewport.width - right : viewport.height - bottom) < buttonSize) continue
       const projection = cameraProjection(layout, viewport, maximum, bottom, right)
       if (projection.scale > 0 && (!best || projection.scale > best.projection.scale)) {
         best = { projection, placement: { corner: 'bottom-right', vertical: candidate.vertical }, grid: candidate.grid }

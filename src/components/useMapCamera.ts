@@ -10,7 +10,8 @@ const point = (event: MouseEvent): CameraPoint => ({ x: event.clientX, y: event.
 const distance = (a: CameraPoint, b: CameraPoint) => Math.hypot(a.x - b.x, a.y - b.y)
 const center = (a: CameraPoint, b: CameraPoint) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 
-export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId: string, restoreCamera: () => MapCamera | null | undefined, rememberCamera: (camera: MapCamera) => void) {
+export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId: string, toolbarActions: boolean,
+  restoreCamera: () => MapCamera | null | undefined, rememberCamera: (camera: MapCamera) => void) {
   const viewport = useRef<HTMLDivElement>(null)
   const svg = useRef<SVGSVGElement>(null)
   const camera = useRef(fitCamera)
@@ -133,8 +134,8 @@ export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId:
       const style = getComputedStyle(surface!)
       const size = Number.parseFloat(style.getPropertyValue('--map-button'))
       const inset = Number.parseFloat(style.getPropertyValue('--map-controls-inset'))
-      const { placement, projection: nextProjection, grid } = mapViewportFit(layout, wideLayout, bounds, size, inset,
-        !!toolbar?.querySelector('[data-map-actions]'))
+      // The grid can retain its outer dimensions when the fourth control disappears.
+      const { placement, projection: nextProjection, grid } = mapViewportFit(layout, wideLayout, bounds, size, inset, toolbarActions)
       const position = placement?.corner ?? 'bottom-right'
       if (surface!.dataset.mapToolbarPosition !== position) surface!.dataset.mapToolbarPosition = position
       surface!.toggleAttribute('data-map-toolbar-grid', grid)
@@ -258,7 +259,7 @@ export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId:
       window.removeEventListener('blur', blur)
       motion.removeEventListener('change', motionChanged)
     }
-  }, [layout, wideLayout, regionId, restoreCamera, rememberCamera])
+  }, [layout, wideLayout, regionId, toolbarActions, restoreCamera, rememberCamera])
 
   return { viewport, svg, limit, zoomIn, zoomOut, fit }
 }

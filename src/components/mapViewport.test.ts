@@ -174,8 +174,8 @@ describe('compact controls and regional projection', () => {
     }
   })
 
-  it('keeps a natural projection if even the smallest controls do not fit', () => {
-    const bounds = rect(120, 45)
+  it.each([[120, 45], [101, 101]])('uses the scroll fallback when controls leave no usable plot at %s×%s', (width, height) => {
+    const bounds = rect(width, height)
     expect(mapViewportFit(regional, wide, bounds, 44, 4).projection).toEqual(cameraProjection(regional, bounds))
   })
 })

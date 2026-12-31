@@ -432,7 +432,7 @@ for (const config of configurations) {
   }
 }
 
-test('keeps Rouqea selectable beside the controls after compact map reflow and reveal', async ({ page, hasTouch }) => {
+test('keeps Rouqea selectable beside the controls after compact map reflow and reveal', async ({ page, hasTouch, browserName }) => {
   await page.setViewportSize({ width: 320, height: 640 })
   await configuration(page, 'Stock + Kcalbeloh')
   await view(page, 'Kcalbeloh')
@@ -464,6 +464,19 @@ test('keeps Rouqea selectable beside the controls after compact map reflow and r
   await expect(viewport).toBeHidden()
   await viewport.evaluate(host => { host.style.removeProperty('display') })
   await expect(viewport.locator('svg[data-map-presentation]')).toHaveAttribute('viewBox', fitted!)
+  const cdp = browserName === 'chromium' ? await page.context().newCDPSession(page) : null
+  if (cdp) {
+    // Removing the fourth button leaves the two-row grid's outer size unchanged.
+    // A change in capability alone must reclaim the clear three-button corner.
+    for (const enabled of [!hasTouch, hasTouch]) {
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled })
+      await expect(viewport.locator('[data-map-controls] button')).toHaveCount(enabled ? 4 : 3)
+      await expect(viewport.locator('[data-map-controls]')).toHaveCSS('display', enabled ? 'grid' : 'flex')
+    }
+    await expect(viewport.locator('svg[data-map-presentation]')).toHaveAttribute('viewBox', fitted!)
+  }
   await target.click()
   await expect(target).toHaveAttribute('aria-pressed', 'true')
+  // Detaching the emulation session can itself switch Chromium back to fine input.
+  await cdp?.detach()
 })

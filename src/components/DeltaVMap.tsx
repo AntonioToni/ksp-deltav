@@ -123,7 +123,11 @@ export default function DeltaVMap({ actions, pack, mapViewRef, referencePack, re
     if (saved?.camera === camera && saved.mode === mode && saved.regionId === regionId && saved.referencePack === referencePack && saved.replacement === replacement) return
     mapViewRef.current = { camera, mode, regionId, referencePack, replacement }
   }, [mapViewRef, mode, regionId, referencePack, replacement])
-  const { viewport: container, svg, limit, zoomIn, zoomOut, fit } = useMapCamera(layout, wideLayout, regionId, restoreCamera, rememberCamera)
+  const overviewActions = layout.presentation === 'overview' && regions.length > 0
+  const touch = useTouchActions()
+  const toolbarActions = !!actions && touch && !overviewActions
+  const { viewport: container, svg, limit, zoomIn, zoomOut, fit } = useMapCamera(
+    layout, wideLayout, regionId, toolbarActions, restoreCamera, rememberCamera)
   const kcalbelohMap = layout.presentation === 'system' || layout.presentation === 'regional' || layout.presentation === 'overview'
   const connectionWidth = kcalbelohMap ? 12.3 : portrait ? 8 : 13.2
   const aerobrakingArrow = atmosphericArrowPath(connectionWidth)
@@ -226,8 +230,6 @@ export default function DeltaVMap({ actions, pack, mapViewRef, referencePack, re
     : layout.presentation === 'overview' ? 'Zoom in for details, or choose a system for a closer look.'
       : kcalbelohMap ? 'Select destinations to reveal extra transfer connections.'
       : regionId === 'all' ? 'All systems · Choose a system for a closer look.' : 'Routes use the whole map, whichever view you choose.'
-  const overviewActions = layout.presentation === 'overview' && regions.length > 0
-  const touch = useTouchActions()
   const actionButton = actions && <MapActions svg={svg} touch={touch}
     host={{ ...actions, revision: [...actions.revision, regionId, mode] }} />
   const inspected = inspectedId ? visiblePack.nodes.find(node => node.id === inspectedId) : undefined
@@ -340,7 +342,7 @@ export default function DeltaVMap({ actions, pack, mapViewRef, referencePack, re
             <IconButton aria-label={label} disabled={disabled} onClick={action}><Icon sx={{ fontSize: 18 }} /></IconButton>
           </Box>
         </Tooltip>)}
-        {touch && !overviewActions && actionButton}
+        {toolbarActions && actionButton}
       </Box>
       {!touch && actionButton}
       <Box
