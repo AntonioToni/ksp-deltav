@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef } from 'react'
 import { Box, Button, IconButton, Paper, Typography, useMediaQuery } from '@mui/material'
+import TouchAppOutlined from '@mui/icons-material/TouchAppOutlined'
 import CloseRounded from '@mui/icons-material/CloseRounded'
 import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded'
 import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded'
@@ -16,10 +17,11 @@ interface Props {
   returnKey?: string
   choose: (key: string) => void
   close: () => void
+  pick?: () => void
   back?: () => void
 }
 
-export default function ActionPanel({ anchor, subject, target, page, returnKey, choose, close, back }: Props) {
+export default function ActionPanel({ anchor, subject, target, page, returnKey, choose, close, back, pick }: Props) {
   const panel = useRef<HTMLDivElement>(null)
   const compact = useMediaQuery(compactWorkspace)
   const id = useId()
@@ -55,7 +57,7 @@ export default function ActionPanel({ anchor, subject, target, page, returnKey, 
     const restore = buttons.find(button => button.dataset.command === returnKey && returnKey !== undefined)
     const initial = restore ?? element.querySelector<HTMLButtonElement>('[data-initial]')!
     initial.focus({ preventScroll: true })
-    if (restore) restore.scrollIntoView({ block: 'nearest' })
+    if (restore || page.review) initial.scrollIntoView({ block: 'nearest' })
     const observer = new ResizeObserver(position)
     observer.observe(element)
     return () => observer.disconnect()
@@ -96,6 +98,7 @@ export default function ActionPanel({ anchor, subject, target, page, returnKey, 
             {Icon ? <Icon /> : <ChevronRightRounded />}
             <span>{label}{disabled && <Box component="span" id={id + index} sx={{ display: 'block', fontSize: '.8125rem' }}>{disabled}</Box>}</span>
           </Button>)}
+        {pick && <Button fullWidth color="inherit" onClick={pick}><TouchAppOutlined />Choose another target</Button>}
       </Box>
     </Paper>
   </>

@@ -1,0 +1,303 @@
+import { expect, test, type Page } from '@playwright/test'
+import { stockPack } from '../src/data/stock'
+import { captureWorkingDraft } from '../src/planning/snapshots'
+import { defaultMission } from '../src/planning/state'
+import { accessWorkingRecord as working } from './fixtures/workingRecords'
+import { setBreakdown } from './helpers/breakdownDisclosure'
+import { expectedMission, itineraryPanel } from './helpers/itinerary'
+
+const origin = 'stock:kerbin:surface'
+const destination = 'stock:duna:surface'
+const duna = 'stock:duna:orbit'
+const mun = 'stock:mun:orbit'
+const minmus = 'stock:minmus:orbit'
+const visits = [mun, minmus, mun]
+const map = (page: Page) => page.locator('svg[data-map-presentation]')
+const node = (page: Page, id: string) => map(page).locator(`[data-node-id="${id}"]`)
+const picker = (page: Page) => page.locator('[data-map-actions]')
+const panel = (page: Page) => page.locator('[role="dialog"][data-context-panel]')
+const command = (page: Page, name: string) => panel(page).getByRole('button', { name, exact: true })
+const total = (page: Page) => page.getByTestId('route-total')
+const budget = (ids: string[]) =>
+  expectedMission(stockPack, origin, destination, 'one-way', ids).totalDeltaV.toLocaleString('en-US') + ' m/s'
+
+// Start each visit test with an independent, validated working record. The
+// actual planner owns all later reads, validation and persistence.
+async function restored(page: Page, waypointIds = visits) {
+  const mission = { ...defaultMission(stockPack, true), startId: origin, endId: destination, waypointIds }
+  const captured = await captureWorkingDraft({ mission })
+  if (captured.status !== 'valid') throw new Error('Invalid Stock test mission')
+  await page.goto('/favicon.svg')
+  await working(page, { version: 1, revision: 'seed', createdAt: 1, updatedAt: 1, draft: captured.value })
+  await page.goto('./')
+  await expect(total(page)).toHaveText(budget(waypointIds))
+  await expect(node(page, destination)).toHaveAttribute('aria-pressed', 'true')
+  return mission
+}
+
+async function watchWrites(page: Page) {
+  const counter = await page.evaluateHandle(() => {
+    let writes = 0
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function (...args) {
+      if (this.name === 'working') writes++
+      return put.apply(this, args)
+    }
+    return () => writes
+  })
+  return () => counter.evaluate(read => read())
+}
+
+async function center(page: Page, id: string) {
+  return node(page, id).evaluate(marker => {
+    const rect = marker.querySelector('.state-circle')!.getBoundingClientRect()
+    const x = Math.round(rect.left + rect.width / 2)
+    const y = Math.round(rect.top + rect.height / 2)
+    if (!marker.contains(document.elementFromPoint(x, y))) throw new Error('Obscured map point')
+    return { x, y }
+  })
+}
+
+test('rapid Mission retargeting follows the latest point and keeps primary input outside the panel inert', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('./?case=context')
+  await expect(picker(page)).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  const url = page.url()
+  const camera = await map(page).getAttribute('viewBox')
+  const first = await center(page, mun)
+  const second = await center(page, duna)
+  const requests = await page.evaluateHandle(() => {
+    const events: MouseEvent[] = []
+    document.addEventListener('contextmenu', event => events.push(event), true)
+    return () => events.map(event => event.defaultPrevented)
+  })
+  const right = { button: 'right' } as const
+  await page.mouse.click(first.x, first.y, right)
+  await expect(panel(page)).toHaveAccessibleName('Mun low orbit')
+  await page.mouse.click(second.x, second.y, right)
+  await expect(panel(page)).toHaveAccessibleName('Duna low orbit')
+  await page.mouse.click(second.x + 3, second.y, right)
+  await expect(panel(page)).toHaveCount(1)
+  const bounds = (await panel(page).boundingBox())!
+  expect(bounds.width).toBe(288)
+  expect(Math.abs(bounds.x - (second.x + 3 + 8))).toBeLessThanOrEqual(1)
+  expect(Math.abs(bounds.y - (second.y + 8))).toBeLessThanOrEqual(1)
+  await expect(page.locator('[data-action-target]')).toHaveAttribute('data-action-target', duna)
+  await panel(page).locator('h2').click(right)
+  await expect(panel(page)).toHaveAccessibleName('Duna low orbit')
+  await expect(command(page, 'Set destination')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(node(page, duna)).toBeFocused()
+  await expect(page.locator('[data-action-target]')).toHaveCount(0)
+  await page.mouse.click(second.x, second.y, right)
+  await expect(panel(page)).toBeVisible()
+  await page.mouse.click(second.x, second.y)
+  await expect(panel(page)).toHaveCount(0)
+  await page.getByRole('button', { name: 'Fit map to view' }).click(right)
+  await expect(panel(page)).toHaveCount(0)
+  expect(await requests.evaluate(read => read())).toEqual([true, true, true, false, true, false])
+  await expect(map(page)).toHaveAttribute('viewBox', camera!)
+  await expect(page).toHaveURL(url)
+  expect(await working(page)).toBeUndefined()
+})
+
+test('phone picker, Tab and keyboard invocation leave the next primary selection available', async ({ page, hasTouch }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('./')
+  const activate = hasTouch ? 'tap' : 'click'
+  const trigger = picker(page)
+  await trigger.press('Enter')
+  await expect(trigger).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('Escape')
+  await expect(trigger).toHaveAttribute('aria-pressed', 'false')
+  await trigger[activate]()
+  await expect(trigger).toHaveAttribute('aria-pressed', 'true')
+  const point = node(page, duna)
+  await point[activate]()
+  await expect(panel(page)).toHaveAccessibleName('Duna low orbit')
+  const close = command(page, 'Close actions')
+  await expect(close).toBeFocused()
+  expect((await command(page, 'Set origin').boundingBox())!.height).toBeGreaterThanOrEqual(48)
+  await page.keyboard.press('Tab')
+  await expect(command(page, 'Set origin')).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(close).toBeFocused()
+  await close[activate]()
+  await expect(point).toBeFocused()
+  await page.keyboard.press('Shift+F10')
+  await expect(panel(page)).toHaveAccessibleName('Duna low orbit')
+  await page.keyboard.press('Escape')
+  await expect(point).toBeFocused()
+  expect(await working(page)).toBeUndefined()
+  await page.keyboard.press('Space')
+  await expect.poll(async () => (await working(page))?.draft.inputs.mission.startId).toBe(duna)
+})
+
+test('reviews Duna low orbit without replacing the surface destination and saves only on Apply', async ({ page }) => {
+  await page.goto('./')
+  await node(page, origin).press('Enter')
+  await node(page, destination).press('Enter')
+  await expect(total(page)).toHaveText(budget([]))
+  await expect.poll(async () => (await working(page))?.draft.inputs.mission.endId).toBe(destination)
+  const before = (await working(page))!
+  const writes = await watchWrites(page)
+  const camera = await map(page).getAttribute('viewBox')
+  await node(page, duna).click({ button: 'right' })
+  await expect(panel(page)).toHaveAccessibleName('Duna low orbit')
+  await expect(panel(page)).toContainText('Duna surface')
+  const add = command(page, 'Add stop')
+  await add.click()
+  await expect(panel(page)).toContainText('Duna low orbit')
+  await expect(panel(page)).toContainText(budget([duna]))
+  await command(page, 'Cancel').click()
+  await expect(add).toBeFocused()
+  expect(await working(page)).toEqual(before)
+  expect(await writes()).toBe(0)
+  await page.keyboard.press('Enter')
+  await command(page, 'Apply').click()
+  await expect(total(page)).toHaveText(budget([duna]))
+  await expect(node(page, duna)).toHaveAttribute('data-waypoint-indexes', '1')
+  await expect.poll(async () => (await working(page))?.draft.inputs).toEqual({
+    mission: { ...before.draft.inputs.mission, waypointIds: [duna] },
+  })
+  expect(await writes()).toBe(1)
+  await expect(map(page)).toHaveAttribute('viewBox', camera!)
+})
+
+test('cancels removing stop 3 then moves only the second Mun occurrence earlier', async ({ page }) => {
+  const mission = await restored(page)
+  const writes = await watchWrites(page)
+  const point = node(page, mun)
+  await expect(point).toHaveAttribute('data-waypoint-indexes', '1,3')
+  await point.press('Shift+F10')
+  await command(page, 'Manage visits').click()
+  await expect(command(page, 'Stop 1 · Mun low orbit')).toBeVisible()
+  await command(page, 'Stop 3 · Mun low orbit').click()
+  await expect(command(page, 'Move later')).toBeDisabled()
+  await command(page, 'Remove stop').click()
+  await expect(command(page, 'Cancel')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(command(page, 'Remove stop')).toBeFocused()
+  expect((await working(page))?.draft.inputs).toEqual({ mission })
+  expect(await writes()).toBe(0)
+  await command(page, 'Move earlier').click()
+  await command(page, 'Apply').click()
+  const waypointIds = [mun, mun, minmus]
+  await expect(point).toHaveAttribute('data-waypoint-indexes', '1,2')
+  await expect(total(page)).toHaveText(budget(waypointIds))
+  await expect.poll(async () => (await working(page))?.draft.inputs).toEqual({ mission: { ...mission, waypointIds } })
+  expect(await writes()).toBe(1)
+})
+
+test('inserts before the second Mun occurrence and explains the fourth-stop limit', async ({ page }) => {
+  const mission = await restored(page)
+  const writes = await watchWrites(page)
+  const point = node(page, duna)
+  await point.press('Shift+F10')
+  await command(page, 'Insert before…').click()
+  await command(page, 'Stop 3 · Mun low orbit').click()
+  await command(page, 'Apply').click()
+  const waypointIds = [mun, minmus, duna, mun]
+  await expect(node(page, mun)).toHaveAttribute('data-waypoint-indexes', '1,4')
+  await expect(total(page)).toHaveText(budget(waypointIds))
+  await expect.poll(async () => (await working(page))?.draft.inputs).toEqual({ mission: { ...mission, waypointIds } })
+  await point.press('Shift+F10')
+  await expect(command(page, 'Add stop')).toBeDisabled()
+  await expect(command(page, 'Add stop')).toHaveAccessibleDescription(/four stops/i)
+  expect(await writes()).toBe(1)
+})
+
+test('returns from Duna reference details to the same camera and repeated-visit breakdown', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const mission = await restored(page)
+  await setBreakdown(page, true)
+  const breakdown = itineraryPanel(page).locator('[data-results-scroll]')
+  await expect(breakdown).toBeVisible()
+  const burns = await breakdown.innerText()
+  await node(page, duna).press('Shift+F10')
+  const camera = await map(page).getAttribute('viewBox')
+  await command(page, 'View body information').click()
+  const summary = page.getByRole('dialog', { name: 'Body information for Duna' })
+  await expect(summary).toBeVisible()
+  await expect(panel(page)).toHaveCount(0)
+  await summary.getByRole('button', { name: 'View full body details' }).click()
+  const reader = page.getByRole('dialog', { name: 'Body library' })
+  await expect(reader.getByRole('article', { name: 'Body details' }).getByRole('heading', { name: 'Duna', exact: true })).toBeVisible()
+  await reader.getByRole('button', { name: 'Return to Mission' }).click()
+  await expect(picker(page)).toBeFocused()
+  await expect(breakdown).toBeVisible()
+  expect(await breakdown.innerText()).toBe(burns)
+  await expect(map(page)).toHaveAttribute('viewBox', camera!)
+  expect((await working(page))?.draft.inputs).toEqual({ mission })
+})
+
+test('rejects a held pick through reflow and distinguishes delayed delivery from a real resize', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('./')
+  await picker(page).click()
+  await expect(picker(page)).toHaveAttribute('aria-pressed', 'true')
+  const { x, y } = await center(page, duna)
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.setViewportSize({ width: 1280, height: 718 })
+  await page.mouse.up()
+  await expect(panel(page)).toHaveCount(0)
+  await expect(node(page, duna)).toHaveAttribute('aria-pressed', 'false')
+  await page.keyboard.press('Escape')
+  await expect(picker(page)).toHaveAttribute('aria-pressed', 'false')
+
+  // Hold only the new SVG observer's first delivery. Layout, camera updates
+  // and the pointer dispatch all run through their normal browser paths.
+  const delivery = await page.evaluateHandle(() => {
+    const Native = window.ResizeObserver
+    let held = true
+    let deliver: (() => void) | undefined
+    window.ResizeObserver = class extends Native {
+      constructor(notify: ResizeObserverCallback) {
+        super((entries, observer) => {
+          if (held && entries.some(entry => entry.target.matches('svg[data-map-presentation]'))) {
+            deliver = () => notify(entries, observer)
+          } else notify(entries, observer)
+        })
+      }
+    }
+    return {
+      pending: () => !!deliver,
+      release() {
+        held = false
+        window.ResizeObserver = Native
+        deliver?.()
+      },
+    }
+  })
+  await node(page, duna).click({ button: 'right' })
+  await expect(panel(page)).toHaveAccessibleName('Duna low orbit')
+  await expect.poll(() => delivery.evaluate(control => control.pending())).toBe(true)
+  await delivery.evaluate(control => control.release())
+  await command(page, 'Set origin').click()
+  await expect(command(page, 'Apply')).toBeEnabled()
+  await page.setViewportSize({ width: 1152, height: 720 })
+  await expect(panel(page)).toHaveCount(0)
+  expect(await working(page)).toBeUndefined()
+})
+
+test('withdraws a pending review when another tab replaces the working plan', async ({ page }) => {
+  const mission = await restored(page, [])
+  await node(page, duna).press('Shift+F10')
+  await command(page, 'Add stop').click()
+  await expect(command(page, 'Apply')).toBeEnabled()
+  const saved = (await working(page))!
+  const other = await captureWorkingDraft({ mission: { ...mission, waypointIds: [mun] } })
+  if (other.status !== 'valid') throw new Error('Invalid replacement')
+  const newer = { ...saved, revision: 'newer', draft: other.value }
+  await working(page, newer)
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  const notice = page.getByRole('alert').filter({ hasText: 'The saved working plan needs your review.' })
+  await expect(notice).toBeVisible()
+  await expect(panel(page)).toHaveCount(0)
+  await notice.getByRole('button', { name: 'Load saved plan' }).click()
+  await expect(node(page, mun)).toHaveAttribute('data-waypoint-indexes', '1')
+  await expect(node(page, duna)).toHaveAttribute('aria-pressed', 'false')
+  expect(await working(page)).toEqual(newer)
+})

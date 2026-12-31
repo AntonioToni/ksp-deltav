@@ -65,13 +65,15 @@ export default function MapActions({ svg, host, compactLabel }: Props) {
   const button = useRef<HTMLButtonElement>(null)
   const layer = useRef<HTMLDivElement>(null)
   const [invocation, setInvocation] = useState<Invocation>()
-  const [armed, setArmed] = useState(false)
+  const [picking, setPicking] = useState<readonly unknown[]>()
+  const armed = !!picking
   const returning = useRef<Element | null>(null)
   const press = useRef<{ target: Element | null; x: number; y: number; valid: () => boolean } | null>(null)
   const executed = useRef<Invocation | null>(null)
 
   function dismiss(item: Invocation, focus = true) {
-    if (focus) returning.current = item.origin
+    if (focus) returning.current = item.candidates.length > 1
+      ? item.candidates.find(el => el.dataset.actionKey === item.path[0]) ?? item.origin : item.origin
     setInvocation(current => current === item ? undefined : current)
   }
 
@@ -83,12 +85,14 @@ export default function MapActions({ svg, host, compactLabel }: Props) {
   }
 
   function open(map: SVGSVGElement, candidates: Marker[], anchor: Bounds, origin: Invocation['origin']) {
+    if (!candidates.length) return false
     const page = choices(host, candidates)
     if (!page || !host.valid()) return false
     const current = snapshot(map)
     const valid = () => current() && candidates.every(el => el.isConnected && map.contains(el))
     returning.current = null
-    setArmed(false)
+    executed.current = null
+    setPicking(undefined)
     setInvocation({ anchor, candidates, subjects: candidates.map(glyph), revision: host.revision, origin, valid, path: [], page })
     return true
   }
@@ -114,7 +118,8 @@ export default function MapActions({ svg, host, compactLabel }: Props) {
     press.current = null
     if (!map || !marker || !ordinary(event) || (down && (down.target !== marker || !down.valid()))) return false
     const { clientX: x, clientY: y } = event
-    if (!open(map, hits(map, marker, x, y), point(x, y), marker)) return false
+    const keyboard = !down && event.button !== 2 && document.activeElement === marker
+    if (!open(map, keyboard ? [marker] : hits(map, marker, x, y), keyboard ? glyph(marker) : point(x, y), marker)) return false
     event.preventDefault()
     event.stopPropagation()
     return true
@@ -137,8 +142,10 @@ export default function MapActions({ svg, host, compactLabel }: Props) {
     if (!map) return
     function down(event: PointerEvent) {
       const owner = latest.current
+      if (event.isPrimary && event.button === 0) press.current = null
+      if (!event.isPrimary && press.current) cancel()
       if (event.button === 2) owner.remember(event, markerAt(svg.current, event.target))
-      else if (owner.armed && event.button === 0) {
+      else if (owner.armed && event.button === 0 && ordinary(event)) {
         const marker = markerAt(svg.current, event.target)
         if (!event.isPrimary) cancel()
         else if (marker) {
@@ -150,18 +157,30 @@ export default function MapActions({ svg, host, compactLabel }: Props) {
     function cancel() {
       if (press.current) press.current.valid = () => false
     }
+    function lost(event: PointerEvent) {
+      // Implicit touch capture also ends after a successful tap, before click.
+      if (event.buttons) cancel()
+    }
     function context(event: MouseEvent) {
       latest.current.request(event, markerAt(svg.current, event.target))
     }
     function pick(event: MouseEvent) {
-      if (!latest.current.armed || !ordinary(event)) return
+      if (!ordinary(event)) return
+      if (!latest.current.armed) {
+        if (press.current && !press.current.valid()) {
+          event.preventDefault()
+          event.stopPropagation()
+        }
+        press.current = null
+        return
+      }
       const marker = markerAt(svg.current, event.target)
       if (!marker) return
       event.stopPropagation()
       event.preventDefault()
       const start = press.current
       if (!start || Math.hypot(event.clientX - start.x, event.clientY - start.y) >= 5 ||
-        !latest.current.request(event, marker)) setArmed(false)
+        !latest.current.request(event, marker)) setPicking(undefined)
     }
     function key(event: KeyboardEvent) {
       const marker = markerAt(svg.current, event.target)
@@ -176,12 +195,14 @@ export default function MapActions({ svg, host, compactLabel }: Props) {
     }
     map.addEventListener('pointerdown', down, true)
     map.addEventListener('pointercancel', cancel)
+    map.addEventListener('lostpointercapture', lost)
     map.addEventListener('contextmenu', context)
     map.addEventListener('click', pick, true)
     map.addEventListener('keydown', key, true)
     return () => {
       map.removeEventListener('pointerdown', down, true)
       map.removeEventListener('pointercancel', cancel)
+      map.removeEventListener('lostpointercapture', lost)
       map.removeEventListener('contextmenu', context)
       map.removeEventListener('click', pick, true)
       map.removeEventListener('keydown', key, true)
@@ -191,10 +212,11 @@ export default function MapActions({ svg, host, compactLabel }: Props) {
   useEffect(() => {
     if (!invocation && !armed) return
     const map = svg.current!
-    const revision = invocation?.revision ?? host.revision
+    const revision = invocation?.revision ?? picking!
     function invalidate() {
-      if (invocation) dismiss(invocation, false)
-      setArmed(false)
+      if (press.current) press.current.valid = () => false
+      if (invocation) dismiss(invocation)
+      setPicking(undefined)
     }
     function check() {
       if (!sameRevision(revision, latest.current.host.revision) || (invocation && !invocation.valid())) invalidate()
@@ -206,7 +228,7 @@ export default function MapActions({ svg, host, compactLabel }: Props) {
       if (armed && event.key === 'Escape') {
         event.stopPropagation()
         event.preventDefault()
-        setArmed(false)
+        setPicking(undefined)
         button.current?.focus({ preventScroll: true })
       }
     }
@@ -232,7 +254,7 @@ export default function MapActions({ svg, host, compactLabel }: Props) {
       window.removeEventListener('blur', invalidate)
       window.removeEventListener('keydown', escape, true)
     }
-  }, [invocation, armed, svg, host.revision])
+  }, [invocation, armed, picking, svg, host.revision])
 
   function navigate(item: Invocation, key?: string) {
     if (!sameRevision(item.revision, host.revision) || !item.valid() || executed.current === item) return dismiss(item, false)
@@ -262,12 +284,12 @@ export default function MapActions({ svg, host, compactLabel }: Props) {
     <Button ref={button} data-map-actions="" data-picking={armed || undefined} size="small" aria-label={label} title={label}
       aria-haspopup="dialog" aria-expanded={!!invocation} aria-pressed={armed}
       onClick={event => {
-        if (armed) return setArmed(false)
+        if (armed) return setPicking(undefined)
         const map = svg.current
         const current = host.selected
         const marker = map && current && markers(map).find(el => el.dataset.actionKey === current.key)
         if (map && marker && open(map, [marker], event.currentTarget.getBoundingClientRect(), event.currentTarget)) return
-        setArmed(true)
+        setPicking(host.revision)
       }}
       sx={{ minWidth: 44, minHeight: 44, gap: .5, px: compactLabel ? .5 : 1, whiteSpace: 'nowrap',
         bgcolor: armed ? surfaces.selected : surfaces.control, color: armed ? 'primary.light' : 'text.primary' }}>
@@ -292,6 +314,10 @@ export default function MapActions({ svg, host, compactLabel }: Props) {
         <ActionPanel page={invocation.page} anchor={invocation.anchor} subject={invocation.subjects[index]!}
           target={candidate.dataset.actionKey} returnKey={invocation.returnKey}
           close={() => dismiss(invocation)} choose={key => navigate(invocation, key)}
+          pick={invocation.origin === button.current && !invocation.path.length ? () => {
+            dismiss(invocation)
+            setPicking(host.revision)
+          } : undefined}
           back={invocation.path.length ? () => navigate(invocation) : undefined} />
       </Box>
     </Modal>}

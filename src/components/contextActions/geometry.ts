@@ -24,7 +24,7 @@ export function sameRevision(before: readonly unknown[], after: readonly unknown
 export function geometry(svg: SVGSVGElement) {
   const { x, y, width, height } = svg.getBoundingClientRect()
   const viewport = window.visualViewport
-  return [x, y, width, height, svg.getAttribute('viewBox'), viewport?.offsetLeft, viewport?.offsetTop,
+  return [x, y, width, height, svg.getAttribute('viewBox'), svg.getAttribute('data-camera'), viewport?.offsetLeft, viewport?.offsetTop,
     viewport?.width, viewport?.height, window.innerWidth, window.innerHeight]
 }
 
