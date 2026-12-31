@@ -1,3 +1,4 @@
+import { advanceChecklists } from '../checklist/memory'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { guardTraversal } from '../app/navigation'
 import { appStorageKey } from '../build/runtime'
@@ -99,8 +100,10 @@ export function useRecord(initial: LoadedCampaign, leave: () => void) {
     try {
       const result = change === 'delete' ? await campaigns.delete(base) : await campaigns.update(base, change)
       if (result.status === 'ok') {
-        if (result.value) accept(result.value)
-        else leave()
+        if (result.value) {
+          advanceChecklists(base, result.value)
+          accept(result.value)
+        } else leave()
         return result.value
       }
       fail(result.message)

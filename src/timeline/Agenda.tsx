@@ -145,7 +145,7 @@ export const Agenda = memo(function Agenda({ page, paginate, items, info, select
   return <div className={'queue' + (short ? ' short' : '')} role="region" aria-label={checklist ? 'Checklist' : 'Event list'} tabIndex={0}>
     {!short && <div className="section-title flex"><h3>{checklist ? 'Unscheduled' : reference === undefined ? 'Dated events' : 'Upcoming events'}</h3>
       {plans}</div>}
-    {!after.length && <p className="pad">{checklist ? 'No unscheduled events in this view.' : 'No upcoming events.'}</p>}
+    {!after.length && <p className="pad">{checklist ? 'No unscheduled events in this view. Review a route in Attached plans or find dated events in Agenda.' : 'No upcoming events.'}</p>}
     {(last && checklist && after.length > limit ? after.slice(-limit) : after.slice(0, count)).map(row)}
     {!short && after.length > limit && <div className="flex"><button onClick={() => paginate({ limit: limit + 40, last })}>Show more events</button>
       {checklist && <button onClick={() => paginate({ limit, last: !last })}>{last ? 'First tasks' : 'Last tasks'}</button>}</div>}

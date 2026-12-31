@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Dialog, IconButton } from '@mui/material'
 import CloseRounded from '@mui/icons-material/CloseRounded'
 import { guardTraversal } from '../app/navigation'
 import { fitVisualViewport } from '../app/useVisualViewport'
+import { advanceChecklists } from '../checklist/memory'
 import { campaigns, type CampaignChange } from '../campaign'
 import { proposeAttachment } from '../campaign/attachment'
 import { planSections, type PlanSection } from '../planning/snapshots'
@@ -18,7 +19,9 @@ import { availability, bytes, count, describe, eventCount, findPack, fresh, insp
 import { library, named, useChanges, useResult } from './useReview'
 import './review.css'
 
-type Screen = 'detail' | 'copy' | 'replace' | 'remove' | 'saved'
+const Checklist = lazy(() => import('../checklist/Review'))
+
+type Screen = 'checklist' | 'detail' | 'copy' | 'replace' | 'remove' | 'saved'
 type Props = {
   request: Request; store: PlanningStore; pack: PlanetPack; workingBlocked: boolean
   verifyWorking?: () => Promise<boolean>
@@ -41,6 +44,7 @@ export default function Review({ request, store, pack, workingBlocked, verifyWor
   const [loading, pending] = useState(false)
   const [busy, saving] = useState(false)
   const [begin] = useState(readGate)
+  const checklistTrigger = useRef<HTMLButtonElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const scroll = useRef<HTMLDivElement>(null)
   const copying = screen === 'copy' || screen === 'replace'
@@ -176,6 +180,7 @@ export default function Review({ request, store, pack, workingBlocked, verifyWor
         return
       }
       const next = saved.value
+      advanceChecklists(base, next, replacing ? mission.id : undefined)
       rememberClock(next, readClock(base))
       load(next)
       if (timeline) request.saved(next)
@@ -184,6 +189,26 @@ export default function Review({ request, store, pack, workingBlocked, verifyWor
       writingRef.current = false
       if (current()) saving(false)
     }
+  }
+
+  if (screen === 'checklist' && timeline && base) {
+    return <Checklist base={base} missionId={missionId} close={close} stale={stale}
+      cancel={() => {
+        changeScreen('detail')
+        requestAnimationFrame(() => checklistTrigger.current?.focus())
+      }}
+      view={(id, page) => { request.viewChecklist(missionId, id, page); close() }}
+      accept={(next, saved) => {
+        invalidate('')
+        load(next)
+        if (saved) request.saved(next)
+        else request.refreshed(next)
+        if (!next.campaign.missions.some(m => m.id === missionId)) {
+          select('')
+          changeScreen('detail')
+          fail('The previous mission is gone. Choose a current mission.')
+        }
+      }} />
   }
 
   // Ordinals only disambiguate labels. Every read and command uses the selected identities.
@@ -243,6 +268,9 @@ export default function Review({ request, store, pack, workingBlocked, verifyWor
         {picker}
         {destinationLabel}
         {summary ?? <div className="ap-box"><h3>No plan attached</h3><small>{usage(used)} · One plan per mission</small></div>}
+        {previous?.sections.includes('mission')
+          ? <button ref={checklistTrigger} disabled={!!stale} onClick={() => changeScreen('checklist')}>Review route checklist</button>
+          : <small>To create a route checklist, choose {previous ? 'Update plan' : 'Add plan'} and include Mission route.</small>}
         {previous && <div className="ap-row">
           <button onClick={() => changeScreen('replace')}>Replace entire plan</button>
           <button className="ap-warn" onClick={() => changeScreen('remove')}>Remove plan</button>

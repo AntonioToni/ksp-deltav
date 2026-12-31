@@ -1,7 +1,7 @@
 import { useAttachments } from '../attachments/context'
 import { download } from './backup'
 import WorkspaceLayout from '../components/WorkspaceLayout'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useMediaQuery } from '@mui/material'
 import AddRounded from '@mui/icons-material/AddRounded'
 import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded'
@@ -266,17 +266,38 @@ export default function Workspace({ initial, arrival, leave }: { initial: Loaded
   const defaultMission = filters.mission || selectedMission || campaign.missions[0]?.id
   const attachments = useAttachments()
   const delivered = useRef(false)
-  const openPlans = useCallback((missionId: string) => {
+  function openPlans(missionId: string) {
     if (actionsBlocked) return
     show(undefined)
-    attachments.open({ host: 'timeline', record: base, missionId, saved: accept, refreshed: reload })
-  }, [actionsBlocked, attachments, base, accept, reload])
+    attachments.open({
+      host: 'timeline', record: base, missionId, saved: accept, refreshed: reload,
+      viewChecklist(id, eventId, page) {
+        previous.current = null
+        disclose(false)
+        filter({ ...none, mission: id })
+        select({ missionId: id })
+        scroll.current.Checklist = 0
+        switchTo('Checklist')
+        // Reveal newly added tasks even after a long, paginated checklist.
+        paginateTasks(page)
+        requestAnimationFrame(() => {
+          const queue = root.current?.querySelector<HTMLElement>('.queue')
+          if (!queue) return
+          queue.scrollTop = 0
+          const row = Array.from(queue.querySelectorAll<HTMLElement>('[data-event]'))
+            .find(item => item.dataset.event === eventId)
+          row?.scrollIntoView({ block: 'nearest' })
+        })
+      },
+    })
+  }
+  const deliverPlans = useEffectEvent(openPlans)
   useEffect(() => {
     if (!delivered.current && arrival) {
       delivered.current = true
-      openPlans(arrival)
+      deliverPlans(arrival)
     }
-  }, [arrival, openPlans])
+  }, [arrival])
   function entry(id = defaultMission) {
     if (!id || actionsBlocked) return null
     return <button className="attached-entry" aria-haspopup="dialog" onClick={() => openPlans(id)}>Attached plans</button>
