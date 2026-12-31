@@ -1,4 +1,6 @@
 import DatedSignalChart, { type DatedSignalPoint } from './signals/DatedSignalChart'
+import AttachmentEntry from '../attachments/Entry'
+import { signalDraftIssue } from '../attachments/drafts'
 import SampledSignalRange from './signals/SampledSignalRange'
 import type { PlanningStore } from '../planning/store'
 import { defaultSignals, numericDraft as numeric, defaultSignalLoadout as defaultLoadout, type EndpointDraft } from '../planning/state'
@@ -149,6 +151,7 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
   const [nodeSelection, setNodeSelection] = useState<string | null>(null)
   const [hopSelection, setHopSelection] = useState<string | null>(null)
   const [playing, setPlaying] = useState(false)
+  const [editingDate, setEditingDate] = useState(false)
   const [manualInspection, setManualInspection] = useState(0)
   const [cursor, setCursor] = useState<{ key: string; value: number } | null>(null)
   const [alignmentCursor, setAlignmentCursor] = useState<{ key: string; value: number } | null>(null)
@@ -1138,6 +1141,10 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
       : !placementAntennas.length ? 'No eligible relay antenna.' : undefined)
     const pending = editingPlacement || editingSpacing || orbitTransition ? 'Finish or cancel the current preview first.'
       : planningError ?? (firstMissing || receiverNeedsRelay ? 'Resolve antenna settings in Setup.' : undefined)
+    const copyIssue = playing ? 'Pause playback in Analysis before copying.'
+      : editingDate ? 'In Analysis, open Enter date and apply or cancel your edit before copying.'
+        : customEdit || editingArray !== null ? 'Finish or cancel the antenna edit before copying.'
+          : pending ?? signalDraftIssue(signals, configuration.draft)
     const currentInputs = () => store.getSession() === planSession && store.getState().signals === signals &&
       store.getState().radio === configuration.draft
     const resolveActions = workspace.actions
@@ -1386,6 +1393,7 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
         setup={<Stack spacing={1.5}>
           <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: .75 }}>
             <SignalSection>Signal setup</SignalSection>{workspace.modeControl}
+            <AttachmentEntry host="signals" issue={copyIssue} />
           </Stack>
           <Stack spacing={1.5} sx={signalResultSurface}>{setupFields}</Stack>
           {setupNotices}
@@ -1401,7 +1409,8 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
             scopeHop={hopScope} directSelected={hopSelection === 'direct'} onHop={selectHop} network={!!network} phaseMotion={phaseMotion} placement={placementProps} />
           {!manualLink && <>
             {interval ? <>
-              <SignalInspectionBar key={windowKey} onPlayback={setPlaying} parameter={selectedUT} interval={sweep?.interval ?? interval} calendar={calendar} calendarDraft={calendarDraft}
+              <SignalInspectionBar key={windowKey} onPlayback={setPlaying} onDateEdit={setEditingDate}
+                parameter={selectedUT} interval={sweep?.interval ?? interval} calendar={calendar} calendarDraft={calendarDraft}
                 savedUT={ut} saveDate={applyDate} inspect={inspectPosition} formatTime={formatGameTime}
                 session={inspectionKey + '/' + manualInspection + '/' + interval.start + '/' + interval.end}
                 active={active && !editingPlacement && !editingSpacing && !orbitTransition && (!workspace.compact || view === 'analysis')} ready={!!scene && !editingPlacement && !editingSpacing && !orbitTransition} size={windowSize}

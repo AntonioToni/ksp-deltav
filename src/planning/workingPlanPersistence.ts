@@ -318,6 +318,20 @@ export function createWorkingPlanPersistence({
       }
       return !dirty && current.kind === 'saved'
     },
+    // A copy may include local, unsaved edits. Verify its durable baseline
+    // without flushing unrelated drafts or loading another tab's replacement.
+    async verifyWorkingSource() {
+      await saving
+      if (disposed || restoring || !repository || !writeBaseline) return false
+      const expected = writeBaseline
+      try {
+        const latest = await repository.read()
+        if (disposed || restoring || expected !== writeBaseline) return false
+        if (sameWorkingRevision(latest, expected)) return true
+        conflict(latest)
+      } catch { /* Denied or interrupted read. Keep the local plan intact. */ }
+      return false
+    },
     async verifyPreview() {
       await saving
       if (!previewing || disposed || restoring || current.kind === 'conflict' || current.kind === 'recovery') return false

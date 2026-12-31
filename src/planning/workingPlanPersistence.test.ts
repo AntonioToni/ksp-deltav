@@ -67,6 +67,25 @@ function fixture(initial = empty, overrides: Partial<Parameters<typeof createWor
 }
 
 describe('working plan coordination', () => {
+  it('can recheck an attachment source without writing or loading another tab’s edits', async () => {
+    const { store, repo, controller, remote } = fixture(record(await draft()))
+    await controller.start()
+    const reviewed = store.getState()
+    expect(await controller.verifyWorkingSource()).toBe(true)
+    remote(record(await draft(stockPack, 25)))
+    expect(await controller.verifyWorkingSource()).toBe(false)
+    expect(store.getState()).toBe(reviewed)
+    expect(repo.write).not.toHaveBeenCalled()
+  })
+
+  it('fails closed if the source cannot be read at confirmation', async () => {
+    const { repo, controller } = fixture()
+    await controller.start()
+    vi.mocked(repo.read).mockRejectedValueOnce(new DOMException('Denied', 'SecurityError'))
+    expect(await controller.verifyWorkingSource()).toBe(false)
+    expect(repo.write).not.toHaveBeenCalled()
+  })
+
   it.each(planetPacks)('hydrates $id before saving and never initializes missing slices', async pack => {
     const saved = await draft(pack)
     const { store, repo, controller, status } = fixture(record(saved))

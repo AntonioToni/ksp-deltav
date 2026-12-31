@@ -1,3 +1,4 @@
+import { useAttachments } from '../attachments/context'
 import { download, inspectFile } from '../timeline/backup'
 import { useEffect, useRef, useState } from 'react'
 import AddRounded from '@mui/icons-material/AddRounded'
@@ -139,8 +140,11 @@ function Library({ pack, availablePacks, suffix, open }: Props & { open: (v: Loa
 }
 
 export default function Timeline(props: Props) {
-  const [record, open] = useState<LoadedCampaign>()
+  const { arrival, arrived } = useAttachments()
+  const [initial] = useState(arrival)
+  const [record, open] = useState(initial?.record)
+  useEffect(() => { if (arrival) arrived() }, [arrival, arrived])
   return <div className="tl timeline">{record
-    ? <Workspace key={record.campaign.id} initial={record} leave={() => open(undefined)} />
+    ? <Workspace key={record.campaign.id} initial={record} arrival={initial?.record === record ? initial.missionId : undefined} leave={() => open(undefined)} />
     : <Library {...props} open={open} />}</div>
 }

@@ -29,6 +29,8 @@ export interface PlanningWorkspaceProps {
   openPlans: () => void
   closePlans: () => void
   previewing: boolean
+  workingBlocked: boolean
+  verifyWorking?: () => Promise<boolean>
   notice?: ReactNode
 }
 
@@ -141,6 +143,8 @@ export default function PlanningLifecycle({ planningStore, workspace: Workspace 
   return <>
     <Workspace key={shell.key} store={store} pack={pack} mapViewRef={mapViewRef} replacement={replacement} availablePacks={availablePacks} customPackState={customPackState}
       importPack={importPack} removePack={removePack} openPlans={() => setPlansFor(replacement)}
+      verifyWorking={persistence?.verifyWorkingSource}
+      workingBlocked={workingStatus.kind === 'conflict' || workingStatus.kind === 'recovery' || !!incoming}
       closePlans={closePlans} previewing={!!incoming} notice={notice} />
     {persistence && (plansFor === replacement || incoming) && <SavedPlansDialog
       key={replacement + ':' + (incoming?.key ?? 'local')} local={customPackState} incoming={incoming} onImport={begin}

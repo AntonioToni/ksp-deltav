@@ -1,6 +1,7 @@
+import { useAttachments } from '../attachments/context'
 import { download } from './backup'
 import WorkspaceLayout from '../components/WorkspaceLayout'
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useMediaQuery } from '@mui/material'
 import AddRounded from '@mui/icons-material/AddRounded'
 import ExpandMoreRounded from '@mui/icons-material/ExpandMoreRounded'
@@ -26,7 +27,7 @@ const none: Filters = { mission: '', status: '', actions: false }
 type Dialog = 'add' | 'campaign' | 'clock' | 'filter' | 'manage' | 'remove' | 'delete' | 'discard'
 const views: View[] = ['Timeline', 'Agenda', 'Checklist']
 
-export default function Workspace({ initial, leave }: { initial: LoadedCampaign; leave: () => void }) {
+export default function Workspace({ initial, arrival, leave }: { initial: LoadedCampaign; arrival?: string; leave: () => void }) {
   const { base, latest, accept, save, busy, error, fail } = useRecord(initial, () => {
     forgetClock(initial.campaign.id)
     leave()
@@ -51,11 +52,11 @@ export default function Workspace({ initial, leave }: { initial: LoadedCampaign;
   useLayoutEffect(() => {
     rememberClock(base, { reference, prep })
   }, [base, reference, prep])
-  function reload(record: LoadedCampaign) {
+  const reload = useCallback((record: LoadedCampaign) => {
     // A generation we didn't write may be a restore with the same portable ID.
     setClock(readClock(record))
     accept(record)
-  }
+  }, [accept])
   const [inspected, inspect] = useState<number>()
   const [maximized, maximize] = useState(false)
   const [expanded, compare] = useState(false)
@@ -263,6 +264,23 @@ export default function Workspace({ initial, leave }: { initial: LoadedCampaign;
   const hasDetails = current !== undefined
   const selectedMission = selection && missions.has(selection.missionId) ? selection.missionId : undefined
   const defaultMission = filters.mission || selectedMission || campaign.missions[0]?.id
+  const attachments = useAttachments()
+  const delivered = useRef(false)
+  const openPlans = useCallback((missionId: string) => {
+    if (actionsBlocked) return
+    show(undefined)
+    attachments.open({ host: 'timeline', record: base, missionId, saved: accept, refreshed: reload })
+  }, [actionsBlocked, attachments, base, accept, reload])
+  useEffect(() => {
+    if (!delivered.current && arrival) {
+      delivered.current = true
+      openPlans(arrival)
+    }
+  }, [arrival, openPlans])
+  function entry(id = defaultMission) {
+    if (!id || actionsBlocked) return null
+    return <button className="attached-entry" aria-haspopup="dialog" onClick={() => openPlans(id)}>Attached plans</button>
+  }
   const addAt = useCallback((missionId: string | undefined, ut: number) => {
     const id = missionId ?? defaultMission
     if (actionsBlocked || !id || !campaign.missions.some(m => m.id === id)) return
@@ -286,7 +304,7 @@ export default function Workspace({ initial, leave }: { initial: LoadedCampaign;
   const cue = <Cue info={info} next={next} expanded={!draft && !!(inline ? expanded : current && current.id === next?.id)} disabled={!!draft || busy} review={review} />
   const agenda = <Agenda key={mode} items={mode === 'Checklist' ? tasks : dated} info={info} selected={selected}
     page={mode === 'Checklist' ? taskPage : agendaPage} paginate={mode === 'Checklist' ? paginateTasks : paginateAgenda}
-    pick={pick} short={short} checklist={mode === 'Checklist'} />
+    plans={entry()} pick={pick} short={short} checklist={mode === 'Checklist'} />
   const today = reference === undefined ? 'Set reference' : dateTime(reference, calendar)
   const alert = error && <p className="warn pad" role="alert">{error}</p>
   const conflict = latest && (latest.status === 'ok' && draft ?
@@ -302,6 +320,7 @@ export default function Workspace({ initial, leave }: { initial: LoadedCampaign;
   const context = current && <div className="detail">
     <small>{missions.get(current.missionId)}</small>
     <h2>{current.title}</h2>
+    {entry(current.missionId)}
     <p>{current.status} · {current.priority} priority{current.intervention && ' · Intervention'}</p>
     <Comparison key={current.id} item={current} info={info} pick={partner} />
     {!info.visible.has(current.id) && <button onClick={() => filter(none)}>Reveal selected event</button>}
@@ -394,14 +413,15 @@ export default function Workspace({ initial, leave }: { initial: LoadedCampaign;
           {noMissions ? <>
             <p>Add a mission to start a checklist. You can set dates later.</p>
             <button disabled={actionsBlocked} className="primary" onClick={createMission}>Add mission</button>
-          </> : <>{cue}<button onClick={() => filter(none)}>Show all events</button></>}
+          </> : <>{cue}{entry()}<button onClick={() => filter(none)}>Show all events</button></>}
         </div> : mode === 'Timeline' ? <>
+          {(!short || maximized) && !actionsBlocked && <div className="flex">{entry()}</div>}
           {chart}
           {short && !maximized && <section className="upcoming" aria-label="Upcoming events">
             <div className="lower-head flex">
               <button onClick={() => prefer({ folded: !prefs.folded })} aria-expanded={!prefs.folded}
                 aria-label={(prefs.folded ? 'Expand' : 'Collapse') + ' upcoming events'}><ExpandMoreRounded />Upcoming events</button>
-              {cue}<button onClick={() => switchTo('Agenda')}>Full agenda</button>
+              {cue}{entry()}<button onClick={() => switchTo('Agenda')}>Full agenda</button>
             </div>
             {!prefs.folded && agenda}
           </section>}
@@ -428,7 +448,7 @@ export default function Workspace({ initial, leave }: { initial: LoadedCampaign;
       <button disabled={locked} className="warn" onClick={() => show('delete')}>Delete campaign</button>
       {alert}
     </Modal>}
-    {dialog === 'manage' && <Manage base={campaign} edit={edit} close={dismiss} busy={locked} error={latest ? 'Campaign changed. Close this dialog to review.' : error} save={manage} status={status} />}
+    {dialog === 'manage' && <Manage plans={openPlans} base={campaign} edit={edit} close={dismiss} busy={locked} error={latest ? 'Campaign changed. Close this dialog to review.' : error} save={manage} status={status} />}
     {dialog === 'filter' && <FilterDialog close={dismiss} value={filters} missions={campaign.missions} apply={v => { filter(v); dismiss() }} />}
     {dialog === 'clock' && <ClockDialog {...{ calendar, reference, prep, savedItems, preview, close: dismiss }} apply={(ut, seconds) => {
       setClock({ reference: ut, prep: seconds }); dismiss()
