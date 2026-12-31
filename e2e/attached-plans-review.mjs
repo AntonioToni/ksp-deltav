@@ -135,7 +135,15 @@ async function inspect(width, height, zoom = false) {
     }
   })
   console.log(width, height, 'Timeline', metrics)
-  if (main && width === 390) assert.ok(metrics.rows >= 6)
+  if (main && width === 390) {
+    assert.ok(metrics.rows >= 6)
+    await button(page, 'Timeline').click()
+    await page.locator('.ruler .track').waitFor()
+    await page.evaluate(frames)
+    const chart = await page.locator('.gantt').boundingBox()
+    console.log('Compact chart', chart)
+    assert.equal(chart.width, width)
+  }
   if (width === 1280) assert.ok(metrics.plot[0] >= 1023 && metrics.plot[1] >= 269)
   await page.close()
   if (!main) return

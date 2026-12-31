@@ -415,7 +415,6 @@ export default function Workspace({ initial, arrival, leave }: { initial: Loaded
             <button disabled={actionsBlocked} className="primary" onClick={createMission}>Add mission</button>
           </> : <>{cue}{entry()}<button onClick={() => filter(none)}>Show all events</button></>}
         </div> : mode === 'Timeline' ? <>
-          {(!short || maximized) && !actionsBlocked && <div className="flex">{entry()}</div>}
           {chart}
           {short && !maximized && <section className="upcoming" aria-label="Upcoming events">
             <div className="lower-head flex">
