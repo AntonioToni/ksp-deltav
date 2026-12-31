@@ -121,7 +121,7 @@ export default function Review({ request, store, pack, workingBlocked, verifyWor
     const current = begin()
     reset(!reload && !!campaignId)
     invalidate('')
-    if (replacing) show('copy')
+    if (replacing && !reload) show('copy')
     choose(id)
     select('')
     load(undefined)
@@ -186,9 +186,15 @@ export default function Review({ request, store, pack, workingBlocked, verifyWor
     }
   }
 
+  // Ordinals only disambiguate labels. Every read and command uses the selected identities.
+  const campaignIndex = catalog?.value?.findIndex(row => row.id === campaignId) ?? -1
   const destinationLabel = campaign && mission && <div className="ap-path">
     {campaign.name} › {mission.title}
     <small>{receiving && system(receiving)} · {eventCount(mission)}</small>
+    {(catalog?.value?.some(row => !('status' in row) && row.id !== campaignId && row.name === campaign.name) ||
+      campaign.missions.some(m => m.id !== missionId && m.title === mission.title)) && <small>
+      {campaignIndex >= 0 && 'Campaign ' + (campaignIndex + 1) + ' · '}Mission {campaign.missions.indexOf(mission) + 1} of {campaign.missions.length}
+    </small>}
   </div>
   const picker = campaign && !!campaign.missions.length && <label>Mission
     <select aria-label="Mission" value={missionId} onChange={e => {

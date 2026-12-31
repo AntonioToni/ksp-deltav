@@ -70,6 +70,20 @@ async function changed(page: Page, before: LoadedCampaign, sections: PlanSection
 test('Duna keeps one independent plan through three planners, replacement, backup, removal and fresh restore',
   async ({ page, context, browser, baseURL, isMobile }) => {
     const data = await seedAttached(page)
+    // Count only completed campaign writes in this tab, across reload. Seed
+    // and restore use separate documents and are deliberately outside the count.
+    await page.addInitScript(() => {
+      const put = IDBObjectStore.prototype.put
+      IDBObjectStore.prototype.put = function (...args) {
+        if (this.transaction.db.name === 'ksp-deltav:campaigns') {
+          this.transaction.addEventListener('complete', () => {
+            sessionStorage.setItem('test-writes', String(Number(sessionStorage.getItem('test-writes')) + 1))
+          })
+        }
+        return put.apply(this, args)
+      }
+    })
+    const writes = () => page.evaluate(() => Number(sessionStorage.getItem('test-writes')))
     const original = await readAttached(page, data.id)
     const initial = (await working(page))!
     const routeA = initial.draft.inputs.mission
@@ -87,6 +101,7 @@ test('Duna keeps one independent plan through three planners, replacement, backu
     await expect(review(page)).toContainText(/Mun.*Minmus.*Mun.*Duna/)
     await save(page, 'Add plan')
     const first = await changed(page, original, ['mission'])
+    expect(await writes()).toBe(1)
     expect(attached(first).plan.inputs).toEqual({ mission: routeA })
     expect(await working(page)).toEqual(initial)
 
@@ -112,6 +127,7 @@ test('Duna keeps one independent plan through three planners, replacement, backu
       (await window.AttachmentFixture.named.listPlans()).find(p => p.record?.name === 'Mun relay survey')!.record!.draft)
     expect(draftB.inputs.mission.endId).toBe('stock:mun:orbit')
     const pair = { mission: routeA, relay: draftB.inputs.relay, radio: draftB.inputs.radio }
+    expect(await writes()).toBe(2)
     expect(attached(second).plan.inputs).toEqual(pair)
     expect(await working(page)).toEqual(unrelated)
 
@@ -123,6 +139,7 @@ test('Duna keeps one independent plan through three planners, replacement, backu
     await expect(section(review(page), 'Mission route')).not.toBeChecked()
     await save(page, 'Update plan')
     const third = await changed(page, second, all)
+    expect(await writes()).toBe(3)
     expect(attached(third).plan.inputs).toEqual({ ...pair, signals: unrelated.draft.inputs.signals })
     expect(await working(page)).toEqual(unrelated)
 
@@ -135,6 +152,7 @@ test('Duna keeps one independent plan through three planners, replacement, backu
     await save(page, 'Update plan', true)
     await expect(detail(page).getByLabel('Mission', { exact: true })).toHaveValue(data.missions[0]!.id)
     const fourth = await changed(page, third, all)
+    expect(await writes()).toBe(4)
     expect(attached(fourth).plan.inputs).toEqual({ ...pair, signals: updated.draft.inputs.signals })
 
     // Change, then delete, the named source via a second tab using the real repository.
@@ -155,6 +173,7 @@ test('Duna keeps one independent plan through three planners, replacement, backu
     expect(await readAttached(page, data.id)).toEqual(fourth)
     expect(await working(page)).toEqual(updated)
 
+    expect(await writes()).toBe(4)
     for (const confirm of [false, true]) {
       await action(detail(page), 'Replace entire plan').click()
       const replace = dialog(page, 'Replace entire plan')
@@ -168,6 +187,7 @@ test('Duna keeps one independent plan through three planners, replacement, backu
       if (!confirm) expect(await readAttached(page, data.id)).toEqual(fourth)
     }
     const replaced = await changed(page, fourth, ['mission'])
+    expect(await writes()).toBe(5)
     expect(attached(replaced).plan.inputs).toEqual({ mission: unrelated.draft.inputs.mission })
 
     await action(detail(page), 'Remove plan').click()
@@ -181,6 +201,7 @@ test('Duna keeps one independent plan through three planners, replacement, backu
     await action(removal, 'Remove plan').click()
     await expect(detail(page)).toBeVisible()
     await changed(page, replaced, [])
+    expect(await writes()).toBe(6)
     expect(await working(page)).toEqual(updated)
 
     const clean = await browser.newContext({ baseURL })

@@ -24,7 +24,7 @@ import { changeCampaign, createCampaign, type Campaign } from './model'
 import { captureSystem, checkSystem } from './system'
 
 const bytes = (text: string) => new TextEncoder().encode(text).length
-const custom = () => ({ ...structuredClone(stockPack), id: 'my-system', name: 'Custom system' })
+const custom = () => ({ ...structuredClone(stockPack), id: 'my-system', name: 'Système orbital' })
 
 function inputs(pack = stockPack) {
   const builtIn = planetPacks.includes(pack)
@@ -49,7 +49,7 @@ async function start(pack = stockPack): Promise<AttachmentRequest> {
   const one = changeCampaign(empty, { type: 'add-mission', title: 'Mission' })
   const missionId = one.missions[0]!.id
   const campaign = changeCampaign(one, { type: 'add-event', missionId, missionRevision: one.missions[0]!.revision,
-    event: { title: 'Duna', utS: 0.125, notes: 'Keep my note', status: 'active', priority: 'high' } })
+    event: { title: 'Duna', utS: 0.125, notes: 'Duna · 保持 🚀', status: 'active', priority: 'high' } })
   return { pack, installed, campaign, missionId, source: inputs(pack), sections: planSections, mode: 'update' }
 }
 
