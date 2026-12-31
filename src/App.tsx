@@ -157,10 +157,14 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
   function restoreAboutFocus() {
     if (!restoreAboutEntry.current) return
     restoreAboutEntry.current = false
-    // The overflow item is no longer mounted. Wait for the modal to release the header.
+    // MUI may already have restored focus, and the user may have moved on
+    // during the fade. Only repair lost focus after the modal releases the header.
     queueMicrotask(() => {
       const entry = aboutEntry.current
-      if (entry && !entry.closest('[aria-hidden="true"]')) entry.focus({ preventScroll: true })
+      const unavailable = '[aria-hidden="true"], [inert], [hidden]'
+      if (showRelays || resolveRoute(location.pathname) !== route || !entry?.isConnected || entry.closest(unavailable)) return
+      const focused = document.activeElement
+      if (!focused?.isConnected || focused === document.body || focused.closest(unavailable)) entry.focus({ preventScroll: true })
     })
   }
 

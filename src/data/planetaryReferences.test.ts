@@ -53,7 +53,7 @@ describe('planetary reference resolution', () => {
     ['stock:kerbin', { hasAtmosphere: false }],
     ['stock:kerbin', { hasSurface: false }],
     ['stock:kerbol', { kind: 'black-hole' }],
-  ])('does not offer a preset for incompatible imported hierarchy or physical flags on %s', (id, changes) => {
+  ])('does not offer a preset for incompatible imported hierarchy or physical flags on %s: %o', (id, changes) => {
     const bodies = stockPack.bodies.map(body => body.id === id ? { ...body, ...changes } : body)
     const resolver = createPlanetaryReferenceResolver({ ...stockPack, id: 'changed-stock', bodies })
     expect(resolver.matchingRelayPreset('stock:kerbin')).toBeUndefined()

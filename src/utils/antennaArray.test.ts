@@ -140,7 +140,7 @@ describe('installation-specific antenna arrays', () => {
     [{ antennaId: 'hg-5', count: 1 }, { antennaId: 'communotron-16-s', count: 50 }, { antennaId: 'internal', count: 48 }],
     [{ antennaId: 'communotron-16-s', count: 100 }],
     [{ antennaId: 'internal', count: 100 }],
-  ])('scales an existing loadout once with RSS powers: %j', (...entries) => {
+  ].map(entries => [entries] as const))('scales an existing loadout once with RSS powers: %j', entries => {
     const stock = success(entries)
     const rss = success(entries, 'client', rssCatalog)
     expect(rss.effectivePower / stock.effectivePower).toBeCloseTo(20, 12)
@@ -214,7 +214,7 @@ describe('antenna array validation', () => {
     [{ antennaId: 'hg-5', count: 0 }], [{ antennaId: 'hg-5', count: -1 }],
     [{ antennaId: 'hg-5', count: 1.5 }], [{ antennaId: 'hg-5', count: 101 }],
     [{ antennaId: 'hg-5', count: NaN }], [{ antennaId: 'hg-5', count: Infinity }],
-  ])('rejects malformed runtime data without coercion or throwing: %j', raw => {
+  ].map(raw => [raw] as const))('rejects malformed runtime data without coercion or throwing: %o', raw => {
     const result = calculateAntennaArray(raw as unknown as AntennaArrayEntry[], 'client')
     expect(result.status).toBe('invalid')
     if (result.status === 'invalid') expect(result.errors.length).toBeGreaterThan(0)

@@ -75,10 +75,13 @@ export function signalPathPeriods(bodies: readonly OrbitalBody[], ids: readonly 
   }
 }
 
+type ProofPose = Pick<OrbitalSignalSample, 'parameter' | 'bodyPositions' | 'pointA' | 'pointB' | 'distanceM' | 'occluderClearancesM'>
+
 interface Evaluator {
   centerId: string | null
   tracksAt: (positions: Record<string, Vector3>) => OrbitalTrack[]
-  evaluate: (parameter: number, detailed?: boolean, includePositions?: boolean, occluderId?: string) => OrbitalSignalResult
+  evaluate: (parameter: number, detailed?: boolean, includePositions?: boolean) => OrbitalSignalResult
+  proofAt?: (parameter: number, occluderId?: string) => ProofPose
   interval: OrbitalSweepInterval
   relativeSpeedBound?: (bodyId: string, referenceId: string) => number
   evaluatePath?: (parameter: number) => DatedPathSample
@@ -346,6 +349,15 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[],
     }
     return { status: 'success', pointA, pointB, minimumClearanceM, blockingBodyIds, onLimb, occluderClearancesM, uncheckedBodyIds, localVisibilityUnknown } as const
   }
+  // The adaptive proof needs geometry only, not phase labels or radio metrics.
+  function geometryAt(parameter: number, occluderId?: string) {
+    const bodyPositions = positionsAt(parameter, occluderId ? pathForOccluder(occluderId) : undefined)
+    const link = checkBlockers(input.bodyAId, input.bodyBId, bodyPositions, occluderId)
+    if (link.status === 'invalid') return link
+    const distanceM = vectorDistance(link.pointA, link.pointB)
+    if (!Number.isFinite(distanceM)) return { status: 'invalid' as const, errors: ['The orbit coordinates exceed the supported finite-distance range.'] }
+    return { ...link, parameter, bodyPositions, distanceM }
+  }
   const getPathSegment = (aId: string, bId: string, positions: Record<string, Vector3>) => {
     const link = checkBlockers(aId, bId, positions)
     if (link.status === 'invalid') {
@@ -373,6 +385,11 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[],
   }
   return {
     interval, relativeSpeedBound, tracksAt, centerId, positionsAt,
+    proofAt: (parameter, occluderId) => {
+      const link = geometryAt(parameter, occluderId)
+      if (link.status !== 'success') throw new OrbitalSamplingError(link.errors[0])
+      return link
+    },
     pathOccluders: input.bodies.filter(body => finitePositive(body.radiusM) && (actual || body.id === centerId)),
     evaluatePath: path ? (parameter): DatedPathSample => {
       const positions = positionsAt(parameter)
@@ -393,19 +410,16 @@ function createEvaluator(input: OrbitalSignalInput, path?: readonly string[],
       if (invalid) return invalid
       return { status: 'success', links: links.filter(link => link.status === 'success'), direct: direct as PathSegment, positions }
     } : undefined,
-    evaluate: (parameter, detailed = false, includePositions = false, occluderId) => {
-      // Adaptive proofs resolve only the required frame and occluder.
-      const positions = positionsAt(parameter, occluderId ? pathForOccluder(occluderId) : undefined)
-      const blockers = checkBlockers(input.bodyAId, input.bodyBId, positions, occluderId)
-      if (blockers.status === 'invalid') return blockers
-      const { pointA, pointB, minimumClearanceM, blockingBodyIds, onLimb, occluderClearancesM, uncheckedBodyIds, localVisibilityUnknown } = blockers
+    evaluate: (parameter, detailed = false, includePositions = false) => {
+      const link = geometryAt(parameter)
+      if (link.status === 'invalid') return link
+      const { pointA, pointB, minimumClearanceM, blockingBodyIds, onLimb, occluderClearancesM, uncheckedBodyIds,
+        localVisibilityUnknown, distanceM, bodyPositions: positions } = link
       const orbitPaths = detailed ? tracksAt(positions) : []
       const anomalyAtDate = (id: string) => {
         const orbit = orbitFor(byId.get(id)!)
         return orbit && finitePositive(orbit.periodS) ? trueAnomalyAtUT(orbit, parameter) : 0
       }
-      const distanceM = vectorDistance(pointA, pointB)
-      if (!Number.isFinite(distanceM)) return { status: 'invalid', errors: ['The orbit coordinates exceed the supported finite-distance range.'] }
       return {
         status: 'success', geometryUsed: actual ? 'actual' : 'circular', positionMode: input.positionMode,
         phaseDeg: normalizeDegrees(input.positionMode === 'date' ? anomalyAtDate(input.bodyBId) - anomalyAtDate(input.bodyAId) : parameter), utS: input.positionMode === 'date' ? parameter : utS,
@@ -521,14 +535,16 @@ function* calculateSweep(input: OrbitalSignalInput): Generator<void, OrbitalSign
   const current = evaluator.evaluate(selected, true)
   if (current.status !== 'success') return current
   const interval = evaluator.interval
+  // Coarse points are evaluated first with positions. Adaptive proof poses
+  // never enter this cache or escape as a displayed sample.
   const cache = new Map<number, OrbitalSignalSample>()
-  const at = (parameter: number, includePositions = false, occluderId?: string): OrbitalSignalSample => {
+  const at = (parameter: number, includePositions = false): OrbitalSignalSample => {
     const cached = cache.get(parameter)
-    if (cached && (!includePositions || Object.keys(cached.bodyPositions).length)) return cached
-    const result = evaluator.evaluate(parameter, false, includePositions, occluderId)
+    if (cached) return cached
+    const result = evaluator.evaluate(parameter, false, includePositions)
     if (result.status !== 'success') throw new OrbitalSamplingError(result.errors[0])
     const sample = { ...result, parameter }
-    if (!occluderId) cache.set(parameter, sample)
+    cache.set(parameter, sample)
     return sample
   }
   if (input.geometry === 'manual-distance') {
@@ -573,64 +589,62 @@ function* calculateSweep(input: OrbitalSignalInput): Generator<void, OrbitalSign
   const linkSpeedBound = evaluator.relativeSpeedBound!(input.bodyBId, input.bodyAId)
   const bodySpeedBounds = new Map(input.bodies.map(body => [body.id, evaluator.relativeSpeedBound!(body.id, input.bodyAId)]))
   const otherBodySpeedBounds = new Map(input.bodies.map(body => [body.id, evaluator.relativeSpeedBound!(body.id, input.bodyBId)]))
-  const coarseParameters = new Set(coarse.map(sample => sample.parameter))
-  for (let index = 1; index < coarse.length; index++) coarseParameters.add((coarse[index - 1]!.parameter + coarse[index]!.parameter) / 2)
+  const blocked = new Set<number>()
+  const proofAt = evaluator.proofAt!
   let refinements = 0
   const parameterPrecision = Number.EPSILON * Math.max(Math.abs(interval.start), Math.abs(interval.end), 1) * 4
-  function* refineBodyGap(body: OrbitalBody, left: OrbitalSignalSample, right: OrbitalSignalSample, depth = 0): Generator<void> {
+  function* refineBodyGap(body: OrbitalBody, left: ProofPose, right: ProofPose, depth = 0, midpoint?: ProofPose): Generator<void> {
     const parameter = (left.parameter + right.parameter) / 2
-    const middle = at(parameter, true, body.id)
+    const middle = midpoint ?? proofAt(parameter, body.id)
     const width = right.parameter - left.parameter
     const minimumLinkDistance = Math.min(left.distanceM, middle.distanceM, right.distanceM) - linkSpeedBound * width / 4
-    try {
-      const clearances = [left, middle, right].map(sample => sample.occluderClearancesM?.[body.id])
-      if (clearances.some(value => value === undefined)) return
-      // Distance-to-segment is Lipschitz under endpoint motion. For a nearby
-      // occluder the tighter ray-direction bound avoids treating the full
-      // interplanetary endpoint displacement as local occultation uncertainty.
-      const boundFromEndpoint = (endpoint: 'pointA' | 'pointB', relativeSpeed: number) => {
-        const maximumBodyDistance = Math.max(...[left, middle, right].map(sample =>
-          vectorDistance(sample.bodyPositions[body.id]!, sample[endpoint]!))) + relativeSpeed * width / 4
-        return minimumLinkDistance > 0
-          ? relativeSpeed + linkSpeedBound * (maximumBodyDistance / minimumLinkDistance + (maximumBodyDistance >= minimumLinkDistance ? 1 : 0))
-          : Infinity
-      }
-      // Either endpoint can anchor the same ray. In particular, a moon carried
-      // by B is nearly static relative to B even though both move rapidly in
-      // the A frame; use the tighter of the two independently valid bounds.
-      const clearanceSpeed = Math.min(boundFromEndpoint('pointA', bodySpeedBounds.get(body.id) ?? Infinity),
-        boundFromEndpoint('pointB', otherBodySpeedBounds.get(body.id) ?? Infinity))
-      const radius = body.radiusM * input.occlusionFactor
-      const epsilon = Math.min(tolerance(radius), radius * 1e-6)
-      const uncertainty = clearanceSpeed * width / 4
-      if (Math.min(...clearances as number[]) - uncertainty >= -epsilon) return
-      if (Math.max(...clearances as number[]) + uncertainty < -epsilon) {
-        retained.add(left.parameter); retained.add(right.parameter)
-        return
-      }
-      if (++refinements > MAX_OCCULTATION_REFINEMENTS) throw new OrbitalSamplingBudgetError('This interval contains too many short-period or grazing occultations for a reliable compact graph. The selected-position link still works. Use an orbital sweep to explore other positions.')
-      if (width <= parameterPrecision || depth >= 48 || parameter === left.parameter || parameter === right.parameter) {
-        retained.add(left.parameter); retained.add(middle.parameter); retained.add(right.parameter)
-        return
-      }
-      // The bound is not proof of a clear or blocked interval. Subdivide both
-      // halves; this resolves multiple wells from one moving body as well as
-      // multiple different occluders inside the original sampling gap.
-      if (refinements % 32 === 0) yield
-      yield* refineBodyGap(body, left, middle, depth + 1)
-      yield* refineBodyGap(body, middle, right, depth + 1)
-    } finally {
-      // Only coarse poses are reused by other occluders. Discard adaptive
-      // diagnostic poses immediately to bound memory during long date scans.
-      if (!coarseParameters.has(middle.parameter)) middle.bodyPositions = bodyIdTable<Vector3>()
+    const clearances = [left, middle, right].map(sample => sample.occluderClearancesM?.[body.id])
+    if (clearances.some(value => value === undefined)) return
+    // Distance-to-segment is Lipschitz under endpoint motion. For a nearby
+    // occluder the tighter ray-direction bound avoids treating the full
+    // interplanetary endpoint displacement as local occultation uncertainty.
+    const boundFromEndpoint = (endpoint: 'pointA' | 'pointB', relativeSpeed: number) => {
+      const maximumBodyDistance = Math.max(...[left, middle, right].map(sample =>
+        vectorDistance(sample.bodyPositions[body.id]!, sample[endpoint]!))) + relativeSpeed * width / 4
+      return minimumLinkDistance > 0
+        ? relativeSpeed + linkSpeedBound * (maximumBodyDistance / minimumLinkDistance + (maximumBodyDistance >= minimumLinkDistance ? 1 : 0))
+        : Infinity
     }
+    // Either endpoint can anchor the same ray. In particular, a moon carried
+    // by B is nearly static relative to B even though both move rapidly in
+    // the A frame; use the tighter of the two independently valid bounds.
+    const clearanceSpeed = Math.min(boundFromEndpoint('pointA', bodySpeedBounds.get(body.id) ?? Infinity),
+      boundFromEndpoint('pointB', otherBodySpeedBounds.get(body.id) ?? Infinity))
+    const radius = body.radiusM * input.occlusionFactor
+    const epsilon = Math.min(tolerance(radius), radius * 1e-6)
+    const uncertainty = clearanceSpeed * width / 4
+    if (Math.min(...clearances as number[]) - uncertainty >= -epsilon) return
+    if (Math.max(...clearances as number[]) + uncertainty < -epsilon) {
+      retained.add(left.parameter); retained.add(right.parameter)
+      blocked.add(left.parameter); blocked.add(right.parameter)
+      return
+    }
+    if (++refinements > MAX_OCCULTATION_REFINEMENTS) throw new OrbitalSamplingBudgetError('This interval contains too many short-period or grazing occultations for a reliable compact graph. The selected-position link still works. Use an orbital sweep to explore other positions.')
+    if (width <= parameterPrecision || depth >= 48 || parameter === left.parameter || parameter === right.parameter) {
+      retained.add(left.parameter); retained.add(middle.parameter); retained.add(right.parameter)
+      return
+    }
+    // The bound is not proof of a clear or blocked interval. Subdivide both
+    // halves; this resolves multiple wells from one moving body as well as
+    // multiple different occluders inside the original sampling gap.
+    if (refinements % 32 === 0) yield
+    yield* refineBodyGap(body, left, middle, depth + 1)
+    yield* refineBodyGap(body, middle, right, depth + 1)
   }
   for (let index = 1; index < coarse.length; index++) {
     const left = coarse[index - 1]!
     const right = coarse[index]!
-    for (const body of input.bodies) {
-      if (left.occluderClearancesM?.[body.id] !== undefined && right.occluderClearancesM?.[body.id] !== undefined) yield* refineBodyGap(body, left, right)
-    }
+    const occluders = input.bodies.filter(body =>
+      left.occluderClearancesM?.[body.id] !== undefined && right.occluderClearancesM?.[body.id] !== undefined)
+    // Share only the first midpoint for this gap. Descendants still resolve
+    // just the path of the occluder needing further subdivision.
+    const midpoint = occluders.length > 1 ? proofAt((left.parameter + right.parameter) / 2) : undefined
+    for (const body of occluders) yield* refineBodyGap(body, left, right, 0, midpoint)
     yield
   }
   retained.add(closest.parameter); retained.add(farthest.parameter)
@@ -638,14 +652,19 @@ function* calculateSweep(input: OrbitalSignalInput): Generator<void, OrbitalSign
   // retain the regular curve, the extrema/current point, and both sides of every
   // blocking transition. Interior adaptive points add no extra event information.
   const anchors = new Set([...coarse.map(sample => sample.parameter), selected, closest.parameter, farthest.parameter])
-  const candidates: OrbitalSignalSample[] = []
-  for (const parameter of [...retained].sort((a, b) => a - b)) {
-    candidates.push(at(parameter))
-    if (candidates.length % 16 === 0) yield
+  // One certified blocker proves occlusion, but cannot supply the full list of
+  // blockers. Resolve every displayed point in full, including both limb edges.
+  const parameters = [...retained].sort((a, b) => a - b)
+  const occluded = (parameter: number | undefined) => parameter === undefined
+    ? undefined : blocked.has(parameter) || at(parameter).occluded
+  const samples: OrbitalSignalSample[] = []
+  for (const [index, parameter] of parameters.entries()) {
+    const state = occluded(parameter)
+    if (anchors.has(parameter) || state !== occluded(parameters[index - 1]) || state !== occluded(parameters[index + 1])) {
+      samples.push(at(parameter))
+    }
+    if ((index + 1) % 16 === 0) yield
   }
-  const samples = candidates.filter((sample, index) => anchors.has(sample.parameter)
-    || sample.occluded !== candidates[index - 1]?.occluded
-    || sample.occluded !== candidates[index + 1]?.occluded)
   return { status: 'success', current, samples, closest, farthest, interval,
     scopeLabel: input.positionMode === 'phase' ? 'Closest/farthest within this selected orbital sweep; not all possible planetary configurations.' : 'Closest/farthest within the displayed time interval; not absolute long-term extrema.' }
 }
