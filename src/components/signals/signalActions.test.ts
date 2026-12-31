@@ -37,7 +37,7 @@ test('relay identity must agree with the orbit and authored ID even after revers
   expect(relayFor(signals, { ...relay, id: 'relay:1' })).toBeUndefined()
   const removal = command('relay:3', 'Remove relay').next!()
   expect(input.remove).not.toHaveBeenCalled()
-  removal.commands[0]!.run!({} as HTMLButtonElement)
+  removal.commands[0]!.run!()
   expect(input.remove).toHaveBeenCalledExactlyOnceWith(3)
   signals.relays.shift()
   expect(signalActions(input, 'relay:3')).toBeUndefined()
@@ -50,7 +50,7 @@ test('reversed receiver targets slot A and validates the ordered bodies before A
   expect(input.validate).toHaveBeenCalledWith(['other', 'outer'])
   expect(input.validate).toHaveBeenCalledWith(['other', 'outer', 'home'])
   expect(input.change).not.toHaveBeenCalled()
-  review.commands[0]!.run!({} as HTMLButtonElement)
+  review.commands[0]!.run!()
   expect(input.change).toHaveBeenCalledExactlyOnceWith('a', 'outer')
 })
 

@@ -1,3 +1,4 @@
+import { inspectAt } from './helpers/contextBody'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { opmKcalbelohPack } from '../src/data/kcalbeloh'
 import { createPlanetarySystem } from '../src/data/planetarySystem'
@@ -367,3 +368,24 @@ for (const scope of ['Path', 'System']) {
     expect(await record(page)).toEqual(seed)
   })
 }
+
+test('anchors body inspection to Path and System markers without losing the relay', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const seed = await restore(page)
+  const relay = node(page, 'relay:1')
+  await relay.press('Enter')
+  for (const scope of ['Path', 'System']) {
+    if (scope === 'System') await system(page)
+    const target = scope === 'System' ? jool(page) : node(page, 'a')
+    const camera = await map(page).getAttribute('data-camera')
+    const point = await exposed(target)
+    await page.mouse.click(point.x, point.y, { button: 'right' })
+    const card = await inspectAt(page, scope === 'System' ? 'Jool' : 'Kerbin', point)
+    await page.keyboard.press('Escape')
+    await expect(card).toHaveCount(0)
+    await expect(target).toBeFocused()
+    await expect(relay).toHaveAttribute('aria-pressed', 'true')
+    await expect(map(page)).toHaveAttribute('data-camera', camera!)
+    expect(await record(page)).toEqual(seed)
+  }
+})

@@ -8,6 +8,7 @@ import type { BodyRecord } from '../../data/bodyLibrary'
 import { compactWorkspace } from '../../responsive'
 import { surfaces } from '../../theme'
 import type { PlanetPack } from '../../types/planner'
+import { beside as besidePoint, glyph } from '../contextActions/geometry'
 import CelestialBodyImage from '../CelestialBodyImage'
 
 interface Props {
@@ -21,7 +22,9 @@ interface Props {
 
 // Anchor to the trigger, prefer space outside the plotted path and keep
 // the entire surface inside the visual viewport even after browser zoom.
-function usePlacement(trigger: HTMLElement | undefined, full: boolean, sheet: boolean) {
+function usePlacement(target: BodyTarget, full: boolean, sheet: boolean) {
+  const trigger = target.trigger.deref()
+  const source = target.source
   // The dialog portal attaches after its owner mounts. Bind viewport
   // observers to the actual paper and release them when its ref detaches.
   return useCallback((paper: HTMLDivElement | null) => {
@@ -35,6 +38,21 @@ function usePlacement(trigger: HTMLElement | undefined, full: boolean, sheet: bo
       const w = viewport?.width ?? window.innerWidth
       const h = viewport?.height ?? window.innerHeight
       const gap = 12
+      if (source && !sheet && !full) {
+        const marker = source.marker.deref()
+        const frame = { left: x + gap, top: y + gap, right: x + w - gap, bottom: y + h - gap }
+        element.style.width = Math.min(370, w - 2 * gap) + 'px'
+        element.style.maxHeight = (h - 2 * gap) + 'px'
+        element.style.height = 'auto'
+        const { width, height } = element.getBoundingClientRect()
+        const live = marker?.isConnected && marker.dataset.actionKey === source.key ? glyph(marker) : source.subject
+        const moved = live.left !== source.subject.left || live.top !== source.subject.top
+        const anchor = moved ? live : source.anchor
+        const { left, top } = besidePoint(anchor, frame, width, height, moved ? undefined : source.panel)
+        element.style.left = left + 'px'
+        element.style.top = top + 'px'
+        return
+      }
       const panel = sheet || full || !trigger
       const rect = trigger?.getBoundingClientRect() ?? { right: 0, top: 0, bottom: 0 }
       const right = x + w - rect.right - gap * 2
@@ -52,6 +70,8 @@ function usePlacement(trigger: HTMLElement | undefined, full: boolean, sheet: bo
     }
     const observer = new ResizeObserver(position)
     if (trigger) observer.observe(trigger)
+    const map = source?.map.deref()
+    if (map) observer.observe(map)
     observer.observe(paper)
     const frame = requestAnimationFrame(position)
     position()
@@ -65,13 +85,13 @@ function usePlacement(trigger: HTMLElement | undefined, full: boolean, sheet: bo
       viewport?.removeEventListener('resize', position)
       viewport?.removeEventListener('scroll', position)
     }
-  }, [trigger, full, sheet])
+  }, [trigger, source, full, sheet])
 }
 
 export default function BodyInspection({ target, children, pack, record, full, close }: Props) {
   const sheet = useMediaQuery(compactWorkspace + ', (pointer: coarse), (max-height: 500px)')
   const expanded = !!children
-  const paper = usePlacement(target.trigger.deref(), expanded, sheet)
+  const paper = usePlacement(target, expanded, sheet)
   const title = record ? 'Body information for ' + record.body.name : 'Body unavailable'
   return <Dialog open disableRestoreFocus transitionDuration={0} maxWidth={false}
     onClose={close}

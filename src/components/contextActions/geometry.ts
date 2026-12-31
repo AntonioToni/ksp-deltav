@@ -3,17 +3,17 @@ export const point = (x: number, y: number): Bounds => ({ left: x, right: x, top
 
 const gap = 8
 
-function axis(start: number, end: number, min: number, max: number, size: number) {
+function axis(start: number, end: number, min: number, max: number, size: number, preferBefore: boolean) {
   const after = max - end - gap
   const before = start - min - gap
-  const forward = after >= size || (before < size && after >= before)
+  const forward = before < size ? after >= before : !preferBefore && after >= size
   return Math.max(min, Math.min(forward ? end + gap : start - gap - size, max - size))
 }
 
-export function beside(anchor: Bounds, viewport: Bounds, width: number, height: number) {
+export function beside(anchor: Bounds, viewport: Bounds, width: number, height: number, previous?: Bounds) {
   return {
-    left: axis(anchor.left, anchor.right, viewport.left, viewport.right, width),
-    top: axis(anchor.top, anchor.bottom, viewport.top, viewport.bottom, height),
+    left: axis(anchor.left, anchor.right, viewport.left, viewport.right, width, !!previous && previous.right <= anchor.left),
+    top: axis(anchor.top, anchor.bottom, viewport.top, viewport.bottom, height, !!previous && previous.bottom <= anchor.top),
   }
 }
 
@@ -30,7 +30,7 @@ export function geometry(svg: SVGSVGElement) {
 
 export type Marker = SVGGElement & { dataset: { actionKey: string } }
 export const markers = (svg: SVGSVGElement) => Array.from(svg.querySelectorAll<Marker>('g[data-action-key]'))
-export const glyph = (marker: Marker) => (marker.querySelector('[data-action-glyph]') ?? marker.firstElementChild!).getBoundingClientRect()
+export const glyph = (marker: SVGGElement) => (marker.querySelector('[data-action-glyph]') ?? marker.firstElementChild!).getBoundingClientRect()
 
 // Read the actual projected hit shapes only on invocation. Labels and strokes
 // outside a participating group never opt an otherwise blank point in.

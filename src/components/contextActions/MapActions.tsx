@@ -316,10 +316,23 @@ export default function MapActions({ svg, host, compactLabel }: Props) {
     const command = page.commands.find(action => action.key === key)
     if (!command || command.disabled) return dismiss(item)
     if (command.next) setInvocation({ ...item, page: command.next(), path: [...path, key], returnKey: undefined })
-    else if (command.run && button.current) {
+    else if (command.handoff) {
+      const marker = item.candidates.length === 1 ? item.candidates[0]
+        : item.candidates.find(el => el.dataset.actionKey === item.path[0])
+      const panel = layer.current?.querySelector('[data-context-panel]')
+      if (!marker || !panel) return dismiss(item, false)
+      // Capture the final subject and popup before the modal unmounts.
+      // The receiving surface owns focus until its own dismissal.
+      const subject = glyph(marker)
+      const origin = item.origin instanceof HTMLButtonElement ? item.origin : marker
+      const anchor = item.candidates.length === 1 && origin === marker && item.anchor.left === item.anchor.right ? item.anchor : subject
+      executed.current = item
+      dismiss(item, false)
+      command.handoff({ origin, marker, anchor, subject, panel: panel.getBoundingClientRect() })
+    } else if (command.run) {
       executed.current = item
       dismiss(item)
-      command.run(button.current)
+      command.run()
     }
   }
 

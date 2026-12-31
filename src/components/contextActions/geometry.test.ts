@@ -48,3 +48,11 @@ test('a replaced owner invalidates the target even when IDs and values match', (
   expect(sameRevision([plan, 1], [{ ...plan }, 1])).toBe(false)
   expect(sameRevision([plan, 1], [plan, 2])).toBe(false)
 })
+
+test('a replacement card keeps the original directions only where its own size fits', () => {
+  const anchor = point(510, 350)
+  const panel = { left: 214, right: 502, top: 42, bottom: 342 }
+  expect(beside(anchor, viewport, 370, 240, panel)).toEqual({ left: 132, top: 102 })
+  expect(beside(anchor, viewport, 370, 340, panel)).toEqual({ left: 132, top: 358 })
+  expect(beside(point(220, 100), viewport, 370, 340, panel)).toEqual({ left: 228, top: 108 })
+})

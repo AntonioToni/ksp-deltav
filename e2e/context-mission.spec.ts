@@ -1,3 +1,4 @@
+import { inspectAt } from './helpers/contextBody'
 import { expect, test, type Page } from '@playwright/test'
 import { stockPack } from '../src/data/stock'
 import { captureWorkingDraft } from '../src/planning/snapshots'
@@ -225,7 +226,7 @@ test('returns from Duna reference details to the same camera and repeated-visit 
   const reader = page.getByRole('dialog', { name: 'Body library' })
   await expect(reader.getByRole('article', { name: 'Body details' }).getByRole('heading', { name: 'Duna', exact: true })).toBeVisible()
   await reader.getByRole('button', { name: 'Return to Mission' }).click()
-  await expect(picker(page)).toBeFocused()
+  await expect(node(page, duna)).toBeFocused()
   await expect(breakdown).toBeVisible()
   expect(await breakdown.innerText()).toBe(burns)
   await expect(map(page)).toHaveAttribute('viewBox', camera!)
@@ -507,4 +508,31 @@ test('interrupted map contact cancels picking and leaves the next tap or click u
   else await page.mouse.click(x, y)
   await expect.poll(async () => (await working(page))?.draft.inputs.mission.startId).toBe(mun)
   expect(await writes()).toBe(1)
+})
+
+test('anchors body inspection to the last Mission point and restores it through history', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('./')
+  const target = node(page, origin)
+  await expect(target).toBeVisible()
+  const camera = await map(page).getAttribute('viewBox')
+  const writes = await watchWrites(page)
+  const url = page.url()
+  const point = await center(page, origin)
+  await node(page, duna).click({ button: 'right' })
+  await expect(panel(page)).toHaveAccessibleName('Duna low orbit')
+  await page.mouse.click(point.x, point.y, { button: 'right' })
+  await expect(panel(page)).toHaveAccessibleName('Kerbin surface')
+  const card = await inspectAt(page, 'Kerbin', point)
+  await page.goBack()
+  await expect(target).toBeFocused()
+  await page.goForward()
+  await expect(card).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(target).toBeFocused()
+  await expect(map(page)).toHaveAttribute('viewBox', camera!)
+  await expect(target).toHaveAttribute('aria-pressed', 'false')
+  expect(page.url()).toBe(url)
+  expect(await working(page)).toBeUndefined()
+  expect(await writes()).toBe(0)
 })

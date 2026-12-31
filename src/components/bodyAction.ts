@@ -7,11 +7,13 @@ export function bodyAction(nav: ContextType<typeof BodyNavigationContext>, id: s
   return {
     key: 'body', label: 'View body information', icon: InfoOutlined, separate: true,
     disabled: nav?.name(id) ? undefined : 'No reference in this system.',
-    run: trigger => {
-      // The action row disappears. Keep the existing history owner's return
-      // address on the persistent launcher, bound to this exact body.
-      trigger.dataset.bodyInfoId = id
-      nav?.open(id, trigger, 'map-actions')
+    handoff: ({ origin, marker, anchor, subject, panel }) => {
+      const svg = marker.ownerSVGElement
+      if (!svg || !marker.isConnected) return
+      nav?.open(id, origin, 'map-actions', {
+        anchor, subject, panel, key: marker.dataset.actionKey,
+        marker: new WeakRef(marker), map: new WeakRef(svg),
+      })
     },
   }
 }
