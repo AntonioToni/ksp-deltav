@@ -20,17 +20,21 @@ export function phoneOverviewMode(width: number, height: number, side: MapLayout
 export function mapViewportFit(layout: MapLayout, wideLayout: MapLayout, viewport: DOMRectReadOnly, buttonSize: number, inset: number) {
   const maximum = maximumFittedMapSize(layout, wideLayout, viewport)
   const fit = cameraProjection(layout, viewport, maximum)
-  const toolbar = { width: buttonSize * 3 + 2, height: buttonSize + 2 }
+  // System overviews keep Actions beside the region picker, preserving
+  // the existing three-button fit on shallow, dense phone schematics.
+  const toolbar = layout.presentation === 'overview'
+    ? { width: buttonSize * 3 + 2, height: buttonSize + 2 }
+    : { width: buttonSize * 3 + 88 + 2, height: 44 + 2 }
   const headings = layout.presentation === 'overview' && layout.mode === 'portrait'
     ? (layout.panels ?? []).flatMap(panel => panel.heading ? [{ x: panel.heading.x - 4, y: panel.heading.y - 29,
       width: panel.label.length * 17 + 8, height: 37 }] : []) : []
   const corner = mapToolbarCorner(viewport, toolbar, inset, fit, layout.nodePositions.values(), Math.max(layout.hitRadius, layout.radius + 15) + 4, headings)
   if (corner) return { placement: corner, projection: fit }
-  const bottom = cameraProjection(layout, viewport, maximum, buttonSize + 12)
+  const bottom = cameraProjection(layout, viewport, maximum, toolbar.height + 10)
   // Short phone overviews can give up a strip at the side and keep the full
   // map height when the toolbar cannot fit in any corner.
   if (layout.presentation === 'overview' && layout.mode === 'portrait' && viewport.height >= toolbar.width + inset * 2) {
-    const right = cameraProjection(layout, viewport, maximum, 0, buttonSize + 12)
+    const right = cameraProjection(layout, viewport, maximum, 0, toolbar.height + 10)
     if (right.scale > bottom.scale) return { placement: { corner: 'bottom-right', vertical: true }, projection: right }
   }
   return { placement: null, projection: bottom }

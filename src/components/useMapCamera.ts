@@ -217,7 +217,7 @@ export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId:
       event.stopPropagation()
     }
     function focus(event: FocusEvent) {
-      if (dragging || !(event.target instanceof Element) || !event.target.matches('[data-node-id]:focus-visible')) return
+      if (dragging || !(event.target instanceof Element) || !event.target.matches('[data-node-id]:focus-visible:not([data-action-return])')) return
       const id = event.target.getAttribute('data-node-id')
       const position = id && layout.nodePositions.get(id)
       if (position) update(revealCameraPoint(camera.current, layout, position, layout.hitRadius + 12))

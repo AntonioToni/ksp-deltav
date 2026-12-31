@@ -1,3 +1,5 @@
+import MapActions from './contextActions/MapActions'
+import type { ActionHost } from './contextActions/model'
 import { useCallback, useId, useLayoutEffect, useMemo, useState } from 'react'
 import { keyframes } from '@emotion/react'
 import { Box, Button, IconButton, ListSubheader, MenuItem, TextField, Tooltip, Typography, useMediaQuery } from '@mui/material'
@@ -29,6 +31,7 @@ export interface MissionMapView {
 }
 
 interface DeltaVMapProps {
+  actions?: ActionHost
   mapViewRef: RefObject<MissionMapView | null>
   referencePack: PlanetPack
   replacement: number
@@ -61,7 +64,7 @@ const routeTravel = keyframes`
   to { stroke-dashoffset: var(--route-flow-to); }
 `
 
-export default function DeltaVMap({ pack, mapViewRef, referencePack, replacement, startId, endId, waypointIds = noWaypoints, adjustments = noAdjustments, enabledAerobraking, appliedAerobraking, route, focusNodeId = null, relayPlannerOpen = false, notice, onSelect }: DeltaVMapProps) {
+export default function DeltaVMap({ actions, pack, mapViewRef, referencePack, replacement, startId, endId, waypointIds = noWaypoints, adjustments = noAdjustments, enabledAerobraking, appliedAerobraking, route, focusNodeId = null, relayPlannerOpen = false, notice, onSelect }: DeltaVMapProps) {
   const [canResume] = useState(startId !== null || endId !== null)
   const [mode, setMode] = useState<MapMode>('wide')
   const [inspectedId, setInspectedId] = useState<string | null>(null)
@@ -222,6 +225,9 @@ export default function DeltaVMap({ pack, mapViewRef, referencePack, replacement
     : layout.presentation === 'overview' ? 'Zoom in for details, or choose a system for a closer look.'
       : kcalbelohMap ? 'Select destinations to reveal extra transfer connections.'
       : regionId === 'all' ? 'All systems · Choose a system for a closer look.' : 'Routes use the whole map, whichever view you choose.'
+  const overviewActions = layout.presentation === 'overview' && regions.length > 0
+  const actionButton = actions && <MapActions svg={svg} compactLabel={overviewActions && mobile}
+    host={{ ...actions, revision: [...actions.revision, regionId, mode] }} />
   const inspected = inspectedId ? visiblePack.nodes.find(node => node.id === inspectedId) : undefined
   const inspectedStops = inspected ? waypointIndexes.get(inspected.id) : undefined
 
@@ -283,6 +289,7 @@ export default function DeltaVMap({ pack, mapViewRef, referencePack, replacement
           ]}
         </TextField>
         {isCloseUp && <Button size="small" onClick={() => changeView(kcalbelohSystemViewId)} aria-description="Shows Kcalbeloh, Maelg, Sunorc and Aralc together" sx={{ flexShrink: 0, minWidth: 0, minHeight: { xs: 42, sm: 32 }, px: .75, fontSize: 12, textTransform: 'none', whiteSpace: 'nowrap' }}>System overview</Button>}
+        {overviewActions && actionButton}
         {regionSummary && <Typography role="status" sx={{ flexBasis: { xs: '100%', sm: 'auto' }, fontSize: 12, lineHeight: 1.4, color: 'text.secondary', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
           ...(hasSystemOverview && !isCloseUp && {
             [regionId === 'all' ? phoneStyles : `${phoneStyles} and (orientation: portrait)`]: {
@@ -306,7 +313,9 @@ export default function DeltaVMap({ pack, mapViewRef, referencePack, replacement
       }}>
       <Box role="group" aria-label="Map navigation" data-map-controls="true" sx={{
         position: 'absolute', zIndex: 1, right: 'var(--map-controls-inset)', bottom: 'var(--map-controls-inset)', display: 'flex', bgcolor: surfaces.inset, cursor: 'default',
-        border: '1px solid', borderColor: 'divider', borderRadius: 1,
+        border: '1px solid', borderColor: 'divider', borderRadius: 1, alignItems: 'center',
+        '& [data-map-actions]': { width: 88, minHeight: 44, fontSize: 13 },
+        '[data-map-toolbar-vertical] & [data-map-actions]': { width: 44, minWidth: 44, fontSize: 0, gap: 0 },
         [phoneStyles]: {
           bgcolor: 'transparent', borderColor: 'transparent',
           '&::before': { content: '""', position: 'absolute', inset: '4px 1px', zIndex: -1, pointerEvents: 'none', bgcolor: surfaces.inset,
@@ -323,9 +332,10 @@ export default function DeltaVMap({ pack, mapViewRef, referencePack, replacement
             <IconButton aria-label={label} disabled={disabled} onClick={action}><Icon sx={{ fontSize: 18 }} /></IconButton>
           </Box>
         </Tooltip>)}
+        {!overviewActions && actionButton}
       </Box>
       <Box
-        component="svg"
+        component="svg" tabIndex={-1}
         ref={svg}
         role="group"
         data-map-presentation={layout.presentation}
@@ -505,7 +515,7 @@ export default function DeltaVMap({ pack, mapViewRef, referencePack, replacement
             key={node.id} transform={`translate(${point.x} ${point.y})`}
             role="button" tabIndex={0} aria-label={node.label} aria-pressed={selected}
             aria-description={description || undefined} data-waypoint-indexes={stopIndexes?.join(',')}
-            data-node-id={node.id} className="map-node"
+            data-action-key={node.id} data-node-id={node.id} className="map-node"
             onClick={() => { setInspectedId(node.id); setRegionChoice({ packId: pack.id, focusNodeId: node.id, regionId }); onSelect(node.id) }}
             onKeyDown={event => activate(event, node.id)}
             onMouseEnter={() => setInspectedId(node.id)}
@@ -515,7 +525,7 @@ export default function DeltaVMap({ pack, mapViewRef, referencePack, replacement
             <rect x={-layout.hitRadius} y={-layout.hitRadius} width={layout.hitRadius * 2} height={layout.hitRadius * 2} fill="transparent" rx={8} />
             {selected && <circle r={radius + 5} fill={color} fillOpacity={0.12} />}
             <circle className="focus-ring" r={radius + 6} fill="none" stroke="#f2f4fa" strokeWidth={2} />
-            <circle className="state-circle" r={radius} fill={fill} stroke={color} strokeWidth={selected ? 2.5 : 1.5} strokeOpacity={selected || routeNodes.has(node.id) ? 1 : 0.95} style={{ '--node-stroke': color, '--node-fill': fill } as CSSProperties} />
+            <circle data-action-glyph="" className="state-circle" r={radius} fill={fill} stroke={color} strokeWidth={selected ? 2.5 : 1.5} strokeOpacity={selected || routeNodes.has(node.id) ? 1 : 0.95} style={{ '--node-stroke': color, '--node-fill': fill } as CSSProperties} />
             {hub ? <>
               <text y={-3} textAnchor="middle" fill={selected ? '#20212d' : '#e2e4ed'} fontSize={Math.min(13, radius * 1.7 / Math.max(1, (body?.name.length ?? 3) * 0.6))} fontWeight={600} pointerEvents="none">{body?.name ?? 'Hub'}</text>
               <text y={13} textAnchor="middle" fill={selected ? '#20212d' : '#b2b7c7'} fontSize={12} pointerEvents="none">{node.kind === 'encounter' ? 'escape' : stateNames[node.kind]}</text>
