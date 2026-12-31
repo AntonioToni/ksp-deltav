@@ -146,6 +146,7 @@ function Content({ sourcesOnly, initialSection, pack, customPack, groups, budget
           <CommNetTopic title="About the planner">
             <Typography sx={supportingText}>KSP Mission Planner is an unofficial fan-made tool.</Typography>
             <Typography sx={supportingText}>Plan Delta-V missions and CommNet links without reading save files or routing in game. The relay planner supports antenna arrays, multi-hop paths, conservative signal bounds, and orbital simulations where data is available. Radio presets include Kerbalism and Probes Before Crew.</Typography>
+            <Typography sx={supportingText}>On Mission and Signals maps, right-click a marker or focus it and press Shift+F10 or the Menu key. On touchscreens, tap ⋯ to open actions or pick a marker. You can also Tab to the map’s Actions button. Escape cancels a pick.</Typography>
           </CommNetTopic>
           <CommNetTopic title="Artwork attribution">
             <Typography sx={supportingText}>Stock portraits credit the <Link href="https://wiki.kerbalspaceprogram.com/" target="_blank" rel="noreferrer">Kerbal Space Program Wiki</Link> and community sources. Individual reuse terms remain unconfirmed. Kerbal Space Program and its game artwork belong to their respective rights holders. See the <Link href="https://support.privatedivision.com/hc/en-us/articles/37998960126099" target="_blank" rel="noreferrer">Private Division fan-content policy</Link>.</Typography>

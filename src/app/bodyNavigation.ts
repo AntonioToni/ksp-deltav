@@ -2,6 +2,7 @@ import { createContext, useContext, useSyncExternalStore } from 'react'
 import { resolveRoute } from '../build/plannerRoutes'
 import type { PlanetPack } from '../types/planner'
 import type { PlanningStore } from '../planning/store'
+import type { Bounds } from '../components/contextActions/geometry'
 import { planPrefix } from '../planning/planTransport'
 
 export interface BodyView {
@@ -23,7 +24,15 @@ type Host = 'signals' | 'mission' | 'network'
 export interface BodyTarget {
   host: Host
   id: string
-  trigger: WeakRef<HTMLElement>
+  trigger: WeakRef<HTMLElement | SVGGElement>
+  source?: {
+    anchor: Bounds
+    subject: Bounds
+    panel: Bounds
+    key: string
+    marker: WeakRef<SVGGElement>
+    map: WeakRef<SVGSVGElement>
+  }
   button: string
 }
 
@@ -109,6 +118,14 @@ export function createBodyNavigation(pack: PlanetPack, store: PlanningStore, ses
 
   function visibleTrigger(target: BodyTarget) {
     const button = target.trigger.deref()
+    const source = target.source
+    if (source) {
+      const marker = source.marker.deref()
+      if (!marker?.isConnected || marker.dataset.actionKey !== source.key ||
+        marker.ownerSVGElement !== source.map.deref() || !marker.getClientRects().length ||
+        (marker.dataset.signalMapBody && marker.dataset.signalMapBody !== target.id)) return
+      return button?.isConnected && button.getBoundingClientRect().width ? button : marker
+    }
     return button?.isConnected && button.dataset.bodyInfoId === target.id && button.getClientRects().length
       ? button : undefined
   }
@@ -143,8 +160,18 @@ export function createBodyNavigation(pack: PlanetPack, store: PlanningStore, ses
     if (previous && !entry.target && route === previous.host) {
       focusFrame = requestAnimationFrame(() => {
         if (entry.target || current() !== previous.host) return
-        const button = visibleTrigger(previous) ?? document.querySelector<HTMLElement>('nav [aria-current="page"]')
-        button?.focus({ preventScroll: true })
+        const focused = document.activeElement
+        if (previous.source && focused && focused !== document.body && focused.isConnected &&
+          focused.getClientRects().length && !focused.closest('[inert], [aria-hidden="true"]')) return
+        const destination = [visibleTrigger(previous), previous.source?.map.deref(),
+          document.querySelector<HTMLElement>('nav [aria-current="page"]')]
+          .find(el => el?.isConnected && el.getClientRects().length && !el.closest('[hidden],[inert],[aria-hidden="true"]')
+            && getComputedStyle(el).visibility === 'visible')
+        if (!destination) return
+        // Map keyboard navigation normally pans toward the focused node.
+        if (previous.source) destination.dataset.actionReturn = ''
+        destination.focus({ preventScroll: true })
+        delete destination.dataset.actionReturn
       })
     }
     for (const [id, item] of entries) {
@@ -204,10 +231,10 @@ export function createBodyNavigation(pack: PlanetPack, store: PlanningStore, ses
       const openedList = push ? advance && next.pane === 'list' && next.id === undefined : entry.openedList
       write({ ...entry, view, openedList, depth: entry.depth + Number(advance) }, advance)
     },
-    open(id: string, trigger: HTMLElement, button: string) {
+    open(id: string, trigger: HTMLElement | SVGGElement, button: string, source?: BodyTarget['source']) {
       const host = current()
       if (entry.target || (host !== 'signals' && host !== 'network' && host !== 'mission')) return
-      write({ ...empty, target: { host, id, trigger: new WeakRef(trigger), button }, depth: 1 }, true)
+      write({ ...empty, target: { host, id, trigger: new WeakRef(trigger), button, source }, depth: 1 }, true)
     },
     full(view: BodyView) {
       if (!entry.target || entry.view || key !== marker()) return

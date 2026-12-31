@@ -10,7 +10,8 @@ const point = (event: MouseEvent): CameraPoint => ({ x: event.clientX, y: event.
 const distance = (a: CameraPoint, b: CameraPoint) => Math.hypot(a.x - b.x, a.y - b.y)
 const center = (a: CameraPoint, b: CameraPoint) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })
 
-export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId: string, restoreCamera: () => MapCamera | null | undefined, rememberCamera: (camera: MapCamera) => void) {
+export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId: string, toolbarActions: boolean,
+  restoreCamera: () => MapCamera | null | undefined, rememberCamera: (camera: MapCamera) => void) {
   const viewport = useRef<HTMLDivElement>(null)
   const svg = useRef<SVGSVGElement>(null)
   const camera = useRef(fitCamera)
@@ -55,13 +56,13 @@ export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId:
     }
 
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const toolbarButton = surface.querySelector<HTMLElement>('[data-map-controls] button')
+    const toolbar = surface.querySelector<HTMLElement>('[data-map-controls]')
     let rect = map.getBoundingClientRect()
     let projection = cameraProjection(layout, rect, maximumFittedMapSize(layout, wideLayout, rect))
     let frame = 0
     let animation: { from: MapCamera; to: MapCamera; startedAt: number } | undefined
     function draw() {
-      if (projection.scale <= 0) return
+      if (!Number.isFinite(projection.scale) || projection.scale <= 0) return
       const current = camera.current
       rememberCamera(current)
       const { x, y, width, height } = cameraViewBox(current, rect, projection)
@@ -129,10 +130,15 @@ export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId:
     // stays fixed while the camera moves and doesn't oscillate on resize.
     function resizeViewport() {
       const bounds = map!.getBoundingClientRect()
-      const size = toolbarButton?.offsetWidth ?? 0
-      const inset = Number.parseFloat(getComputedStyle(surface!).getPropertyValue('--map-controls-inset'))
-      const { placement, projection: nextProjection } = mapViewportFit(layout, wideLayout, bounds, size, inset)
-      surface!.dataset.mapToolbarPosition = placement?.corner ?? 'bottom-right'
+      if (!(bounds.width > 0 && bounds.height > 0) || !Number.isFinite(bounds.width + bounds.height)) return
+      const style = getComputedStyle(surface!)
+      const size = Number.parseFloat(style.getPropertyValue('--map-button'))
+      const inset = Number.parseFloat(style.getPropertyValue('--map-controls-inset'))
+      // The grid can retain its outer dimensions when the fourth control disappears.
+      const { placement, projection: nextProjection, grid } = mapViewportFit(layout, wideLayout, bounds, size, inset, toolbarActions)
+      const position = placement?.corner ?? 'bottom-right'
+      if (surface!.dataset.mapToolbarPosition !== position) surface!.dataset.mapToolbarPosition = position
+      surface!.toggleAttribute('data-map-toolbar-grid', grid)
       surface!.toggleAttribute('data-map-toolbar-vertical', placement?.vertical ?? false)
       if (rect.width !== bounds.width || rect.height !== bounds.height || projection.scale !== nextProjection.scale) cancelZoom()
       rect = bounds
@@ -142,11 +148,12 @@ export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId:
     resizeViewport()
     const resize = new ResizeObserver(resizeViewport)
     resize.observe(surface)
+    if (toolbar) resize.observe(toolbar)
 
     const pointers = new Map<number, CameraPoint>()
     let dragging = false
     let suppressClick = false
-    const onControl = (event: Event) => event.target instanceof Element && Boolean(event.target.closest('[data-map-controls]'))
+    const onControl = (event: Event) => event.target instanceof Element && Boolean(event.target.closest('[data-map-controls], [data-map-actions]'))
     function wheel(event: WheelEvent) {
       const mode = event.deltaMode
       if (event.ctrlKey || event.metaKey || onControl(event) || event.deltaY === 0) return
@@ -217,7 +224,7 @@ export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId:
       event.stopPropagation()
     }
     function focus(event: FocusEvent) {
-      if (dragging || !(event.target instanceof Element) || !event.target.matches('[data-node-id]:focus-visible')) return
+      if (dragging || !(event.target instanceof Element) || !event.target.matches('[data-node-id]:focus-visible:not([data-action-return])')) return
       const id = event.target.getAttribute('data-node-id')
       const position = id && layout.nodePositions.get(id)
       if (position) update(revealCameraPoint(camera.current, layout, position, layout.hitRadius + 12))
@@ -230,7 +237,9 @@ export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId:
     surface.addEventListener('pointercancel', finish)
     surface.addEventListener('lostpointercapture', lost)
     surface.addEventListener('pointerleave', leave)
-    surface.addEventListener('click', click, true)
+    // Let the SVG consume a claimed picker click first. Its pointerdown
+    // deliberately bypasses the camera, so a previous drag may still be set.
+    surface.addEventListener('click', click)
     surface.addEventListener('focusin', focus)
     window.addEventListener('blur', blur)
     motion.addEventListener('change', motionChanged)
@@ -245,12 +254,12 @@ export function useMapCamera(layout: MapLayout, wideLayout: MapLayout, regionId:
       surface.removeEventListener('pointercancel', finish)
       surface.removeEventListener('lostpointercapture', lost)
       surface.removeEventListener('pointerleave', leave)
-      surface.removeEventListener('click', click, true)
+      surface.removeEventListener('click', click)
       surface.removeEventListener('focusin', focus)
       window.removeEventListener('blur', blur)
       motion.removeEventListener('change', motionChanged)
     }
-  }, [layout, wideLayout, regionId, restoreCamera, rememberCamera])
+  }, [layout, wideLayout, regionId, toolbarActions, restoreCamera, rememberCamera])
 
   return { viewport, svg, limit, zoomIn, zoomOut, fit }
 }

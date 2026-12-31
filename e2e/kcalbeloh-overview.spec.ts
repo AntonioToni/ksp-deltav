@@ -431,3 +431,76 @@ for (const config of configurations) {
     })
   }
 }
+
+test('keeps Rouqea selectable beside the controls after compact map reflow and reveal', async ({ page, hasTouch, browserName }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await configuration(page, 'Stock + Kcalbeloh')
+  await view(page, 'Kcalbeloh')
+  await state(page, 'kcalbeloh:kcalbeloh:reference').click()
+  const viewport = page.locator('[data-map-viewport]')
+  const target = state(page, 'kcalbeloh:rouqea:orbit')
+  await expect(viewport.locator('[data-map-controls] button')).toHaveCount(hasTouch ? 4 : 3)
+
+  async function expectFit(height: number, touch: boolean) {
+    const sample = () => target.evaluate((element, touch) => {
+      const svg = element.closest('svg')!
+      const map = svg.getBoundingClientRect()
+      const toolbar = svg.parentElement!.querySelector('[data-map-controls]')!.getBoundingClientRect()
+      // The DOM can resize before the camera observer runs. In this region the
+      // three buttons fit a clear corner, while four reserve the right edge
+      // up to the toolbar's 6 px gutter. The viewBox spans the entire SVG.
+      const usableWidth = touch ? toolbar.left - map.left - 6 : map.width
+      const scale = Math.min(usableWidth / Number(svg.dataset.mapLayoutWidth), map.height / Number(svg.dataset.mapLayoutHeight))
+      const viewBox = svg.getAttribute('viewBox')!
+      const values = viewBox.split(' ').map(Number)
+      const circle = element.querySelector('.state-circle')!.getBoundingClientRect()
+      const box = element.getBoundingClientRect()
+      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+      return {
+        viewBox,
+        height: map.height,
+        visible: toolbar.left >= map.left && toolbar.top >= map.top && toolbar.bottom <= map.bottom && toolbar.right <= map.right,
+        diameter: circle.width > (map.height >= 98 ? 10 : 6),
+        finite: values.every(Number.isFinite),
+        current: values[2] === map.width / scale && values[3] === map.height / scale,
+        reachable: element.contains(hit),
+      }
+    }, touch)
+    // Keep the exact attribute from the successful sample, without a second DOM read.
+    let snapshot = ''
+    await expect.poll(async () => {
+      const { viewBox, ...checks } = await sample()
+      snapshot = viewBox
+      return checks
+    }).toEqual({ height, visible: true, diameter: true, finite: true, current: true, reachable: true })
+    return snapshot
+  }
+
+  // Recreate the available plot height independent of platform font metrics.
+  const finalHeight = 101.546875
+  let fitted = ''
+  for (const height of [85.953125, 98, 100, 102, finalHeight]) {
+    await viewport.evaluate((host, h) => { host.style.height = h + 'px' }, height)
+    fitted = await expectFit(height, hasTouch)
+  }
+  await viewport.evaluate(host => { host.style.display = 'none' })
+  await expect(viewport).toBeHidden()
+  await viewport.evaluate(host => { host.style.removeProperty('display') })
+  await expect(viewport.locator('svg[data-map-presentation]')).toHaveAttribute('viewBox', fitted)
+  const cdp = browserName === 'chromium' ? await page.context().newCDPSession(page) : null
+  if (cdp) {
+    // Removing the fourth button leaves the two-row grid's outer size unchanged.
+    // A change in capability alone must reclaim the clear three-button corner.
+    for (const enabled of [!hasTouch, hasTouch]) {
+      await cdp.send('Emulation.setTouchEmulationEnabled', { enabled })
+      await expect(viewport.locator('[data-map-controls] button')).toHaveCount(enabled ? 4 : 3)
+      await expect(viewport.locator('[data-map-controls]')).toHaveCSS('display', enabled ? 'grid' : 'flex')
+      await expectFit(finalHeight, enabled)
+    }
+    await expect(viewport.locator('svg[data-map-presentation]')).toHaveAttribute('viewBox', fitted)
+  }
+  await target.click()
+  await expect(target).toHaveAttribute('aria-pressed', 'true')
+  // Detaching the emulation session can itself switch Chromium back to fine input.
+  await cdp?.detach()
+})

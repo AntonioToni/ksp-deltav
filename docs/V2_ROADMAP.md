@@ -127,11 +127,11 @@ the separate provider and observation integration gates.
 | 18 Schedule interventions | #91 · 07, 17 | [Hybrid study](design/PR18A_TIMELINE.md) and [standalone workspace](design/PR18B_TIMELINE.md), manual clock, Agenda, Checklist, filters and preparation buffers | Instant and unscheduled events, interval boundaries, status changes and overlapping missions | Conflicts concern interventions only and users control status and dates. |
 | 18C Explore contextual actions | #112 · 18B | [Two isolated studies and a shipping recommendation](design/PR18C_CONTEXT_MENUS.md) for Mission and Signals | Matched tasks, geometry, keyboard, touch and build isolation | Maintainer reviews the action list and interaction contract. |
 | 18C.1 Performance and test audit | #112 · 18C | [Measure planner latency and test cost separately](design/PR18C1_PERFORMANCE_AND_TEST_AUDIT.md) | Matched graph results, case inventory and two-worker shard evidence | Review remaining timeouts before 18D. |
-| 18D Implement approved shortcuts (proposed) | #112 · 18C approval | Host-owned targets and commands, shared menu and sheet, visible controls | Live retargeting, cancellation, stale actions, native behavior and Timeline parity | Approved tasks preserve drafts, camera, direct manipulation and touch access. |
+| 18D Implement approved shortcuts | #112 · 18C, 18C.1 | [Mission points and visits, Signals bodies and orbital relays](design/PR18D_CONTEXT_ACTIONS.md) with a shared dialog and sheet | Live retargeting, cancellation, stale actions, native behavior and Timeline parity | Approved tasks preserve drafts, camera, direct manipulation and touch access. |
 | 19 Connect workspaces | #91 · 08–09, 12, 18 | Independent plan copies, route checklists, deployment releases and event-time Signals | Edit/delete source, explicit regeneration, engine comparison, unscheduled legs and return navigation | Snapshots remain stable, dates have evidence and inspection preserves work. |
 | 20 Use live countdowns, conditional | #91, #93 · 14, 18 | Live campaign clock and session invalidation | Warp, reversal, quickload, disconnect, save/system mismatch and manual fallback | Countdown freshness is visible with no automatic completion, persistence or game changes. |
 
-18C is a design review. 18D needs separate approval. PR 19 retains reviewed
+18D uses the approved cursor-anchored B+ review. Timeline remains a behavior reference. PR 19 retains reviewed
 snapshot capture, regeneration, distinct route checklists, deployment releases
 and opening Signals at an event. Reverse links need a separate decision.
 PR 14 remains paused after Test 13A. PR 15 and live PR 20 remain deferred.

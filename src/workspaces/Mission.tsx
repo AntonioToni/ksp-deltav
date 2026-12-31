@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import {
   Box, Button, IconButton, Slider, Stack,
   ToggleButton, ToggleButtonGroup, Tooltip, Typography, useMediaQuery,
@@ -11,7 +11,9 @@ import AltRouteRounded from '@mui/icons-material/AltRouteRounded'
 import ParaglidingRounded from '@mui/icons-material/ParaglidingRounded'
 import EditOutlined from '@mui/icons-material/EditOutlined'
 import { defaultMission } from '../planning/state'
-import { useBodyContextOpen } from '../app/bodyNavigation'
+import { bodyAction } from '../components/bodyAction'
+import { missionActions as createMapActions } from './missionActions'
+import { BodyNavigationContext, useBodyContextOpen } from '../app/bodyNavigation'
 import type { PlanningStore } from '../planning/store'
 import { usePlanningSlice } from '../planning/usePlanningSlice'
 import { stockPack } from '../data/stock'
@@ -99,6 +101,7 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
     startId: setStartId, endId: setEndId, waypointIds: setWaypointIds, redundancy: setRedundancy, missionMode: setMissionMode } = fields
   const compact = useMediaQuery(compactWorkspace)
   const inspectingBody = useBodyContextOpen()
+  const bodyNav = useContext(BodyNavigationContext)
   const activeConfiguration = builtInConfigurations.find(configuration => configuration.pack.id === pack.id)
   const [atmosphereBodyId, setAtmosphereBodyId] = useState<string | null>(null)
   const [mapFocusNodeId, setMapFocusNodeId] = useState<string | null>(null)
@@ -225,7 +228,7 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
     const closeOnEscape = (event: KeyboardEvent) => {
       // The previous dialog may still be fading out after returning focus.
       const inOverlay = event.target instanceof Element && event.target.closest('[aria-modal="true"], [role="menu"], [role="listbox"]')
-      if (event.key === 'Escape' && !event.defaultPrevented && !inOverlay) {
+      if (event.key === 'Escape' && !event.defaultPrevented && !inOverlay && !document.querySelector('[data-picking]')) {
         // Finish the active map pick before the originating disclosure handles Escape.
         event.preventDefault()
         setSelection(previousSelection)
@@ -240,10 +243,27 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
     if (itineraryScroll.current) itineraryScroll.current.scrollTop = 0
   }
 
-  function changeStops(ids: string[]) {
-    if (ids.length > waypointIds.length) setMapFocusNodeId(ids.at(-1) ?? null)
+  function changeStops(ids: string[], reveal = true) {
+    if (reveal && ids.length > waypointIds.length) setMapFocusNodeId(ids.at(-1) ?? null)
     setWaypointIds(ids)
     resetItinerary()
+  }
+
+  const target = createMapActions({ mission, store, graph, nodes: nodesById })
+  const actions = {
+    ...target,
+    resolve: (key: string) => target.resolve(key, {
+      body: id => bodyAction(bodyNav, id),
+      stops: ids => {
+        changeStops(ids, false)
+        if (selection === 'stop' && ids.length === 4) setSelection(previousSelection)
+      },
+      endpoint: (side, id) => {
+        if (side === 'start') setStartId(id)
+        else setEndId(id)
+        resetItinerary()
+      },
+    }),
   }
 
   function selectStopOnMap() {
@@ -536,7 +556,7 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
         }}>
         <Box component="main" aria-label="Interactive Delta-V map" sx={{ minHeight: 0, minWidth: 0, overflow: 'hidden', position: 'relative' }}>
           <SpaceBackground />
-          <DeltaVMap key={pack.id} pack={displayPack} mapViewRef={mapViewRef} referencePack={pack} replacement={replacement} startId={startId} endId={endId} waypointIds={waypointIds} focusNodeId={mapFocusNodeId} route={route} adjustments={adjustments} enabledAerobraking={enabledAerobraking} appliedAerobraking={appliedAerobraking} relayPlannerOpen={showRelays} notice={mapNotice} onSelect={selectNode} />
+          <DeltaVMap actions={showRelays || notice ? undefined : actions} key={pack.id} pack={displayPack} mapViewRef={mapViewRef} referencePack={pack} replacement={replacement} startId={startId} endId={endId} waypointIds={waypointIds} focusNodeId={mapFocusNodeId} route={route} adjustments={adjustments} enabledAerobraking={enabledAerobraking} appliedAerobraking={appliedAerobraking} relayPlannerOpen={showRelays} notice={mapNotice} onSelect={selectNode} />
         </Box>
       </WorkspaceLayout>
 

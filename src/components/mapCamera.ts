@@ -57,13 +57,18 @@ export function mapToolbarCorner(
   viewport: DOMRectReadOnly, toolbar: CameraSize, inset: number,
   projection: ReturnType<typeof cameraProjection>, nodes: Iterable<CameraPoint>, hitRadius: number,
   headings: (CameraPoint & CameraSize)[] = [],
+  column: CameraSize | null = { width: toolbar.height, height: toolbar.width },
 ) {
   const left = viewport.left + inset
   const top = viewport.top + inset
   const candidates = [false, true].flatMap(vertical => {
-    const { width, height } = vertical ? { width: toolbar.height, height: toolbar.width } : toolbar
+    const size = vertical ? column : toolbar
+    if (!size) return []
+    const { width, height } = size
     const right = viewport.right - inset - width
     const bottom = viewport.bottom - inset - height
+    // A top/left candidate can still extend past the opposite edge.
+    if (right < left || bottom < top) return []
     return [
       { corner: 'bottom-right', x: right, y: bottom },
       { corner: 'bottom-left', x: left, y: bottom },
