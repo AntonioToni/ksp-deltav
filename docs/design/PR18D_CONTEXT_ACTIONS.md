@@ -1,10 +1,86 @@
 # PR 18D — Map actions in Mission and Signals
 
-**Right-click a map point, or use Actions and pick a target.** The brackets show which object a command will affect. Neither the committed route nor the selected relay follows those brackets. Review edits before applying them. The original controls remain available.
+**Right-click a Mission or Signals marker, or focus it and press Shift+F10 or the Menu key.** Tab reveals Actions on mouse-only maps. On touch hardware, use the ⋯ button. Choose the current object or pick a marker. Brackets identify the target without changing the route or relay selection. Escape cancels. Review edits before applying them.
 
 [Approved cursor B+](PR18C_CONTEXT_MENUS.md) · [About focus precedent](PR18C1_PERFORMANCE_AND_TEST_AUDIT.md) · [Roadmap](../V2_ROADMAP.md)
 
-## Production gallery
+## Refinement — shallow maps, reference cards and input
+
+| Production view | Full-size images |
+| --- | --- |
+| 320×568, identical regional map allocation | [Reviewed collapse](../assets/context-actions/refinement/before.png) → [Restored four-button fit](../assets/context-actions/refinement/after.png) |
+| Mission | [Mouse toolbar](../assets/context-actions/refinement/mouse.png) · [Touch ellipsis](../assets/context-actions/refinement/touch.png) · [Pick or cancel](../assets/context-actions/refinement/armed.png) · [Sheet](../assets/context-actions/refinement/sheet.png) · [Landscape](../assets/context-actions/refinement/landscape.png) |
+| Body information | [Kerbin](../assets/context-actions/refinement/kerbin.png) · [Eeloo at the edge](../assets/context-actions/refinement/edge-eeloo.png) · [Signals Path](../assets/context-actions/refinement/path.png) · [System Jool](../assets/context-actions/refinement/system.png) |
+
+### Why Rouqea disappeared
+
+The supplied desktop and mobile failures occurred after selecting Kcalbeloh reference and before editing the personal allowance. On local Chromium the unchanged estimate journey initially **passed on both revisions**. Reviewed `ccf7f38` took 13.4/14.2 s and development `be734b2` took 14.1/14.0 s (desktop/mobile). The origin wrapped onto an extra line, giving the SVG 85.953125 px, below the 98 px grid threshold. Both builds hit an 8.99 px circle. The reviewed toolbar nevertheless extended to y=302.80 in a plot ending at 206.75. Its corner test missed the opposite edge.
+
+To match the reported allocation, a separate local production capture used `#start-state { letter-spacing: -.3px }` on every revision. Only the capture driver adjusted wrapping. The 320×568 screenshots show the same 1167.5×535.5 short layout in a 320×101.546875 px SVG at (0, 120.797) before the second pick.
+
+| Build and input | Toolbar x, y and size (px) | Scale | ViewBox x, y, width, height (rounded) | Rouqea diameter and center hit |
+| --- | --- | ---: | --- | --- |
+| Development, either | 182, 124.80 · 134×46 row | 0.189630 | −260, 0, 1687.50, 535.50 | 10.62 px, circle |
+| Reviewed, either | 226, 128.34 · 90×90 grid | 0.002889 | −54805.34, 0, 110778.18, 35153.68 | 0.16 px, SVG |
+| Fit alone, either · final touch | 226, 128.34 · 90×90 grid | 0.188437 | 0, −1.70, 1698.18, 538.89 | 10.55 px, circle |
+| Final fine pointer | 182, 124.80 · 134×46 row | 0.189630 | −260, 0, 1687.50, 535.50 | 10.62 px, circle |
+
+A 90 px square plus two 4 px insets fits at 98 px. Reserving 100 px below left zero height through 100 px and 1.546875 px here. The click at (160.52, 121.16) hit the SVG. Six new geometry tests failed before correction. **With all four buttons still present**, reserving the right 100 px left 220 px across the full height. The hit at (113.39, 174.44) reached Rouqea. The original journey and new [reflow test](../../e2e/kcalbeloh-overview.spec.ts) both passed in both projects at this stage.
+
+[Fit](../../src/components/mapViewport.ts) now checks complete footprints, marker clearance and overview headings at natural scale. Otherwise compare feasible bottom and side reservations with a 6 px gutter, independent of pan and zoom. At the local 85.95 px height touch uses a 178×46 row and a smaller 6.33 px circle, keeping every control inside. Use zoom for closer inspection. Hidden maps defer sizing. When no strip leaves even one control size for the plot, retain natural scale and scroll the controls internally.
+
+### Following the target
+
+The [handoff](../../src/components/bodyAction.ts) snapshots the last point or chosen glyph and panel separately from the focus destination. Keyboard, overlap and known-selection launches use the final marker. The summary measures its own wrapped size up to 370 px, retains the opening directions where feasible with an 8 px gap, flips independently and clamps to the visual viewport. Reflow can move the anchor to the live glyph. A newer focus owner wins on dismissal. Otherwise use the valid invoker or map. The existing Body Library owns summary, full reader and traversal. No extra history step or persisted coordinates.
+
+At 1440×900, Kerbin (625, 697) opened at (633, 368.91) above the click. Path Kerbin (589, 310) opened at (597, 318) and System Jool (811, 240) at (819, 248). All measured 370×320.09. At 1280×720, Ike, Mun, Pol and Eeloo exercised all four directions. The card can cover nearby content. Compact sheets and ordinary information buttons keep their placement.
+
+### Local evidence
+
+Feature start `ccf7f38d894381a78ae28394e83bdb89d23c1f74`, development `be734b2bc5e193891233786a89817753b2311e05`, final source `90c139913ec203bf868dbc86ed3389cd6a33e1ce`. Local Wrangler served production tests, with two workers, zero retries and retain-on-failure traces. Vite Preview served captures and separate timings. Temporary traces used RAM-backed space with about 70 MiB free on disk. The first disposable base harness used conflicting checkout and output paths and stopped before collection. Separate paths fixed setup. An intermediate strict build caught a helper name collision.
+
+- Launcher tests now check the footprint by capability and use keyboard entry or a real tap. A Tab check starts at Fit. Held Escape and Shift still require an armed picker. Body dismissal expects the chosen marker. Tests retain the zero-write checks, one put for an intended Mission change, repeated-stop budgets and authored loadouts.
+- On `d8d2cf2` the three complete production files passed 100/100. Extra repetitions of the original estimate case passed 10/10 per project. Production controls passed 40/40 per project across map navigation, portrait Stock, OPM and RSS, Kcalbeloh and combined overviews, responsive dock, Signals zoom, body return and history, scroll and header focus.
+- Switching off touch left an empty fourth grid cell on both projects. ResizeObserver saw no size change. Fit now depends explicitly on the control count. A synthetic 101×101 test also caught a grid leaving only 1 px on either axis. The first correction passed desktop. The mobile fixture detached its touch session before checking the restored viewBox, switching input again. Keeping the session through the assertions passed 2/2.
+- Focused Vitest passed 106/106. Full Vitest passed 2,173/2,173 in 104 files. ESLint, strict TypeScript with Vite build, deployment tests (61 Node, 25 Python) and whitespace checks passed. The existing main chunk size warning remains.
+
+| Local browser run | Desktop | Pixel 7 emulation |
+| --- | ---: | ---: |
+| Final production, complete Mission / Signals contextual files | 19/19 · 15/15 | 19/19 · 15/15 |
+| Final production, complete estimate-clarity | 16/16 | 16/16 |
+| Same batch, reflow and three navigation controls | 4/4 | 4/4 |
+| Separate final production repeats of estimate-clarity line 246, median / max | 10/10 · 13.89 / 14.95 s | 10/10 · 12.56 / 14.20 s |
+| Development, initial integration | 9/11 | 9/11 |
+| Development, final focused set | 3/5 | 3/5 |
+
+The initial development misses were all console assertions on Emotion’s existing Mission `:first-child` warning. Clean development produced the same warning in both projects on the original estimate case and the existing Stock + Kcalbeloh overview at 320×568. After the last fit change, Vite initially refused startup because its earlier exited process left a lock. Archiving only the confirmed stopped process's lock allowed collection. The final development run passed all six contextual executions. Both reflow cases and the mobile estimate completed their UI checks and failed the console guard. Desktop reached Rouqea at 21.85 s and verified the 25 m/s total at 29.76 s. It ran out of the 30 s budget reopening Budget assumptions, with the console warning also present.
+
+Matched development follow-up, two workers per build, candidate then clean base. Run the same estimate case alongside the existing Stock + Kcalbeloh 320×568 overview (line 417). Both builds finished 0/4. The estimate timed out after selection on candidate desktop and both base projects. Candidate mobile completed the interaction and failed the console check. Both overview projects on each build failed only the console check. All four estimate runs selected Rouqea and verified 0 m/s within the budget. These late timeouts leave a separate development timing risk. No warning suppression, selector change, extended limit or retry.
+
+The 108-case final production run took 8m42s with CPU throttling in 5,143 of 5,218 periods. No automatic retries. Local Chromium and synthetic touch only, including 320×568, 360×640, 390×844, 412×839, 568×320, 667×375, 844×390, 1280×720, 1440×900 and 1920×1080. The mixed-input probe paired a fine primary pointer with five simulated touch points. Physical hybrid devices, assistive technology and other engines remain unverified. No full shard campaign or hosted checks.
+
+Use the environment in the original reproduction guide. Run the following separately on the built source.
+
+```sh
+npx --no-install playwright test --config=playwright.production.config.ts e2e/estimate-clarity.spec.ts:246 --repeat-each=10 --workers=2 --retries=0
+npx --no-install playwright test --config=playwright.production.config.ts e2e/context-mission.spec.ts e2e/context-signals.spec.ts e2e/estimate-clarity.spec.ts e2e/kcalbeloh-overview.spec.ts:435 e2e/map-navigation.spec.ts:129 e2e/map-navigation.spec.ts:250 e2e/map-navigation.spec.ts:297 --workers=2 --retries=0
+npm run test:e2e -- e2e/context-mission.spec.ts e2e/context-signals.spec.ts e2e/estimate-clarity.spec.ts:246 e2e/kcalbeloh-overview.spec.ts:435 -g 'capability-based|rapid Mission|System overlap|treats zero and directional|keeps Rouqea selectable' --workers=2 --retries=0
+```
+
+### Warm interaction recheck
+
+Same trusted contextmenu-to-frame protocol described below, four fresh contexts per main host, five warm pairs each. Values in ms, nearest rank.
+
+| Action | Warm median | p95 | Max |
+| --- | ---: | ---: | ---: |
+| Mission open | 23.9 | 40.8 | 73.2 |
+| Mission retarget | 13.6 | 26.8 | 29.9 |
+| Path open | 17.9 | 29.4 | 61.5 |
+| Path retarget | 13.7 | 28.0 | 29.8 |
+
+All four groups stayed within the provisional 50/100 ms goals. Mission open was slower than the prior picker pass (21.6/30.2). Five warm OPM + Kcalbeloh System pairs gave 21.0/22.5 ms open/retarget medians. Listener counts by type stayed stable from the first dismissal through the sixth in all nine contexts. Each dismissal left no panel, the same host state and no Signals curve rewrite. The new fit work runs on geometry or capability changes. Pointer motion still performs no marker scans. These observations cannot rule out small costs or heap retention.
+
+## Initial production gallery
 
 | Task | Desktop | Phone |
 | --- | --- | --- |
@@ -20,7 +96,7 @@ These are local production captures with synthetic Stock plans. The working reco
 
 1. In Mission pick Kerbin surface and Duna surface. Right-click Duna **Orbit**. Check the 60 km point, current route and proposed budget. Cancel, then apply Add stop. The destination stays on the surface.
 2. Use Stops to list Mun low orbit, Minmus low orbit and Mun low orbit. Open Manage visits on Mun. Cancel removing stop 3. Move stop 3 earlier, or insert another point before stop 3. The two consecutive Mun visits can have a zero-length leg.
-3. In standalone Signals use Actual orbits, an in-game date at UT 0 and Place orbital relay. Set radius 17 Gm and angle −90°. Confirm, select the relay and open System. Right-click Jool, then another exposed marker. Escape leaves the relay selected. Try the same operation through Actions and Choose another target.
+3. In standalone Signals use Actual orbits, an in-game date at UT 0 and Place orbital relay. Set radius 17 Gm and angle −90°. Confirm, select the relay and open System. Right-click Jool, then another exposed marker. Escape leaves the relay selected. Try the same operation through ⋯ (or Tab to Actions) and Choose another target.
 4. Tab to a marker and press Shift+F10 or the Menu key. Tab and Shift+Tab traverse the dialog. Enter or Space activates the focused command. Cancel returns to the previous command, Escape dismisses the surface. Ordinary Enter and Space on markers still perform the primary action.
 
 ## What owns each command
@@ -33,20 +109,20 @@ These are local production captures with synthetic Stock plans. The working reco
 | Signals body | Set transmitter or receiver. Add the exact unused body before the receiver. | [Signals actions](../../src/components/signals/signalActions.ts) resolve receivingEndpoint and its other slot. Keep endpoint antennas. Check duplicates, DSN, three slots and the placed relays’ stellar region. Explicit addition cannot substitute a suggested body. |
 | Signals endpoint | Reverse the path after reviewing the direction, relays and endpoint loadouts. | [Planner](../../src/components/InterplanetaryPlanner.tsx) retains reverseLink / reversePath and capability guards. Setup owns unavailable DSN transitions. Existing automatic routing can still bypass relays. |
 | Placed relay | Inspect or edit orbit, open its antenna in Setup, or review removal with loadout. | Match both authored ID and orbital reference. Inspect changes selection only. Orbit placement keeps its own preview, validation and confirmation. Setup retains its existing edit semantics. Pending placement and spacing block competing edits. |
-| Eligible body | View body information. | [Body handoff](../../src/components/bodyAction.ts) supplies the active pack's ID and a persistent return button to the existing body navigation owner. Its summary, full reader and Back behavior are unchanged. |
+| Eligible body | View body information. | [Body handoff](../../src/components/bodyAction.ts) supplies the active pack's body ID, the transient anchor and weak references for focus restoration. |
 
 No new undo stack, share format, database, history entry, route or calculation. The surface never persists an intermediate choice. Timeline remains the unchanged interaction reference. No commands on blank space, graph ticks, hops, maneuvers, Network, Bodies, Plans or legacy CommNet. No cross-workspace plan mutations, kRPC or PR 19 integration.
 
 ## Interaction and lifetime
 
-- [MapActions](../../src/components/contextActions/MapActions.tsx) listens on its host SVG. The visible launcher arms a one-shot pick or opens the inspected object. A second activation or Escape cancels picking. No long press required. Very narrow toolbars show the named ellipsis icon. Shallow Mission plots use a two-by-two footprint where the fourth control would clip.
+- [MapActions](../../src/components/contextActions/MapActions.tsx) listens on its host SVG. Any coarse pointer or positive maximum touch points enables a single 44×44 ellipsis. It opens the inspected object or arms a one-shot pick. The cancel icon, pressed state and status identify picking. Activate again or press Escape to cancel. A wide simulated touch laptop retained both this button and mouse retargeting. The sheet breakpoint is independent. About explains the shortcuts.
 - The [panel](../../src/components/contextActions/ActionPanel.tsx) is one named Material modal dialog with a focus trap and native buttons. It starts on Close or, for reviews, Cancel. Unavailable buttons expose reasons. Drilling into a chooser or review replaces content in place. Returning restores the preceding command, scrolls it into view and preserves the original anchor.
 - [Placement](../../src/components/contextActions/geometry.ts) measures the wrapped panel before paint, up to 288 CSS px. Pointer requests use the original client point, keyboard requests use the glyph rectangle and known-object Actions uses the button. Prefer 8 px right and below, allow exact fits, flip each axis independently, prefer more room then forward on ties and clamp last. Respect the visual viewport with 10 px plus safe insets. Compact workspaces use the sheet with 48 px rows, internal scrolling and a top fallback when it keeps the subject clear. Desktop rows are at least 44 px.
 - Resolve the actual hit through inverse live SVG transforms, testing projected hit shapes only on invocation. Coincident participants get a named chooser. A second or third ordinary right-click checks the foremost hit beneath this dialog layer alone. In-dialog secondary clicks stay local. Outside primary dismissal consumes the click. Modified gestures and unsupported surfaces retain native behavior.
 - Validate plan session and owned input identities, URL, map frame and connected markers. Rebuild the command path by stable keys at execution and again on Apply. Movement, cancellation, scroll, real resize, plan replacement or presenter unmount invalidate stale interaction. An observer delivery for already-current geometry is harmless. No marker sweep during ordinary pan.
 - On exit use the latest connected visible invoker, then the launcher and named map. Do not pan to reveal programmatic return focus. A newer valid focus owner wins. The antenna handoff follows the selected Setup card and checks the owner before focusing. Body inspection uses its own focus and history lifecycle.
 
-## Visual checks
+## Initial visual checks
 
 The same local production build rendered Mission at 1280×720, 1440×900, 1920×1080, 390×844, 320×568, 667×375 and 1024×654 with 200% root text. Path and System were captured at 1440×900 and 390×844. Measured minimum command heights were 44 and 48 px respectively, with no horizontal overflow in the panels or page. The 667×375 panel scrolls within 248.5 px. The 320 px version wraps the current route. The unchanged Timeline Agenda still shows six complete rows at 390×844 in the PR 18B scenario.
 
@@ -59,7 +135,7 @@ The same local production build rendered Mission at 1280×720, 1440×900, 1920×
 
 Each box measured 288 × 284.19 CSS px. Its nearest edges stayed 8 px from the pointer. As in the final 18C decision, the dialog can cover part of the route. Dismiss it to use the covered control. Neither camera moves to make space.
 
-## Local production measurements
+## Initial production measurements
 
 Baseline `be734b2bc5e193891233786a89817753b2311e05` and implementation `6b89647dfb09bcc5fbee474b244bfec7b595db3a`. Debian 13, Node 24.22.3, npm 11.19.1, locked Playwright 1.65.1 and headless Chromium 156.0.8078.79. Two CPUs of quota (200000/100000 µs), 8 GiB memory limit, about 145 MiB used initially. Only 19 MiB disk space initially available. Temporary traces, caches and baseline build used RAM-backed space. Builds, benchmarks and acceptance runs ran separately.
 
@@ -107,7 +183,7 @@ With the same lockfile and Cloudflare build target, local output grew from 173 t
 
 ### Starting revision
 
-The #138 squash has parent `d487c4624688c17631b7c2dbf9877d8a65f13869`. Both squash and reviewed head `9fb788d94eda0146ab30b4fe57539176e03fbc82` resolve to tree `ac0bd1fd1a6adcd94e2ce0d77dd98a7d1058a6bc`. The two-endpoint diff is empty. The approved #135 record and #136 / #138 regression probes remain in place. Compare the [study cursor](../assets/context-menu-review/cursor/mission-cursor-clean.png) and [study sheet](../assets/context-menu-review/refinement/mission-phone-bplus.png) with the gallery. Mission now groups the trigger with its working camera controls, except on the dense overview, where it sits by the region selector. Signals puts the trigger inside the map. This keeps both maps free of a new permanent toolbar.
+The #138 squash has parent `d487c4624688c17631b7c2dbf9877d8a65f13869`. Both squash and reviewed head `9fb788d94eda0146ab30b4fe57539176e03fbc82` resolve to tree `ac0bd1fd1a6adcd94e2ce0d77dd98a7d1058a6bc`. The two-endpoint diff is empty. The approved #135 record and #136 / #138 regression probes remain in place. Compare the [study cursor](../assets/context-menu-review/cursor/mission-cursor-clean.png) and [study sheet](../assets/context-menu-review/refinement/mission-phone-bplus.png) with the gallery. The initial Mission build grouped the trigger with its camera controls, except on the dense overview, where it sat by the region selector. Signals puts the trigger inside the map. This keeps both maps free of a new permanent toolbar.
 
 ### Reproduce locally
 
