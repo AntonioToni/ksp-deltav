@@ -576,8 +576,15 @@ the validated attached route in Timeline. The review and the single
 campaign operation share the same projection. An attachment write cannot
 change events. A page-local comparison can recognize a locally generated,
 unchanged route. Otherwise the player pairs events and approves field changes.
-Backup v1 contains no route-to-event mapping. Release scheduling and
-event-time Signals inspection remain separate later steps.
+Backup v1 contains no route-to-event mapping.
+
+[PR 19D](design/PR19D_DEPLOYMENT_RELEASES.md) derives release times only from
+a validated attached deployment. Network and Timeline share the same SI input
+builder. A clear carrier and an explicit first separation yield absolute
+times. Without a date, each selected release becomes an unscheduled milestone.
+The release command stages a complete campaign, checks conflicts and byte
+limits again, then compares the durable slot and commits once. Prior releases
+remain independent events. Inspection in Signals is a later step.
 
 ### Conditional game integration (#93)
 
