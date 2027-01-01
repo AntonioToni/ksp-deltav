@@ -66,7 +66,7 @@ export function readGate() {
   }
 }
 
-export function useRecord(initial: LoadedCampaign, leave: () => void) {
+export function useRecord(initial: LoadedCampaign, leave: () => void, inspecting = false) {
   const [base, setBase] = useState(initial)
   const [latest, review] = useState<CampaignResult<LoadedCampaign>>()
   const [error, fail] = useState('')
@@ -74,6 +74,9 @@ export function useRecord(initial: LoadedCampaign, leave: () => void) {
   const writing = useRef(false)
   const [begin] = useState(readGate)
   useEffect(() => {
+    // The inspection owns revalidation while its dialog is open. Resume
+    // with an authoritative read when returning to the underlying view.
+    if (inspecting) return
     const check = async () => {
       if (writing.current) return
       const valid = begin()
@@ -83,7 +86,7 @@ export function useRecord(initial: LoadedCampaign, leave: () => void) {
     const stop = observeCampaigns(check)
     void check()
     return () => { stop(); begin() }
-  }, [base, begin])
+  }, [base, begin, inspecting])
 
   const accept = useCallback((record: LoadedCampaign) => {
     begin()

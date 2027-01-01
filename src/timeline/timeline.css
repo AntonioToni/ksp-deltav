@@ -244,3 +244,19 @@
 .tl .section-title:has(.attached-entry) {padding-inline:10px; gap:3px}
 .tl .section-title .attached-entry {margin-left:auto; padding-inline:5px}
 .tl .detail .attached-entry {border:1px solid var(--line); background:var(--control); border-radius:var(--field-radius)}
+
+.tl .event-tools {margin-top:8px; gap:4px}
+.tl .event-tools .inspect-signals {font-size:.875rem; padding-inline:10px; border:1px solid #456786; border-radius:var(--field-radius)}
+.inspection-bar {
+  display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:0 12px;
+  padding:max(8px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 8px max(18px, env(safe-area-inset-left));
+  border-bottom:1px solid #293548; background:#0d131f;
+}
+.inspection-bar h2 {margin:0; font-size:1.04rem; font-weight:500; line-height:1.35}
+.inspection-scroll, .inspection-message {overflow:auto; overscroll-behavior:contain; min-height:0; overflow-wrap:anywhere; scrollbar-color:#44556b #0e1623}
+.inspection-message {padding:24px; margin:0}
+.inspection-message [role=alert] {color:#f0c482; margin:0 0 16px}
+@media (max-width:599px) {
+  .inspection-bar {padding:env(safe-area-inset-top) 14px 0}
+  .inspection-bar h2 {font-size:.9rem; padding-block:6px}
+}

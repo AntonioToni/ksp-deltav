@@ -1,6 +1,7 @@
 import { useAttachments } from '../attachments/context'
 import { download, inspectFile } from '../timeline/backup'
 import { useEffect, useRef, useState } from 'react'
+import { Button, Snackbar } from '@mui/material'
 import AddRounded from '@mui/icons-material/AddRounded'
 import UploadFileRounded from '@mui/icons-material/UploadFileRounded'
 import EventNoteRounded from '@mui/icons-material/EventNoteRounded'
@@ -141,10 +142,19 @@ function Library({ pack, availablePacks, suffix, open }: Props & { open: (v: Loa
 
 export default function Timeline(props: Props) {
   const { arrival, arrived } = useAttachments()
+  const [expired, notice] = useState(() => !!history.state?.kspSignalInspection)
+  useEffect(() => {
+    function traverse() { notice(!!history.state?.kspSignalInspection) }
+    window.addEventListener('popstate', traverse)
+    return () => window.removeEventListener('popstate', traverse)
+  }, [])
   const [initial] = useState(arrival)
   const [record, open] = useState(initial?.record)
   useEffect(() => { if (arrival) arrived() }, [arrival, arrived])
   return <div className="tl timeline">{record
     ? <Workspace key={record.campaign.id} initial={record} arrival={initial?.record === record ? initial.missionId : undefined} leave={() => open(undefined)} />
-    : <Library {...props} open={open} />}</div>
+    : <Library {...props} open={open} />}
+    {expired && <Snackbar open message="Signals inspection expired. Select a saved event to inspect again."
+      action={<Button color="inherit" onClick={() => notice(false)}>Dismiss</Button>} onClose={() => notice(false)} />}
+  </div>
 }
