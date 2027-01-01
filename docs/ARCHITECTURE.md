@@ -533,8 +533,9 @@ refined time graph. See the [placement, routing and rollback contract](design/PR
 ### Timeline model (#91)
 
 PR 17 implements the [campaign repository and backup contract](design/PR17_CAMPAIGN_PERSISTENCE.md)
-behind a lazy API. Only the Timeline workspace consumes it. Other routes and
-plan restoration have no campaign dependency. A separate deployment-scoped
+behind a lazy API used by Timeline and the on-demand
+[attached plan review](design/PR19B_TIMELINE_PLANS.md). Planner restoration
+has no campaign dependency. A separate deployment-scoped
 IndexedDB database holds bounded campaigns, each pinned to a planetary
 configuration and calendar. Nested missions own ordered events and optional
 independent portable plan copies. Each entity has a stable ID and revision.
@@ -570,10 +571,13 @@ Analyze the complete schedule independently of filters, count pairs with
 sorted runs and enumerate partners only for an inspected event. Mission
 spans may overlap freely.
 
-PR 19 owns reviewed mission plan capture, generating undated checklists
-from route order, deriving releases from a chosen schedule and opening
-Signals at an event UT. Keep replacements explicit and review the current
-eight-snapshot limit before extending the contract.
+[PR 19C](design/PR19C_ROUTE_CHECKLISTS.md) stages undated events from
+the validated attached route in Timeline. The review and the single
+campaign operation share the same projection. An attachment write cannot
+change events. A page-local comparison can recognize a locally generated,
+unchanged route. Otherwise the player pairs events and approves field changes.
+Backup v1 contains no route-to-event mapping. Release scheduling and
+event-time Signals inspection remain separate later steps.
 
 ### Conditional game integration (#93)
 

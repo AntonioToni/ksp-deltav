@@ -50,6 +50,19 @@ Give the campaign a name and add a mission. Use **+ Mission** for another
 one and **+ Event** to add work. On smaller screens choose **+ Add** first.
 If a mission filter is active, use **Reveal mission** to see a new mission.
 
+To turn an itinerary into tasks, open **Attached plans** and check the
+receiving mission. Use **Add plan** or **Update plan** to copy a Mission
+route. This saves a separate copy. Later edits won’t sync. Then choose
+**Review route checklist**, select the tasks and check the count before
+adding them. Changing the attachment alone leaves all events intact.
+
+When revisiting a mission, **Compare** a step with an existing event.
+Check its visit, direction, time and notes. Pairing keeps your edits.
+Choose title and source replacements separately. After a reload, restore
+or route change, pair events yourself. Similar labels can describe different
+visits. **Skip** leaves an event alone. Use **Preview stored order** to
+check the result, especially when two events start together.
+
 An event without a start goes to **Checklist**. Select **Schedule** to add
 a date. Year and day alone are enough. Time starts at **00:00**, including
 both ends of a mission span. Type hours and minutes, or include seconds

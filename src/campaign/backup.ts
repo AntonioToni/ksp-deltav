@@ -67,3 +67,8 @@ export function encodeBackup(campaign: Campaign): string {
   checkSize(text, backupLimits.bytes)
   return text
 }
+
+/** Report projected space even when a proposal is too large to encode as a valid backup. */
+export function projectedBytes(campaign: Campaign): number {
+  return new TextEncoder().encode(JSON.stringify({ kind, version, campaign })).byteLength
+}
