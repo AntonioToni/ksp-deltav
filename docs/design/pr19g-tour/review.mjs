@@ -196,7 +196,7 @@ function review({ recommended, labels, sequences, hybrid, story, original, chang
   if (matchMedia('(max-width: 599px)').matches) screen.value = 'phone'
   function preference() {
     motion.disabled = reduced.matches
-    motion.checked = !reduced.matches
+    if (reduced.matches) motion.checked = false
     if (reduced.matches) document.getAnimations().forEach(a => a.cancel())
   }
   preference()
@@ -439,6 +439,10 @@ try {
       await document.querySelector('figure img').decode()
       return document.getAnimations().map(a => [a.effect.target.localName, a.effect.getTiming().duration])
     }, selector)
+    await expect(page.locator('#motion')).not.toBeChecked()
+    assert.deepEqual(await play('#replay'), [])
+    if (phone) await press('#options')
+    await press('#motion')
     assert.deepEqual(await play('#replay'), [['path',560]])
     assert.deepEqual(await play('.primary'), [['img',180]])
     await verify(device + '-route')

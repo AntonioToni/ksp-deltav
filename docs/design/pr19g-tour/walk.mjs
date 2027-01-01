@@ -481,6 +481,7 @@ test('rotate during decode, navigate rapidly and recover from failed art', async
 
 test('Forward after leaving changes keeps the active slide and a single Back exit', async ({page}) => {
   await start(page,'6','upgrade')
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('pr19g-tour:controls')).motion)).toBe('off')
   await outcome(page,'shown')
   await press(page,'What’s new')
   await press(page,'Back to tour')
