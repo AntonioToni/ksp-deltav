@@ -1,0 +1,225 @@
+.tour {
+  --edge: clamp(14px, 2.5vw, 24px);
+  color-scheme: dark;
+  width: min(858px, 96vw);
+  max-width: none;
+  max-height: 96dvh;
+  overflow: hidden;
+  padding: 0;
+  background: #111a28;
+  color: #e6edf5;
+  border: 1px solid #354963;
+  border-radius: 16px;
+  box-shadow: 0 24px 70px #0009;
+  font: 400 1rem/1.45 Roboto, sans-serif;
+  overflow-wrap: anywhere;
+}
+.tour[open] {display: grid; grid-template-rows: auto minmax(0, 1fr) auto}
+.tour::backdrop {background: rgb(3 8 17 / .79); backdrop-filter: blur(4px)}
+.tour [hidden] {display: none}
+.tour button,.replays button {
+  appearance: none;
+  background: none;
+  color: #91d6f7;
+  border: 0;
+  padding: 6px 12px;
+  font: 500 .9375rem/1.25 Roboto, sans-serif;
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.replays {display: flex; padding: 0 12px 8px; flex-wrap: wrap}
+.tour button:hover,.replays button:hover {background: #26445a}
+.tour button:focus-visible,.replays button:focus-visible {outline: 2px solid #b3e3ff; outline-offset: 2px}
+.tour .tour-top,.tour .tour-bottom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px var(--edge);
+}
+.tour .tour-top {padding-right: 12px}
+.tour .brand {color: #b6c8dd; font-size: .875rem; font-weight: 500; margin-right: auto}
+.tour .close {font: 400 26px/1 Roboto,sans-serif; color: #cfdaeb}
+.tour .reading {overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--edge) 18px; min-height: 0}
+.tour figure {
+  position: relative; margin: 0 auto; overflow: hidden; border-radius: 12px;
+  width: 100%; aspect-ratio: 800/380; background: #080f21;
+  display: grid; place-items: center; text-align: center;
+  color: #b6c8dd; box-shadow: inset 0 0 0 1px #293548;
+  touch-action: pan-y pinch-zoom;
+}
+.tour img {position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; user-select: none}
+.tour .caption {margin: 20px 4px 0}
+.tour h2 {margin: 0 0 6px; font-size: 1.75rem; line-height: 1.16; letter-spacing: -.02em; text-wrap: balance}
+.tour p {margin: 0; color: #c3d0e0; font-size: 1.0625rem; text-wrap: pretty}
+.tour .note {font-size: .875rem; color: #a6b8cf; margin: 10px 4px 0}
+.tour .tour-bottom {background: #0e1623; padding-block: 14px; border-top: 1px solid #293548; flex-wrap: wrap}
+.tour .primary {background: #72c7f0; color: #080f21; font-weight: 700; min-width: 108px; padding-inline: 20px}
+.tour .primary:hover {background: #a0deff}
+.tour .more {padding-inline: 6px}
+.tour .steps:not([hidden]) {display: flex; gap: 6px; align-items: center; margin-right: auto}
+.tour .steps span {width: 7px; height: 7px; border-radius: 6px; background: #7388a1}
+.tour .steps .active {background: #91d6f7; width: 22px}
+.tour .more:not([hidden]) + .steps {margin-left: 12px}
+.tour .sr {position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden}
+.tour.changes figure {aspect-ratio: 800/122}
+.tour.changes .primary {margin-left: auto}
+.tour dl {margin: 8px 4px}
+.tour dt {font-weight: 700; color: #91d6f7; margin-top: 16px}
+.tour dd {margin: 2px 0; color: #d3deec}
+.tour.blind .caption,.tour.blind .note {visibility: hidden}
+@media (max-width: 599px) {
+  .tour {
+    width: 100vw; height: 100dvh; max-height: none; border: 0; border-radius: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .tour .tour-top {padding: 6px 6px 6px var(--edge); gap: 0}
+  .tour .tour-bottom {gap: 4px; padding-block: 10px}
+  .tour .brand {font-size: .8125rem}
+  .tour .caption {margin: 18px 2px 0}
+  .tour figure {aspect-ratio: 342/426; max-width: max(288px, 46dvh)}
+  .tour.changes figure {aspect-ratio: 342/116; max-width: none}
+  .tour h2 {font-size: 1.5rem; margin-bottom: 8px}
+  .tour p {font-size: 1rem}
+  .tour .primary {padding-inline: 12px; min-width: 82px; margin-left: auto}
+  .tour .previous {padding-inline: 8px}
+  .tour .steps:not([hidden]) {gap: 5px; order: -1; flex-basis: 100%; justify-content: center; margin-bottom: 4px}
+  .tour .more:not([hidden]) + .steps {margin-left: 0}
+  .tour .more {padding-inline: 2px; margin-right: auto}
+  .tour .previous {margin-left: auto}
+  .tour .previous:not([hidden]) + .primary {margin-left: 4px}
+  .tour button {font-size: .875rem}
+  .tour .close {font-size: 24px}
+}
+@media (max-width: 599px) and (max-height: 730px) {
+  .tour:not(.changes) figure {max-width: max(186px, calc(80dvh - 263px))}
+  .tour .caption {margin-top: 12px}
+  .tour h2 {font-size: 1.25rem}
+  .tour .note {margin: 6px 0}
+  .tour .tour-bottom {padding-block: 6px}
+}
+.tour .reading:focus-visible {outline: 2px solid #b3e3ff; outline-offset: -3px}
+@media (min-width: 600px) and (max-height: 545px) {
+  .tour:not(.changes) .reading {display: grid; grid-template-columns: 53% 1fr; gap: 14px; align-items: start}
+  .tour .caption {margin: 0}
+  .tour h2 {font-size: 1.25rem}
+  .tour p {font-size: 1rem}
+}
+@media (max-height: 730px) and (min-width: 600px) {
+  .tour figure {max-width: max(450px, 99dvh)}
+  .tour .caption {margin-top: 12px}
+  .tour .tour-bottom {padding-block: 7px}
+}
+@media (min-width: 1536px) { .tour .overflow-path {display: none} }
+
+/* Revised compositions. Preserve the historical control above. */
+.tour.refined .brand {font-size: .9375rem; color: #b6e2fc}
+.tour.refined figure {aspect-ratio: 800/394; cursor: default; user-select: none}
+.tour.refined figure svg {position:absolute; inset:0; width:100%; pointer-events:none}
+.tour.refined:not(.changes) .caption {min-height: 7rem}
+.tour.refined.changes .caption {margin: 8px 0 20px}
+.tour.refined dl {margin: 0}
+.tour.refined dl > div {
+  --art: 222px;
+  position:relative; padding: 18px 0 18px calc(var(--art) + 22px);
+  border-top: 1px solid #354963; min-height: 138px;
+  display: flex; flex-direction:column; justify-content:center;
+}
+.tour.refined dl img {
+  width: var(--art); height:auto; top:50%; transform: translateY(-50%);
+  border-radius: 9px;
+}
+.tour.refined dt {margin: 0 0 4px; font-size: 1.125rem}
+.tour.refined .note {margin: 6px 0 0}
+@media (max-width: 599px) {
+  .tour.refined:not(.changes) figure {
+    aspect-ratio:342/502; max-width: max(238px,calc((100dvh - 295px) * .68));
+  }
+  .tour.refined .caption {margin-top: 22px}
+  .tour.refined p {font-size:1.0625rem}
+  .tour.refined dl > div {--art: min(33vw,134px); padding-left:calc(var(--art) + 12px)}
+  .tour.refined dt {font-size:1.0625rem}
+  .tour.refined dd {font-size:.9375rem}
+}
+@media (max-width: 599px) and (max-height: 730px) {
+  .tour.refined .caption {margin-top: 12px}
+  .tour.refined p {font-size:1rem}
+  .tour.refined:not(.changes) .caption {min-height:0}
+  .tour.refined .reading {padding-bottom:8px}
+}
+@media (min-width: 600px) and (max-height:545px) {
+  .tour.refined:not(.changes) .reading {grid-template-columns: 63% 1fr; min-height:min(215px, 56dvh)}
+}
+
+/* Reviewer-only alternatives cover the arrow in the empty gutter. */
+.cue {position:absolute; inset:0; pointer-events:none}
+.cue::before {
+  content:''; position:absolute; width:5%; height:9%; left:47%; top:54%; background:#080f21;
+}
+.cue.network::before {left:46%}
+.cue span {position:absolute; border-radius:9px; top:24%; left:2%; width:44%; height:69%}
+.cue span + span {left:52%; top:37%; width:46%; height:46%}
+.cue.network span:first-child {left:5.5%; width:39%; height:72%}
+.cue.network span + span {top:41%; height:33%; width:47%}
+.cue.timeline span {top:22%; height:64%; width:44%}
+.cue.timeline span + span {top:22%; height:76%; width:35%; left:53%}
+.gold span {outline:2px solid #ffcc84}
+.number span::before {
+  position:absolute; top:-11px; left:-6px; content:'1'; border-radius:50%;
+  font:bold 15px/25px Roboto,sans-serif; text-align:center; width:25px; color:#080f21; background:#ffcc84;
+}
+.number span + span::before {content:'2'}
+@media (max-width:599px) {
+  .cue::before {width:9%; height:6%; left:45.5%; top:46%}
+  .cue.network::before {left:45.5%; top:52.5%}
+  .cue.timeline::before {top:30.3%; height:5.7%}
+  .cue span:first-child {top:2%; left:2%; width:96%; height:43%}
+  .cue.network span:first-child {top:8%; left:15%; width:70%; height:44%}
+  .cue span + span {top:53%; left:2%; height:29%; width:96%}
+  .cue.network span + span {top:59.5%; height:22.5%; width:96%}
+  .cue.timeline span:first-child {top:2%; height:29%}
+  .cue.timeline span + span {top:36%; left:2%; height:63%; width:96%}
+}
+
+/* Timeline study. Keep the screen, including What’s new, at one size. */
+.tour.calendar .tip:not([hidden]) {
+  display:flex; gap: .55em; align-items:baseline; margin-top:8px;
+  color:#9bdafb; font-size:.9375rem;
+}
+.tour.calendar .tip::before {
+  content:"i" / ""; border:1.5px solid currentColor; border-radius:50%;
+  flex:0 0 1.15em; font:bold .85em/1.15 Roboto,sans-serif; text-align:center;
+}
+.tour.calendar:not(.changes) .caption {min-height:0}
+.tour.calendar p {max-width:76ch}
+.tour.calendar .tour-bottom {justify-content:flex-end}
+.tour.calendar dl > div {padding-block:12px; min-height:110px}
+@media (min-width:600px) {
+  .tour.calendar {
+    --panel:min(96vw,858px);
+    width:var(--panel); height:calc((var(--panel) - 50px) * .404 + 268px);
+  }
+  .tour.calendar.wide {--panel:min(96vw,clamp(858px,calc(50vw + 340px),1160px))}
+  .tour.calendar figure {aspect-ratio:1000/404; max-width:none}
+  .tour.calendar dl > div {--art:184px}
+  .tour.calendar.changes .caption {margin:8px 0 14px}
+}
+@media (max-width:599px) {
+  .tour.calendar .tip {font-size:.875rem}
+  .tour.calendar .caption {margin-top:14px}
+  .tour.calendar .reading {padding-bottom:8px}
+  .tour.calendar dl > div {min-height:130px}
+}
+/* Avoid a picture ending exactly at the fold, hiding all evidence of the tip. */
+@media (max-width:599px) and (max-height:660px) {
+  .tour.calendar:not(.changes) .reading {display:flex; flex-direction:column; min-height:0}
+  .tour.calendar:not(.changes) figure {flex:none; max-width: min(100%, 300px)}
+  .tour.calendar:not(.changes) .caption {flex:none; order:-1; margin:4px 0 12px}
+}
+@media (min-width:600px) and (max-height:545px) {
+  .tour.calendar:not(.changes) .reading {display:flex; flex-direction:column; min-height:0}
+  .tour.calendar:not(.changes) figure {flex:none}
+  .tour.calendar:not(.changes) .caption {flex:none; order:-1; margin:4px 0 12px}
+}
+.tour.calendar dl img {max-height:calc(100% - 8px); object-position:left}
