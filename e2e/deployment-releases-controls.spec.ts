@@ -1,6 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readAttached } from './fixtures/attachedPlans'
-import { holdDigest } from './fixtures/campaignTransactions'
 import {
   anchorReleases, openRedHorizon, openReleaseReview, releaseEntry, releaseGallery, releaseReview,
   releaseTitle, seedReleases, selectRelease,
@@ -244,16 +243,35 @@ test('late deployment reads cannot revive a cancelled review or overwrite a seco
   const writes = await countCampaignWrites(page)
   await openRedHorizon(page)
   await plans(page).click()
-  const resume = await holdDigest(page, releaseEntry(page))
+  // An unrelated attachment-summary digest can finish during the opening
+  // click. Hold all validation in this review until Cancel, then leave the
+  // next review free to finish while the old results are still outstanding.
+  const gate = await page.evaluateHandle(() => {
+    let release!: () => void
+    let held = false
+    const hold = new Promise<void>(resolve => { release = resolve })
+    const digest = crypto.subtle.digest.bind(crypto.subtle)
+    crypto.subtle.digest = async (...args) => {
+      if (!document.querySelector('.release-review')) return digest(...args)
+      const value = await digest(...args)
+      held = true
+      await hold
+      return value
+    }
+    return { release, held: () => held, disarm: () => { crypto.subtle.digest = digest } }
+  })
+  await releaseEntry(page).click()
+  await expect.poll(() => gate.evaluate(value => value.held())).toBe(true)
   try {
     await expect(releaseReview(page)).toContainText('Reading attached deployment')
     await expect(releaseReview(page).getByRole('button', { name: /^Add / })).toHaveCount(0)
     await button(page, 'Cancel').click()
     await expect(releaseEntry(page)).toBeFocused()
+    await gate.evaluate(value => value.disarm())
     await releaseEntry(page).click()
     await anchorReleases(page)
     await selectRelease(page, 1).uncheck()
-  } finally { await resume() }
+  } finally { await gate.evaluate(value => { value.disarm(); value.release() }) }
   await field(page, 'Time').fill('05:')
   await expect(button(page, 'Add 2 releases')).toBeDisabled()
   await field(page, 'Time').fill('05:50:00.5')
