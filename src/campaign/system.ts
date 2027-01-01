@@ -2,6 +2,7 @@ import { planetPacks } from '../data/planetPacks'
 import { getSignalOrbitalCatalog } from '../data/signalOrbitalCatalog'
 import { isRecord } from '../planning/snapshotInputs'
 import { validatePlanningSnapshot, type PortablePlanningPlan } from '../planning/snapshots'
+import type { PlanningState } from '../planning/state'
 import type { BodyKind, PlanetPack } from '../types/planner'
 import { readCustomPacks } from '../utils/customPacks'
 import type { CalendarKind } from '../utils/gameTime'
@@ -93,6 +94,12 @@ export async function captureSystem(packId: string, installed: InstalledPacks = 
 
 export async function checkSystem(system: CampaignSystem, plans: readonly PortablePlanningPlan[],
   installed: InstalledPacks = installedPacks): Promise<() => boolean> {
+  return (await inspectSystem(system, plans, installed)).current
+}
+
+/** Use the exact decoded inputs checked against both installed and embedded
+ * data. A portable section may contain encoded maps and derived draft values. */
+export async function inspectSystem(system: CampaignSystem, plans: readonly PortablePlanningPlan[], installed: InstalledPacks) {
   if (!isSystem(system)) throw new CampaignError('invalid', 'Invalid campaign system evidence.')
   const { requirements } = system
   const { pack, calendar, context, current } = await prepare(requirements.identity.packId, installed)
@@ -100,6 +107,7 @@ export async function checkSystem(system: CampaignSystem, plans: readonly Portab
     || checkPlanetaryCompatibility(requirements, context).status !== 'compatible') {
     throw new CampaignError('incompatible-system', 'This campaign needs its original system configuration and calendar.')
   }
+  const states: PlanningState[] = []
   for (const plan of plans) {
     const identity = plan?.requirements?.identity
     if (plan?.kind !== 'ksp-deltav-plan' || !isRecord(identity) || !isPlanetPackIdentifier(identity.packId)
@@ -119,6 +127,7 @@ export async function checkSystem(system: CampaignSystem, plans: readonly Portab
       }
       throw new CampaignError('invalid', 'A mission snapshot failed planning validation.')
     }
+    states.push(result.value)
   }
-  return current
+  return { pack, states, current }
 }

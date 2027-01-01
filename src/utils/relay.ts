@@ -15,6 +15,7 @@ const angularTolerance = 1e-9
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
 const radians = (degrees: number) => ((degrees % 360 + 360) % 360) * Math.PI / 180
 const tolerance = (...values: number[]) => Math.max(1e-6, ...values.map(value => Math.abs(value) * 1e-9))
+export { tolerance as relayTolerance }
 export const WEAK_SURFACE_SIGNAL = .05
 
 function isRecord(value: unknown): value is Record<string, unknown> {
