@@ -1,3 +1,4 @@
+import { fit } from '../campaign/batch'
 import { campaignLimits, type Campaign } from '../campaign/model'
 import { checkSystem, type InstalledPacks } from '../campaign/system'
 import { planetPacks } from '../data/planetPacks'
@@ -45,19 +46,6 @@ const cost = (value: number) => number.format(value) + ' m/s'
 const verbs: Record<ManeuverEdge['kind'], string> = {
   ascent: 'Launch to', descent: 'Land on', transfer: 'Transfer to',
   capture: 'Enter', escape: 'Climb to', wormhole: 'Traverse to',
-}
-
-// Only generated display text is shortened. The stable step prefix and full
-// endpoint labels in the review distinguish even identical custom names.
-function fit(text: string, limit: number) {
-  const clean = text.replace(/[\p{Cc}\p{Cs}]/gu, ' ').trim()
-  if (clean.length <= limit) return clean
-  let result = ''
-  for (const { segment } of new Intl.Segmenter('en', { granularity: 'grapheme' }).segment(clean)) {
-    if (result.length + segment.length >= limit) break
-    result += segment
-  }
-  return result.trimEnd() + '…'
 }
 
 function increment(counts: Map<string, number>, key: string) {

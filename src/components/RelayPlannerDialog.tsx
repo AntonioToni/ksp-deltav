@@ -8,15 +8,15 @@ import { CommunicationTheme, ModeToggle, type PlannerProps } from './Communicati
 import { routeLink } from '../app/navigation'
 import FolderOutlined from '@mui/icons-material/FolderOutlined'
 import CloseRounded from '@mui/icons-material/CloseRounded'
-import { automaticRelayAltitude as automaticAltitude, defaultBodyDraft as profile, defaultRelay, initialRelayBody, numericDraft as numeric, relayBodyInput, type BodyDraft } from '../planning/state'
+import { automaticRelayAltitude as automaticAltitude, defaultBodyDraft as profile, defaultRelay, initialRelayBody, numericDraft as numeric, type BodyDraft } from '../planning/state'
 import { usePlanningSlice } from '../planning/usePlanningSlice'
-import { effectiveDsnId } from '../planning/radioConfiguration'
+import { buildRelayInput } from '../planning/relayInput'
 import { useRadioConfiguration } from '../planning/useRadioConfiguration'
 import { createPlanetarySystem } from '../data/planetarySystem'
 import type { RelayBodyPreset } from '../data/planetaryReferences'
 import { getRadioProfile, radioProfileOptions, type RadioProfileId } from '../data/radioProfiles'
 import { getKerbalismRadioProfileId } from '../data/kerbalism'
-import { calculateAntennaArray, type AntennaArrayEntry, type AntennaArrayRole } from '../utils/antennaArray'
+import type { AntennaArrayEntry, AntennaArrayRole } from '../utils/antennaArray'
 import { calculateRelayPlan, calculateSurfaceExtremumRate, calculateSurfaceRotationExtrema, WEAK_SURFACE_SIGNAL, type RelayNetworkInput } from '../utils/relay'
 import {
   calculateKerbalismBitrate, resolveKerbalismBaseRate,
@@ -152,8 +152,8 @@ export function RelayContent({ suffix = '', initialTab, store, open, pack, initi
   const { relayAntennas, clientAntennas, vesselAntennas } = radioProfile
   const [relay, relayFields, updateRelay] = usePlanningSlice(store, 'relay', () =>
     defaultRelay(first, first && references.relayPreset(first.id), radio, opmDsnActive), networkOpened)
-  const { bodyId, profiles, satelliteCount, relayId, clientId, selectedDsnId, relayCustomPower, clientCustomPower,
-    dsnCustomPower, relayCustomRate, clientCustomRate, relayArray, clientArray, occlusion, safetyMargin, deploymentMode, phase } = relay
+  const { bodyId, profiles, satelliteCount, relayId, clientId, relayCustomPower, clientCustomPower,
+    dsnCustomPower, relayCustomRate, clientCustomRate, relayArray, clientArray, occlusion, safetyMargin, deploymentMode } = relay
   const { profiles: setProfiles, satelliteCount: setSatelliteCount, relayId: setRelayId,
     clientId: setClientId, selectedDsnId: setDsnId, dsnCustomPower: setDsnCustomPower, occlusion: setOcclusion,
     deploymentMode: setDeploymentMode, phase: setPhase } = relayFields
@@ -187,16 +187,14 @@ export function RelayContent({ suffix = '', initialTab, store, open, pack, initi
   const [workspaceView, setWorkspaceView] = useState<NetworkView>(() => tab === 'body' ? 'setup' : 'network')
   const [focusRequest, setFocusRequest] = useState<{ view: NetworkView; selector: string; fallback?: string } | null>(null)
   const [signalsOpened, setSignalsOpened] = useState(tab === 'signals')
-  const dsnId = effectiveDsnId(selectedDsnId, opmDsnActive)
   const [customEdit, setCustomEdit] = useState<{ role: AntennaArrayRole; power: string; rate: string } | null>(null)
   const [editingArray, setEditingArray] = useState<{ role: AntennaArrayRole; entries: AntennaArrayEntry[] } | null>(null)
   if (!open) {
     if (customEdit) setCustomEdit(null)
     if (editingArray) setEditingArray(null)
   }
-  const relayArrayResult = relayArray ? calculateAntennaArray(relayArray, 'relay', vesselAntennas) : null
-  const clientArrayResult = clientArray ? calculateAntennaArray(clientArray, 'client', vesselAntennas) : null
-  const normalOcclusionFactor = numeric(current.atmosphere) > 0 ? radioProfile.normalOcclusion.atmospheric : radioProfile.normalOcclusion.vacuum
+  const { input, dsnId, relayArrayResult, clientArrayResult, normalOcclusionFactor } =
+    buildRelayInput(relay, current, body?.hasSurface ?? false, effective)
 
   function changeMode(next: RelayMode) {
     setMode(next)
@@ -295,24 +293,6 @@ export function RelayContent({ suffix = '', initialTab, store, open, pack, initi
     browseBody(id)
   }
 
-  const input: RelayNetworkInput = {
-    body: relayBodyInput(current),
-    hasSurface: body?.hasSurface ?? false,
-    satelliteCount,
-    altitudeM: numeric(current.altitude) * 1000,
-    relayPower: relayId === 'array' ? relayArrayResult?.status === 'success' ? relayArrayResult.effectivePower : NaN
-      : relayId === 'custom' ? numeric(relayCustomPower) : relayAntennas.find(antenna => antenna.id === relayId)?.power ?? NaN,
-    clientPower: clientId === 'array' ? clientArrayResult?.status === 'success' ? clientArrayResult.effectivePower : NaN
-      : clientId === 'custom' ? numeric(clientCustomPower) : clientAntennas.find(antenna => antenna.id === clientId)?.power ?? NaN,
-    dsnPower: dsnId === 'custom' ? numeric(dsnCustomPower) : dsnLevels.find(level => level.id === dsnId)?.power ?? NaN,
-    rangeMultiplier: effective.rangeMultiplier,
-    occlusionFactor: occlusion === 'full' ? 1 : normalOcclusionFactor,
-    phaseDeg: phase,
-    stationLongitudeDeg: 0,
-    safetyMarginM: numeric(safetyMargin) * 1000,
-    deploymentMode,
-    dampingExponent,
-  }
   const missingParts = (id: string, array: AntennaArrayEntry[] | null, options: readonly { id: string }[]) => id === 'array'
     ? array?.filter(entry => !options.some(antenna => antenna.id === entry.antennaId)).map(entry => entry.antennaId) ?? []
     : id !== 'custom' && !options.some(antenna => antenna.id === id) ? [id] : []

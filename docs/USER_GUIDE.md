@@ -63,6 +63,14 @@ or route change, pair events yourself. Similar labels can describe different
 visits. **Skip** leaves an event alone. Use **Preview stored order** to
 check the result, especially when two events start together.
 
+To plan satellite releases, attach **Network & Deployment** and choose
+**Schedule releases** in **Attached plans**. Check the carrier and select
+the separations you need. **Set first release time** means the first satellite
+leaving the carrier, even when you skip release 1. The interval is an
+estimate. Check warnings across missions, then add the selected milestones.
+You can also leave them unscheduled. Changing the attachment later leaves
+these events alone. Check possible repeats before adding another batch.
+
 An event without a start goes to **Checklist**. Select **Schedule** to add
 a date. Year and day alone are enough. Time starts at **00:00**, including
 both ends of a mission span. Type hours and minutes, or include seconds

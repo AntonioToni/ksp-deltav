@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { attachmentFixture, readAttached } from './fixtures/attachedPlans'
 import { countCampaignWrites, openRouteReview, plannerRecords, revisedPlan, seedRouteChecklist } from './fixtures/routeChecklist'
 import { gallery } from './fixtures/routeGallery'
+import { holdSave, interruptWrite } from './fixtures/campaignTransactions'
 import { button, field } from './fixtures/timeline'
 
 const save = (p: Page) => button(p, 'Add 10 tasks')
@@ -23,29 +24,7 @@ for (const [failure, explanation] of [
     await field(page, 'Add task 4').uncheck()
     const submit = button(page, 'Add 9 tasks')
     await expect(submit).toBeEnabled()
-    await page.evaluate(fault => {
-      if (fault === 'denied') {
-        const open = indexedDB.open.bind(indexedDB)
-        indexedDB.open = (name, version) => {
-          if (name === 'ksp-deltav:campaigns') {
-            indexedDB.open = open
-            throw new DOMException('Denied', 'SecurityError')
-          }
-          return open(name, version)
-        }
-        return
-      }
-      const put = IDBObjectStore.prototype.put
-      IDBObjectStore.prototype.put = function (...args) {
-        if (this.transaction.db.name !== 'ksp-deltav:campaigns') return put.apply(this, args)
-        IDBObjectStore.prototype.put = put
-        if (fault === 'quota') throw new DOMException('Full', 'QuotaExceededError')
-        // The entire provisional record has been written, but is not yet durable.
-        const request = put.apply(this, args)
-        request.addEventListener('success', () => this.transaction.abort())
-        return request
-      }
-    }, failure)
+    await interruptWrite(page, failure)
     await submit.click()
     await expect(review(page).getByRole('alert')).toContainText(explanation)
     await expect(receipt(page)).toHaveCount(0)
@@ -73,29 +52,6 @@ for (const [failure, explanation] of [
   })
 }
 
-// Hold one real system digest after the repository's first read, before
-// final staging. Both writers have passed preflight against the same token.
-async function holdSave(p: Page) {
-  const gate = await p.evaluateHandle(() => {
-    let release!: () => void
-    let held = false
-    const hold = new Promise<void>(resolve => { release = resolve })
-    const digest = crypto.subtle.digest.bind(crypto.subtle)
-    crypto.subtle.digest = async (...args) => {
-      crypto.subtle.digest = digest
-      const value = await digest(...args)
-      held = true
-      await hold
-      return value
-    }
-    return { release, held: () => held }
-  })
-  await save(p).click()
-  await expect.poll(() => gate.evaluate(value => value.held())).toBe(true)
-  await expect(button(p, 'Saving…')).toBeDisabled()
-  return () => gate.evaluate(value => value.release())
-}
-
 for (const channels of [true, false]) {
   test('two valid reviews race with BroadcastChannel ' + (channels ? 'enabled' : 'absent'),
     async ({ page, context }) => {
@@ -106,7 +62,7 @@ for (const channels of [true, false]) {
       const counters = await Promise.all(tabs.map(countCampaignWrites))
       await Promise.all(tabs.map(openRouteReview))
       await Promise.all(tabs.map(p => expect(save(p)).toBeEnabled()))
-      const gates = await Promise.all(tabs.map(holdSave))
+      const gates = await Promise.all(tabs.map(p => holdSave(p, save(p))))
       await Promise.all(gates.map(release => release()))
       await expect.poll(async () => (await Promise.all(tabs.map(async p =>
         await receipt(p).isVisible() ? 'saved' : await latest(p).isVisible() ? 'conflict' : 'pending'))).sort())
@@ -142,7 +98,7 @@ for (const change of ['event edit', 'route replacement', 'delete and identical r
     await openRouteReview(page)
     await button(page, 'Select all').click()
     await field(page, 'Allow possible duplicates').check()
-    const release = await holdSave(page)
+    const release = await holdSave(page, save(page))
     const changed = await other.evaluate(async ({ id, change, revisedPlan }) => {
       const { campaign: { campaigns }, named, plans } = window.AttachmentFixture
       const base = await campaigns.load(id)
@@ -197,7 +153,7 @@ test('removing a large installed pack during validation blocks a pending checkli
   const writes = await countCampaignWrites(page)
   await openRouteReview(page)
   await expect(save(page)).toBeEnabled()
-  const release = await holdSave(page)
+  const release = await holdSave(page, save(page))
   // Same document. No storage notification to help the saving tab.
   await page.evaluate(() => localStorage.removeItem('ksp-deltav:custom-packs:v1'))
   await release()

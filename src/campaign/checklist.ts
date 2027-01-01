@@ -1,8 +1,9 @@
 import { deriveRoute, type RoutePreview } from '../checklist/route'
 import { isRecord } from '../planning/snapshotInputs'
-import { backupLimits, encodeBackup, projectedBytes } from './backup'
+import { encodeBackup } from './backup'
+import { allocateBatch, capacity, freeze, type Revisions } from './batch'
 import { CampaignError } from './errors'
-import { campaignIds, campaignLimits, type Campaign, type CampaignEvent, type Mission } from './model'
+import type { Campaign, CampaignEvent, Mission } from './model'
 import type { LoadedCampaign } from './repository'
 import { installedPacks, type InstalledPacks } from './system'
 
@@ -36,23 +37,9 @@ export interface ChecklistStage {
   issue?: string
 }
 
-interface Revisions {
-  campaign: string
-  mission: string
-  updatedAt: number
-  tasks: { id: string; revision: string }[]
-}
-
-// Only this module allocates event IDs. Neither the command nor the UI supplies
+// Only the review allocates event IDs. Neither the command nor the UI supplies
 // them for additions. Closing a review releases its identities for collection.
 const prepared = new WeakMap<ChecklistReview, Revisions>()
-
-function freeze(value: unknown) {
-  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
-    Object.freeze(value)
-    for (const child of Object.values(value)) freeze(child)
-  }
-}
 
 function requireValid(ok: unknown, message = 'Check the route choices before applying.'): asserts ok {
   if (!ok) throw new CampaignError('invalid', message)
@@ -67,16 +54,7 @@ export async function prepareChecklist(loaded: LoadedCampaign, missionId: string
   const route = await deriveRoute(base.campaign, mission.id, installed)
   const review = { base, mission, route }
   freeze(review)
-  const owned = new Set(campaignIds(base.campaign))
-  prepared.set(review, {
-    campaign: crypto.randomUUID(), mission: crypto.randomUUID(), updatedAt: Date.now(),
-    tasks: route.tasks.map(() => {
-      const id = crypto.randomUUID()
-      requireValid(!owned.has(id), 'Could not create distinct events. Open the review again.')
-      owned.add(id)
-      return { id, revision: crypto.randomUUID() }
-    }),
-  })
+  prepared.set(review, allocateBatch(base.campaign, route.tasks.length))
   return review
 }
 
@@ -112,22 +90,6 @@ function changesTies(original: CampaignEvent[], next: CampaignEvent[]) {
   const dated = (events: CampaignEvent[]) => events.filter(e => e.utS !== undefined).sort((a, b) => a.utS! - b.utS!)
   const before = dated(original)
   return dated(next).some((row, i) => before[i]!.id !== row.id)
-}
-
-function capacity(next: Campaign, count: number, total: number) {
-  let issue
-  if (count > campaignLimits.eventsPerMission) issue = 'This mission would exceed 500 events. Choose fewer additions.'
-  else if (total > campaignLimits.events) issue = 'This campaign would exceed 2,000 events. Choose fewer additions.'
-  else {
-    try { return { bytes: new TextEncoder().encode(encodeBackup(next)).byteLength } }
-    catch (error) {
-      if (!(error instanceof CampaignError) || error.code !== 'invalid') throw error
-      issue = 'The backup would exceed its content limits. Choose fewer changes.'
-    }
-  }
-  const bytes = projectedBytes(next)
-  if (bytes > backupLimits.bytes) issue = 'The campaign backup would exceed 2 MiB. Choose fewer changes.'
-  return { bytes, issue }
 }
 
 /** Inputs are detached at review. Choices can never supply an event payload or a final order. */

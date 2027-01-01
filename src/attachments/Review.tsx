@@ -19,9 +19,10 @@ import { availability, bytes, count, describe, eventCount, findPack, fresh, insp
 import { library, named, useChanges, useResult } from './useReview'
 import './review.css'
 
+const Releases = lazy(() => import('../releases/Review'))
 const Checklist = lazy(() => import('../checklist/Review'))
 
-type Screen = 'checklist' | 'detail' | 'copy' | 'replace' | 'remove' | 'saved'
+type Screen = 'releases' | 'checklist' | 'detail' | 'copy' | 'replace' | 'remove' | 'saved'
 type Props = {
   request: Request; store: PlanningStore; pack: PlanetPack; workingBlocked: boolean
   verifyWorking?: () => Promise<boolean>
@@ -44,6 +45,7 @@ export default function Review({ request, store, pack, workingBlocked, verifyWor
   const [loading, pending] = useState(false)
   const [busy, saving] = useState(false)
   const [begin] = useState(readGate)
+  const releaseTrigger = useRef<HTMLButtonElement>(null)
   const checklistTrigger = useRef<HTMLButtonElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const scroll = useRef<HTMLDivElement>(null)
@@ -191,14 +193,15 @@ export default function Review({ request, store, pack, workingBlocked, verifyWor
     }
   }
 
-  if (screen === 'checklist' && timeline && base) {
-    return <Checklist base={base} missionId={missionId} close={close} stale={stale}
-      cancel={() => {
+  if ((screen === 'checklist' || screen === 'releases') && timeline && base) {
+    const shared = {
+      base, missionId, close, stale,
+      cancel() {
         changeScreen('detail')
-        requestAnimationFrame(() => checklistTrigger.current?.focus())
-      }}
-      view={(id, page) => { request.viewChecklist(missionId, id, page); close() }}
-      accept={(next, saved) => {
+        const trigger = screen === 'releases' ? releaseTrigger : checklistTrigger
+        requestAnimationFrame(() => trigger.current?.focus())
+      },
+      accept(next: typeof request.record, saved: boolean) {
         invalidate('')
         load(next)
         if (saved) request.saved(next)
@@ -208,7 +211,12 @@ export default function Review({ request, store, pack, workingBlocked, verifyWor
           changeScreen('detail')
           fail('The previous mission is gone. Choose a current mission.')
         }
-      }} />
+      },
+    }
+    return screen === 'releases'
+      ? <Releases {...shared} hidden={request.hidesReleases(missionId)}
+          view={(id, dated) => { request.viewReleases(missionId, id, dated); close() }} />
+      : <Checklist {...shared} view={(id, page) => { request.viewChecklist(missionId, id, page); close() }} />
   }
 
   // Ordinals only disambiguate labels. Every read and command uses the selected identities.
@@ -242,7 +250,11 @@ export default function Review({ request, store, pack, workingBlocked, verifyWor
   </div>
   const summary = previous && <div className="ap-box">
     {previous.sections.map(s => <div key={s}>{labels[s]}
-      {existing?.value && <small>{describe(existing.value, s)}</small>}</div>)}
+      {existing?.value && <small>{describe(existing.value, s)}</small>}
+      {s === 'relay' && screen === 'detail' &&
+        <button className="ap-schedule" ref={releaseTrigger} disabled={!!stale}
+          onClick={() => changeScreen('releases')}>Schedule releases</button>}
+    </div>)}
     <small>Separate copy · {usage(used)}</small>
   </div>
   const create = !timeline && (catalog?.value?.length === 0 || campaign?.missions.length === 0)
@@ -271,6 +283,7 @@ export default function Review({ request, store, pack, workingBlocked, verifyWor
         {previous?.sections.includes('mission')
           ? <button ref={checklistTrigger} disabled={!!stale} onClick={() => changeScreen('checklist')}>Review route checklist</button>
           : <small>To create a route checklist, choose {previous ? 'Update plan' : 'Add plan'} and include Mission route.</small>}
+        {!previous?.sections.includes('relay') && <small>To schedule releases, choose {previous ? 'Update plan' : 'Add plan'} and include Network &amp; Deployment.</small>}
         {previous && <div className="ap-row">
           <button onClick={() => changeScreen('replace')}>Replace entire plan</button>
           <button className="ap-warn" onClick={() => changeScreen('remove')}>Remove plan</button>
