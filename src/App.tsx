@@ -1,5 +1,6 @@
 import { lazy, useCallback, useLayoutEffect, useMemo, useSyncExternalStore, useEffect, useRef, useState } from 'react'
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Menu, MenuItem, Stack, Tooltip, Typography, useMediaQuery } from '@mui/material'
+import { deferWelcome } from './welcome/startup'
 import { beginWelcome, showWelcome } from './welcome/owner'
 import AttachmentHost from './attachments/Host'
 import PlanningLifecycle, { type PlanningWorkspaceProps } from './app/PlanningLifecycle'
@@ -135,6 +136,10 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
   }, [closePlans])
+
+  useLayoutEffect(() => {
+    if (!map || showRelays || about || showPacks || more || packChange || showAtmosphere || showAllowances || inspection) deferWelcome()
+  }, [map, showRelays, about, showPacks, more, packChange, showAtmosphere, showAllowances, inspection])
 
   function closeRelays() {
     if (relayClosing.current) return

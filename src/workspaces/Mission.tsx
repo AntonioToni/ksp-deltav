@@ -6,6 +6,7 @@ import {
 import SwapHorizRounded from '@mui/icons-material/SwapHorizRounded'
 import RestartAltRounded from '@mui/icons-material/RestartAltRounded'
 import InfoOutlined from '@mui/icons-material/InfoOutlined'
+import { missionMounted } from '../welcome/startup'
 import WorkspaceLayout from '../components/WorkspaceLayout'
 import AttachmentEntry from '../attachments/Entry'
 import AltRouteRounded from '@mui/icons-material/AltRouteRounded'
@@ -199,9 +200,10 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
     setShowBreakdown(false)
   }
 
-  // Body inspection suspends shortcuts, but must not reset a pick or itinerary.
+  // Body inspection and About (including tour replay) suspend shortcuts
+  // without resetting a pick, the itinerary or the map viewport.
   const [covered, setCovered] = useState(false)
-  const overlay = showRelays || about || showPacks || !!notice
+  const overlay = showRelays || showPacks || !!notice
   if (covered !== overlay) {
     setCovered(overlay)
     if (overlay) {
@@ -559,7 +561,7 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
             onSources={() => openInfo('sources')} onJump={direction => itineraryScroll.current
               ?.querySelector<HTMLElement>(`[data-itinerary-direction="${direction}"]`)?.focus()} />,
         }}>
-        <Box component="main" aria-label="Interactive Delta-V map" sx={{ minHeight: 0, minWidth: 0, overflow: 'hidden', position: 'relative' }}>
+        <Box component="main" ref={missionMounted} aria-label="Interactive Delta-V map" sx={{ minHeight: 0, minWidth: 0, overflow: 'hidden', position: 'relative' }}>
           <SpaceBackground />
           <DeltaVMap actions={showRelays || notice ? undefined : actions} key={pack.id} pack={displayPack} mapViewRef={mapViewRef} referencePack={pack} replacement={replacement} startId={startId} endId={endId} waypointIds={waypointIds} focusNodeId={mapFocusNodeId} route={route} adjustments={adjustments} enabledAerobraking={enabledAerobraking} appliedAerobraking={appliedAerobraking} relayPlannerOpen={showRelays} notice={mapNotice} onSelect={selectNode} />
         </Box>

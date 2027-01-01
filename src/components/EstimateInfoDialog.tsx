@@ -79,7 +79,7 @@ function Content({ legacyLink, onWelcome, sourcesOnly, initialSection, pack, cus
       <Tab id="estimate-sources-tab" aria-controls="estimate-sources-panel" label="Sources & assumptions" value="sources" />
     </Tabs>}
     <DialogContent key={section} sx={{ p: 2, minWidth: 0, minHeight: 0 }}>
-      {legacyLink && onWelcome && <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", mb: 1, '& button': { minHeight: 44 } }}>
+      {legacyLink && onWelcome && <Stack direction="row" spacing={1} sx={{ flexWrap: 'wrap', mb: 1, '& button': { minHeight: 44 } }}>
         <Button variant="outlined" onClick={() => onWelcome(false)}>Welcome tour</Button>
         <Button onClick={() => onWelcome(true)}>What’s new</Button>
       </Stack>}

@@ -96,7 +96,8 @@
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
   .tour .tour-top { padding-right: 6px; gap: 0 }
-  .tour .tour-bottom { gap: 4px; padding-block: 10px; min-height: 80px }
+  .tour .tour-bottom { gap: 4px; padding-block: 10px; align-items: flex-end }
+  .tour.changes .tour-bottom { padding-top: 25px }
   .tour .reading { padding-bottom: 8px }
   .tour .caption { margin: 14px 2px 0 }
   .tour figure { aspect-ratio: 342/502; max-width: max(238px, calc((100dvh - 295px) * .68)) }
@@ -115,6 +116,7 @@
   .tour h2 { font-size: 1.25rem }
   .tour p { font-size: 1rem }
   .tour .tour-bottom { padding-block: 6px }
+  .tour.changes .tour-bottom { padding-top: 21px }
 }
 /* Never leave the only indication of the shortcut just below the fold. */
 @media (max-width: 599px) and (max-height: 660px), (max-height: 545px) {
