@@ -1,5 +1,5 @@
 // Fixed local renditions only. Retain one capture per distinct teaching picture.
-import { mkdir, copyFile } from 'node:fs/promises'
+import { mkdir, copyFile, readFile } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 import { chromium, expect } from '@playwright/test'
@@ -8,6 +8,25 @@ import { sequences } from './story.mjs'
 const output = process.argv[2]
 const selected = join(output, 'selected')
 await mkdir(selected, { recursive:true })
+// Select by source identity, independently of capture order. The control and
+// Refined 5 both have a comms slide, but their artwork is different.
+async function selectGallery() {
+  const keep = (file,target) => copyFile(join(output,file+'.webp'),join(selected,target+'.webp'))
+  for (const screen of ['desktop','phone']) {
+    for (const topic of [...sequences[6],'news']) await keep(screen+'-6-flow-'+topic,screen+'-'+topic)
+    await keep(screen+'-5-flow-comms',screen+'-comms')
+    for (const topic of ['schedule','inspect']) await keep(screen+'-7-flow-'+topic,screen+'-'+topic)
+    const control = await readFile(join(output,screen+'-h-flow-comms.webp'))
+    expect(control.equals(await readFile(join(selected,screen+'-comms.webp')))).toBe(false)
+  }
+  for (const [width,height,slug] of [[320,568,'schedule'],[1280,720,'timeline'],[430,932,'network'],[667,375,'signals']]) {
+    await keep(width+'x'+height+'-'+(width===320?'7':'6')+'-flow-'+slug,width+'-'+slug)
+  }
+}
+if (process.argv.includes('--select')) {
+  await selectGallery()
+  process.exit(0)
+}
 const browser = await chromium.launch({ executablePath:process.env.CHROMIUM || '/usr/bin/chromium' })
 async function run(width,height,option, cue='flow', stress=false) {
   const mobile = width < 600 || width === 667
@@ -34,7 +53,7 @@ async function run(width,height,option, cue='flow', stress=false) {
     const modal = page.locator('.tour')
     const next = modal.locator('.primary')
     await expect(next).toBeVisible()
-    const save = async (slug,keep) => {
+    const save = async slug => {
       await page.evaluate(async () => {
         await document.fonts.ready
         await Promise.all([...document.querySelectorAll('.tour img')].map(img => img.decode()))
@@ -51,7 +70,6 @@ async function run(width,height,option, cue='flow', stress=false) {
       const name = join(output,file+'-'+slug+'.webp')
       const input = await page.screenshot({ scale:'css' })
       execFileSync('magick',['png:-','-quality','88',name],{input})
-      if (keep) await copyFile(name,join(selected,keep+'.webp'))
     }
     const topics = sequences[option]
     if (cue === 'trace') {
@@ -63,16 +81,13 @@ async function run(width,height,option, cue='flow', stress=false) {
     } else {
       for (const slug of topics) {
         await expect(modal.locator('figure img')).toHaveAttribute('src',new RegExp((width<600?'phone':'desktop')+'-'))
-        let keep
-        if (!stress && cue === 'flow' && (option === '6' || !sequences[6].includes(slug))) keep=screen+'-'+slug
-        if (stress && [[320,'schedule'],[1280,'timeline'],[430,'network'],[667,'signals']].some(pair => pair[0]===width && pair[1]===slug)) keep=width+'-'+slug
-        if (cue==='flow' || ['network','signals','timeline'].includes(slug)) await save(slug,keep)
+        if (cue==='flow' || ['network','signals','timeline'].includes(slug)) await save(slug)
         if (slug !== 'finish') await next.click()
       }
       if (cue==='flow') {
         await modal.locator('.more').click()
         await expect(modal.locator('dt')).toHaveCount(3)
-        await save('news', !stress && option==='6' && screen+'-news')
+        await save('news')
       }
     }
     await context.tracing.stop()
@@ -90,3 +105,4 @@ try {
     await run(w,h,w===320?'7':'6','flow',true)
   }
 } finally { await browser.close() }
+await selectGallery()
