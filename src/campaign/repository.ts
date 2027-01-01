@@ -5,6 +5,7 @@ import type { ChecklistChoice, ChecklistOrder, ChecklistReview } from './checkli
 import { campaignDatabase, commit, conflict, keys, read, recoverText, type Slot } from './database'
 import { CampaignError, type CampaignErrorCode } from './errors'
 import { changeCampaign, createCampaign, type Campaign, type CampaignChange } from './model'
+import type { ReleaseReview, ReleaseStage } from './releases'
 import { captureSystem, checkSystem } from './system'
 
 export type CampaignFailure = { status: 'error'; code: CampaignErrorCode; message: string }
@@ -154,6 +155,16 @@ export const campaigns = {
       // Only events can change. Keep the installation guard for the exact verified
       // system and copies from latest() through the final read/write transaction.
       return next ? save(next, slot, current) : loaded
+    })
+  },
+
+  addReleases(review: ReleaseReview, stage: ReleaseStage, acknowledged = false) {
+    return attempt(async () => {
+      const { stageCurrentReleases } = await import('./releases')
+      const { slot, current } = await latest(review.base)
+      const loaded = { campaign: slot.campaign, token: slot.token }
+      const next = await stageCurrentReleases(review, loaded, stage, acknowledged)
+      return save(next, slot, current)
     })
   },
 
