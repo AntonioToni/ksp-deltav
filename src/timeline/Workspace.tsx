@@ -361,6 +361,7 @@ export default function Workspace({ initial, arrival, leave }: { initial: Loaded
           <button onClick={async () => fail(await download(campaign.id, true) ?? '')}>Recover unvalidated text</button>
           <button onClick={() => { if (!draft || window.confirm('Discard draft and leave?')) leave() }}>Campaigns</button></>}
     </div>)
+  const restoreInspection = useRef<HTMLButtonElement | null>(null)
   const finishInspection = useCallback((accepted?: LoadedCampaign, obsolete?: boolean) => {
     if (accepted) reload(accepted)
     if (obsolete) {
@@ -368,15 +369,22 @@ export default function Workspace({ initial, arrival, leave }: { initial: Loaded
       select(undefined)
       disclose(false)
     }
+    restoreInspection.current = inspection?.trigger ?? null
     showInspection(undefined)
-    const target = inspection?.trigger
-    requestAnimationFrame(() => {
-      if (!root.current || document.querySelector('.event-inspection')) return
-      const fallback = root.current.querySelector<HTMLElement>('[aria-label="Close event details"], [data-mode][aria-pressed=true]')
-      const focus = target?.isConnected && !target.disabled ? target : fallback
+  }, [inspection, reload])
+  // A read can finish immediately before a frame. Wait for React to remove
+  // the dialog before returning focus, and cancel on rapid re-entry.
+  useLayoutEffect(() => {
+    const target = restoreInspection.current
+    if (inspection || !target) return
+    const frame = requestAnimationFrame(() => {
+      restoreInspection.current = null
+      const fallback = root.current?.querySelector<HTMLElement>('[aria-label="Close event details"], [data-mode][aria-pressed=true]')
+      const focus = target.isConnected && !target.disabled ? target : fallback
       focus?.focus({ preventScroll: true })
     })
-  }, [inspection, reload])
+    return () => cancelAnimationFrame(frame)
+  }, [inspection])
   const unavailable = current?.utS === undefined ? 'Save a start time with Schedule before inspecting Signals.'
     : !owner?.snapshot?.plan.sections.includes('signals') ? 'Attach Signals to this mission in Attached plans.'
     : locked ? 'Review the latest campaign before inspecting Signals.' : undefined
