@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readAttached } from './fixtures/attachedPlans'
 import { countCampaignWrites, openRouteReview, plannerRecords, seedRouteChecklist } from './fixtures/routeChecklist'
+import { pendingWrite } from './fixtures/campaignTransactions'
 import { button, field, manual } from './fixtures/timeline'
 
 const position = (p: Page) => p.evaluate(() => window.navigation.currentEntry!.index)
@@ -66,48 +67,11 @@ test('decline Escape then discard on Back, preserve Timeline context and never r
   expect(await writes()).toBe(0)
 })
 
-// Queue ordinary reads behind the provisional put to control transaction
-// completion independently of input delivery. No fabricated result or timer.
-async function pendingWrite(page: Page) {
-  const pending = await page.evaluateHandle(() => {
-    const put = IDBObjectStore.prototype.put
-    const indices: number[] = []
-    const index = () => window.navigation.currentEntry!.index
-    const start = index()
-    const record = () => indices.push(index())
-    window.navigation.addEventListener('currententrychange', record)
-    let held = true, puts = 0
-    IDBObjectStore.prototype.put = function (...args) {
-      const request = put.apply(this, args)
-      if (this.transaction.db.name === 'ksp-deltav:campaigns') {
-        puts++
-        const wait = () => { if (held) this.count().onsuccess = wait }
-        wait()
-      }
-      return request
-    }
-    return {
-      start, indices, puts: () => puts,
-      release() {
-        held = false
-        IDBObjectStore.prototype.put = put
-        window.navigation.removeEventListener('currententrychange', record)
-      },
-    }
-  })
-  await button(page, 'Add 10 tasks').dblclick()
-  await expect.poll(() => pending.evaluate(state => state.puts())).toBe(1)
-  await expect(button(page, 'Saving…')).toBeDisabled()
-  await expect(button(page, 'Cancel')).toBeDisabled()
-  await expect(page.getByRole('dialog', { name: 'Checklist saved' })).toHaveCount(0)
-  return pending
-}
-
 test('double submit and interrupted navigation during a provisional write only yield one receipt', async ({ page }) => {
   const data = await seedRouteChecklist(page, { attached: true })
   const writes = await countCampaignWrites(page)
   await openRouteReview(page)
-  const pending = await pendingWrite(page)
+  const pending = await pendingWrite(page, button(page, 'Add 10 tasks'), page.getByRole('dialog', { name: 'Checklist saved' }))
   try {
     await page.keyboard.press('Escape')
     await page.evaluate(() => history.back())
@@ -132,7 +96,7 @@ test('forced closure during a pending write leaves the old or the complete recor
   await openRouteReview(page)
   await expect(page.locator('.rc-title')).toHaveCount(10)
   const titles = await page.locator('.rc-title').allTextContents()
-  await pendingWrite(page)
+  await pendingWrite(page, button(page, 'Add 10 tasks'), page.getByRole('dialog', { name: 'Checklist saved' }))
   await page.close({ runBeforeUnload: false })
   await fresh.goto('/timeline')
   await fresh.getByRole('button', { name: /Red Horizon.*Open/ }).click()

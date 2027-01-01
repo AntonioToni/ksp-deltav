@@ -45,6 +45,7 @@ export async function countCampaignWrites(page: Page) {
 
 interface Options {
   attached?: boolean
+  prepareOnly?: boolean
   events?: number
   long?: boolean
   variant?: 'dense' | 'near' | 'custom'
@@ -123,6 +124,7 @@ export async function seedRouteChecklist(page: Page, options: Options = {}): Pro
       }
       if (padding) throw Error('Not enough notes in near-limit campaign.')
     }
+    if (options.prepareOnly) return data
     const checked = await campaigns.inspect(JSON.stringify(backup))
     if (checked.status !== 'ok') throw Error(checked.message)
     const saved = await checked.value.commit()
