@@ -88,6 +88,7 @@ interface Props {
   showAtmosphere: boolean
   setShowAtmosphere: (open: boolean) => void
   about: boolean
+  onWelcome: (news: boolean) => void
   legacyLink?: ComponentProps<typeof EstimateInfoDialog>['legacyLink']
   closeAbout: () => void
   onAboutExited: () => void
@@ -95,7 +96,7 @@ interface Props {
 
 export default function Mission({ store, pack, showRelays, isCustomPack, notice,
   showPacks, showAllowances, setShowAllowances, showAtmosphere, setShowAtmosphere,
-  about, legacyLink, closeAbout, onAboutExited, mapViewRef, replacement }: Props) {
+  about, onWelcome, legacyLink, closeAbout, onAboutExited, mapViewRef, replacement }: Props) {
   const [mission, fields, updateMission] = usePlanningSlice(store, 'mission', () => defaultMission(stockPack, true))
   const { connectionPlan, atmosphericPlan, startId, endId, waypointIds, redundancy, missionMode } = mission
   const { connectionPlan: setConnectionPlan, atmosphericPlan: setAtmosphericPlan,
@@ -571,7 +572,7 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
       <AtmosphereDialog open={showAtmosphere} pack={pack} plan={atmosphericPlan} isBuiltIn={!isCustomPack} initialBodyId={atmosphereBodyId} onApply={options => { setAtmosphericPlan(options); setShowAtmosphere(false); setAtmosphereBodyId(null) }} onClose={() => { setShowAtmosphere(false); setAtmosphereBodyId(null) }} />
 
       {/* Release the About modal before the legacy planner takes focus. */}
-      {!showRelays && <EstimateInfoDialog legacyLink={legacyLink} open={showInfo || about} initialSection={about ? 'sources' : infoSection} pack={pack} customPack={isCustomPack} groups={basisGroups} budget={budget} notices={estimateNotices} warning={unavailableInterstellarNotice} defaultReentry={defaultReentry} atmosphericLanding={atmosphericLanding} idealCapture={idealCapture} onClose={() => { setShowInfo(false); closeAbout() }} onExited={onAboutExited} />}
+      {!showRelays && <EstimateInfoDialog onWelcome={onWelcome} legacyLink={legacyLink} open={showInfo || about} initialSection={about ? 'sources' : infoSection} pack={pack} customPack={isCustomPack} groups={basisGroups} budget={budget} notices={estimateNotices} warning={unavailableInterstellarNotice} defaultReentry={defaultReentry} atmosphericLanding={atmosphericLanding} idealCapture={idealCapture} onClose={() => { setShowInfo(false); closeAbout() }} onExited={onAboutExited} />}
     </>
   )
 }

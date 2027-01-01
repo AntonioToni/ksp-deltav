@@ -1,5 +1,6 @@
 import { lazy, useCallback, useLayoutEffect, useMemo, useSyncExternalStore, useEffect, useRef, useState } from 'react'
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Menu, MenuItem, Stack, Tooltip, Typography, useMediaQuery } from '@mui/material'
+import { beginWelcome, showWelcome } from './welcome/owner'
 import AttachmentHost from './attachments/Host'
 import PlanningLifecycle, { type PlanningWorkspaceProps } from './app/PlanningLifecycle'
 import InfoOutlined from '@mui/icons-material/InfoOutlined'
@@ -79,6 +80,9 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
   const [showAtmosphere, setShowAtmosphere] = useState(false)
   const relayClosing = useRef(false)
   const aboutEntry = useRef<HTMLButtonElement>(null)
+  const replay = useRef<{ attempt: AbortController, news: boolean } | null>(null)
+  const [unavailableTour, setUnavailableTour] = useState(false)
+  useEffect(() => () => replay.current?.attempt.abort(), [])
   const restoreAboutEntry = useRef(false)
   const [showAllowances, setShowAllowances] = useState(false)
   const [more, setMore] = useState<HTMLElement | null>(null)
@@ -155,17 +159,33 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
     setAbout(false)
   }
 
+  function requestWelcome(news: boolean) {
+    replay.current = { attempt: beginWelcome(), news }
+    closeAbout()
+  }
+
   function restoreAboutFocus() {
     if (!restoreAboutEntry.current) return
     restoreAboutEntry.current = false
+    const request = replay.current
+    replay.current = null
     // MUI may already have restored focus, and the user may have moved on
     // during the fade. Only repair lost focus after the modal releases the header.
     queueMicrotask(() => {
       const entry = aboutEntry.current
       const unavailable = '[aria-hidden="true"], [inert], [hidden]'
-      if (showRelays || resolveRoute(location.pathname) !== route || !entry?.isConnected || entry.closest(unavailable)) return
+      if (showRelays || resolveRoute(location.pathname) !== route || !entry?.isConnected || entry.closest(unavailable)) {
+        request?.attempt.abort()
+        return
+      }
       const focused = document.activeElement
       if (!focused?.isConnected || focused === document.body || focused.closest(unavailable)) entry.focus({ preventScroll: true })
+      if (request) {
+        const ready = () => entry.isConnected && !entry.closest(unavailable)
+        const { attempt, news } = request
+        if (document.activeElement !== entry) return attempt.abort()
+        void showWelcome(attempt, ready, news, entry, () => setUnavailableTour(true))
+      }
     })
   }
 
@@ -194,6 +214,10 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
       gridTemplateColumns: 'minmax(0, 1fr)', overflow: 'hidden',
       pt: 'env(safe-area-inset-top)', pb: 'env(safe-area-inset-bottom)',
       pl: 'env(safe-area-inset-left)', pr: 'env(safe-area-inset-right)' }}>
+      {unavailableTour && <Box role="alert" sx={{ position: 'absolute', top: '12%', left: '5%', maxWidth: '90%',
+        zIndex: 'snackbar', borderRadius: 2, px: 2, bgcolor: surfaces.header, boxShadow: 6 }}>
+        Welcome tour unavailable. You can keep planning. <Button sx={headerAction} onClick={() => setUnavailableTour(false)}>Dismiss</Button>
+      </Box>}
       <Box component="header" sx={{ minWidth: 0, borderBottom: '1px solid', borderColor: 'divider', bgcolor: surfaces.header }}>
         <Box sx={{
           width: '100%', maxWidth: 1800, mx: 'auto', minWidth: 0, display: 'flex', flexWrap: 'wrap',
@@ -256,7 +280,7 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
             isCustomPack={isCustomPack} showPacks={showPacks}
             showAllowances={showAllowances} setShowAllowances={setShowAllowances}
             showAtmosphere={showAtmosphere} setShowAtmosphere={setShowAtmosphere}
-            about={about} legacyLink={legacyLink} closeAbout={closeAbout} onAboutExited={restoreAboutFocus} />
+            about={about} legacyLink={legacyLink} onWelcome={requestWelcome} closeAbout={closeAbout} onAboutExited={restoreAboutFocus} />
         </WorkspaceBoundary>
         {visitedCommnet && <WorkspaceBoundary>
           <RelayPlannerDialog key={pack.id} {...workspace} suffix={suffix} open={showRelays} onPlans={openPlans}
@@ -274,7 +298,7 @@ function ApplicationShell({ store, pack, availablePacks, customPackState, import
         </WorkspaceBoundary>
         <EstimateInfoDialog open={about} initialSection="sources" pack={pack} customPack={isCustomPack}
           groups={[]} budget={null} notices={[]} warning={null} defaultReentry={false} atmosphericLanding={false}
-          idealCapture={false} sourcesOnly legacyLink={legacyLink} onClose={closeAbout} onExited={restoreAboutFocus} />
+          idealCapture={false} sourcesOnly legacyLink={legacyLink} onWelcome={requestWelcome} onClose={closeAbout} onExited={restoreAboutFocus} />
         <ConnectionAllowancesDialog open={showAllowances} pack={pack} plan={connectionPlan}
           onApply={options => { setConnectionPlan(options); setShowAllowances(false) }} onClose={() => setShowAllowances(false)} />
       </Box>}

@@ -16,6 +16,7 @@ const format = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 })
 
 interface Props {
   sourcesOnly?: boolean
+  onWelcome?: (news: boolean) => void
   legacyLink?: Pick<ComponentProps<'a'>, 'href' | 'onClick'>
   open: boolean
   initialSection: EstimateSection
@@ -43,7 +44,7 @@ function AssumptionList({ notes }: { notes: readonly string[] }) {
   </Stack>
 }
 
-function Content({ sourcesOnly, initialSection, pack, customPack, groups, budget, notices, warning, defaultReentry, atmosphericLanding, idealCapture }: Omit<Props, 'open' | 'onClose'>) {
+function Content({ legacyLink, onWelcome, sourcesOnly, initialSection, pack, customPack, groups, budget, notices, warning, defaultReentry, atmosphericLanding, idealCapture }: Omit<Props, 'open' | 'onClose'>) {
   const [section, setSection] = useState<EstimateSection>(initialSection)
   const reserve = budget ? budget.baseDeltaV * budget.redundancyPercent / 100 : 0
   const rounding = budget ? Math.max(0, budget.extraDeltaV - reserve) : 0
@@ -78,6 +79,10 @@ function Content({ sourcesOnly, initialSection, pack, customPack, groups, budget
       <Tab id="estimate-sources-tab" aria-controls="estimate-sources-panel" label="Sources & assumptions" value="sources" />
     </Tabs>}
     <DialogContent key={section} sx={{ p: 2, minWidth: 0, minHeight: 0 }}>
+      {legacyLink && onWelcome && <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", mb: 1, '& button': { minHeight: 44 } }}>
+        <Button variant="outlined" onClick={() => onWelcome(false)}>Welcome tour</Button>
+        <Button onClick={() => onWelcome(true)}>What’s new</Button>
+      </Stack>}
       <Box role="tabpanel" id="estimate-mission-panel" aria-labelledby="estimate-mission-tab" tabIndex={0} hidden={section !== 'mission'}>
         {warning && <Alert severity="warning" sx={{ mb: 1 }}>{warning}</Alert>}
         {budget ? <Stack spacing={2}>
