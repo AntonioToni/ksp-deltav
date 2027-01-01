@@ -32,7 +32,8 @@ export default function Host({ children, store, pack, suffix, workingBlocked, ve
       show(undefined)
       const target = trigger.current
       requestAnimationFrame(() => {
-        if (active.current) return
+        // Dismissal can finish before this frame. Respect a later focus choice.
+        if (active.current || (document.activeElement && document.activeElement !== document.body)) return
         const destination = target?.isConnected && target !== document.body && target.getClientRects().length && !target.matches(':disabled')
           ? target : document.querySelector<HTMLElement>('.attached-entry') ?? document.querySelector<HTMLElement>('.campaign')
             ?? document.querySelector<HTMLElement>('nav a[aria-current=page]')

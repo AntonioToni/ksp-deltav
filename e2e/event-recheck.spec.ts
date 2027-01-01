@@ -4,6 +4,7 @@ import {
   eventGallery, exitInspection, inspect, inspection, openEvent, row, seedInspection, storedState, watchInspection,
 } from './fixtures/eventSignals'
 import { button } from './fixtures/timeline'
+import { openRedHorizon } from './fixtures/deploymentReleases'
 
 async function reveal(page: Page) {
   const details = inspection(page).locator('details')
@@ -233,24 +234,34 @@ test('a newer attachment notification supersedes a successful old Recheck read',
   expect(await watch()).toEqual({ attempts: [], observers: 0 })
 })
 
-test('return does not move focus away from a newer choice in the event detail', async ({ page }) => {
-  const data = await seedInspection(page)
-  await openEvent(page, data)
-  await inspect(page).click()
-  await expect(inspection(page).locator('.inspection-strength')).toBeVisible()
-  // Move focus just after the trap is removed, before the queued restoration frame.
-  const settled = await page.evaluateHandle(() => {
-    let done = false
-    const observer = new MutationObserver(() => {
-      if (document.querySelector('.event-inspection')) return
-      observer.disconnect()
-      document.querySelector<HTMLButtonElement>('[aria-label="Close event details"]')!.focus()
-      requestAnimationFrame(() => { done = true })
-    })
-    observer.observe(document.body, { childList: true })
-    return () => done
+for (const plans of [false, true]) {
+  test('return respects a newer focus choice after ' + (plans ? 'plan review' : 'inspection'), async ({ page }) => {
+    const data = await seedInspection(page)
+    if (plans) {
+      await openRedHorizon(page)
+      await button(page, 'Agenda').click()
+      await button(page, 'Attached plans').click()
+      await expect(button(page, 'Done')).toBeVisible()
+    } else {
+      await openEvent(page, data)
+      await inspect(page).click()
+      await expect(inspection(page).locator('.inspection-strength')).toBeVisible()
+    }
+    const choice = plans ? '[data-mode="Checklist"]' : '[aria-label="Close event details"]'
+    // Move focus just after the trap is removed, before the queued restoration frame.
+    const settled = await page.evaluateHandle(({ modal, choice }) => {
+      let done = false
+      const observer = new MutationObserver(() => {
+        if (document.querySelector(modal)) return
+        observer.disconnect()
+        document.querySelector<HTMLElement>(choice)!.focus()
+        requestAnimationFrame(() => { done = true })
+      })
+      observer.observe(document.body, { childList: true })
+      return () => done
+    }, { modal: plans ? '.ap-review' : '.event-inspection', choice })
+    await (plans ? button(page, 'Done') : exitInspection(page)).click()
+    await expect.poll(() => settled.evaluate(done => done())).toBe(true)
+    await expect(page.locator(choice)).toBeFocused()
   })
-  await exitInspection(page).click()
-  await expect.poll(() => settled.evaluate(done => done())).toBe(true)
-  await expect(button(page, 'Close event details')).toBeFocused()
-})
+}
