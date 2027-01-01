@@ -132,15 +132,21 @@ const Row = memo(function Row({ item: e, info, selected, pick }: RowProps) {
 
 export const Agenda = memo(function Agenda({ page, paginate, items, info, selected, pick, short, checklist, plans }: {
   plans?: ReactNode
-  page: { limit: number; last: boolean }; paginate: (page: { limit: number; last: boolean }) => void
+  page: { limit: number; last: boolean; reveal?: string }; paginate: (page: { limit: number; last: boolean }) => void
   items: Item[]; info: Presentation; selected?: string; pick: RowProps['pick']; short?: boolean; checklist?: boolean
 }) {
-  const { limit, last } = page
+  const { last, reveal } = page
   const { reference } = info
   const earlier = (e: Item) => e.utS! < reference! && (!scheduled(e) || !endsAfter(e.utS, e.durationS ?? 0, reference!))
   const before = reference === undefined || checklist ? [] : items.filter(earlier)
   const after = before.length ? items.filter(e => !earlier(e)) : items
   const row = (item: Item) => <Row key={item.id} item={item} info={info} pick={pick} selected={selected === item.id} />
+  // An explicit receipt jump must reach the selected row even among earlier
+  // starts. Ordinary pagination still uses the original page size.
+  const index = reveal ? after.findIndex(e => e.id === reveal) : -1
+  const prior = reveal && index < 0 ? before.findIndex(e => e.id === reveal) : -1
+  const limit = Math.max(page.limit, index < 0 ? 0 : last ? after.length - index : index + 1,
+    prior < 0 ? 0 : before.length - prior)
   const count = short ? 5 : limit
   return <div className={'queue' + (short ? ' short' : '')} role="region" aria-label={checklist ? 'Checklist' : 'Event list'} tabIndex={0}>
     {!short && <div className="section-title flex"><h3>{checklist ? 'Unscheduled' : reference === undefined ? 'Dated events' : 'Upcoming events'}</h3>

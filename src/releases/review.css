@@ -1,0 +1,77 @@
+.release-review { font-variant-numeric: tabular-nums }
+.release-summary {
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: #192b40;
+}
+.release-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--accent);
+  font-size: 1.075rem;
+  font-weight: 500;
+}
+.release-anchor .fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr);
+  gap: 8px;
+  margin-block: 6px 2px;
+}
+.release-anchor .fields input {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin-top: 3px;
+  padding-inline: 8px;
+  border-radius: 12px;
+  border: 1px solid #627e9f;
+  background: #151f2e;
+  color: inherit;
+  font: inherit;
+  font-size: 1rem;
+}
+.release-anchor .fields [aria-invalid=true] { border-color: #ffce89 }
+.release-anchor .sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.release-row { border-bottom: 1px solid var(--line) }
+.release-review .release-row .ap-choice { border: none }
+.release-review .release-row .ap-choice span:last-child {
+  flex-grow: 1.5;
+  text-align: right;
+  color: #e7eef9;
+}
+.release-note { padding: 0 0 8px 31px }
+.release-review summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding-block: 10px;
+  color: var(--accent);
+}
+.release-review summary:focus-visible { outline: 2px solid #fff; outline-offset: 2px }
+.release-review footer { flex-wrap: nowrap }
+.release-review footer span { text-align: center; font-size: .875rem }
+.release-review footer span:empty { display: none }
+.release-review footer button { min-width: 0 }
+@media (max-width: 550px) {
+  .release-review footer { gap: 5px }
+  .release-review footer button:not(.MuiIconButton-root) { font-size: .875rem; padding-inline: 7px }
+  .release-metrics { font-size: .975rem }
+  .release-review .ap-body { gap: 9px }
+  .release-summary { padding: 10px }
+  .release-review .release-anchor .ap-row { margin-bottom: 4px }
+}
+@media (max-width: 360px) {
+  .release-review .ap-row { gap: 5px }
+  .release-review .ap-row button:not(.MuiIconButton-root) { padding-inline: 5px; font-size: .875rem }
+}
+.release-review .ap-body { grid-auto-rows: max-content }
+.release-review footer > button:first-child { flex: none }
+.release-review footer span:has(button) { flex-shrink: 0; max-width: 32% }
+.release-review footer span button { max-width: 100% }

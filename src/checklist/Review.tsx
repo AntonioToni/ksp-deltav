@@ -1,37 +1,17 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Dialog, IconButton } from '@mui/material'
-import CloseRounded from '@mui/icons-material/CloseRounded'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { guardTraversal } from '../app/navigation'
-import { fitVisualViewport } from '../app/useVisualViewport'
-import { useResult } from '../attachments/useReview'
+import { BatchDialog, Destination, type BatchProps } from '../attachments/BatchDialog'
 import { size } from '../attachments/reviewModel'
-import { campaigns, type LoadedCampaign } from '../campaign'
+import { campaigns } from '../campaign'
 import { prepareChecklist, stageChecklist, type ChecklistChoice, type ChecklistOrder,
   type ChecklistReview, type ChecklistStage } from '../campaign/checklist'
-import { surfaces } from '../theme'
 import { download } from '../timeline/backup'
-import { readClock, rememberClock } from '../timeline/campaignClock'
 import { comparison, recordChecklist } from './memory'
 import { Sequence, Step } from './Compare'
 import './review.css'
 
-type Props = {
-  base: LoadedCampaign
-  missionId: string
-  stale: string
-  close: () => void
-  cancel: () => void
-  accept: (next: LoadedCampaign, saved: boolean) => void
+type Props = BatchProps & {
   view: (id: string | undefined, page: { last: boolean; limit: number }) => void
-}
-
-function destination({ campaign }: LoadedCampaign, missionId: string) {
-  const subject = campaign.missions.find(m => m.id === missionId)
-  if (!subject) return campaign.name
-  return <>{campaign.name} › {subject.title}
-    {campaign.missions.some(m => m.id !== missionId && m.title === subject.title) &&
-      <small>Mission {campaign.missions.indexOf(subject) + 1} of {campaign.missions.length}</small>}
-  </>
 }
 
 function reveal(stage: ChecklistStage, view: Props['view']) {
@@ -92,7 +72,7 @@ function Choices({ review, stale, busy, cancel, save, latest, error }: {
 
   return <>
     <div className="ap-body" ref={body} inert={busy}>
-      <div className="ap-path">{destination(base, mission.id)}
+      <div className="ap-path"><Destination base={base} missionId={mission.id} />
         <small>{route.system} · {route.mode} · {tasks.length} route tasks</small>
       </div>
       <section className="rc-route">
@@ -164,92 +144,20 @@ function Choices({ review, stale, busy, cancel, save, latest, error }: {
   </>
 }
 
-export default function Review({ base, missionId, stale, close, cancel, accept, view }: Props) {
-  const [generation, refresh] = useState(0)
-  const [receipt, saved] = useState<ChecklistStage>()
-  const [error, fail] = useState('')
-  const [conflict, invalidate] = useState('')
-  const [busy, working] = useState(false)
-  const locked = useRef(false)
-  const active = useRef(true)
-  const heading = useRef<HTMLHeadingElement>(null)
-  const prepare = useCallback(async () => {
-    const current = await campaigns.load(base.campaign.id)
-    if (current.status === 'error') throw Error(current.message)
-    if (current.value.token !== base.token) throw Error('This campaign changed. Review the latest mission before continuing.')
-    return prepareChecklist(current.value, missionId)
-  }, [base, missionId])
-  const result = useResult(receipt ? null : prepare, generation)
-  const review = result?.value
-  useLayoutEffect(() => {
-    active.current = true
-    heading.current?.focus({ preventScroll: true })
-    return () => { active.current = false }
-  }, [receipt, generation])
-  useLayoutEffect(() => {
-    if (!busy) return
-    const release = guardTraversal(() => false, undefined, true)
-    const stay = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = true }
-    window.addEventListener('beforeunload', stay)
-    return () => { release(); window.removeEventListener('beforeunload', stay) }
-  }, [busy])
-
-  async function latest() {
-    if (locked.current) return
-    locked.current = true
-    working(true)
-    const next = await campaigns.load(base.campaign.id)
-    if (!active.current) return
-    if (next.status === 'ok') {
-      fail('')
-      invalidate('')
-      accept(next.value, false)
-      refresh(n => n + 1)
-    } else invalidate(next.message + ' Return to Timeline to recover the campaign.')
-    locked.current = false
-    working(false)
-  }
-  async function save(stage: ChecklistStage, choices: ChecklistChoice[], order: ChecklistOrder) {
-    if (!review || locked.current || conflict || stale || !stage.changed || stage.issue) return
-    locked.current = true
-    working(true)
-    fail('')
-    const result = await campaigns.applyChecklist(review, choices, order)
-    if (!active.current) return
-    if (result.status === 'ok') {
-      recordChecklist(review, choices, stage, result.value)
-      rememberClock(result.value, readClock(base))
-      saved(stage)
-      accept(result.value, true)
-    } else {
-      if (['conflict', 'not-found', 'missing-system', 'incompatible-system', 'corrupt'].includes(result.code)) {
-        invalidate('The campaign or its system changed. Nothing was saved. Review the latest data and choose again.')
-      } else fail(result.message + ' Check storage before trying again.')
-      locked.current = false
-    }
-    working(false)
-  }
-  function dismiss() {
-    if (!locked.current || receipt) close()
-  }
-  return <Dialog open aria-labelledby="rc-heading" ref={fitVisualViewport} transitionDuration={0} onClose={dismiss}
-    onClickCapture={e => {
-      if (e.detail > 1 && (e.target as Element).closest('button')) {
-        e.preventDefault()
-        e.stopPropagation()
-      }
-    }}
-    maxWidth={false} sx={{ '& .MuiDialog-container': { alignItems: { xs: 'end', sm: 'center' } } }}
-    slotProps={{ paper: { className: 'ap-review rc-review', sx: {
-      bgcolor: surfaces.inset, m: 0, width: '100%', maxWidth: 850, maxHeight: 'calc(100% - 12px)',
-      borderRadius: { xs: '18px 18px 0 0', sm: '18px' },
-    } } }}>
-    <div className="ap-bar"><h2 ref={heading} id="rc-heading" tabIndex={-1}>{receipt ? 'Checklist saved' : 'Route checklist'}</h2>
-      <IconButton aria-label="Close" disabled={busy} onClick={dismiss} sx={{ width: 44, height: 44 }}><CloseRounded /></IconButton>
-    </div>
-    {receipt ? <>
+export default function Review(props: Props) {
+  const { base, missionId, close, view } = props
+  return <BatchDialog<ChecklistReview, ChecklistStage> {...props} prepareReview={prepareChecklist}
+    headingId="rc-heading" title="Route checklist" success="Checklist saved" reading="Reading attached route…"
+    className="rc-review" width={850}
+    editor={({ review, publish, ...editor }) => <Choices key={review.base.token} {...editor} review={review}
+      save={(stage, choices, order) => {
+        if (stage.changed && !stage.issue) publish(stage,
+          () => campaigns.applyChecklist(review, choices, order),
+          saved => recordChecklist(review, choices, stage, saved))
+      }} />}
+    receiptBody={receipt => <>
       <div className="ap-body">
-        <div className="ap-path">{destination(base, missionId)}</div>
+        <div className="ap-path"><Destination base={base} missionId={missionId} /></div>
         <p role="status" className="ap-good">{counts(receipt)}</p>
         <small>{receipt.events.filter(e => e.utS === undefined).length} unscheduled in Checklist. Dated events stay in Agenda. The attached plan is unchanged.</small>
       </div>
@@ -257,14 +165,5 @@ export default function Review({ base, missionId, stale, close, cancel, accept, 
         <button onClick={close}>Done</button>
         <button className="ap-primary" onClick={() => reveal(receipt, view)}>View Checklist</button>
       </footer>
-    </> : review ? <Choices key={base.token + generation} {...{ review, busy, cancel, latest, error, save }} stale={conflict || stale} />
-      : <>
-        <div className="ap-body">
-          {result?.error || conflict ? <p role="alert">{conflict || result?.error}</p> : <p role="status">Reading attached route…</p>}
-        </div>
-        <footer><button disabled={busy} onClick={cancel}>Cancel</button>
-          {(result?.error || conflict) && <button disabled={busy} onClick={latest}>Review latest</button>}
-        </footer>
-      </>}
-  </Dialog>
+    </>} />
 }

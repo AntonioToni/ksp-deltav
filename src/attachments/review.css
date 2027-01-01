@@ -109,3 +109,4 @@
   .ap-review footer button:not(.MuiIconButton-root) { padding-inline: 8px; font-size: .875rem }
   .ap-body { gap: 8px; padding: 10px }
 }
+.ap-review .ap-schedule { margin-top: 6px; width: 100% }

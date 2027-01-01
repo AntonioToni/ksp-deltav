@@ -66,8 +66,8 @@ export default function Workspace({ initial, arrival, leave }: { initial: Loaded
   const trigger = useRef<HTMLElement | null>(null)
   const previous = useRef<{ selection?: Selection } | null>(null)
   const scroll = useRef<Record<string, number>>({})
-  const [agendaPage, paginateAgenda] = useState({ limit: 24, last: false })
-  const [taskPage, paginateTasks] = useState({ limit: 24, last: false })
+  const [agendaPage, paginateAgenda] = useState<{ limit: number; last: boolean; reveal?: string }>({ limit: 24, last: false })
+  const [taskPage, paginateTasks] = useState<{ limit: number; last: boolean; reveal?: string }>({ limit: 24, last: false })
   const [scrollTop, setTop] = useState(0)
   const short = mode === 'Timeline' && !compact
   // The compact keyboard layout can hide the previously focused view switch.
@@ -271,6 +271,26 @@ export default function Workspace({ initial, arrival, leave }: { initial: Loaded
     show(undefined)
     attachments.open({
       host: 'timeline', record: base, missionId, saved: accept, refreshed: reload,
+      hidesReleases: id => !!((filters.mission && filters.mission !== id) || (filters.status && filters.status !== 'planned')),
+      viewReleases(id, eventId, dated) {
+        previous.current = null
+        disclose(false)
+        filter({
+          ...filters, mission: filters.mission === id ? id : '',
+          status: filters.status === 'planned' ? 'planned' : '',
+        })
+        select({ missionId: id, eventId })
+        switchTo(dated ? 'Agenda' : 'Checklist', false)
+        const paginate = dated ? paginateAgenda : paginateTasks
+        paginate({ last: !dated, limit: 24, reveal: eventId })
+        // Run after the attachment host has restored its invoker on Back.
+        window.addEventListener('popstate', () => requestAnimationFrame(() => {
+          const row = root.current?.querySelector<HTMLElement>('.queue [aria-pressed=true]')
+          if (row?.dataset.event !== eventId) return
+          row.focus({ preventScroll: true })
+          row.scrollIntoView({ block: 'center' })
+        }), { once: true })
+      },
       viewChecklist(id, eventId, page) {
         previous.current = null
         disclose(false)

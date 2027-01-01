@@ -14,20 +14,21 @@ export function Modal({ title, children, close }: { title: string; children: Rea
   </Dialog>
 }
 
-export function DateFields({ value, change, calendar, submitted, required = true }: {
+export function DateFields({ value, change, calendar, submitted, required = true, externalError }: {
   value: CalendarDateDraft; change: (v: CalendarDateDraft) => void; calendar: CalendarKind; submitted?: boolean; required?: boolean
+  externalError?: { field: keyof CalendarDateDraft; describedBy: string }
 }) {
   const id = useId()
   const [visited, touch] = useState<Partial<Record<keyof CalendarDateDraft, boolean>>>({})
-  const issue = required ? dateIssue(value, calendar) : undefined
+  const issue = required && !externalError ? dateIssue(value, calendar) : undefined
   const error = issue && (submitted || visited[issue.field]) ? issue : undefined
   return <>
     <div className="fields">{(['year', 'day', 'time'] as const).map(field => {
-      const invalid = error?.field === field
+      const invalid = (externalError ?? error)?.field === field
       return <label key={field}>{field[0]!.toUpperCase() + field.slice(1)}
         <input inputMode={field === 'time' ? 'text' : 'numeric'} value={value[field]}
           placeholder={field === 'time' ? 'HH:mm' : undefined}
-          aria-invalid={invalid || undefined} aria-describedby={invalid ? id : field === 'time' ? id + '-hint' : undefined}
+          aria-invalid={invalid || undefined} aria-describedby={invalid ? externalError?.describedBy ?? id : field === 'time' ? id + '-hint' : undefined}
           onBlur={() => touch(old => ({ ...old, [field]: true }))}
           onChange={e => {
             touch(old => ({ ...old, [field]: true }))

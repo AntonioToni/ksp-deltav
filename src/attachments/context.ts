@@ -7,6 +7,8 @@ export type Request = { host: PlanSection } | {
   host: 'timeline'
   record: LoadedCampaign
   missionId: string
+  hidesReleases: (missionId: string) => boolean
+  viewReleases: (missionId: string, eventId: string, dated: boolean) => void
   viewChecklist: (missionId: string, id: string | undefined, page: { last: boolean; limit: number }) => void
   saved: (next: LoadedCampaign) => void
   refreshed: (next: LoadedCampaign) => void
