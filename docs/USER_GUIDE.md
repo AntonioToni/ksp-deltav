@@ -7,6 +7,24 @@ Detailed feature descriptions, instructions, and modeling caveats for
 [Back to README](../README.md) · [Relay reference](RELAYS.md) ·
 [Data and assumptions](DATA.md)
 
+## Welcome to Mission Control
+
+New players and players coming from v1.3.0 get the same seven pictures on
+their first ordinary v2 launch. Follow a trip to Duna, or choose **Skip tour**
+right away. **What’s new** is optional. The examples never load into your plan.
+**Start planning** returns to the workspace you had open.
+
+Open **About → Welcome tour** to replay it, or **About → What’s new** for the
+four highlights. On smaller screens, open **More options → About** first.
+Use the buttons, Left and Right arrows or a horizontal swipe. Escape or browser
+Back returns from **What’s new** to the tour, then closes the tour.
+
+A shared plan, direct workspace link, recovery prompt or early interaction
+takes priority. The tour can wait for another ordinary launch. This browser
+remembers a displayed introduction for v2 on this deployment, separately from
+your saves. Clearing site data, changing profiles or blocking storage can
+affect that preference. Replay works independently.
+
 ## Finding your tools in the v2 preview
 
 KSP Mission Planner keeps a single working plan as you switch workspaces.
