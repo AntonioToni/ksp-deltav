@@ -132,7 +132,7 @@ async function listeners(page) {
 }
 
 async function sample(page) {
-  return page.evaluate(async () => {
+  return page.evaluate(async includeRecheck => {
     const find = s => document.querySelector(s)
     const button = name => [...document.querySelectorAll('.event-inspection button')].find(el => el.textContent.trim() === name)
     let start
@@ -152,10 +152,18 @@ async function sample(page) {
     const system = await window.timed(() => button('System').click(), () => map().dataset.scope === 'system')
     const second = find('.inspection-route button:nth-of-type(2)')
     const hop = second ? await window.timed(() => second.click(), () => second.getAttribute('aria-pressed') === 'true') : undefined
+    let recheck
+    if (includeRecheck) {
+      find('.inspection-assumptions summary').click()
+      button('Recheck').scrollIntoView({ block: 'center' })
+      recheck = await window.timed(() => button('Recheck').click(), () =>
+        find('.inspection-recheck [role=status]')?.innerText === 'Up to date.')
+      if (map().dataset.scope !== 'system') throw Error('Recheck lost System scope')
+    }
     const back = await window.timed(() => button('Return to Timeline').click(),
       () => !find('.event-inspection') && find('.inspect-signals') === document.activeElement)
-    return { open, stable, system, ...(second && { hop }), back }
-  })
+    return { open, stable, system, ...(second && { hop }), ...(includeRecheck && { recheck }), back }
+  }, groups.includes('recheck'))
 }
 
 async function timing() {

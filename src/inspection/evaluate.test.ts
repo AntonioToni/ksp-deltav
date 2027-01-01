@@ -16,6 +16,7 @@ import { applyOrbitalOverrides } from '../utils/orbitalOverrides'
 import { relayElements, relayPlane, type AuthoredRelayOrbit } from '../utils/orbitalRelay'
 import { calculateOrbitalSignal } from '../utils/orbitalSignals'
 import { evaluateEvent } from './evaluate'
+import { changed } from './session'
 
 const first = 9_201_000.5
 const dates = [first, 9_205_923.546383055, 9_210_846.592766108]
@@ -343,4 +344,23 @@ it('preserves a failed forced path with all attempted hops and a separately usab
   expect(point).toMatchObject({ choice: 'none', strength: 0, direct: { status: 'available' } })
   expect(point.hops.map(link => link.status)).toEqual(['out-of-range', 'out-of-range'])
   expect(point.status).toContain('Out of range · Duna → Eve')
+})
+
+it('requires a new review for each attachment or owner change even at the same saved instant', async () => {
+  const prior = { campaign: await capture(ordered), token: 'local' }
+  const owner = prior.campaign.missions[0]!
+  const target = { missionId: owner.id, eventId: owner.events[0]!.id }
+  const next = structuredClone(prior)
+  const mission = next.campaign.missions[0]!
+  const copy = mission.snapshot!
+  expect(changed(prior, next, target)).toBeUndefined()
+  mission.revision = 'different'
+  expect(changed(prior, next, target)).toMatch(/campaign changed/)
+  mission.snapshot = { ...copy, revision: 'newer' }
+  expect(changed(prior, next, target)).toMatch(/attached plan changed/)
+  mission.snapshot = { ...copy, id: 'another' }
+  expect(changed(prior, next, target)).toMatch(/attached plan changed/)
+  delete mission.snapshot
+  expect(changed(prior, next, target)).toMatch(/attached plan changed/)
+  expect(changed(prior, structuredClone(prior), target)).toBeUndefined()
 })

@@ -1,4 +1,4 @@
-import { lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { lazy, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Dialog, IconButton } from '@mui/material'
 import CloseRounded from '@mui/icons-material/CloseRounded'
 import { guardTraversal } from '../app/navigation'
@@ -29,7 +29,7 @@ type Props = {
   close: () => void; view: (next?: Arrival) => void
 }
 
-export default function Review({ request, store, pack, workingBlocked, verifyWorking, close, view }: Props) {
+export default function Review({ request, store, pack, workingBlocked, verifyWorking, close: back, view }: Props) {
   const timeline = request.host === 'timeline'
   const [screen, show] = useState<Screen>(timeline ? 'detail' : 'copy')
   const [base, load] = useState(timeline ? request.record : undefined)
@@ -45,6 +45,7 @@ export default function Review({ request, store, pack, workingBlocked, verifyWor
   const [loading, pending] = useState(false)
   const [busy, saving] = useState(false)
   const [begin] = useState(readGate)
+  const opening = useRef(false)
   const releaseTrigger = useRef<HTMLButtonElement>(null)
   const checklistTrigger = useRef<HTMLButtonElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -97,7 +98,8 @@ export default function Review({ request, store, pack, workingBlocked, verifyWor
     heading.current?.focus({ preventScroll: true })
     scroll.current?.scrollTo(0, 0)
   }, [screen])
-  useEffect(() => () => { begin() }, [begin])
+  useLayoutEffect(() => () => { begin() }, [begin])
+  useLayoutEffect(() => { if (stale) opening.current = false }, [stale])
   useLayoutEffect(() => {
     if (!busy) return
     // Do not turn a pending transaction into a misleading cancellation.
@@ -117,6 +119,10 @@ export default function Review({ request, store, pack, workingBlocked, verifyWor
     if (next === 'detail') from('working')
     show(next)
   }
+  function close() {
+    begin()
+    back()
+  }
   function cancel() {
     if (writingRef.current) return
     if (timeline && screen !== 'detail') changeScreen('detail')
@@ -125,6 +131,7 @@ export default function Review({ request, store, pack, workingBlocked, verifyWor
   }
   async function destination(id: string, reload = false) {
     const current = begin()
+    opening.current = false
     reset(!reload && !!campaignId)
     invalidate('')
     if (replacing && !reload) show('copy')
@@ -146,6 +153,25 @@ export default function Review({ request, store, pack, workingBlocked, verifyWor
       if (timeline) request.refreshed(result.value)
       if (result.value.campaign.missions.some(m => m.id === missionId)) select(missionId)
       else fail('Choose a current mission. The previous destination is gone.')
+    }
+  }
+  // The receipt can outlive its campaign, even across a byte-identical
+  // restore. Never seed Timeline from the receipt after a missed notification.
+  async function openTimeline() {
+    if (opening.current || loading || stale) return
+    if (!base) return view()
+    const current = begin()
+    opening.current = true
+    pending(true)
+    const result = await campaigns.load(base.campaign.id)
+    if (!current()) return
+    pending(false)
+    if (!opening.current) return
+    if (result.status === 'ok' && result.value.token === base.token && result.value.campaign.revision === base.campaign.revision) {
+      view({ record: result.value, missionId: mission?.id })
+    } else {
+      opening.current = false
+      invalidate(result.status === 'error' ? result.message : 'The campaign changed. Review it again before opening Timeline.')
     }
   }
   function reviewLatest() {
@@ -314,7 +340,7 @@ export default function Review({ request, store, pack, workingBlocked, verifyWor
           {loading && <small role="status">Reading campaign…</small>}
           {create && <div className="ap-box">
             <p>{campaign ? 'Add a mission in Timeline first.' : 'Create a campaign and mission in Timeline first.'} Nothing will be saved here.</p>
-            <button onClick={() => view(base && { record: base })}>Open Timeline</button>
+            <button disabled={loading || !!stale} onClick={openTimeline}>Open Timeline</button>
           </div>}
         </>}
         {destinationLabel}
@@ -378,7 +404,9 @@ export default function Review({ request, store, pack, workingBlocked, verifyWor
     <footer>
       {screen === 'saved' ? <>
         <button onClick={close}>Stay here</button>
-        <button className="ap-primary" onClick={() => view({ record: base!, missionId })}>View in Timeline</button>
+        <button className="ap-primary" disabled={loading || !!stale} onClick={openTimeline}>
+          {loading ? 'Opening Timeline…' : 'View in Timeline'}
+        </button>
       </> : screen === 'detail' ? <>
         <button onClick={close}>Done</button>
         {mission && <button disabled={!!stale} className="ap-primary" onClick={() => changeScreen('copy')}>{previous ? 'Update plan' : 'Add plan'}</button>}
