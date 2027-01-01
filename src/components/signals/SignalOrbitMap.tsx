@@ -58,6 +58,7 @@ function framing(points: readonly Point[]) {
 
 export interface SignalOrbitMapProps {
   actions?: ActionHost
+  rememberScopeCamera?: boolean
   scene: SignalOrbitScene | undefined
   unavailable: string
   selection: string | null
@@ -81,7 +82,7 @@ export interface SignalOrbitMapProps {
   phaseMotion?: { bodyId: string; samples: readonly { point: Vector3; value: number }[]; inspect: (value: number) => void }
 }
 
-export default function SignalOrbitMap({ actions, scene, unavailable, selection, onSelect, scopeHop, directSelected, onHop, phaseMotion, placement, network }: SignalOrbitMapProps) {
+export default function SignalOrbitMap({ actions, scene, unavailable, selection, onSelect, scopeHop, directSelected, onHop, phaseMotion, placement, network, rememberScopeCamera }: SignalOrbitMapProps) {
   const narrow = useMediaQuery('(max-width: 599px)')
   const short = useMediaQuery('(max-height: 500px)')
   const [dimensions, resize] = useState({ width: 720, height: 400 })
@@ -90,6 +91,7 @@ export default function SignalOrbitMap({ actions, scene, unavailable, selection,
   const [allLinks, showAllLinks] = useState(false)
   const links = scene?.links.filter(link => !link.candidateOnly || allLinks) ?? []
   const [camera, setCamera] = useState(baseCamera)
+  const previousCamera = useRef<{ frame: string; camera: typeof baseCamera } | null>(null)
   const [frame, setFrame] = useState<{ id: string; bounds: ReturnType<typeof framing> }>()
   const [inspectedBody, setInspectedBody] = useState<string>()
   const [ghost, setGhost] = useState<Vector3>()
@@ -127,7 +129,13 @@ export default function SignalOrbitMap({ actions, scene, unavailable, selection,
       })
     }
     element.addEventListener('wheel', wheel, { passive: false })
-    return () => { observer.disconnect(); element.removeEventListener('wheel', wheel) }
+    const active = pointers.current
+    return () => {
+      observer.disconnect()
+      element.removeEventListener('wheel', wheel)
+      for (const id of active.keys()) if (element.hasPointerCapture(id)) element.releasePointerCapture(id)
+      active.clear()
+    }
   }, [available])
 
   const contextualTracks = useMemo(() => scene && scope === 'system' ? systemTracks(scene) : [], [scene, scope])
@@ -162,10 +170,14 @@ export default function SignalOrbitMap({ actions, scene, unavailable, selection,
   const projection = { width, height, bounds, scale, camera }
   const project = (point: Vector3) => projectWorld(point, projection)
   const propose = placement?.propose
-  function fit(target: Scope, includePreview = false) {
+  function fit(target: Scope, includePreview = false, restore = false) {
     if (!scene) return
+    // A fixed event has just two frames. Swap cameras on a scope toggle,
+    // leaving explicit Fit and Reset (and the ordinary planner) unchanged.
+    const saved = rememberScopeCamera && restore ? previousCamera.current : undefined
+    if (rememberScopeCamera && target !== scope) previousCamera.current = { frame: scene.frame, camera }
     setScope(target)
-    setCamera(baseCamera)
+    setCamera(saved?.frame === scene.frame ? saved.camera : baseCamera)
     setFrame({ id: scene.frame, bounds: boundsFor(target, includePreview) })
   }
   const fromScreen = (event: PointerEvent<SVGSVGElement>) => {
@@ -311,7 +323,7 @@ export default function SignalOrbitMap({ actions, scene, unavailable, selection,
       {network && <ToggleButton aria-label="All links" value="links" selected={allLinks} onChange={() => showAllLinks(!allLinks)}
         size="small" sx={{ minHeight: narrow ? 44 : 34, border: 0 }}>All links</ToggleButton>}
       {scene && <ToggleButtonGroup aria-label="Map scope" value={scope} exclusive size="small"
-        onChange={(_, next: Scope | null) => { if (next && next !== scope) fit(next) }}
+        onChange={(_, next: Scope | null) => { if (next && next !== scope) fit(next, false, true) }}
         sx={{ '& button': { minHeight: narrow ? 44 : 34, border: 0 } }}>
         <ToggleButton value="path">Path</ToggleButton><ToggleButton value="system">System</ToggleButton>
       </ToggleButtonGroup>}

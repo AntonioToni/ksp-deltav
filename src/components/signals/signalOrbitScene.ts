@@ -1,5 +1,5 @@
 import type { LinkStatus } from '../../types/relay'
-import type { OrbitalBody, OrbitalTrack, Vector3 } from '../../types/orbital'
+import type { OrbitalBody, OrbitalSignalSuccess, OrbitalTrack, Vector3 } from '../../types/orbital'
 import { addVectors, orbitalPositionAtTrueAnomaly } from '../../utils/orbitalGeometry'
 
 /** Node identity is a chain slot, separate from the body providing its position.
@@ -63,9 +63,12 @@ export function systemTracks(scene: SignalOrbitScene): OrbitalTrack[] {
   }).slice(0, 24)
 }
 
+type PathPoint = Pick<import('./useSignalPathInspection').ValidSignalPathInspection,
+  'selected' | 'choice' | 'mode' | 'links' | 'direct' | 'network' | 'activeEdges' | 'radio'>
+
 export function selectedPathLinks(
   chain: readonly SignalChainNode[],
-  inspection: import('./useSignalPathInspection').ValidSignalPathInspection,
+  inspection: PathPoint,
 ): SignalMapLink[] {
   const { selected, choice, mode, links, direct, network, activeEdges } = inspection
   if (network) return network.edges.map(({ from, to }, index) => {
@@ -89,4 +92,27 @@ export function selectedPathLinks(
       strength: radio.signal, distanceM: segment.distanceM, blockers: segment.blockers, alternative: comparison }
   }
   return [...links.map((_, index) => link(index, choice !== 'relay')), link(-1, mode === 'forced' || choice !== 'direct')]
+}
+
+/** A chart and sweep are unnecessary when projecting a single evaluated point. */
+export function pathScene(packId: string, bodies: SignalOrbitScene['bodies'], chain: readonly SignalChainNode[],
+  path: PathPoint & { centerId: string | null; tracks: () => OrbitalTrack[] }, circular: boolean): SignalOrbitScene {
+  return {
+    frame: JSON.stringify([packId, path.centerId]), packId, centerId: path.centerId, bodies, chain,
+    positions: path.selected.positions, nodePositions: bodyNodePositions(chain, path.selected.positions),
+    tracks: path.tracks(), links: selectedPathLinks(chain, path), circular,
+  }
+}
+
+export function directScene(packId: string, bodies: SignalOrbitScene['bodies'], chain: readonly SignalChainNode[],
+  direct: OrbitalSignalSuccess, bodyAId: string, bodyBId: string): SignalOrbitScene | undefined {
+  if (!direct.pointA || !direct.pointB) return
+  const positions = { ...direct.bodyPositions, [bodyAId]: direct.pointA, [bodyBId]: direct.pointB }
+  return {
+    frame: JSON.stringify([packId, direct.centerId]), packId, centerId: direct.centerId, bodies, chain,
+    positions, nodePositions: bodyNodePositions(chain, positions), tracks: direct.orbitPaths, circular: direct.geometryUsed === 'circular',
+    links: [{ id: 'direct', from: chain[0]!.id, to: chain[1]!.id, scope: -1,
+      status: direct.localVisibilityUnknown && !direct.occluded && direct.linkStatus !== 'out-of-range' ? 'unknown' : direct.linkStatus,
+      strength: direct.signalStrength, distanceM: direct.distanceM, blockers: direct.blockingBodyIds }],
+  }
 }

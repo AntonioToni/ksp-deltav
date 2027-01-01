@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { routeLink } from '../app/navigation'
 import { orbitalRelayId, relayReferenceId, relayElements, previewRelayConstellation, formatOrbitalCoordinate, compatibleRelayGroup, previewRelaySpacing, relayRegion } from '../utils/orbitalRelay'
 import { canPickRelay, placementAtPoint } from './signals/spatialRelay'
+import { useSignalLeaveGuard } from './signals/useSignalLeaveGuard'
 import type { RelayProposal } from './signals/relayProposal'
 import OrbitalRelayPlacement, { type RelayPlacementDraft } from './signals/OrbitalRelayPlacement'
 import { createPortal } from 'react-dom'
@@ -28,6 +29,7 @@ import { phoneSheet } from '../responsive'
 import { interplanetarySources } from '../data/interplanetary'
 import type { PlanetarySystem } from '../data/planetarySystem'
 import { effectiveEndpoint } from '../planning/radioConfiguration'
+import { projectPathRadio, routeLoadouts } from '../planning/signalRoute'
 import { useRadioConfiguration } from '../planning/useRadioConfiguration'
 import { DsnSettings, KerbalismSettings } from './RadioSettings'
 import CommNetBodySelect from './CommNetBodySelect'
@@ -71,11 +73,11 @@ import type SignalOrbitMap from './signals/SignalOrbitMap'
 import SignalInspectionBar from './signals/SignalInspectionBar'
 import { calendarFields, signalDateWindow, type SignalWindowPreset } from './signals/signalDateWindow'
 import { useSampledSignalRange, useSignalPathInspection } from './signals/useSignalPathInspection'
-import { bodyNodePositions, selectedPathLinks, type SignalChainNode, type SignalOrbitScene } from './signals/signalOrbitScene'
+import { directScene, pathScene, type SignalChainNode } from './signals/signalOrbitScene'
 import SignalAssumptions from './SignalAssumptions'
 import { buildPathEnvelope, preparePathEnvelope, type PathEnvelope } from '../utils/orbitalPathEnvelope'
-import { inspectedPathMetrics, MAX_SIGNAL_RELAYS, prepareNetworkRadio, preparePathRadio, type PathSelectionMode } from '../utils/signalPath'
-import { pathPercent, pathRate } from '../utils/formatPathMetrics'
+import { inspectedPathMetrics, MAX_SIGNAL_RELAYS, type PathSelectionMode } from '../utils/signalPath'
+import { distance, distanceUnit, pathPercent, pathRate } from '../utils/formatPathMetrics'
 
 interface InterplanetaryPlannerProps {
   store: PlanningStore
@@ -93,12 +95,6 @@ type Endpoint = 'a' | 'b' | number
 
 const format = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 })
 const percent = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
-const distanceUnit = (value: number) => value >= 1e12 ? [1e12, 'Tm'] as const : value >= 1e9 ? [1e9, 'Gm'] as const
-  : value >= 1e6 ? [1e6, 'Mm'] as const : value >= 1000 ? [1000, 'km'] as const : [1, 'm'] as const
-const distance = (value: number): string => {
-  const [scale, unit] = distanceUnit(value)
-  return `${format.format(value / scale)} ${unit}`
-}
 const distanceRange = (closest: number, farthest: number) => {
   const [scale, unit] = distanceUnit(farthest)
   return closest > 0 && closest / scale < .001 ? `${distance(closest)} – ${distance(farthest)}`
@@ -227,6 +223,11 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
   // change, but never carry the editor across a plan replacement.
   const editingPlacement = (placement?.proposal ? placement.proposal.session === planSession
     : placement?.session === placementSession) ? placement : undefined
+  const previewingRelay = useSignalLeaveGuard(!workspace ? undefined
+    : editingPlacement || editingSpacing || orbitTransition ? 'Finish or cancel the relay preview in Analysis before leaving Signals.'
+      : editingDate ? 'In Analysis, open Enter date and apply or cancel your edit before leaving Signals.'
+        : playing ? 'Pause playback in Analysis before leaving Signals.'
+          : customEdit || editingArray !== null ? 'Finish or cancel the antenna edit before leaving Signals.' : undefined)
   const cursorKey = effectivePositionMode === 'date' ? JSON.stringify([planSession, pack.id, geometry, ut, sweepUT]) : inspectionKey
   const transient = workspace && cursor?.key === cursorKey ? cursor.value : undefined
   const selectedUT = effectivePositionMode === 'date' ? transient ?? savedUT : savedUT
@@ -574,14 +575,9 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
   const receiverDraft = receivingEndpoint === 'a' ? aDraft : bDraft
   const pathRadio = useMemo(() => {
     if (!hasRelays) return null
-    const loadouts = [senderDraft, ...relays.map(relay => relayLoadouts.get(relay.id) ?? defaultLoadout), receiverDraft]
-    const nodes = pathIds.map((id, index) => ({
-      bodyId: id, name: placedNames.get(id) ?? bodies.find(body => body.id === id)?.name ?? id, loadout: loadouts[index]!,
-    }))
-    const options = { antennas: radio.vesselAntennas, dsnLevels, homeId: pack.transferHubBodyId ?? '', rangeMultiplier: numericRange,
-      kerbalism: radio.kerbalism ? { exponent: dampingExponent, speed: antennaSpeed, minimumRate: minimumBitsPerSecond } : undefined }
-    return automatic ? prepareNetworkRadio(nodes, relays.map(relay => relay.id), options) : preparePathRadio(nodes, options)
-  }, [hasRelays, automatic, senderDraft, relays, relayLoadouts, receiverDraft, pathIds, bodies, placedNames, radio, dsnLevels, pack.transferHubBodyId, numericRange, dampingExponent, antennaSpeed, minimumBitsPerSecond])
+    const loadouts = routeLoadouts(senderDraft, receiverDraft, relays, relayLoadouts)
+    return projectPathRadio(pathIds, bodies, placedNames, loadouts, relays, automatic, pack.transferHubBodyId, configuration.effective)
+  }, [hasRelays, automatic, senderDraft, relays, relayLoadouts, receiverDraft, pathIds, bodies, placedNames, pack.transferHubBodyId, configuration.effective])
   const pathGeometry = useMemo(() => hasRelays && !automatic && !hasPlacedRelays && reference ? preparePathEnvelope(bodies, pathIds, circularEnvelope) : null,
     [hasRelays, automatic, hasPlacedRelays, reference, bodies, pathIds, circularEnvelope])
   const orbitError = hasPlacedRelays
@@ -1108,19 +1104,8 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
     }))
     const path = currentPath
     const direct = !hasRelays && !planningError && !firstMissing && !receiverNeedsRelay ? success : null
-    const directPositions = direct?.pointA && direct.pointB
-      ? { ...direct.bodyPositions, [input.bodyAId]: direct.pointA, [input.bodyBId]: direct.pointB } : undefined
-    const scene: SignalOrbitScene | undefined = path ? {
-      frame: JSON.stringify([pack.id, path.centerId]), packId: pack.id, centerId: path.centerId, bodies, chain,
-      positions: path.selected.positions, nodePositions: bodyNodePositions(chain, path.selected.positions), tracks: path.tracks(), links: selectedPathLinks(chain, path), circular: circularEnvelope,
-    } : direct && directPositions ? {
-      frame: JSON.stringify([pack.id, direct.centerId]), packId: pack.id, centerId: direct.centerId, bodies, chain,
-      positions: directPositions, nodePositions: bodyNodePositions(chain, directPositions),
-      tracks: direct.orbitPaths, circular: direct.geometryUsed === 'circular',
-      links: [{ id: 'direct', from: chain[0]!.id, to: chain[1]!.id, scope: -1,
-        status: direct.localVisibilityUnknown && !direct.occluded && direct.linkStatus !== 'out-of-range' ? 'unknown' : direct.linkStatus,
-        strength: direct.signalStrength, distanceM: direct.distanceM, blockers: direct.blockingBodyIds }],
-    } : undefined
+    const scene = path ? pathScene(pack.id, bodies, chain, path, circularEnvelope)
+      : direct ? directScene(pack.id, bodies, chain, direct, input.bodyAId, input.bodyBId) : undefined
     const regionOrigin = region && !('error' in region) ? scene?.positions[region.parent.id] : undefined
     const phaseDegrees = numeric(editingPlacement?.angle ?? '')
     const wrappedPhase = phaseDegrees >= -180 && phaseDegrees <= 180 ? phaseDegrees : normalizeDegrees(phaseDegrees + 180) - 180
@@ -1263,7 +1248,7 @@ export default function InterplanetaryPlanner({ store, active, plannerOpen, mode
         const orbit = result.relays?.[0]
         const date = calendarFields(selectedUT, calendar)
         return {
-          parent: region.parent.name ?? region.parent.id, origin: regionOrigin,
+          parent: region.parent.name ?? region.parent.id, origin: regionOrigin, previewingRelay,
           date: `Y${date.year} D${date.day} ${date.time}`,
           radius: distance(draft.radiusM), angle: draft.angle + '°',
           result: orbit ? {
