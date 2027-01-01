@@ -4,7 +4,7 @@ import { openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/ne
 import { exactPower } from './helpers/antennaArray'
 import { openRelayHelpTopic, preferAdvancedRelayMode } from './helpers/relayMode'
 import { chooseSignalAntennaOption, openSignalSimulation, selectCircularSignalReference } from './helpers/signalGeometry'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './fixtures/returningPlayer'
 import { missionModeButton } from './helpers/missionMode'
 
 const kerbalism = 'Kerbalism + CommNet'

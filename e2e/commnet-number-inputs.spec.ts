@@ -1,5 +1,6 @@
 import { openLegacyCommnet } from './helpers/about'
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { test as returningPlayer } from './fixtures/returningPlayer'
 import { equivalentMetres } from './helpers/customPower'
 import { openSignalSimulation } from './helpers/signalGeometry'
 
@@ -122,7 +123,7 @@ test('keeps exact metre ratings through prefix changes, cancellation, applicatio
   await expect(equivalentMetres(editor)).toHaveText('125,000,000,000.123456789 m')
 })
 
-test('preserves exact custom science rates across unit changes, cancellation, and reopening', async ({ page }) => {
+returningPlayer('preserves exact custom science rates across unit changes, cancellation, and reopening', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
   await page.goto('/')
   await openLegacyCommnet(page)

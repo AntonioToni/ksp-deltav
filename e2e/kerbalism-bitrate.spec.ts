@@ -4,7 +4,7 @@ import { customNetworkField, openCustomNetworkAntenna, saveCustomNetworkAntenna 
 import { preferAdvancedRelayMode } from './helpers/relayMode'
 import { chooseSignalAntennaOption, openSignalSimulation, selectCircularSignalReference } from './helpers/signalGeometry'
 import { selectDuringMenuTransition } from './helpers/stationaryMenu'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './fixtures/returningPlayer'
 
 const kerbalism = 'Kerbalism + CommNet'
 const planner = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })

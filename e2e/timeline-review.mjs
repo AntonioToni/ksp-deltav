@@ -4,6 +4,7 @@ import { mkdir } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
 import { chromium } from '@playwright/test'
+import { returningPlayerState } from './fixtures/returningPlayer.ts'
 import { button, career, field, manual, restore } from './fixtures/timeline.ts'
 import { buildCampaignFixture } from './fixtures/campaignBundle.ts'
 
@@ -137,7 +138,7 @@ async function gallery() {
     assert.deepEqual(result.overflow, [])
     return result
   }
-  const home = await browser.newPage({ baseURL })
+  const home = await browser.newPage({ baseURL, storageState: returningPlayerState(baseURL) })
   await home.goto('/')
   await home.locator('[data-map-viewport]').waitFor()
   const resources = await home.evaluate(() => performance.getEntriesByType('resource')

@@ -2,6 +2,7 @@ import { showSignalsView } from './helpers/signalsWorkspace'
 import { showNetworkView } from './helpers/networkWorkspace'
 import { readFileSync } from 'node:fs'
 import { test, expect, type Page } from '@playwright/test'
+import { test as returningPlayer } from './fixtures/returningPlayer'
 import { routes, routeIds, workspaces, type Route } from '../src/build/plannerRoutes'
 import { accessWorkingRecord as working } from './fixtures/workingRecords'
 
@@ -21,7 +22,8 @@ function content(page: Page, id: Route) {
 
 for (const id of routeIds) {
   const { path, entry, title, description, canonical } = routes[id]
-  test(`loads and refreshes ${path} with production metadata and known aliases`, async ({ page, request }) => {
+  const visit = id === 'mission' ? returningPlayer : test
+  visit(`loads and refreshes ${path} with production metadata and known aliases`, async ({ page, request }) => {
     await page.goto(path)
     await expect(content(page, id)).toBeVisible()
     await page.reload()
@@ -135,7 +137,7 @@ for (const [width, height] of [
   [320, 568], [375, 812], [390, 844], [430, 932], [667, 375], [844, 390],
   [768, 1024], [1024, 768], [1280, 720], [1440, 900], [1920, 1080],
 ] as const) {
-  test(`workspace links and content fit ${width}×${height}`, async ({ page, hasTouch }) => {
+  returningPlayer(`workspace links and content fit ${width}×${height}`, async ({ page, hasTouch }) => {
     await page.setViewportSize({ width, height })
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto('/')

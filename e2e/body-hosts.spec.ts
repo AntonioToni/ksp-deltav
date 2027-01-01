@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Locator, type Page } from '@playwright/test'
+import { returningPlayerState } from './fixtures/returningPlayer'
 import { accessWorkingRecord as working } from './fixtures/workingRecords'
 import { setBreakdown } from './helpers/breakdownDisclosure'
 import { itineraryDirection, itineraryPanel } from './helpers/itinerary'
@@ -42,10 +43,10 @@ async function leaveReader(page: Page, host: string, source: Locator) {
 
 // Save real UI edits once per group. Each case restores its own browser
 // context and still performs all transient interactions on the live planner.
-function fromWorkingPlan(prepare: (page: Page) => Promise<void>) {
+function fromWorkingPlan(prepare: (page: Page) => Promise<void>, returningPlayer = false) {
   let saved: Awaited<ReturnType<BrowserContext['storageState']>> | undefined
   test.beforeAll(async ({ browser, baseURL }) => {
-    const page = await browser.newPage({ baseURL })
+    const page = await browser.newPage({ baseURL, storageState: returningPlayer ? returningPlayerState(baseURL) : undefined })
     try {
       await prepare(page)
       saved = await page.context().storageState({ indexedDB: true })
@@ -235,7 +236,7 @@ test.describe('Round trip to Duna', () => {
       .toEqual(['stock:mun:surface', 'stock:minmus:orbit'])
     await expect.poll(async () => (await working(page))?.draft.inputs.mission)
       .toMatchObject({ missionMode: 'round-trip', redundancy: 100, endId: 'stock:duna:surface' })
-  })
+  }, true)
 
   async function openMissionStops(page: Page, zoom = false) {
     await page.goto('/')

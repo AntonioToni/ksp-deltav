@@ -1,6 +1,6 @@
 import { confirmPackSwitch, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/returningPlayer'
 import { missionModeButton } from './helpers/missionMode'
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })

@@ -1,5 +1,5 @@
 import { openAbout, aboutEntry, openLegacyCommnet } from './helpers/about'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures/returningPlayer'
 
 for (const viewport of [
   { width: 320, height: 568 },

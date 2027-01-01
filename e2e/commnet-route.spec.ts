@@ -1,6 +1,7 @@
 import { confirmPackSwitch, managePlanetPacks } from './helpers/planetarySystem'
 import { openAbout, aboutEntry, legacyCommnetLink, openLegacyCommnet } from './helpers/about'
 import { expect, test, type Page } from '@playwright/test'
+import { test as returningPlayer } from './fixtures/returningPlayer'
 
 const canonical = 'https://ksp.antoniotoni.com/'
 const launcher = aboutEntry
@@ -32,7 +33,7 @@ async function expectCommnetSchema(page: Page) {
   })
 }
 
-test('opens the existing relay dialog on the same document, preserving mission and relay state through history', async ({ page }) => {
+returningPlayer('opens the existing relay dialog on the same document, preserving mission and relay state through history', async ({ page }) => {
   await page.goto('/')
   const originalTitle = await page.title()
   const originalSchema = await structuredData(page).allTextContents()
@@ -156,7 +157,7 @@ test('serves distinct initial HTML and preserves deployment indexing rules', asy
   } finally { await context.close() }
 })
 
-test('Back discards an array editor draft and preserves the committed array and tab', async ({ page }) => {
+returningPlayer('Back discards an array editor draft and preserves the committed array and tab', async ({ page }) => {
   await page.goto('/')
   await openLegacyCommnet(page)
   const planner = dialog(page)
@@ -243,7 +244,7 @@ test('preserves antenna assignments and range when swapping slots or reversing t
   await expect(range).toHaveText('38.73 Gm')
 })
 
-test('Back dismisses open selectors, custom antenna editors, and tooltips in the retained planner', async ({ page, hasTouch }) => {
+returningPlayer('Back dismisses open selectors, custom antenna editors, and tooltips in the retained planner', async ({ page, hasTouch }) => {
   await page.goto('/')
   await openLegacyCommnet(page)
   const planner = dialog(page)
@@ -285,7 +286,7 @@ test('Back dismisses open selectors, custom antenna editors, and tooltips in the
   }
 })
 
-test('Forward closes Link allowances before restoring the planner', async ({ page }) => {
+returningPlayer('Forward closes Link allowances before restoring the planner', async ({ page }) => {
   await page.goto('/')
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
   await managePlanetPacks(page)
@@ -309,7 +310,7 @@ test('Forward closes Link allowances before restoring the planner', async ({ pag
   await expect(page.getByRole('main', { name: 'Interactive Delta-V map' })).toBeVisible()
 })
 
-test('Forward closes the map view menu without changing the map view', async ({ page }) => {
+returningPlayer('Forward closes the map view menu without changing the map view', async ({ page }) => {
   await page.goto('/')
   await managePlanetPacks(page)
   const manager = page.getByRole('dialog', { name: 'Planet packs', exact: true })
@@ -331,7 +332,7 @@ test('Forward closes the map view menu without changing the map view', async ({ 
   await expect(menu).toBeHidden()
 })
 
-test('rapid repeated launch and close keep a single in-app history entry', async ({ page }) => {
+returningPlayer('rapid repeated launch and close keep a single in-app history entry', async ({ page }) => {
   await page.goto('/')
   const originalLength = await page.evaluate(() => history.length)
   for (let iteration = 0; iteration < 3; iteration++) {

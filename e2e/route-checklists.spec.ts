@@ -1,6 +1,7 @@
 import { gallery } from './fixtures/routeGallery'
 import { readFileSync } from 'node:fs'
 import { test, expect, type Page } from '@playwright/test'
+import { test as returningPlayer } from './fixtures/returningPlayer'
 import { readAttached } from './fixtures/attachedPlans'
 import { countCampaignWrites, openRouteReview, plannerRecords, revisedPlan, seedRouteChecklist } from './fixtures/routeChecklist'
 import { button, field } from './fixtures/timeline'
@@ -16,7 +17,7 @@ async function compare(p: Page, n: number) {
   await expect(existing(p, n)).toBeVisible()
 }
 
-test('attach from Mission, cancel a partial selection and publish the exact ten Duna tasks once',
+returningPlayer('attach from Mission, cancel a partial selection and publish the exact ten Duna tasks once',
   async ({ page, isMobile }) => {
     const capture = await gallery(page, isMobile)
     const data = await seedRouteChecklist(page)

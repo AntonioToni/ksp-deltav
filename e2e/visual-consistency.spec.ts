@@ -1,7 +1,7 @@
 import { expectSystem, switchBaseSystem } from './helpers/planetarySystem'
 import { openLegacyCommnet } from './helpers/about'
 import { setBreakdown } from './helpers/breakdownDisclosure'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures/returningPlayer'
 
 test('keeps concise maneuver source hints accessible with keyboard and touch', async ({ page, hasTouch }) => {
   await page.goto('./')

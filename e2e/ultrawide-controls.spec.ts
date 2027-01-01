@@ -1,7 +1,7 @@
 import { aboutEntry } from './helpers/about'
 import { confirmPackSwitch, managePlanetPacks, planetarySystem } from './helpers/planetarySystem'
 import { breakdownDisclosure, setBreakdown } from './helpers/breakdownDisclosure'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './fixtures/returningPlayer'
 import { missionModeButton } from './helpers/missionMode'
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })

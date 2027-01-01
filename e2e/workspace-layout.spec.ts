@@ -2,6 +2,7 @@ import { showNetworkView } from './helpers/networkWorkspace'
 import { itineraryDirection } from './helpers/itinerary'
 import { switchBaseSystem } from './helpers/planetarySystem'
 import { expect, test, type Page } from '@playwright/test'
+import { test as returningPlayer } from './fixtures/returningPlayer'
 import { accessWorkingRecord as working } from './fixtures/workingRecords'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -23,7 +24,7 @@ async function plannedMission(page: Page) {
   return record
 }
 
-test('desktop dock stays pinned while the map and results use the full width', async ({ page }) => {
+returningPlayer('desktop dock stays pinned while the map and results use the full width', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 })
   const before = await plannedMission(page)
   const camera = await map(page).elementHandle()
@@ -59,7 +60,7 @@ test('desktop dock stays pinned while the map and results use the full width', a
   await expect(button(page, 'Choose origin')).toContainText('Kerbin')
 })
 
-test('mobile results replace the dock and restore its previous state', async ({ page, hasTouch }) => {
+returningPlayer('mobile results replace the dock and restore its previous state', async ({ page, hasTouch }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const before = await plannedMission(page)
   await page.addStyleTag({ content: '#root > :first-child { padding-top: 20px; padding-bottom: 24px }' })

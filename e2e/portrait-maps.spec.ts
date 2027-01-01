@@ -1,5 +1,5 @@
 import { planetarySystem, switchBaseSystem, manageOption } from './helpers/planetarySystem'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures/returningPlayer'
 
 const routes = [
   { name: 'Stock', from: 'stock:kerbin:surface', to: 'stock:mun:surface', count: 50, budget: '5,120 m/s' },

@@ -1,6 +1,6 @@
 import { switchBaseSystem } from './helpers/planetarySystem'
 import { openAbout } from './helpers/about'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './fixtures/returningPlayer'
 import { atmosphereDialog, openAtmosphere } from './helpers/atmosphere'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })

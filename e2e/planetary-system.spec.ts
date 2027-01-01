@@ -1,11 +1,12 @@
 import { showNetworkView } from './helpers/networkWorkspace'
 import { expect, test } from '@playwright/test'
+import { test as returningPlayer } from './fixtures/returningPlayer'
 import { accessWorkingRecord as working } from './fixtures/workingRecords'
 import { confirmPackSwitch, configurations, expectSystem, manageOption, managePlanetPacks, planetarySystem, packSwitchConfirmation, quickSystem, switchBaseSystem } from './helpers/planetarySystem'
 import { openLegacyCommnet } from './helpers/about'
 import { selectDuringMenuTransition } from './helpers/stationaryMenu'
 
-test('switches the shared system from all five workspaces and preserves compatible Mission edits', async ({ page }) => {
+returningPlayer('switches the shared system from all five workspaces and preserves compatible Mission edits', async ({ page }) => {
   await page.goto('/')
   const nav = page.getByRole('navigation', { name: 'Workspaces' })
   const trigger = planetarySystem(page)
@@ -133,7 +134,7 @@ test('global menu and navigation selection are accessible without writes or unre
 })
 
 
-test('cancelling a destructive system switch leaves the persisted working revision intact', async ({ page }) => {
+returningPlayer('cancelling a destructive system switch leaves the persisted working revision intact', async ({ page }) => {
   await page.goto('/')
   const trigger = planetarySystem(page)
   const confirmation = packSwitchConfirmation(page)
@@ -161,7 +162,7 @@ test('cancelling a destructive system switch leaves the persisted working revisi
   expect(await working(page)).toEqual(before)
 })
 
-test('keeps focus on the same workspace across both navigation breakpoint transitions', async ({ page }) => {
+returningPlayer('keeps focus on the same workspace across both navigation breakpoint transitions', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
   const nav = page.getByRole('navigation', { name: 'Workspaces' })

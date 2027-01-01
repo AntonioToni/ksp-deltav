@@ -1,7 +1,7 @@
 import { confirmPackSwitch, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { openLegacyCommnet } from './helpers/about'
 import { readFile } from 'node:fs/promises'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/returningPlayer'
 import { exploreSignalAlignment, openSignalSimulation, selectCircularSignalReference } from './helpers/signalGeometry'
 
 const storageKey = 'ksp-deltav:relay-planner-mode'

@@ -5,7 +5,7 @@ import { fillCustomPowerMetres } from './helpers/customPower'
 import { openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
 import { exactPower } from './helpers/antennaArray'
 import { preferAdvancedRelayMode } from './helpers/relayMode'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './fixtures/returningPlayer'
 import { missionModeButton } from './helpers/missionMode'
 
 const planner = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })

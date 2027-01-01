@@ -3,6 +3,7 @@ import { showSignalsView } from './helpers/signalsWorkspace'
 import { confirmPackSwitch, expectSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { openLegacyCommnet } from './helpers/about'
 import { expect, test, type Page } from '@playwright/test'
+import { test as returningPlayer } from './fixtures/returningPlayer'
 import { readFile } from 'node:fs/promises'
 import { gunzipSync } from 'node:zlib'
 import { accessWorkingRecord as working } from './fixtures/workingRecords'
@@ -84,7 +85,7 @@ test('shares only selected inputs and exports exactly the same JSON as the curre
   await expect(dialog(page, 'Loaded in this tab only')).toHaveCount(0)
 })
 
-test('shares the saved revision independently, protects local edits and retains the link across refresh', async ({ page }) => {
+returningPlayer('shares the saved revision independently, protects local edits and retains the link across refresh', async ({ page }) => {
   await page.goto('./')
   await node(page, 'kerbin')
   await click(page, 'Plans')
@@ -136,9 +137,9 @@ test('shares the saved revision independently, protects local edits and retains 
   await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
 })
 
-test('loads a fresh shared mission after preview, handles changing fragments and preserves history', async ({ page, browser }) => {
+returningPlayer('loads a fresh shared mission after preview, handles changing fragments and preserves history', async ({ page, browser }) => {
   const { hash } = await missionLink(page)
-  const recipient = await browser.newPage()
+  const recipient = await browser.newPage({ storageState: { cookies: [], origins: [] } })
   try {
     await recipient.goto(new URL('/commnet?x=1' + hash, page.url()).href)
     await expect(button(recipient, 'Load plan')).toBeEnabled()
@@ -219,7 +220,7 @@ test('rejects a superseded acceptance and keeps the next link until the working 
   expect((await working(page))?.draft.inputs).toEqual(mission.inputs)
 })
 
-test('blocks a stale working replacement even without tab notifications', async ({ page }) => {
+returningPlayer('blocks a stale working replacement even without tab notifications', async ({ page }) => {
   const { hash } = await missionLink(page)
   await page.goto('./?preview' + hash)
   await expect(button(page, 'Load plan')).toBeEnabled()
@@ -232,7 +233,7 @@ test('blocks a stale working replacement even without tab notifications', async 
   expect(await working(page)).toEqual(other)
 })
 
-test('accepts custom files only after explicit installation and protects incompatible copies', async ({ page }) => {
+returningPlayer('accepts custom files only after explicit installation and protects incompatible copies', async ({ page }) => {
   const pack = JSON.parse(await readFile('docs/examples/custom-pack.json', 'utf8'))
   await page.goto('./')
   await managePlanetPacks(page)
@@ -339,7 +340,7 @@ test('allows export in memory-only mode and gives clipboard and storage recovery
   await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
 })
 
-test('holds the original record and fragment when the accepted transaction aborts', async ({ page }) => {
+returningPlayer('holds the original record and fragment when the accepted transaction aborts', async ({ page }) => {
   const { hash } = await missionLink(page)
   await click(page, 'Close')
   await click(page, 'Done')
@@ -408,7 +409,7 @@ test('drops late link generation and keeps compact actions usable across viewpor
   expect(await link(page)).toEqual(current)
 })
 
-test('previews ordered custom stops and long names with fallback icons and a reachable footer', async ({ page }) => {
+returningPlayer('previews ordered custom stops and long names with fallback icons and a reachable footer', async ({ page }) => {
   const pack = JSON.parse(await readFile('docs/examples/custom-pack.json', 'utf8'))
   const name = 'Haven'.repeat(15)
   pack.bodies[1].name = name
@@ -503,7 +504,7 @@ for (const [includeMission, includeNetwork, includeSignals, transport] of [
   })
 }
 
-test('revalidates a clean second tab without losing the shared preview', async ({ page, context }) => {
+returningPlayer('revalidates a clean second tab without losing the shared preview', async ({ page, context }) => {
   const { hash } = await missionLink(page)
   const recipient = await context.newPage()
   await recipient.goto('./' + hash)
@@ -521,7 +522,7 @@ test('revalidates a clean second tab without losing the shared preview', async (
   await expect(recipient.getByTestId('route-total')).toHaveText('5,120 m/s')
 })
 
-test('preserves local edits in a named copy and resumes the same file after a genuine conflict', async ({ page, context }) => {
+returningPlayer('preserves local edits in a named copy and resumes the same file after a genuine conflict', async ({ page, context }) => {
   const { plan } = await missionLink(page)
   await click(page, 'Close')
   await click(page, 'Done')

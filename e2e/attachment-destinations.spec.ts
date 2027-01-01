@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/returningPlayer'
+import { test as unseeded } from '@playwright/test'
 import type { Campaign } from '../src/campaign'
 import { attachmentFixture, readAttached, seedAttached } from './fixtures/attachedPlans'
 import { button } from './fixtures/timeline'
@@ -30,7 +31,7 @@ async function destination(page: Page, name: string, title: string, pack = 'stoc
   }, { name, title, pack })
 }
 
-test('Timeline defaults to the sole initialized route without initializing either communications workspace', async ({ page }) => {
+unseeded('Timeline defaults to the sole initialized route without initializing either communications workspace', async ({ page }) => {
   const data = await seedAttached(page)
   await page.evaluate(async () => {
     const { storage, plans } = window.AttachmentFixture

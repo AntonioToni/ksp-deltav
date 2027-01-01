@@ -1,7 +1,7 @@
 import { itineraryLeg } from './helpers/itinerary'
 import { confirmPackSwitch, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { setBreakdown } from './helpers/breakdownDisclosure'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/returningPlayer'
 import { missionModeButton } from './helpers/missionMode'
 import { expectPaintedPath, expectRouteAnimationDisabled } from './helpers/routePaint'
 

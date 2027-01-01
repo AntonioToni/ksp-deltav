@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { gzipSync } from 'node:zlib'
 import { chromium, expect } from '@playwright/test'
+import { returningPlayerState } from './fixtures/returningPlayer.ts'
 import { build } from 'vite'
 import { readAttached } from './fixtures/attachedPlans.ts'
 import { openRouteReview, revisedPlan, seedRouteChecklist } from './fixtures/routeChecklist.ts'
@@ -26,7 +27,7 @@ const frames = () => document.fonts.ready.then(() => new Promise(resolve =>
   requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
 
 async function fresh(baseURL, run, width = 1280, height = 720) {
-  const page = await browser.newPage({ baseURL, viewport: { width, height }, hasTouch: width < 900, serviceWorkers: 'block' })
+  const page = await browser.newPage({ baseURL, storageState: returningPlayerState(baseURL), viewport: { width, height }, hasTouch: width < 900, serviceWorkers: 'block' })
   page.on('pageerror', err => errors.push(err.message))
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
   await page.context().route('**/*', route => {

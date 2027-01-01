@@ -2,6 +2,7 @@ import { aboutEntry } from './helpers/about'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Browser, type Page } from '@playwright/test'
+import { test as returningPlayer } from './fixtures/returningPlayer'
 
 const site = 'https://ksp.antoniotoni.com/'
 const repository = 'https://github.com/AntonioToni/ksp-deltav'
@@ -214,7 +215,7 @@ test('keeps a readable, linked fallback when page scripts cannot run', async ({ 
 })
 
 for (const viewport of [{ width: 320, height: 568 }, { width: 667, height: 375 }, { width: 1920, height: 1080 }]) {
-  test(`replaces the fallback with the working no-scroll planner at ${viewport.width}×${viewport.height}`, async ({ page }) => {
+  returningPlayer(`replaces the fallback with the working no-scroll planner at ${viewport.width}×${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport)
     const errors: string[] = []
     const socialRequests: string[] = []

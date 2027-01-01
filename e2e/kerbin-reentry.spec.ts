@@ -1,6 +1,6 @@
 import { confirmPackSwitch, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/returningPlayer'
 import { stockPack } from '../src/data/stock'
 import { missionModeButton } from './helpers/missionMode'
 import { atmosphereDialog, chooseAtmosphericBody, chooseLandingMethod, landingInput, landingMethod, captureSwitch, setCustomLanding } from './helpers/atmosphere'

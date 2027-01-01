@@ -1,7 +1,7 @@
 import { expectSystem, switchBaseSystem, planetarySystem, quickSystem } from './helpers/planetarySystem'
 import { openAbout } from './helpers/about'
 import { breakdownDisclosure, restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/returningPlayer'
 import { missionMode, missionModeButton } from './helpers/missionMode'
 import { rssPack } from '../src/data/rss'
 import { expectedMission, expectItinerary, expectBudgetDetails, itineraryDirection, maneuverRows } from './helpers/itinerary'

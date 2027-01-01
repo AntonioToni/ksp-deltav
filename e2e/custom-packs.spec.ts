@@ -4,7 +4,7 @@ import { openAbout } from './helpers/about'
 import { accessWorkingRecord } from './fixtures/workingRecords'
 import { breakdownDisclosure, restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
 import { readFile } from 'node:fs/promises'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './fixtures/returningPlayer'
 import type { ManeuverKind, NodeKind, PlanetPack } from '../src/types/planner'
 import { missionModeButton } from './helpers/missionMode'
 

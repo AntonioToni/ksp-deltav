@@ -5,7 +5,7 @@ import { openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/ne
 import { preferAdvancedRelayMode } from './helpers/relayMode'
 import { chooseSignalAntennaOption, openSignalSimulation, selectCircularSignalReference } from './helpers/signalGeometry'
 import { readFile } from 'node:fs/promises'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './fixtures/returningPlayer'
 
 const kerbalism = 'Kerbalism + CommNet'
 const kerbalismRss = 'Kerbalism + RSS'

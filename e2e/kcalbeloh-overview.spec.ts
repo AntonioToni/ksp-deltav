@@ -1,5 +1,5 @@
 import { confirmPackSwitch, managePlanetPacks } from './helpers/planetarySystem'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/returningPlayer'
 import { opmKcalbelohPack, stockKcalbelohPack } from '../src/data/kcalbeloh'
 import { kcalbelohSystemViewId } from '../src/components/mapLayout'
 import { missionModeButton } from './helpers/missionMode'

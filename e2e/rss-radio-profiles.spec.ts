@@ -4,7 +4,7 @@ import { equivalentMetres, fillCustomPowerMetres } from './helpers/customPower'
 import { openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
 import { exactPower } from './helpers/antennaArray'
 import { openRelayHelpTopic, preferAdvancedRelayMode } from './helpers/relayMode'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './fixtures/returningPlayer'
 
 const rssRadio = 'RSS CommNet (without CBK)'
 const planner = (page: Page) => page.getByRole('dialog', { name: 'CommNet relay planner', exact: true })

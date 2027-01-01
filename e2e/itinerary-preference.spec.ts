@@ -1,7 +1,7 @@
 import { expectBudgetDetails } from './helpers/itinerary'
 import { switchBaseSystem } from './helpers/planetarySystem'
 import { restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/returningPlayer'
 import { missionModeButton } from './helpers/missionMode'
 import { setIdealCapture } from './helpers/atmosphere'
 import { expectPaintedPath } from './helpers/routePaint'

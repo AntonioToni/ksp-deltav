@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
-import { test, expect, type Locator, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from './fixtures/returningPlayer'
+import { test as unseeded } from '@playwright/test'
 import type { Campaign, LoadedCampaign } from '../src/campaign'
 import type { PlanSection } from '../src/planning/snapshots'
 import { attachmentFixture, readAttached, seedAttached } from './fixtures/attachedPlans'
@@ -204,7 +205,7 @@ test('Duna keeps one independent plan through three planners, replacement, backu
     expect(await writes()).toBe(6)
     expect(await working(page)).toEqual(updated)
 
-    const clean = await browser.newContext({ baseURL })
+    const clean = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } })
     try {
       const fresh = await clean.newPage()
       await fresh.goto('/timeline')
@@ -220,7 +221,7 @@ test('Duna keeps one independent plan through three planners, replacement, backu
     } finally { await clean.close() }
   })
 
-test('unchanged copies and cancelled reviews preserve the original token, focus and browser history', async ({ page }) => {
+unseeded('unchanged copies and cancelled reviews preserve the original token, focus and browser history', async ({ page }) => {
   const data = await seedAttached(page, { attached: 'mission' })
   const before = await readAttached(page, data.id)
   const draft = await working(page)
@@ -250,7 +251,7 @@ test('unchanged copies and cancelled reviews preserve the original token, focus 
   expect(await working(page)).toEqual(draft)
 })
 
-test('incompatible shared radio needs both communications sections or another source', async ({ page }) => {
+unseeded('incompatible shared radio needs both communications sections or another source', async ({ page }) => {
   const data = await seedAttached(page, { attached: 'relay' })
   const before = await readAttached(page, data.id)
   const draft = await working(page)
@@ -442,7 +443,7 @@ test('missing campaigns require an explicit trip to Timeline and unreadable dest
     .toEqual({ status: 'ok', value: damaged })
 })
 
-test('Timeline requires explicit sections, returns to the selected mission and preserves an unfinished edit', async ({ page }) => {
+unseeded('Timeline requires explicit sections, returns to the selected mission and preserves an unfinished edit', async ({ page }) => {
   const data = await seedAttached(page)
   const before = await readAttached(page, data.id)
   const draft = await working(page)

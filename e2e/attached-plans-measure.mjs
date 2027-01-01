@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { gzipSync } from 'node:zlib'
 import { chromium } from '@playwright/test'
+import { returningPlayerState } from './fixtures/returningPlayer.ts'
 import { seedAttached } from './fixtures/attachedPlans.ts'
 import { button, field } from './fixtures/timeline.ts'
 
@@ -16,7 +17,7 @@ const errors = []
 const log = record => console.log(JSON.stringify(record))
 
 async function fresh(baseURL) {
-  const context = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' })
+  const context = await browser.newContext({ baseURL, storageState: returningPlayerState(baseURL), viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' })
   context.setDefaultTimeout(10000)
   context.on('weberror', err => errors.push(err.error().message))
   await context.route('**/*', route => {

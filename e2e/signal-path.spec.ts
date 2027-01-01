@@ -1,6 +1,6 @@
 import { openLegacyCommnet } from './helpers/about'
 import { fillCustomPowerMetres, fillCustomRateBytes } from './helpers/customPower'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/returningPlayer'
 import { openSignalSimulation } from './helpers/signalGeometry'
 import { selectDuringMenuTransition } from './helpers/stationaryMenu'
 import { expectMetricBesideHeading } from './helpers/envelopeHeading'
