@@ -613,6 +613,10 @@ test('tb · short viewport shows the shortcut before scrolling through the art',
     await page.keyboard.press('ArrowRight')
     await image(page)
     await expect(box.locator('.tip')).toBeInViewport({ratio:1})
+    // A geometrically visible hint can still be painted over by the artwork
+    // when the caption flex item shrinks below its text height.
+    await expect.poll(() => box.evaluate(el => el.querySelector('.tip').getBoundingClientRect().bottom
+      <= el.querySelector('figure').getBoundingClientRect().top)).toBe(true)
     await box.locator('.reading').evaluate(el => { el.scrollTop = el.scrollHeight })
     await expect.poll(() => box.evaluate(el => el.querySelector('figure').getBoundingClientRect().bottom
       <= el.querySelector('.tour-bottom').getBoundingClientRect().top)).toBe(true)

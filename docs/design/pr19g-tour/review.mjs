@@ -648,6 +648,11 @@ async function verifyCalendar({ page, phone, device, press, verify }) {
   for (const mode of ['mouse','touch','keyboard','hybrid']) {
     await select('input',mode)
     await expect(hint).toHaveText(phone ? phoneTips[mode] : calendarHints[mode].overview)
+    assert(await panel.evaluate(el => {
+      const text = el.querySelector('.tip').getBoundingClientRect()
+      const picture = el.querySelector('figure').getBoundingClientRect()
+      return text.bottom <= picture.top || text.top >= picture.bottom
+    }))
     await press('#news')
     await verify(...rows, (mode === 'touch' ? 'phone-' : 'desktop-')+'update-4')
     await expect(panel.locator('dd').last()).toHaveText(actionRow[mode][1])

@@ -205,10 +205,6 @@
   .tour.calendar dl > div {--art:184px}
   .tour.calendar.changes .caption {margin:8px 0 14px}
 }
-@media (min-width:600px) and (max-height:545px) {
-  .tour.calendar:not(.changes) .reading {min-height:0}
-  .tour.calendar .caption {margin-top:12px}
-}
 @media (max-width:599px) {
   .tour.calendar .tip {font-size:.875rem}
   .tour.calendar .caption {margin-top:14px}
@@ -217,13 +213,13 @@
 }
 /* Avoid a picture ending exactly at the fold, hiding all evidence of the tip. */
 @media (max-width:599px) and (max-height:660px) {
-  .tour.calendar:not(.changes) .reading {display:flex; flex-direction:column}
+  .tour.calendar:not(.changes) .reading {display:flex; flex-direction:column; min-height:0}
   .tour.calendar:not(.changes) figure {flex:none; max-width: min(100%, 300px)}
-  .tour.calendar:not(.changes) .caption {order:-1; margin:4px 0 12px}
+  .tour.calendar:not(.changes) .caption {flex:none; order:-1; margin:4px 0 12px}
 }
 @media (min-width:600px) and (max-height:545px) {
-  .tour.calendar:not(.changes) .reading {display:flex; flex-direction:column}
+  .tour.calendar:not(.changes) .reading {display:flex; flex-direction:column; min-height:0}
   .tour.calendar:not(.changes) figure {flex:none}
-  .tour.calendar:not(.changes) .caption {order:-1; margin:4px 0 12px}
+  .tour.calendar:not(.changes) .caption {flex:none; order:-1; margin:4px 0 12px}
 }
 .tour.calendar dl img {max-height:calc(100% - 8px); object-position:left}
