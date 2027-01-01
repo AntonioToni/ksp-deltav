@@ -1,5 +1,228 @@
 # PR 19G · Welcome to Mission Control
 
+**Choose six screens on both phone and desktop.** Give Network & Deployment and Signals a screen each. A triangle of three satellites answers “How often do I release one?” The next picture answers “Will this direct link reach Kerbin?” Separate pictures help distinguish planned satellites from a working link. Keep the saved time and its read-only estimate beside the event on one Timeline screen. Static frames avoided the desktop stutter seen under tracing.
+
+**Approve the six-screen sequence, arrow cues and static opening for 19H?** The trade-off is a busy fifth picture. Seven makes the distinction between choosing a time and inspecting a saved start clearer. It repeats the same strength and adds 16 words and a tap. Five makes the best compact reference once you know which tool does what.
+
+[Compare pictures](#same-trip-different-lengths) · [Run the study](#try-it-locally) · [Review in four minutes](#review-in-four-minutes) · [First presentation](pr19g-tour/startup.md) · [Measurements](#matched-measurements) · [Local results](#refinement-verification) · [Original A/B/C study](#original-exploration)
+
+## Six screens for one trip
+
+| Headline | Sentence |
+| --- | --- |
+| Welcome to KSP Mission Planner | Plan a trip to Duna, stay connected and track each maneuver. |
+| Plan your route | Add a Mun stop, check your delta-v total and open Maneuvers for the breakdown. |
+| Plan a relay network | Choose a Duna constellation and see the time between satellite releases. |
+| Check the link home | Use Signals to test a direct connection from Duna to Kerbin. |
+| Schedule and check releases | Copy a plan to Timeline, schedule releases and inspect attached Signals at a saved time. |
+| Start planning | Explore worlds in Bodies, switch systems in the header or save and share with Plans. |
+
+The small header reads **v2.0.0 — Mission Control**. The first image already contains the full path with **From Kerbin**, **Via Mun**, **To Duna**. Use the static opening by default. In the comparison mode a 560 ms trace follows the real out-and-back Mun connection once. Use **Show me around**, four **Next** actions and **Start planning**. The last button closes the tour in place. The optional **What’s new** view never adds a step.
+
+## Same trip, different lengths
+
+Compare Original with Refined 5 first. Then compare 5, 6 and 7 by subject. Each link opens a full desktop or phone frame. Identical pictures are linked once using the six-screen capture. The launcher and viewer show the actual progress marks for each length.
+
+| Topic | Original | Refined 5 | Refined 6 | Refined 7 |
+| --- | --- | --- | --- | --- |
+| Welcome | [Desktop](https://github.com/AntonioToni/ksp-deltav/blob/054cc059d5f3240c7eb2ed8ea46771c6bdae90be/docs/assets/pr19g/desktop-c-1.webp) · [Phone](https://github.com/AntonioToni/ksp-deltav/blob/054cc059d5f3240c7eb2ed8ea46771c6bdae90be/docs/assets/pr19g/phone-c-1.webp) | Same picture as 6 | [Desktop](https://github.com/AntonioToni/ksp-deltav/blob/a09ac91e022b2f816bfc4078b58fa89dc5d6ef65/docs/assets/pr19g/refined/desktop-welcome.webp) · [Phone](https://github.com/AntonioToni/ksp-deltav/blob/a09ac91e022b2f816bfc4078b58fa89dc5d6ef65/docs/assets/pr19g/refined/phone-welcome.webp) | Same picture as 6 |
+| Route | [Desktop](https://github.com/AntonioToni/ksp-deltav/blob/054cc059d5f3240c7eb2ed8ea46771c6bdae90be/docs/assets/pr19g/desktop-c-2.webp) · [Phone](https://github.com/AntonioToni/ksp-deltav/blob/054cc059d5f3240c7eb2ed8ea46771c6bdae90be/docs/assets/pr19g/phone-c-2.webp) | Same picture as 6 | [Desktop](https://github.com/AntonioToni/ksp-deltav/blob/a09ac91e022b2f816bfc4078b58fa89dc5d6ef65/docs/assets/pr19g/refined/desktop-route.webp) · [Phone](https://github.com/AntonioToni/ksp-deltav/blob/a09ac91e022b2f816bfc4078b58fa89dc5d6ef65/docs/assets/pr19g/refined/phone-route.webp) | Same picture as 6 |
+| Communications together | [Desktop](https://github.com/AntonioToni/ksp-deltav/blob/054cc059d5f3240c7eb2ed8ea46771c6bdae90be/docs/assets/pr19g/desktop-h-3.webp) · [Phone](https://github.com/AntonioToni/ksp-deltav/blob/054cc059d5f3240c7eb2ed8ea46771c6bdae90be/docs/assets/pr19g/phone-h-3.webp) | [Desktop](https://github.com/AntonioToni/ksp-deltav/blob/a09ac91e022b2f816bfc4078b58fa89dc5d6ef65/docs/assets/pr19g/refined/desktop-comms.webp) · [Phone](https://github.com/AntonioToni/ksp-deltav/blob/a09ac91e022b2f816bfc4078b58fa89dc5d6ef65/docs/assets/pr19g/refined/phone-comms.webp) | See next two rows | See next two rows |
+| Network | Combined | Combined | [Desktop](https://github.com/AntonioToni/ksp-deltav/blob/a09ac91e022b2f816bfc4078b58fa89dc5d6ef65/docs/assets/pr19g/refined/desktop-network.webp) · [Phone](https://github.com/AntonioToni/ksp-deltav/blob/a09ac91e022b2f816bfc4078b58fa89dc5d6ef65/docs/assets/pr19g/refined/phone-network.webp) | Same picture as 6 |
+| Signals | Combined | Combined | [Desktop](https://github.com/AntonioToni/ksp-deltav/blob/a09ac91e022b2f816bfc4078b58fa89dc5d6ef65/docs/assets/pr19g/refined/desktop-signals.webp) · [Phone](https://github.com/AntonioToni/ksp-deltav/blob/a09ac91e022b2f816bfc4078b58fa89dc5d6ef65/docs/assets/pr19g/refined/phone-signals.webp) | Same picture as 6 |
+| Timeline together | [Desktop](https://github.com/AntonioToni/ksp-deltav/blob/054cc059d5f3240c7eb2ed8ea46771c6bdae90be/docs/assets/pr19g/desktop-h-4.webp) · [Phone](https://github.com/AntonioToni/ksp-deltav/blob/054cc059d5f3240c7eb2ed8ea46771c6bdae90be/docs/assets/pr19g/phone-h-4.webp) | Same picture as 6 | [Desktop](https://github.com/AntonioToni/ksp-deltav/blob/a09ac91e022b2f816bfc4078b58fa89dc5d6ef65/docs/assets/pr19g/refined/desktop-timeline.webp) · [Phone](https://github.com/AntonioToni/ksp-deltav/blob/a09ac91e022b2f816bfc4078b58fa89dc5d6ef65/docs/assets/pr19g/refined/phone-timeline.webp) | See next two rows |
+| Schedule | Combined | Combined | Combined | [Desktop](https://github.com/AntonioToni/ksp-deltav/blob/a09ac91e022b2f816bfc4078b58fa89dc5d6ef65/docs/assets/pr19g/refined/desktop-schedule.webp) · [Phone](https://github.com/AntonioToni/ksp-deltav/blob/a09ac91e022b2f816bfc4078b58fa89dc5d6ef65/docs/assets/pr19g/refined/phone-schedule.webp) |
+| Inspect | Combined | Combined | Combined | [Desktop](https://github.com/AntonioToni/ksp-deltav/blob/a09ac91e022b2f816bfc4078b58fa89dc5d6ef65/docs/assets/pr19g/refined/desktop-inspect.webp) · [Phone](https://github.com/AntonioToni/ksp-deltav/blob/a09ac91e022b2f816bfc4078b58fa89dc5d6ef65/docs/assets/pr19g/refined/phone-inspect.webp) |
+| Finish | [Desktop](https://github.com/AntonioToni/ksp-deltav/blob/054cc059d5f3240c7eb2ed8ea46771c6bdae90be/docs/assets/pr19g/desktop-b-5.webp) · [Phone](https://github.com/AntonioToni/ksp-deltav/blob/054cc059d5f3240c7eb2ed8ea46771c6bdae90be/docs/assets/pr19g/phone-b-5.webp) | Same picture as 6 | [Desktop](https://github.com/AntonioToni/ksp-deltav/blob/a09ac91e022b2f816bfc4078b58fa89dc5d6ef65/docs/assets/pr19g/refined/desktop-finish.webp) · [Phone](https://github.com/AntonioToni/ksp-deltav/blob/a09ac91e022b2f816bfc4078b58fa89dc5d6ef65/docs/assets/pr19g/refined/phone-finish.webp) | Same picture as 6 |
+| What’s new | [Desktop](https://github.com/AntonioToni/ksp-deltav/blob/054cc059d5f3240c7eb2ed8ea46771c6bdae90be/docs/assets/pr19g/desktop-news.webp) · [Phone](https://github.com/AntonioToni/ksp-deltav/blob/054cc059d5f3240c7eb2ed8ea46771c6bdae90be/docs/assets/pr19g/phone-news.webp) | Same picture as 6 | [Desktop](https://github.com/AntonioToni/ksp-deltav/blob/a09ac91e022b2f816bfc4078b58fa89dc5d6ef65/docs/assets/pr19g/refined/desktop-news.webp) · [Phone](https://github.com/AntonioToni/ksp-deltav/blob/a09ac91e022b2f816bfc4078b58fa89dc5d6ef65/docs/assets/pr19g/refined/phone-news.webp) | Same picture as 6 |
+
+[320 × 568](https://github.com/AntonioToni/ksp-deltav/blob/a09ac91e022b2f816bfc4078b58fa89dc5d6ef65/docs/assets/pr19g/refined/320-schedule.webp) · [667 × 375](https://github.com/AntonioToni/ksp-deltav/blob/a09ac91e022b2f816bfc4078b58fa89dc5d6ef65/docs/assets/pr19g/refined/667-signals.webp) · [430 × 932](https://github.com/AntonioToni/ksp-deltav/blob/a09ac91e022b2f816bfc4078b58fa89dc5d6ef65/docs/assets/pr19g/refined/430-network.webp) · [1280 × 720](https://github.com/AntonioToni/ksp-deltav/blob/a09ac91e022b2f816bfc4078b58fa89dc5d6ef65/docs/assets/pr19g/refined/1280-timeline.webp) · [Full gallery](https://github.com/AntonioToni/ksp-deltav/tree/a09ac91e022b2f816bfc4078b58fa89dc5d6ef65/docs/assets/pr19g/refined)
+
+| Version | Screens / taps through finish | Headline + body words | Added illustration words, desktop / phone | Estimated reading | WebP kB, desktop / phone | What the tap buys and what it costs |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Original hybrid | 5 / 5 | 16 + 69 | 11 / 8 | 20–26 s | 226 / 148 | Familiar map context, uneven source sharpness. The extra branches, golden outlines and competing diagrams obscure the stop and next action. Static. |
+| Refined 5 | 5 / 5 | 16 + 67 | 13 / 13 | 20–25 s | 234 / 187 | Cleaner route, budget and timestamp for no extra tap. The two small diagrams still share one phone navigation state. Maintain one communications montage. |
+| **Refined 6** | **6 / 6** | **22 + 77** | **9 / 12** | **24–30 s** | **274 / 227** | Dedicated workspace landmarks, larger labels and separate results for about 40 kB more per layout. Maintain two communications images per layout. Timeline still compresses several decisions. |
+| Refined 7 | 7 / 7 | 26 + 89 | 6 / 9 | 28–35 s | 329 / 277 | Enough space for selected releases and the full read-only caveat. The repeated event and identical strength take a second Timeline frame and about 50–55 kB more. |
+
+Count whitespace tokens, including the ampersand. Added words count only text composed over illustrations, including world labels, excluding source pixels, arrows, controls and replay hints. At 200–250 words/minute, the reading column covers headlines and body only. It excludes inspecting the pictures and operating controls. No participant timings, preferences or comprehension results. All refinements use the same motion and art direction. Skip or open What’s new in one tap. Replay takes two actions from the wide header, three through More options below 1536 px.
+
+**Picture-only review.** With captions hidden I could identify Mission, the highlighted Duna destination, the 10% reserve, 4,345 m/s total, Maneuvers, the release interval, the link direction, the dated row, the inspection result, Bodies and Plans. Earlier art read “Duna first” and depended on movement to disambiguate the Mun visit. Directional place labels now carry that information. In five the smaller result cards read well, but only Signals has the active phone landmark. In six both landmarks and corresponding results get full-width crops. **Separate copy** and **Add 3 releases** distinguish two commitments. The picture alone cannot explain every prerequisite. A viewer could still mistake Add 3 releases for a live button or assume Signals is always attached. Test those two interpretations with players.
+
+**Why stop at six.** Planned path evaluation and saved-time inspection answer different questions. Seven shows the review rows and the inspector’s “A release does not add a relay” explanation. Six already puts the matching timestamp beside Attached Signals and Read-only, so the seventh frame offers depth rather than a new tool. Splitting Bodies from Plans would extend the ending without resolving the busy Timeline picture. Keep those landmarks together. The seven-frame variant stays useful for testing comprehension of this distinction.
+
+**Cue comparison.** Try Gold outline, Numbered pair and Arrow in the launcher with captions hidden. On the Network diagram, two outlines look like two focus targets. On Signals the numbers compete with progress and on Timeline they compete with the satellite count. The arrow sits in the gutter, directing the eye from setup to outcome. A paired teaching image is a single passive figure. It has no buttons, hand cursor or tap action. The solid live primary action stays in the footer.
+
+**What’s new.** The three rows pair the actual workspace labels, a release and a body search result with the following text.
+
+| Heading | Line |
+| --- | --- |
+| Redesigned workspaces | Find Relays tools in Network & Deployment and Signals. Your CommNet bookmark still works. |
+| Mission Timeline | Keep an independent plan copy and schedule releases for each mission. |
+| Body Library | Search Bodies for a planet or moon and check its orbit. |
+
+The historical [v1.3.0 comparison](#why-these-changes) still applies. Deployment and Signals existed under Relays. The workspace links, mission copies and Body Library change where to look. Compact navigation says Network. The legacy CommNet bookmark and About links remain available. No verified user-facing v2 release-notes destination was present in the checkout. Add an optional link below row three only once such a destination exists.
+
+## Try it locally
+
+Use Node 24 and a disposable browser profile. From the repository root, install once if needed and run the [isolated server](pr19g-tour/serve.mjs). No sample opens in a player plan.
+
+~~~sh
+npm ci
+VITE_DEPLOY_TARGET=cloudflare npm run build
+p=docs/design/pr19g-tour
+node "$p/serve.mjs" dist
+~~~
+
+Open `http://127.0.0.1:4219/study`. The form defaults to Refined 6. Choose Original for the hybrid control or A/B/C for the historical designs. **First visit** and **Returning from v1.3.0** reset only the test marker. Choose **Ordinary launch** to keep it. The launcher also offers replay, denial, suppression, deferral, route, cues, captions and motion. The long changes list applies only to original designs. Back from the planner returns to the launcher. Use the launcher for actual keyboard, touch, scroll, dismissal and local browser history.
+
+The [offline builder](pr19g-tour/review.mjs) uses fixed assets and the existing [portable HTML encoder](pr18c-prototype/build-images.mjs). The generated file is outside Git. Open it in a browser with JavaScript enabled. Use **Options** on a phone. Compare holds the topic across combined and split steps. Switch layouts, inspect **1:1 art**, turn captions or motion off and use **Replay tour**. The viewer simulates the tour controls and embeds both layouts for convenience. It does not mount a planner, exercise startup or manage browser history.
+
+### Review in four minutes
+
+1. **0:00–1:00** Compare Original and Refined 5 at Welcome and Route. Turn captions off. Point to the origin, the stop, where to change Duna, the total and the breakdown. Replay with Motion off and on. The first frame should stand on its own.
+2. **1:00–2:00** Compare 5 and 6 on a phone. Find the constellation and release interval, then say which endpoint transmits and how many relays the direct link uses. The answers are Duna and zero.
+3. **2:00–3:00** Compare 6 and 7. Point to the separate save and scheduling actions. Find the saved time and identify the plan the estimate uses. Check whether splitting the event gives enough extra information to justify another tap.
+4. **3:00–4:00** Try the returning-player path. Open What’s new from the last screen, go Back, locate Bodies and Plans and finish. Replay What’s new alone from More options → About. Return to the same caller and relaunch normally. Record any missed landmarks separately from timing data.
+
+## Boundaries for 19H
+
+**Approved rules.** The same complete tour starts on slide 1 for both new and returning v1.3.0 players on their first eligible v2 visit. No inspection of saves, installation age, cookies or legacy preferences. No automatic changes dialog, telemetry or practice task. Immediate Skip, Close, Escape and Back. Manual replay remains independent.
+
+**Proposed implementation.** Keep the [decision table and owner boundaries](pr19g-tour/startup.md). One document owner watches the original launch above the keyed planner. Defer non-root intent, incoming links, recovery, storage warnings, migration, replacement, menus, hidden tabs or early interaction to a future ordinary launch. A failed or deferred mount consumes nothing. Record one deployment-aware v2 marker after visible presentation. No new preference per patch. Recheck under Web Locks where available. Session fallback cannot promise suppression across profiles or after storage loss. Simultaneous unlocked tabs can both present. Do not poll.
+
+Keep just the selected illustrations and lazy dialog in 19H. Suppressed visits need neither. Replace the disposable DOM observer with explicit lifecycle signals. Keep one modal and one history owner, close About first and restore the surviving invoker. Remove the automatic entry independently for rollback, then remove manual entries before deleting lazy assets. A dormant marker is harmless. No plan, URL, database or backup changes. This draft contains **no** production integration.
+
+## Matched measurements
+
+### What is real
+
+[Source capture](pr19g-tour/frames.mjs) uses a fresh synthetic Stock career on a separate local production origin. Red Horizon → Duna Expedition has Kerbin low orbit → Mun low orbit → Duna low orbit. One way is 3,950 m/s plus 395 m/s reserve. The total is in the budget area. Maneuvers shows the itinerary. The illustration uses a separate copy with all three sections. Scheduling requires an attached deployment, and inspection requires an independently authored, compatible dated Signals section and a scheduled event.
+
+- Three satellites at 426.667 km around Duna, lower 2/3 carrier. The release-review card gives **1 h 22 min 3.046 s**, the higher precision presentation of the same interval rounded to seconds in Deployment. The first release is **Y1 D426 05:50:00.5** (UT 9201000.5). No schedule is derived from the route.
+- The [19E fixture](PR19E_EVENT_TIME_SIGNALS.md) uses Duna RA-100 → Kerbin DSN 3, zero relays, **98.65%** at 10.861 Gm. Here the planning view and inspection use the same moment deliberately. There is no strength change, inferred relay, forced chain, live connection or automatic copy.
+- The image sequence compresses review. The harness actually captures the three sections from Mission, then shows the equivalent Deployment entry to explain the release prerequisite. Selecting a campaign and mission, reviewing sections, confirming a copy and choosing the release anchor remain user actions. See [19B](PR19B_TIMELINE_PLANS.md), [19C](PR19C_ROUTE_CHECKLISTS.md), [19D](PR19D_DEPLOYMENT_RELEASES.md) and [19F](PR19F_CROSS_WORKSPACE_INTEGRATION.md).
+- [Recomposition](pr19g-tour/illustrate.mjs) uses 3× source pixels at the original 1440 × 900 and 390 × 844 CSS sizes. The opening hides unrelated SVG branches only for capture. The trace follows the visible edges in route order. All controls, readings and names are local captures. Compact panels are also used as desktop close-ups. The 2× WebPs use quality 0.89, local Roboto and repository Stock portraits. No full desktop frame shrunk for phone. KSP Wiki contributors and Feinbube’s Delta-V Planner are credited under [Stock sources](../ARTWORK.md#stock-sources). Individual reuse terms remain unconfirmed. Verify rights before release.
+- Recheck crop rectangles, route coordinates, tab names and the three results after shell, pack, artwork or calculation changes. The compiler checks crop bounds. A human must still catch stale text and cropped separators. No numerical results are reconstructed by the slideshow.
+
+### Loading and space
+
+[Measure](pr19g-tour/measure.mjs) ran sequentially against one launch build on local Linux Chromium 154 at DPR 2, four CPU quota and 16 GiB, with normal tracing. The same browser, data, density, origin and script served all four variants. Units below are encoded body bytes and Chromium transfer bytes on first visit. The optional column is outside the tour. RGBA is the sum of width × height × four, an upper estimate for retaining every decoded picture once, excluding compositor copies. Only the current slide is requested. The independent viewer embeds both device sets.
+
+| View | Encoded bytes in slide order | Total / transfer B | Requests | RGBA MiB | Optional B / requests / MiB |
+| --- | --- | --- | --- | --- | --- |
+| Desktop Original | 52422, 40148, 50594, 57972, 24546 | 225,682 / 227,182 | 5 | 23.19 | 12,032 / 1 / 1.49 |
+| Desktop 5 | 48392, 50638, 41694, 59528, 33906 | 234,158 / 235,658 | 5 | 24.05 | 18,358 / 3 / 1.06 |
+| Desktop 6 | 48392, 50638, 41564, 39484, 59528, 33906 | 273,512 / 275,312 | 6 | 28.86 | 18,358 / 3 / 1.06 |
+| Desktop 7 | 48392, 50638, 41564, 39484, 59794, 55228, 33906 | 329,006 / 331,106 | 7 | 33.67 | 18,358 / 3 / 1.06 |
+| Phone Original | 23796, 29238, 36842, 39494, 18548 | 147,918 / 149,418 | 5 | 11.12 | 8,322 / 1 / 0.61 |
+| Phone 5 | 29732, 41270, 35886, 48460, 31602 | 186,950 / 188,450 | 5 | 13.1 | 10,462 / 3 / 0.52 |
+| Phone 6 | 29732, 41270, 40948, 35478, 48460, 31602 | 227,490 / 229,290 | 6 | 15.72 | 10,462 / 3 / 0.52 |
+| Phone 7 | 29732, 41270, 40948, 35478, 53112, 44960, 31602 | 277,102 / 279,202 | 7 | 18.34 | 10,462 / 3 / 0.52 |
+
+The original five match **225,682 / 147,918 B** before and after the harness changes. Comparing equal lengths isolates the new art cost (+8,476 / +39,032 B). Splitting communications adds another 39,354 / 40,540 B. Splitting Timeline adds 55,494 / 49,612 B. Budget first paint for the first image only. A stalled request never blocks Skip. The isolated adapter itself loads a 5,805 B bootstrap and 8,298 B CSS. Its 9,847 B lazy dialog includes study alternatives. Across 24 suppressed reloads there were zero dialog module or illustration requests. Only the isolated harness pays these costs.
+
+| View | Art % | Top px | To headline px | Below text px | Max drift px | Later shifts |
+| --- | --- | --- | --- | --- | --- | --- |
+| Desktop Original | 74.7 | 0 | 20 | 18 | 0 | 0 |
+| Desktop 5 | 68.5 | 0 | 20 | 66.9 | 0 | 0 |
+| Desktop 6 | 68.5 | 0 | 20 | 66.9 | 0 | 0 |
+| Desktop 7 | 68.5 | 0 | 20 | 66.9 | 0 | 0 |
+| Phone Original | 59.1 | 0 | 18 | 156.9 | 0 | 0 |
+| Phone 5 | 69.7 | 0 | 22 | 69.5 | 0 | 0 |
+| Phone 6 | 69.7 | 0 | 22 | 69.5 | 0 | 0 |
+| Phone 7 | 69.7 | 0 | 22 | 69.5 | 0 | 0 |
+
+Median fitted image area as a percentage of the reading panel and median CSS gaps over one complete sequence. Art area includes diagram space, labels and crop backgrounds. It does not measure comprehension. Top is measured below the release header. At 390 × 844 the 362 px wide image grows from about 451 to 531 px tall. The extra space goes to network geometry, path results and a separate timestamp. Median slack after the caption falls by 87.4 px. Desktop retains a slightly taller image but sacrifices some proportional area for a stable footer and the replay hint. Primary top at 1440 × 900 stays around 730 px instead of moving from 699 to 714 px. Phone top stays at 790 px. Drift measures button movement between the first control frame and decode. Later shifts count tour-attributed layout-shift entries in the sampled windows, including recent input. Page CLS is a different metric.
+
+### Readiness and motion
+
+Milliseconds, median / nearest-rank p95. Three new contexts per row. Each visits What’s new once, then replays twice via About (six warm opens). First steps pool 12, 15 or 18 forward actions for 5, 6 or 7 respectively. Warm steps pool 24, 30 or 36. Nav starts at document navigation. Cold begins when the Mission controls appear. Later actions start at click dispatch and include the About exit when applicable. Controls measure the first animation frame with buttons present. Art measures the frame after successful decode, a visibility proxy. Neither measures perception. With three opens p95 is the slowest sample.
+
+| View | Nav → controls | Cold controls | Cold art | First steps, art | Replay controls | Replay art | Warm steps, controls | Warm steps, art |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Desktop Original | 751.2 / 803.7 | 29.4 / 34.5 | 102.4 / 105 | 72.3 / 170.9 | 241.4 / 276.2 | 247.7 / 346.8 | 11 / 11.9 | 11.8 / 80 |
+| Desktop 5 | 718.3 / 775.2 | 31.8 / 35.2 | 59.7 / 128.6 | 74.6 / 155.2 | 240.9 / 256.9 | 256 / 329.1 | 11 / 22.3 | 12.5 / 119.3 |
+| Desktop 6 | 750.1 / 767 | 32.6 / 33.9 | 106.3 / 167.7 | 68.1 / 118.4 | 242.1 / 274.1 | 259.7 / 325.4 | 10.8 / 12.6 | 59.6 / 87 |
+| Desktop 7 | 747.5 / 778.2 | 34.1 / 35.3 | 111.2 / 127.4 | 66.6 / 146 | 244 / 250.6 | 290.2 / 326.5 | 11.4 / 13.4 | 58.9 / 121.2 |
+| Phone Original | 833.8 / 855.7 | 79.3 / 80.1 | 106.8 / 121.3 | 47.6 / 60.6 | 233.3 / 261.2 | 257.9 / 275.7 | 26.8 / 28.7 | 38.1 / 52.2 |
+| Phone 5 | 785.9 / 824.2 | 78 / 106.8 | 105.2 / 129.4 | 45.9 / 60 | 244.4 / 245.4 | 268.2 / 281.4 | 26.6 / 28 | 33.5 / 51.2 |
+| Phone 6 | 792.9 / 814.2 | 91.2 / 104.1 | 120.2 / 141.8 | 47.6 / 54.9 | 244.6 / 250.6 | 260.1 / 276.6 | 26.7 / 28.6 | 31.6 / 70.9 |
+| Phone 7 | 837.1 / 840.5 | 76.6 / 79.5 | 106.6 / 106.6 | 43.8 / 91.1 | 244.4 / 264 | 272.9 / 297.1 | 27.2 / 35.1 | 33.8 / 73.1 |
+
+Animation-frame gaps in ms, median / p95, then gaps above 25 ms / total samples. Opening windows run about 560 ms after decode. Step windows run about 180 ms from the transition. Original uses identical windows without effects. The normal replay precedes the reduced-motion replay in every context. Gaps include tracing and concurrent layout and image work. The sample order, small counts and cloud scheduling limit attribution.
+
+| View | First open | First steps | Replay | Reduced replay | Next | Reduced Next |
+| --- | --- | --- | --- | --- | --- | --- |
+| Desktop Original | 16.7 / 16.8 (3/98) | 16.7 / 66.6 (23/77) | 16.7 / 16.8 (3/94) | 16.7 / 50 (5/89) | 16.7 / 50 (15/100) | 16.7 / 50 (18/91) |
+| Desktop 5 | 50 / 66.7 (32/33) | 50 / 83.3 (46/49) | 50 / 100 (30/32) | 16.7 / 49.9 (5/92) | 50 / 66.7 (46/47) | 16.7 / 66.6 (18/83) |
+| Desktop 6 | 50 / 83.3 (34/37) | 50 / 66.7 (58/62) | 50 / 66.8 (33/33) | 16.7 / 49.9 (6/86) | 50 / 83.3 (57/59) | 16.7 / 66.6 (27/104) |
+| Desktop 7 | 50 / 83.4 (32/32) | 50 / 66.7 (69/71) | 50 / 83.3 (31/32) | 16.7 / 33.4 (5/93) | 50 / 50.1 (70/72) | 16.7 / 66.7 (33/116) |
+| Phone Original | 16.7 / 16.7 (1/100) | 16.7 / 16.7 (2/131) | 16.7 / 16.7 (0/102) | 16.7 / 16.8 (0/102) | 16.7 / 16.7 (1/131) | 16.7 / 16.8 (2/129) |
+| Phone 5 | 16.7 / 16.7 (1/101) | 16.7 / 16.8 (4/127) | 16.7 / 16.8 (0/102) | 16.7 / 16.7 (1/100) | 16.7 / 16.7 (2/130) | 16.7 / 16.8 (0/132) |
+| Phone 6 | 16.7 / 16.8 (2/100) | 16.7 / 16.7 (2/163) | 16.7 / 33.4 (9/88) | 16.7 / 16.8 (1/101) | 16.7 / 33.4 (27/137) | 16.7 / 16.7 (0/165) |
+| Phone 7 | 16.7 / 16.8 (1/99) | 16.7 / 16.8 (2/195) | 16.7 / 16.8 (1/101) | 16.7 / 16.7 (0/102) | 16.7 / 16.7 (1/197) | 16.7 / 16.8 (3/195) |
+
+**Default to static.** The trace was easy to follow in sampled phone frames. At 0 and 559 ms the route is complete and the labels remain unambiguous. At 280 ms the moving stroke crosses orbit labels briefly. In traced desktop Chromium, all three refinements had a **50 ms** median gap with motion, compared with **16.7 ms** on the reduced replay. With so few updates in a 180 ms transition, its small teaching benefit is hard to defend. The emulated phone usually stayed at 16.7 ms. Cold and first-step rows deliberately measure the motion alternative on refined versions. Static evidence comes from paired warm replays. The timing harness forces this comparison even though the launcher and portable viewer open static. It does not isolate a static cold-start effect. The shared first illustration varied from 59.7 to 111.2 ms across desktop refinements. Do not rank the lengths by those small samples.
+
+Keep the complete static composition as the fallback. The trace never delays interaction. Explicit Back and Next ease the illustration only, 6 px over 180 ms. No motion on text or controls. Cancelling an effect has no navigation callback. New input, a media preference change or a breakpoint change cancels in-flight movement. Ignore a late decode for an image already detached. No timed advance or looping. In the launcher compare Motion off with the trace. In the viewer use Replay tour after changing Motion. Reduced motion takes precedence.
+
+## Refinement verification
+
+The feature and PR refs both pointed to `aeb98ac44253ac07fef5a2a63e825be386fbd156`. Development was `88c11c64b483a5a1a648498c75aa006982075842`. Historical captures were reachable at `054cc059d5f3240c7eb2ed8ea46771c6bdae90be`. The original clean checkout at `ad0fe3d` had a v1.1 lock and retained installations. One task-owned worktree used the feature tip, Node 24.19.0, npm 11.9.0 and a locked install. Startup had about 30 GiB free, 2,094,793 free inodes and 478,089,216 of 17,179,869,184 memory bytes in use.
+
+| Evidence | Local result |
+| --- | --- |
+| [Startup simulations](pr19g-tour/simulate.mjs) | 10 passed. Includes Strict Mode, failure, deferral, denied storage, private session fallback, competition with and without locks and a real two-tab Chromium check. |
+| [Study walkthroughs](pr19g-tour/walk.mjs) | First run 45 passed with the existing desktop touch-only exclusion. Added the Forward-after-changes case on both projects. Final 47 passed, same one exclusion. Two workers, normal tracing, zero retries. |
+| [Populated replays](pr19g-tour/replay.mjs) | 8/8 desktop and touch-emulated Welcome / What’s new opens in Timeline and Signals. Equal stored state, navigation and observed UI before and after each. Zero observed write attempts or mutation notifications in the replay intervals. |
+| [Offline comparison](pr19g-tour/review.mjs) | 1,649,034 B. 36 embedded WebPs decoded with expected dimensions. Offline interactions passed at 1440 × 900, 390 × 844 and 320 × 568. No external request. Managed Chromium blocked direct file navigation with ERR_BLOCKED_BY_ADMINISTRATOR. Tested the exact saved bytes with setContent. |
+| Production | 2,292 Vitest tests in 114 files passed. Lint and strict app and tooling TypeScript passed. Both builds retained the existing large-chunk advisory. All 30 selected production Chromium controls passed on the first run with tracing, two workers and zero retries. |
+| [Isolation](pr19g-tour/isolation.mjs) | 200/200 matching paths and SHA-256 digests, including filenames and build metadata. Same 23 Mission requests on each layout. No study module, public route or artwork shipped. |
+| Documentation | Rendered three Markdown files with Pandoc GFM. Checked 240 link occurrences, 65 pinned captures against Git objects and 125 image dimensions and decodes. Whitespace clean. |
+
+The performance sweep used study source `d402f011a6245065c577790c84b70a5194e02a91`. The final browser suite used `f0160de25828c1486e36e3045cd4403c646da611` with static selected in the form. Final capture selection at `a09ac91e022b2f816bfc4078b58fa89dc5d6ef65` uses that same UI. A subsequent one-character study CSS adjustment widens only the alternative cue mask. Rechecked both alternative cues and the portable file separately.
+
+**Observed and corrected.** Before editing the control, returning from What’s new at 320 × 568 with a 32 px root reset the last slide from scroll position 372 px to zero. Save the region offset before the detour and restore it with focus on the same button. The regression exercises both ends of all four sequences. A Forward visit to expired changes also returns to the active slide without adding another Back press. The original interaction and measurement record below remains historical.
+
+The first composition runs rejected oversize Signals and Deployment crops. Review caught a cut calendar label, a truncated event thumbnail and a dangling separator. Fixed and regenerated. A first gallery selection reused the control’s combined communications frame over Refined 5. Comparing image hashes exposed it. Selection now uses explicit sources and rejects identical combined frames. Re-selected from the same raw captures. Widened the mask in the gold and numbered desktop alternatives to cover a stray arrow tip. These were study-tool defects. No browser acceptance retries. The direct file, Firefox and WebKit limits below remain.
+
+**Interaction and access.** One named native modal, inert background, focus ring, status announcement, explicit Back and progress with the current step and total. Hide captions is a visual evaluation aid. Accessible descriptions remain available. No invisible button over an image. Ordinary taps, vertical movement, pinch, cancellation and swipes starting at the edge do not advance. Keyboard and touch navigation, rapid changes, reopening About, Escape, Back, Forward, failed requests, rotation during decode, reduced motion during a transition and dismissal while moving have local regressions. Back within changes restores the prior slide. About-only Done returns to the surviving launcher. Backdrop taps do not dismiss.
+
+The [gallery run](pr19g-tour/gallery.mjs) recorded all four sequences at 1440 × 900 and 390 × 844 plus optional changes, blind cue comparisons and the opening at 0, 280 and 559 ms. Checked 1280 × 720, 1920 × 1080, 320 × 568, 412 × 839, 430 × 932 and 667 × 375. No horizontal overflow observed. A fixed footer, 44 px minimum targets, safe-area padding and one vertical reading region keep the controls available. At 320 px the short illustration sacrifices fine print. The ending and changes need scrolling, as does 200% text. Small type in the landscape navigation strip is contextual. The test verifies reachable controls and the accessible labels, not legibility of every screenshot label.
+
+**Preservation.** The real shell on the disposable origin retained the filtered, scrolled Agenda event, manual reference and five-minute preparation. Signals retained its selected hop, camera, inspection cursor and incomplete `12e-` input. About-only changes never opens the tour on exit. The test compares working, named and campaign state, and watches writes after fixture setup. One automatic welcome marker and launcher-only scenario settings are separate from planner writes. Storage races and lifecycle vetoes are simulations except for the native-tab and actual launch evidence described above.
+
+**Manual follow-up.** Impeccable’s hierarchy, contrast and focus guidance informed the review. The detector was unavailable. The prototype was visually inspected independently. Local Firefox and WebKit launch attempts found no installed executables. Test real iPhone Safari Back, pinch, safe areas, browser chrome and reading-region scroll, then Windows Firefox keyboard order and screen-reader announcements. Test a downloaded HTML file in an unrestricted browser. No physical hardware, VoiceOver, NVDA or player study was available. No hosted results were accessed.
+
+### Reproduce this comparison
+
+Use a new scratch directory outside the checkout. With the server above running, run the following from the root. The [historical reproduction commands](#reproduce) below include the full production control selection and strict application and tooling TypeScript checks.
+
+~~~sh
+p=docs/design/pr19g-tour
+scratch=$(mktemp -d)
+node --test "$p/simulate.mjs"
+node_modules/.bin/playwright test --config="$p/playwright.config.mjs" --workers=2 --retries=0 --output="$scratch/study"
+node "$p/replay.mjs" "$scratch/replay" --refined
+TMPDIR="$scratch" node "$p/measure.mjs" --lengths >"$scratch/lengths.jsonl"
+node "$p/gallery.mjs" "$scratch/gallery"
+node "$p/review.mjs" "$scratch/Mission-Control.html"
+magick montage "$scratch/gallery/selected"/phone-{welcome,route,network,signals,timeline,finish}.webp \
+  -background '#25354b' -tile 2x3 -geometry '390x844+4+4' -quality 91 "$scratch/Mission-Control-phone.webp"
+~~~
+
+The gallery keeps every frame in scratch. Only 24 distinct examples from `selected` are linked above. Rebuild that subset with `node "$p/gallery.mjs" "$scratch/gallery" --select`. To recapture source pixels, run `node_modules/.bin/vite preview --host 127.0.0.1 --port 4218 --strictPort` in another terminal. Use an unmodified production build. These two commands regenerate only the refined art in the checkout.
+
+~~~sh
+node "$p/frames.mjs" "$scratch/detail" --detail
+node "$p/illustrate.mjs" "$scratch/detail"
+~~~
+
+## Original exploration
+
+The following records the original decision, five-step control and A/B/C evidence at the reviewed revision. The recommendation above supersedes its proposed step count. The original viewer and its generator remain separate from this refinement.
+
 **Recommend the Duna story with guided close-ups.** Start with C’s map and three worlds, use the combined frames for communications and Timeline, then finish with B’s highlighted Bodies and Plans. The decisive detail is **Schedule releases** between **Add to Timeline** and **Inspect Signals**. A copy alone produces no events. The cost is maintaining several source crops every time those controls move.
 
 **Decision for Antonio** · Approve this five-screen sequence and the compact changes view for 19H? Everyone gets the same tour on their first eligible visit to v2, including players who used v1.3.0 yesterday. What’s new is optional. This PR changes no shipped screen or preference.

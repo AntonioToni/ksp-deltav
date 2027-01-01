@@ -1,6 +1,6 @@
 # First presentation · proposal for 19H
 
-New players and players returning from v1.3.0 see **the same five screens, starting at step 1**. What’s new is voluntary. A clean profile and one containing saves take identical paths. No visitor classification, telemetry, age checks, cookie access or reading plan contents for eligibility.
+New players and players returning from v1.3.0 see **the same complete tour, starting at step 1**. What’s new is voluntary. A clean profile and one containing saves take identical paths. No visitor classification, telemetry, age checks, cookie access or reading plan contents for eligibility.
 
 ## First-show decision table
 
