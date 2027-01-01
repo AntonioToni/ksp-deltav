@@ -84,11 +84,15 @@ Save a start first. In **Attached plans** on that mission, add or update
 only the time. Author any relays separately in Signals.
 
 Compare the direction, modeled signal, hops and direct link. Switch
-between **Path** and **System** or open **Exact time & assumptions**.
+between **Path** and **System**. The estimate uses the last verified event
+and attached plan. If you edited either in another tab, open **Exact time
+& assumptions → Recheck**. An unchanged result keeps your view and
+selected hop. If the estimate is withdrawn, review the message and
+choose **Retry** to inspect the latest saved data when available.
+
 A model cannot confirm a vessel's local horizon or actual deployment.
 **Return to Timeline**, Escape or Back closes the estimate without
-changing your plans or clock. If the event or copy changed in another
-tab, choose **Retry** to inspect the latest saved data.
+changing your plans or clock.
 
 Check **Intervention** for work that needs you in-game. Set the manual
 reference and preparation minutes to see what needs attention next.
