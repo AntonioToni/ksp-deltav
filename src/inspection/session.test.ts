@@ -28,7 +28,8 @@ it('keys freshness by owner, event instant, local generation and system evidence
   expect(changed(before, next, target)).toMatch(/elsewhere/)
   event.utS = Number.MIN_VALUE
   expect(changed(before, next, target)).toMatch(/event changed/)
-  next.campaign.system.requirements.identity.referenceFingerprint = 'new'
+  const { requirements } = next.campaign.system
+  next.campaign.system.requirements = { ...requirements, identity: { ...requirements.identity, referenceFingerprint: 'new' } }
   expect(changed(before, next, target)).toMatch(/system changed/)
   next.campaign.missions.push({ ...mission, id: 'other' })
   mission.events = []
