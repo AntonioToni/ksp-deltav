@@ -379,6 +379,8 @@ export default function Workspace({ initial, arrival, leave }: { initial: Loaded
     if (inspection || !target) return
     const frame = requestAnimationFrame(() => {
       restoreInspection.current = null
+      // The player may already have moved to another control since dismissal.
+      if (document.activeElement && document.activeElement !== document.body) return
       const fallback = root.current?.querySelector<HTMLElement>('[aria-label="Close event details"], [data-mode][aria-pressed=true]')
       const focus = target.isConnected && !target.disabled ? target : fallback
       focus?.focus({ preventScroll: true })

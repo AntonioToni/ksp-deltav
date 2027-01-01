@@ -36,6 +36,8 @@
 .inspection-baseline {border-top:1px solid #354356; margin-top:12px; padding-top:12px}
 .inspection-assumptions {border-top:1px solid #304057; color:#b5c5d8; font-size:.875rem}
 .inspection-assumptions summary {cursor:pointer; color:#82d2f9; padding:12px 0; min-height:44px; font-size:.95rem}
+.inspection-recheck {display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; margin-bottom:8px; color:#92d5c6}
+.inspection-recheck button[aria-disabled=true] {cursor:progress}
 .inspection-assumptions p {margin-bottom:8px}
 .inspection-assumptions p:last-child {margin-top:8px}
 @media (max-width:860px) {

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Button } from '@mui/material'
 import { dateTime } from '../timeline/clock'
 import { boundedPercent, distance, pathRate } from '../utils/formatPathMetrics'
 import type { Hop, Inspection } from './evaluate'
@@ -52,7 +53,9 @@ function Route({ result, hop, select }: { result: Inspection; hop: number; selec
   </section>
 }
 
-export default function Result({ point }: { point: Point }) {
+export default function Result({ point, recheck, verification }: {
+  point: Point; recheck: () => void; verification: 'idle' | 'pending' | 'verified'
+}) {
   const [hop, select] = useState(0)
   const { mission, event, result, record: { campaign } } = point
   const { calendar } = campaign.system
@@ -89,6 +92,12 @@ export default function Result({ point }: { point: Point }) {
     </div>
     <details className="inspection-assumptions">
       <summary>Exact time &amp; assumptions</summary>
+      <div className="inspection-recheck">
+        <Button variant="outlined" aria-disabled={verification === 'pending'} onClick={recheck}
+          sx={{ minHeight: 44, minWidth: 110 }}>Recheck</Button>
+        <span role="status">{verification === 'pending' ? 'Checking…' : verification === 'verified' ? 'Up to date.' : ''}</span>
+      </div>
+      <p>This estimate uses the last verified event and attached plan.</p>
       <p>{dateTime(utS, calendar)} · UT {utS} s · {event.status} event</p>
       <p>Attached plan time · UT {result.authoredUT} s. Only this inspection uses the saved event start.</p>
       {distanceM !== null && <p>Path distance · {distanceM} m</p>}

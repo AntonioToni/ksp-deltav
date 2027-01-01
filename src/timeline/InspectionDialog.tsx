@@ -7,7 +7,11 @@ import { canReturnToEvent, type Target } from '../inspection/target'
 import { readGate } from './session'
 
 export type InspectionRequest = Target & { trigger: HTMLButtonElement }
-type Display = { body?: ReactNode; error?: string; checking?: boolean }
+type Display = {
+  body?: (pending: boolean) => ReactNode
+  error?: string
+  checking?: 'manual' | 'background'
+}
 
 export default function InspectionDialog({ base, target, onReturn }: {
   base: LoadedCampaign; target: InspectionRequest; onReturn: (accepted?: LoadedCampaign, obsolete?: boolean) => void
@@ -34,6 +38,15 @@ export default function InspectionDialog({ base, target, onReturn }: {
 
   useEffect(() => {
     let withdrawn = false
+    let requested = false
+    // Lock synchronously, including two activations before React can render.
+    // A later notification supersedes this read but still owes the user an outcome.
+    function recheck() {
+      if (requested || withdrawn || closing.current) return
+      requested = true
+      show(previous => ({ ...previous, checking: 'manual' }))
+      void check()
+    }
     async function check(explicit = false) {
       if (closing.current) return
       const current = begin()
@@ -51,7 +64,10 @@ export default function InspectionDialog({ base, target, onReturn }: {
         if (withdrawn) throw Error('This event is available again. Retry to review the saved plan.')
         accepted.current = fresh
         // Keep the map and its camera mounted across a successful focus check.
-        show({ body: <Result key={fresh.token} point={point} /> })
+        const verified = requested
+        requested = false
+        show({ body: pending => <Result key={fresh.token} point={point} recheck={recheck}
+          verification={pending ? 'pending' : verified ? 'verified' : 'idle'} /> })
       } catch (error) {
         if (!current()) return
         withdrawn = true
@@ -61,7 +77,7 @@ export default function InspectionDialog({ base, target, onReturn }: {
     }
     function refresh() {
       if (closing.current) return
-      show(previous => previous.error ? previous : { ...previous, checking: true })
+      show(previous => previous.error ? previous : { ...previous, checking: 'background' })
       void check()
     }
     function visible() { if (document.visibilityState === 'visible') refresh() }
@@ -84,6 +100,7 @@ export default function InspectionDialog({ base, target, onReturn }: {
     history.back()
   }
 
+  const background = display.checking === 'background'
   return <Dialog open aria-labelledby="event-inspection-heading" ref={fitVisualViewport} onClose={close}
     transitionDuration={0} disableRestoreFocus maxWidth={false} slotProps={{ paper: {
       className: 'event-inspection', sx: {
@@ -95,7 +112,7 @@ export default function InspectionDialog({ base, target, onReturn }: {
       <Button ref={back} autoFocus onClick={close} startIcon={<ArrowBackRounded />} sx={{ minHeight: 44 }}>Return to Timeline</Button>
       <h2 id="event-inspection-heading">Signals at event time</h2>
     </div>
-    {(!display.body && !display.error || display.checking) && <p className="inspection-message" role="status"
+    {(!display.body && !display.error || background) && <p className="inspection-message" role="status"
       style={display.body ? { position: 'absolute', top: '45%' } : undefined}>Verifying the event and attached plan…</p>}
     {display.error && !display.checking && <div className="inspection-message">
       <p role="alert">{display.error}</p>
@@ -105,6 +122,8 @@ export default function InspectionDialog({ base, target, onReturn }: {
         retry(n => n + 1)
       }}>Retry</Button>
     </div>}
-    {display.body && <div className="inspection-scroll" style={{ visibility: display.checking ? 'hidden' : undefined }}>{display.body}</div>}
+    {display.body && <div className="inspection-scroll" style={{ visibility: background ? 'hidden' : undefined }}>
+      {display.body(display.checking === 'manual')}
+    </div>}
   </Dialog>
 }
