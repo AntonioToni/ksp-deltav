@@ -28,9 +28,9 @@ await page.evaluate(async ({ source, font }) => {
   }
 }, { source, font: await bytes('node_modules/@fontsource/roboto/files/roboto-latin-500-normal.woff2') })
 
-function compose({ phone, slide }) {
+function compose({ phone, slide, calendar }) {
   const update = slide.startsWith('update')
-  const [w,h] = update ? phone ? [134,84] : [222,104] : phone ? [342,502] : [800,394]
+  const [w,h] = update ? phone ? [134,84] : [222,104] : phone ? [342,502] : calendar ? [1000,404] : [800,394]
   const canvas = document.createElement('canvas')
   canvas.width = w*2
   canvas.height = h*2
@@ -83,7 +83,144 @@ function compose({ phone, slide }) {
   const nav = (key,y) => phone
     ? crop('p:'+key,0,794,390,50,8,y,326,7)
     : crop('d:'+key,458,0,488,52,109,y,582)
-  switch(slide) {
+  if (calendar) {
+    // All coordinates are CSS pixels on the recorded 3× frames. Old phone
+    // art can be shared as-is. Reframe the desktop examples for the wider slot.
+    const top = key => crop('d:'+key,458,0,488,52,189,9,622)
+    function leader(path) {
+      c.save()
+      c.strokeStyle = gold
+      c.lineWidth = 1.8
+      c.setLineDash([5,4])
+      c.stroke(new Path2D(path))
+      c.restore()
+    }
+    switch (slide) {
+      case 'welcome':
+        crop('d:path',230,178,450,552,371,81,257,0)
+        planet('duna',235,179,220)
+        text('To Duna',182,317,30,gold)
+        planet('mun',342,358,77)
+        text('Via Mun',212,366,21,'#ade5d6')
+        planet('kerbin',722,320,155)
+        text('From Kerbin',814,330,21)
+        top('mission')
+        break
+      case 'route':
+        top('mission')
+        crop('p:mission',5,614,380,54,30,118,445)
+        crop('p:stops',12,277,366,151,30,202,445)
+        arrow(504,235)
+        crop('p:mission',4,669,382,102,536,121,434)
+        crop('p:maneuvers',0,751,390,42,536,252,434)
+        crop('p:maneuvers',0,493,390,34,536,314,434)
+        break
+      case 'network':
+        top('network')
+        crop('p:network',87,240,218,200,70,88,335)
+        arrow(451,236)
+        crop('p:schedule',10,111,370,125,496,151,472)
+        break
+      case 'signals':
+        top('signals')
+        crop('p:signals',19,160,343,224,25,90,449)
+        arrow(502,231)
+        crop('p:results',4,49,382,169,533,140,445)
+        break
+      case 'selected':
+        if (phone) {
+          crop('p:selected',0,102,390,599,11,5,320)
+        } else {
+          // Just the actual chart and its adjoining inspector. No signal result.
+          crop('d:selected',0,115,1440,552,4,12,992)
+          // Stop at the actual legend edge (the next panel starts below it).
+          c.fillStyle = night
+          c.fillRect(4,381,733,23)
+          c.save()
+          c.translate(936,117)
+          c.rotate(Math.PI)
+          arrow(0,0,false)
+          c.restore()
+        }
+        break
+      case 'overview':
+        if (phone) {
+          crop('p:agenda',0,47,390,477,6,9,330)
+          nav('event',449)
+        } else {
+          text('Timeline    /    Red Horizon',12,29,19)
+          text('12 min overlap',853,29,17,gold)
+          crop('d:close',0,161,1120,402,4,43,992,6)
+        }
+        break
+      case 'connect':
+        if (phone) {
+          crop('p:review',5,20,184,39,9,10,186)
+          crop('p:review',5,243,345,51,9,59,324)
+          crop('p:review',5,406,345,51,9,114,324)
+          text('Deployment + Signals',12,186,16)
+          arrow(22,212)
+          text('Schedule releases',44,218,16,gold)
+          crop('p:agenda',0,281,390,82,8,237,326)
+          arrow(171,325)
+          text('Inspect Signals   ·   Read-only',12,362,16,gold)
+          crop('p:inspection',7,104,200,48,8,376,193)
+          crop('p:inspection',7,207,146,49,8,432,156)
+          crop('p:inspection',7,260,106,52,210,384,124)
+        } else {
+          top('event')
+          text('Deployment + Signals',21,122,20)
+          crop('p:review',5,20,184,39,18,146,209)
+          crop('p:review',5,243,345,51,18,204,315)
+          crop('p:review',5,406,345,51,18,264,315)
+          arrow(357,236)
+          text('Schedule releases',385,122,20)
+          crop('p:agenda',0,281,390,82,381,159,320)
+          crop('p:event',8,460,258,58,381,246,273)
+          arrow(725,236)
+          text('Read-only check',754,122,20,gold)
+          crop('p:inspection',7,104,201,49,750,145,221)
+          crop('p:inspection',8,206,214,106,750,213,229)
+        }
+        break
+      case 'inset':
+        if (phone) {
+          text('Agenda    /    Red Horizon',9,28)
+          crop('p:agenda',0,237,390,287,8,44,326)
+          leader('M318 123 H338 V301 H305')
+          text('Release 1   ·   Inspect Signals',10,311,16,gold)
+          crop('p:inspection',7,104,200,48,8,330,203)
+          crop('p:inspection',7,207,146,49,8,395,163)
+          crop('p:inspection',7,260,106,52,214,337,119)
+          nav('event',453)
+        } else {
+          crop('d:close',0,212,1120,351,4,5,992,6)
+          leader('M288 90 V269 L279 280 V350 H321')
+          text('Release 1',337,348,18,gold)
+          text('Inspect Signals',337,373,18,sky)
+          crop('p:inspection',7,104,201,49,512,328,241)
+          crop('p:inspection',7,260,106,52,782,328,125)
+        }
+        break
+      case 'finish':
+        top('bodies')
+        crop('d:bodies',4,57,337,233,54,92,435)
+        crop('d:bodies',1195,0,192,52,556,94,351)
+        crop('p:bodies',8,116,250,116,556,210,366)
+        break
+      case 'update-4':
+        if (phone) {
+          crop('p:actions',10,456,181,54,0,0,134,0)
+          crop('p:actions',10,584,181,48,0,43,134,0)
+        }
+        else {
+          crop('d:actions',254,214,220,63,0,0,222,0)
+          crop('d:actions',254,369,220,39,0,64,222,0)
+        }
+        break
+      default: throw Error(slide)
+    }
+  } else switch(slide) {
     case 'welcome':
       if (phone) {
         crop('p:path',45,145,164,293,150,73.5,172.2,0)
@@ -271,10 +408,15 @@ function compose({ phone, slide }) {
   }
   return canvas.toDataURL('image/webp',.89).split(',')[1]
 }
+const calendar = process.argv.includes('--calendar')
+const newScenes = ['selected','overview','connect','inset','update-4']
 for (const phone of [false,true]) {
-  for (const slide of ['welcome','route','network','signals','comms','timeline','schedule','inspect','finish','update-1','update-2','update-3']) {
-    const data = await page.evaluate(compose, { phone, slide })
-    await writeFile(join(out,(phone?'phone-':'desktop-')+slide+'.webp'),Buffer.from(data,'base64'))
+  const names = calendar
+    ? phone ? newScenes : [...newScenes,'welcome','route','network','signals','finish']
+    : ['welcome','route','network','signals','comms','timeline','schedule','inspect','finish','update-1','update-2','update-3']
+  for (const slide of names) {
+    const data = await page.evaluate(compose, { phone, slide, calendar })
+    await writeFile(join(out,(phone?'phone-':calendar && slide !== 'update-4'?'desktop-wide-':'desktop-')+slide+'.webp'),Buffer.from(data,'base64'))
   }
 }
 await browser.close()

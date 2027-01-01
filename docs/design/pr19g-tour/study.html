@@ -15,15 +15,28 @@ input{width:20px;height:20px;vertical-align:middle} :focus-visible{outline:2px s
 <form>
 <label>Tour
 <select name="option">
-<option value="6">Refined 6 · Separate Network and Signals</option>
+<optgroup label="Timeline study">
+<option value="tb">Timeline B · Overview and connection · 7</option>
+<option value="ta">Timeline A · Selected event · 6</option>
+<option value="tc">Timeline C · Illustrated result · 6</option>
+<option value="6">Reviewed 6 · Control</option>
+</optgroup><optgroup label="Earlier tours">
 <option value="5">Refined 5 · Combined communications</option>
 <option value="7">Refined 7 · Separate inspection</option>
 <option value="h">Original · Five-screen hybrid</option>
-<option value="c">C · One continuous mission</option><option value="b">B · Guided close-ups</option><option value="a">A · Product showcase</option></select></label>
+<option value="c">C · One continuous mission</option><option value="b">B · Guided close-ups</option><option value="a">A · Product showcase</option></optgroup></select></label>
+<label>Desktop size for Timeline A/B/C
+<select name="size"><option value="wide">Responsive wide</option><option value="original">Original · 858 px</option></select></label>
+<label>Input for Timeline A/B/C
+<select name="input"><option value="auto">Detect capabilities</option><option value="mouse">Mouse</option><option value="touch">Touch</option><option value="keyboard">Keyboard</option><option value="hybrid">Mouse + touch</option></select></label>
+<label>Tips for Timeline A/B/C
+<select name="hints"><option value="all">Mission, Signals and Timeline</option><option value="mission">Mission only</option><option value="none">No tips</option></select></label>
+<fieldset><legend>Earlier tours only</legend>
 <label>Motion on refined slides
 <select name="motion"><option value="off">Static</option><option value="on">Trace once and ease between slides</option></select></label>
 <label>Teaching cue on refined Network, Signals and combined Timeline
 <select name="cue"><option value="flow">Arrow</option><option value="gold">Gold outline</option><option value="number">Numbered pair</option></select></label>
+</fieldset>
 <label>Visit
 <select name="visit">
 <option value="new">First visit · reset marker</option>

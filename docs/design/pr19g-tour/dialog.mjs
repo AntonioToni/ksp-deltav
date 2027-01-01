@@ -1,4 +1,4 @@
-import { sequences, story, original, changes, updates, trace } from './story.mjs'
+import { sequences, story, original, changes, updates, trace, calendarTopics, calendarHints, phoneTips, actionRow } from './story.mjs'
 
 function node(parent, tag, className, text = '') {
   const child = document.createElement(tag)
@@ -8,10 +8,13 @@ function node(parent, tag, className, text = '') {
   return child
 }
 
-export async function present({ design, blind, long, motion, cue, news, target }) {
+export async function present({ design, blind, long, motion, cue, news, target, input, hints, size }) {
   if (document.querySelector('.tour')) return false
   const dialog = node(document.body, 'dialog', 'tour')
-  const refined = ['5','6','7'].includes(design)
+  const calendar = ['ta','tb','tc'].includes(design)
+  dialog.classList.toggle('calendar', calendar)
+  dialog.classList.toggle('wide', calendar && size !== 'original')
+  const refined = calendar || ['5','6','7'].includes(design)
   const slides = refined ? sequences[design].map(key => story[key]) : original
   dialog.classList.toggle('refined',refined)
   dialog.setAttribute('aria-modal','true')
@@ -34,6 +37,7 @@ export async function present({ design, blind, long, motion, cue, news, target }
   const heading = node(caption, 'h2', '', '')
   heading.id = 'tour-title'
   const body = node(caption, 'p', '')
+  const tip = calendar && node(caption, 'div', 'tip')
   const summary = node(main, 'dl', '')
   const note = node(caption, 'div', 'note', 'Replay from ')
   node(note,'span','overflow-path','More options → ')
@@ -62,7 +66,7 @@ export async function present({ design, blind, long, motion, cue, news, target }
   let traced = false
   let running
   const reduce = matchMedia('(prefers-reduced-motion: reduce)')
-  const moving = () => refined && motion !== 'off' && !reduce.matches
+  const moving = () => refined && !calendar && motion !== 'off' && !reduce.matches
   const stop = () => running?.cancel()
   listen(reduce, 'change', stop)
 
@@ -87,12 +91,43 @@ export async function present({ design, blind, long, motion, cue, news, target }
     ],560)
   }
 
+  // A narrow mouse window still has a mouse. The illustration, independently,
+  // determines whether a lane is already visible or Agenda needs a bridge.
+  const fine = matchMedia('(any-pointer: fine)')
+  const coarse = matchMedia('(any-pointer: coarse)')
+  function mode() {
+    if (Object.hasOwn(calendarHints,input)) return input
+    const touch = coarse.matches || navigator.maxTouchPoints > 0
+    return fine.matches ? touch ? 'hybrid' : 'mouse' : touch ? 'touch' : 'keyboard'
+  }
+  function adapt() {
+    if (!calendar) return
+    const device = mode()
+    const topic = sequences[design][step]
+    const agenda = compact.matches && calendarTopics.includes(topic)
+    const line = agenda ? phoneTips[device] : calendarHints[device][topic]
+    tip.hidden = changesOpen || !line || hints === 'none' || (hints === 'mission' && topic !== 'route')
+    tip.textContent = tip.hidden ? '' : line
+    if (!changesOpen) return
+    summary.querySelector('div:last-child dd').textContent = actionRow[device][1]
+    const menu = summary.querySelector('div:last-child img')
+    const src = '/art/' + (device === 'touch' ? 'phone' : 'desktop') + '-update-4.webp'
+    if (menu.getAttribute('src') !== src) {
+      menu.hidden = false
+      menu.src = src
+    }
+  }
+  if (calendar) for (const media of [fine,coarse]) listen(media, 'change', adapt)
+
   function illustrate() {
+    adapt()
     stop()
     const layout = compact.matches ? 'phone-' : 'desktop-'
     picture.replaceChildren()
     if (changesOpen && refined) {
       summary.querySelectorAll('img').forEach((img,i) => {
+        if (i === 3) return
+        img.hidden = false
         img.src = '/art/'+layout+'update-'+(i+1)+'.webp'
       })
       return
@@ -106,14 +141,14 @@ export async function present({ design, blind, long, motion, cue, news, target }
     img.onerror = () => {
       if (img.isConnected) picture.replaceChildren(document.createTextNode(description))
     }
-    img.src = '/art/' + layout + name + '.webp'
+    img.src = '/art/' + (calendar && !compact.matches ? 'desktop-wide-' : layout) + name + '.webp'
     if (name === 'welcome' && !traced) {
       traced = true
       if (moving()) img.decode().then(() => {
         if (img.isConnected && !leaving && moving()) drawTrace(img)
       }, () => {}) // onerror provides the text alternative.
     }
-    if (['gold','number'].includes(cue) && ['network','signals','timeline'].includes(name)) {
+    if (!calendar && ['gold','number'].includes(cue) && ['network','signals','timeline'].includes(name)) {
       const pair = node(picture,'div','cue '+cue+' '+name)
       pair.setAttribute('aria-hidden','true')
       node(pair,'span','')
@@ -130,7 +165,7 @@ export async function present({ design, blind, long, motion, cue, news, target }
     body.hidden = picture.hidden = changesOpen && refined
     summary.hidden = !changesOpen
     summary.replaceChildren()
-    const rows = refined ? updates : changes.slice(0, long ? 5 : 3)
+    const rows = calendar ? [...updates,actionRow[mode()]] : refined ? updates : changes.slice(0, long ? 5 : 3)
     if (changesOpen) for (const [label, detail] of rows) {
       const parent = refined ? node(summary,'div','') : summary
       const title = node(parent,'dt','',label)
