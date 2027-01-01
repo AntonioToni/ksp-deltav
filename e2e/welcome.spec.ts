@@ -529,3 +529,35 @@ test('slow art can finish after rotation without displacing controls or replacin
   await expect(art).toHaveAttribute('src', /phone-route/)
   expect(await primary.boundingBox()).toEqual(before)
 })
+
+test('Escape in replay belongs to the dialog while a map target picker is armed', async ({ page }) => {
+  await page.goto('/?guide')
+  const picker = page.locator('[data-map-actions]')
+  await picker.press('Enter')
+  await expect(picker).toHaveAttribute('aria-pressed', 'true')
+  const launcher = await manual(page)
+  await expect(picker).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('Escape')
+  await expect(tour(page)).toHaveCount(0)
+  await expect(launcher).toBeFocused()
+  await expect(picker).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('Escape')
+  await expect(picker).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('reading a short welcome panel leaves a suspended map picker armed', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('/?guide')
+  const picker = page.locator('[data-map-actions]')
+  await picker.press('Enter')
+  await expect(picker).toHaveAttribute('aria-pressed', 'true')
+  await manual(page)
+  const reading = tour(page).locator('.reading')
+  await reading.evaluate(panel => new Promise<void>(resolve => {
+    panel.addEventListener('scroll', () => resolve(), { once: true })
+    panel.scrollTop = panel.scrollHeight
+  }))
+  await action(page, 'Skip tour').click()
+  await expect(tour(page)).toHaveCount(0)
+  await expect(picker).toHaveAttribute('aria-pressed', 'true')
+})
