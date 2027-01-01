@@ -31,6 +31,25 @@ async function timeline(page, campaign) {
   }))
 }
 
+async function chart(page, campaign) {
+  await timeline(page, campaign)
+  await button(page, 'Locate').click()
+  await button(page, 'Close event details').click()
+  const plot = page.locator('.gantt')
+  const span = await plot.getAttribute('data-span')
+  await button(page, 'Zoom in').click()
+  await expect(plot).not.toHaveAttribute('data-span', span)
+  await expect(plot.locator('.marker[aria-pressed=true]')).toBeVisible()
+  return () => plot.evaluate(el => ({
+    start: el.dataset.start,
+    span: el.dataset.span,
+    rail: el.dataset.rail,
+    time: el.querySelector('.inspection').textContent,
+    selected: el.querySelector('.marker[aria-pressed=true]').dataset.marker,
+    scroll: el.querySelector('.lane-scroll').scrollTop,
+  }))
+}
+
 async function signals(page) {
   await page.goto('/signals')
   const bar = page.getByTestId('signal-inspection')
@@ -53,9 +72,9 @@ async function signals(page) {
 
 async function verify(page, setup, mobile) {
   const data = await seedInspection(page, 'paged')
-  if (refined) await page.evaluate(() => {
-    sessionStorage.setItem('pr19g-tour:controls', JSON.stringify({ option:'6', visit:'repeat' }))
-  })
+  if (calendar || refined) await page.evaluate(settings => {
+    sessionStorage.setItem('pr19g-tour:controls', JSON.stringify({ ...settings, visit:'repeat' }))
+  }, calendar ? { option:'tb', input:'auto', hints:'all', size:'wide' } : { option:'6' })
   const read = await setup(page, data)
   await expect(page.locator('html')).toHaveAttribute('data-study', 'deferred')
   const snapshot = async () => ({
@@ -76,9 +95,16 @@ async function verify(page, setup, mobile) {
       await button(page, 'Show me around')[activate]()
       await expect(modal).toHaveAccessibleName('Plan your route')
       if (refined) await expect(modal.locator('.steps')).toHaveAccessibleName('Step 2 of 6')
+      if (calendar) {
+        const next = modal.getByRole('button', { name:'Next', exact:true })
+        for (let n=3; n<=6; n++) await next[activate]()
+        await expect(modal.locator('.steps')).toHaveAccessibleName('Step 6 of 7')
+        await expect(modal).toHaveAccessibleName('Connect your plans')
+      }
     } else {
       await expect(modal).toHaveAccessibleName('What’s new in v2.0.0')
       if (refined) await expect(modal.locator('dl img')).toHaveCount(3)
+      if (calendar) await expect(modal.locator('dl img')).toHaveCount(4)
     }
     await button(page, exit)[activate]()
     await expect(modal).toHaveCount(0)
@@ -89,12 +115,14 @@ async function verify(page, setup, mobile) {
   }
 }
 
-const refined = process.argv.includes('--refined')
-const output = process.argv.slice(2).find(arg => arg !== '--refined')
+const calendar = process.argv.includes('--calendar')
+const refined = !calendar && process.argv.includes('--refined')
+const output = process.argv.slice(2).find(arg => !arg.startsWith('--'))
 await mkdir(output, { recursive: true })
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium' })
 try {
-  for (const mobile of [false, true]) for (const setup of [timeline, signals]) {
+  const setups = calendar ? [timeline, chart, signals] : [timeline, signals]
+  for (const mobile of [false, true]) for (const setup of setups) {
     const page = await browser.newPage({
       baseURL: 'http://127.0.0.1:4219', isMobile: mobile, hasTouch: mobile,
       viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },

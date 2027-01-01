@@ -5,24 +5,34 @@ import { readFile, realpath, writeFile } from 'node:fs/promises'
 import { dirname, relative, resolve, sep } from 'node:path'
 import { chromium, expect } from '@playwright/test'
 import { portableHtml } from '../pr18c-prototype/build-images.mjs'
-import { sequences, story, original, changes, updates, trace } from './story.mjs'
+import { sequences, story, original, changes, updates, trace, calendarTopics, calendarHints, phoneTips, actionRow } from './story.mjs'
 
 const output = process.argv[2]
 assert(output?.endsWith('.html'), 'Provide a new .html path outside the repository')
 const destination = relative(resolve(import.meta.dirname, '../../..'), await realpath(dirname(output)))
 assert(destination === '..' || destination.startsWith('..' + sep), 'Keep the viewer outside the repository')
 
-const recommended = '6'
+const calendar = process.argv.includes('--calendar')
+const recommended = calendar ? 'tb' : '6'
 const labels = {
   welcome: 'Welcome', route: 'Route', comms: 'Communications', network: 'Network', signals: 'Signals',
   timeline: 'Timeline', schedule: 'Schedule', inspect: 'Inspect', finish: 'Finish',
 }
+if (calendar) Object.assign(labels, {
+  selected: 'Timeline', overview: 'Timeline', inset: 'Timeline', connect: 'Connect plans',
+})
 const hybrid = ['c-1', 'c-2', 'h-3', 'h-4', 'b-5']
 const images = Object.create(null)
 const dimensions = {}
 for (const device of ['desktop', 'phone']) {
   const phone = device === 'phone'
-  const inventory = [
+  const tour = [...new Set(['ta','tb','tc'].flatMap(key => sequences[key]))]
+  const inventory = calendar ? [
+    [sequences[6], phone ? [684, 1004] : [1600, 788]],
+    [phone ? tour.filter(id => !sequences[6].includes(id)) : tour.map(id => 'wide-' + id),
+      phone ? [684, 1004] : [2000, 808]],
+    [['update-1', 'update-2', 'update-3', 'update-4'], phone ? [268, 168] : [444, 208]],
+  ] : [
     [hybrid, phone ? [684, 852] : [1600, 760]],
     [['news'], phone ? [684, 232] : [1600, 244]],
     [Object.keys(labels), phone ? [684, 1004] : [1600, 788]],
@@ -97,6 +107,14 @@ const template = `<!doctype html>
       .tour.refined.changes dl > div {padding-block:10px; min-height:116px}
       .tour.refined.changes .caption {margin:4px 0 10px}
     }
+    .calendar-review main:not(.pair) {padding:0}
+    @container preview (max-width:599px) {
+      main:not(.phone) .tour.calendar:not(.changes) figure {aspect-ratio:1000/404; max-width:100%}
+    }
+    @container preview (min-width:600px) and (max-height:660px) {
+      .tour.calendar.changes dl > div {min-height:110px}
+      .tour.calendar.changes .reading {padding-bottom:6px}
+    }
     .pixels {overflow:auto; min-height:220px; flex:1; border:1px solid #394355; background:#080f21}
     .pixels img {display:block; margin:0 auto}
     #end {margin:auto; padding:24px; text-align:center}
@@ -121,9 +139,18 @@ const template = `<!doctype html>
       .pair .jump {display:block}
     }
     @media (max-width: 24rem) {h1 span {display:none}}
+    @media (min-width:54.01rem) and (max-width:92rem) {
+      .calendar-review h1 {display:none}
+      .calendar-review header, .calendar-review #tools {font-size:.875rem; gap:6px}
+      .calendar-review #tools {display:contents}
+      .calendar-review header button, .calendar-review header select {padding:0 6px}
+    }
+    @media (max-width:54rem) {
+      .calendar-review #tools select {width:100%}
+    }
   </style>
 </head>
-<body>
+<body class="${calendar ? 'calendar-review' : ''}">
   <header aria-label="Review controls">
     <h1><span>Tour </span>Review</h1>
     <select id="design" aria-label="Design" title="★ Recommended"></select>
@@ -132,9 +159,26 @@ const template = `<!doctype html>
       <select id="compare" aria-label="Compare with"><option value="">Compare…</option></select>
       <select id="screen" aria-label="Screen"><option value="desktop">Desktop</option><option value="phone">Phone</option></select>
       <select id="topic" aria-label="Jump to topic"></select>
+      ${calendar ? `
+      <select id="size" aria-label="Desktop width">
+        <option value="wide">Responsive</option>
+        <option value="original">858 px</option>
+      </select>
+      <select id="input" aria-label="Input mode">
+        <option value="auto">Auto input</option>
+        <option value="mouse">Mouse</option>
+        <option value="touch">Touch</option>
+        <option value="keyboard">Keyboard</option>
+        <option value="hybrid">Hybrid</option>
+      </select>
+      <select id="tips" aria-label="Hints">
+        <option value="all">All hints</option>
+        <option value="mission">Mission hint</option>
+        <option value="none">No hints</option>
+      </select>` : ''}
       <button id="scale" aria-pressed="false" title="Inspect full-resolution illustrations">1:1 art</button>
       <label><input id="captions" type="checkbox" checked>Captions</label>
-      <label><input id="motion" type="checkbox">Motion</label>
+      ${calendar ? '' : '<label><input id="motion" type="checkbox">Motion</label>'}
       <button id="news" aria-pressed="false">What’s new</button>
       <button id="replay">Replay tour</button>
     </div>
@@ -180,15 +224,24 @@ const template = `<!doctype html>
 </body>
 </html>`
 
-function review({ recommended, labels, sequences, hybrid, story, original, changes, updates, trace, images }) {
+function review({ recommended, labels, sequences, hybrid, story, original, changes, updates, trace, images, calendar }) {
   const $ = selector => document.querySelector(selector)
   const stage = $('main'), design = $('#design'), compare = $('#compare'), screen = $('#screen'), topic = $('#topic')
   const scale = $('#scale'), news = $('#news'), motion = $('#motion'), options = $('#options')
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  const name = key => key === 'h' ? 'Original' : 'Refined ' + key
+  const size = $('#size'), input = $('#input'), tips = $('#tips')
+  const coarse = matchMedia('(any-pointer: coarse)')
+  const fine = matchMedia('(any-pointer: fine)')
+  function inputMode() {
+    if (input.value !== 'auto') return input.value
+    const touch = coarse.matches || navigator.maxTouchPoints > 0
+    return fine.matches ? touch ? 'hybrid' : 'mouse' : touch ? 'touch' : 'keyboard'
+  }
+  const calendarNames = { 6:'Reviewed 6', ta:'Timeline A', tb:'Timeline B', tc:'Timeline C' }
+  const name = key => calendar ? calendarNames[key] : key === 'h' ? 'Original' : 'Refined ' + key
   const image = key => 'data:image/webp;base64,' + images[screen.value + '-' + key]
   let selected = 'welcome', previous = recommended
-  for (const key of ['h', '5', '6', '7']) {
+  for (const key of calendar ? Object.keys(calendarNames) : ['h', '5', '6', '7']) {
     design.add(new Option(name(key) + (key === recommended ? ' ★' : ''), key))
     compare.add(new Option('vs ' + name(key), key))
   }
@@ -199,14 +252,39 @@ function review({ recommended, labels, sequences, hybrid, story, original, chang
     if (reduced.matches) motion.checked = false
     if (reduced.matches) document.getAnimations().forEach(a => a.cancel())
   }
-  preference()
-  reduced.onchange = preference
+  if (calendar) {
+    // Reviewer override, independent of screen width. No browser or platform sniffing.
+    coarse.onchange = fine.onchange = () => {
+      if (input.value === 'auto' && !stage.hidden) render()
+    }
+    input.onchange = tips.onchange = size.onchange = () => render()
+  } else {
+    preference()
+    reduced.onchange = preference
+    motion.onchange = () => render()
+  }
 
   // Keep the precise topic even while showing a design with a combined slide.
   function match(sequence) {
     if (sequence.includes(selected)) return selected
+    // Keep the connection topic when a single Timeline picture combines both.
+    if (calendar) return sequence[4]
     if (['comms','network','signals'].includes(selected)) return sequence.includes('comms') ? 'comms' : 'network'
     return sequence.includes('timeline') ? 'timeline' : 'schedule'
+  }
+  let detour
+  function toggleNews(invoker) {
+    if (news.ariaPressed === 'false') {
+      detour = { invoker, offsets:panels.map(panel => panel.querySelector('.reading').scrollTop) }
+      news.ariaPressed = 'true'
+      render()
+      invoker.closest('.tour')?.querySelector('.primary').focus({ preventScroll:true })
+    } else {
+      go(selected)
+      panels.forEach((panel,i) => { panel.querySelector('.reading').scrollTop = detour.offsets[i] })
+      if (detour.invoker.offsetWidth) detour.invoker.focus({ preventScroll:true })
+      detour = null
+    }
   }
   function dismiss() {
     stage.hidden = true
@@ -226,7 +304,7 @@ function review({ recommended, labels, sequences, hybrid, story, original, chang
     $('.primary').focus()
   }
   function animate(panel, effect, key, slug) {
-    if (!effect || key === 'h' || !motion.checked || reduced.matches) return
+    if (!motion || !effect || key === 'h' || !motion.checked || reduced.matches) return
     const img = panel.querySelector('figure img')
     const source = img.src
     img.decode().then(() => {
@@ -248,6 +326,9 @@ function review({ recommended, labels, sequences, hybrid, story, original, chang
     const get = selector => panel.querySelector(selector)
     const sequence = sequences[key], slug = match(sequence), step = sequence.indexOf(slug)
     const old = key === 'h', last = step === sequence.length - 1
+    const candidate = calendar && key !== '6'
+    const mode = candidate && inputMode()
+    const phone = screen.value === 'phone'
     const changesOpen = news.ariaPressed === 'true', actual = scale.ariaPressed === 'true'
     const [title, body, alt] = old ? original[step] : story[slug]
     const count = 'Step ' + (step + 1) + ' of ' + sequence.length
@@ -259,6 +340,8 @@ function review({ recommended, labels, sequences, hybrid, story, original, chang
     get('.pixels').hidden = !actual
     const tour = get('.tour')
     tour.classList.toggle('refined', !old)
+    tour.classList.toggle('calendar', !!candidate)
+    tour.classList.toggle('wide', !!candidate && !phone && size.value === 'wide')
     tour.classList.toggle('changes', changesOpen)
     tour.classList.toggle('blind', !changesOpen && !$('#captions').checked)
     get('h2').textContent = changesOpen ? 'What’s new in v2.0.0' : title
@@ -267,21 +350,38 @@ function review({ recommended, labels, sequences, hybrid, story, original, chang
     get('p').hidden = get('figure').hidden = changesOpen && !old
     if (!get('figure').hidden) {
       const img = get('figure img')
-      const source = image(changesOpen ? 'news' : old ? hybrid[step] : slug)
+      const art = candidate && !phone ? 'wide-' + slug : slug
+      const source = image(changesOpen ? 'news' : old ? hybrid[step] : art)
       if (img.src !== source) img.src = source
       img.alt = changesOpen ? 'The five workspace links, from Mission to Bodies.' : alt
     }
+    get('.tip')?.remove()
+    if (candidate && !changesOpen && (tips.value === 'all' || (tips.value === 'mission' && slug === 'route'))) {
+      const hint = phone && calendar.topics.includes(slug) ? calendar.phoneTips[mode] : calendar.hints[mode][slug]
+      if (hint) {
+        const tip = document.createElement('div')
+        tip.className = 'tip'
+        tip.textContent = hint
+        get('.note').before(tip)
+      }
+    }
     get('.note').hidden = changesOpen || !last
-    get('.note').textContent = old ? 'Replay from More options → About → Welcome tour' : 'Replay via More options → About'
+    const overflow = document.createElement('span')
+    overflow.className = 'overflow-path'
+    overflow.textContent = 'More options → '
+    get('.note').replaceChildren(old ? 'Replay from ' : 'Replay via ', overflow, old ? 'About → Welcome tour' : 'About')
     const list = get('dl')
     list.hidden = !changesOpen
     list.replaceChildren()
-    if (changesOpen) (old ? changes.slice(0,3) : updates).forEach(([title, detail], i) => {
+    const rows = candidate ? [...updates, calendar.actionRow[mode]] : old ? changes.slice(0,3) : updates
+    if (changesOpen) rows.forEach(([title, detail], i) => {
       const dt = document.createElement('dt'), dd = document.createElement('dd')
       let parent = list
       if (!old) {
         const thumb = new Image()
-        thumb.src = image('update-' + (i + 1))
+        thumb.src = i === 3
+          ? 'data:image/webp;base64,' + images[(mode === 'touch' ? 'phone' : 'desktop') + '-update-4']
+          : image('update-' + (i + 1))
         thumb.alt = ''
         dt.append(thumb)
         parent = document.createElement('div')
@@ -308,13 +408,11 @@ function review({ recommended, labels, sequences, hybrid, story, original, chang
     get('.skip').onclick = get('.close').onclick = dismiss
     get('.previous').onclick = () => go(sequence[step-1], -1)
     get('.primary').onclick = () => {
-      if (changesOpen) {
-        go(selected)
-        if (!get('.more').hidden) get('.more').focus()
-      } else if (last) dismiss()
+      if (changesOpen) toggleNews()
+      else if (last) dismiss()
       else go(sequence[step+1], 1)
     }
-    get('.more').onclick = () => { news.ariaPressed = 'true'; render(); get('.primary').focus() }
+    get('.more').onclick = () => toggleNews(get('.more'))
     get('.reading').scrollTop = 0
     if (!actual && !changesOpen) animate(panel, effect, key, slug)
   }
@@ -347,6 +445,12 @@ function review({ recommended, labels, sequences, hybrid, story, original, chang
       if (compare.value) panels[i].querySelector('.jump').textContent = name(keys[1-i]) + (i ? ' ↑' : ' ↓')
       paint(panels[i], key, effect)
     })
+    if (calendar) {
+      const fixed = keys.every(key => key === '6')
+      size.disabled = fixed || screen.value === 'phone' || scale.ariaPressed === 'true'
+      input.disabled = fixed
+      tips.disabled = fixed || !$('#captions').checked || $('#captions').disabled
+    }
     if (document.activeElement.closest('[hidden]')) $('.primary').focus()
   }
   design.onchange = () => {
@@ -356,13 +460,13 @@ function review({ recommended, labels, sequences, hybrid, story, original, chang
   }
   topic.onchange = () => go(topic.value)
   screen.onchange = compare.onchange = $('#captions').onchange = () => render()
-  motion.onchange = () => render()
   options.onclick = () => {
     options.ariaExpanded = String(options.ariaExpanded !== 'true')
     options.textContent = options.ariaExpanded === 'true' ? 'Done ▴' : 'Options ▾'
   }
-  for (const button of [scale, news]) button.onclick = () => {
-    button.ariaPressed = String(button.ariaPressed !== 'true')
+  news.onclick = () => toggleNews(news)
+  scale.onclick = () => {
+    scale.ariaPressed = String(scale.ariaPressed !== 'true')
     render()
   }
   $('#replay').onclick = $('#end button').onclick = replay
@@ -383,7 +487,10 @@ function review({ recommended, labels, sequences, hybrid, story, original, chang
   render('open')
 }
 
-const html = portableHtml(template, { recommended, labels, sequences, hybrid, story, original, changes, updates, trace, images })
+const html = portableHtml(template, {
+  recommended, labels, sequences, hybrid, story, original, changes, updates, trace, images,
+  calendar: calendar ? { topics:calendarTopics, hints:calendarHints, phoneTips, actionRow } : null,
+})
 await writeFile(output, html, { flag:'wx' })
 
 // Exercise the saved bytes in offline Chromium, including every embedded WebP.
@@ -420,7 +527,7 @@ try {
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     }
     await expect(page.locator('#design')).toHaveValue(recommended)
-    await verify(device + '-welcome')
+    await verify(device + (calendar && !phone ? '-wide-welcome' : '-welcome'))
     if (!phone) {
       const decoded = await page.evaluate(async () => {
         const result = {}
@@ -433,6 +540,13 @@ try {
         return result
       })
       assert.deepEqual(decoded, dimensions)
+    }
+    if (calendar) {
+      await verifyCalendar({ page, phone, device, press, verify })
+      assert.deepEqual(errors, [])
+      await page.close()
+      console.log('Offline Timeline review passed', width,height)
+      continue
     }
     const play = selector => page.evaluate(async selector => {
       document.querySelector(selector).click()
@@ -509,4 +623,91 @@ try {
   console.log('Embedded', Object.keys(images).length, 'WebPs in', Buffer.byteLength(saved), 'bytes')
 } finally {
   await browser.close()
+}
+
+async function verifyCalendar({ page, phone, device, press, verify }) {
+  const panel = page.locator('section').first()
+  const main = slug => (phone ? 'phone-' : 'desktop-wide-') + slug
+  const select = (name, value) => page.selectOption('#'+name,value)
+  const hint = panel.locator('.tip')
+  const rows = [1,2,3].map(i => device+'-update-'+i)
+  const options = async visible => {
+    if (phone && await page.locator('#options').getAttribute('aria-expanded') !== String(visible)) await press('#options')
+  }
+  await expect(page.locator('#motion')).toHaveCount(0)
+  await options(true)
+  await select('topic','overview')
+  await verify(main('overview'))
+  if (!phone) {
+    const wide = await panel.locator('.tour').boundingBox()
+    await select('size','original')
+    const original = await panel.locator('.tour').boundingBox()
+    assert(original.width <= 858 && original.width < wide.width)
+    await select('size','wide')
+  }
+  for (const mode of ['mouse','touch','keyboard','hybrid']) {
+    await select('input',mode)
+    await expect(hint).toHaveText(phone ? phoneTips[mode] : calendarHints[mode].overview)
+    await press('#news')
+    await verify(...rows, (mode === 'touch' ? 'phone-' : 'desktop-')+'update-4')
+    await expect(panel.locator('dd').last()).toHaveText(actionRow[mode][1])
+    await press('#news')
+  }
+  await select('tips','mission')
+  await expect(hint).toHaveCount(0)
+  await select('topic','route')
+  await expect(hint).toHaveText(calendarHints.hybrid.route)
+  await select('tips','none')
+  await expect(hint).toHaveCount(0)
+  await select('tips','all')
+  await select('topic','connect')
+  await expect(hint).toHaveCount(0)
+  await select('compare','6')
+  await verify(main('connect'), device+'-timeline')
+  await press('#news')
+  await verify(...rows,'desktop-update-4',...rows)
+  await press('#news')
+  if (phone) {
+    await options(false)
+    await press('.jump')
+    assert(await page.locator('main').evaluate(el => el.scrollTop > 0))
+    await page.locator('.jump').last().tap()
+    await options(true)
+  } else {
+    const [a,b] = await page.locator('figure').evaluateAll(nodes => nodes.map(n => n.getBoundingClientRect()))
+    assert(a.right <= b.left)
+  }
+  await select('design','ta')
+  await verify(main('selected'), device+'-timeline')
+  await select('design','tc')
+  await verify(main('inset'), device+'-timeline')
+  await select('design','tb')
+  await verify(main('connect'), device+'-timeline')
+  await press('#captions')
+  await expect(panel.locator('.caption')).toBeHidden()
+  await press('#captions')
+  await press('#scale')
+  await verify(main('connect'), device+'-timeline')
+  await select('screen',phone ? 'desktop' : 'phone')
+  await verify((phone ? 'desktop-wide-' : 'phone-')+'connect', (phone ? 'desktop-' : 'phone-')+'timeline')
+  await press('#scale')
+  await select('screen',device)
+  await select('compare','')
+  await press('#replay')
+  await press('.skip')
+  await press('#end button')
+  for (const slug of sequences[recommended]) {
+    await verify(main(slug))
+    assert.equal(await page.evaluate(() => document.getAnimations().length),0)
+    if (slug === 'finish') {
+      const reading = panel.locator('.reading')
+      const top = await reading.evaluate(el => { el.scrollTop = el.scrollHeight; return el.scrollTop })
+      await press('.more')
+      await press('.primary')
+      await expect(panel.locator('.more')).toBeFocused()
+      await expect(reading).toHaveJSProperty('scrollTop',top)
+    }
+    await press('.primary')
+  }
+  await expect(page.locator('#end')).toBeVisible()
 }

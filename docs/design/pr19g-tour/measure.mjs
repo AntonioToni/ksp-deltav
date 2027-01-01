@@ -1,20 +1,23 @@
 // Run with serve.mjs already listening. One context at a time. JSON Lines on stdout.
 // --lengths compares the original hybrid with the 5, 6 and 7 screen refinements.
+// --calendar compares the static reviewed 6 with the wide Timeline alternatives.
 import assert from 'node:assert/strict'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium, expect } from '@playwright/test'
 import { openAbout } from '../../../e2e/helpers/about.ts'
+import { sequences } from './story.mjs'
 
-function observe({ option, lengths }) {
-  sessionStorage.setItem('pr19g-tour:controls', JSON.stringify({ option, visit: 'repeat', motion: lengths ? 'on' : undefined }))
+function observe({ option, lengths, calendar }) {
+  const settings = calendar ? { motion:'off', input:'auto', hints:'all', size:'wide' } : { motion:lengths ? 'on' : undefined }
+  sessionStorage.setItem('pr19g-tour:controls', JSON.stringify({ option, visit: 'repeat', ...settings }))
   performance.setResourceTimingBufferSize(1000)
   const frame = () => new Promise(resolve => requestAnimationFrame(() => resolve(performance.now())))
   const seen = new WeakSet()
   const opened = new WeakSet()
   window.samples = []
   window.shifts = []
-  if (lengths) new PerformanceObserver(list => {
+  if (lengths || calendar) new PerformanceObserver(list => {
     for (const entry of list.getEntries()) {
       if (entry.sources.some(source => source.node?.closest?.('.tour'))) {
         window.shifts.push({ time: entry.startTime, score: entry.value, input: entry.hadRecentInput })
@@ -60,6 +63,9 @@ function observe({ option, lengths }) {
     const controls = await firstFrame
     const initial = button.getBoundingClientRect().bottom
     const ready = await decoded
+    // Include a paint opportunity after decode in static drift and shift windows.
+    // The latency sample above still ends at the first frame after decode.
+    if (calendar) await frame()
     const drift = Math.abs(button.getBoundingClientRect().bottom - initial)
     const assets = images.map(image => ({
       asset: new URL(image.src).pathname, width: image.naturalWidth, height: image.naturalHeight,
@@ -71,7 +77,7 @@ function observe({ option, lengths }) {
     const content = dialog.querySelector('.reading')
     const panel = content.clientWidth * content.scrollHeight
     sample.area = rect.width * rect.height / panel
-    if (motion) {
+    if (motion || (calendar && !dialog.classList.contains('changes'))) {
       // Exclude any letterboxing around the centred, object-fit: contain image.
       const scale = Math.min(rect.width / img.naturalWidth, rect.height / img.naturalHeight)
       const height = img.naturalHeight * scale
@@ -79,6 +85,10 @@ function observe({ option, lengths }) {
       // Include unused caption min-height below the last visible text block.
       const text = dialog.querySelectorAll('.caption > :not([hidden])')
       const reading = content.getBoundingClientRect()
+      if (calendar) sample.fit = {
+        width: img.naturalWidth * scale, height,
+        ctaTop: button.getBoundingClientRect().top,
+      }
       sample.area = img.naturalWidth * scale * height / panel
       sample.topGap = top - reading.top
       sample.captionGap = text[0].getBoundingClientRect().top - top - height
@@ -97,7 +107,7 @@ async function visit(browser, mobile, option, steps, repeats, lengths) {
   const trace = page.context().tracing
   await trace.start({ screenshots: true, snapshots: true, sources: true })
   try {
-    await page.addInitScript(observe, { option, lengths })
+    await page.addInitScript(observe, { option, lengths, calendar })
     await page.goto('http://127.0.0.1:4219/')
     const primary = page.locator('.tour .primary')
     let count = 0
@@ -114,6 +124,12 @@ async function visit(browser, mobile, option, steps, repeats, lengths) {
         await ready()
       }
       if (!pass) {
+        if (calendar) {
+          const beforeChanges = await page.evaluate(() => performance.getEntriesByType('resource')
+            .map(r => new URL(r.name).pathname).filter(path => path.startsWith('/art/')))
+          const prefix = mobile ? 'phone' : option === '6' ? 'desktop' : 'desktop-wide'
+          assert.deepEqual(beforeChanges, sequences[option].map(topic => '/art/'+prefix+'-'+topic+'.webp'))
+        }
         await page.locator('.tour .more')[press]()
         await ready()
         await page.locator('.tour .close')[press]()
@@ -129,7 +145,7 @@ async function visit(browser, mobile, option, steps, repeats, lengths) {
     }))
     const images = result.requests.filter(r => r.path.startsWith('/art/') && r.transfer > 0)
     const first = result.samples.slice(0, steps + 1).flatMap(s => s.assets.map(a => a.asset))
-    assert.equal(result.samples[steps].assets.length, Number(option) ? 3 : 1)
+    assert.equal(result.samples[steps].assets.length, Number(option) ? 3 : calendar ? 4 : 1)
     assert.deepEqual(images.map(r => r.path).sort(), first.sort())
     const suppressedRequests = []
     page.on('request', request => {
@@ -190,7 +206,7 @@ function summary(visits, steps, lengths) {
     repeatSteps: times(warm.filter((_, i) => i % steps !== 0)),
   }
   const pictures = totals(assets.slice(0, steps))
-  if (!lengths) return { ...result, fiveImages: pictures.bytes }
+  if (!lengths && !calendar) return { ...result, fiveImages: pictures.bytes }
   const pass = index => {
     const offset = steps + 1 + index * steps
     return {
@@ -209,18 +225,24 @@ function summary(visits, steps, lengths) {
     bottomGapPx: stats(tour.map(s => s.bottomGap)),
     shifts: { count: shifts.length, withoutInput: shifts.filter(e => !e.input).length,
       maxScore: Math.max(0, ...shifts.map(e => e.score)) },
-    normal: pass(0), reduced: pass(1),
+    ...(calendar ? {
+      fit: tour.map(s => s.fit),
+      peakRGBA: Math.max(...assets.slice(0,steps).map(a => a.rgba)),
+      peakBytes: Math.max(...assets.slice(0,steps).map(a => a.bytes)),
+    } : { normal: pass(0), reduced: pass(1) }),
     suppressedReloads: visits.length,
   }
 }
 
 const smoke = process.argv.includes('--smoke')
-const lengths = process.argv.includes('--lengths')
+const calendar = process.argv.includes('--calendar')
+const lengths = !calendar && process.argv.includes('--lengths')
+const options = calendar ? ['6','ta','tb','tc'] : lengths ? 'h567' : smoke ? 'h' : 'abch'
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium' })
 try {
   for (const mobile of smoke ? [true] : [false, true]) {
-    for (const option of lengths ? 'h567' : smoke ? 'h' : 'abch') {
-      const steps = Number(option) || 5
+    for (const option of options) {
+      const steps = calendar ? sequences[option].length : Number(option) || 5
       const visits = []
       for (let i = 0; i < (smoke ? 1 : 3); i++) {
         visits.push(await visit(browser, mobile, option, steps, smoke && !lengths ? 1 : 2, lengths))
