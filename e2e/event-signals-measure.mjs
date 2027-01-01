@@ -113,6 +113,24 @@ async function derive(page, code) {
   return samples
 }
 
+// Compare live global listeners on either side of all five opens. No
+// instrumentation on the event handlers or app's rendering path.
+async function listeners(page) {
+  const cdp = await page.context().newCDPSession(page)
+  const counts = {}
+  for (const expression of ['window', 'document', 'visualViewport']) {
+    const { result } = await cdp.send('Runtime.evaluate', { expression })
+    const { listeners } = await cdp.send('DOMDebugger.getEventListeners', { objectId: result.objectId, depth: 0 })
+    for (const { type } of listeners) {
+      if (!['popstate', 'focus', 'pageshow', 'visibilitychange', 'storage', 'resize', 'scroll'].includes(type)) continue
+      const key = expression + '.' + type
+      counts[key] = (counts[key] ?? 0) + 1
+    }
+  }
+  await cdp.detach()
+  return counts
+}
+
 async function sample(page) {
   return page.evaluate(async () => {
     const find = s => document.querySelector(s)
@@ -170,13 +188,16 @@ async function timing() {
         const samples = await derive(page, code)
         await openEvent(page, data)
         const watch = await watchInspection(page)
+        const before = await listeners(page)
         const requests = []
         page.on('response', r => { if (new URL(r.url()).pathname.endsWith('.js')) requests.push(r) })
         for (const row of samples) {
           Object.assign(row, await sample(page))
           assert.deepEqual(await watch(), { attempts: [], observers: 0 })
         }
-        if (!i) log({ profile, ...sizes, files: requests.length,
+        const after = await listeners(page)
+        assert.deepEqual(after, before)
+        if (!i) log({ profile, ...sizes, listeners: after, files: requests.length,
           gzip: (await Promise.all(requests.map(async r => gzipSync(await r.body()).length))).reduce((a, b) => a + b, 0) })
         return samples
       }))

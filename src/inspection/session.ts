@@ -1,11 +1,10 @@
 import { stamp } from '../timeline/clock'
 import type { CalendarKind } from '../utils/gameTime'
-import type { Campaign, LoadedCampaign } from '../campaign'
+import type { LoadedCampaign } from '../campaign'
 import { read } from '../campaign/database'
 import { CampaignError } from '../campaign/errors'
+import { findEvent, type Target } from './target'
 import { evaluateEvent } from './evaluate'
-
-export type Target = { missionId: string; eventId: string }
 
 // The short label may round within a day only. Keep the saved instant for
 // both the point and the exact date in the disclosure.
@@ -14,12 +13,6 @@ export function compactTime(ut: number, calendar: CalendarKind) {
   if (time.length <= 12) return date + ' ' + time
   const rounded = stamp(Math.round(ut * 1000) / 1000, calendar)
   return '≈ ' + date + ' ' + (date === rounded.date ? rounded.time : time.slice(0, 12))
-}
-
-export function findEvent(campaign: Campaign, target: Target) {
-  const mission = campaign.missions.find(m => m.id === target.missionId)
-  const event = mission?.events.find(e => e.id === target.eventId)
-  return mission && event ? { mission, event } : undefined
 }
 
 // Portable identities survive an export and restore. A repeat of the same

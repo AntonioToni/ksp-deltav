@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest'
 import { createCampaign } from '../campaign/model'
 import { captureSystem } from '../campaign/system'
-import { changed, compactTime, findEvent } from './session'
+import { changed, compactTime } from './session'
+import { findEvent } from './target'
 
 it('never promotes an approximate label to a new day or year', () => {
   expect(compactTime(0, 'kerbin')).toBe('Y1 D1 00:00')
