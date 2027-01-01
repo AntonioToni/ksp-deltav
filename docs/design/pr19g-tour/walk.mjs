@@ -13,7 +13,12 @@ const current = page => page.locator('nav [aria-current=page]')
 const outcome = (page, name) => expect(page.locator('html')).toHaveAttribute('data-study', name)
 const width = () => mobile() ? { width:390, height:844 } : { width:1440, height:900 }
 async function image(page) {
-  await modal(page).locator('img').evaluate(async img => {
+  // Resize can detach the old element while it decodes. Require the new
+  // composition before measuring that image and any parent animation.
+  const layout = page.viewportSize().width < 600 ? 'phone' : 'desktop'
+  const img = modal(page).locator('img')
+  await expect(img).toHaveAttribute('src', new RegExp('^/art/' + layout + '-'))
+  await img.evaluate(async img => {
     await document.fonts.ready
     await img.decode()
     await Promise.all(img.parentElement.getAnimations().map(anim => anim.finished))
@@ -199,6 +204,7 @@ test('short screens, zoom, focus and reduced motion', async ({page}) => {
   for (const [w,h,scale] of [[320,568,1],[412,839,1],[667,375,1],[1280,720,1],[1920,1080,1],[390,590,2],[320,568,2],[844,390,2]]) {
     await page.setViewportSize({width:w,height:h})
     await page.evaluate(scale => { document.documentElement.style.fontSize=16*scale+'px' },scale)
+    await image(page)
     await page.keyboard.press('ArrowRight')
     await image(page)
     expect(await modal(page).locator('figure').evaluate(el=>el.getAnimations().length)).toBe(0)
