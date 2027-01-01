@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Welcome tour study</title>
+<style>
+body{background:#080d17;color:#e6edf5;font:1rem/1.5 system-ui;margin:5vh auto;padding:0 20px;max-width:38rem}
+h1{line-height:1.15} p{color:#bdcada}label,select,button{display:block;width:100%;margin:.5rem 0} label{margin-top:1rem}
+button,select{background:#141e2d;color:inherit;padding:.75rem;font:inherit;border:1px solid #586d87;border-radius:12px}
+button{cursor:pointer} button[type=submit]{margin-top:1.5rem;color:#080d17;background:#72c7f0;font-weight:bold}
+input{width:20px;height:20px;vertical-align:middle} :focus-visible{outline:2px solid #b3e3ff;outline-offset:3px}
+</style>
+<h1>Welcome to Mission Control</h1>
+<p>Local study · Use a disposable browser profile. Launch opens a working planner on this test origin. The tour only shows illustrations. Use Back from the planner to compare another design.</p>
+<form>
+<label>Tour
+<select name="option"><option value="c">C · One continuous mission</option><option value="b">B · Guided close-ups</option><option value="a">A · Product showcase</option><option value="h">Hybrid · Story with guided details</option></select></label>
+<label>Visit
+<select name="visit">
+<option value="new">First visit · reset marker</option>
+<option value="upgrade">Returning from v1.3.0 · reset marker</option>
+<option value="repeat">Ordinary launch · retain marker</option>
+<option value="suppressed">Already seen · set marker</option>
+<option value="deferred">Deferred · simulate pending review</option>
+<option value="denied">Storage denied · session fallback</option>
+<option value="manual">Replay now</option>
+<option value="news">What’s new</option>
+</select></label>
+<label>Workspace
+<select name="route"><option value="/">Mission</option><option value="/timeline">Timeline</option><option value="/signals">Signals</option><option value="/bodies">Bodies</option><option value="/network-deployment">Network &amp; Deployment</option><option value="/commnet">Legacy CommNet</option></select></label>
+<label><input type="checkbox" name="blind"> Hide captions for the recognition test</label>
+<label><input type="checkbox" name="long"> Try the longer changes list</label>
+<button type="submit">Launch study</button>
+<button type="button">Reset study marker</button>
+<output aria-live="polite"></output>
+</form>
+<p>Direct workspace launches defer the automatic tour. Use About to replay, under More options on smaller screens.</p>
+<script type="module" src="/lab/welcome.js"></script>
+</html>
