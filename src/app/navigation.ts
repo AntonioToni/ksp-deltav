@@ -108,6 +108,12 @@ export function enterAttachment() {
   history.pushState({ kspRouteIndex: position() + 1 }, '')
 }
 
+// Only the kind of entry survives Back or a reload. The event, plan and
+// camera live exclusively in the mounted Timeline.
+export function enterSignalInspection() {
+  history.pushState({ kspRouteIndex: position() + 1, kspSignalInspection: true }, '')
+}
+
 export function viewTimeline(suffix: string) {
   history.replaceState(history.state, '', routes.timeline.path + suffix)
   window.dispatchEvent(new Event(changed))

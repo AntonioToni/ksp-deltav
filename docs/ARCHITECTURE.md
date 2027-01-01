@@ -584,7 +584,17 @@ builder. A clear carrier and an explicit first separation yield absolute
 times. Without a date, each selected release becomes an unscheduled milestone.
 The release command stages a complete campaign, checks conflicts and byte
 limits again, then compares the durable slot and commits once. Prior releases
-remain independent events. Inspection in Signals is a later step.
+remain independent events.
+
+[PR 19E](design/PR19E_EVENT_TIME_SIGNALS.md) inspects one saved start
+against the owning mission’s detached Signals and radio inputs. Timeline
+stays mounted. A temporary dialog loads the point evaluator and map on
+demand and owns its selection and cameras. Only the evaluation UT changes.
+The planner store, authored epochs, release configuration and session clock
+do not participate. The repository and installed system are checked again
+before display. Notifications and focus trigger revalidation. A final slot
+read guards return to an event when broadcasts are unavailable. The same-URL
+history step holds no campaign data. Nothing is written to either store.
 
 ### Conditional game integration (#93)
 

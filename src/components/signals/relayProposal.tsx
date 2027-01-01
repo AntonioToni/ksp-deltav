@@ -9,6 +9,7 @@ import { projectWorld, spatialPoint, type Projection } from './spatialRelay'
 /** Resolved once, at the inspection epoch. The editor takes over the same
  * unrounded draft only when the player explicitly continues. */
 export interface RelayProposal {
+  readonly previewingRelay: () => () => void
   readonly parent: string
   readonly origin: Vector3
   readonly date: string
@@ -23,7 +24,7 @@ export function locateRelay(svg: SVGSVGElement, client: Point, projection: Proje
   propose: (point: Point) => RelayProposal): MapLocation | undefined {
   const point = spatialPoint(svg, client, projection)
   if (!point) return
-  const { parent, origin, date, radius, angle, result } = propose(point)
+  const { parent, origin, date, radius, angle, result, previewingRelay } = propose(point)
   const center = projectWorld(origin, projection)
   const orbit = 'point' in result ? result : undefined
   const at = projectWorld(orbit?.point ?? point, projection)
@@ -64,6 +65,7 @@ export function locateRelay(svg: SVGSVGElement, client: Point, projection: Proje
           <span>{error ?? 'Outside planetary spheres of influence at this date.'}
             {error?.includes('sphere of influence') && ' Try System or zoom out.'}</span>
         </Box>
+        {orbit && <div ref={previewingRelay}>Switching tabs closes this preview. Continue to edit or close to cancel.</div>}
       </>,
       commands: orbit ? [{ key: 'edit', label: 'Continue to editor', run: orbit.edit }] : [],
     },

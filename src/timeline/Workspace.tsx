@@ -1,3 +1,5 @@
+import { enterSignalInspection } from '../app/navigation'
+import InspectionDialog, { type InspectionRequest } from './InspectionDialog'
 import { useAttachments } from '../attachments/context'
 import { download } from './backup'
 import WorkspaceLayout from '../components/WorkspaceLayout'
@@ -28,10 +30,11 @@ type Dialog = 'add' | 'campaign' | 'clock' | 'filter' | 'manage' | 'remove' | 'd
 const views: View[] = ['Timeline', 'Agenda', 'Checklist']
 
 export default function Workspace({ initial, arrival, leave }: { initial: LoadedCampaign; arrival?: string; leave: () => void }) {
+  const [inspection, showInspection] = useState<InspectionRequest>()
   const { base, latest, accept, save, busy, error, fail } = useRecord(initial, () => {
     forgetClock(initial.campaign.id)
     leave()
-  })
+  }, !!inspection)
   const campaign = base.campaign
   const { calendar, requirements } = campaign.system
   const compact = useMediaQuery(compactWorkspace)
@@ -358,10 +361,47 @@ export default function Workspace({ initial, arrival, leave }: { initial: Loaded
           <button onClick={async () => fail(await download(campaign.id, true) ?? '')}>Recover unvalidated text</button>
           <button onClick={() => { if (!draft || window.confirm('Discard draft and leave?')) leave() }}>Campaigns</button></>}
     </div>)
+  const restoreInspection = useRef<HTMLButtonElement | null>(null)
+  const finishInspection = useCallback((accepted?: LoadedCampaign, obsolete?: boolean) => {
+    if (accepted) reload(accepted)
+    if (obsolete) {
+      previous.current = null
+      select(undefined)
+      disclose(false)
+    }
+    restoreInspection.current = inspection?.trigger ?? null
+    showInspection(undefined)
+  }, [inspection, reload])
+  // A read can finish immediately before a frame. Wait for React to remove
+  // the dialog before returning focus, and cancel on rapid re-entry.
+  useLayoutEffect(() => {
+    const target = restoreInspection.current
+    if (inspection || !target) return
+    const frame = requestAnimationFrame(() => {
+      restoreInspection.current = null
+      const fallback = root.current?.querySelector<HTMLElement>('[aria-label="Close event details"], [data-mode][aria-pressed=true]')
+      const focus = target.isConnected && !target.disabled ? target : fallback
+      focus?.focus({ preventScroll: true })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [inspection])
+  const unavailable = current?.utS === undefined ? 'Save a start time with Schedule before inspecting Signals.'
+    : !owner?.snapshot?.plan.sections.includes('signals') ? 'Attach Signals to this mission in Attached plans.'
+    : locked ? 'Review the latest campaign before inspecting Signals.' : undefined
   const context = current && <div className="detail">
     <small>{missions.get(current.missionId)}</small>
     <h2>{current.title}</h2>
-    {entry(current.missionId)}
+    <div className="flex wrap event-tools">
+      {entry(current.missionId)}
+      <button className="inspect-signals" disabled={!!unavailable} aria-haspopup="dialog"
+        aria-describedby={unavailable ? 'signals-reason' : undefined}
+        onClick={e => {
+          if (actionsBlocked || inspection || unavailable) return
+          enterSignalInspection()
+          showInspection({ trigger: e.currentTarget, missionId: current.missionId, eventId: current.id })
+        }}>Inspect Signals</button>
+    </div>
+    {unavailable && <small id="signals-reason">{unavailable}</small>}
     <p>{current.status} · {current.priority} priority{current.intervention && ' · Intervention'}</p>
     <Comparison key={current.id} item={current} info={info} pick={partner} />
     {!info.visible.has(current.id) && <button onClick={() => filter(none)}>Reveal selected event</button>}
@@ -474,6 +514,7 @@ export default function Workspace({ initial, arrival, leave }: { initial: Loaded
         </> : agenda}
       </div>
     </WorkspaceLayout>
+    {inspection && <InspectionDialog base={base} target={inspection} onReturn={finishInspection} />}
     {dialog === 'add' && <Modal title="Add to campaign" close={dismiss}>
       <button disabled={actionsBlocked} onClick={createMission}>Add mission</button>
       <button className="primary" disabled={actionsBlocked} onClick={addEvent}>Add event</button>

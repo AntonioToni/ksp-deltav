@@ -78,6 +78,18 @@ and fractions for a precise burn. Leave the duration unknown if you only
 know the start, or enter zero for a milestone.
 A Kerbin day lasts six hours and an Earth day lasts 24.
 
+To check communications, open the event and choose **Inspect Signals**.
+Save a start first. In **Attached plans** on that mission, add or update
+**Signals** with a plan using in-game dates. A satellite release supplies
+only the time. Author any relays separately in Signals.
+
+Compare the direction, modeled signal, hops and direct link. Switch
+between **Path** and **System** or open **Exact time & assumptions**.
+A model cannot confirm a vessel's local horizon or actual deployment.
+**Return to Timeline**, Escape or Back closes the estimate without
+changing your plans or clock. If the event or copy changed in another
+tab, choose **Retry** to inspect the latest saved data.
+
 Check **Intervention** for work that needs you in-game. Set the manual
 reference and preparation minutes to see what needs attention next.
 **Review** compares conflicting actions. Try a different start in the

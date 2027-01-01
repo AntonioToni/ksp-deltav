@@ -2,6 +2,14 @@ import { formatScienceRateBitsPerSecond } from './formatScienceRate'
 import type { MetricRange } from './orbitalPathEnvelope'
 import type { PathRadio } from './signalPath'
 
+const format = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 })
+export const distanceUnit = (value: number) => value >= 1e12 ? [1e12, 'Tm'] as const : value >= 1e9 ? [1e9, 'Gm'] as const
+  : value >= 1e6 ? [1e6, 'Mm'] as const : value >= 1000 ? [1000, 'km'] as const : [1, 'm'] as const
+export const distance = (value: number): string => {
+  const [scale, unit] = distanceUnit(value)
+  return `${format.format(value / scale)} ${unit}`
+}
+
 const decimal = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 })
 export const pathPercent = (value: number) => value > 0 && value < .0001 ? '<0.01%' : `${decimal.format(value * 100)}%`
 export const pathRate = (value: number | null) => value === null ? 'Unknown' : formatScienceRateBitsPerSecond(value)

@@ -8,7 +8,7 @@ import { career } from './timeline.ts'
 const modules = {
   state: 'planning/state', plans: 'planning/snapshots', named: 'planning/namedPlanDatabase',
   storage: 'planning/workingPlanDatabase', campaign: 'campaign/index', stock: 'data/stock',
-  refs: 'data/planetaryReferences', orbits: 'data/signalOrbitalCatalog',
+  packs: 'data/planetPacks', refs: 'data/planetaryReferences', orbits: 'data/signalOrbitalCatalog',
 }
 
 declare global {
@@ -20,6 +20,7 @@ declare global {
       storage: typeof import('../../src/planning/workingPlanDatabase')
       campaign: typeof import('../../src/campaign')
       stock: typeof import('../../src/data/stock')
+      packs: typeof import('../../src/data/planetPacks')
       refs: typeof import('../../src/data/planetaryReferences')
       orbits: typeof import('../../src/data/signalOrbitalCatalog')
     }
