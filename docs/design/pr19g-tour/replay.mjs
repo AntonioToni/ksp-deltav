@@ -53,6 +53,9 @@ async function signals(page) {
 
 async function verify(page, setup, mobile) {
   const data = await seedInspection(page, 'paged')
+  if (refined) await page.evaluate(() => {
+    sessionStorage.setItem('pr19g-tour:controls', JSON.stringify({ option:'6', visit:'repeat' }))
+  })
   const read = await setup(page, data)
   await expect(page.locator('html')).toHaveAttribute('data-study', 'deferred')
   const snapshot = async () => ({
@@ -72,7 +75,11 @@ async function verify(page, setup, mobile) {
     if (exit === 'Skip tour') {
       await button(page, 'Show me around')[activate]()
       await expect(modal).toHaveAccessibleName('Plan your route')
-    } else await expect(modal).toHaveAccessibleName('What’s new in v2.0.0')
+      if (refined) await expect(modal.locator('.steps')).toHaveAccessibleName('Step 2 of 6')
+    } else {
+      await expect(modal).toHaveAccessibleName('What’s new in v2.0.0')
+      if (refined) await expect(modal.locator('dl img')).toHaveCount(3)
+    }
     await button(page, exit)[activate]()
     await expect(modal).toHaveCount(0)
     await expect(launcher).toBeFocused()
@@ -82,7 +89,8 @@ async function verify(page, setup, mobile) {
   }
 }
 
-const output = process.argv[2]
+const refined = process.argv.includes('--refined')
+const output = process.argv.slice(2).find(arg => arg !== '--refined')
 await mkdir(output, { recursive: true })
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/usr/bin/chromium' })
 try {

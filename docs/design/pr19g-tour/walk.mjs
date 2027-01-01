@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { openAbout, aboutEntry, legacyCommnetLink } from '../../../e2e/helpers/about.ts'
 import { markerKey } from './eligibility.mjs'
+import { sequences, story } from './story.mjs'
 import { execFileSync } from 'node:child_process'
 import { join } from 'node:path'
 
@@ -30,10 +31,12 @@ async function capture(page, name) {
   const png = await page.screenshot({ scale:'css', animations:'disabled' })
   execFileSync('magick', ['png:-','-quality','88',path], { input:png })
 }
-async function start(page, option = 'c', visit = 'new') {
+async function start(page, option = 'c', visit = 'new', { blind, motion } = {}) {
   await page.goto('/study')
   await page.locator('[name=option]').selectOption(option)
   await page.locator('[name=visit]').selectOption(visit)
+  if (blind) await page.locator('[name=blind]').check()
+  if (motion) await page.locator('[name=motion]').selectOption(motion)
   await page.locator('[type=submit]').click()
   await page.waitForURL('/')
 }
@@ -220,6 +223,7 @@ test('short screens, zoom, focus and reduced motion', async ({page}) => {
 
 test('rapid dismissal still records presentation and no hidden words in recognition mode', async ({page}) => {
   await page.goto('/study')
+  await page.locator('[name=option]').selectOption('c')
   await page.locator('[name=blind]').check()
   await page.locator('[type=submit]').click()
   await expect(modal(page).locator('.caption')).toBeHidden()
@@ -256,6 +260,7 @@ test('touch swipe, edge, vertical, pinch and cancellation', async ({page}) => {
 
 test('long changes, delayed module and early interaction', async ({page}) => {
   await page.goto('/study')
+  await page.locator('[name=option]').selectOption('c')
   await page.locator('[name=long]').check()
   await page.locator('[type=submit]').click()
   await outcome(page,'shown')
@@ -279,4 +284,214 @@ test('long changes, delayed module and early interaction', async ({page}) => {
   expect(await page.evaluate(el=>document.activeElement === el,target)).toBe(true)
   expect(await page.evaluate(()=>window.counts.marker)).toBe(0)
   await expect(modal(page)).toHaveCount(0)
+})
+
+const lengths = ['5','6','7']
+const passive = 'a,button,input,select,textarea,[role=button],[role=link],[tabindex]:not([tabindex="-1"])'
+async function detour(page, option, n, scroll = false) {
+  const box = modal(page)
+  const reading = box.locator('.reading')
+  const invoker = await button(page,'What’s new').elementHandle()
+  const top = await reading.evaluate((el, scroll) => {
+    if (scroll) el.scrollTop = el.scrollHeight
+    return el.scrollTop
+  }, scroll)
+  if (scroll) expect(top).toBeGreaterThan(0)
+  await press(page,'What’s new')
+  await expect(box).toHaveAccessibleName('What’s new in v2.0.0')
+  await expect(box.locator('.steps')).toBeHidden()
+  await expect(reading).toHaveJSProperty('scrollTop',0)
+  if (option !== 'h') {
+    const pictures = box.locator('dl img')
+    await expect(pictures).toHaveCount(3)
+    await pictures.evaluateAll(images => Promise.all(images.map(img => img.decode())))
+    await expect(reading.locator(passive)).toHaveCount(0)
+  }
+  await usable(page)
+  if (n === 1) await page.goBack()
+  else await press(page,'Back to tour')
+  await expect(button(page,'What’s new')).toBeFocused()
+  expect(await invoker.evaluate(el => document.activeElement === el)).toBe(true)
+  await image(page)
+  await expect(box.locator('.steps')).toHaveAccessibleName('Step '+n+' of '+sequences[option].length)
+  await expect(reading).toHaveJSProperty('scrollTop',top)
+}
+
+for (const option of lengths) {
+  test(option+' · refined slides, both changes detours and finish', async ({page}) => {
+    await start(page, option, option === '6' ? 'upgrade' : 'new')
+    await outcome(page,'shown')
+    const box = modal(page)
+    await expect(button(page,'Show me around')).toBeFocused()
+    const initial = await page.evaluate(() => [location.href, navigation.currentEntry.index, window.counts.db])
+    const count = Number(option)
+    for (let n=1; n<=count; n++) {
+      const topic = sequences[option][n-1]
+      const [title, sentence, alt] = story[topic]
+      await image(page)
+      await usable(page)
+      await expect(box).toHaveAccessibleName(title)
+      await expect(box.locator('.caption p')).toHaveText(sentence)
+      const img = box.locator('figure img')
+      await expect(img).toHaveAttribute('src','/art/'+(mobile()?'phone':'desktop')+'-'+topic+'.webp')
+      await expect(img).toHaveAccessibleName(alt)
+      await expect(img).toHaveJSProperty('draggable',false)
+      await expect(box.locator('figure').locator(passive)).toHaveCount(0)
+      await box.locator('figure')[mobile()?'tap':'click']()
+      await expect(box.locator('.steps')).toHaveAccessibleName('Step '+n+' of '+count)
+      await expect(box.locator('.steps span')).toHaveCount(count)
+      await expect(box.locator('.steps span').nth(n-1)).toHaveClass('active')
+      if (n === 1 || n === count) await detour(page,option,n)
+      await press(page,n === 1 ? 'Show me around' : n === count ? 'Start planning' : 'Next')
+    }
+    await expect(box).toHaveCount(0)
+    await expect(current(page)).toBeFocused()
+    expect(await page.evaluate(() => [location.href,navigation.currentEntry.index+1,window.counts.db])).toEqual(initial)
+    expect(await page.evaluate(() => window.counts.marker)).toBe(1)
+  })
+
+  test(option+' · hidden captions, keyboard, static art and early exit', async ({page}) => {
+    await start(page, option, 'new', {blind:true, motion:'off'})
+    await outcome(page,'shown')
+    const box = modal(page)
+    await page.keyboard.press('Tab')
+    await expect(button(page,'Skip tour')).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Enter')
+    await expect(box.locator('.steps')).toHaveAccessibleName('Step 2 of '+option)
+    if (option === '5') await page.keyboard.press('Escape')
+    else await press(page,option === '6' ? 'Skip tour' : 'Close')
+    await expect(current(page)).toBeFocused()
+    expect(await page.evaluate(() => window.counts.marker)).toBe(1)
+    const launcher = await openAbout(page,mobile() ? 'tap' : 'keyboard')
+    await page.getByRole('button',{name:'Welcome tour',exact:true})[mobile()?'tap':'click']()
+    for (let n=1; n<=Number(option); n++) {
+      await image(page)
+      await expect(box.locator('.steps')).toHaveAccessibleName('Step '+n+' of '+option)
+      await expect(box.locator('.caption')).toBeHidden()
+      expect(await box.evaluate(el => el.getAnimations({subtree:true}).length)).toBe(0)
+      if (n < Number(option)) await page.keyboard.press('ArrowRight')
+    }
+    await page.keyboard.press('ArrowLeft')
+    await expect(box.locator('.steps')).toHaveAccessibleName('Step '+(Number(option)-1)+' of '+option)
+    await page.goBack()
+    await expect(launcher).toBeFocused()
+    expect(await page.evaluate(() => window.counts.marker)).toBe(1)
+  })
+}
+
+for (const option of ['h',...lengths]) test(option+' · restore scroll and invoker at 200% text', async ({page}) => {
+  await start(page,option)
+  await outcome(page,'shown')
+  await page.setViewportSize({width:320,height:568})
+  await page.evaluate(() => { document.documentElement.style.fontSize = '32px' })
+  const count = sequences[option].length
+  for (let n=1; n<=count; n++) {
+    await image(page)
+    await usable(page)
+    await expect(modal(page).locator('.steps')).toBeInViewport({ratio:1})
+    if (n === 1 || n === count) await detour(page,option,n,true)
+    else await expect(modal(page).locator('.reading')).toHaveJSProperty('scrollTop',0)
+    if (n < count) await page.keyboard.press('ArrowRight')
+  }
+  if (option === '7') {
+    await page.setViewportSize({width:844,height:390})
+    await image(page)
+    await usable(page)
+    await expect(modal(page).locator('.steps')).toHaveAccessibleName('Step 7 of 7')
+    await expect(modal(page).locator('.steps')).toBeInViewport({ratio:1})
+  }
+  await press(page,'Start planning')
+  await expect(current(page)).toBeFocused()
+})
+
+test('interrupt the welcome trace, reduce motion during Next and dismiss mid-transition', async ({page}) => {
+  // Keep the real animation running across Playwright calls. Track detached targets too.
+  await page.addInitScript(() => {
+    const animate = Element.prototype.animate
+    window.effects = []
+    Element.prototype.animate = function(...args) {
+      const effect = animate.apply(this,args)
+      if (this.closest('dialog.tour')) {
+        effect.playbackRate = .01
+        window.effects.push(effect)
+      }
+      return effect
+    }
+  })
+  const active = () => page.evaluate(() => window.effects.filter(a => a.playState !== 'idle' && a.playState !== 'finished')
+    .map(a => [a.effect.target.localName,a.effect.getTiming().duration]))
+  await start(page,'6','new',{motion:'on'})
+  await outcome(page,'shown')
+  await expect.poll(active).toEqual([['path',560]])
+  await press(page,'Show me around')
+  await expect.poll(active).toEqual([['figure',180]])
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await expect.poll(active).toEqual([])
+  await press(page,'Back')
+  await image(page)
+  await press(page,'Show me around')
+  await image(page)
+  expect(await page.evaluate(() => window.effects.length)).toBe(2)
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  await press(page,'Next')
+  await expect.poll(active).toEqual([['figure',180]])
+  await page.keyboard.press('Escape')
+  await expect(current(page)).toBeFocused()
+  expect(await active()).toEqual([])
+  expect(await page.pageErrors()).toEqual([])
+})
+
+test('rotate during decode, navigate rapidly and recover from failed art', async ({page}) => {
+  const layout = mobile() ? 'phone' : 'desktop'
+  const welcome = '**/art/'+layout+'-welcome.webp'
+  const pending = page.waitForRequest(welcome)
+  const gate = Promise.withResolvers()
+  await page.route(welcome,async route => { await gate.promise; await route.continue() })
+  await start(page,'7')
+  await outcome(page,'shown')
+  await pending
+  const box = modal(page)
+  await box.locator('figure img').evaluate(img => {
+    // Replacing a source can either finish or cancel its pending decode.
+    window.pendingDecode = Promise.allSettled([img.decode()])
+  })
+  await page.setViewportSize(mobile() ? {width:844,height:390} : {width:390,height:844})
+  await image(page)
+  for (const key of ['ArrowRight','ArrowRight','ArrowRight','ArrowLeft']) await page.keyboard.press(key)
+  await page.setViewportSize(width())
+  gate.resolve()
+  await page.unrouteAll({behavior:'wait'})
+  await page.evaluate(() => window.pendingDecode)
+  await image(page)
+  const topic = sequences['7'][2]
+  await expect(box.locator('figure img')).toHaveAttribute('src','/art/'+layout+'-'+topic+'.webp')
+  await expect(box.locator('.steps')).toHaveAccessibleName('Step 3 of 7')
+  await expect(box.locator('figure svg')).toHaveCount(0)
+  await page.route('**/art/*-route.webp', route => route.abort())
+  await press(page,'Back')
+  await expect(box.locator('figure')).toHaveText(story.route[2])
+  await usable(page)
+  await press(page,'Next')
+  await image(page)
+  await press(page,'Skip tour')
+  await expect(current(page)).toBeFocused()
+  expect(await page.pageErrors()).toEqual([])
+})
+
+test('Forward after leaving changes keeps the active slide and a single Back exit', async ({page}) => {
+  await start(page,'6','upgrade')
+  await outcome(page,'shown')
+  await press(page,'What’s new')
+  await press(page,'Back to tour')
+  await expect(button(page,'What’s new')).toBeFocused()
+  await page.goForward()
+  await expect.poll(() => page.evaluate(() => history.state.studyDepth)).toBe(1)
+  await expect(modal(page).locator('.steps')).toHaveAccessibleName('Step 1 of 6')
+  await page.goBack()
+  await expect(current(page)).toBeFocused()
+  await page.goForward()
+  await expect.poll(() => page.evaluate(() => history.state?.studyDepth ?? 0)).toBe(0)
+  await expect(modal(page)).toHaveCount(0)
+  expect(await page.evaluate(() => window.counts.marker)).toBe(1)
 })
