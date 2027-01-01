@@ -277,14 +277,19 @@ async function sample(page, run) {
       time.dispatchEvent(new Event('input', { bubbles: true }))
     }
     const first = () => document.querySelector('[aria-label="Add release 1"]')
-    const anchor = await window.timed(() => change('05:50:00.5'), () => row()?.textContent.includes('Preparation overlap'))
-    const conflict = await window.timed(() => change('05:48:00.5'), () => row()?.textContent.includes('Direct overlap'))
+    // On later passes a coincident saved release takes precedence over the
+    // preparation contact. The antenna still participates in the analysis.
+    const expected = run ? 'Direct overlap' : 'Preparation overlap'
+    const anchor = await window.timed(() => change('05:50:00.5'), () =>
+      row()?.textContent.includes(expected) && row().textContent.includes('05:50:00.5'))
+    const conflict = await window.timed(() => change('05:48:00.5'), () =>
+      row()?.textContent.includes('Direct overlap') && row().textContent.includes('Antenna check'))
     const toggle = await window.timed(() => first().click(), () => find('Add 2 releases') && !row().textContent.includes('Direct overlap'))
     first().click()
     change('05:50:00.5')
-    return { anchor, conflict, toggle, run }
+    return { anchor, conflict, toggle }
   }, run)
-  await page.getByText('Preparation overlap', { exact: true }).first().waitFor()
+  await page.getByText(run ? 'Direct overlap' : 'Preparation overlap', { exact: true }).first().waitFor()
   if (run) await field(page, 'Allow possible duplicates').check()
   const finish = await page.evaluate(async () => {
     const find = label => [...document.querySelectorAll('.ap-review button')].find(el => el.textContent === label)
