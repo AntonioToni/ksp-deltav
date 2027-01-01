@@ -1,28 +1,5 @@
-const slides = [
-  ['Welcome to KSP Mission Planner',
-    'Plan a trip to Duna, check communications and track each maneuver.',
-    'A highlighted Mission route runs from Kerbin via the Mun to Duna.'],
-  ['Plan your route',
-    'Choose a destination in Mission, add stops and open Maneuvers for your delta-v budget.',
-    'Kerbin to Duna with one Mun stop and 10% reserve needs 4,345 m/s.'],
-  ['Stay connected',
-    'Plan relay coverage in Network & Deployment and check the separate path home in Signals.',
-    'Three satellites around Duna. A separate direct Duna to Kerbin link has 98.65% strength.'],
-  ['Bring it into Timeline',
-    'Save a separate copy, then schedule releases and inspect Signals at each saved time.',
-    'Choose Add to Timeline. On Duna release 1, Inspect Signals estimates 98.65% at its saved start.'],
-  ['Start planning',
-    'Explore worlds in Bodies, switch systems in the header or save and share with Plans.',
-    'Duna in the Body library. The Stock system selector is beside Plans.'],
-]
+import { sequences, story, original, changes, updates, trace } from './story.mjs'
 
-const changes = [
-  ['Looking for Relays?', 'Network & Deployment and Signals now have their own workspaces. Your CommNet bookmark still works.'],
-  ['Timeline', 'Copy a plan to a mission. Leave tasks undated or schedule releases and inspect Signals at an event.'],
-  ['Bodies', 'Find a moon, check its orbit and follow the link to its parent.'],
-  ['Map actions', 'Right-click a Mission or Signals marker, press Shift+F10 or tap the actions menu.'],
-  ['Signals', 'Preview an orbital relay on the map before adding it to your path.'],
-]
 function node(parent, tag, className, text = '') {
   const child = document.createElement(tag)
   child.className = className
@@ -31,9 +8,12 @@ function node(parent, tag, className, text = '') {
   return child
 }
 
-export async function present({ design, blind, long, news, target }) {
+export async function present({ design, blind, long, motion, cue, news, target }) {
   if (document.querySelector('.tour')) return false
   const dialog = node(document.body, 'dialog', 'tour')
+  const refined = ['5','6','7'].includes(design)
+  const slides = refined ? sequences[design].map(key => story[key]) : original
+  dialog.classList.toggle('refined',refined)
   dialog.setAttribute('aria-modal','true')
   dialog.setAttribute('aria-labelledby','tour-title')
   const header = node(dialog, 'div', 'tour-top')
@@ -58,6 +38,7 @@ export async function present({ design, blind, long, news, target }) {
   const note = node(caption, 'div', 'note', 'Replay from ')
   node(note,'span','overflow-path','More options → ')
   note.append('About → Welcome tour')
+  if (refined) note.replaceChildren('Replay via ',note.querySelector('span'),'About')
   const footer = node(dialog, 'div', 'tour-bottom')
   const more = node(footer, 'button', 'more', 'What’s new')
   const progress = node(footer, 'div', 'steps')
@@ -77,18 +58,67 @@ export async function present({ design, blind, long, news, target }) {
   const url = location.href
   const lifetime = new AbortController()
   const listen = (element, type, fn) => element.addEventListener(type, fn, { signal: lifetime.signal })
+  let savedScroll = 0
+  let traced = false
+  let running
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)')
+  const moving = () => refined && motion !== 'off' && !reduce.matches
+  const stop = () => running?.cancel()
+  listen(reduce, 'change', stop)
+
+  function drawTrace(img) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg')
+    svg.setAttribute('viewBox', compact.matches ? '0 0 342 502' : '0 0 800 394')
+    svg.setAttribute('aria-hidden','true')
+    const line = document.createElementNS(svg.namespaceURI,'path')
+    line.setAttribute('d',trace[compact.matches ? 'phone' : 'desktop'])
+    line.setAttribute('pathLength','1')
+    line.setAttribute('fill','none')
+    line.setAttribute('stroke','#fff0ad')
+    line.setAttribute('stroke-width','3')
+    line.setAttribute('stroke-dasharray','1')
+    line.style.opacity = '0'
+    svg.append(line)
+    img.after(svg)
+    running = line.animate([
+      { strokeDashoffset:1, opacity:1 },
+      { strokeDashoffset:0, opacity:1, offset:.8 },
+      { strokeDashoffset:0, opacity:0 },
+    ],560)
+  }
+
   function illustrate() {
-    const variant = design === 'h' ? ['c','c','h','h','b'][step] : design
-    const name = changesOpen ? 'news' : variant + '-' + (step + 1)
-    const description = changesOpen ? 'The five workspace links, from Mission to Bodies.' : slides[step][2]
+    stop()
+    const layout = compact.matches ? 'phone-' : 'desktop-'
     picture.replaceChildren()
+    if (changesOpen && refined) {
+      summary.querySelectorAll('img').forEach((img,i) => {
+        img.src = '/art/'+layout+'update-'+(i+1)+'.webp'
+      })
+      return
+    }
+    const variant = design === 'h' ? ['c','c','h','h','b'][step] : design
+    const name = changesOpen ? 'news' : refined ? sequences[design][step] : variant + '-' + (step + 1)
+    const description = changesOpen ? 'The five workspace links, from Mission to Bodies.' : slides[step][2]
     const img = node(picture, 'img', '')
     img.alt = description
     img.draggable = false
     img.onerror = () => {
       if (img.isConnected) picture.replaceChildren(document.createTextNode(description))
     }
-    img.src = '/art/' + (compact.matches ? 'phone-' : 'desktop-') + name + '.webp'
+    img.src = '/art/' + layout + name + '.webp'
+    if (name === 'welcome' && !traced) {
+      traced = true
+      if (moving()) img.decode().then(() => {
+        if (img.isConnected && !leaving && moving()) drawTrace(img)
+      }, () => {}) // onerror provides the text alternative.
+    }
+    if (['gold','number'].includes(cue) && ['network','signals','timeline'].includes(name)) {
+      const pair = node(picture,'div','cue '+cue+' '+name)
+      pair.setAttribute('aria-hidden','true')
+      node(pair,'span','')
+      node(pair,'span','')
+    }
   }
   function render() {
     const last = step === slides.length - 1
@@ -97,16 +127,25 @@ export async function present({ design, blind, long, news, target }) {
     dialog.classList.toggle('blind', !!blind && !changesOpen)
     heading.textContent = changesOpen ? 'What’s new in v2.0.0' : title
     body.textContent = changesOpen ? 'Switch workspaces at the top or, on a phone, along the bottom.' : sentence
+    body.hidden = picture.hidden = changesOpen && refined
     summary.hidden = !changesOpen
     summary.replaceChildren()
-    if (changesOpen) for (const [label, detail] of changes.slice(0, long ? 5 : 3)) {
-      node(summary, 'dt', '', label)
-      node(summary, 'dd', '', detail)
+    const rows = refined ? updates : changes.slice(0, long ? 5 : 3)
+    if (changesOpen) for (const [label, detail] of rows) {
+      const parent = refined ? node(summary,'div','') : summary
+      const title = node(parent,'dt','',label)
+      if (refined) {
+        const thumb = node(title,'img','')
+        thumb.alt = ''
+        thumb.draggable = false
+        thumb.onerror = () => { thumb.hidden = true }
+      }
+      node(parent,'dd','',detail)
     }
     note.hidden = !last || changesOpen
     skip.hidden = !!news
     progress.hidden = changesOpen
-    const count = 'Step ' + (step + 1) + ' of 5'
+    const count = 'Step ' + (step + 1) + ' of ' + slides.length
     progress.setAttribute('aria-label', count)
     marks.forEach((mark, i) => mark.className = i === step ? 'active' : '')
     prev.hidden = changesOpen || !step
@@ -121,6 +160,7 @@ export async function present({ design, blind, long, news, target }) {
   }
   const push = () => history.pushState({ ...history.state, studyDepth: depth }, '')
   function finish() {
+    stop()
     lifetime.abort()
     overflow.disconnect()
     dialog.close()
@@ -136,6 +176,12 @@ export async function present({ design, blind, long, news, target }) {
     if (changesOpen || leaving || step + delta < 0 || step + delta >= slides.length) return
     step += delta
     render()
+    if (moving()) {
+      running = picture.animate([
+        { transform:'translateX('+delta*6+'px)', opacity:.75 },
+        { transform:'none', opacity:1 },
+      ], { duration:180, easing:'ease-out' })
+    }
     if (design === 'b' && delta > 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       picture.animate([{ transform:'translateX(10px)' }, { transform:'none' }], { duration:180, easing:'ease-out' })
     }
@@ -145,12 +191,13 @@ export async function present({ design, blind, long, news, target }) {
     if (depth === 2) {
       leaving = true
       history.back()
-    } else if (changesOpen || step === 4) leave()
+    } else if (changesOpen || step === slides.length - 1) leave()
     else move(1)
   }
   prev.onclick = () => move(-1)
   more.onclick = () => {
     if (changesOpen || leaving) return
+    savedScroll = main.scrollTop
     changesOpen = true
     depth = 2
     push()
@@ -161,10 +208,16 @@ export async function present({ design, blind, long, news, target }) {
   listen(window, 'popstate', event => {
     if (location.href !== url) return finish()
     event.stopImmediatePropagation()
+    if (depth === 1 && event.state?.studyDepth === 2) {
+      history.back()
+      return
+    }
+    if (depth === 1 && event.state?.studyDepth === 1) return
     if (depth === 2 && event.state?.studyDepth === 1) {
       depth = 1
       leaving = changesOpen = false
       render()
+      main.scrollTop = savedScroll
       more.focus({ preventScroll: true })
     } else finish()
   })

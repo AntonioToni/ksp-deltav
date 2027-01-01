@@ -10,6 +10,7 @@ import { showNetworkView } from '../../../e2e/helpers/networkWorkspace.ts'
 import { showSignalsView } from '../../../e2e/helpers/signalsWorkspace.ts'
 
 const output = process.argv[2]
+const detail = process.argv.includes('--detail')
 await mkdir(output, { recursive: true })
 const baseURL = 'http://127.0.0.1:4218'
 
@@ -48,7 +49,7 @@ async function seed(page) {
 async function capture(browser, mobile) {
   const page = await browser.newPage({
     baseURL, viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
-    isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce', serviceWorkers: 'block',
+    deviceScaleFactor: detail ? 3 : 1, isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce', serviceWorkers: 'block',
   })
   await page.route('**/*', route => new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort())
   const click = name => button(page, name).click()
@@ -56,7 +57,7 @@ async function capture(browser, mobile) {
     await page.mouse.move(0, 0)
     await page.evaluate(() => document.fonts.ready)
     const file = (mobile ? 'phone-' : 'desktop-') + name + '.png'
-    await page.screenshot({ path: join(output, file), animations: 'disabled', scale: 'css' })
+    await page.screenshot({ path: join(output, file), animations: 'disabled', scale: detail ? 'device' : 'css' })
     console.log(file)
   }
   const data = await seed(page)
@@ -64,6 +65,20 @@ async function capture(browser, mobile) {
   await button(page, 'Show breakdown').waitFor()
   await expect(page.getByTestId('route-total')).toHaveText('4,345 m/s')
   await shot('mission')
+  if (detail) {
+    // Capture only the highlighted paths and their nodes in situ, preserving
+    // the real SVG geometry. Omit unrelated branches from the teaching image.
+    const ids = await page.locator('[data-route-edge]').evaluateAll(edges =>
+      [...new Set(edges.flatMap(edge => [edge.dataset.from, edge.dataset.to]))])
+    if (!ids.includes('stock:mun:orbit') || !ids.includes('stock:duna:orbit')) throw Error('Route changed')
+    const omitted = ids.map(id => ':not([data-node-id="' + id + '"])').join('')
+    const sheet = await page.addStyleTag({ content:
+      '[data-connection-id], [data-body-label], [data-node-id]' + omitted + ', [data-aerobraking-edge] { visibility: hidden }' })
+    await shot('path')
+    console.log(await page.locator('[data-route-edge]').evaluateAll(edges =>
+      edges.map(edge => [edge.dataset.from,edge.dataset.to,edge.getBoundingClientRect().toJSON()])))
+    await sheet.evaluate(style => style.remove())
+  }
   await click('Stops (1)')
   await button(page, 'Done').waitFor()
   await shot('stops')
@@ -84,6 +99,11 @@ async function capture(browser, mobile) {
   await click('Stay here')
   await page.goto('/bodies')
   if (mobile) await click('Find body')
+  if (detail) {
+    await page.getByRole('searchbox', { name:'Search bodies' }).fill('Duna')
+    await page.locator('[data-body-id="stock:duna"]').waitFor()
+    await shot('search')
+  }
   await page.locator('[data-body-id="stock:duna"]').click()
   await page.getByRole('article').getByRole('heading', { name: 'Duna', exact: true }).waitFor()
   await shot('bodies')

@@ -23,11 +23,11 @@ function lab(form) {
 }
 
 function planner() {
-  const { visit, option, blind, long } = JSON.parse(sessionStorage.getItem(controls) || '{}')
-  const design = ['a','b','c','h'].includes(option) ? option : 'c'
+  const { visit, option, blind, long, motion, cue } = JSON.parse(sessionStorage.getItem(controls) || '{}')
+  const design = ['a','b','c','h','5','6','7'].includes(option) ? option : 'c'
   // Apply the chosen scenario on launch only. A reload is an ordinary visit.
   if (visit && visit !== 'repeat' && visit !== 'denied') {
-    sessionStorage.setItem(controls, JSON.stringify({ option, blind, long, visit:'repeat' }))
+    sessionStorage.setItem(controls, JSON.stringify({ option, blind, long, motion, cue, visit:'repeat' }))
   }
   const initial = location.href
   // Forward and refresh can encounter an expired, same-document entry.
@@ -59,7 +59,7 @@ function planner() {
     storage: visit === 'denied' ? () => { throw Error('Simulated denial') } : undefined,
     async show() {
       const { present } = await import('./dialog.mjs')
-      return canShow() && present({ design, blind, long, news, target })
+      return canShow() && present({ design, blind, long, motion, cue, news, target })
     },
   })
 

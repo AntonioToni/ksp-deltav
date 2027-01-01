@@ -14,7 +14,16 @@ input{width:20px;height:20px;vertical-align:middle} :focus-visible{outline:2px s
 <p>Local study · Use a disposable browser profile. Launch opens a working planner on this test origin. The tour only shows illustrations. Use Back from the planner to compare another design.</p>
 <form>
 <label>Tour
-<select name="option"><option value="c">C · One continuous mission</option><option value="b">B · Guided close-ups</option><option value="a">A · Product showcase</option><option value="h">Hybrid · Story with guided details</option></select></label>
+<select name="option">
+<option value="6">Refined 6 · Separate Network and Signals</option>
+<option value="5">Refined 5 · Combined communications</option>
+<option value="7">Refined 7 · Separate inspection</option>
+<option value="h">Original · Five-screen hybrid</option>
+<option value="c">C · One continuous mission</option><option value="b">B · Guided close-ups</option><option value="a">A · Product showcase</option></select></label>
+<label>Motion on refined slides
+<select name="motion"><option value="on">Trace once and ease between slides</option><option value="off">Static</option></select></label>
+<label>Teaching cue on refined Network, Signals and combined Timeline
+<select name="cue"><option value="flow">Arrow</option><option value="gold">Gold outline</option><option value="number">Numbered pair</option></select></label>
 <label>Visit
 <select name="visit">
 <option value="new">First visit · reset marker</option>
@@ -29,7 +38,7 @@ input{width:20px;height:20px;vertical-align:middle} :focus-visible{outline:2px s
 <label>Workspace
 <select name="route"><option value="/">Mission</option><option value="/timeline">Timeline</option><option value="/signals">Signals</option><option value="/bodies">Bodies</option><option value="/network-deployment">Network &amp; Deployment</option><option value="/commnet">Legacy CommNet</option></select></label>
 <label><input type="checkbox" name="blind"> Hide captions for the recognition test</label>
-<label><input type="checkbox" name="long"> Try the longer changes list</label>
+<label><input type="checkbox" name="long"> Try the longer changes list (original and A/B/C)</label>
 <button type="submit">Launch study</button>
 <button type="button">Reset study marker</button>
 <output aria-live="polite"></output>
