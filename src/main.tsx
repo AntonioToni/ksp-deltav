@@ -8,9 +8,7 @@ import App from './App';
 
 import { theme } from './theme';
 import { startWelcome } from './welcome/startup';
-import { installWelcomeHistory } from './welcome/owner';
 
-installWelcomeHistory();
 startWelcome();
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

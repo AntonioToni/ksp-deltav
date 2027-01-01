@@ -1,7 +1,7 @@
 import { lazy, useCallback, useLayoutEffect, useMemo, useSyncExternalStore, useEffect, useRef, useState } from 'react'
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Menu, MenuItem, Stack, Tooltip, Typography, useMediaQuery } from '@mui/material'
 import { deferWelcome } from './welcome/startup'
-import { beginWelcome, showWelcome } from './welcome/owner'
+import { beginWelcome, installWelcomeHistory, showWelcome } from './welcome/owner'
 import AttachmentHost from './attachments/Host'
 import PlanningLifecycle, { type PlanningWorkspaceProps } from './app/PlanningLifecycle'
 import InfoOutlined from '@mui/icons-material/InfoOutlined'
@@ -53,6 +53,7 @@ interface PackChange {
 }
 
 export default function App({ planningStore }: { planningStore?: PlanningStore }) {
+  useLayoutEffect(installWelcomeHistory, [])
   return <PlanningLifecycle planningStore={planningStore} workspace={ApplicationShell} />
 }
 

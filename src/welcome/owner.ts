@@ -5,6 +5,7 @@ export interface Presentation {
 }
 
 let url = ''
+let listeners: AbortController | undefined
 let active: Presentation | undefined
 let pending: AbortController | undefined
 
@@ -23,6 +24,9 @@ export function finishWelcome(restore = false) {
 // Install before workspace traversal guards. Only same-document, same-URL
 // welcome entries belong to us. Never reconstruct UI from Forward or reload.
 export function installWelcomeHistory() {
+  const owner = new AbortController()
+  listeners = owner
+  const { signal } = owner
   url = location.href
   let unwinding = false
   function unwind() {
@@ -40,12 +44,22 @@ export function installWelcomeHistory() {
       finishWelcome()
       url = location.href
     }
-  }, true)
+  }, { capture: true, signal })
   const leave = () => { unwinding = false; finishWelcome(); url = location.href }
-  for (const name of ['pagehide', 'hashchange', 'ksp:navigate']) window.addEventListener(name, leave)
-  window.addEventListener('pageshow', () => {
-    if (!active && depth()) unwind()
-  })
+  for (const name of ['pagehide', 'hashchange', 'ksp:navigate']) window.addEventListener(name, leave, { signal })
+  const expire = () => {
+    if (!signal.aborted && !active && !unwinding && depth()) unwind()
+  }
+  window.addEventListener('pageshow', expire, { signal })
+  queueMicrotask(expire)
+  return () => {
+    owner.abort()
+    // Strict Mode immediately reinstalls the owner. Only a real unmount
+    // should retire the document attempt and the separately mounted modal.
+    queueMicrotask(() => {
+      if (listeners === owner) finishWelcome()
+    })
+  }
 }
 
 export function beginWelcome() {
@@ -54,7 +68,9 @@ export function beginWelcome() {
   pending = attempt
   const stop = () => attempt.abort()
   const { signal } = attempt
-  for (const name of ['click', 'contextmenu', 'pointerdown', 'touchstart', 'keydown', 'wheel', 'scroll', 'visibilitychange']) {
+  signal.addEventListener('abort', () => { if (pending === attempt) pending = undefined })
+  for (const name of ['click', 'contextmenu', 'pointerdown', 'touchstart', 'keydown', 'wheel', 'scroll', 'visibilitychange',
+    'popstate', 'hashchange', 'pagehide', 'ksp:navigate']) {
     window.addEventListener(name, stop, { capture: true, passive: true, signal })
   }
   if (document.hidden || active) stop()

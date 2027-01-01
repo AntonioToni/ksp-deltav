@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useMediaQuery } from '@mui/material'
-import { useTouchActions } from '../components/contextActions/useTouchActions'
 import { hints, steps, updates } from './story'
 import './tour.css'
 
@@ -24,7 +23,9 @@ export default function TourDialog({ news, changes, showChanges, leave }: Contro
   const [step, setStep] = useState(0)
   const [topic, heading, sentence, alt] = steps[step]!
   const compact = useMediaQuery('(max-width: 599px)')
-  const touch = useTouchActions()
+  // Match useTouchActions here. Sharing that tiny lazy hook would split
+  // an extra request out of the ordinary Mission bundle on every visit.
+  const touch = useMediaQuery('(any-pointer: coarse)') || navigator.maxTouchPoints > 0
   const mouse = useMediaQuery('(any-pointer: fine)')
   const tips = hints[mouse ? touch ? 'hybrid' : 'mouse' : touch ? 'touch' : 'keyboard']
   const tip = topic === 'overview' ? compact ? tips.agenda : tips.overview
