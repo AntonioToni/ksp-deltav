@@ -3,6 +3,7 @@ import { createPlanetaryReferenceResolver } from '../data/planetaryReferences'
 import { stockPack } from '../data/stock'
 import { capturePortablePlan } from '../planning/snapshots'
 import { defaultMission, defaultRadio, defaultRelay } from '../planning/state'
+import { countWarnings } from '../releases/warnings'
 import { readClock, rememberClock } from '../timeline/campaignClock'
 import { addSeconds, bounds } from '../timeline/clock'
 import * as schedule from '../timeline/schedule'
@@ -128,6 +129,24 @@ it('has no undated placeholder, no fake contacts and no write for an empty selec
   expect((await publish(session, zero)).missions[0]!.events[0]!.utS).toBe(0)
 })
 
+it('counts release warnings by distinct event pairs, including two releases meeting the same intervention', async () => {
+  const base = await fixture()
+  const chain = stageReleases(await review(base), { ...dated, prep: 5000 })
+  expect(chain.rows.map(row => row.partners.length)).toEqual([1, 2, 1])
+  expect(countWarnings(chain.rows)).toBe(2)
+
+  const check = manual()
+  base.campaign.missions[1]!.events.push(check)
+  const session = await review(base)
+  // Place the antenna check between two non-overlapping releases.
+  const shared = stageReleases(session, { indices: [1, 3], firstUT: check.utS! - carrier, prep: 5000 })
+  expect(shared.rows.flatMap(row => row.partners.map(p => p.other.id))).toEqual([check.id, check.id])
+  expect(countWarnings(shared.rows)).toBe(2)
+  // Releases 1 and 2 overlap each other and the same check (direct and preparation).
+  const mixed = stageReleases(session, { indices: [1, 2], firstUT: check.utS, prep: 5000 })
+  expect(countWarnings(mixed.rows)).toBe(3)
+})
+
 it('analyzes all sessions against the same events and open endpoints as Timeline, including other releases', async () => {
   const base = await fixture()
   const other = base.campaign.missions[1]!
@@ -152,6 +171,7 @@ it('analyzes all sessions against the same events and open endpoints as Timeline
   delete other.events[0]!.durationS
   const uncertain = stageReleases(await review(base), dated)
   expect(uncertain.rows[0]!.partners).toMatchObject([{ contact: { kind: 'uncertain' } }])
+  expect(countWarnings(uncertain.rows)).toBe(3)
   rememberClock(session.base, { prep: 300, reference: 600 })
   await publish(session, overlaps)
   expect(readClock(session.base)).toEqual({ prep: 300, reference: 600 })

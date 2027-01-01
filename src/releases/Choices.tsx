@@ -8,6 +8,7 @@ import { readClock } from '../timeline/campaignClock'
 import { dateTime, length, prepMinutes, stamp } from '../timeline/clock'
 import { blankDate, dateIssue, parseDate } from '../timeline/drafts'
 import type { CalendarDateDraft, CalendarKind } from '../utils/gameTime'
+import { countWarnings } from './warnings'
 
 const discard = () => window.confirm('Discard your release choices? Your saved events will stay unchanged.')
 const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 })
@@ -107,7 +108,7 @@ export function Choices({ review, destination, busy, stale, error, save, latest,
   const repeat = stage?.repeat && !acknowledged
   const ready = stage && indices.length && !busy && !stale && !stage.issue && !repeat
   const alert = stale || invalid || stage?.issue || error
-  const warnings = stage?.rows.reduce((n, r) => n + r.partners.length, 0) ?? 0
+  const warnings = stage ? countWarnings(stage.rows) : 0
 
   useLayoutEffect(() => {
     if (!dirty || busy) return

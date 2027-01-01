@@ -9,6 +9,7 @@ import { button, field, manual } from './fixtures/timeline'
 
 const plans = (p: Page) => button(p, 'Attached plans')
 const submit = (p: Page) => button(p, 'Add 3 releases')
+const warnings = (p: Page) => releaseReview(p).locator('footer [role=status]')
 const position = (p: Page) => p.evaluate(() => window.navigation.currentEntry!.index)
 
 for (const [geometry, issue] of [
@@ -34,6 +35,35 @@ for (const [geometry, issue] of [
   })
 }
 
+test('the footer counts each release pair once while both rows show the contact', async ({ page }) => {
+  await seedReleases(page, { empty: true })
+  const writes = await countCampaignWrites(page)
+  await openRedHorizon(page)
+  await manual(page, '84')
+  await plans(page).click()
+  await releaseEntry(page).click()
+  await expect(warnings(page)).toBeEmpty()
+  await anchorReleases(page)
+  const rows = releaseReview(page).locator('.release-row')
+  await rows.nth(1).getByRole('button', { name: 'Review all 2 contacts' }).click()
+  await expect(rows.first()).toContainText(releaseTitle(2))
+  await expect(rows.nth(1).locator('.ap-warn')).toContainText([releaseTitle(1), releaseTitle(3)])
+  await expect(rows.last()).toContainText(releaseTitle(2))
+  await expect(warnings(page)).toHaveText('2 warnings')
+  await selectRelease(page, 3).uncheck()
+  await expect(warnings(page)).toHaveText('1 warning')
+  await selectRelease(page, 3).check()
+  await selectRelease(page, 2).uncheck()
+  await expect(warnings(page)).toBeEmpty()
+  await expect(rows.last()).toContainText('Y2 D1 02:34:06.593')
+  await button(page, 'Select all').click()
+  await expect(warnings(page)).toHaveText('2 warnings')
+  await button(page, 'Leave unscheduled').click()
+  await expect(warnings(page)).toBeEmpty()
+  await button(page, 'Cancel').click()
+  expect(await writes()).toBe(0)
+})
+
 test('date and preparation errors fail closed, contacts follow only selected releases, and zero UT survives',
   async ({ page }) => {
     const data = await seedReleases(page)
@@ -45,14 +75,18 @@ test('date and preparation errors fail closed, contacts follow only selected rel
     await anchorReleases(page)
     const first = page.locator('.release-row').first()
     await expect(first).toContainText('No overlap')
+    await expect(warnings(page)).toBeEmpty()
     const time = field(page, 'Time')
     await time.fill('05:48:00.5')
     await expect(first).toContainText('Direct overlap')
     await expect(first).toContainText('Antenna check')
+    await expect(warnings(page)).toHaveText('1 warning')
     await selectRelease(page, 1).uncheck()
     await expect(releaseReview(page)).not.toContainText('Direct overlap')
     await button(page, 'Select all').click()
     await expect(first).toContainText('Direct overlap')
+    await time.fill('05:59')
+    await expect(warnings(page)).toBeEmpty()
     for (const invalid of ['', '05:', '06:00']) {
       await time.fill(invalid)
       await expect(submit(page)).toBeDisabled()
