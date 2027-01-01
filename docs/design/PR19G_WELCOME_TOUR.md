@@ -1,8 +1,196 @@
 # PR 19G · Welcome to Mission Control
 
+**Choose Timeline B, seven static screens on both layouts.** Show the schedule before explaining the connection. First find the two amber checks that overlap. Next follow one different event from an independent plan copy to a read-only estimate. The extra tap earns its place because the schedule stays large and the player can see where the event time comes from. The cost is another 13 body words versus A or C, more image data and a longer first visit.
+
+**Decision for Antonio** — Approve B with the responsive desktop size, three contextual hints and optional four-row What’s new for the 19H handoff?
+
+[Compare the calendar](#picture-only-comparison) · [Run locally](#review-the-calendar-study) · [First visit](pr19g-tour/startup.md) · [Measurements](#calendar-measurements) · [Earlier six-screen decision](#earlier-length-study) · [Original A/B/C](#original-exploration)
+
+## Picture-only comparison
+
+Here A/B/C describe the **Timeline treatment**. The earlier tour designs and the earlier seven-screen split are separate studies. Open each pair at actual size, or hide captions and hints in the reviewer. These are evaluator observations, without participants.
+
+| Illustration | Desktop | Phone | What I could find with captions hidden |
+| --- | --- | --- | --- |
+| Reviewed six | [Desktop](https://github.com/AntonioToni/ksp-deltav/blob/a09ac91e022b2f816bfc4078b58fa89dc5d6ef65/docs/assets/pr19g/refined/desktop-timeline.webp) | [Phone](https://github.com/AntonioToni/ksp-deltav/blob/a09ac91e022b2f816bfc4078b58fa89dc5d6ef65/docs/assets/pr19g/refined/phone-timeline.webp) | The scheduling button and strength are clear. I can't see another mission competing for time. |
+| A · Selected event | [Desktop](https://github.com/AntonioToni/ksp-deltav/blob/56c10a09fe0570bf0e6615faf04178bd167d9f2c/docs/assets/pr19g/calendar/desktop-selected.webp) | [Phone](https://github.com/AntonioToni/ksp-deltav/blob/56c10a09fe0570bf0e6615faf04178bd167d9f2c/docs/assets/pr19g/calendar/phone-selected.webp) | The selected event actually offers Inspect Signals. All three missions are visible. The open panel compresses the lanes, clips the last label in the app and says **No overlap** for Duna while the other two missions conflict. No estimate or copy step. |
+| B · Overview | [Desktop](https://github.com/AntonioToni/ksp-deltav/blob/56c10a09fe0570bf0e6615faf04178bd167d9f2c/docs/assets/pr19g/calendar/desktop-overview.webp) | [Phone](https://github.com/AntonioToni/ksp-deltav/blob/56c10a09fe0570bf0e6615faf04178bd167d9f2c/docs/assets/pr19g/calendar/phone-overview.webp) | All three lanes, the highlighted first release and a single amber band are easy to pick out. Agenda spells out the overlap. This picture deliberately leaves the signal question open. |
+| B · Connection | [Desktop](https://github.com/AntonioToni/ksp-deltav/blob/56c10a09fe0570bf0e6615faf04178bd167d9f2c/docs/assets/pr19g/calendar/desktop-connect.webp) | [Phone](https://github.com/AntonioToni/ksp-deltav/blob/56c10a09fe0570bf0e6615faf04178bd167d9f2c/docs/assets/pr19g/calendar/phone-connect.webp) | Add to Timeline explains the separate copy. Follow the arrows through Schedule releases to the selected time and matching result. The phone drops the button cluster and uses the action name. |
+| C · Illustrated result | [Desktop](https://github.com/AntonioToni/ksp-deltav/blob/56c10a09fe0570bf0e6615faf04178bd167d9f2c/docs/assets/pr19g/calendar/desktop-inset.webp) | [Phone](https://github.com/AntonioToni/ksp-deltav/blob/56c10a09fe0570bf0e6615faf04178bd167d9f2c/docs/assets/pr19g/calendar/phone-inset.webp) | Best single-picture time/result match. The dotted leader ties the estimate to release 1 without covering the warnings. It could be mistaken for an inline app result. Neither the separate copy nor how to schedule is obvious. |
+
+The initial Connect crop exposed raw configuration and gave the phone no scheduling landmark. The final version uses the real review sentence and names **Schedule releases**. A’s arrow now points at Inspect Signals. The arrows, gold labels and C’s inset are explanations, outside the app. No picture teaches a mouse or keyboard shortcut reliably on its own.
+
+### Recommended sequence
+
+| Step | Headline | Sentence | Full views |
+| --- | --- | --- | --- |
+| 1 | Welcome to KSP Mission Planner | Plan a trip to Duna, stay connected and track each maneuver. | [Desktop](https://github.com/AntonioToni/ksp-deltav/blob/56c10a09fe0570bf0e6615faf04178bd167d9f2c/docs/assets/pr19g/calendar/desktop-welcome.webp) · [Phone](https://github.com/AntonioToni/ksp-deltav/blob/56c10a09fe0570bf0e6615faf04178bd167d9f2c/docs/assets/pr19g/calendar/phone-welcome.webp) |
+| 2 | Plan your route | Add a Mun stop, check your delta-v total and open Maneuvers for the breakdown. | [Desktop](https://github.com/AntonioToni/ksp-deltav/blob/56c10a09fe0570bf0e6615faf04178bd167d9f2c/docs/assets/pr19g/calendar/desktop-route.webp) · [Phone](https://github.com/AntonioToni/ksp-deltav/blob/56c10a09fe0570bf0e6615faf04178bd167d9f2c/docs/assets/pr19g/calendar/phone-route.webp) |
+| 3 | Plan a relay network | Choose a Duna constellation and see the time between satellite releases. | [Desktop](https://github.com/AntonioToni/ksp-deltav/blob/56c10a09fe0570bf0e6615faf04178bd167d9f2c/docs/assets/pr19g/calendar/desktop-network.webp) · [Phone](https://github.com/AntonioToni/ksp-deltav/blob/56c10a09fe0570bf0e6615faf04178bd167d9f2c/docs/assets/pr19g/calendar/phone-network.webp) |
+| 4 | Check the link home | Use Signals to test a direct connection from Duna to Kerbin. | [Desktop](https://github.com/AntonioToni/ksp-deltav/blob/56c10a09fe0570bf0e6615faf04178bd167d9f2c/docs/assets/pr19g/calendar/desktop-signals.webp) · [Phone](https://github.com/AntonioToni/ksp-deltav/blob/56c10a09fe0570bf0e6615faf04178bd167d9f2c/docs/assets/pr19g/calendar/phone-signals.webp) |
+| 5 | Organize your missions | See your missions together and spot scheduling conflicts before they happen. | [Desktop](https://github.com/AntonioToni/ksp-deltav/blob/56c10a09fe0570bf0e6615faf04178bd167d9f2c/docs/assets/pr19g/calendar/desktop-overview.webp) · [Phone](https://github.com/AntonioToni/ksp-deltav/blob/56c10a09fe0570bf0e6615faf04178bd167d9f2c/docs/assets/pr19g/calendar/phone-overview.webp) |
+| 6 | Connect your plans | Copy a plan to Timeline, schedule releases and check the signal at each event. | [Desktop](https://github.com/AntonioToni/ksp-deltav/blob/56c10a09fe0570bf0e6615faf04178bd167d9f2c/docs/assets/pr19g/calendar/desktop-connect.webp) · [Phone](https://github.com/AntonioToni/ksp-deltav/blob/56c10a09fe0570bf0e6615faf04178bd167d9f2c/docs/assets/pr19g/calendar/phone-connect.webp) |
+| 7 | Start planning | Explore worlds in Bodies, switch systems in the header or save and share with Plans. | [Desktop](https://github.com/AntonioToni/ksp-deltav/blob/56c10a09fe0570bf0e6615faf04178bd167d9f2c/docs/assets/pr19g/calendar/desktop-finish.webp) · [Phone](https://github.com/AntonioToni/ksp-deltav/blob/56c10a09fe0570bf0e6615faf04178bd167d9f2c/docs/assets/pr19g/calendar/phone-finish.webp) |
+
+**What’s new** is optional on welcome, finish and in About (under More options on smaller displays). Compare the original three rows [Desktop](https://github.com/AntonioToni/ksp-deltav/blob/a09ac91e022b2f816bfc4078b58fa89dc5d6ef65/docs/assets/pr19g/refined/desktop-news.webp) / [Phone](https://github.com/AntonioToni/ksp-deltav/blob/a09ac91e022b2f816bfc4078b58fa89dc5d6ef65/docs/assets/pr19g/refined/phone-news.webp) with the four rows [Desktop](https://github.com/AntonioToni/ksp-deltav/blob/56c10a09fe0570bf0e6615faf04178bd167d9f2c/docs/assets/pr19g/calendar/desktop-news.webp) / [Phone](https://github.com/AntonioToni/ksp-deltav/blob/56c10a09fe0570bf0e6615faf04178bd167d9f2c/docs/assets/pr19g/calendar/phone-news.webp). Keep the workspace and CommNet guidance, Mission Timeline and Body Library. Add **Contextual actions** with a crop of the actual Duna low orbit cursor menu or touch sheet showing Set origin. All four fit in the primary views. Narrow heights scroll in a single region. Return to the same step, scroll and invoker. An About-only entry closes back to its caller. No extra dots, changelog launch or change to Sources & assumptions and Legacy CommNet.
+
+### Teaching actions
+
+One noninteractive information icon and a line below the sentence. No prompt on Welcome, Network, Connect or Finish. The blind review hides both sentence and hint. Mission alone costs 7 mouse / 10 touch tokens and leaves the other shortcuts undiscoverable in these pictures. All three cost 20 / 25 in the matched layouts. No mandatory action.
+
+| Surface | Mouse | Touch | Keyboard | Hybrid |
+| --- | --- | --- | --- | --- |
+| Mission | Right-click a map point for more actions. | Tap ⋯ for map actions or to pick a point. | Focus a map point and press Shift+F10. | Right-click a map point or use ⋯. |
+| Standalone Signals | Right-click a planet for actions. | Tap ⋯ to choose a map target. | Focus a planet and press Shift+F10. | Right-click a planet or use ⋯. |
+| Timeline chart | Right-click a lane to add an event there. | Tap a ruler tick, then Add at this time. | Focus a mission lane and press Shift+F10. | Right-click a lane or tap a ruler tick. |
+| Agenda | Switch to Timeline, then right-click a mission lane. | Switch to Timeline, then tap a ruler tick. | In Timeline, focus a lane and press Shift+F10. | Switch to Timeline for lane and ruler shortcuts. |
+| Contextual actions row | Right-click map points or mission lanes for shortcuts. | Tap ⋯ on a map or a ruler tick in Timeline. | Press Shift+F10 on a focused map point or mission lane. | Right-click a map point or use ⋯ on the map. |
+
+The [input rule](pr19g-tour/dialog.mjs) follows [touch detection](../../src/components/contextActions/useTouchActions.ts) and adds `any-pointer: fine`. Coarse or positive touch points plus fine means hybrid. Fine alone means mouse, touch alone means touch and neither means keyboard guidance. Media-query changes update the cue. A stray click or key does not switch it. A keyboard user on hardware with a mouse may still see a mouse hint. Explicit modes are study overrides. Width chooses Agenda below 600 px, independently of input. The fourth thumbnail illustrates the touch sheet for touch and the cursor menu for the other paths. Exact menu placement depends on the workspace and available space.
+
+[Map actions](../../src/components/contextActions/MapActions.tsx) can open a selected target immediately or arm picking. [Lane actions](PR18B_TIMELINE.md) propose a time for review. The [marker shortcut](PR18D_CONTEXT_ACTIONS.md) works without explaining playback. [Empty-space placement](PR18F_SPATIAL_RELAY_PLACEMENT.md) needs eligible paused, dated Actual orbits in standalone Path/System plus explicit confirmation. No placement cue appears on an inspection.
+
+### What the pictures actually use
+
+[Capture](pr19g-tour/frames.mjs) restores a synthetic Red Horizon through the campaign reader on a disposable origin. It uses real controls to attach the Stock Kerbin low orbit → Mun low orbit → Duna low orbit trip (10% reserve, 4,345 m/s), deployment and dated Signals. Manual reference Y1 D426 05:30, preparation 5 minutes. Three Duna satellites at 426.667 km, lower 2/3, 10 km margin. **Add 3 releases** confirms the [fixture starts](../../e2e/fixtures/deploymentReleases.ts) 9201000.5, 9205923.546383055 and 9210846.592766108 seconds. The 4923.046383054265 s interval and first direct Duna RA-100 → Kerbin DSN 3 result, 98.65%, are unchanged.
+
+The independent [copy](PR19B_TIMELINE_PLANS.md) needs compatible [deployment](PR19D_DEPLOYMENT_RELEASES.md) for scheduling and dated [Signals](PR19E_EVENT_TIME_SIGNALS.md) for inspection. The first release supplies its saved Y1 D426 05:50:00.5 start. The standalone example happens to use that same time. No synchronization, automatic scheduling or new relay.
+
+At Y2 D1 the Mun Relay check spans 00:25–00:47 and Kerbin Station antenna test 00:35–00:58. The shared 00:35–00:47 is **one direct overlap**, independent of the hatched preparation. Both Agenda rows say 12 min overlap. The chart asserts two warning markers and one collision band. Orbit trim and Downlink are authored follow-ups. Fit uses 13,500 s. A keeps the native selected detail. B and C pan 28 px in a real 1120 × 765 view to fit seven untruncated labels. The phone overview is Agenda. A uses a continuous tall 390 × 1464 source to keep the warnings above the detail. At 390 × 844 the app itself only fits one row with that sheet open.
+
+[Composition](pr19g-tour/illustrate.mjs) takes 3× source crops into 2× WebP at quality .89. B’s connection shows successive states, C adds a leader. Desktop reframes the approved static map and portraits, enlarges route controls and separates the network, signal and body examples into wider regions. Common phone pictures are shared with the control. [Artwork provenance](../ARTWORK.md) still applies, including unresolved individual reuse terms. Recheck labels, art permissions, breakpoints and fixtures before release.
+
+
+## Calendar measurements
+
+**Size the picture first.** Use `min(96vw, clamp(858px, 50vw + 340px, 1160px))` for desktop, capped at 96dvh. Keep the 1000:404 composition, 76ch sentence limit, fixed header and footer. At 1280 × 720, after 56 px header, 59 px footer and borders, the reading panel is 527 px tall. The picture gets 376 px, leaving 151 px for copy, tip and breathing room. Below 600 px use full-screen mobile art at 342:502 with safe-area padding. The heading and shortcut move above the scrollable image at ≤660 px portrait height or ≤545 px desktop/landscape height.
+
+| View | Reviewed 6 illustration | Same overview at 858 px | Proposed shell | Proposed art | Next top | Estimated event type |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1280 × 720 | [1280 px](https://github.com/AntonioToni/ksp-deltav/blob/a09ac91e022b2f816bfc4078b58fa89dc5d6ef65/docs/assets/pr19g/refined/1280-timeline.webp) 713 × 351 | [1280 px](https://github.com/AntonioToni/ksp-deltav/blob/56c10a09fe0570bf0e6615faf04178bd167d9f2c/docs/assets/pr19g/calendar/1280-original.webp) 808 × 326 | 980 × 644 | [1280 px](https://github.com/AntonioToni/ksp-deltav/blob/56c10a09fe0570bf0e6615faf04178bd167d9f2c/docs/assets/pr19g/calendar/1280-overview.webp) 930 × 376 | 630 | 10.7 px |
+| 1440 × 900 | [Desktop](https://github.com/AntonioToni/ksp-deltav/blob/a09ac91e022b2f816bfc4078b58fa89dc5d6ef65/docs/assets/pr19g/refined/desktop-timeline.webp) 808 × 398 | [1440 px](https://github.com/AntonioToni/ksp-deltav/blob/56c10a09fe0570bf0e6615faf04178bd167d9f2c/docs/assets/pr19g/calendar/1440-original.webp) 808 × 326 | 1060 × 676 | [Desktop](https://github.com/AntonioToni/ksp-deltav/blob/56c10a09fe0570bf0e6615faf04178bd167d9f2c/docs/assets/pr19g/calendar/desktop-overview.webp) 1010 × 408 | 729 | 11.6 px |
+| 1920 × 1080 | — | — | 1160 × 716 | [1920 px](https://github.com/AntonioToni/ksp-deltav/blob/56c10a09fe0570bf0e6615faf04178bd167d9f2c/docs/assets/pr19g/calendar/1920-overview.webp) 1110 × 448 | 839 | 12.8 px |
+| 2560 × 1440 | — | — | 1160 × 716 | 1110 × 448 | 1019 | 12.8 px |
+| 390 × 844 | 362 × 531 | — | 390 × 844 | [Phone](https://github.com/AntonioToni/ksp-deltav/blob/56c10a09fe0570bf0e6615faf04178bd167d9f2c/docs/assets/pr19g/calendar/phone-overview.webp) 362 × 531 | 790 | Agenda |
+
+The reviewed picture had **no chart**. The clean comparison uses the *same* B chart and payload at both widths. Relative to the 808 px version, the picture gains 15% / 25% in linear size and about 33% / 56% in area. The conflict band grows from 47 px to 54 / 59 px. Type estimates use [13 px source labels](../../src/timeline/chart.css) × 992/1120 × art width/1000, starting at 9.3 px. Lane warnings and the last release are easier to distinguish at normal scale. Small text is still small on the laptop. The cap brings the largest view close to source size, avoiding further enlargement. There was no evidence to justify going wider.
+
+Across 295 states in 39 contexts, no horizontal overflow and no measured control below 44 px. Shell bounds and primary top/right stayed fixed across all topics and What’s new for the three new designs. At [320 px](https://github.com/AntonioToni/ksp-deltav/blob/56c10a09fe0570bf0e6615faf04178bd167d9f2c/docs/assets/pr19g/calendar/320-overview.webp) the illustration is 292 × 429 with 120 px of vertical scroll on the overview. At [667 px](https://github.com/AntonioToni/ksp-deltav/blob/56c10a09fe0570bf0e6615faf04178bd167d9f2c/docs/assets/pr19g/calendar/667-overview.webp) it is 605 × 244 with 132 px scroll. Scroll to see the lower lanes. The hint and controls remain immediately reachable. 412 × 839 and 430 × 932 give 370 × 543 and 402 × 590 without scroll. 768 × 1024 and 1024 × 768 fit all main slides, with some scrolling for changes. Checked 720 × 450 at DPR 2 as the layout equivalent of 200% zoom on 1440 × 900. With 200% root text, scrolling reached 303 px on regular phone slides and 817 px on the four-row list. The equivalent-layout test does not exercise browser zoom UI.
+
+### Burden and image cost
+
+| Sequence | Steps / taps through finish | Headline + body | With tips, mouse / phone | Estimated seconds including tips | Additional work |
+| --- | --- | --- | --- | --- | --- |
+| Reviewed six | 6 / 6 | 22 + 77 | 99 / 99 | 24–30 | One combined illustration |
+| A | 6 / 6 | 21 + 74 | 115 / 120 | 28–36 | Maintain one selected crop per layout |
+| B | 7 / 7 | 24 + 87 | 131 / 136 | 31–41 | Maintain two pictures and recheck the same event across both |
+| C | 6 / 6 | 22 + 74 | 116 / 121 | 28–36 | Keep the leader aligned to the selected marker and verify the inset |
+
+Whitespace tokens, 200–250 words/minute, rounded. B's sentences alone take an estimated 21–26 seconds, headings included 27–33. Reading every tip exceeds the original aspiration. These estimates exclude annotations, UI labels, replay hint, button text, optional rows, studying pictures and operating the controls. Skip or Close always takes one action. No observed completion rates or reading times.
+
+| View | Encoded bytes in slide order | Total / transfer B | Requests | Peak frame B | RGBA MiB | Optional B / requests / MiB |
+| --- | --- | --- | --- | --- | --- | --- |
+| Desktop control | 48392, 50638, 41564, 39484, 59528, 33906 | 273,512 / 275,312 | 6 | 59528 | 28.86 | 18,358 / 3 / 1.06 |
+| Desktop A | 53210, 62518, 47476, 47354, 75072, 40006 | 325,636 / 327,436 | 6 | 75072 | 36.99 | 26,550 / 4 / 1.41 |
+| Desktop B | 53210, 62518, 47476, 47354, 64152, 75540, 40006 | 390,256 / 392,356 | 7 | 75540 | 43.15 | 26,550 / 4 / 1.41 |
+| Desktop C | 53210, 62518, 47476, 47354, 66486, 40006 | 317,050 / 318,850 | 6 | 66486 | 36.99 | 26,550 / 4 / 1.41 |
+| Phone control | 29732, 41270, 40948, 35478, 48460, 31602 | 227,490 / 229,290 | 6 | 48460 | 15.72 | 10,462 / 3 / 0.52 |
+| Phone A | 29732, 41270, 40948, 35478, 49036, 31602 | 228,066 / 229,866 | 6 | 49036 | 15.72 | 13,768 / 4 / 0.69 |
+| Phone B | 29732, 41270, 40948, 35478, 49858, 56084, 31602 | 284,972 / 287,072 | 7 | 56084 | 18.34 | 13,768 / 4 / 0.69 |
+| Phone C | 29732, 41270, 40948, 35478, 55462, 31602 | 234,492 / 236,292 | 6 | 55462 | 15.72 | 13,768 / 4 / 0.69 |
+
+Desktop art is 2000 × 808 (6.16 MiB per decoded RGBA frame versus 4.81 MiB at 1600 × 788). Phone is 684 × 1004 (2.62 MiB). The sum assumes every picture retained, excluding GPU copies and browser overhead. The optional fourth row adds only the Duna action crop. Each sequence requests just its own frames as visited. Size and capability changes can request the corresponding alternative. The offline viewer intentionally embeds all comparison assets.
+
+### Local latency
+
+| View | Nav → controls | Cold controls | Cold art | First steps, art | Replay controls | Replay art | Warm steps, controls | Warm steps, art |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Desktop control | 800.5 / 836.4 | 41 / 61.6 | 120.1 / 131.6 | 73 / 119 | 241.3 / 256.1 | 263 / 322.2 | 11.1 / 13.9 | 37.9 / 93.6 |
+| Desktop A | 849 / 888.3 | 35.9 / 38.7 | 57.3 / 58.3 | 72.5 / 77.6 | 241.6 / 271 | 255.1 / 370.7 | 11 / 12.3 | 37.9 / 88.6 |
+| Desktop B | 796.2 / 798 | 37.2 / 46.9 | 61.5 / 105.7 | 71.9 / 102.4 | 241.6 / 262.1 | 259.6 / 314.5 | 11.1 / 12.6 | 12.1 / 165.4 |
+| Desktop C | 789.7 / 810.1 | 35.4 / 37.2 | 114.8 / 121.7 | 75.3 / 176.6 | 240.4 / 242.7 | 256.2 / 359.6 | 11.3 / 12 | 65.6 / 87.7 |
+| Phone control | 841.5 / 874.4 | 88.5 / 88.8 | 117.5 / 129.8 | 51.9 / 104.6 | 243.1 / 259.6 | 258.6 / 299.1 | 28.2 / 31.6 | 28.9 / 53.8 |
+| Phone A | 868.7 / 954.1 | 90.9 / 91.5 | 107.6 / 113.5 | 48.7 / 59 | 242.6 / 244.1 | 253.6 / 267.4 | 28.3 / 31.8 | 28.8 / 54.8 |
+| Phone B | 792.8 / 937.4 | 83 / 91.8 | 113.3 / 122.6 | 48.7 / 58.4 | 244.8 / 351.1 | 263.8 / 397.1 | 28.1 / 40.9 | 33.6 / 63.4 |
+| Phone C | 912.5 / 938.4 | 92.9 / 93.5 | 125.2 / 131.8 | 49.1 / 55.2 | 238.9 / 278 | 269.2 / 290.7 | 28.1 / 34.1 | 28.7 / 57.9 |
+
+Milliseconds, median / nearest-rank p95. [Static comparison](pr19g-tour/measure.mjs) in Linux Chromium 154 at DPR 2, 1440 × 900 mouse and 390 × 844 touch, loopback and local tracing. Three fresh contexts per row. Six warm opens via About per row. First forward steps pool 15 samples for six screens, 18 for seven. Warm steps pool 30 / 36. Cold starts at Mission controls, later actions at click dispatch including About exit on replay. Controls measure the first frame with the primary button. Art ends one frame after successful decode, a visibility proxy. Small samples make cold p95 the slowest observation.
+
+Measured at `766bad9` before the short-height fix, outside its breakpoints. B adds 116,744 desktop / 57,482 phone encoded bytes over the reproduced control. One initial picture, no optional rows until requested. In 24 suppressed reloads there were zero dialog or illustration requests. The study adapter (5,745 B) and its CSS (10,341 B during measurement, 10,240 B after the short-screen fix) still run on the lab origin. The lazy dialog is 13,007 B there. Neither is a production budget. Across 474 observations (including changes) the button drift during decode and attributed later layout shifts were zero. B fills 71.5% of the desktop reading region versus 68.5% for the control. Median gap below the text falls from 67 to 28 px. Phone art stays at 69.7% and the gap falls from 70 to 51 px. These areas include diagram backgrounds.
+
+The identical desktop opener in A/B/C varied from 57 to 115 ms cold. B's desktop warm step median of 12 ms accompanies a 165 ms p95. Tracing, scheduling, decode and cache effects are mixed. Avoid ranking the designs on these times. No physical-device latency or participant performance is implied.
+
+## Review the calendar study
+
+Use Node 24, the locked install and a fresh disposable browser profile. These commands start the isolated planner adapter. No personal data is needed.
+
+~~~sh
+npm ci
+VITE_DEPLOY_TARGET=cloudflare npm run build
+p=docs/design/pr19g-tour
+node "$p/serve.mjs" dist
+~~~
+
+Open `http://127.0.0.1:4219/study`. **Timeline B** is the default here. Reviewed 6 and the earlier experiments remain selectable. Motion and cue alternatives apply only to earlier studies. For the offline viewer and the verification runs use a second terminal at the repository root.
+
+~~~sh
+p=docs/design/pr19g-tour
+scratch=$(mktemp -d)
+node "$p/review.mjs" "$scratch/Welcome.html" --calendar
+node --test "$p/simulate.mjs"
+node_modules/.bin/playwright test --config="$p/playwright.config.mjs" --workers=2 --retries=0 --output="$scratch/study"
+node "$p/replay.mjs" "$scratch/replay" --calendar
+TMPDIR="$scratch" node "$p/measure.mjs" --calendar > "$scratch/metrics.jsonl"
+node "$p/calendar-gallery.mjs" "$scratch/gallery" > "$scratch/layout.jsonl"
+node "$p/calendar-gallery.mjs" "$scratch/gallery" --select
+~~~
+
+The [gallery script](pr19g-tour/calendar-gallery.mjs) selects only distinct teaching views. Regenerate art first if source UI changes. Use Chromium and ImageMagick 7. Start `node_modules/.bin/vite preview --host 127.0.0.1 --port 4218 --strictPort` on clean dist, then run `node "$p/frames.mjs" "$scratch/raw" --calendar` and `node "$p/illustrate.mjs" "$scratch/raw" --calendar`. Refresh matching common phone frames through the [earlier process](#try-it-locally) when needed. Never ship this harness or fixture.
+
+### Four-minute review for Antonio
+
+1. **Minute 1** — In the offline reviewer, open Options on a phone. Jump to Timeline with Captions off. Compare Reviewed 6 and B. Name the two checks competing for time. Switch between 858 px and Responsive in single desktop view.
+2. **Minute 2** — Compare B with A and C by topic. Find Duna release 1, the action that opens inspection and the time it uses. Go to Connect plans. Identify the separate copy and decide whether the extra tap clarifies what the player does.
+3. **Minute 3** — Switch to Phone and Touch. Compare Agenda with the desktop chart. Turn captions on, try Mission hint alone and all hints. Look for an inappropriate mouse instruction on touch, then change to Keyboard and Hybrid. Try 1:1 art.
+4. **Minute 4** — Use the launcher for actual history. Choose returning from v1.3.0, open What’s new, use browser Back and skip. Reload, replay from About and dismiss with Escape. Check focus returns and no sample has loaded.
+
+### First visit and 19H boundary
+
+**Approved** — A first-time visit and an upgrade from v1.3.0 receive the same complete tour from screen one. No visitor classification or inspection of saves. Skip immediately, replay manually. No second automatic popup.
+
+**Proposed** — Keep the [startup decision table and ownership handoff](pr19g-tour/startup.md). A single deployment-scoped v2 marker follows visible presentation. No new marker on patch, route or pack changes. Incoming fragments, explicit routes, recovery, storage warnings, migration, pending replacement, dialogs and interaction defer for the document. Lock and re-read for competing tabs where supported. With no locks simultaneous opens can race. With no durable store the fallback is session-only or manual. Manual opens never change eligibility. Load one dialog only after restoration, eligibility and Mission readiness. Preserve existing overlays and focus, offer both About entries, keep art passive and leave the browser context menu alone. Removing the automatic entry, manual entry or lazy assets must not affect player data. Implement none of this in the shipping app until approved.
+
+
+### Local evidence and limits
+
+Started at `26418a3` over development `88c11c6`. Clean task worktree with a locked Node 24.19.0 / npm 11.9.0 install, four CPUs, 16 GiB cgroup, about 30 GiB free and 2.09 million free inodes. Full walkthroughs and matched timing at `766bad9`, final short-layout tests, viewer and production isolation at `165ad18`. Later commits retain selected evidence and documentation.
+
+| Check | Local observation |
+| --- | --- |
+| [Fixture](pr19g-tour/frames.mjs) | Real plan capture and release scheduling, warning pair, selected event and strength assertions passed. The secondary missions are invented examples. |
+| [Startup](pr19g-tour/simulate.mjs) | 10/10 including a Chromium lock race. Injected gates and storage failures are simulations. The launch adapter cannot prove future integration order. |
+| [Walkthroughs](pr19g-tour/walk.mjs) | 72 passed, two phone-only swipes excluded on desktop. Two workers, zero retries, normal tracing. All lengths, blind exits, both detours, Tab and reverse Tab, Back/Forward, Escape, gestures, changing capabilities, native context menu, rotation, stale/failed images, interrupted navigation and focus return. |
+| [Manual replay](pr19g-tour/replay.mjs) | 12/12 on actual populated local workspaces (tour and changes × Agenda, chart, Signals × two layouts). Zero observed attributable mutation attempts or broadcasts. Preserved filtered event 45, list offsets 3769/3920, selected marker, chart start 9250950.5 and 1350 s span, rail, inspection date, Signals hop, zoom 1.35, cursor 489896, draft `12e-`, persisted state and history. Normal seeding and edits happen before observation. |
+| Full suite | 2,292 tests in 114 files passed. Repository lint and strict application and tooling TypeScript passed. The builds and 44/44 targeted local production Chromium controls passed with two workers, retain-on-failure tracing and zero retries (About, incoming links, recovery, navigation, event inspection, chart and map actions). |
+| Isolation | Both matched Cloudflare-targeted Vite builds passed with the existing large-chunk advisory. [Isolation check](pr19g-tour/isolation.mjs) matched all 200 relative paths and SHA-256 digests, with 23 identical ordinary Mission requests per layout per build, no stamp difference and no study files, routes or requests. |
+| [Offline viewer](pr19g-tour/review.mjs) | 1,750,465 bytes outside Git. All 33 WebPs decoded and validated. Offline Chromium exercised the exact saved HTML via `page.setContent` at 1440, 390 and 320 px with no external requests. Direct `file:` navigation returned `ERR_BLOCKED_BY_ADMINISTRATOR` here. Desktop and phone comparison, original width, captions, hint modes, topics, replay, changes and 1:1 inspection work without a planner. Use the launcher for real history. |
+| Evidence | Rendered GFM and checked local targets and revision objects. All 91 gallery captures (26 new) and 75 art files decoded at the expected dimensions. Earlier gallery files are unchanged. |
+
+**Corrections and follow-up.** The first full-width capture made event text too small. Took the closer native chart, checked label widths, moved the misplaced A arrow, cropped stray footer text and restored a missing scheduling cue. At short heights a perfect picture fit hid the hint. At 200% phone text the final button wrapped left. Caption-first short layouts and right alignment fix those cases. The initial viewport check missed art painted over the caption on short screens. A stricter text-to-picture boundary check failed on both projects. Preventing the caption from shrinking fixed it. Eight focused tests then passed, including rotation, capability changes and 200% text. Recaptured 24 affected states across the three short viewports and retested the saved viewer. No retries or outstanding local test failures.
+
+Impeccable’s hierarchy and interaction critique informed a normal-size review. No participant comprehension or assistive-technology test. Firefox and WebKit launch attempts found no local executables. Verify Windows keyboard menus, a convertible laptop's input changes, VoiceOver/NVDA announcements and iPhone Safari Back, edge swipe, safe areas, orientation and dynamic chrome on hardware. Touch and enlarged layout checks here are Chromium emulation.
+
+Use the [production commands](#reproduce) below with `--workers=2 --retries=0`. Append `context-mission,context-signals,timeline-chart` to the spec brace list and extend the same grep with `|phone picker, Tab|reviews Duna low orbit|Path picker inspects|anchors body inspection to Path|crosses midnight on a lane|adds at a ruler tick|retargets an open context menu`. All evidence is local.
+
+---
+
+## Earlier length study
+
+Historical decision at `26418a3`. These results and links describe the previous control and its alternatives. The current launcher defaults to Timeline B. Select Reviewed 6 for the former default, or omit `--calendar` when building its viewer.
+
 **Choose six screens on both phone and desktop.** Give Network & Deployment and Signals a screen each. A triangle of three satellites answers “How often do I release one?” The next picture answers “Will this direct link reach Kerbin?” Separate pictures help distinguish planned satellites from a working link. Keep the saved time and its read-only estimate beside the event on one Timeline screen. Static frames avoided the desktop stutter seen under tracing.
 
-**Approve the six-screen sequence, arrow cues and static opening for 19H?** The trade-off is a busy fifth picture. Seven makes the distinction between choosing a time and inspecting a saved start clearer. It repeats the same strength and adds 16 words and a tap. Five makes the best compact reference once you know which tool does what.
+**Earlier choice.** The trade-off is a busy fifth picture. Seven makes the distinction between choosing a time and inspecting a saved start clearer. It repeats the same strength and adds 16 words and a tap. Five makes the best compact reference once you know which tool does what.
 
 [Compare pictures](#same-trip-different-lengths) · [Run the study](#try-it-locally) · [Review in four minutes](#review-in-four-minutes) · [First presentation](pr19g-tour/startup.md) · [Measurements](#matched-measurements) · [Local results](#refinement-verification) · [Original A/B/C study](#original-exploration)
 
@@ -74,7 +262,7 @@ p=docs/design/pr19g-tour
 node "$p/serve.mjs" dist
 ~~~
 
-Open `http://127.0.0.1:4219/study`. The form defaults to Refined 6. Choose Original for the hybrid control or A/B/C for the historical designs. **First visit** and **Returning from v1.3.0** reset only the test marker. Choose **Ordinary launch** to keep it. The launcher also offers replay, denial, suppression, deferral, route, cues, captions and motion. The long changes list applies only to original designs. Back from the planner returns to the launcher. Use the launcher for actual keyboard, touch, scroll, dismissal and local browser history.
+Open `http://127.0.0.1:4219/study`. Select Reviewed 6 for this comparison. Choose Original for the hybrid control or A/B/C for the historical designs. **First visit** and **Returning from v1.3.0** reset only the test marker. Choose **Ordinary launch** to keep it. The launcher also offers replay, denial, suppression, deferral, route, cues, captions and motion. The long changes list applies only to original designs. Back from the planner returns to the launcher. Use the launcher for actual keyboard, touch, scroll, dismissal and local browser history.
 
 The [offline builder](pr19g-tour/review.mjs) uses fixed assets and the existing [portable HTML encoder](pr18c-prototype/build-images.mjs). The generated file is outside Git. Open it in a browser with JavaScript enabled. Use **Options** on a phone. Compare holds the topic across combined and split steps. Switch layouts, inspect **1:1 art**, turn captions or motion off and use **Replay tour**. The viewer simulates the tour controls and embeds both layouts for convenience. It does not mount a planner, exercise startup or manage browser history.
 
