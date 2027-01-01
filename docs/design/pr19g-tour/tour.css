@@ -155,7 +155,7 @@
 /* Reviewer-only alternatives cover the arrow in the empty gutter. */
 .cue {position:absolute; inset:0; pointer-events:none}
 .cue::before {
-  content:''; position:absolute; width:4%; height:9%; left:47%; top:54%; background:#080f21;
+  content:''; position:absolute; width:5%; height:9%; left:47%; top:54%; background:#080f21;
 }
 .cue.network::before {left:46%}
 .cue span {position:absolute; border-radius:9px; top:24%; left:2%; width:44%; height:69%}
