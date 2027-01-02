@@ -23,6 +23,8 @@ export default function TourDialog({ news, changes, showChanges, leave }: Contro
   const [step, setStep] = useState(0)
   const [topic, heading, sentence, alt] = steps[step]!
   const compact = useMediaQuery('(max-width: 599px)')
+  const shortLandscape = useMediaQuery('(max-width: 899px) and (max-height: 545px)')
+  const compactFooter = compact || shortLandscape
   // Match useTouchActions here. Sharing that tiny lazy hook would split
   // an extra request out of the ordinary Mission bundle on every visit.
   const touch = useMediaQuery('(any-pointer: coarse)') || navigator.maxTouchPoints > 0
@@ -79,6 +81,11 @@ export default function TourDialog({ news, changes, showChanges, leave }: Contro
     }
   }
 
+  const whatsNew = (step === 0 || last) && <button key="more" className="more" ref={more} onClick={() => {
+    detour.current = reading.current!.scrollTop
+    showChanges()
+  }}>What’s new</button>
+
   return <dialog className={changes ? 'tour changes' : 'tour'} aria-modal="true" aria-labelledby="tour-title"
     onKeyDown={keyboard} onCancel={event => { event.preventDefault(); leave() }}>
     <div className="tour-top">
@@ -117,16 +124,14 @@ export default function TourDialog({ news, changes, showChanges, leave }: Contro
         return <div key={label}><dt><Art key={crop} file={crop} />{label}</dt><dd>{detail}</dd></div>
       })}</dl>}
     </div>
-    <div className="tour-bottom">
+    <div className={compactFooter ? 'tour-bottom compact' : 'tour-bottom'}>
       {!changes && <>
-        {(step === 0 || last) && <button className="more" ref={more} onClick={() => {
-          detour.current = reading.current!.scrollTop
-          showChanges()
-        }}>What’s new</button>}
+        {!compactFooter && whatsNew}
         <div className="steps" role="img" aria-label={progress}>
           {steps.map(([id], i) => <span key={id} className={i === step ? 'active' : ''} />)}
         </div>
         {step > 0 && <button className="previous" onClick={() => move(-1)}>Back</button>}
+        {compactFooter && whatsNew}
       </>}
       <button ref={primary} className="primary" onClick={() => changes || last ? leave() : move(1)}>
         {changes ? news ? 'Done' : 'Back to tour' : last ? 'Start planning' : step ? 'Next' : 'Show me around'}

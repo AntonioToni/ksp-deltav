@@ -109,6 +109,45 @@ test('manual welcome keeps short-screen tips above art, even after rotation and 
   expect(await read(page)).toEqual([null, null])
 })
 
+for (const [width, height, zoom] of [[320, 568, 200], [390, 844, 100], [412, 839, 100], [667, 375, 100]] as const) {
+  test(`Back holds its hit target through finish and changes at ${width}×${height} with ${zoom}% text`, async ({ page, hasTouch }) => {
+    await page.setViewportSize({ width, height })
+    await page.goto('/')
+    const box = tour(page)
+    const primary = box.locator('.primary')
+    const back = action(page, 'Back')
+    const activate = hasTouch ? 'tap' : 'click'
+    await expect(primary).toBeFocused()
+    await page.evaluate(percent => { document.documentElement.style.fontSize = percent + '%' }, zoom)
+    await page.evaluate(() => document.fonts.ready)
+    const rects = []
+    for (let step = 2; step <= 7; step++) {
+      await primary[activate]()
+      await expect(box.locator('.steps')).toHaveAccessibleName(`Step ${step} of 7`)
+      rects.push((await back.boundingBox())!)
+    }
+    if (width === 390) {
+      await page.setViewportSize({ width: height, height: width })
+      await expect(box.locator('figure img')).toHaveAttribute('src', /desktop-wide-finish/)
+      await page.setViewportSize({ width, height })
+      await expect(box.locator('figure img')).toHaveAttribute('src', /phone-finish/)
+      rects.push((await back.boundingBox())!)
+    }
+    await detour(page, 7, false)
+    rects.push((await back.boundingBox())!)
+    const target = rects[4]!
+    const point = [target.x + target.width / 2, target.y + target.height / 2] as const
+    for (let step = 6; step >= 1; step--) {
+      if (hasTouch) await page.touchscreen.tap(...point)
+      else await page.mouse.click(...point)
+      await expect(box).toHaveAccessibleName(titles[step - 1]!)
+    }
+    for (const rect of rects) expect(rect).toEqual(target)
+    expect(target.x).toBeLessThan(width / 4)
+    expect(Math.min(target.width, target.height)).toBeGreaterThanOrEqual(44)
+  })
+}
+
 test('manual welcome follows input capability changes independently of screen width', async ({ page }) => {
   await page.addInitScript(() => {
     const native = window.matchMedia.bind(window)
