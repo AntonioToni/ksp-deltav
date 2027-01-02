@@ -2,6 +2,41 @@
 
 **Timeline B is implemented for review.** Every eligible player, including a returning v1.3.0 player, gets the same seven static screens. Skip is available immediately. The schedule has its own screen so players can see a conflict before following a saved release into Signals. The extra Next action buys space for both the calendar and the independent copy. What’s new is always voluntary.
 
+## PR 152 follow-up
+
+Retested from `02028878ee098f0f912e4466baf00253500032b6` on Linux with Node 24.19.0, Playwright 1.65.1 and Chromium 154. The seven screens, artwork and startup contract are unchanged. The original measurements below describe the earlier build.
+
+### What failed
+
+The original case passed once per project locally. On both layouts a separate first-document probe observed one failed script request for `WelcomeTour-uS1WohiR.js`, CSS 200 and no image. A diagnostic control issued an early uncached fetch to that exact URL before the automatic import. This deliberately reproduces repeated matching requests without attributing the second request in the supplied report to a specific browser mechanism.
+
+| First document on both projects | Observed sequence | Successful JS | Dialog | History index | Local / session |
+| --- | --- | ---: | --- | --- | --- |
+| Original, ordinary | Script failed | 0 | Absent | 0 → 0 | null / null |
+| One-shot denial, controlled repeat | Fetch failed, script 200, welcome image 200 | 1 | Visible | 0 → 1 | `1` / null |
+| Persistent denial, controlled repeat | Fetch and script failed | 0 | Absent | 0 → 0 | null / null |
+
+Both denied requests in the persistent control reported net::ERR_FAILED. CSS loaded in every case. Both one-shot controls failed the unseen assertion because the successful mount legitimately counted. [The test](../../e2e/welcome.spec.ts) now blocks every match until the observed presentation lock is released, checks failed and successful loads, history, Mission zoom and both stores, then unregisters only its handler in `finally`. The same profile reloads, presents once and shows the 4,345 m/s alternative when the route image fails. Next still works.
+
+### Controls and evidence
+
+[Phone step 6](https://github.com/AntonioToni/ksp-deltav/blob/aedbd42d2a0811cdc91ec2d6cdd8e00cd51d3355/docs/assets/pr19h/follow-up/phone-connect.webp) · [Phone step 7](https://github.com/AntonioToni/ksp-deltav/blob/aedbd42d2a0811cdc91ec2d6cdd8e00cd51d3355/docs/assets/pr19h/follow-up/phone-finish.webp) · [Desktop keyboard](https://github.com/AntonioToni/ksp-deltav/blob/aedbd42d2a0811cdc91ec2d6cdd8e00cd51d3355/docs/assets/pr19h/follow-up/desktop-keyboard-route.webp)
+
+All eight initial Back regressions failed. At 390 × 844 the step-6 rectangle was (14, 790, 49.22, 44) in CSS px. Step 7 moved its left edge to 150.67. A tap at (38.61, 812) opened What’s new. It now moves back one step at a time through the entire tour. The compact footer also covers short landscape up to 1023 × 545. At 200% text the optional action can move above Back. An initial 320 × 568 pass still wrapped primary labels. Giving them the available row width fixed the top edge too.
+
+All four initial keyboard regressions failed. Hints start from device capabilities. Tab, Shift+Tab, plain horizontal navigation arrows and Enter or Space on buttons prefer Shift+F10 through the tour and changes view. A primary pointer press restores current mouse, touch or hybrid guidance. Pointer motion, focus and compatibility clicks do not switch hints. Replay starts fresh.
+
+### Final local acceptance
+
+Tested source `14f30c8b27afb508b5338bbbb74d19e51ea340bd`. Chromium used the configured two workers, retain-on-failure tracing, unchanged timeouts and zero retries. Counts overlap across selections.
+
+- Failed-module production case with `--repeat-each=20` passed 20/20 per project. Both welcome specs passed 74/74 in development and 74/74 in production. Immediate dismissal counted once. Populated replays made zero observed planner writes or mutation broadcasts.
+- About, history, picker and layout controls passed 115 cases with the desktop touch-only skip. Desktop and mobile shard 2 each passed 485 with one preview-only skip. The collection kept all 1,934 previous cases and added ten. No hosted results were accessed.
+- All 136 responsive states, 2,314 unit tests, lint, both strict TypeScript projects, build and diff checks passed. One development server start was blocked by the previous test process’s stale lock. Verified the process had exited, moved only its lock and restarted the server. Firefox and WebKit binaries were unavailable. Real devices, pen and screen readers remain manual.
+- Two fresh contexts per layout and launch mode confirmed 23 requests on seen and deferred visits, zero tour requests and 26 requests on eligible launches. Initial Mission JS grew by 7 gzip bytes. Its contents matched after normalizing asset hashes. Lazy JS grew by 137 gzip bytes and CSS by 107. All 22 WebPs matched byte for byte.
+
+Use the commands below for the build and focused tests. For this follow-up, replace the original four-way local split with `--project=desktop --shard=2/2` and then `--project=mobile --shard=2/2` on the production config. For the repeat run select `e2e/welcome.spec.ts -g 'failed module leaves' --repeat-each=20` without a shard or project filter.
+
 ## Production gallery
 
 Full-size captures from [the evidence commit](https://github.com/AntonioToni/ksp-deltav/commit/99b827c403514509d816da7479fd62efb35a9d5b). Open each link at its natural size. Desktop is 1440 × 900 and phone is touch-emulated 390 × 844.
@@ -43,7 +78,7 @@ The [seven captions, alternatives and tips](../../src/welcome/story.ts) are live
 | Connect your plans | Explicitly copy compatible Deployment and dated Signals. Confirm three releases at UT 9201000.5, 9205923.546383055 and 9210846.592766108. The first saved start, Y1 D426 05:50:00.5, gives the same 98.65% in read-only inspection. No sync, automatic scheduling or new relay. |
 | Start planning | Find Bodies, the system selector and Plans. Dismiss into the mounted workspace. |
 
-Only Mission, standalone Signals and the schedule get a tip. Fine pointer alone teaches right-click. Coarse pointer or touch points alone teach map actions and ruler taps. With both capabilities, players see a hybrid cue. With neither, the cue teaches focus and Shift+F10. A keyboard attached to a mouse-capable device does not change the reported capabilities. Keyboard navigation works in each mode. The compact schedule always bridges from Agenda to Timeline. Optional changes preserve the CommNet bookmark guidance and use the touch action sheet only for touch-only input.
+Only Mission, standalone Signals and the schedule get a tip. Fine pointer alone teaches right-click. Coarse pointer or touch points alone teach map actions and ruler taps. With both capabilities, players see a hybrid cue. With neither, the cue teaches focus and Shift+F10. These are the initial hints. Keyboard navigation inside the dialog now takes precedence until the next primary pointer press. The compact schedule always bridges from Agenda to Timeline. Optional changes preserve the CommNet bookmark guidance and use the touch action sheet only for touch-only input.
 
 ## When it opens
 
