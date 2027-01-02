@@ -120,10 +120,16 @@ for (const [width, height, zoom] of [[320, 568, 200], [390, 844, 100], [412, 839
     await expect(primary).toBeFocused()
     await page.evaluate(percent => { document.documentElement.style.fontSize = percent + '%' }, zoom)
     await page.evaluate(() => document.fonts.ready)
+    const anchor = async () => primary.evaluate(el => {
+      const { right, top } = el.getBoundingClientRect()
+      return [right, top]
+    })
+    const initial = await anchor()
     const rects = []
     for (let step = 2; step <= 7; step++) {
       await primary[activate]()
       await expect(box.locator('.steps')).toHaveAccessibleName(`Step ${step} of 7`)
+      expect(await anchor()).toEqual(initial)
       rects.push((await back.boundingBox())!)
     }
     if (width === 390) {

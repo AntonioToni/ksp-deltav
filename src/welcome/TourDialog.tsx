@@ -23,7 +23,7 @@ export default function TourDialog({ news, changes, showChanges, leave }: Contro
   const [step, setStep] = useState(0)
   const [topic, heading, sentence, alt] = steps[step]!
   const compact = useMediaQuery('(max-width: 599px)')
-  const shortLandscape = useMediaQuery('(max-width: 899px) and (max-height: 545px)')
+  const shortLandscape = useMediaQuery('(max-width: 1023px) and (max-height: 545px)')
   const compactFooter = compact || shortLandscape
   // Match useTouchActions here. Sharing that tiny lazy hook would split
   // an extra request out of the ordinary Mission bundle on every visit.
