@@ -490,12 +490,13 @@ test('failed module leaves the planner usable and a future launch eligible, brok
   function recordLoad(response: Response) {
     if (response.ok() && moduleUrl.test(response.url())) loaded.push(response.url())
   }
-  let attempt: { held: boolean, length: number } | undefined
+  let attempt: Promise<{ held: boolean, length: number }> | undefined
   async function blockModule(route: Route) {
-    attempt ??= await page.evaluate(async key => ({
+    attempt ??= page.evaluate(async key => ({
       held: (await navigator.locks.query()).held!.some(lock => lock.name === key),
       length: history.length,
     }), marker)
+    await attempt
     await route.abort()
   }
   await page.route(moduleUrl, blockModule)
@@ -506,11 +507,12 @@ test('failed module leaves the planner usable and a future launch eligible, brok
     await failed
     // A failed request need not be the last one. Wait behind the actual
     // presentation lock, which covers both the import and marker decision.
-    expect(attempt?.held).toBe(true)
+    const start = await attempt
+    expect(start?.held).toBe(true)
     await page.evaluate(key => navigator.locks.request(key, () => undefined), marker)
     expect(loaded).toEqual([])
     await expect(tour(page)).toHaveCount(0)
-    expect(await page.evaluate(() => [history.length, history.state?.kspWelcome])).toEqual([attempt?.length, undefined])
+    expect(await page.evaluate(() => [history.length, history.state?.kspWelcome])).toEqual([start?.length, undefined])
     await expect(mission(page)).toBeVisible()
     await page.getByRole('button', { name: 'Zoom in', exact: true }).click()
     expect(await read(page)).toEqual([null, null])
