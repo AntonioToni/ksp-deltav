@@ -1,6 +1,7 @@
 import { confirmPackSwitch, expectSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { aboutEntry, openLegacyCommnet } from './helpers/about'
 import { expect, test, type Page } from '@playwright/test'
+import { test as returningPlayer } from './fixtures/returningPlayer'
 import { buildPlanningFixture } from './fixtures/planningBundle'
 import { accessWorkingRecord as access, type StoredDraft } from './fixtures/workingRecords'
 import type {} from './fixtures/planningWorkspace'
@@ -85,7 +86,7 @@ test('StrictMode keeps one working observer through replacement and releases sto
   }))
 })
 
-test('persistently restores a mission and relay result through reload and CommNet history', async ({ page }) => {
+returningPlayer('persistently restores a mission and relay result through reload and CommNet history', async ({ page }) => {
   await page.goto('./')
   await expect(launcher(page)).toBeVisible()
   expect(await access(page)).toBeUndefined()
@@ -117,7 +118,7 @@ test('persistently restores a mission and relay result through reload and CommNe
   await expect(period).toHaveText(calculated)
 })
 
-test('loads incomplete calendar and numeric drafts, ordered relays, signed UT and directional zero allowances', async ({ page }) => {
+returningPlayer('loads incomplete calendar and numeric drafts, ordered relays, signed UT and directional zero allowances', async ({ page }) => {
   await fixture(page)
   const { draft } = await page.evaluate(() => window.planningFixture.working('stock-kcalbeloh', 'calendar'))
   await access(page, envelope(draft))
@@ -179,7 +180,7 @@ test('restores a custom preset and preserves the record when its installed pack 
   await expect.poll(async () => (await access(page))?.draft.inputs.mission.packId).toBe('stock')
 })
 
-test('keeps the previous durable plan when importing a session-only pack', async ({ page }) => {
+returningPlayer('keeps the previous durable plan when importing a session-only pack', async ({ page }) => {
   await page.addInitScript(key => {
     const set = Storage.prototype.setItem
     Storage.prototype.setItem = function (name, value) {
@@ -204,7 +205,7 @@ test('keeps the previous durable plan when importing a session-only pack', async
   expect(await access(page)).toEqual(before)
 })
 
-test('keeps both tabs’ inputs when their transactions compete and supports deliberate replacement', async ({ page, context }) => {
+returningPlayer('keeps both tabs’ inputs when their transactions compete and supports deliberate replacement', async ({ page, context }) => {
   await context.addInitScript(() => { Object.defineProperty(window, 'BroadcastChannel', { value: undefined }) })
   const other = await context.newPage()
   await Promise.all([page.goto('./'), other.goto('./')])
@@ -245,7 +246,7 @@ test('preserves unreadable and unsupported records until explicitly replaced', a
 })
 
 for (const failure of ['abort', 'quota'] as const) {
-  test(`an IndexedDB ${failure} preserves the last acknowledged record`, async ({ page }) => {
+  returningPlayer(`an IndexedDB ${failure} preserves the last acknowledged record`, async ({ page }) => {
     await page.goto('./')
     await node(page, 'stock:kerbin:surface').press('Enter')
     await expect.poll(async () => (await access(page))?.draft.inputs.mission.startId).toBe('stock:kerbin:surface')
@@ -303,7 +304,7 @@ test('opens in memory when IndexedDB is unavailable', async ({ page }) => {
   await expect(page.getByTestId('route-total')).toHaveText('5,120 m/s')
 })
 
-test('keeps a preview database isolated on the same origin', async ({ page }) => {
+returningPlayer('keeps a preview database isolated on the same origin', async ({ page }) => {
   await fixture(page)
   const { draft } = await page.evaluate(() => window.planningFixture.working('opm', 'mission'))
   const preview = 'ksp-deltav:preview:pr-24:ksp-deltav:planning'
@@ -315,7 +316,7 @@ test('keeps a preview database isolated on the same origin', async ({ page }) =>
   expect(await access(page, undefined, preview)).toEqual(envelope(draft))
 })
 
-test('restores every exact built-in configuration without mounting a relay session', async ({ page }) => {
+returningPlayer('restores every exact built-in configuration without mounting a relay session', async ({ page }) => {
   test.setTimeout(60_000)
   await fixture(page)
   const configurations = await page.evaluate(() => Promise.all([
@@ -345,7 +346,7 @@ test('native revision transactions allow one winner and keep a stale writer from
   expect(result.resurrected).toEqual({ status: 'conflict', entry: result.removed.entry })
 })
 
-test('keeps edits paused when the saved plan is cleared between conflict and Load', async ({ page }) => {
+returningPlayer('keeps edits paused when the saved plan is cleared between conflict and Load', async ({ page }) => {
   await page.goto('./')
   await node(page, 'stock:kerbin:surface').press('Enter')
   await expect.poll(async () => (await access(page))?.draft.inputs.mission.startId).toBe('stock:kerbin:surface')

@@ -1,6 +1,7 @@
 import { activateLauncher, expectMapLauncher } from './helpers/mapActions'
 import { inspectAt } from './helpers/contextBody'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/returningPlayer'
+import { test as unseeded } from '@playwright/test'
 import { stockPack } from '../src/data/stock'
 import { captureWorkingDraft } from '../src/planning/snapshots'
 import { defaultMission } from '../src/planning/state'
@@ -60,7 +61,7 @@ async function center(page: Page, id: string) {
   })
 }
 
-test('rapid Mission retargeting follows the latest point and keeps primary input outside the panel inert', async ({ page, hasTouch }) => {
+unseeded('rapid Mission retargeting follows the latest point and keeps primary input outside the panel inert', async ({ page, hasTouch }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto('./?case=context')
   await expectMapLauncher(picker(page), hasTouch)
@@ -386,7 +387,7 @@ test('keeps short landscape controls reachable, scrolls the sheet locally and ca
   expect(await working(page)).toBeUndefined()
 })
 
-test('Back leaves an uncommitted review without inserting a history step or replaying it on Forward', async ({ page, hasTouch }) => {
+unseeded('Back leaves an uncommitted review without inserting a history step or replaying it on Forward', async ({ page, hasTouch }) => {
   await page.goto('/bodies')
   const library = page.getByRole('region', { name: 'Body library' })
   await expect(library).toBeVisible()

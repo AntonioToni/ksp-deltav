@@ -1,6 +1,6 @@
 import { openLegacyCommnet } from './helpers/about'
 import { fillCustomPowerMetres, fillCustomRateBytes } from './helpers/customPower'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/returningPlayer'
 
 async function sweep(page: Page) {
   const panel = page.getByTestId('alignment-graph-panel')

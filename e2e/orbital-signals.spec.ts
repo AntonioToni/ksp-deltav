@@ -2,7 +2,7 @@ import { confirmPackSwitch, switchBaseSystem, managePlanetPacks } from './helper
 import { openLegacyCommnet } from './helpers/about'
 import { openSignalSimulation } from './helpers/signalGeometry'
 import { readFile } from 'node:fs/promises'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/returningPlayer'
 import { getSignalOrbitalCatalog } from '../src/data/signalOrbitalCatalog'
 import { stockPack } from '../src/data/stock'
 import { calculateOrbitalSignal } from '../src/utils/orbitalSignals'

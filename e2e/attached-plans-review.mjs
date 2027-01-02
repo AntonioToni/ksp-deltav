@@ -1,6 +1,7 @@
 // Local production only. Use separate synthetic browser contexts for every size.
 import { strict as assert } from 'node:assert'
 import { chromium, expect } from '@playwright/test'
+import { returningPlayerState } from './fixtures/returningPlayer.ts'
 import { seedAttached } from './fixtures/attachedPlans.ts'
 import { button, manual } from './fixtures/timeline.ts'
 import { showNetworkView } from './helpers/networkWorkspace.ts'
@@ -14,7 +15,7 @@ const frames = () => document.fonts.ready.then(() => new Promise(resolve =>
 const baseURL = 'http://127.0.0.1:4219'
 
 async function inspect(width, height, zoom = false) {
-  const page = await browser.newPage({ baseURL, viewport: { width, height }, hasTouch: width < 900, reducedMotion: 'reduce' })
+  const page = await browser.newPage({ baseURL, storageState: returningPlayerState(baseURL), viewport: { width, height }, hasTouch: width < 900, reducedMotion: 'reduce' })
   page.on('pageerror', e => errors.push(e.message))
   const main = width === 1440 || width === 390 && height === 844
   const shot = async name => {
@@ -150,7 +151,7 @@ async function inspect(width, height, zoom = false) {
   if (width === 1280) assert.ok(metrics.plot[0] >= 1023 && metrics.plot[1] >= 269)
   await page.close()
   if (!main) return
-  const full = await browser.newPage({ baseURL, viewport: { width, height }, hasTouch: width < 900 })
+  const full = await browser.newPage({ baseURL, storageState: returningPlayerState(baseURL), viewport: { width, height }, hasTouch: width < 900 })
   const campaign = await seedAttached(full, { full: true })
   await full.goto('/')
   await button(full, 'Show breakdown').click()

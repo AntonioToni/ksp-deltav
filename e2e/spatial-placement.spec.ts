@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { test as returningPlayer } from './fixtures/returningPlayer'
 import { switchBaseSystem } from './helpers/planetarySystem'
 import { accessWorkingRecord } from './fixtures/workingRecords'
 
@@ -201,7 +202,7 @@ test('leaves modified clicks, paths, active playback and an existing editor nati
   expect(await writes.jsonValue()).toEqual([])
 })
 
-test('invalid System point has no Continue, can be retargeted and leaves no popup in history', async ({ page }) => {
+returningPlayer('invalid System point has no Continue, can be retargeted and leaves no popup in history', async ({ page }) => {
   await page.goto('/')
   const writes = await open(page, true)
   const valid = await blank(page, -60, -63)

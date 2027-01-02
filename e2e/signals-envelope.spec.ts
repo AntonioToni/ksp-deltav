@@ -1,6 +1,7 @@
 import { openLegacyCommnet } from './helpers/about'
 import { fillCustomPowerMetres, fillCustomRateBytes } from './helpers/customPower'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/returningPlayer'
+import { test as unseeded } from '@playwright/test'
 import { openSignalSimulation } from './helpers/signalGeometry'
 import { expectMetricBesideHeading } from './helpers/envelopeHeading'
 import { selectDuringMenuTransition } from './helpers/stationaryMenu'
@@ -142,7 +143,7 @@ for (const viewport of [{ width: 1920, height: 980 }, { width: 2560, height: 134
   })
 }
 
-test('keeps Signals controls and results reachable across the layout breakpoints', async ({ page }) => {
+unseeded('keeps Signals controls and results reachable across the layout breakpoints', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.setViewportSize({ width: 320, height: 568 })
   await page.goto('/commnet')

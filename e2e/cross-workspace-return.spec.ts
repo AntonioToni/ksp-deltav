@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures/returningPlayer'
 import { attachmentFixture, readAttached, seedAttached } from './fixtures/attachedPlans'
 import { watchInspection } from './fixtures/eventSignals'
 import { button } from './fixtures/timeline'

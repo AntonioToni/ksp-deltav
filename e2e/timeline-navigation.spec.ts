@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { test as returningPlayer } from './fixtures/returningPlayer'
 import { button, career, field, restore } from './fixtures/timeline'
 import { accessWorkingRecord } from './fixtures/workingRecords'
 
@@ -27,7 +28,7 @@ function stored(page: Page, id: string) {
 }
 
 for (const partial of [false, true]) {
-  test('loading another tab’s working plan preserves a ' + (partial ? 'partial' : 'valid') + ' Timeline draft', async ({ page, context }) => {
+  returningPlayer('loading another tab’s working plan preserves a ' + (partial ? 'partial' : 'valid') + ' Timeline draft', async ({ page, context }) => {
     const data = career()
     const eventId = data.missions[0]!.events[1]!.id
     const time = partial ? '03:' : '03:02:00.15'

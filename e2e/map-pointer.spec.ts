@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures/returningPlayer'
 
 test('preserves mouse and touch selection while the compact mission budget changes', async ({ page, isMobile }) => {
   const browserErrors: string[] = []

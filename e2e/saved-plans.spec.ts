@@ -1,5 +1,6 @@
 import { openLegacyCommnet } from './helpers/about'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/returningPlayer'
+import { test as unseeded } from '@playwright/test'
 import { buildPlanningFixture } from './fixtures/planningBundle'
 import { accessWorkingRecord } from './fixtures/workingRecords'
 import type {} from './fixtures/planningWorkspace'
@@ -316,7 +317,7 @@ test('reopens unfinished Signals and custom profiles, blocking missing and chang
   expect(await records(page)).toEqual(originals)
 })
 
-test('keeps working in memory when the browser denies storage', async ({ page }) => {
+unseeded('keeps working in memory when the browser denies storage', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, 'indexedDB', { get() { throw new DOMException('Denied', 'SecurityError') } })
   })

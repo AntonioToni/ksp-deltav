@@ -1,5 +1,5 @@
 import { breakdownDisclosure, restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './fixtures/returningPlayer'
 import { stockPack } from '../src/data/stock'
 import { expectedMission, expectItinerary, expectBudgetDetails, itineraryDirection } from './helpers/itinerary'
 import { missionModeButton } from './helpers/missionMode'

@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { test as returningPlayer } from './fixtures/returningPlayer'
 import {
   confirmPackSwitch, expectSystem, managePlanetPacks, packSwitchConfirmation, planetarySystem, quickSystem,
 } from './helpers/planetarySystem'
@@ -181,7 +182,7 @@ test('revalidates direct links, recovers from portrait failure and discards expi
   await expect(search(page)).toBeFocused()
 })
 
-test('keeps focus through layout changes and cancels or confirms a system switch safely', async ({ page, isMobile }) => {
+returningPlayer('keeps focus through layout changes and cancels or confirms a system switch safely', async ({ page, isMobile }) => {
   await page.goto('/')
   await page.locator('[data-node-id="stock:kerbin:surface"]').press('Enter')
   await page.locator('[data-node-id="stock:mun:surface"]').press('Enter')

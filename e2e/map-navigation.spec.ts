@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { confirmPackSwitch, switchBaseSystem, managePlanetPacks } from './helpers/planetarySystem'
 import { openLegacyCommnet } from './helpers/about'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/returningPlayer'
 
 const viewport = (page: Page) => page.locator('[data-map-viewport]')
 const svg = (page: Page) => viewport(page).locator('svg[data-map-presentation]')

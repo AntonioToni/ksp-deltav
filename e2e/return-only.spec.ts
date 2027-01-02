@@ -1,7 +1,7 @@
 import { expectBudgetDetails, itineraryDirection, maneuverRows } from './helpers/itinerary'
 import { switchBaseSystem, planetarySystem, configurations, quickSystem } from './helpers/planetarySystem'
 import { breakdownDisclosure, restoreMissionControls, setBreakdown } from './helpers/breakdownDisclosure'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/returningPlayer'
 import { missionMode, missionModeButton } from './helpers/missionMode'
 
 const node = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)

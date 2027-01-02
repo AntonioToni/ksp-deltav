@@ -1,0 +1,136 @@
+.tour {
+  --edge: clamp(14px, 2.5vw, 24px);
+  --panel: min(96vw, clamp(858px, 50vw + 340px, 1160px));
+  color-scheme: dark;
+  width: var(--panel);
+  max-width: none;
+  height: calc((var(--panel) - 50px) * .404 + 268px);
+  max-height: 96vh;
+  max-height: 96dvh;
+  overflow: hidden;
+  padding: 0;
+  background: #111a28;
+  color: #e6edf5;
+  border: 1px solid #354963;
+  border-radius: 16px;
+  box-shadow: 0 24px 70px #0009;
+  font: 400 1rem/1.45 Roboto, sans-serif;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}
+.tour[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto }
+.tour::backdrop { background: rgb(3 8 17 / .79); backdrop-filter: blur(4px) }
+.tour button {
+  appearance: none;
+  background: none;
+  color: #91d6f7;
+  border: 0;
+  padding: 6px 12px;
+  font: 500 .9375rem/1.25 Roboto, sans-serif;
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.tour button:hover { background: #26445a }
+.tour button:focus-visible { outline: 2px solid #b3e3ff; outline-offset: 2px }
+.tour .tour-top, .tour .tour-bottom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px var(--edge);
+}
+.tour .tour-top { padding-right: 12px }
+.tour .brand { color: #b6e2fc; font-size: .9375rem; font-weight: 500; margin-right: auto }
+.tour .close { font: 400 26px/1 Roboto,sans-serif; color: #cfdaeb }
+.tour .reading { overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--edge) 18px; min-height: 0 }
+.tour .reading:focus-visible { outline: 2px solid #b3e3ff; outline-offset: -3px }
+.tour figure {
+  position: relative; margin: 0 auto; border-radius: 12px;
+  width: 100%; aspect-ratio: 1000/404; background: #080f21;
+  display: grid; place-items: center; text-align: center;
+  color: #b6c8dd; box-shadow: inset 0 0 0 1px #293548;
+  touch-action: pan-y pinch-zoom;
+}
+.tour img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; user-select: none; border-radius: inherit }
+.tour .caption { margin: 20px 4px 0 }
+.tour h2 { margin: 0 0 6px; font-size: 1.75rem; line-height: 1.16; letter-spacing: -.02em; text-wrap: balance }
+.tour p { margin: 0; color: #c3d0e0; font-size: 1.0625rem; text-wrap: pretty; max-width: 76ch }
+.tour .note { font-size: .875rem; color: #a6b8cf; margin-top: 6px }
+.tour .tip { display: flex; gap: .55em; align-items: baseline; margin-top: 8px; color: #9bdafb; font-size: .9375rem }
+.tour .tip::before {
+  content: "i" / ""; border: 1.5px solid currentColor; border-radius: 50%;
+  flex: 0 0 1.15em; font: bold .85em/1.15 Roboto,sans-serif; text-align: center;
+}
+.tour .tour-bottom { background: #0e1623; padding-block: 14px; border-top: 1px solid #293548; flex-wrap: wrap; justify-content: flex-end }
+.tour .primary { background: #72c7f0; color: #080f21; font-weight: 700; min-width: 108px; padding-inline: 20px }
+.tour .primary:hover { background: #a0deff }
+.tour .more { padding-inline: 6px }
+.tour .steps { display: flex; gap: 6px; align-items: center; margin-right: auto }
+.tour .steps span { width: 7px; height: 7px; border-radius: 6px; background: #7388a1 }
+.tour .steps .active { background: #91d6f7; width: 22px }
+.tour .more + .steps { margin-left: 12px }
+.tour .sr { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
+.tour.changes .caption { margin: 8px 0 14px }
+.tour dl { margin: 0 }
+.tour dl > div {
+  --art: 184px;
+  position: relative; padding: 12px 0 12px calc(var(--art) + 22px);
+  border-top: 1px solid #354963; min-height: 110px;
+  display: flex; flex-direction: column; justify-content: center;
+}
+.tour dl img {
+  width: var(--art); height: auto; max-height: calc(100% - 8px); object-position: left;
+  top: 50%; transform: translateY(-50%); border-radius: 9px;
+}
+.tour dt { margin: 0 0 4px; font-size: 1.125rem; font-weight: 700; color: #91d6f7 }
+.tour dd { margin: 2px 0; color: #d3deec }
+@media (min-width: 1536px) { .tour .overflow-path { display: none } }
+@media (max-height: 730px) {
+  .tour .caption { margin-top: 12px }
+  .tour .tour-bottom { padding-block: 7px }
+}
+/* Keep the edge targets in the bottom row even if the detour needs its own row. */
+.tour .tour-bottom.compact {
+  display: grid; container-type: inline-size; align-items: end; gap: 4px;
+  grid-template-columns: min(3.25rem, 29%) minmax(0, 1fr) min(8.625rem, 65%);
+}
+.tour .compact .steps { grid-area: 1 / 1 / 2 / -1; gap: 5px; justify-content: center; margin: 0 }
+.tour .compact .previous { grid-area: 3 / 1; justify-self: start; padding-inline: 8px }
+.tour .compact .more { grid-area: 3 / 2; justify-self: center; padding-inline: 2px }
+.tour .compact .primary { grid-area: 3 / 3; justify-self: end; padding-inline: 12px; min-width: 82px }
+@container (max-width: 18rem) {
+  .tour .compact .more { grid-area: 2 / 1 / 3 / -1 }
+  .tour .compact .primary { grid-column: 1 / -1 }
+  .tour .compact .previous ~ .primary { grid-column-start: 2; padding-inline: 6px }
+}
+@media (max-width: 599px) {
+  .tour {
+    width: 100vw; height: 100vh; height: 100dvh; max-height: none; border: 0; border-radius: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .tour .tour-top { padding-right: 6px; gap: 0 }
+  .tour .tour-bottom { padding-block: 10px }
+  .tour .reading { padding-bottom: 8px }
+  .tour .caption { margin: 14px 2px 0 }
+  .tour figure { aspect-ratio: 342/502; max-width: max(238px, calc((100dvh - 295px) * .68)) }
+  .tour h2 { font-size: 1.5rem; margin-bottom: 8px }
+  .tour .tip { font-size: .875rem }
+  .tour dl > div { --art: min(33vw, 134px); padding-left: calc(var(--art) + 12px); min-height: 130px }
+  .tour dt { font-size: 1.0625rem }
+  .tour dd { font-size: .9375rem }
+}
+@media (max-width: 599px) and (max-height: 730px), (max-height: 545px) {
+  .tour h2 { font-size: 1.25rem }
+  .tour p { font-size: 1rem }
+  .tour .tour-bottom { padding-block: 6px }
+}
+/* Never leave the only indication of the shortcut just below the fold. */
+@media (max-width: 599px) and (max-height: 660px), (max-height: 545px) {
+  .tour:not(.changes) .reading { display: flex; flex-direction: column }
+  .tour figure { flex: none }
+  .tour:not(.changes) .caption { flex: none; order: -1; margin: 4px 0 12px }
+}
+@media (max-width: 599px) and (max-height: 660px) {
+  .tour figure { max-width: min(100%, 300px) }
+}

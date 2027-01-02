@@ -1,7 +1,7 @@
 import { openLegacyCommnet } from './helpers/about'
 import { openRelayHelpTopic, preferAdvancedRelayMode } from './helpers/relayMode'
 import { chooseSignalAntennaOption, openSignalSimulation, selectCircularSignalReference } from './helpers/signalGeometry'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './fixtures/returningPlayer'
 import { createPlanetaryReferenceResolver } from '../src/data/planetaryReferences'
 import { stockPack } from '../src/data/stock'
 import { calculateRelayPlan, type RelayNetworkInput, type SuccessfulRelayPlan } from '../src/utils/relay'

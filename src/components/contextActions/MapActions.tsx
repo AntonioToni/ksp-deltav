@@ -286,7 +286,13 @@ export default function MapActions({ svg, host, touch }: Props) {
       if (!sameRevision(revision, latest.current.host.revision) || (invocation && !invocation.valid()) ||
         (held?.pickerId !== undefined && held.valid && !held.valid())) invalidate()
     }
+    // A modal above an armed picker owns its own scrolling and Escape.
+    function inOverlay(event: Event) {
+      const dialog = event.target instanceof Element && event.target.closest('[aria-modal="true"]')
+      return dialog && !dialog.contains(map)
+    }
     function scroll(event: Event) {
+      if (armed && inOverlay(event)) return
       if (!(event.target instanceof Node && layer.current?.contains(event.target))) invalidate()
     }
     function otherContact(event: PointerEvent) {
@@ -294,6 +300,7 @@ export default function MapActions({ svg, host, touch }: Props) {
       if (id !== undefined && id !== event.pointerId && map.hasPointerCapture(id)) invalidate()
     }
     function pickerKey(event: KeyboardEvent) {
+      if (inOverlay(event)) return
       if (armed && !ordinary(event)) cancelPress()
       if (armed && event.key === 'Escape') {
         event.stopPropagation()

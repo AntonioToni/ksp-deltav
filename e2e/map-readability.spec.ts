@@ -1,5 +1,5 @@
 import { switchBaseSystem } from './helpers/planetarySystem'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './fixtures/returningPlayer'
 
 const node = (page: Page, id: string) => page.locator(`[data-node-id="${id}"]`)
 const joolMoons = ['laythe', 'vall', 'tylo', 'bop', 'pol'] as const

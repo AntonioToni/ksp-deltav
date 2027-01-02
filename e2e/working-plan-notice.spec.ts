@@ -1,5 +1,5 @@
 import { openLegacyCommnet } from './helpers/about'
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures/returningPlayer'
 import { accessWorkingRecord } from './fixtures/workingRecords'
 
 for (const viewport of [

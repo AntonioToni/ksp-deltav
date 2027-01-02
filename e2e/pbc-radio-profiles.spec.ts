@@ -3,7 +3,7 @@ import { aboutEntry, openLegacyCommnet } from './helpers/about'
 import { equivalentMetres, fillCustomPowerMetres } from './helpers/customPower'
 import { openCustomNetworkAntenna, saveCustomNetworkAntenna } from './helpers/networkAntenna'
 import { exactPower } from './helpers/antennaArray'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './fixtures/returningPlayer'
 import { openRelayHelpTopic, preferAdvancedRelayMode } from './helpers/relayMode'
 import { chooseSignalAntennaOption, exploreSignalAlignment, openSignalSimulation, selectCircularSignalReference } from './helpers/signalGeometry'
 

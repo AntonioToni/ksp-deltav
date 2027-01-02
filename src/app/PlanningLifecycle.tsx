@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material'
+import { deferWelcome, watchRestoration } from '../welcome/startup'
 import { currentRoute } from './navigation'
 import type { MissionMapView } from '../components/DeltaVMap'
 import SavedPlansDialog from '../components/SavedPlansDialog'
@@ -74,6 +75,10 @@ export default function PlanningLifecycle({ planningStore, workspace: Workspace 
   const closePlans = useCallback(() => setPlansFor(null), [])
   const { incoming, begin, pending, unsaved, acknowledge } = useIncomingPlan(store, persistenceRef, packsRef)
 
+  useLayoutEffect(() => {
+    if (incoming || pending.current.input || unsaved || plansFor !== null || customPackState.warning) deferWelcome()
+  }, [incoming, pending, unsaved, plansFor, customPackState])
+
   useEffect(() => {
     if (injected) return
     const persistence = createWorkingPlanPersistence({
@@ -102,9 +107,11 @@ export default function PlanningLifecycle({ planningStore, workspace: Workspace 
     const observer = observeWorkingPlan(persistence)
     persistenceRef.current = persistence
     persistence.preview(!!pending.current.input)
+    const release = watchRestoration(persistence, store)
     void persistence.start()
     return () => {
       persistenceRef.current = null
+      release?.()
       observer.close()
       persistence.close()
     }

@@ -6,6 +6,7 @@ import {
 import SwapHorizRounded from '@mui/icons-material/SwapHorizRounded'
 import RestartAltRounded from '@mui/icons-material/RestartAltRounded'
 import InfoOutlined from '@mui/icons-material/InfoOutlined'
+import { missionMounted } from '../welcome/startup'
 import WorkspaceLayout from '../components/WorkspaceLayout'
 import AttachmentEntry from '../attachments/Entry'
 import AltRouteRounded from '@mui/icons-material/AltRouteRounded'
@@ -88,6 +89,7 @@ interface Props {
   showAtmosphere: boolean
   setShowAtmosphere: (open: boolean) => void
   about: boolean
+  onWelcome: (news: boolean) => void
   legacyLink?: ComponentProps<typeof EstimateInfoDialog>['legacyLink']
   closeAbout: () => void
   onAboutExited: () => void
@@ -95,7 +97,7 @@ interface Props {
 
 export default function Mission({ store, pack, showRelays, isCustomPack, notice,
   showPacks, showAllowances, setShowAllowances, showAtmosphere, setShowAtmosphere,
-  about, legacyLink, closeAbout, onAboutExited, mapViewRef, replacement }: Props) {
+  about, onWelcome, legacyLink, closeAbout, onAboutExited, mapViewRef, replacement }: Props) {
   const [mission, fields, updateMission] = usePlanningSlice(store, 'mission', () => defaultMission(stockPack, true))
   const { connectionPlan, atmosphericPlan, startId, endId, waypointIds, redundancy, missionMode } = mission
   const { connectionPlan: setConnectionPlan, atmosphericPlan: setAtmosphericPlan,
@@ -198,9 +200,10 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
     setShowBreakdown(false)
   }
 
-  // Body inspection suspends shortcuts, but must not reset a pick or itinerary.
+  // Body inspection and About (including tour replay) suspend shortcuts
+  // without resetting a pick, the itinerary or the map viewport.
   const [covered, setCovered] = useState(false)
-  const overlay = showRelays || about || showPacks || !!notice
+  const overlay = showRelays || showPacks || !!notice
   if (covered !== overlay) {
     setCovered(overlay)
     if (overlay) {
@@ -558,7 +561,7 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
             onSources={() => openInfo('sources')} onJump={direction => itineraryScroll.current
               ?.querySelector<HTMLElement>(`[data-itinerary-direction="${direction}"]`)?.focus()} />,
         }}>
-        <Box component="main" aria-label="Interactive Delta-V map" sx={{ minHeight: 0, minWidth: 0, overflow: 'hidden', position: 'relative' }}>
+        <Box component="main" ref={missionMounted} aria-label="Interactive Delta-V map" sx={{ minHeight: 0, minWidth: 0, overflow: 'hidden', position: 'relative' }}>
           <SpaceBackground />
           <DeltaVMap actions={showRelays || notice ? undefined : actions} key={pack.id} pack={displayPack} mapViewRef={mapViewRef} referencePack={pack} replacement={replacement} startId={startId} endId={endId} waypointIds={waypointIds} focusNodeId={mapFocusNodeId} route={route} adjustments={adjustments} enabledAerobraking={enabledAerobraking} appliedAerobraking={appliedAerobraking} relayPlannerOpen={showRelays} notice={mapNotice} onSelect={selectNode} />
         </Box>
@@ -571,7 +574,7 @@ export default function Mission({ store, pack, showRelays, isCustomPack, notice,
       <AtmosphereDialog open={showAtmosphere} pack={pack} plan={atmosphericPlan} isBuiltIn={!isCustomPack} initialBodyId={atmosphereBodyId} onApply={options => { setAtmosphericPlan(options); setShowAtmosphere(false); setAtmosphereBodyId(null) }} onClose={() => { setShowAtmosphere(false); setAtmosphereBodyId(null) }} />
 
       {/* Release the About modal before the legacy planner takes focus. */}
-      {!showRelays && <EstimateInfoDialog legacyLink={legacyLink} open={showInfo || about} initialSection={about ? 'sources' : infoSection} pack={pack} customPack={isCustomPack} groups={basisGroups} budget={budget} notices={estimateNotices} warning={unavailableInterstellarNotice} defaultReentry={defaultReentry} atmosphericLanding={atmosphericLanding} idealCapture={idealCapture} onClose={() => { setShowInfo(false); closeAbout() }} onExited={onAboutExited} />}
+      {!showRelays && <EstimateInfoDialog onWelcome={onWelcome} legacyLink={legacyLink} open={showInfo || about} initialSection={about ? 'sources' : infoSection} pack={pack} customPack={isCustomPack} groups={basisGroups} budget={budget} notices={estimateNotices} warning={unavailableInterstellarNotice} defaultReentry={defaultReentry} atmosphericLanding={atmosphericLanding} idealCapture={idealCapture} onClose={() => { setShowInfo(false); closeAbout() }} onExited={onAboutExited} />}
     </>
   )
 }

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { test as returningPlayer } from './fixtures/returningPlayer'
 import { button, career, field, restore } from './fixtures/timeline'
 import type { Campaign } from '../src/campaign'
 
@@ -357,7 +358,7 @@ test('saves in a five-minute window and reveals the last offscreen mission witho
   await expect(page.locator('[data-marker="' + target.id + '"]')).toBeInViewport()
 })
 
-test('shared outlined inputs retain the theme radius while a plan name has keyboard focus', async ({ page }) => {
+returningPlayer('shared outlined inputs retain the theme radius while a plan name has keyboard focus', async ({ page }) => {
   await page.goto('/')
   await button(page, 'Plans').click()
   await button(page, 'Save as').click()

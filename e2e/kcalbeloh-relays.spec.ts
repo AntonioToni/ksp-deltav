@@ -2,7 +2,7 @@ import { confirmPackSwitch, managePlanetPacks } from './helpers/planetarySystem'
 import { aboutEntry, openLegacyCommnet } from './helpers/about'
 import { openRelayHelpTopic, preferAdvancedRelayMode } from './helpers/relayMode'
 import { readFile } from 'node:fs/promises'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './fixtures/returningPlayer'
 import type { PlanetPack } from '../src/types/planner'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })

@@ -2,6 +2,7 @@ import { managePlanetPacks, planetarySystem } from './helpers/planetarySystem'
 import { openAbout, aboutEntry, openLegacyCommnet } from './helpers/about'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
+import { test as returningPlayer } from './fixtures/returningPlayer'
 import type { PlanetPack } from '../src/types/planner'
 
 const canonical = 'https://ksp.antoniotoni.com/'
@@ -88,7 +89,7 @@ test('serves the expected production or preview indexing policy in the initial H
   }
 })
 
-test('loads JavaScript, CSS, fonts, favicon and artwork below the configured deployment path', async ({ page, request, baseURL }) => {
+returningPlayer('loads JavaScript, CSS, fonts, favicon and artwork below the configured deployment path', async ({ page, request, baseURL }) => {
   if (!baseURL) throw new Error('Deployment asset checks require baseURL.')
   const base = new URL(baseURL)
   const loaded: { url: string; type: string; status: number }[] = []
@@ -123,7 +124,7 @@ test('loads JavaScript, CSS, fonts, favicon and artwork below the configured dep
   expect(failures).toEqual([])
 })
 
-test('keeps mission planning, header controls, preview identification and relay dialogs usable', async ({ page }) => {
+returningPlayer('keeps mission planning, header controls, preview identification and relay dialogs usable', async ({ page }) => {
   await loadPlanner(page)
   const header = page.getByRole('banner')
   const badge = header.getByTestId('preview-build-badge')
@@ -158,7 +159,7 @@ test('keeps mission planning, header controls, preview identification and relay 
   expect(dimensions).toEqual({ ...page.viewportSize()!, x: 0, y: 0 })
 })
 
-test('isolates preview preferences and imported packs while preserving production and other PR state', async ({ page }) => {
+returningPlayer('isolates preview preferences and imported packs while preserving production and other PR state', async ({ page }) => {
   await loadPlanner(page)
   const databases = await page.evaluate(async () => (await indexedDB.databases()).map(database => database.name))
   expect(databases).toContain(`${storagePrefix}ksp-deltav:planning`)
@@ -198,7 +199,7 @@ test('isolates preview preferences and imported packs while preserving productio
   await expect(relayDialog(page).getByRole('group', { name: 'Relay planner mode', exact: true }).getByRole('button', { name: preview ? 'Advanced' : 'Basic', exact: true })).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('enforces preview analytics restrictions for outbound scripts and both remote and first-party beacons', async ({ page }) => {
+returningPlayer('enforces preview analytics restrictions for outbound scripts and both remote and first-party beacons', async ({ page }) => {
   test.skip(!preview, 'Production has no preview-specific CSP restrictions.')
   const escapedRequests: string[] = []
   await page.route('https://preview-analytics.invalid/**', route => {
@@ -257,7 +258,7 @@ test('serves production security headers and the private disclosure contact', as
   expect(contact).toContain('Expires: 2027-06-01T00:00:00Z')
 })
 
-test('enforces production CSP while permitting same-origin resources and the RUM script origin', async ({ page }) => {
+returningPlayer('enforces production CSP while permitting same-origin resources and the RUM script origin', async ({ page }) => {
   test.skip(preview, 'Production-only response policy.')
   const unexpectedRequests: string[] = []
   // Stub the vendor script and the blocked origin locally; send no external traffic.
@@ -296,7 +297,7 @@ test('enforces production CSP while permitting same-origin resources and the RUM
 
 // Local builds must not embed analytics; live native previews must not load a beacon.
 // Production edge-injected RUM is managed separately and is not exercised here.
-test('keeps test builds free of browser analytics and discloses production RUM', async ({ page }) => {
+returningPlayer('keeps test builds free of browser analytics and discloses production RUM', async ({ page }) => {
   const attempted: string[] = []
   await page.route(/(gc\.zgo\.at|goatcounter\.com|cloudflareinsights\.com|\/cdn-cgi\/rum)/, route => {
     attempted.push(route.request().url())
@@ -347,7 +348,7 @@ test('legacy redirect uses the fixed canonical URL without forwarding query or f
   }
 })
 
-test('keeps generated plan links on the expected deployment origin', async ({ page }) => {
+returningPlayer('keeps generated plan links on the expected deployment origin', async ({ page }) => {
   await loadPlanner(page)
   await page.getByRole('button', { name: 'Plans', exact: true }).click()
   await page.getByRole('button', { name: 'Share / Export', exact: true }).click()
