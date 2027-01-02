@@ -29,7 +29,8 @@ export default function TourDialog({ news, changes, showChanges, leave }: Contro
   // an extra request out of the ordinary Mission bundle on every visit.
   const touch = useMediaQuery('(any-pointer: coarse)') || navigator.maxTouchPoints > 0
   const mouse = useMediaQuery('(any-pointer: fine)')
-  const tips = hints[mouse ? touch ? 'hybrid' : 'mouse' : touch ? 'touch' : 'keyboard']
+  const [keyboardHints, setKeyboardHints] = useState(false)
+  const tips = keyboardHints ? hints.keyboard : hints[mouse ? touch ? 'hybrid' : 'mouse' : touch ? 'touch' : 'keyboard']
   const tip = topic === 'overview' ? compact ? tips.agenda : tips.overview
     : topic === 'route' || topic === 'signals' ? tips[topic] : null
   const file = (compact ? 'phone-' : 'desktop-wide-') + topic
@@ -68,6 +69,7 @@ export default function TourDialog({ news, changes, showChanges, leave }: Contro
   function keyboard(event: KeyboardEvent<HTMLDialogElement>) {
     if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return
     if (event.key === 'Tab') {
+      setKeyboardHints(true)
       const first = event.currentTarget.querySelector('button')
       const wrap = event.shiftKey ? event.target === first : event.target === primary.current
       if (wrap) {
@@ -75,8 +77,11 @@ export default function TourDialog({ news, changes, showChanges, leave }: Contro
         if (event.shiftKey) primary.current?.focus()
         else first?.focus()
       }
+    } else if (!event.shiftKey && (event.key === 'Enter' || event.key === ' ') && event.target instanceof HTMLButtonElement) {
+      setKeyboardHints(true)
     } else if (!changes && !event.shiftKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
       event.preventDefault()
+      setKeyboardHints(true)
       move(event.key === 'ArrowLeft' ? -1 : 1)
     }
   }
@@ -87,6 +92,10 @@ export default function TourDialog({ news, changes, showChanges, leave }: Contro
   }}>What’s new</button>
 
   return <dialog className={changes ? 'tour changes' : 'tour'} aria-modal="true" aria-labelledby="tour-title"
+    onPointerDown={event => {
+      // Keyboard activation also dispatches click. Only a pointer press returns to device hints.
+      if (event.isPrimary && event.button === 0) setKeyboardHints(false)
+    }}
     onKeyDown={keyboard} onCancel={event => { event.preventDefault(); leave() }}>
     <div className="tour-top">
       <span className="brand">v2.0.0 — Mission Control</span>
